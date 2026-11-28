@@ -37,4 +37,6 @@ svelte
 svelte-toolbelt
 tabbable
 thread-stream
+tldts
+tldts-core
 xtend
