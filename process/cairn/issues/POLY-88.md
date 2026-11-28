@@ -18,12 +18,12 @@ Login and Sign up offer Continue with Google and Continue with GitHub beside ema
 
 ## Acceptance criteria
 
-- [ ] Each of the two buttons completes sign-in for an already-invited email on staging.
-- [ ] A provider sign-in for an email with no invitation creates nothing and shows the invite-only message.
-- [ ] A provider sign-in by an owner or manager still triggers the second-step prompt.
-- [ ] No OAuth access token, refresh token or ID token is persisted.
-- [ ] Linking a provider to an existing account requires a signed-in session and the same verified email.
-- [ ] C-05: Google uses email_verified; GitHub reads /user/emails (primary and verified) with read:user and user:email; a test per provider.
+- [ ] Each of the two buttons completes sign-in for an already-invited email on staging. — open: the Principal's staging run (INFRA §8.14); the issue stays in review until it is observed
+- [x] A provider sign-in for an email with no invitation creates nothing and shows the invite-only message. — tests/db/provider-callback.test.ts: "no token: an invited address, an unknown one, a password account, a verified account and an account linked only to the other provider get byte-identical answers" (per provider); apps/web/tests/e2e/providers.spec.ts: "a Google sign-in nobody invited lands on “Invitation needed”"
+- [x] A provider sign-in by an owner or manager still triggers the second-step prompt. — tests/db/provider-linking.test.ts: "a TOTP user gets a 302 to ?with=code with the two-factor cookie only" and "a passkey-only user gets a 302 to ?with=passkey" (per provider); tests/db/provider-callback.test.ts: "owners and managers are claimed, not seated" (each role lands on set-up, holds no membership, second step required)
+- [x] No OAuth access token, refresh token or ID token is persisted. — tests/db/provider-callback.test.ts: "with two live invitations for the address only the named one is claimed" (sign-up) and "a returning user with a linked account signs in with no token and lands on /; a second sign-in stores no provider token"; tests/db/provider-linking.test.ts: "adds the account with no provider token" (all per provider; the three account token columns are NULL)
+- [x] Linking a provider to an existing account requires a signed-in session and the same verified email. — tests/db/provider-linking.test.ts: "no session is 401; a session with no fresh step-up is 403 step_up_required; a cross-origin POST is 403 invalid_origin" and "a different address, an unconfirmed address and an identity linked to another user are each refused"; tests/db/provider-callback.test.ts: "T5: a VERIFIED existing user with no account for this provider is never signed in by an email match"
+- [x] C-05: Google uses email_verified; GitHub reads /user/emails (primary and verified) with read:user and user:email; a test per provider. — tests/db/provider-callback.test.ts: "google: email_verified false / absent / the string \"false\" / the string \"true\", same address, is refused"; the "github: … is refused" cases (not primary, no entry, /user/emails 404 and 500), "a live token with the address the provider does not confirm answers `address`" (per provider; GitHub's is primary and unverified) and "github: the profile email is never read"; "scopes are exactly openid email profile, with no access_type" and "scopes are exactly read:user user:email"
 
 ## Comments
 
