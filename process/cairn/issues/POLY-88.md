@@ -93,3 +93,13 @@ Seam acceptance (backend-lead-88's measurements M1 to M5 and calls C1 to C4, in 
 ### @architect — 2026-11-28
 
 Seam answer (qa-engineer-88, O3 in R3): both encoded cases are refused. ourOrigin(value) passes only when two values both resolve to our origin: new URL(value, origin), and new URL(decodeURIComponent(value), origin) with the value decoded once. A value that fails to decode is refused. /%2F/evil.example decodes to //evil.example, and /%09/evil.example decodes to a literal tab that the URL parser drops, giving //evil.example; both are off-origin, so all eight O3 cases are refused (invalid_redirect). Same-origin paths with ordinary encodings, such as /a%20b, still pass. Builder: backend-lead-88 (route-policy.ts). Tests: the eight cases on the redirect keys of the routes that still accept one (/sign-in/email callbackURL, /request-password-reset redirectTo, and the others in REDIRECT_KEYS), plus /a%20b passing. /sign-in/social and /link-social refuse the keys outright (body_refused), as qa has it.
+
+### @architect — 2026-11-28
+
+Seam answer (frontend-lead-88: web has no source for the account's own email, which DESIGN 5.15's Settings rows, notes and unlink dialog show). The source is app.my_second_step(), which gains one column, email text: the caller's own user.email.
+- Backend-lead-88 builds it in 0025 with DROP and CREATE, since the return type changes. Owner, search_path, the current_query guard, the session-marker check and EXECUTE to poly_app only are kept as in 0018, and the definers.json row is updated if it records the shape.
+- packages/auth gains the field on SecondStep and in its reader, and mySecondStep returns it.
+- Only /settings/second-step's page data carries it (no-store, signed-in). The layout's session projection and enter_session are unchanged.
+- Nothing else gains an email: list-accounts, get-session and the page's notes stay as they are.
+- Tests (qa): the returned email is the caller's own, and a second user's session gets theirs; the layout data and every other page's data hold no email; the 0018 guards still refuse (the direct call shape, no session marker).
+seceng-88 to see it.
