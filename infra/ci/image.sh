@@ -101,13 +101,19 @@ case "$cmd" in
     docker run --rm --network none --cap-drop ALL --entrypoint node "$ref" --input-type=module --eval "$pk" \
       || { echo "image check: build/packages.json is not the committed list" >&2; exit 1; }
     # B26: the bundle answers in the image, with no network: status and a body marker are compared, so a silent catch cannot pass. packages.json is not served.
-    app="const http = await import('node:http'); const { handler } = await import('/app/apps/web/build/handler.js');
+    # POLY-88: the sign-in page reads web's configuration on its first request, so the smoke gives a valid one: a real domain, no provider file
+    # (every provider off), a throwaway database password file and no database (nothing here connects). The page then says providers are off.
+    app="const fs = await import('node:fs'); fs.writeFileSync('/tmp/smoke-db-password', 'smoke\n');
+      Object.assign(process.env, { APP_ENV: 'staging', PLAID_ENV: 'sandbox', TLS_MODE: 'real-domain', PUBLIC_ORIGIN: 'https://smoke.example.com',
+        DATABASE_HOST: '127.0.0.1', DATABASE_PORT: '5432', DATABASE_NAME: 'smoke', DATABASE_USER: 'poly_app', DATABASE_SSLMODE: 'disable', DATABASE_PASSWORD_FILE: '/tmp/smoke-db-password' });
+      const http = await import('node:http'); const { handler } = await import('/app/apps/web/build/handler.js');
       const srv = http.createServer((req, res) => handler(req, res, () => { res.statusCode = 404; res.end(); })).listen(0, '127.0.0.1');
       await new Promise((r) => srv.once('listening', r));
       const get = async (p) => { const r = await fetch('http://127.0.0.1:' + srv.address().port + p, { redirect: 'manual' }); return [r.status, await r.text(), r.headers.get('location')]; };
       const [s1, b1] = await get('/sign-in'); const [s2, , l2] = await get('/dashboard'); const [s3] = await get('/packages.json');
-      const ok = s1 === 200 && b1.includes('<html') && s2 === 303 && (l2 ?? '').startsWith('/sign-in') && s3 !== 200;
-      if (!ok) console.error('smoke:', s1, s2, l2, s3);
+      const off = b1.includes('sign-in aren’t turned on for this instance') && !b1.includes('Continue with');
+      const ok = s1 === 200 && b1.includes('<html') && off && s2 === 303 && (l2 ?? '').startsWith('/sign-in') && s3 !== 200;
+      if (!ok) console.error('smoke:', s1, 'providers-off line:', off, s2, l2, s3);
       process.exit(ok ? 0 : 1);"
     docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint node "$ref" --input-type=module --eval "$app" \
       || { echo "image check: the web bundle does not answer /sign-in (200 HTML) and /dashboard (303) in the built image" >&2; exit 1; }
