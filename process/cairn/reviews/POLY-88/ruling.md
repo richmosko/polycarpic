@@ -307,3 +307,18 @@ step. Staging invitations that have expired are re-issued for R13.
 2. POLY-M2: the Settings "Connected accounts" screen (link and unlink Google or GitHub), designed first.
 3. POLY-M1, on POLY-129: check a typed or linked code before the account step, and name the inviter and the entity.
 4. POLY-1.0: abort the token exchange at the deadline (R8's residue), when better-auth exposes a fetch or signal option.
+
+## Addendum A1: the Settings link screen is designed (DESIGN @ 7961c1d2), so it is built in this loop
+
+This replaces L2 and follow-up 2.
+- frontend-lead adds the Settings rows for Sign-in and second step (Google and GitHub: Link, Unlink, the unlink dialog, the last way in),
+  under `apps/web/src/routes/settings/**`. That adds to R10's list and touches no other path in it.
+- The rows list each provider in `config.providers`. The browser reads its linked accounts from `GET /api/auth/list-accounts` (open, with a
+  session), which already exists, so there is no new backend function.
+- Link posts `/api/auth/link-social` (`provider`, `callbackURL` `/settings?link=ok`). Unlink posts `/api/auth/unlink-account`. Both are in
+  the step-up class, so a stale stamp opens Confirm it's you first.
+- The last way in: `account.accountLinking.allowUnlinkingAll` stays unset (BetterAuth then refuses to unlink a user's only account). The
+  options pin and the dist row assert it is absent. qa adds: unlinking the only account of a provider-only user is refused, and the account
+  row stays.
+- Seam additions: a link success is a 302 to `/settings?link=ok`; a refusal is a 302 to `/settings?link=refused` (R4). The unlink refusals
+  are BetterAuth's 400 `FAILED_TO_UNLINK_LAST_ACCOUNT`, and 403 `step_up_required` from our hook. The code is measured and pinned at build.
