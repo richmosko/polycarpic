@@ -180,3 +180,9 @@ Tests (qa), each red against a build that widens the exception or drops the wind
 5. No second step, session 1 minute old: `/change-email`, `/revoke-other-sessions` and `/two-factor/generate-backup-codes` still answer 403.
 6. BetterAuth's daily refresh (`updateAge`) leaves `session.created_at` unchanged, so a refresh cannot make an old session fresh.
 7. The new function: poly_app, poly_operator and PUBLIC are refused EXECUTE. The pgtap/08 count and the auth-service-grants list each gain this one entry. That is an exemption I rule here, and there is no other.
+
+### Exemption: web mounts the two client ids (`tests/infra/auth-service.test.ts`)
+
+**Approved as proposed, matched exactly.** In `staging.yml` and `prod.yml` only, `web` may mount the source `oauth_google_client_id__web` at the target `oauth_google_client_id`, and the source `oauth_github_client_id__web` at the target `oauth_github_client_id`. The pin compares the whole source and target strings for equality, not with a prefix or a regex. Everything else under `/auth_secret|oauth_|db_password_auth/` on a non-auth service stays refused. Tests: `web` mounting any `oauth_*_secret` fails; `worker` (or any service other than auth and web) mounting a `_client_id` fails; `web` mounting a client id under any other target name fails.
+
+**Correction to two earlier entries.** qa reports that `tests/db/auth-service-grants.test.ts` needs no change. So item 3 of the `invitation_live` exemptions is withdrawn, as is the "auth-service-grants list" half of test 7 in the fresh-sign-in ruling. The pgtap/08 count and the pgtap/10 signature exemption stand, and so does the pgtap/08 entry for `app.fresh_sign_in()`.
