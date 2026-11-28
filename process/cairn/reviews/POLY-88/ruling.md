@@ -354,24 +354,30 @@ are re-issued for R13. Password accounts on staging with fewer than 12 character
 2. On POLY-129: the token-to-names check before the account step (already a condition there, per DECISIONS @ 074c5a47).
 3. POLY-M2: Sign in keeps `next` through a provider sign-in (R3 fixes `callbackURL` to `/`; the web gate routes onward).
 
-## Addendum A2: aligned to DESIGN @ 75983ca6 and to seceng's review @ 22c8756a (the last addendum)
+## Addendum A2: seceng's list @ 7b373d70, exactly (the last addendum)
 
-B1, B2 and B3 are carried in R7, R1 and R7 above. The changes below replace the text they name.
-- **R4 and R11, outcomes.** There are three.
-  - `invite_only`: `/sign-in?error=invite_only&provider=<p>`, for every refusal that depends on the address or the invitation. The
-    "address" outcome is folded in here.
-  - `provider`: `/sign-in?error=provider&provider=<p>`, for cancelled, provider error, timeout, expired or mismatched state, and a
-    provider mix-up (O4). The `timeout` outcome is folded in here.
-  - With a session (a link): `/settings?link=ok`, or `/settings?link=refused` for every failure.
-
-  Both pages are on Sign in, whatever page the flow started from. The `provider` value is from the route template, and the page may name it.
-- **The definer is dropped.** `app.invitation_live` and its `definers.json` row are removed from R1, R12 and R15. Nothing tells a live
-  token from a dead one.
-- **Screen states.** Sign up keeps `#default`, `#manual`, `#wrong-code`, `#in-flight`, `#no-providers` and `#local`. `#no-providers` is a
-  real domain with both providers `none` (R9).
-- **O15.** R9's refusal to start with a provider on in private-CA mode stands: it is stricter than the form seceng accepted. The routes stay
-  `realDomainOnly`, as a second line.
-- **Seam and verdict.** seceng's T1 to T9 join R12 and the verdict checklist as written in `security-review.md` @ 22c8756a. Two of them are
-  explicitly new: a cross-origin `POST /link-social` is refused (T6); a browser holding a session and finishing a sign-in state (not a link)
-  creates no user and answers per R4 (T8).
-- **Verdict items.** Items 2 and 8 drop "`address` only with a live token" and assert `invite_only` instead. Item 10 asserts `provider`.
+This is the only addendum. The text of A2 @ bd5bc2d4 is withdrawn: R4, R11 and `app.invitation_live` stand as in R1 to R15 (DECISIONS: the
+address page).
+1. **`invitation_live`.**
+   - **Caller:** EXECUTE to poly_auth only, revoked from PUBLIC, listed in `definers.json`. The only call site is R4's mapping in
+     `handler.ts`, after the rollback, with the hash from the server-set `serverContext`; a test asserts no other file calls `invitationLive`.
+   - **Reach:** only through a completed IdP round trip on `/callback/:id`, under the 5-a-minute limit. It has no route of its own, and no
+     request value goes into it.
+   - **Return:** a boolean only, with no email taken and no entity, role, inviter, address or expiry given. It returns false for null and
+     never raises. `STABLE`, `SECURITY DEFINER`, `search_path = ''`.
+   - **Page:** `/sign-up?error=address&provider=<p>` shows neither address and carries no token. A dead token with a mismatch gives
+     `invite_only`.
+   - **pgTAP:** true only for a live row; false for claimed, revoked, expired, unknown and null; poly_app, poly_operator and PUBLIC are
+     refused; each test is red against a body that returns true.
+2. **R8, the wrapper.**
+   - It is installed once, and a second install throws.
+   - The scope's signal is composed into both an `init.signal` and a `Request` argument's signal.
+   - A fetch outside a scope is untouched; a concurrent request tests it.
+   - `timeout` is decided by the scope's `signal.aborted`, never by matching an error message.
+3. **R9.** Web applies auth's private-CA rule: no provider is on in private-CA mode.
+4. **R3, one form.** Delete the sentence "If a before-hook cannot replace body values … these constants". The rule is now one sentence:
+   either the hook sets the targets, or the client must send exactly the constants. The builder measures, keeps one, and a test pins it.
+5. **Tests.**
+   - A cross-origin `POST /link-social` is refused (T6).
+   - A callback carrying a session and a sign-in state goes to `/settings?link=refused` and writes no user (T8).
+   - A second sign-in with the same provider writes no outbox row (the O7 trigger).
