@@ -125,7 +125,7 @@
     {/if}
   {/if}
   {#if signInAgain}<p role="alert" class="text-destructive mb-2 text-sm">Sign in again to confirm it's you. <a class="underline" href="/sign-in">Sign in again</a></p>{/if}
-  <ProviderSettings providers={data.providers} email={data.email} notice={linkNotice(page.url.searchParams)} {stepUp} />
+  <ProviderSettings providers={data.providers} email={data.secondStep.email} notice={linkNotice(page.url.searchParams)} {stepUp} />
 </section>
 
 {#if open === 'setup'}
