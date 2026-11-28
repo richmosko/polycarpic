@@ -2,8 +2,40 @@
 //  - the real limit holds in e2e: six wrong /second-step/confirm-code calls inside a minute, the 6th is 429 with BetterAuth's standard body, and the
 //    page shows its rate-limit message (S26). It waits for the bucket to empty first (support.quiet) and never raises the limit, forges an address or resets it.
 //  - no log line of web or the service holds a code, a secret or a password from any spec of this run (R10, S3).
+import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { allEmailedCodes, base, flows, PASSWORD, quiet, readLog, seed, outboxMark, codeFor, slot, openSetup } from './support.ts';
+import { totp } from '../../../../tests/db/helpers/totp.ts';
+import { allEmailedCodes, base, flows, PASSWORD, quiet, readLog, seed, outboxMark, codeFor, signInUi, slot, openSetup } from './support.ts';
+
+// Moved here from second-step-locked.spec.ts (POLY-88): BetterAuth's findVerificationValue deletes EVERY expired verification row after each
+// lookup, so another spec's sign-in landing between the expiry below and the click removed the hold, and the page showed "Sign in again"
+// instead (measured: one unrelated lookup in that gap reproduces it). This project runs after every other spec, one test at a time.
+test.describe('an expired hold on a locked account', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test('a locked account with an EXPIRED hold answers 429 with no band, and the page shows the no-band fallback (ruling 3dac70df)  [red if: an expired hold is told a band, or the page invents one]', async ({ page }) => {
+    const u = seed<Record<string, { email: string; secret: string }>>('lock-users.json')['lockexp']!;
+    const s = seed<{ testServer: unknown; db: string; password: string }>('seeds.json');
+    process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+    const { must } = await import('../../../../tests/db/helpers/sql.ts');
+    const answers: { status: number; body: string }[] = [];
+    page.on('response', async (r) => { if (r.url().endsWith('/api/auth/two-factor/verify-totp')) answers.push({ status: r.status(), body: await r.text().catch(() => '') }); });
+    await signInUi(page, u.email, s.password);
+    await page.waitForURL('**/sign-in/second-step**');
+    await slot('/two-factor/verify-totp'); // first: it can wait over a minute
+    // Expire the hold's own verification row, found by the sha-256 (base64url) of the cookie's identifier.
+    const hold = (await page.context().cookies()).find((c) => /two_factor/.test(c.name))!;
+    const id = decodeURIComponent(hold.value).split('.')[0]!;
+    const hit = must(`UPDATE public.verification SET expires_at = now() - interval '1 second' WHERE identifier = '${createHash('sha256').update(id).digest('base64url')}' RETURNING 1`, s.db).rows.length;
+    expect(hit, 'the hold row was expired').toBe(1);
+    await page.getByLabel('6-digit code').fill(totp(u.secret));
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByText(/codes are paused for this account/i)).toBeVisible();
+    await expect(page.locator('body')).toContainText(/try again later/i);
+    await expect(page.locator('body')).not.toContainText(/under an hour|in a few hours|within a day/i);
+    expect(answers.at(-1)?.status, 'the refusal').toBe(429);
+    expect(answers.at(-1)?.body).not.toContain('pausedFor');
+  });
+});
 
 test('the 6th wrong confirm-code is 429, the page says so, and the limit is the real one  [red if: the limit is off, raised or per-user, or the page shows nothing for a 429]', async ({ page }) => {
   test.setTimeout(180_000);

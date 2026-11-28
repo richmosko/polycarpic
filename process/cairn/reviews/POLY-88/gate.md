@@ -26,6 +26,14 @@ Tree `6366f376`, in a qa worktree, after deleting `apps/web/build`, `.svelte-kit
 | Operator CLI unittest | see "Not provable by this gate" |
 | Operator tool unittest (`tests/infra/operator`; this loop changes nothing there) | not run by me (same hook); run by team-lead on the tip: **93 tests, OK** |
 
+### Re-run on the tip, after the web fix `528eae4e` (ux page review) landed behind the gate run
+
+On `ea909233`: `turbo run test`, `typecheck`, `eslint` and the bundle-list suite green. The web e2e suite was then **red, 2 failed**:
+- **W1:** `528eae4e` turned the "sign in again" line into an information note with new words (DESIGN @ 3cfa96b0). The test now asserts that note (`role="status"`, no alert).
+- **`second-step-locked` EXPIRED hold:** an older race, not this feature's code. It failed in my first full run, in this one, and again after a first partial fix; it passed in the gate run, in the control on `main` and alone. Cause, **measured**: BetterAuth's `findVerificationValue` deletes every expired verification row after each lookup, so another spec's request between the test's expiry and its click removes the hold; a scratch copy of the test with one unrelated lookup in that gap fails with the same page. Taking the limiter slot first was not enough. The test moved, with its assertions unchanged, to `rate-limit.spec.ts`, whose project runs after every other spec, one test at a time.
+
+With both fixed (`apps/web/tests` only): **e2e 101 passed, 5.0 min**; `eslint` exit 0.
+
 ## Suite times, same day, same machine, against `main`'s tree
 
 One run each, back to back, quiet machine. `main` is a `git archive` export of `origin/main` with its own install.

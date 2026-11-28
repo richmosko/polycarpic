@@ -289,7 +289,9 @@ test.describe('Settings: linking and unlinking', () => {
     const seen = await consent(page, () => asserted);
     await open(page, on('/settings/second-step'));
     await row(page, 'github').getByRole('button', { name: 'Link GitHub' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Sign in again to confirm it’s you.' })).toBeVisible();
+    // DESIGN @ 3cfa96b0: an information note (role="status", not an error), not an alert.
+    await expect(page.getByRole('status').filter({ hasText: 'Linking or unlinking needs a recent sign-in.' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     expect(seen, 'no provider URL was followed').toEqual([]);
     const signedOut = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-out') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Sign in again' }).click();
