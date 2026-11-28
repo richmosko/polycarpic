@@ -146,3 +146,12 @@ Tests (qa), added to the architect's: duplicate `link` dropped; wrong case dropp
 ### O3: the decode-once rule (architect comment @ 8ecadcf9)
 
 **No objection.** The value passes only when both the raw value and the value decoded once resolve to our origin, and an undecodable value is refused. That closes all eight O3 cases, and `/a%20b` still passes. A double-encoded `/%252F/evil.example` passes both checks. That is correct only while nothing downstream decodes the target a second time, so one test (qa) pins it: that value is accepted, and the `Location` BetterAuth emits for it is the same string, not decoded. If any layer is found to decode twice, the check moves to a decode-until-stable loop.
+
+### Exemptions in standing pins for `app.invitation_live(bytea)` (qa-engineer-88)
+
+**All three ruled as listed, plus one tightening on (1).** No other widening.
+1. **`pgtap/10_session_handle.sql`, the bytea pin.** That pin stops a hash from becoming a way in. `invitation_live` answers a boolean and enters nothing, so it may be exempt, but exempt by signature, not by name, so that a later `invitation_live(bytea, text)` overload or a changed return type trips the pin: `p.oid <> 'app.invitation_live(bytea)'::regprocedure`, beside the existing three names. Add one assertion in the same file: its return type is `boolean` (`prorettype = 'bool'::regtype`) and it is not `SETOF`.
+2. **`pgtap/08_poly_auth_grants.sql`.** poly_auth's EXECUTE set goes from 24 to 25 with `app.invitation_live(bytea)` in `want_fn` and in the `routine_privileges` list.
+3. **`tests/db/auth-service-grants.test.ts`.** The same one entry in the function list.
+
+Its own pins stay in `pgtap/12` (EXECUTE for poly_auth only; poly_app, poly_operator and PUBLIC refused; the true/false cases red against a body that returns true).
