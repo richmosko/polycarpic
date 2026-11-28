@@ -146,7 +146,7 @@
           {#if r.onlyWayIn}
             {onlyWayInHelp(r.provider, providers)}
           {:else if r.account}
-            {linkedLine(r.account.createdAt)}You can sign in with {providerName} instead of your password; the second step is still asked.
+            {linkedLine(r.account.createdAt)}You can sign in with {providerName}{accounts && hasPassword(accounts) ? ' instead of your password' : ''}; the second step is still asked.
           {:else}
             Not linked. Linking needs a {providerName} account whose confirmed email is {email}.
           {/if}
@@ -189,7 +189,7 @@
       <Dialog.Overlay class="fixed inset-0 z-40 bg-black/50" />
       <Dialog.Content class="bg-card text-card-foreground border-border fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-6 shadow-lg">
         <Dialog.Title class="font-heading text-lg font-semibold">Unlink {providerName}?</Dialog.Title>
-        <Dialog.Description class="text-muted-foreground mt-1 text-sm">You won’t be able to sign in with {providerName}. Your password, second step and data stay as they are. We’ll send a note about it to {email}.</Dialog.Description>
+        <Dialog.Description class="text-muted-foreground mt-1 text-sm">You won’t be able to sign in with {providerName}. Your data and your other ways to sign in stay as they are. We’ll send a note about it to {email}.</Dialog.Description>
         <div class="mt-4 flex justify-end gap-2">
           <button type="button" class={ghost} onclick={() => (unlinking = null)}>Cancel</button>
           <button type="button" class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none aria-disabled:opacity-50" aria-disabled={busy ? 'true' : undefined} onclick={unlink}>Unlink {providerName}</button>

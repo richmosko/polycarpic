@@ -196,6 +196,8 @@
       </div>
     {:else}
       <CodeField bind:value={code} bind:input={codeEl} invalid={codeError} />
+      <!-- With no provider buttons the line sits under the field; it is what the blocked submit reads. -->
+      {#if needsCode && !hasProviders}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
     {/if}
 
     <div class="auth-section-break">{hasProviders ? 'Then create your account, with Google, GitHub or email' : 'Then create your account with email'}</div>
@@ -221,7 +223,7 @@
         <PasswordInput id="sign-up-password" name="password" autocomplete="new-password" placeholder="At least 12 characters" minlength={12} maxlength={128} required aria-describedby={error ? 'sign-up-error' : undefined} bind:value={password} />
         {#if error}<p id="sign-up-error" class="cap-error" role="alert">{error}</p>{/if}
       </div>
-      <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={needsCode && hasProviders ? 'need-code' : undefined}>Create account</button>
+      <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={needsCode ? 'need-code' : undefined}>Create account</button>
     </form>
 
     <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in</a></p>

@@ -13,7 +13,7 @@
 .auth-shell .auth-form-pane { display: flex; flex-direction: column; align-items: center; padding: 48px 64px; }
 .auth-shell .auth-logo { align-self: flex-start; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 700; font-size: 18px; }
 .auth-shell .auth-logo svg { width: 24px; height: 24px; flex-shrink: 0; color: var(--primary); }
-.auth-shell .auth-form-inner { max-width: 380px; width: 100%; margin: auto 0; text-align: center; }
+.auth-shell .auth-form-inner { max-width: 380px; width: 100%; margin: auto 0; padding-top: 24px; text-align: center; }
 
 .auth-shell .auth-title { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
 /* The title or a note focused on arrival after a redirect keeps the focus, so it is read first, and shows no ring: it is not a control. */
@@ -103,5 +103,4 @@
   .auth-shell { grid-template-columns: 1fr; }
   .auth-shell .auth-visual-pane { display: none; }
   .auth-shell .auth-form-pane { padding: 24px 16px; }
-  .auth-shell .auth-logo { margin-bottom: 24px; }
 }
