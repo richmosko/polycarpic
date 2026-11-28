@@ -122,3 +122,7 @@ Conditions on `invitation_live` (binding; the addendum states them):
 5. Tests: a cross-origin `POST /link-social` is refused (T6). A callback that carries a session and a sign-in state goes to `/settings?link=refused` and writes no user (T8). A second sign-in with the same provider writes no outbox row (O7 trigger).
 
 Nothing else changes. None of the five blocks the builders starting on R1, R2 and R7.
+
+### A2 @ f4874182
+
+A2 carries the five items at 7b373d70 as written; the earlier A2 text is withdrawn. **The design is cleared for the build.** Next is the build review at a named sha.
