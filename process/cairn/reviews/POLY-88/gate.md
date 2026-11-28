@@ -24,7 +24,7 @@ Tree `6366f376`, in a qa worktree, after deleting `apps/web/build`, `.svelte-kit
 | provision box build; `shellcheck` (CI's list) | exit 0 |
 | `vitest.provision.config.ts` | 9 files, 275 passed |
 | Operator CLI unittest | see "Not provable by this gate" |
-| Operator tool unittest (`tests/infra/operator`; this loop changes nothing there) | not run by me: same hook |
+| Operator tool unittest (`tests/infra/operator`; this loop changes nothing there) | not run by me (same hook); run by team-lead on the tip: **93 tests, OK** |
 
 ## Suite times, same day, same machine, against `main`'s tree
 
@@ -41,8 +41,8 @@ One run each, back to back, quiet machine. `main` is a `git archive` export of `
 | Item | Where it is proved |
 |---|---|
 | Criterion 1: both buttons complete sign-in on staging (ruling R13 steps 4 to 6) | The Principal's run, with notes on POLY-88. **Not done.** |
-| `image` job: built-image check, scans, Caddy log test with `code` and `state` under `/api/auth/callback/*` (O14, `tests/infra/image/caddy-edge.test.ts`), backup suite | CI only. Red in run 46190375157 on 4a56c1b6 (web smoke had no configuration; fixed @ 0cb1999f, the smoke text run against a local build: passes, fails with its assertion inverted). Green run: **pending** (team-lead dispatches; add the run id here) |
-| `deploy-real` job | CI only. Red in run 46190375157 (the box lacked the provider files; fixed @ 0cb1999f; **not run locally**). Green run: **pending** (team-lead dispatches; add the run id here) |
+| `image` job: built-image check, scans, Caddy log test with `code` and `state` under `/api/auth/callback/*` (O14, `tests/infra/image/caddy-edge.test.ts`), backup suite | CI only. Red in run 46190375157 on 4a56c1b6 (web smoke had no configuration; fixed @ 0cb1999f, the smoke text run against a local build: passes, fails with its assertion inverted). **Green: CI run 46191870801 on 0cb1999f, all ten jobs** (reported by team-lead). Later commits to `6366f376` are test-only; the PR run covers the tip |
+| `deploy-real` job | CI only. Red in run 46190375157 (the box lacked the provider files; fixed @ 0cb1999f; **not run locally**). **Green: CI run 46191870801 on 0cb1999f** (reported by team-lead) |
 | Operator CLI step, `python3 -m unittest discover -s tests/infra/ops -t tests/infra/ops` | The `test_run_guard` hook refuses it for a teammate, and I did not work around it. Run by team-lead on tip f01e49df (contains cc628767; nothing under `tests/infra/ops` or `infra/ops` changed since): **667 tests, OK**, 137.8 s |
 | CI run 46190375157, job `db` ("one answer, whatever the address has" expected invite-only) | Test lag behind seceng V2. d6483888 updates it for **google and github**; both pass in the gate run. |
 
