@@ -255,6 +255,10 @@ const ROWS: Row[] = [
   ['prod operator in a second profile', (s) => { svc(s, 'prod', 'operator').profiles = ['operator', 'extra']; }, 'operator-one-shot', 'profiles not exactly [operator]'],
   ['prod operator without logging driver none', (s) => { delete svc(s, 'prod', 'operator').logging; }, 'operator-one-shot', 'the invitation link on stdout reaches the log driver (A1.1)'],
   ['staging operator with the json-file log driver', (s) => { svc(s, 'staging', 'operator').logging = { driver: 'json-file' }; }, 'operator-one-shot', 'only the absence of logging is checked, not the driver'],
+  // POLY-88 R9 (O16): web holds the public client ids and never a client secret; nobody but auth and web holds a provider file
+  ...(['prod', 'staging'] as const).flatMap((p) => ['oauth_google_secret', 'oauth_github_secret'].map((name) =>
+    [`${p} web mounts ${name}`, (s: any) => { giveSecret(s[p], p === 'prod', 'web', name); }, 'secret-matrix', 'web may hold a client secret'] as [string, (s: any) => void, string, string])),
+  ['prod worker mounts a provider client id', (s) => { giveSecret(s.prod, true, 'worker', 'oauth_google_client_id'); }, 'secret-matrix', 'every service may hold a provider file'],
   // R1
   ['Caddy site block without the headers snippet', (s) => { s.text['infra/caddy/Caddyfile'] = s.text['infra/caddy/Caddyfile']!.replace('\ttls {$POLY_TLS}\n\timport security_headers\n', '\ttls {$POLY_TLS}\n'); }, 'caddy-headers', 'per-site snippet import not checked'],
   ['Caddy snippet lacks nosniff', (s) => { s.text['infra/caddy/Caddyfile'] = s.text['infra/caddy/Caddyfile']!.replace('\t\tX-Content-Type-Options "nosniff"\n', ''); }, 'caddy-headers', 'snippet contents not checked'],
@@ -269,6 +273,15 @@ describe.concurrent('compose-policy lint: fail fixtures (pass baseline + one mut
     const r = await runSet(mut);
     expect(r.code, `${name}: ${r.err}`).not.toBe(0);
     expect(r.err).toMatch(rule(id));
+  });
+  it('POLY-88 R9 control: auth with the four provider files and web with the two client ids pass, in prod and staging  [red if: the matrix refuses the ruled mounts]', async () => {
+    const r = await runSet((s) => {
+      for (const p of ['prod', 'staging'] as const) {
+        for (const name of ['oauth_google_client_id', 'oauth_google_secret', 'oauth_github_client_id', 'oauth_github_secret']) giveSecret(s[p], p === 'prod', 'auth', name);
+        for (const name of ['oauth_google_client_id', 'oauth_github_client_id']) giveSecret(s[p], p === 'prod', 'web', name);
+      }
+    });
+    expect(r.code, r.err).toBe(0);
   });
   // The "turns red when" column, kept machine-readable so the table above is the single source.
   it('every row documents the mutation that turns it red', async () => {

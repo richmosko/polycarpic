@@ -294,9 +294,9 @@ describe('private-CA mode gates the OAuth routes (C-76)', () => {
     const [[, real], [, priv]] = await instances();
     const u = e.seedUser();
     const { cookie } = await e.signIn(u.email, priv);
-    const reqs = () => [post('/sign-in/social', { provider: 'google', callbackURL: '/' }), get('/callback/google?code=x&state=y'), post('/link-social', { provider: 'google' }, cookie)];
+    const reqs = () => [post('/sign-in/social', { provider: 'google' }), get('/callback/google?code=x&state=y'), post('/link-social', { provider: 'google' }, cookie)];
     for (const r of reqs()) expect((await e.handle(r, priv)).status, 'private-ca').toBe(404);
-    const real0 = await e.handle(post('/sign-in/social', { provider: 'google', callbackURL: '/' }), real);
+    const real0 = await e.handle(post('/sign-in/social', { provider: 'google' }), real);
     expect(real0.status).toBe(200);
     expect(real0.headers.get('location') ?? JSON.stringify(await body(real0))).toMatch(/accounts\.google\.com/);
     void jar; void BASE;

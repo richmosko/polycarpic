@@ -27,6 +27,8 @@ export type Identity = {
   emailsStatus?: number;
   /** The token endpoint answers an OAuth error. */
   tokenError?: boolean;
+  /** The token call fails at once with a TimeoutError carrying this message, with no deadline having fired. */
+  tokenThrows?: string;
   /** This call never answers (until its signal aborts). `-body`: the headers arrive and the body never ends. */
   hang?: 'token' | 'token-body' | 'user' | 'user-body' | 'emails' | 'emails-body';
 };
@@ -43,6 +45,8 @@ const unb64 = (s: string) => JSON.parse(Buffer.from(s, 'base64url').toString('ut
 const subOf = (i: Identity) => i.sub ?? createHash('sha256').update(i.email).digest('hex').slice(0, 20);
 const ghId = (i: Identity) => Number.parseInt(createHash('sha256').update(subOf(i)).digest('hex').slice(0, 10), 16);
 
+/** The `account.account_id` BetterAuth stores for this identity (Google: `sub`; GitHub: the numeric id), for a seeded link. */
+export const accountIdFor = (p: 'google' | 'github', i: Identity): string => (p === 'google' ? subOf(i) : String(ghId(i)));
 /** The `code` the provider's consent page would send back for this identity. */
 export const codeFor = (i: Identity): string => `qacode.${b64(i)}`;
 const identityIn = (value: string, prefix: string): Identity => {
@@ -85,6 +89,7 @@ async function answer(url: URL, method: string, headers: Headers, body: string, 
     const i = identityIn(code, 'qacode');
     const s = stall(i, 'token');
     if (s) return s;
+    if (i.tokenThrows) throw new DOMException(i.tokenThrows, 'TimeoutError');
     if (i.tokenError) return json({ error: 'invalid_grant', error_description: 'qa: refused', echoed_code: code }, at.startsWith('github') ? 200 : 400);
     const t = tokensOf(i);
     return at.startsWith('github')

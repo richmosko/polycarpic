@@ -7,7 +7,7 @@
 //                    with tlsMode 'real-domain' | 'private-ca' (ASSUMED value for the first).
 //   @poly/db/auth  : currentClient() -> { kind, client } | null (R2), withContextFreeTx, authPool
 //   @poly/auth routing-pool.ts : createRoutingPool()
-//   @poly/tenancy  : claimInvitation(tx, { email, token }) stub that throws InvitationRequired (R3). Tests mock that one export.
+//   @poly/tenancy  : claimInvitation(tx, { email, tokenHash }) (POLY-88 R1); the old stub that throws InvitationRequired (R3). Tests mock that one export.
 // The migration chain is the real one (0004_auth_second_step adds two_factor, passkey, user.second_step_at/two_factor_enabled,
 // session.recent_auth_at). Users are seeded as superuser; sessions come from a real sign-in so no cookie name is guessed.
 import { createHmac } from 'node:crypto';
@@ -15,7 +15,10 @@ import { vi } from 'vitest';
 import { cloneMigrated, dbEnv } from './api';
 import { closeSql, must } from './sql.ts';
 import { legacyMailer } from './legacy-mailer.ts';
+import { accountIdFor, codeFor, installIdp } from './idp.ts';
 import { magicLink } from 'better-auth/plugins';
+
+installIdp(); // POLY-88 R8 harness rule: the provider stand-in wraps fetch before any auth instance is built
 
 export const BASE = 'https://app.qa.test';
 export const SECRET = 'qa-auth-secret-0123456789abcdef0123456789abcdef';
@@ -27,7 +30,8 @@ export type Env = Awaited<ReturnType<typeof boot>>;
 /** Switch for the one mocked export: claimInvitation. `impl` null = the ruling's real stub (throws InvitationRequired).
  *  A test file declares: vi.mock('../../packages/tenancy/src/index.ts', async (o) => (await import('./helpers/auth')).claimFactory(o)) */
 // One object on globalThis: boot() calls vi.resetModules(), which would otherwise give the mock factory a second copy of this module.
-type Claim = { impl: null | ((tx: unknown, a: { email: string; token: string | null }, real: (tx: unknown, a: { email: string; token: string | null }) => Promise<unknown>) => Promise<unknown>) };
+type ClaimArgs = { email: string; tokenHash: Buffer }; // POLY-88 R1: a 32-byte hash, never null
+type Claim = { impl: null | ((tx: unknown, a: ClaimArgs, real: (tx: unknown, a: ClaimArgs) => Promise<unknown>) => Promise<unknown>) };
 export const claim: Claim = ((globalThis as { __polyClaim?: Claim }).__polyClaim ??= { impl: null });
 export async function claimFactory(orig: () => Promise<unknown>) {
   const real = (await orig()) as Record<string, any>;
@@ -116,24 +120,20 @@ export async function boot() {
     const name = res.headers.getSetCookie().map((c) => c.split('=')[0]).find((n) => /session_token/.test(n))!;
     return `${name}=${encodeURIComponent(`${token}.${createHmac('sha256', SECRET).update(token).digest('base64')}`)}`;
   }
-  /** Google, stubbed at the network edge only: the token endpoint answers with an unsigned id_token for `email`. */
-  async function oauth(email: string, a: any, verified = true) {
-    const real = globalThis.fetch;
-    const idt = ['{"alg":"none"}', JSON.stringify({ sub: `sub-${email}`, email, email_verified: verified, name: 'Oauth Person', iss: 'https://accounts.google.com', aud: 'qa-google' })]
-      .map((x) => Buffer.from(x).toString('base64url')).join('.') + '.';
-    vi.stubGlobal('fetch', async (i: any, init?: any) => {
-      const u = String(i?.url ?? i);
-      if (/oauth2\.googleapis\.com\/token/.test(u)) return new Response(JSON.stringify({ access_token: 'at', id_token: idt, token_type: 'Bearer', expires_in: 3600 }), { headers: { 'content-type': 'application/json' } });
-      if (/googleapis\.com/.test(u)) return new Response(JSON.stringify({ sub: `sub-${email}`, email, email_verified: verified, name: 'Oauth Person' }), { headers: { 'content-type': 'application/json' } });
-      return real(i, init);
-    });
-    try {
-      const start = await handle(post('/sign-in/social', { provider: 'google', callbackURL: '/' }), a);
-      const cookie = jar('', start);
-      const loc = (await start.clone().json().catch(() => ({})) as any).url ?? start.headers.get('location');
-      const state = new URL(loc).searchParams.get('state')!;
-      return await handle(get(`/callback/google?code=qa-code&state=${state}`, cookie), a);
-    } finally { vi.stubGlobal('fetch', real); }
+  /**
+   * A Google round trip through the stand-in (helpers/idp.ts). POLY-88: implicit linking is off, so an EXISTING user signs in only through a
+   * linked account; this helper seeds that row (superuser fixture) unless `link: false`. A new account needs `token`, its invitation code.
+   */
+  async function oauth(email: string, a: any, verified = true, o: { token?: string; link?: boolean } = {}) {
+    if (o.link !== false)
+      must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) SELECT '${accountIdFor('google', { email })}', 'google', u.id, now() FROM public."user" u
+        WHERE u.email = '${email}' AND NOT EXISTS (SELECT 1 FROM public.account x WHERE x.user_id = u.id AND x.provider_id = 'google')`, db);
+    const start = await handle(post('/sign-in/social', { provider: 'google', ...(o.token ? { invitationToken: o.token } : {}) }), a);
+    const cookie = jar('', start);
+    const loc = ((await start.clone().json().catch(() => ({}))) as any).url ?? start.headers.get('location');
+    if (!loc) throw new Error(`oauth: the start gave no authorize URL: ${start.status} ${await start.clone().text()}`);
+    const state = new URL(loc).searchParams.get('state')!;
+    return handle(get(`/callback/google?code=${codeFor({ email, verified })}&state=${state}`, cookie), a);
   }
   const sessionRow = (cookieEmail: string) =>
     must(`SELECT s.id, s.token FROM public.session s JOIN public."user" u ON u.id = s.user_id WHERE u.email = '${cookieEmail}' ORDER BY s.created_at DESC LIMIT 1`, db).rows[0];

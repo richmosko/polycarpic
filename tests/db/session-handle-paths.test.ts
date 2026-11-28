@@ -213,7 +213,8 @@ describe('R5.1 the handle cookie and R8 the cookie scope', () => {
     const hold = held.headers.getSetCookie().find((c) => /two_factor/.test(c))!;
     expect(hold).toMatch(/^__Secure-better-auth\./);
     expect(hold).toMatch(/;\s*Path=\/api\/auth(;|$)/i);
-    const start = await e.handle(post('/sign-in/social', { provider: 'google', callbackURL: '/' }));
+    const start = await e.handle(post('/sign-in/social', { provider: 'google' }));
+    expect(start.headers.getSetCookie().length, 'precondition: the start set its state cookie').toBeGreaterThan(0);
     for (const c of start.headers.getSetCookie()) { expect(c).toMatch(/^__Secure-better-auth\./); expect(c).toMatch(/;\s*Path=\/api\/auth(;|$)/i); }
   });
   it('authOptions fixes prefix and attributes itself: an AuthInput cannot change them [red if: they are input-controlled]', async () => {

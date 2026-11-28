@@ -100,11 +100,11 @@ describe('D2 backup codes: every change outside a spend we can see is noticed, a
     setCodes(u.id, 'ZZ');
     expect(outbox(e, u.id)).toEqual([]);
   });
-  it('the outbox kind list is exactly method_added, method_removed, backup_codes_replaced, backup_code_used, password_changed; one row per (user, kind, transaction) [red if: a kind is missing or the merge key is absent]', () => {
+  it('the outbox kind list is exactly method_added, method_removed, backup_codes_replaced, backup_code_used, password_changed, provider_linked, provider_unlinked (POLY-88 R1); one row per (user, kind, transaction) [red if: a kind is missing or the merge key is absent]', () => {
     const u = e.seedUser();
     const ins = (k: string) => `INSERT INTO app.mail_outbox (user_id, kind, to_address, payload) VALUES ('${u.id}', '${k}', '${u.email}', '{}'::jsonb)`;
     const attempt = (sql: string) => psql(`BEGIN; ${sql}; ROLLBACK`, e.db);
-    for (const k of ['method_added', 'method_removed', 'backup_codes_replaced', 'backup_code_used', 'password_changed']) {
+    for (const k of ['method_added', 'method_removed', 'backup_codes_replaced', 'backup_code_used', 'password_changed', 'provider_linked', 'provider_unlinked']) {
       const r = attempt(ins(k));
       expect(r.ok, `${k}: ${r.err}`).toBe(true);
     }

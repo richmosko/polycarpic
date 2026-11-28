@@ -8,14 +8,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PW, boot, claim, get, jar, post, teardown, url, type Env } from './helpers/auth';
 import { must } from './helpers/sql';
-import { newToken, seedInvitation } from './helpers/invitation';
+import { newToken, seedInvitation, tokenHash } from './helpers/invitation';
 import { USER_INSERTING } from '../../packages/auth/src/route-policy.ts';
 
 vi.mock('../../packages/tenancy/src/index.ts', async (o) => (await import('./helpers/auth')).claimFactory(o as any));
 
 let e: Env;
 let auth: any;
-const seen: { kind: string | undefined; txid: string; email: string; token: string | null }[] = [];
+const seen: { kind: string | undefined; txid: string; email: string; tokenHash: Buffer }[] = [];
 
 beforeAll(async () => {
   e = await boot();
@@ -34,7 +34,7 @@ const accepting = () => {
   // POLY-87: the mock only records now and then runs the REAL claim, so every sign-up below needs a real invitation (invite()).
   claim.impl = async (tx, a, real) => {
     const t = (await e.dba.clientOf(tx).query('select txid_current()::text t')).rows[0].t as string;
-    seen.push({ kind: e.dba.currentClient()?.kind, txid: t, email: a.email, token: a.token });
+    seen.push({ kind: e.dba.currentClient()?.kind, txid: t, email: a.email, tokenHash: a.tokenHash });
     return real(tx, a);
   };
 };
@@ -43,7 +43,7 @@ const invite = (email: string) => seedInvitation({ db: e.db, email, role: 'viewe
 const users = (email: string) => e.count(`SELECT 1 FROM public."user" WHERE email = '${email}'`);
 const stamp = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-const oauthCallback = (email: string, a = auth) => e.oauth(email, a);
+const oauthCallback = (email: string, token?: string, a = auth) => e.oauth(email, a, true, { token });
 
 const drivers: Record<string, (email: string, token?: string) => Promise<Response>> = {
   '/sign-up/email': (email, token = newToken()) => e.handle(post('/sign-up/email', { email, password: PW, name: 'Signed Up', invitationToken: token }), auth),
@@ -53,8 +53,10 @@ const drivers: Record<string, (email: string, token?: string) => Promise<Respons
     const m = e.mails.find((x) => x.email === email)!;
     return e.handle(get(`/magic-link/verify?token=${m.token}&callbackURL=/`), auth);
   },
-  '/callback/:id': (email) => oauthCallback(email),
+  '/callback/:id': (email, token) => oauthCallback(email, token),
 };
+// POLY-88 R2: /magic-link/verify can no longer create a user (no token travels with it); it stays in USER_INSERTING, wrapped, and refuses.
+const INSERTING_OK = ['/sign-up/email', '/callback/:id'];
 
 describe('criterion 11: every user-inserting route runs inside withContextFreeTx', () => {
   it('USER_INSERTING lists exactly sign-up/email, callback/:id, magic-link/verify, and /sign-in/social is not one  [red if: a route that can insert a user is unlisted (S8, R3)]', () => {
@@ -62,7 +64,7 @@ describe('criterion 11: every user-inserting route runs inside withContextFreeTx
     expect(Object.keys(drivers).sort()).toEqual([...USER_INSERTING].sort());
   });
 
-  for (const path of Object.keys(drivers))
+  for (const path of INSERTING_OK)
     it(`${path}: creates the user inside the wrapper, in the transaction the wrapper opened  [red if: the handler runs this route on the plain pool or under a signed-in request]`, async () => {
       accepting();
       const email = `wrap-${stamp()}@qa.test`;
@@ -70,14 +72,14 @@ describe('criterion 11: every user-inserting route runs inside withContextFreeTx
       const res = await drivers[path](email, token);
       expect(res.status, await res.clone().text()).toBeLessThan(400);
       expect(users(email)).toBe(1);
-      // /sign-up/email claims twice (route hook, then the user hook; ruling R3); the other two routes once
+      // /sign-up/email claims twice (route hook, then the user hook; ruling R3); the callback once
       expect(seen).toHaveLength(path === '/sign-up/email' ? 2 : 1);
       for (const s of seen) {
         expect(s.email).toBe(email);
         expect(s.kind).toBe('withContextFreeTx');
         expect(userTx(email)).toBe(s.txid);
-        expect(s.token).toBe(path === '/sign-up/email' ? token : null);
-      } // OAuth and magic link match by verified email (R3, U2)
+        expect(s.tokenHash).toEqual(tokenHash(token));
+      } // POLY-88: every claim carries the invitation's token hash
     });
 
   for (const path of Object.keys(drivers))
@@ -141,11 +143,10 @@ describe('S1/P1: commit only on success', () => {
     expect(res.headers.getSetCookie()).toEqual([]);
   });
 
-  it('magic-link verify whose session insert is refused leaves no user row  [red if: a 3xx to the error page is committed]', async () => {
+  it('a provider callback whose session insert is refused leaves no user row  [red if: a 3xx answer of a failed callback is committed]', async () => {
     accepting();
     const email = `refuse-${stamp()}@qa.test`;
-    invite(email);
-    const res = await drivers['/magic-link/verify'](email);
+    const res = await drivers['/callback/:id'](email, invite(email));
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(users(email)).toBe(0);
     expect(res.headers.getSetCookie().some((c) => /session_token=[^;]/.test(c))).toBe(false);

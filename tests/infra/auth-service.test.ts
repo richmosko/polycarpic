@@ -130,3 +130,34 @@ for (const f of ['prod.yml', 'staging.yml']) {
     });
   });
 }
+
+// POLY-88 R9 (ruling @ f353842c; seceng O15, O16): the four provider files. auth mounts all four; web the two public client ids and never a
+// secret; nobody else mounts any. The deploy guard's policy names them, so an install.sh from this tree lets the render through.
+const PROVIDER_FILES: Record<string, string[]> = {
+  auth: ['oauth_google_client_id', 'oauth_google_secret', 'oauth_github_client_id', 'oauth_github_secret'],
+  web: ['oauth_google_client_id', 'oauth_github_client_id'],
+};
+const ENV_NAME = (t: string) => `${t.replace(/_secret$/, '_secret').toUpperCase()}_FILE`;
+for (const f of ['prod.yml', 'staging.yml']) {
+  describe(`POLY-88 R9 ${f}: the provider files`, () => {
+    const d = doc(f);
+    const dirOf = f === 'prod.yml' ? '/etc/polycarpic/secrets' : '/etc/polycarpic/staging-secrets';
+    const roleOf = (n: string): 'auth' | 'web' | 'other' => (/(^|-)auth$/.test(n) ? 'auth' : /(^|-)web$/.test(n) ? 'web' : 'other');
+    it('each service mounts exactly its provider files, each from its own service directory, and names each by its *_FILE variable  [red if: web mounts a secret, auth lacks a file, or another service mounts one]', () => {
+      for (const [n, s] of Object.entries<any>(d.services)) {
+        const role = roleOf(n);
+        const got = secretsOf(s).filter((x) => /oauth_/.test(`${x.source} ${x.target}`));
+        expect(got.map((x) => x.target).sort(), n).toEqual([...(PROVIDER_FILES[role] ?? [])].sort());
+        for (const x of got) expect(d.secrets[x.source]?.file, `${n} ${x.source}`).toBe(`${dirOf}/${role}/${x.target}`);
+        const env = Object.entries<any>(s.environment ?? {}).filter(([k]) => /OAUTH_/.test(k)).map(([k, v]) => `${k}=${v}`).sort();
+        expect(env, n).toEqual((PROVIDER_FILES[role] ?? []).map((t) => `${ENV_NAME(t)}=/run/secrets/${t}`).sort());
+      }
+      expect(Object.keys(d.services).filter((n) => roleOf(n) !== 'other').map(roleOf).sort()).toEqual(['auth', 'web']);
+    });
+    it('compose-allow.json lists every provider file path of this project  [red if: the installed guard would hold the deploy forever]', () => {
+      const allow = read('infra/deploy/compose-allow.json');
+      for (const [role, files] of Object.entries(PROVIDER_FILES)) for (const t of files) expect(allow, `${role}/${t}`).toContain(`"${dirOf}/${role}/${t}"`);
+      for (const t of ['oauth_google_secret', 'oauth_github_secret']) expect(allow).not.toContain(`${dirOf}/web/${t}`);
+    });
+  });
+}

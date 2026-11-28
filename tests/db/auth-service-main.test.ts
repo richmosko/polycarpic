@@ -99,6 +99,37 @@ describe('R1.2 startup checks: exit unless current_user is poly_auth, the secret
   });
 });
 
+// POLY-88 R9: the service passes the configured providers to authOptions, from the mounted files and from nothing else.
+describe('POLY-88 R9: the providers the running service offers', () => {
+  const ORIGIN = 'https://app.qa-providers.com';
+  const providerEnv = (o: { google: [string, string]; github: [string, string] }, over: Record<string, string> = {}) => envFor(db, {
+    TLS_MODE: 'real-domain', PUBLIC_ORIGIN: ORIGIN,
+    OAUTH_GOOGLE_CLIENT_ID_FILE: file('gid', `${o.google[0]}\n`), OAUTH_GOOGLE_SECRET_FILE: file('gsec', `${o.google[1]}\n`),
+    OAUTH_GITHUB_CLIENT_ID_FILE: file('hid', `${o.github[0]}\n`), OAUTH_GITHUB_SECRET_FILE: file('hsec', `${o.github[1]}\n`), ...over,
+  });
+  const VALUE = ['qa', 'main', 'provider', 'value'].join('-');
+  let ip = 0;
+  const social = (s: Svc, provider: string) => fetch(`${s.publicOrigin}/api/auth/sign-in/social`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, 'x-forwarded-for': `203.0.113.${++ip}` }, body: JSON.stringify({ provider }) });
+
+  it('both files real: /sign-in/social answers the provider\'s URL with the client id from the file; the other provider, both `none`, answers 404 Not found  [red if: main.ts passes no providers, or turns a `none` one on]', async () => {
+    const s = await start(providerEnv({ google: ['qa-main-google-id', VALUE], github: ['none', 'none'] }));
+    try {
+      const on = await social(s, 'google');
+      expect(on.status, await on.clone().text()).toBe(200);
+      const u = new URL(((await on.json()) as { url: string }).url);
+      expect([u.hostname, u.searchParams.get('client_id'), u.searchParams.get('redirect_uri')]).toEqual(['accounts.google.com', 'qa-main-google-id', `${ORIGIN}/api/auth/callback/google`]);
+      const off = await social(s, 'github');
+      expect([off.status, await off.json()]).toEqual([404, { message: 'Not found' }]);
+    } finally { await s.close(); }
+  });
+  it('a half-configured provider, and a provider in private-CA mode, refuse start  [red if: the service starts with half a provider, or offers one on the home box]', async () => {
+    const refused = async (env: Record<string, string>) => { try { const s = await start(env); await s.close(); return false; } catch { return true; } };
+    expect(await refused(providerEnv({ google: ['qa-main-google-id', 'none'], github: ['none', 'none'] })), 'half').toBe(true);
+    expect(await refused(providerEnv({ google: ['qa-main-google-id', VALUE], github: ['none', 'none'] }, { TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'https://app.qa.test' })), 'private-ca').toBe(true);
+    expect(await refused(providerEnv({ google: ['none', 'none'], github: ['none', 'none'] }, { TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'https://app.qa.test' })), 'control: none in private-CA mode starts').toBe(false);
+  });
+});
+
 // POLY-160 R5 (C23, C24): the database lost under a running auth service. A request that needs it answers an error and writes auth.request_failed; the service keeps running and the next
 // request, once the database is back, works. [red if: survive() is removed from the auth pool: the process ends with an unhandled client error]
 describe('the database lost under the auth service (POLY-160 R5)', () => {

@@ -13,15 +13,15 @@ test.describe('sign-in form', () => {
   test('a wrong password shows the error, and the next submit still sends a request and signs in  [red if: the form is dead after one failure]', async ({ page }) => {
     await page.goto(`${base}/sign-in?next=/dashboard`);
     await page.waitForLoadState('networkidle');
-    await page.getByLabel(/email/i).fill(EMAIL);
-    await page.getByLabel(/password/i).fill('not the password at all');
+    await page.getByLabel('Email', { exact: true }).fill(EMAIL);
+    await page.getByLabel('Password', { exact: true }).fill('not the password at all');
     await slot('/sign-in/email');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('alert')).toBeVisible();
-    await page.getByLabel(/password/i).fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await slot('/sign-in/email'); // the wait for a limiter slot comes before the request is watched for: waitForRequest has its own 15 s clock
     const sent = page.waitForRequest((r) => r.url().endsWith('/api/auth/sign-in/email') && r.method() === 'POST');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await sent;
     await page.waitForURL((u) => u.pathname === '/dashboard');
     // POLY-153 R8 (C4): after a REAL sign-in, the handle is __Host- at Path=/ and BetterAuth's cookies are __Secure- at Path=/api/auth.
@@ -84,10 +84,10 @@ test.describe('signed in', () => {
     const page = await context.newPage();
     await page.goto(`${base}/sign-in?next=/dashboard`);
     await page.waitForLoadState('networkidle');
-    await page.getByLabel(/email/i).fill(EMAIL);
-    await page.getByLabel(/password/i).fill(PASSWORD);
+    await page.getByLabel('Email', { exact: true }).fill(EMAIL);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await slot('/sign-in/email');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL((u) => u.pathname === '/dashboard');
     await page.waitForLoadState('networkidle');
     await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();

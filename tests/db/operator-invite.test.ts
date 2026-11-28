@@ -216,13 +216,14 @@ describe('C5: the bootstrap rule (claim_invitations / accept_invitations)', () =
     if (m) await e.handle(new Request(`${BASE}/api/auth/magic-link/verify?token=${m.token}&callbackURL=/`, { headers: { origin: BASE } }), auth);
     expect(users(email), 'magic-link/verify').toBe(0);
     await e.oauth(email, auth, true);
-    expect(users(email), 'callback/google').toBe(0);
+    await e.oauth(email, auth, true, { token: t });
+    expect(users(email), 'callback/google, without and with the bootstrap token').toBe(0);
     expect(e.count(`SELECT 1 FROM public.invitation WHERE token_hash = decode('${hex(t)}', 'hex') AND claimed_at IS NULL AND revoked_at IS NULL`)).toBe(1);
-    // the same email now also holds a live operator row: a token-less verified sign-up claims the operator row only
+    // the same email now also holds a live operator row: a verified sign-up with that row's token claims the operator row only
     const op = await invite(email, false);
     expect(op.code, op.err).toBe(0);
     const opTok = tokenOf(op.out);
-    await e.oauth(email, auth, true);
+    await e.oauth(email, auth, true, { token: opTok });
     expect(users(email)).toBe(1);
     expect(row(opTok)[6], 'operator row claimed').toBe('true');
     expect(e.count(`SELECT 1 FROM public.invitation WHERE token_hash = decode('${hex(t)}', 'hex') AND claimed_at IS NULL`), 'bootstrap row untouched').toBe(1);
@@ -440,8 +441,8 @@ describe('C12 (catalog half in TS): definers.json', () => {
 });
 
 // ---------------------------------------------------------------- C1b: second, empty clone
-describe('C1b: a bootstrap invitation is claimed by a verified, token-less Google callback', () => {
-  it('on a second empty clone: --bootstrap exits 0, then a verified token-less callback creates the first user and claims it  [red if: a bootstrap row cannot be claimed token-less on an empty instance]', async () => {
+describe('C1b: a bootstrap invitation is claimed by a verified Google callback that carries its token (POLY-88 R2, S7)', () => {
+  it('on a second empty clone: --bootstrap exits 0; a verified callback with no token creates nobody, and with the token creates the first user and claims it  [red if: a bootstrap row is claimed without its token, or cannot be claimed with it]', async () => {
     await e.dbm.close();
     await e.dba.close(); // not teardown(): the shared sql worker must stay up
     mod = null;
@@ -453,12 +454,15 @@ describe('C1b: a bootstrap invitation is claimed by a verified, token-less Googl
     expect(r.code, r.err).toBe(0);
     const t = tokenOf(r.out);
     await e.oauth(email, auth, true);
+    expect(users(email), 'no token').toBe(0);
+    await e.oauth(email, auth, true, { token: t });
     expect(users(email)).toBe(1);
     expect(row(t)[6]).toBe('true');
     // and an unverified callback for another invited address claims nothing
     const other = `first-u-${stamp()}@qa.test`;
-    expect((await invite(other, false)).code).toBe(0); // plain invite: the instance now has a user
-    await e.oauth(other, auth, false);
+    const plain = await invite(other, false); // plain invite: the instance now has a user
+    expect(plain.code).toBe(0);
+    await e.oauth(other, auth, false, { token: tokenOf(plain.out) });
     expect(users(other)).toBe(0);
   });
 });

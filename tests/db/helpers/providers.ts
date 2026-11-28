@@ -5,7 +5,7 @@ import { get, jar, post, type Env } from './auth';
 import { codeFor, installIdp, type Identity } from './idp.ts';
 import { must } from './sql.ts';
 
-export { installIdp, codeFor, tokensOf, type Identity } from './idp.ts';
+export { installIdp, accountIdFor, codeFor, tokensOf, type Identity } from './idp.ts';
 
 export type Provider = 'google' | 'github';
 export const PROVIDERS: Provider[] = ['google', 'github'];
@@ -79,7 +79,7 @@ export const accountsOf = (db: string, userId: string): string[][] =>
   must(`SELECT provider_id, coalesce(access_token, 'NULL'), coalesce(refresh_token, 'NULL'), coalesce(id_token, 'NULL') FROM public.account WHERE user_id = '${userId}' ORDER BY provider_id`, db).rows as string[][];
 /** What a refused callback must leave unchanged. */
 export const authCounts = (db: string): Record<string, number> => {
-  const r = must(`SELECT (SELECT count(*) FROM public."user"), (SELECT count(*) FROM public.account), (SELECT count(*) FROM public.session), (SELECT count(*) FROM public.membership), (SELECT count(*) FROM public.entity), (SELECT count(*) FROM public.invitation WHERE claimed_at IS NOT NULL), (SELECT count(*) FROM app.mail_outbox), (SELECT count(*) FROM app.audit_event)`, db).rows[0]!;
+  const r = must(`SELECT (SELECT count(*) FROM public."user"), (SELECT count(*) FROM public.account), (SELECT count(*) FROM public.session), (SELECT count(*) FROM public.membership), (SELECT count(*) FROM public.entity), (SELECT count(*) FROM public.invitation WHERE claimed_at IS NOT NULL), (SELECT count(*) FROM app.mail_outbox), (SELECT count(*) FROM public.audit_event)`, db).rows[0]!;
   const [users, accounts, sessions, memberships, entities, claimed, outbox, audit] = r.map(Number);
   return { users: users!, accounts: accounts!, sessions: sessions!, memberships: memberships!, entities: entities!, claimed: claimed!, outbox: outbox!, audit: audit! };
 };

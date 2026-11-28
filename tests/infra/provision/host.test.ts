@@ -421,6 +421,24 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
   const PROD_GEN = ['postgres/db_superuser_password', 'web/db_password_app', 'auth/db_password_auth', 'auth/auth_secret', 'worker/db_password_worker', 'migrate/db_password_migrator', 'operator/db_password_operator', 'backup/db_password_backup'];
   const STAGING_GEN = ['postgres/db_superuser_password', 'web/db_password_app', 'auth/db_password_auth', 'auth/auth_secret', 'worker/db_password_worker', 'migrate/db_password_migrator', 'operator/db_password_operator'];
 
+  // POLY-88 R9: the provider files provision writes as `none` (off), in both roots. They are not generated secrets: four bytes each, alike.
+  const NONE_FILES = ['auth/oauth_google_client_id', 'auth/oauth_google_secret', 'auth/oauth_github_client_id', 'auth/oauth_github_secret', 'web/oauth_google_client_id', 'web/oauth_github_client_id'];
+  const BOTH_NONE = ['secrets', 'staging-secrets'].flatMap((root) => NONE_FILES.map((p) => `${root}/${p}`));
+
+  it('POLY-88 R9: every provider file is written as exactly `none`, 0440 root:<its service gid>, in both roots  [red if: a file is missing (the next deploy is quarantined), or holds anything else]', () => {
+    const r = run(`cd /etc/polycarpic; for f in ${BOTH_NONE.join(' ')}; do printf '%s %s %s\n' "$f" "$(stat -c '%a %u:%g' $f)" "$(tr '\n' '|' < $f)"; done`, { image: HOST });
+    for (const f of BOTH_NONE) {
+      const [root, svc] = f.split('/');
+      const gid = (root === 'secrets' ? GIDS : STAGING_USERS)[svc!];
+      expect(r.out, f).toMatch(new RegExp(`^${f} 440 0:${gid} none\\|?$`, 'm'));
+    }
+  });
+
+  it('POLY-88 R9: a rerun never overwrites a provider file that holds a value, and writes back one that is absent  [red if: provision resets a configured provider to none]', () => {
+    const r = run(`cd /etc/polycarpic; f=staging-secrets/auth/oauth_google_secret; chmod 0640 $f; echo fx-typed-by-operator > $f; chmod 0440 $f; rm secrets/web/oauth_github_client_id; ${HOSTRUN} >/dev/null 2>&1; echo "rc=$?"; cat $f; cat secrets/web/oauth_github_client_id`, { image: HOST });
+    expect(r.out.trim().split('\n')).toEqual(['rc=0', 'fx-typed-by-operator', 'none']);
+  });
+
   it('secrets: both roots 0700; one dir per service root:<gid> 0750; the generated files 0440 root:<gid>; staging has six services and no backup or uploader dir', () => {
     const r = run(`stat -c '%n %a %U:%g' /etc/polycarpic/secrets /etc/polycarpic/staging-secrets /etc/polycarpic/secrets/* /etc/polycarpic/staging-secrets/*`, { image: HOST });
     expect(r.out).toMatch(/^\/etc\/polycarpic\/secrets 700 root:0$/m);
@@ -431,13 +449,14 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
     for (const l of staging) expect(l).toMatch(/ 750 root:\d+$/);
     for (const [root, set] of [['secrets', PROD_GEN], ['staging-secrets', STAGING_GEN]] as const) {
       const f = run(`cd /etc/polycarpic/${root}; stat -c '%n %a %U:%g' */*; find . -type f | wc -l`, { image: HOST });
-      for (const p of set) expect(f.out, `${root}/${p}`).toContain(`${p} 440 root:${(root === 'secrets' ? GIDS : STAGING_USERS)[p.split('/')[0]!]}`);
-      expect(Number(f.out.trim().split('\n').pop())).toBe(set.length);
+      for (const p of [...set, ...NONE_FILES]) expect(f.out, `${root}/${p}`).toContain(`${p} 440 root:${(root === 'secrets' ? GIDS : STAGING_USERS)[p.split('/')[0]!]}`);
+      expect(Number(f.out.trim().split('\n').pop())).toBe(set.length + NONE_FILES.length);
     }
   });
 
   it('generated secrets are 32 random bytes in base64, all distinct (prod and staging), never overwritten, and a planted file is kept', () => {
-    const r = run(`cd /etc/polycarpic; for f in secrets/*/* staging-secrets/*/*; do printf '%s %s\\n' "$f" "$(tr -d '\\n' < $f | wc -c)"; done; cat secrets/*/* staging-secrets/*/* | sort | uniq -d | wc -l; cat secrets/*/* staging-secrets/*/* | sha256sum`, { image: HOST });
+    const GEN = [...PROD_GEN.map((p) => `secrets/${p}`), ...STAGING_GEN.map((p) => `staging-secrets/${p}`)].join(' '); // the generated ones, by name
+    const r = run(`cd /etc/polycarpic; for f in ${GEN}; do printf '%s %s\\n' "$f" "$(tr -d '\\n' < $f | wc -c)"; done; cat ${GEN} | sort | uniq -d | wc -l; cat secrets/*/* staging-secrets/*/* | sha256sum`, { image: HOST });
     for (const l of r.out.split('\n').filter((x) => /^(secrets|staging-secrets)\//.test(x))) expect(l, l).toMatch(/ 44$/);
     const tail = r.out.trim().split('\n');
     expect(tail[tail.length - 2]).toBe('0'); // no two files hold equal content
@@ -451,7 +470,7 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
   it('the generated set equals the compose `file:` paths minus the ones set later (compose stays the single source)', () => {
     const files = (f: string) => Object.values((parse(readFileSync(join(ROOT, 'infra', 'compose', f), 'utf8')) as any).secrets ?? {}).map((s: any) => s.file as string);
     const compose = [...files('prod.yml'), ...files('staging.yml'), ...files('edge.yml')].map((p) => p.replace('/etc/polycarpic/', ''));
-    const generated = [...PROD_GEN.map((p) => `secrets/${p}`), ...STAGING_GEN.map((p) => `staging-secrets/${p}`)];
+    const generated = [...PROD_GEN.map((p) => `secrets/${p}`), ...STAGING_GEN.map((p) => `staging-secrets/${p}`), ...BOTH_NONE];
     for (const g of generated) expect(compose, `generated ${g} is not a compose file: path`).toContain(g);
     const later = ['web/plaid_secret', 'auth/resend_api_key', 'worker/resend_api_key', 'worker/credential_keyring', 'uploader/backup_store_credential', 'host/heartbeat_url', 'caddy/staging_basic_auth'];
     const rest = compose.filter((p) => !generated.includes(p));
@@ -504,7 +523,7 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
   });
 
   it('R10: no generated secret appears in the stage output, the fakes\' argv log, /var/log or any file outside its own path', () => {
-    const r = run(`${ENTER} ${HOSTRUN} > /tmp/o 2>&1; cat /etc/polycarpic/secrets/*/* /etc/polycarpic/staging-secrets/*/* > /dev/shm/values; grep -rlF -f /dev/shm/values /etc /var /srv /home /root /tmp /opt --exclude-dir=secrets --exclude-dir=staging-secrets 2>/dev/null; echo done`);
+    const r = run(`${ENTER} ${HOSTRUN} > /tmp/o 2>&1; find /etc/polycarpic/secrets /etc/polycarpic/staging-secrets -type f ! -name "oauth_*" -exec cat {} + > /dev/shm/values; grep -rlF -f /dev/shm/values /etc /var /srv /home /root /tmp /opt --exclude-dir=secrets --exclude-dir=staging-secrets 2>/dev/null; echo done`);
     expect(r.out.trim()).toBe('done');
   });
 });
@@ -661,6 +680,14 @@ describe('provision-check: one planted fault per check, with id, found value and
   it('H8 positive: a fresh inflight file is allowed', () => {
     const r = check('mkdir -p /srv/polycarpic/spool/wal/.inflight; touch /srv/polycarpic/spool/wal/.inflight/seg1');
     expect(find(r.out, 'PASS', 'H8')).toBeDefined();
+  });
+  it('POLY-88 R9 H6: one client id in auth and web passes; one value as two names, a client secret in web, and two alike files holding anything but exactly `none` fail  [red if: the `none` exemption widens, or files_for lacks a provider file]', () => {
+    const put = (f: string, v: string) => `f=/etc/polycarpic/${f}; mkdir -p $(dirname $f); rm -f $f; printf '${v}\\n' > $f; chmod 0440 $f; chgrp "$(stat -c %g $(dirname $f))" $f`;
+    const ok = check([put('secrets/auth/oauth_google_client_id', 'fx-google-client-id-1'), put('secrets/web/oauth_google_client_id', 'fx-google-client-id-1'), put('secrets/auth/oauth_google_secret', 'fx-google-value-2')].join('; '));
+    expect(find(ok.out, 'PASS', 'H6'), ok.out.slice(-800)).toBeDefined();
+    failLine(check([put('secrets/auth/oauth_google_secret', 'fx-same-value'), put('secrets/auth/oauth_github_secret', 'fx-same-value')].join('; ')), 'H6', ['same content']);
+    failLine(check([put('secrets/auth/oauth_google_secret', 'nonex'), put('secrets/auth/oauth_github_secret', 'nonex')].join('; ')), 'H6', ['same content']);
+    failLine(check(put('secrets/web/oauth_google_secret', 'fx-web-must-not')), 'H6', ['oauth_google_secret']);
   });
   it('H9: a host account gaining a service gid, and polyops in the docker group', () => {
     failLine(check('groupadd -g 10001 websvc; usermod -aG websvc polyops'), 'H9', ['polyops', '10001']);

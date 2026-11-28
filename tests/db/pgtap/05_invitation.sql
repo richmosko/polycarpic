@@ -115,11 +115,13 @@ SELECT is((SELECT count(*)::int FROM pg_policy WHERE polrelid = 'public.membersh
     AND polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]
     AND pg_get_expr(polwithcheck, polrelid) ~ 'viewer' AND pg_get_expr(polwithcheck, polrelid) ~ 'current_user_id'), 1, 'S6: one of them is limited to role = viewer for app.current_user_id()');
 
--- ---------------------------------------------------------------- S2: token-less accept needs a verified email
+-- ---------------------------------------------------------------- POLY-88 S1: no token-less accept, verified or not (the roles are pinned in 12)
 SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f6', NULL, $q$SELECT app.accept_invitations(NULL)::text$q$), 'ERR:42501',
-  'S2: a token-less accept for an unverified email is refused (mutation: the verified check missing)');
-SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f7', NULL, $q$SELECT app.accept_invitations(NULL)::text$q$), '00000000-0000-4000-8000-0000000000e1',
-  'S2: a token-less accept for a verified email seats the matching invitation');
+  'POLY-88: a null token is refused for an unverified user (mutation: the $1 IS NULL branch restored)');
+SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f7', NULL, $q$SELECT app.accept_invitations(NULL)::text$q$), 'ERR:42501',
+  'POLY-88: a null token is refused for a verified user too (mutation: the $1 IS NULL branch restored)');
+SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f7', NULL, $q$SELECT app.accept_invitations(sha256('t7'::bytea))::text$q$), '00000000-0000-4000-8000-0000000000e1',
+  'POLY-88 control: the same user is seated with the token');
 
 -- ---------------------------------------------------------------- C16: no-entity invitations
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL, $q$SELECT count(*)::text FROM public.invitation WHERE entity_id IS NULL$q$), '0',
@@ -186,7 +188,7 @@ SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(
   'C30 control: the same claim with no user set succeeds, so the 42501 above is the marker check');
 SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(sha256('t4'::bytea), 'someone.else@qa.test')::text$q$), 'ERR:42501', 'C29: a mismatched email is refused 42501');
 SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(sha256('unknown'::bytea), 'p@qa.test')::text$q$), 'ERR:42501', 'C29: an unknown token is refused 42501');
-SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(NULL, 'u1@qa.test')::text$q$), 'ERR:42501', 'C29: a token-less claim for an email whose invitation is already claimed is refused');
+SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(NULL, 'u1@qa.test')::text$q$), 'ERR:42501', 'POLY-88: a null token is refused by claim_invitations');
 
 -- ---------------------------------------------------------------- C31: set once
 SELECT is(pg_temp.sx($f$UPDATE public.invitation SET revoked_at = now() WHERE id = '00000000-0000-4000-8000-0000000000b6'$f$), 'ok', 'fixture: revoke b6 (a first set is allowed)');

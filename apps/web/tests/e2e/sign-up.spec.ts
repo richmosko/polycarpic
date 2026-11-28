@@ -26,17 +26,13 @@ test.describe('/sign-up with an invitation link', () => {
   test('the form still posts the token it read, as invitationToken  [red if: replaceState happens before the token is read]', async ({ page }) => {
     await page.goto(`${base}/sign-up?invitation=${TOKEN}`);
     await page.waitForLoadState('networkidle');
-    await page.getByLabel(/name/i).fill('Invited Person');
-    await page.getByLabel(/email/i).fill('invited@e2e.test');
-    await page.getByLabel(/password/i).fill('e2e correct horse battery staple');
+    await page.getByLabel('Name', { exact: true }).fill('Invited Person');
+    await page.getByLabel('Email', { exact: true }).fill('invited@e2e.test');
+    await page.getByLabel('Password', { exact: true }).fill('e2e correct horse battery staple');
     const sent = page.waitForRequest((r) => r.url().endsWith('/api/auth/sign-up/email') && r.method() === 'POST');
     await page.getByRole('button', { name: /sign up|create account/i }).click();
     expect((await sent).postDataJSON().invitationToken).toBe(TOKEN);
   });
 
-  test('offers Google and GitHub  [red if: a provider button is missing]', async ({ page }) => {
-    await page.goto(`${base}/sign-up?invitation=${TOKEN}`);
-    await expect(page.getByRole('button', { name: /google/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /github/i })).toBeVisible();
-  });
+  // POLY-88: this server runs in private-CA mode, which offers no provider. The buttons are pinned on the real-domain stack in providers.spec.ts.
 });

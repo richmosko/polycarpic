@@ -163,16 +163,10 @@ const uidOf = (email: string) => must(`SELECT id FROM public."user" WHERE email 
 const personOf = (uid: string) => must(`SELECT id FROM public.entity WHERE self_user_id = '${uid}'`, e.db).rows[0]![0]!;
 const memberships = (uid: string) => must(`SELECT entity_id, role FROM public.membership WHERE user_id = '${uid}' ORDER BY role`, e.db).rows;
 
-/** The three USER_INSERTING routes. The token is carried by /sign-up/email only; the others match by verified email (R3). */
+/** The routes that can create a user. POLY-88: each carries the invitation token; /magic-link/verify carries none and creates nobody (provider-callback.test.ts, S8). */
 const routes: Record<string, (email: string, token: string) => Promise<Response>> = {
   '/sign-up/email': (email, token) => signUp(email, token),
-  '/magic-link/verify': async (email) => {
-    e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), auth);
-    const m = e.mails.find((x) => x.email === email)!;
-    return e.handle(new Request(`https://app.qa.test/api/auth/magic-link/verify?token=${m.token}&callbackURL=/`, { headers: { origin: 'https://app.qa.test' } }), auth);
-  },
-  '/callback/:id': (email) => e.oauth(email, auth),
+  '/callback/:id': (email, token) => e.oauth(email, auth, true, { token }),
 };
 
 describe('condition 6: a viewer entity invitation seats a viewer on that entity, through each route', () => {
@@ -322,7 +316,7 @@ describe('conditions 12, 32: a sign-up missing a step is refused and leaves no u
               const tx: any = e.dba.currentTx();
               if (steps.enter) await tx.enterNewUser(user.id);
               if (steps.provision) await T.provisionOwnPerson(tx); // POLY-152 R3: the Person insert is the definer's
-              if (steps.accept) await T.acceptInvitations(tx, { token: ctx?.body?.invitationToken ?? null });
+              if (steps.accept) await T.acceptInvitations(tx, { tokenHash: tokenHash(ctx!.body!.invitationToken!) });
             },
           },
         },
@@ -388,69 +382,8 @@ describe('condition 24 (S1): the user hook picks the claim mode from the route, 
   });
 });
 
-describe('condition 25 (S2): token-less sign-up needs a verified email', () => {
-  it('a Google callback with email_verified=false for an invited address leaves no user and the invitation unclaimed  [red if: the token-less claim does not check email_verified]', async () => {
-    const o = seedOwnerEntity(e.db);
-    const email = `unver-${stamp()}@qa.test`;
-    const t = seedInvitation({ db: e.db, email, role: 'viewer', entityId: o.entityId, as: o.ownerId });
-    await e.oauth(email, auth, false);
-    expect(users(email)).toBe(0);
-    expect(inviteRow(e.db, t)).toEqual(['', '', '']);
-  });
-
-  // GitHub at the network edge only: token endpoint, /user (profile), /user/emails.
-  const github = async (profileEmail: string | null, emails: { email: string; primary: boolean; verified: boolean }[], a: any) => {
-    const real = globalThis.fetch;
-    const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
-    vi.stubGlobal('fetch', async (i: any, init?: any) => {
-      const u = String(i?.url ?? i);
-      if (/github\.com\/login\/oauth\/access_token/.test(u)) return json({ access_token: 'gh-at', token_type: 'bearer', scope: 'read:user,user:email' });
-      if (/api\.github\.com\/user\/emails/.test(u)) return json(emails);
-      if (/api\.github\.com\/user/.test(u)) return json({ id: 4242, login: 'qa-gh', name: 'GH Person', email: profileEmail, avatar_url: 'https://example.invalid/a.png' });
-      return real(i, init);
-    });
-    try {
-      const start = await e.handle(post('/sign-in/social', { provider: 'github', callbackURL: '/' }), a);
-      const cookie = jar('', start);
-      const loc = ((await start.clone().json().catch(() => ({}))) as any).url ?? start.headers.get('location');
-      const state = new URL(loc).searchParams.get('state')!;
-      return await e.handle(get(`/callback/github?code=qa-code&state=${state}`, cookie), a);
-    } finally { vi.stubGlobal('fetch', real); }
-  };
-  const ghAuth = async () => {
-    try { return await e.mk('real-domain', () => e.A.authOptions(e.input('real-domain', { github: { clientId: 'qa-gh', clientSecret: 'qa-gh-secret' } }))); }
-    catch (err) { return err as Error; }
-  };
-
-  it('options.ts overrides GitHub\'s getUserInfo (not mapProfileToUser), or authOptions refuses a github input (the fallback)  [red if: GitHub is on with the profile email as proof]', async () => {
-    const got = await ghAuth();
-    if (got instanceof Error) { expect(got.message).toMatch(/github/i); return; }
-    const o: any = e.optionsOf('real-domain', { github: { clientId: 'qa-gh', clientSecret: 'qa-gh-secret' } });
-    expect(typeof o.socialProviders?.github?.getUserInfo, 'github.getUserInfo').toBe('function');
-  });
-  it('the GitHub email is the /user/emails entry that is both primary and verified, never the profile email  [red if: the profile email is the proof]', async () => {
-    const a = await ghAuth();
-    if (a instanceof Error) return; // fallback chosen: github is refused outright (previous test)
-    const o = seedOwnerEntity(e.db);
-    const invited = `gh-invited-${stamp()}@qa.test`;
-    const other = `gh-other-${stamp()}@qa.test`;
-    const t = seedInvitation({ db: e.db, email: invited, role: 'viewer', entityId: o.entityId, as: o.ownerId });
-    // profile email is the invited one, but it is not primary and verified: claims nothing
-    await github(invited, [{ email: invited, primary: false, verified: true }, { email: other, primary: true, verified: false }], a);
-    expect(users(invited) + users(other)).toBe(0);
-    expect(inviteRow(e.db, t)).toEqual(['', '', '']);
-    // invited and primary but unverified
-    await github(invited, [{ email: invited, primary: true, verified: false }], a);
-    expect(users(invited)).toBe(0);
-    expect(inviteRow(e.db, t)).toEqual(['', '', '']);
-    // the primary verified entry is the invited address while the profile shows another: claims it
-    const r = await github(other, [{ email: other, primary: false, verified: true }, { email: invited, primary: true, verified: true }], a);
-    expect(r.status, await r.clone().text()).toBeLessThan(400);
-    expect(users(invited)).toBe(1);
-    expect(inviteRow(e.db, t)[0]).toBe(uidOf(invited));
-    expect(users(other)).toBe(0);
-  });
-});
+// Condition 25 (token-less sign-up needs a verified email) went with the token-less claim (POLY-88 R1). The Google and GitHub email proofs
+// (C-05) are pinned per refusal in provider-callback.test.ts.
 
 describe('condition 26 (S3): a password sign-up does not verify the email', () => {
   it('email_verified is false after /sign-up/email, and a later Google callback for that address fails as not linked and adds no account row  [red if: the sign-up marks the email verified, so a provider links onto the account]', async () => {
@@ -462,15 +395,14 @@ describe('condition 26 (S3): a password sign-up does not verify the email', () =
     const uid = uidOf(email);
     expect(must(`SELECT email_verified FROM public."user" WHERE id = '${uid}'`, e.db).rows[0]![0]).toBe('f');
     const before = e.count(`SELECT 1 FROM public.account WHERE user_id = '${uid}'`);
-    const cb = await e.oauth(email, auth);
-    const loc = cb.headers.get('location') ?? '';
-    expect(/error=|account_not_linked/i.test(loc) || cb.status >= 400, `callback answered ${cb.status} ${loc}`).toBe(true);
+    const cb = await e.oauth(email, auth, true, { link: false });
+    expect([cb.status, cb.headers.get('location')]).toEqual([302, '/sign-up?error=invite_only&provider=google']);
     expect(e.count(`SELECT 1 FROM public.account WHERE user_id = '${uid}'`)).toBe(before);
     expect(e.count(`SELECT 1 FROM public.account WHERE user_id = '${uid}' AND provider_id = 'google'`)).toBe(0);
   });
 });
 
-describe('condition 27 (S5): a blocked claim answers 403, and token-less claims do not deadlock', () => {
+describe('condition 27 (S5): a blocked claim answers 403', () => {
   it('a claim blocked longer than lock_timeout answers 403 invitation_required, not 500, with the same body  [red if: the 55P03 surfaces as a 500]', async () => {
     const o = seedOwnerEntity(e.db);
     const email = `s5-${stamp()}@qa.test`;
@@ -490,27 +422,6 @@ describe('condition 27 (S5): a blocked claim answers 403, and token-less claims 
     } finally { holder.kill(); }
     expect(users(email)).toBe(0);
   });
-  it('two token-less sign-ups for one address with two live invitations end without a deadlock (40P01) and with one user  [red if: claims lock rows in different orders]', async () => {
-    const o = seedOwnerEntity(e.db);
-    const o2 = seedOwnerEntity(e.db);
-    const email = `dead-${stamp()}@qa.test`;
-    seedInvitation({ db: e.db, email, role: 'viewer', entityId: o.entityId, as: o.ownerId });
-    seedInvitation({ db: e.db, email, role: 'viewer', entityId: o2.entityId, as: o2.ownerId });
-    const links: string[] = [];
-    for (let i = 0; i < 2; i++) {
-      e.mails.length = 0;
-      await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), auth);
-      links.push(e.mails.find((x) => x.email === email)!.token);
-    }
-    const errs: string[] = [];
-    const spy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errs.push(a.map(String).join(' ')); });
-    try {
-      const rs = await Promise.all(links.map((tok) => e.handle(new Request(`https://app.qa.test/api/auth/magic-link/verify?token=${tok}&callbackURL=/`, { headers: { origin: 'https://app.qa.test' } }), auth)));
-      for (const r of rs) expect(r.status, await r.clone().text()).toBeLessThan(500);
-    } finally { spy.mockRestore(); }
-    expect(errs.join('\n')).not.toMatch(/40P01|deadlock/i);
-    expect(users(email)).toBe(1);
-  });
 });
 
 describe('condition 28 (S8): every refusal looks the same', () => {
@@ -529,7 +440,7 @@ describe('condition 28 (S8): every refusal looks the same', () => {
     expect(Object.keys(JSON.parse(texts[0]!)).sort()).toEqual(['code', 'message']);
     expect(texts[0]).not.toMatch(/4\d{4}|5\d{4}|sql|hint|detail|lock|permission|row-level/i);
   });
-  it('/callback/:id and /magic-link/verify: no invitation, an unverified email and a revoked invitation redirect to one and the same error target  [red if: the redirect differs by cause]', async () => {
+  it('/magic-link/verify: no invitation and a revoked invitation redirect to one and the same error target  [red if: the redirect differs by cause]', async () => {
     const o = seedOwnerEntity(e.db);
     const magic = async (email: string) => {
       e.mails.length = 0;
@@ -544,12 +455,7 @@ describe('condition 28 (S8): every refusal looks the same', () => {
     const m = [await magic(none), await magic(revoked)].map(target);
     expect(m[0], m.join(' | ')).toMatch(/error/i);
     expect(new Set(m).size, m.join(' | ')).toBe(1);
-    const unver = `s8c-${stamp()}@qa.test`;
-    seedInvitation({ db: e.db, email: unver, role: 'viewer', entityId: o.entityId, as: o.ownerId });
-    const c = [await e.oauth(`s8d-${stamp()}@qa.test`, auth), await e.oauth(unver, auth, false), await e.oauth(revoked, auth)].map(target);
-    expect(c[0], c.join(' | ')).toMatch(/error/i);
-    expect(new Set(c).size, c.join(' | ')).toBe(1);
-    expect(users(none) + users(revoked) + users(unver)).toBe(0);
+    expect(users(none) + users(revoked)).toBe(0);
   });
 });
 
