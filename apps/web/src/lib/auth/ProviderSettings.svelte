@@ -106,7 +106,7 @@
   const row = 'border-border flex items-center justify-between gap-4 border-t py-3';
   const btn = 'border-border bg-card hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
   const ghost = 'text-foreground hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent';
-  const note = 'focus-visible:ring-ring wrap-anywhere my-2 flex items-start gap-2 rounded-md border p-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
+  const note = 'wrap-anywhere my-2 flex items-start gap-2 rounded-md border p-3 text-sm focus:outline-none';
   const done = `${note} border-border bg-muted text-muted-foreground`;
   const caution = `${note} text-warning-foreground dark:text-warning border-transparent bg-[color-mix(in_srgb,var(--warning)_14%,var(--card))]`;
 </script>
@@ -131,7 +131,7 @@
 
 {#if providers.length > 0}
   {#if signInAgain}
-    <p role="alert" class="text-destructive border-border border-t py-3 text-sm">Sign in again to confirm it’s you. <button type="button" class="focus-visible:ring-ring rounded underline focus-visible:ring-2 focus-visible:outline-none" onclick={signOutAndSignIn}>Sign in again</button></p>
+    <div class={done} role="status"><Icon name="info" class="mt-0.5 size-4 shrink-0" /><span>Linking or unlinking needs a recent sign-in. <button type="button" class="text-primary focus-visible:ring-ring rounded font-medium underline focus-visible:ring-2 focus-visible:outline-none" onclick={signOutAndSignIn}>Sign in again</button></span></div>
     {#if signInAgainFailed}<p role="alert" class="text-destructive pb-3 text-xs">{signInAgainFailed}</p>{/if}
   {/if}
   {#if loadFailed}
