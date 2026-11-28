@@ -689,6 +689,15 @@ describe('provision-check: one planted fault per check, with id, found value and
     failLine(check([put('secrets/auth/oauth_google_secret', 'nonex'), put('secrets/auth/oauth_github_secret', 'nonex')].join('; ')), 'H6', ['same content']);
     failLine(check(put('secrets/web/oauth_google_secret', 'fx-web-must-not')), 'H6', ['oauth_google_secret']);
   });
+  // seceng V3 (delta read @ cbda18b9): INFRA 8.14 starts the deploy timer only after provision-check passes, and a release that mounts a missing
+  // file is quarantined for good, so one absent provider file must fail H6.
+  for (const f of ['staging-secrets/auth/oauth_google_secret', 'secrets/web/oauth_github_client_id'])
+    it(`POLY-88 V3 H6: with ${f} absent, provision-check prints FAIL H6 naming it and exits 1  [red if: H6 checks only the files that are there]`, () => {
+      const r = check(`rm /etc/polycarpic/${f}; [ ! -e /etc/polycarpic/${f} ] || echo STILL-THERE`, { args: '; echo "rc=$?"' });
+      expect(r.out).not.toContain('STILL-THERE');
+      failLine(r, 'H6', [f, 'missing']);
+      expect(r.out).toMatch(/^rc=1$/m);
+    });
   it('H9: a host account gaining a service gid, and polyops in the docker group', () => {
     failLine(check('groupadd -g 10001 websvc; usermod -aG websvc polyops'), 'H9', ['polyops', '10001']);
     failLine(check('groupadd docker; usermod -aG docker polyops'), 'H9', ['docker']);

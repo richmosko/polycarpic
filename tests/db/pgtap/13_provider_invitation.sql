@@ -126,6 +126,23 @@ SELECT is(pg_temp.new_user('00000000-0000-4000-8000-00000000c0a3', 'fresh@qa.tes
 SELECT is(pg_temp.add_account('00000000-0000-4000-8000-00000000c0a3', 'google'), '1', 'O7: the sign-up''s first account row');
 SELECT is(pg_temp.notices('00000000-0000-4000-8000-00000000c0a3'), ' audit=0', 'O7: a sign-up is not a link: no notice, no audit row (mutation: signup_txid is not read)');
 
+-- ---------------------------------------------------------------- seceng V1: an account row never moves (no attach without an insert, so without a notice)
+SELECT is(pg_temp.sx($f$
+  INSERT INTO public."user" (id, name, email, email_verified) VALUES ('00000000-0000-4000-8000-00000000c0e8', 'A', 'moving@qa.test', true), ('00000000-0000-4000-8000-00000000c0e9', 'V', 'victim@qa.test', true);
+  INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('subject-move-1', 'google', '00000000-0000-4000-8000-00000000c0e8', now());
+$f$), 'ok', 'fixture: an account and another user to move it to');
+CREATE FUNCTION pg_temp.upd(set_clause text) RETURNS text LANGUAGE sql AS
+  $$SELECT pg_temp.run_as('poly_auth', '', format($q$WITH u AS (UPDATE public.account SET %s WHERE user_id = '00000000-0000-4000-8000-00000000c0e8' RETURNING 1) SELECT count(*)::text FROM u$q$, set_clause))$$;
+CREATE FUNCTION pg_temp.moved_row() RETURNS text LANGUAGE sql AS
+  $$SELECT string_agg(user_id::text || ' ' || provider_id || ' ' || account_id, ',') FROM public.account WHERE account_id LIKE 'subject-move-%'$$;
+SELECT is(pg_temp.upd(c), 'ERR:42501 an account''s user, provider and subject never change', 'V1: poly_auth cannot change ' || split_part(c, ' ', 1) || ' (mutation: the account_11_identity_fixed trigger is absent, or skips this column)')
+  FROM unnest(ARRAY[$a$user_id = '00000000-0000-4000-8000-00000000c0e9'$a$, $a$provider_id = 'github'$a$, $a$account_id = 'subject-move-2'$a$]) c;
+SELECT is(pg_temp.moved_row(), '00000000-0000-4000-8000-00000000c0e8 google subject-move-1', 'V1: and the row is unchanged');
+SELECT is(pg_temp.upd($a$user_id = user_id, provider_id = provider_id, account_id = account_id, scope = 'openid', access_token = NULL, updated_at = now()$a$), '1',
+  'V1 control: writing the same three values back, with another column, passes, as BetterAuth''s updates do (mutation: the trigger refuses every update of these columns)');
+SELECT matches(pg_temp.sx($f$UPDATE public.account SET user_id = '00000000-0000-4000-8000-00000000c0e9' WHERE account_id = 'subject-move-1'$f$), '^ERR:42501 an account''s user, provider and subject never change$',
+  'V1: no superuser exemption: a direct superuser move is refused too (mutation: the notice triggers'' superuser skip is copied here)');
+
 -- seceng, "Three standing pins" item 1: the one skip is a superuser session with no SET ROLE (a fixture, a restore). The pg_temp.run_as above and
 -- the SET ROLE here run in a superuser session, and both are noticed.
 SELECT is(pg_temp.sx($f$INSERT INTO public."user" (id, name, email, email_verified) VALUES ('00000000-0000-4000-8000-00000000c0a4', 'R', 'restore@qa.test', true)$f$), 'ok', 'fixture: a user for the maintenance skip');

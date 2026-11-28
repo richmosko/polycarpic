@@ -174,7 +174,7 @@ test.describe('Sign up', () => {
     expect(await page.content()).not.toContain(email);
     expect(await sql(`SELECT count(*) FROM public."user" WHERE email = '${email}'`)).toEqual([['0']]);
   });
-  test('a live code with another Google address lands on "Use the invited address", showing neither address  [red if: it reads as invite-only, or names an address]', async ({ page }) => {
+  test('a live code with another Google address lands on the address page, showing neither address [red if: it reads as invite-only, or names an address]', async ({ page }) => {
     const invited = `e2e-inv-${stamp()}@qa.test`;
     const other = `e2e-other-${stamp()}@qa.test`;
     const token = await invite(invited);
@@ -182,9 +182,11 @@ test.describe('Sign up', () => {
     await open(page, on(`/sign-up?invitation=${token}`));
     await button(page, 'Google').click();
     await page.waitForURL(on('/sign-up?error=address&provider=google'));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Use the invited address');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('That sign-in didn’t match'); // DESIGN @ e5b264db: true of every case that lands here
     const note = page.getByRole('alert');
-    await expect(note).toContainText('Google didn’t confirm the address this invitation was sent to. Nothing was created.');
+    await expect(note).toContainText('Google sign-in didn’t match this invitation. Nothing was created. Continue with the Google account whose confirmed email is the invited address, or create your account with email and password.');
+    await expect(page.getByText('This invitation works only with the address it was sent to.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in with your email and password' })).toHaveAttribute('href', /\/sign-in$/);
     await expect(note).toBeFocused();
     await expect(page.getByLabel('Invitation code', { exact: true })).toHaveValue('');
     const html = await page.content();

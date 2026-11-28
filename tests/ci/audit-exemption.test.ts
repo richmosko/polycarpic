@@ -117,6 +117,12 @@ describe('the bundle holds exactly the committed packages and never picomatch (R
     const rec: string[] = JSON.parse(readFileSync(join(web, '.svelte-kit/bundle-modules.json'), 'utf8'));
     expect(rec.length).toBeGreaterThan(100);
     expect(rec.some((id) => /node_modules\/\.pnpm\/svelte@/.test(id)), 'the client or server record names svelte').toBe(true);
+    // POLY-88 (seceng @ 9e4f964c): tldts is bundled for the server only. No file the browser can fetch names it, source maps included.
+    const filesUnder = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(join(dir, d.name)) : [join(dir, d.name)])) : []);
+    const client = [...filesUnder(join(web, '.svelte-kit/output/client')), ...filesUnder(join(web, 'build/client'))];
+    expect(client.length, 'precondition: the build has client output').toBeGreaterThan(10);
+    expect(client.filter((f) => readFileSync(f, 'utf8').includes('tldts'))).toEqual([]);
+    expect(filesUnder(join(web, 'build/server')).some((f) => readFileSync(f, 'utf8').includes('tldts')), 'control: the server output does name it, so the search can find it').toBe(true);
   }, 300_000);
 
   it('a package imported by a server file only is refused as not in the committed list  [red if: the server side is not read]', () => {

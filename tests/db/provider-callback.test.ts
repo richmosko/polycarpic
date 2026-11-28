@@ -146,16 +146,28 @@ for (const p of PROVIDERS) {
       }
       expect(new Set(Object.values(shapes)).size, JSON.stringify(shapes, null, 1)).toBe(1);
     });
-    it('T5: a VERIFIED existing user with no account for this provider is never signed in by an email match, with no token or with a live one: invite-only, no account row, no session  [red if: disableImplicitLinking is removed]', async () => {
+    it('T5: a VERIFIED existing user with no account for this provider is never signed in by an email match, with no token (invite-only) or with a live one (`address`): no account row, no session  [red if: disableImplicitLinking is removed]', async () => {
       const email = mail(`t5-${p}`);
       const uid = await accepted(other(p), { email }, invite(email).token);
       expect(must(`SELECT email_verified FROM public."user" WHERE id = '${uid}'`, e.db).rows[0]![0], 'precondition: the local user is verified (an unverified one proves nothing here)').toBe('t');
       const before = accountsOf(e.db, uid);
       await refused(p, { email }, loc.inviteOnly(p));
       const live = invite(email);
-      await refused(p, { email }, loc.inviteOnly(p), { token: live.token });
+      await refused(p, { email }, loc.address(p), { token: live.token }); // seceng V2: with a live code every address-dependent refusal answers `address`
       expect(accountsOf(e.db, uid)).toEqual(before);
       expect(inviteRow(e.db, live.token), 'S10: nothing attaches to an existing account').toEqual(['', '', '']);
+    });
+    it('V2 (seceng, limit A with a live code): a provider address that holds an unlinked account here and one that holds none get byte-identical `address` answers; with no code both are invite-only  [red if: account_not_linked is not in the address class, so a code holder learns which addresses have accounts]', async () => {
+      const invited = mail(`v2-inv-${p}`);
+      const { token } = invite(invited);
+      const holder = e.seedUser({ password: false }).email; // an account, with nothing linked to this provider
+      const nobody = mail(`v2-none-${p}`);
+      const shape = async (res: Response) => JSON.stringify([res.status, [...res.headers].filter(([h]) => h !== 'date').sort(), res.headers.getSetCookie().map((c) => c.replace(/^([^=]*=)[^;]*/, '$1')).sort(), await res.text()]);
+      const withAccount = await shape(await refused(p, { email: holder }, loc.address(p), { token, label: 'an address with an account' }));
+      const without = await shape(await refused(p, { email: nobody }, loc.address(p), { token, label: 'an address with none' }));
+      expect(withAccount).toBe(without);
+      for (const email of [holder, nobody]) await refused(p, { email }, loc.inviteOnly(p), { label: `no code, ${email}` });
+      expect(inviteRow(e.db, token)).toEqual(['', '', '']);
     });
     it('a returning user with a linked account signs in with no token and lands on /; a second sign-in stores no provider token  [red if: a sign-in needs a token, or the re-sign-in writes the tokens back]', async () => {
       const email = mail(`ret-${p}`);
@@ -205,6 +217,15 @@ for (const p of PROVIDERS) {
       expect(idp.calls).toEqual([]);
       expect(authCounts(e.db)).toEqual(before);
       await accepted(p, { email }, token);
+    });
+    it('a valid state with no code (M4, no_code) answers `provider`, calls no provider, and clears the flow  [red if: it reads as invite-only]', async () => {
+      const s = await start(e, auth, p);
+      const before = authCounts(e.db);
+      idp.reset();
+      await expectRedirect(await callback(e, auth, p, s.state, s.cookie, { query: { state: s.state } }), loc.loginError(p), 'no code');
+      expect(idp.calls).toEqual([]);
+      expect(authCounts(e.db)).toEqual(before);
+      expect(stateRow(e.db, s.state)).toBeNull();
     });
     it('no state, and a state we never made, answer the Login page  [red if: it is JSON, a 4xx, or BetterAuth\'s own error page]', async () => {
       const code = codeFor({ email: mail('nostate') });
