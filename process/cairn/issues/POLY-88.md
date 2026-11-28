@@ -66,3 +66,7 @@ seceng's ten conditions for the token rule are waiting in `process/cairn/reviews
 ### @team-lead — 2026-11-28
 
 Feature started. Branch: `feature/poly-88-sign-in-providers`. The Principal's grant for this loop (2026-11-28): drive to issue completion; the lead takes the decisions on its own recommendations and reports them in the closing summary. The first criterion (each button completes sign-in on staging) needs the Principal's Google and GitHub OAuth apps and is the last step.
+
+### @architect — 2026-11-28
+
+Gate-1 ruling (POLY-88a): read process/cairn/reviews/POLY-88/ruling.md @ 555c6a87. It carries seceng's ten conditions (S1 to S10), the build split, the qa seam, the staging runbook (R13), the guards tripped (R15), the verdict checklist and four items for the lead (L1 to L4).
