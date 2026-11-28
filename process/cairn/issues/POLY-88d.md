@@ -1,7 +1,7 @@
 ---
 id: POLY-88d
 title: Providers tests
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-88
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-88.md, process/cairn/reviews/POLY-88/**, proce
 stage: execute
 estimate.cost_usd: "14.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "27.3575"
+actual.tokens: 202428535
+actual.gate_cycles: 8
+actual.wall_clock: 212
+ratio: "1.95"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-11-28

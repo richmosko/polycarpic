@@ -1,7 +1,7 @@
 ---
 id: POLY-88c
 title: Providers screens design
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-88
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-88.md, process/cairn/reviews/POLY-88/**, proce
 stage: execute
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "14.9399"
+actual.tokens: 32864325
+actual.gate_cycles: 13
+actual.wall_clock: 184
+ratio: "2.49"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-11-28
