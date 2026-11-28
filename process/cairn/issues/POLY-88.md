@@ -113,3 +113,10 @@ Seam for app.fresh_sign_in() (seceng-88's step-up ruling @ 4f304ad6; no ruling e
 - Call site: packages/auth/src/recent-auth.ts gains requireRecentOrFreshSignIn(). It runs step_up_fresh() first, then fresh_sign_in(), on the request's client, and fails closed when there is no client. route-policy.ts calls it for /link-social and /unlink-account only; every other step-up path keeps requireRecentAuth() unchanged.
 - Refusal: the same 403 {"code":"step_up_required","message":"step_up_required"}.
 - Tests (qa): seceng's seven @ 4f304ad6. The pgtap/08 count and the auth-service-grants list each gain this one entry, the only exemption.
+
+### @architect — 2026-11-28
+
+Two last additions, decided by the lead; they close the additions for this loop.
+(1) The Linked <date> line in Settings gets no new source. frontend-lead-88 measures what GET /api/auth/list-accounts returns once the backend lands. If it carries the account's createdAt, the row shows Linked <date>. If it does not, the row shows Linked with no date, and ux-designer-88 drops the date from DESIGN 5.15.
+(2) /unlink-account joins LIMITED in packages/auth/src/options.ts (5 a minute per IP and path; backend-lead-88). Test (qa): the 6th unlink in a minute answers 429, and no account row is removed.
+Anything further that is not a defect in what is ruled goes on a follow-up list for the lead, not into this loop.
