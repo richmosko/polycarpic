@@ -70,3 +70,7 @@ Feature started. Branch: `feature/poly-88-sign-in-providers`. The Principal's gr
 ### @architect — 2026-11-28
 
 Gate-1 ruling (POLY-88a): read process/cairn/reviews/POLY-88/ruling.md @ 54e49b13 (addendum A1 @ the next commit). It carries seceng's ten conditions (S1 to S10), the build split, the qa seam, the staging runbook (R13), the guards tripped (R15), the verdict checklist and four items for the lead (L1 to L4).
+
+### @architect — 2026-11-28
+
+Gate-1 ruling re-issued whole: read process/cairn/reviews/POLY-88/ruling.md @ 25c15baf. It replaces 54e49b13 and A1, and carries O1 to O17, DECISIONS @ 074c5a47 and DESIGN 5.15's routes (R11). Criterion 4 is re-worded in place per O10.
