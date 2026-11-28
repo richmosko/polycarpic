@@ -443,6 +443,12 @@ describe('S6, R3: only the canonical code starts a provider flow', () => {
     }
     expect((await start(e, googleOnly, 'google')).res.status, 'the configured one starts').toBe(200);
   });
+  it('O15: the callback of a provider that is off is the same 404 Not found, and the configured one\'s callback is not  [red if: an off provider keeps a callback]', async () => {
+    const googleOnly = await e.mk();
+    const off = await e.handle(get('/callback/github?code=x&state=y'), googleOnly);
+    expect([off.status, await off.json()]).toEqual([404, { message: 'Not found' }]);
+    expect((await e.handle(get('/callback/google?code=x&state=y'), googleOnly)).status).toBe(302);
+  });
 });
 
 describe('S8: magic-link verify claims nothing, whatever the instance allows', () => {
