@@ -254,3 +254,15 @@ Each check named in (b) and (c) has a test showing it fails: provision-check on 
 - `invitation_live`: STABLE, definer, `search_path=''`, poly_auth only; called once, after the rollback, from the state's hash.
 - `fresh_sign_in`: poly_auth only, a 300 s window on the database clock, refused for a future `created_at`, `second_step_at` null; it serves the two routes only.
 - `my_second_step`: re-revoked from PUBLIC after the re-create.
+
+### Delta read @ cbda18b9 (V1–V3)
+
+- **V1 met.** `account_11_identity_fixed` (`BEFORE UPDATE`, `app.refuse_account_move()`) refuses a change of `user_id`, `provider_id` or `account_id` with 42501, on every row and with no superuser exemption (as L2 has it for the founder rules). The function must be revoked from PUBLIC like every other new function, or pgtap/10's "no login role executes a new function it is not listed for" goes red; that is not an exemption. qa's tests are owed: each of the three changes refused as poly_auth, and a re-sign-in and a link's update still pass.
+- **V2 met.** `ADDRESS_CODES` includes `account_not_linked`. Owed: T5's live-token line expects `address`, plus the byte-identical pair.
+- **V3, the three differences, ruled:**
+  - (b) **Accepted: the gate starts the timer on exit 0 or 3.** It is sound because exit 3 cannot hide a failure: the summary tests `n_fail` before `n_wait` (`provision-check.sh`, the summary block), so any FAIL is exit 1. The prose "a WAIT naming staging is also a stop" stays as the operator's second look.
+  - **The missing-file FAIL in H6 is a real fix.** My V3 text assumed a check that did not exist. It needs its red test (qa): H6 with one `oauth_*` file absent prints FAIL H6 and exits 1. The runbook's citation of `tests/infra/provision/host.test.ts` is true only once that test is in, and the verdict checks it.
+  - (c) **Accepted:** `status` with no flag, reading the `app staging` line. The check after the restart (`auth: healthy`, `web: healthy`, exit 0) meets (c).
+  - (d) **Accepted** as confirmed: install.sh runs no systemctl.
+
+Nothing else is open on the backend. The three owed tests (V1, V2, and the H6 red test) are qa's, and they gate the verdict, not the web work.
