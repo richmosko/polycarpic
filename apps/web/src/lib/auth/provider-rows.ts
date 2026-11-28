@@ -2,7 +2,7 @@
 // refuses an unlink of the last account itself.
 import { PROVIDER_NAME, PROVIDER_ORDER, type Provider } from './notice.ts';
 
-export type LinkedAccount = { id: string; providerId: string; createdAt: string };
+export type LinkedAccount = { id: string; providerId: string; createdAt?: string };
 export type ProviderRow = { provider: Provider; account: LinkedAccount | null; onlyWayIn: boolean };
 
 export const hasPassword = (accounts: readonly LinkedAccount[]): boolean => accounts.some((a) => a.providerId === 'credential');
@@ -20,5 +20,8 @@ export function onlyWayInHelp(provider: Provider, configured: readonly Provider[
   return other ? `Your only way to sign in. Link ${PROVIDER_NAME[other]} first, so you keep a way in.` : 'This is your only way to sign in, so it stays linked.';
 }
 
-/** "Nov 12, 2026". */
-export const linkedDate = (iso: string): string => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+/** "Linked Nov 12, 2026.", or "Linked." when the list carries no usable date. */
+export function linkedLine(createdAt: string | undefined): string {
+  const at = new Date(createdAt ?? '');
+  return Number.isNaN(at.getTime()) ? 'Linked.' : `Linked ${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}.`;
+}

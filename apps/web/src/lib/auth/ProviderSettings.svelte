@@ -8,7 +8,7 @@
   import ProviderMark from './ProviderMark.svelte';
   import { TOO_MANY } from './messages';
   import { PROVIDER_NAME, type LinkNotice, type Provider } from './notice';
-  import { hasPassword, linkedDate, onlyWayInHelp, providerRows, type LinkedAccount } from './provider-rows';
+  import { hasPassword, linkedLine, onlyWayInHelp, providerRows, type LinkedAccount } from './provider-rows';
 
   let {
     providers,
@@ -133,7 +133,7 @@
           {#if r.onlyWayIn}
             {onlyWayInHelp(r.provider, providers)}
           {:else if r.account}
-            Linked {linkedDate(r.account.createdAt)}. You can sign in with {providerName} instead of your password; the second step is still asked.
+            {linkedLine(r.account.createdAt)} You can sign in with {providerName} instead of your password; the second step is still asked.
           {:else}
             Not linked. Linking needs a {providerName} account whose confirmed email is {email}.
           {/if}

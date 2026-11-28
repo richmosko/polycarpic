@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasPassword, linkedDate, onlyWayInHelp, providerRows } from './provider-rows.ts';
+import { hasPassword, linkedLine, onlyWayInHelp, providerRows } from './provider-rows.ts';
 
 const acct = (providerId: string) => ({ id: `row-${providerId}`, providerId, createdAt: '2026-11-12T01:00:00.000Z' });
 
@@ -21,7 +21,8 @@ describe('the Settings provider rows', () => {
     expect(onlyWayInHelp('google', ['google', 'github'])).toBe('Your only way to sign in. Link GitHub first, so you keep a way in.');
     expect(onlyWayInHelp('google', ['google'])).toBe('This is your only way to sign in, so it stays linked.');
   });
-  it('writes the linked date as DESIGN has it', () => {
-    expect(linkedDate('2026-11-12T01:00:00.000Z')).toBe('Nov 12, 2026');
+  it('writes the linked line as DESIGN has it, without a date when there is none', () => {
+    expect(linkedLine('2026-11-12T01:00:00.000Z')).toBe('Linked Nov 12, 2026.');
+    for (const v of [undefined, '', 'nonsense']) expect(linkedLine(v)).toBe('Linked.');
   });
 });
