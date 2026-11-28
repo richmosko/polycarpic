@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { codeFor, accountIdFor, type Identity } from '../../../../tests/db/helpers/idp.ts';
-import { base as localBase, seed } from './support.ts';
+import { base as localBase, seed, slot } from './support.ts';
 
 type Stack = { db: string; server: unknown; secret: string; origins: { on: string; none: string } };
 const stack = (): Stack => {
@@ -104,6 +104,7 @@ test.describe('Sign up', () => {
     await expect(page.getByRole('link', { name: 'Use a different code' })).toBeVisible();
     await expect(button(page, 'Google')).not.toHaveAttribute('aria-disabled', 'true');
     expect(page.url()).toBe(on('/sign-up'));
+    await slot('B/sign-in/social');
     const sent = socialBody(page);
     await button(page, 'Google').click();
     expect((await sent).postDataJSON()).toEqual({ provider: 'google', invitationToken: token });
@@ -131,6 +132,7 @@ test.describe('Sign up', () => {
     await page.route('https://accounts.google.com/**', (route) => route.fulfill({ status: 204 })); // a 204 keeps the page, so the field can be read after the hand-off
     await field.fill(`  ${on(`/sign-up?invitation=${code}`)}  `);
     await expect(button(page, 'Google')).not.toHaveAttribute('aria-disabled', 'true');
+    await slot('B/sign-in/social');
     const sent = socialBody(page);
     await button(page, 'Google').click();
     expect((await sent).postDataJSON()).toEqual({ provider: 'google', invitationToken: code });
@@ -161,6 +163,7 @@ test.describe('Sign up', () => {
     const email = `e2e-none-${stamp()}@qa.test`;
     await consent(page, () => ({ email }));
     await open(page, on('/sign-in'));
+    await slot('B/sign-in/social');
     await button(page, 'Google').click();
     await page.waitForURL(on('/sign-up?error=invite_only&provider=google'));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Invitation needed');
@@ -180,6 +183,7 @@ test.describe('Sign up', () => {
     const token = await invite(invited);
     await consent(page, () => ({ email: other }));
     await open(page, on(`/sign-up?invitation=${token}`));
+    await slot('B/sign-in/social');
     await button(page, 'Google').click();
     await page.waitForURL(on('/sign-up?error=address&provider=google'));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('That sign-in didn’t match'); // DESIGN @ e5b264db: true of every case that lands here
@@ -228,21 +232,22 @@ test.describe('no provider configured', () => {
 // ---------------------------------------------------------------- Settings
 test.describe('Settings: linking and unlinking', () => {
   /** A user with a second step and one linked Google account, signed in with a fresh step-up (superuser fixtures). */
-  async function linkedUser(page: Page, o: { fresh: boolean }) {
+  async function linkedUser(page: Page, o: { fresh: boolean; secondStep?: boolean; signedInAgo?: string }) {
     const email = `e2e-set-${stamp()}@qa.test`;
     const [[uid]] = (await sql(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Sam Settings', '${email}', true) RETURNING id`)) as [[string]];
-    await sql(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${uid}', true); UPDATE public."user" SET two_factor_enabled = true, second_step_at = now() WHERE id = '${uid}'; COMMIT;`);
+    if (o.secondStep !== false) await sql(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${uid}', true); UPDATE public."user" SET two_factor_enabled = true, second_step_at = now() WHERE id = '${uid}'; COMMIT;`);
     await sql(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('${accountIdFor('google', { email })}', 'google', '${uid}', now())`);
     const { sessionWithHandle } = await import('../../../../tests/db/helpers/handle.ts');
     process.env.POLY_TEST_SERVER = JSON.stringify(stack().server);
     const s = sessionWithHandle(stack().db, uid, o.fresh ? { fresh: true } : { recentSecondsAgo: 3600 });
+    if (o.signedInAgo) await sql(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET created_at = now() - interval '${o.signedInAgo}', updated_at = now() - interval '${o.signedInAgo}' WHERE id = '${s.id}'; COMMIT;`);
     const signedCookie = encodeURIComponent(`${s.token}.${createHmac('sha256', stack().secret).update(s.token).digest('base64')}`);
     const domain = new URL(stack().origins.on).hostname;
     await page.context().addCookies([
       { name: '__Secure-better-auth.session_token', value: signedCookie, domain, path: '/api/auth', secure: true, httpOnly: true, sameSite: 'Lax' },
       { name: '__Host-poly_handle', value: s.handle, domain, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' },
     ]);
-    return { email, uid };
+    return { email, uid, sessionId: s.id };
   }
   /** The innermost element that holds both the provider's name and its Link or Unlink button: its row. */
   const row = (page: Page, p: 'google' | 'github') => {
@@ -277,6 +282,31 @@ test.describe('Settings: linking and unlinking', () => {
     expect((await done).status()).toBe(200);
     await expect(page.getByRole('status').filter({ hasText: 'GitHub is unlinked.' })).toBeVisible();
     await expect(row(page, 'github').getByRole('button', { name: 'Link GitHub' })).toBeVisible();
+  });
+  test('W1: a provider-only user whose sign-in is six minutes old is asked to sign in again; the button ends that session, the provider signs in fresh, and the link then works  [red if: "Sign in again" leaves the session live, so the provider sign-in is refused and no link is ever possible]', async ({ page }) => {
+    const u = await linkedUser(page, { fresh: false, secondStep: false, signedInAgo: '6 minutes' });
+    let asserted: Identity = { email: u.email }; // what the provider says next
+    const seen = await consent(page, () => asserted);
+    await open(page, on('/settings/second-step'));
+    await row(page, 'github').getByRole('button', { name: 'Link GitHub' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Sign in again to confirm it’s you.' })).toBeVisible();
+    expect(seen, 'no provider URL was followed').toEqual([]);
+    const signedOut = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-out') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Sign in again' }).click();
+    expect((await signedOut).status()).toBe(200);
+    await page.waitForURL(on('/sign-in?next=%2Fsettings%2Fsecond-step'));
+    expect(await sql(`SELECT count(*) FROM public.session WHERE id = '${u.sessionId}'`), 'the old session is gone').toEqual([['0']]);
+    await slot('B/sign-in/social');
+    await button(page, 'Google').click();
+    // The provider callback lands on / (ruling R3; keeping `next` is a follow-up, accepted by seceng), signed in with a new session.
+    await page.waitForURL((url) => url.origin === stack().origins.on && !url.pathname.startsWith('/sign-'));
+    expect(new URL(page.url()).searchParams.get('link'), 'the sign-in was not refused as a link').toBeNull();
+    expect(await sql(`SELECT count(*) FROM public.session WHERE user_id = '${u.uid}'`)).toEqual([['1']]);
+    await open(page, on('/settings/second-step'));
+    asserted = { email: u.email };
+    await row(page, 'github').getByRole('button', { name: 'Link GitHub' }).click();
+    await page.waitForURL(on('/settings/second-step?link=ok'));
+    expect(await sql(`SELECT string_agg(provider_id, ',' ORDER BY provider_id) FROM public.account WHERE user_id = '${u.uid}'`)).toEqual([['github,google']]);
   });
   test('the account\'s email is in the second-step page\'s data and in no other page\'s  [red if: the layout or another page carries the email]', async ({ page }) => {
     const u = await linkedUser(page, { fresh: true });
