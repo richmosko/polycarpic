@@ -2136,3 +2136,6 @@ ol.backup-codes { margin-top: 0; }
    (Google's four colours; GitHub in the text colour). */
 .kv-row .provider-mark svg { display: block; }
 .kv-label > span:first-child:has(.provider-mark) { display: inline-flex; align-items: center; gap: 6px; }
+/* A link inside a note takes the note's ink, underlined, so it reads as
+   part of the sentence at the note's own measured contrast. */
+.auth-note a { color: inherit; text-decoration: underline; font-weight: 600; }
