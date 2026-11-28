@@ -353,3 +353,25 @@ are re-issued for R13. Password accounts on staging with fewer than 12 character
 1. POLY-1.0, before POLY-164: a deploy refuses, without quarantining it, a candidate that mounts a missing secret file (F6).
 2. On POLY-129: the token-to-names check before the account step (already a condition there, per DECISIONS @ 074c5a47).
 3. POLY-M2: Sign in keeps `next` through a provider sign-in (R3 fixes `callbackURL` to `/`; the web gate routes onward).
+
+## Addendum A2: aligned to DESIGN @ 75983ca6 and to seceng's review @ 22c8756a (the last addendum)
+
+B1, B2 and B3 are carried in R7, R1 and R7 above. The changes below replace the text they name.
+- **R4 and R11, outcomes.** There are three.
+  - `invite_only`: `/sign-in?error=invite_only&provider=<p>`, for every refusal that depends on the address or the invitation. The
+    "address" outcome is folded in here.
+  - `provider`: `/sign-in?error=provider&provider=<p>`, for cancelled, provider error, timeout, expired or mismatched state, and a
+    provider mix-up (O4). The `timeout` outcome is folded in here.
+  - With a session (a link): `/settings?link=ok`, or `/settings?link=refused` for every failure.
+
+  Both pages are on Sign in, whatever page the flow started from. The `provider` value is from the route template, and the page may name it.
+- **The definer is dropped.** `app.invitation_live` and its `definers.json` row are removed from R1, R12 and R15. Nothing tells a live
+  token from a dead one.
+- **Screen states.** Sign up keeps `#default`, `#manual`, `#wrong-code`, `#in-flight`, `#no-providers` and `#local`. `#no-providers` is a
+  real domain with both providers `none` (R9).
+- **O15.** R9's refusal to start with a provider on in private-CA mode stands: it is stricter than the form seceng accepted. The routes stay
+  `realDomainOnly`, as a second line.
+- **Seam and verdict.** seceng's T1 to T9 join R12 and the verdict checklist as written in `security-review.md` @ 22c8756a. Two of them are
+  explicitly new: a cross-origin `POST /link-social` is refused (T6); a browser holding a session and finishing a sign-in state (not a link)
+  creates no user and answers per R4 (T8).
+- **Verdict items.** Items 2 and 8 drop "`address` only with a live token" and assert `invite_only` instead. Item 10 asserts `provider`.
