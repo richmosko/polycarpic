@@ -68,3 +68,18 @@ Both are stated for the lead in case either should be a risk row; I recommend ne
 - R9 mounts the client ids into web. A client id is public; web still holds no secret. Accepted.
 - R13 is sound: the callback is the browser's own navigation and carries its cached basic-auth credentials.
 - A1: `/list-accounts` returns no token columns in 1.7.18 (and, after B1, there are none to return).
+
+## Review of the re-issued ruling @ f353842c
+
+**Verdict: nothing blocks the build.** B1 (R7 `accountDropTokens`, verdict 4), B2 (R1 trigger, verdict 5) and B3 (R7, verdict 12) are carried, and so are T1–T9 (R3, R4, R5, R8, R9, R12 and the verdict list). The ten token conditions stay met. The five items put to me:
+
+1. **`app.invitation_live(bytea)`: approved, with these conditions.** What it reveals: to someone who holds a token and finishes a real IdP round trip (5 a minute per IP), whether that token is live. It gives no address. A 32-byte token cannot be guessed, and a holder of a live token learns nothing they could use without the invited address. Conditions: `STABLE`, `SECURITY DEFINER`, `search_path = ''`, EXECUTE to poly_auth only and revoked from PUBLIC; it returns false for null and never raises. It is called only by R4's mapping, after the rollback, with the hash read from the server-set state, never from a request value. pgTAP: true for a live row; false for claimed, revoked, expired, unknown and null; poly_app, poly_operator and PUBLIC are refused EXECUTE. Each is shown red against a body that returns true.
+2. **The hash in the state row: no added reach, as ruled above.** The same SHA-256 is already at rest in `invitation.token_hash`. Reading the row back for R4 and deleting it after the rollback is fine; the delete stays behind the callback's limit.
+3. **One 10 s deadline through an `AsyncLocalStorage`-scoped fetch wrapper: approved.** It replaces my R8 residue, because the token exchange is now really aborted. Conditions: the wrapper is installed once and refuses a second install; it composes the scope's signal into both an `init.signal` and a `Request` argument's own signal; a fetch outside a scope is untouched (test: the mailer's fetch while a callback scope is open in another request); `timeout` is decided by the scope's `signal.aborted`, never by matching an error message. The idle stretch is at most 10 s, under the 15 s limit.
+4. **`none` files and the full O15 refusal: approved.** `half_configured` catches a real id with a `none` secret and the reverse. Web applies the same private-CA rule as auth (no provider on in private-CA mode), so the buttons cannot show where the routes 404.
+5. **Web holds the public client id: accepted; I withdraw the boolean preference.** The id is in every authorize URL, so web code execution gains nothing from it. Web still mounts no secret, and the compose lint refuses a `_secret` mount on web.
+
+**Non-blocking notes for the build (no re-issue needed):**
+- R3's fallback ("require them to equal these constants") contradicts the closed body, which refuses `callbackURL`. Either form is safe. The builder measures first and the code keeps exactly one of the two. A test pins the one kept.
+- A callback that arrives with a session but a sign-in (not link) state goes to `/settings?link=refused` and writes no user. One test.
+- The O7 trigger fires on INSERT and DELETE only, so a re-sign-in sends no notice. A test shows that a second sign-in writes no outbox row.
