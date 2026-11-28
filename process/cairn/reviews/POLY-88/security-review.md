@@ -286,3 +286,7 @@ Read: `apps/web/src/routes/{sign-in,sign-up,settings}/**` (the pages and their l
 - **O14.** The provider buttons follow the `url` the service returns, by `location.assign` (a navigation, outside CSP). There is no form POST to a provider host and no CSP change.
 - **O15.** With no provider on, no buttons render (`NoProviders`). In private-CA mode the list is empty, because config refuses a provider there. `localHost` is the page's own host name, already in the address bar. This is fine, as frontend-lead-88 noted.
 - **tldts.** It is imported only from `providers.server.ts`, and the client-output assertion is owed by qa as ruled.
+
+### W1 delta @ d193eb22
+
+**Met.** "Sign in again" posts `/sign-out`, and only on success goes to the fixed `/sign-in?next=%2Fsettings%2Fsecond-step`; on failure the page stays. Landing on `/` rather than Settings after a provider sign-in is accepted. The security point of W1 is that the user gets a fresh session and the old one ends, and both hold. Keeping `next` through a provider sign-in stays the ruling's follow-up 3. The e2e test reads accordingly: a provider-only user with a 6-minute-old session gets "Sign in again", signs in with the provider, lands on `/`, opens Settings and links within 5 minutes, and the old session row is gone.
