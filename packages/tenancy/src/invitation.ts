@@ -1,4 +1,4 @@
-// Invitation claim and acceptance (POLY-87 ruling R1-R3; SECURITY C-01). The only file that names the two definers
+// Invitation claim and acceptance (POLY-87 ruling R1-R3; SECURITY C-01). The only file that names the invitation definers
 // (layers.json reservedLiterals). Runs SQL through the caller's transaction; the database decides every refusal.
 import { createHash, randomBytes } from 'node:crypto';
 import { sql, type Tx } from '@poly/db';
@@ -30,17 +30,13 @@ function refused(e: unknown): boolean {
   return code === '42501' || code === '55P03';
 }
 
-const hashOf = (token: string | null): Buffer | null => (token === null ? null : hashInvitationToken(token));
-
 /**
- * Locks the live invitation(s) this sign-up may claim, inside the sign-up transaction (SECURITY C-01, ARCH §3.1c).
- * With a token: the one row for that token and email. With null: every live row for the email (the caller proves the
- * email another way). Throws InvitationRequired for every refusal.
+ * Locks the one live invitation this sign-up may claim, inside the sign-up transaction (SECURITY C-01, ARCH §3.1c): the row
+ * for this token hash and this email. There is no claim without a token (POLY-88 R1). Throws InvitationRequired for every refusal.
  */
-export async function claimInvitation(tx: Tx, args: { email: string; token: string | null }): Promise<void> {
-  const hash = hashOf(args.token);
+export async function claimInvitation(tx: Tx, args: { email: string; tokenHash: Buffer }): Promise<void> {
   try {
-    await tx.execute(sql`SELECT app.claim_invitations(${hash}::bytea, ${args.email}::text)`);
+    await tx.execute(sql`SELECT app.claim_invitations(${args.tokenHash}::bytea, ${args.email}::text)`);
   } catch (e) {
     if (refused(e)) throw new InvitationRequired();
     throw e;
@@ -48,15 +44,20 @@ export async function claimInvitation(tx: Tx, args: { email: string; token: stri
 }
 
 /** Binds the claimed rows to the user this transaction inserted and seats viewers. Returns the newest seated entity, or null. */
-export async function acceptInvitations(tx: Tx, args: { token: string | null }): Promise<string | null> {
-  const hash = hashOf(args.token);
+export async function acceptInvitations(tx: Tx, args: { tokenHash: Buffer }): Promise<string | null> {
   try {
-    const r = await tx.execute<{ accept_invitations: string | null }>(sql`SELECT app.accept_invitations(${hash}::bytea)`);
+    const r = await tx.execute<{ accept_invitations: string | null }>(sql`SELECT app.accept_invitations(${args.tokenHash}::bytea)`);
     return r.rows[0]?.accept_invitations ?? null;
   } catch (e) {
     if (refused(e)) throw new InvitationRequired();
     throw e;
   }
+}
+
+/** Whether the hash names an unclaimed, unrevoked, unexpired invitation: a boolean and nothing else (POLY-88 R1, A2.1). */
+export async function invitationLive(tx: Tx, tokenHash: Buffer): Promise<boolean> {
+  const r = await tx.execute<{ invitation_live: boolean }>(sql`SELECT app.invitation_live(${tokenHash}::bytea)`);
+  return r.rows[0]?.invitation_live === true;
 }
 
 /** The entity a signed-in user lands on: the newest membership on an entity other than their own Person, else the Person. */

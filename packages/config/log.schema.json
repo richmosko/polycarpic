@@ -24,7 +24,7 @@
     "job": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]*$", "maxLength": 64 },
     "migration": { "type": "string", "pattern": "^[0-9]{4}_[a-z0-9_]+$", "maxLength": 128 },
     "var": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "maxLength": 64 },
-    "fault": { "type": "string", "enum": ["not_set", "missing", "unreadable", "empty", "multiline", "whitespace", "forbidden", "unregistered", "secret_in_env", "invalid", "mismatch"] },
+    "fault": { "type": "string", "enum": ["not_set", "missing", "unreadable", "empty", "multiline", "whitespace", "forbidden", "unregistered", "secret_in_env", "invalid", "mismatch", "half_configured"] },
     "count": { "type": "integer", "minimum": 0 },
     "ms": { "type": "integer", "minimum": 0, "maximum": 86400000 },
     "deleted": { "type": "integer", "minimum": 0, "maximum": 1000000 },

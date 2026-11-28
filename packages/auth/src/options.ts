@@ -4,6 +4,7 @@ import { passkey } from '@better-auth/passkey';
 import { authFields } from '@poly/db/auth';
 import { magicLink, twoFactor } from 'better-auth/plugins';
 import { githubUserInfo } from './github.ts';
+import { googleUserInfo } from './google.ts';
 import type { Mailer } from '@poly/mail';
 import { secondStepAnchor } from './anchor.ts';
 import { buildSenders } from './mail.ts';
@@ -11,11 +12,11 @@ import { passkeyOnlyHold } from './second-step.ts';
 import { cookieLifetime } from './cookie-lifetime.ts';
 import { routePolicyHook, type TlsMode } from './route-policy.ts';
 import { createRoutingPool } from './routing-pool.ts';
-import { accountDropIdToken, sessionCreateBefore, userCreateAfter, userCreateBefore, userUpdateBefore } from './user-hooks.ts';
+import { accountDropTokens, sessionCreateBefore, userCreateAfter, userCreateBefore, userUpdateBefore } from './user-hooks.ts';
 
 const DAY = 86400;
 /** C-04: five a minute per IP on the credential and verification paths (S19). */
-const LIMITED = ['/sign-in/email', '/sign-in/magic-link', '/sign-up/email', '/request-password-reset', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/passkey/verify-authentication', '/second-step/send-code', '/second-step/confirm-code', '/second-step/reauth/begin', '/second-step/reauth', '/second-step/reauth/passkey', '/callback/*', '/magic-link/verify', '/reset-password', '/second-step/cancel-hold'];
+const LIMITED = ['/sign-in/email', '/sign-in/magic-link', '/sign-up/email', '/request-password-reset', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/passkey/verify-authentication', '/second-step/send-code', '/second-step/confirm-code', '/second-step/reauth/begin', '/second-step/reauth', '/second-step/reauth/passkey', '/callback/*', '/magic-link/verify', '/reset-password', '/second-step/cancel-hold', '/sign-in/social', '/link-social'];
 const customRules = Object.fromEntries(LIMITED.map((p) => [p, { window: 60, max: 5 }]));
 
 export interface Provider {
@@ -36,6 +37,20 @@ export interface AuthInput {
   log?: (event: string, fields: Record<string, unknown>) => void;
 }
 
+const stderrLog = (event: string, fields: Record<string, unknown>): void => console.error(JSON.stringify({ event, ...fields }));
+
+/**
+ * The library's logger. Its message and arguments can quote a code, a state, a provider's answer or a bound value, so only the level and
+ * an error's name and code go on: neither the text nor any data argument.
+ */
+function libraryLog(log: AuthInput['log'] = stderrLog) {
+  return (level: string, _message: string, ...args: unknown[]): void => {
+    const e = args.find((a): a is Error & { code?: unknown } => a instanceof Error);
+    const err = e ? Object.assign(new Error(), { name: e.name, ...(typeof e.code === 'string' ? { code: e.code } : {}) }) : undefined;
+    log(level === 'error' ? 'auth.library_error' : 'auth.library_warn', err ? { err } : {});
+  };
+}
+
 /** Fields are read from db/auth at call time, so the startup check sees exactly the map in force. */
 export function authOptions(input: AuthInput) {
   const f = authFields;
@@ -49,15 +64,21 @@ export function authOptions(input: AuthInput) {
     database: createRoutingPool(),
     emailAndPassword: {
       enabled: true,
+      // POLY-88 R7 (seceng O17): every path that sets a password. The library's defaults are 8 and 128; both are stated.
+      minPasswordLength: 12,
+      maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       // R2.1: 900 s (the library default is 3600). With no mailer the option stays unset, so the route answers RESET_PASSWORD_DISABLED (R1.4).
       resetPasswordTokenExpiresIn: 900,
       ...(input.mailer ? { sendResetPassword: senders.sendResetPassword } : {}),
     },
+    // C-05: each provider's proof of the address is read by our own function, never the library's default (POLY-88 R7).
     socialProviders: {
-      ...(input.google ? { google: input.google } : {}),
+      ...(input.google ? { google: { ...input.google, getUserInfo: googleUserInfo } } : {}),
       ...(input.github ? { github: { ...input.github, getUserInfo: githubUserInfo } } : {}),
     },
+    // POLY-88 R9, seceng O16: BetterAuth's own logger goes through ours, with its text and its data arguments dropped.
+    logger: { level: 'warn' as const, log: libraryLog(input.log) },
     user: {
       modelName: 'user',
       fields: {
@@ -108,7 +129,19 @@ export function authOptions(input: AuthInput) {
         createdAt: f.account.fields.createdAt,
         updatedAt: f.account.fields.updatedAt,
       },
+      // No token is stored (accountDropTokens); this stays as the second line.
       encryptOAuthTokens: true,
+      // POLY-88 R7 (seceng F1, O5, O8): an existing account is never linked by an email match, only from a signed-in session with the
+      // same verified address. No provider is trusted (a trusted one skips the verified check), and the last account is never unlinked.
+      accountLinking: {
+        enabled: true,
+        disableImplicitLinking: true,
+        trustedProviders: [] as string[],
+        allowDifferentEmails: false,
+        requireLocalEmailVerified: true,
+        updateUserInfoOnLink: false,
+        allowUnlinkingAll: false,
+      },
     },
     verification: {
       storeIdentifier: 'hashed' as const,
@@ -137,7 +170,7 @@ export function authOptions(input: AuthInput) {
     databaseHooks: {
       user: { create: { before: userCreateBefore, after: userCreateAfter }, update: { before: userUpdateBefore } },
       session: { create: { before: sessionCreateBefore } },
-      account: { create: { before: accountDropIdToken }, update: { before: accountDropIdToken } },
+      account: { create: { before: accountDropTokens }, update: { before: accountDropTokens } },
     },
     hooks: { before: routePolicyHook(input.tlsMode), after: passkeyOnlyHold },
     plugins: [

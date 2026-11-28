@@ -61,6 +61,9 @@ STAGING_SERVICES="postgres web worker migrate operator auth"
 # service/file pairs generated here (32 random bytes, base64, written once, never overwritten).
 PROD_GENERATED="postgres/db_superuser_password web/db_password_app auth/db_password_auth auth/auth_secret worker/db_password_worker migrate/db_password_migrator operator/db_password_operator backup/db_password_backup"
 STAGING_GENERATED="postgres/db_superuser_password web/db_password_app auth/db_password_auth auth/auth_secret worker/db_password_worker migrate/db_password_migrator operator/db_password_operator"
+# The sign-in providers' files (POLY-88 R9), in both trees: each holds `none` (provider off) until set-secret writes the real value.
+# Compose mounts them, so they must exist before a release that names them runs. An existing file is never overwritten.
+PROVIDER_OFF_FILES="auth/oauth_google_client_id auth/oauth_google_secret auth/oauth_github_client_id auth/oauth_github_secret web/oauth_google_client_id web/oauth_github_client_id"
 
 # ---------------------------------------------------------------- file helpers
 
@@ -456,6 +459,16 @@ secrets_for() { # root services generated
     if [ ! -e "$f" ]; then
       (umask 0377; head -c 32 /dev/urandom | base64 > "$f")
       change "generated ${f#"$ETC"/}"
+    fi
+    [ "$(stat -c %u:%g "$f")" = "0:$gid" ] || chown "root:$gid" "$f"
+    [ "$(stat -c %a "$f")" = 440 ] || chmod 0440 "$f"
+  done
+  for pair in $PROVIDER_OFF_FILES; do
+    svc=${pair%%/*}; f=$root/$pair; gid=$(gid_of "$svc" "$root")
+    refuse_link "$f"
+    if [ ! -e "$f" ]; then
+      (umask 0377; echo none > "$f")
+      change "wrote ${f#"$ETC"/} (provider off)"
     fi
     [ "$(stat -c %u:%g "$f")" = "0:$gid" ] || chown "root:$gid" "$f"
     [ "$(stat -c %a "$f")" = 440 ] || chmod 0440 "$f"

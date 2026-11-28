@@ -64,3 +64,18 @@ export const passwordChangedMail = (o: { at: Date | string; origin: string }): B
   subject: 'Your polycarpic password was changed',
   text: `The password for your polycarpic account was changed on ${utc(o.at)}.\n\nIf you did not change it, someone else may be signed in as you: reset your password at ${o.origin}/sign-in/forgot and tell your operator.`,
 });
+
+export type LinkedProvider = 'google' | 'github';
+const PROVIDER_NAMES: Record<LinkedProvider, string> = { google: 'Google', github: 'GitHub' };
+// The provider's name only, never the address it knows the user by. Several in one transaction are one mail.
+const named = (ps: readonly LinkedProvider[]): string => ps.map((p) => PROVIDER_NAMES[p]).join(' and ');
+
+export const providerLinkedMail = (o: { providers: readonly LinkedProvider[]; at: Date | string }): Body => ({
+  subject: 'A way to sign in was added to your polycarpic account',
+  text: `Sign-in with ${named(o.providers)} was added to your polycarpic account on ${utc(o.at)}. It keeps working if you change your password.\n\nIf you did not add it, someone else may be signed in as you: remove it under Settings, Sign-in and second step, change your password, and tell your operator.`,
+});
+
+export const providerUnlinkedMail = (o: { providers: readonly LinkedProvider[]; at: Date | string }): Body => ({
+  subject: 'A way to sign in was removed from your polycarpic account',
+  text: `Sign-in with ${named(o.providers)} was removed from your polycarpic account on ${utc(o.at)}.\n\nIf you did not remove it, someone else may be signed in as you: change your password and tell your operator.`,
+});

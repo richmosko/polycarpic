@@ -44,6 +44,6 @@ export const passkeyOnlyHold = createAuthMiddleware(async (ctx) => {
   }
   ctx.setCookie(ctx.context.authCookies.sessionToken.name, '', { ...ctx.context.authCookies.sessionToken.attributes, maxAge: 0 });
   ctx.context.newSession = null;
-  if (ctx.method === 'GET') throw ctx.redirect('/sign-in/second-step');
+  if (ctx.method === 'GET') throw ctx.redirect('/sign-in/second-step?with=passkey');
   return ctx.json({ secondStepRequired: 'passkey' });
 });

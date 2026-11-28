@@ -58,4 +58,4 @@ export async function provisionOwnPerson(tx: Tx): Promise<string> {
   return id;
 }
 
-export { InvitationRequired, claimInvitation, acceptInvitations, landingEntity, hashInvitationToken, decodeInvitationToken, newInvitationToken, invitationLink, validOperatorEmail } from './invitation.ts';
+export { InvitationRequired, claimInvitation, acceptInvitations, invitationLive, landingEntity, hashInvitationToken, decodeInvitationToken, newInvitationToken, invitationLink, validOperatorEmail } from './invitation.ts';
