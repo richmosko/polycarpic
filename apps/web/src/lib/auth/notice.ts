@@ -14,4 +14,5 @@ function notice<K extends string>(kinds: readonly K[], query: URLSearchParams): 
 
 export const signInNotice = (query: URLSearchParams) => notice(['provider', 'timeout'] as const, query);
 export const signUpNotice = (query: URLSearchParams) => notice(['provider', 'timeout', 'invite_only', 'address'] as const, query);
-export const linkNotice = (query: URLSearchParams) => pick(['ok', 'refused', 'provider', 'timeout'] as const, query.get('link'));
+export const LINK_NOTICES = ['ok', 'refused', 'provider', 'timeout'] as const;
+export const linkNotice = (query: URLSearchParams) => pick(LINK_NOTICES, query.get('link'));
