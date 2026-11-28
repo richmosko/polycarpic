@@ -131,7 +131,7 @@
 
 {#if providers.length > 0}
   {#if signInAgain}
-    <div class={done} role="status"><Icon name="info" class="mt-0.5 size-4 shrink-0" /><span>Linking or unlinking needs a recent sign-in. <button type="button" class="text-primary focus-visible:ring-ring rounded font-medium underline focus-visible:ring-2 focus-visible:outline-none" onclick={signOutAndSignIn}>Sign in again</button></span></div>
+    <div class={done} role="status"><Icon name="info" class="mt-0.5 size-4 shrink-0" /><span>Linking or unlinking needs a recent sign-in. Sign in again, then come back to Settings to finish. <button type="button" class="text-primary focus-visible:ring-ring rounded font-medium underline focus-visible:ring-2 focus-visible:outline-none" onclick={signOutAndSignIn}>Sign in again</button></span></div>
     {#if signInAgainFailed}<p role="alert" class="text-destructive pb-3 text-xs">{signInAgainFailed}</p>{/if}
   {/if}
   {#if loadFailed}
