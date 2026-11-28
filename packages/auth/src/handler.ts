@@ -126,14 +126,11 @@ function clearingCookie(c: { name: string; attributes: { path?: string; domain?:
 }
 
 /**
- * The codes that mean the provider, or the flow's state, failed (POLY-88 R4): measured on 1.7.18, plus our own provider mismatch.
- * `please_restart_the_process` is in the ruling's list and nowhere in this version's dist. An `error=` the provider sent is classed from
- * the request, not from this list: the library copies it into its own error redirect, so its value could name any code.
+ * The codes that mean the provider, or the flow's state, failed (POLY-88 R4): the four measured on 1.7.18, plus our own provider
+ * mismatch. Any other code is invite-only (fail closed). An `error=` the provider sent is classed from the request, not from this list:
+ * the library copies it into its own error redirect, so its value could name any code.
  */
-const PROVIDER_ERROR_CODES: ReadonlySet<string> = new Set([
-  'state_not_found', 'state_mismatch', 'please_restart_the_process', 'provider_mismatch', 'invalid_code', 'no_code',
-  'invalid_callback_request', 'oauth_provider_not_found', 'issuer_mismatch', 'nonce_binding_missing',
-]);
+const PROVIDER_ERROR_CODES: ReadonlySet<string> = new Set(['state_not_found', 'state_mismatch', 'no_code', 'invalid_code', 'provider_mismatch']);
 /** The refusals that a live code turns into "use the invited address": our claim's, and an address the provider did not confirm. */
 const ADDRESS_CODES: ReadonlySet<string> = new Set(['invitation_required', 'unable_to_get_user_info']);
 

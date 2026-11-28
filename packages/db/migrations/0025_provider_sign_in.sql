@@ -1,6 +1,6 @@
 -- Custom migration (the CHECK statements are generated; the rest is hand-written). Runs as session_user poly_migrator with SET ROLE
 -- poly_owner active (src/migrate.ts). POLY-88 (ruling R1, A2): the sign-up definers refuse a null token (seceng S1), app.invitation_live,
--- and the provider link and unlink notice (O7). It writes no data. Ends on poly_owner.
+-- the provider link and unlink notice (O7), app.fresh_sign_in() and my_second_step's email column. It writes no data. Ends on poly_owner.
 ALTER TABLE "app"."mail_outbox" DROP CONSTRAINT "mail_outbox_kind_check";--> statement-breakpoint
 ALTER TABLE "app"."mail_outbox" ADD CONSTRAINT "mail_outbox_kind_check" CHECK ("app"."mail_outbox"."kind" IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked'));--> statement-breakpoint
 
@@ -110,6 +110,76 @@ CREATE FUNCTION app.invitation_live(bytea) RETURNS boolean
     SELECT EXISTS (SELECT 1 FROM public.invitation i
       WHERE i.token_hash = $1 AND i.claimed_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > pg_catalog.now())
   $$;--> statement-breakpoint
+
+-- The step-up of a user with no second step, for linking and unlinking a provider alone (seceng @ 4f304ad6): the marker session is under
+-- 300 seconds old by the database's clock, and not from the future. False for a user with a second step, for no marker and for no
+-- session; it never raises. app.step_up_fresh() is unchanged.
+CREATE FUNCTION app.fresh_sign_in() RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = ''
+  AS $$
+    SELECT EXISTS (SELECT 1 FROM public.session s JOIN public."user" u ON u.id = s.user_id
+                   WHERE s.id = app.current_session_id() AND s.user_id = app.current_user_id() AND u.second_step_at IS NULL
+                     AND s.created_at <= pg_catalog.now() AND s.created_at > pg_catalog.now() - interval '300 seconds')
+  $$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.fresh_sign_in() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.fresh_sign_in() TO poly_auth;--> statement-breakpoint
+
+-- 0018's definer with one more column: the caller's own email, for Settings' provider rows. The return type changes, so it is dropped and
+-- made again; a new function is executable by PUBLIC, so the revoke and the grant are made again with it.
+DROP FUNCTION app.my_second_step();--> statement-breakpoint
+CREATE FUNCTION app.my_second_step()
+  RETURNS TABLE (second_step_at timestamptz, totp_added_at timestamptz, passkeys jsonb, challenge_expires_at timestamptz,
+                 resend_available_at timestamptz, grant_expires_at timestamptz, needs_a_method boolean, codes_paused boolean, email text)
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  #variable_conflict use_column
+  DECLARE
+    v_uid uuid;
+    v_sid uuid;
+    v_third timestamptz;
+    v_wrong bigint;
+  BEGIN
+    IF pg_catalog.regexp_replace(pg_catalog.btrim(pg_catalog.current_query()), ';\s*$', '') IS DISTINCT FROM 'SELECT * FROM app.my_second_step()' THEN
+      RAISE EXCEPTION 'a second-step definer must be called on its own' USING ERRCODE = '42501';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned() AND t.kind = 'session') THEN
+      RAISE EXCEPTION 'a web session is required' USING ERRCODE = '42501';
+    END IF;
+    v_uid := app.current_user_id();
+    v_sid := app.current_session_id();
+    IF v_uid IS NULL OR v_sid IS NULL THEN
+      RAISE EXCEPTION 'no user in context' USING ERRCODE = '42501';
+    END IF;
+    -- The 3-in-15-minutes rule (issue_email_challenge): the third-newest challenge in the window, when there are three.
+    SELECT c.created_at INTO v_third FROM app.email_challenge c
+      WHERE c.user_id = v_uid AND c.created_at > pg_catalog.now() - interval '15 minutes'
+      ORDER BY c.created_at DESC OFFSET 2 LIMIT 1;
+    SELECT coalesce(pg_catalog.sum(c.attempts), 0) INTO v_wrong FROM app.email_challenge c
+      WHERE c.user_id = v_uid AND c.created_at > pg_catalog.now() - interval '24 hours';
+    RETURN QUERY SELECT
+      u.second_step_at,
+      (SELECT t.created_at FROM public.two_factor t WHERE t.user_id = v_uid AND t.verified ORDER BY t.created_at LIMIT 1),
+      coalesce((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', k.id, 'name', k.name, 'created_at', k.created_at) ORDER BY k.created_at, k.id)
+                  FROM public.passkey k WHERE k.user_id = v_uid), '[]'::jsonb),
+      (SELECT c.expires_at FROM app.email_challenge c
+        WHERE c.user_id = v_uid AND c.session_id = v_sid AND c.purpose = 'first_enrolment' AND c.used_at IS NULL AND c.expires_at > pg_catalog.now()
+        ORDER BY c.created_at DESC LIMIT 1),
+      -- Set only while the 3-in-15 rule alone holds the next send back; NULL for the 10-wrong rule and when nothing does, so it never says which.
+      CASE WHEN v_third IS NOT NULL AND v_wrong < 10 THEN v_third + interval '15 minutes' END,
+      (SELECT g.expires_at FROM app.enrolment_grant g
+        WHERE g.user_id = v_uid AND g.session_id = v_sid AND g.consumed_at IS NULL AND g.revoked_at IS NULL AND g.expires_at > pg_catalog.now()
+        ORDER BY g.created_at DESC LIMIT 1),
+      -- The rule refuse_last_method applies: manager or owner where the own-Person exemption does not hold.
+      app.second_step_needed(),
+      coalesce((SELECT true FROM public.two_factor t WHERE t.user_id = v_uid AND t.verified AND t.locked_until > pg_catalog.clock_timestamp() LIMIT 1), false),
+      u.email
+    FROM public."user" u WHERE u.id = v_uid;
+  END
+  $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.my_second_step() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.my_second_step() TO poly_app;--> statement-breakpoint
 
 -- O7: linking and unlinking a provider are mailed to the account's address and audited, in the transaction of the write, whichever
 -- path made it. The first account row of a user created by this transaction is a sign-up, not a link. A superuser session (fixtures,

@@ -8,6 +8,8 @@ export interface SecondStep {
   passkeys: { id: string; name: string | null; createdAt: string }[];
   needsAMethod: boolean;
   codesPaused: boolean;
+  /** The caller's own address, for the provider rows (POLY-88). Only Settings' sign-in page data carries it. */
+  email: string;
   /** The dialog's resume point: `factor` while a grant is live, `email_code` while a challenge is open, else `password`. */
   step: 'password' | 'email_code' | 'factor';
   /** Null once a second step is on. */
@@ -23,6 +25,7 @@ type Row = {
   grant_expires_at: Date | string | null;
   needs_a_method: boolean;
   codes_paused: boolean;
+  email: string;
 };
 
 const iso = (v: Date | string | null): string | null => (v === null || v === undefined ? null : new Date(v).toISOString());
@@ -43,6 +46,7 @@ export async function readSecondStep(tx: Tx): Promise<{ secondStep: SecondStep; 
       passkeys: (r.passkeys ?? []).map((k) => ({ id: k.id, name: k.name, createdAt: k.created_at })),
       needsAMethod: r.needs_a_method === true,
       codesPaused: r.codes_paused === true,
+      email: r.email,
       step: grant ? 'factor' : challenge ? 'email_code' : 'password',
       enrolment: secondStepAt ? null : { challengeExpiresAt: challenge, resendAvailableAt: iso(r.resend_available_at), grantExpiresAt: grant },
     },

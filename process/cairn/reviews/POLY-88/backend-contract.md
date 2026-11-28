@@ -22,6 +22,12 @@ or `null` (both are 403). Send no other key (no `callbackURL`): the service sets
 Body: exactly `{ "provider": "google" | "github" }`. 200 as above. 400 `body_refused`, 401 no session, the usual step-up refusal
 (as `/unlink-account` answers it today), 404 provider off, 429.
 
+Step-up for `/link-social` and `/unlink-account`: a recent Confirm it's you, or, for a user with no second step, a sign-in under 5 minutes
+old. The refusal is the same 403 `{ "code": "step_up_required" }`. `/unlink-account` is also limited to 5 a minute per IP (429).
+
+## `mySecondStep(handle)` (`@poly/auth/web`)
+`secondStep.email` is new: the caller's own address, for Settings' provider rows. Only `/settings/second-step`'s page data carries it.
+
 ## `GET /callback/<provider>`: where the browser lands
 | Outcome | Location |
 |---|---|

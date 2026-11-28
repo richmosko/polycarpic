@@ -12,6 +12,7 @@
   { "function": "app.claim_invitations(bytea, text)", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.accept_invitations(bytea)", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.invitation_live(bytea)", "owner": "poly_govern", "execute": ["poly_auth"] },
+  { "function": "app.fresh_sign_in()", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.note_provider_link()", "owner": "poly_govern", "execute": [] },
   { "function": "app.issue_operator_invitation(p_email text, p_hash bytea, p_bootstrap boolean)", "owner": "poly_govern", "execute": ["poly_operator"] },
   { "function": "app.own_person_exempt(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },

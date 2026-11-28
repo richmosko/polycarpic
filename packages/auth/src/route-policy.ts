@@ -5,7 +5,7 @@ import { addOAuthServerContext, APIError, createAuthMiddleware, getSessionFromCt
 import { currentClient, currentTx } from '@poly/db/auth';
 import { claimInvitation, decodeInvitationToken, hashInvitationToken, InvitationRequired } from '@poly/tenancy';
 import { enrolmentGrantLive } from './anchor.ts';
-import { requireRecentAuth } from './recent-auth.ts';
+import { requireRecentAuth, requireRecentOrFreshSignIn } from './recent-auth.ts';
 import { invitationRequired } from './user-hooks.ts';
 
 export type RouteClass = 'open' | 'enrolment' | 'step-up' | 'anchor' | 'reauth' | 'blocked';
@@ -124,16 +124,15 @@ const REDIRECT_KEYS = ['callbackURL', 'newUserCallbackURL', 'errorCallbackURL', 
 
 /**
  * A redirect target is a path on our origin or a URL whose origin is ours (S12; POLY-88 R3, seceng O3). It is resolved the way a browser
- * resolves it, then the origins are compared: the URL parser drops tab and newline, so no check of the first characters is enough. A
- * value with a scheme must also be written as `scheme://`, so `https:evil.example` (a relative path to the parser) is refused.
+ * resolves it, as written and decoded once, and both must be our origin: the URL parser drops tab and newline, so no check of the first
+ * characters is enough, and a value that does not decode is refused. It must also be written as a path or as our `scheme://host`, so
+ * `https:evil.example` (a relative path to the parser) is refused. Nothing downstream may decode a target a second time.
  */
 export function ourOrigin(value: unknown, origin: string): boolean {
   if (typeof value !== 'string') return false;
-  // A control character, or an encoded one or an encoded slash right after the first slash, is never part of a target of ours.
-  if (/[\u0000-\u001f]/.test(value) || /^\/%(0[0-9a-f]|1[0-9a-f]|2f|5c)/i.test(value)) return false;
-  if (!value.startsWith('/') && !value.toLowerCase().startsWith(`${origin.toLowerCase()}/`) && value.toLowerCase() !== origin.toLowerCase()) return false;
+  if (!value.startsWith('/') && value !== origin && !value.startsWith(`${origin}/`)) return false;
   try {
-    return new URL(value, origin).origin === origin;
+    return new URL(value, origin).origin === origin && new URL(decodeURIComponent(value), origin).origin === origin;
   } catch {
     return false;
   }
@@ -254,15 +253,18 @@ export function routePolicyHook(tlsMode: TlsMode) {
       await addOAuthServerContext({ provider, ...(invitation ? { invitation } : {}) });
     }
 
-    await checkClass(raw, rule);
+    await checkClass(raw, ctx.path, rule);
     // The hook's body values replace the client's (measured on 1.7.18): the redirect targets are never the caller's.
     if (start) return { context: { body: { ...body, ...start.targets } } };
     return;
   });
 }
 
+/** The two step-up routes where a user with no second step may use a fresh sign-in instead; every other one keeps requireRecentAuth. */
+const FRESH_SIGN_IN_STEPS_UP: ReadonlySet<string> = new Set(['/link-social', '/unlink-account']);
+
 /** The route class's session rules. */
-async function checkClass(raw: unknown, rule: Rule): Promise<void> {
+async function checkClass(raw: unknown, path: string, rule: Rule): Promise<void> {
   let cls: RouteClass | 'refused' = rule.class;
   if (rule.whenSession) {
     const s = await getSessionFromCtx(raw as never, { disableRefresh: true });
@@ -289,5 +291,6 @@ async function checkClass(raw: unknown, rule: Rule): Promise<void> {
     if (!(await enrolmentGrantLive())) throw forbidden('email_confirmation_required');
     return;
   }
+  if (FRESH_SIGN_IN_STEPS_UP.has(path)) return requireRecentOrFreshSignIn();
   await requireRecentAuth(session.session.id);
 }
