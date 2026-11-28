@@ -247,6 +247,7 @@ CREATE FUNCTION app.refuse_account_move() RETURNS trigger
     RETURN NEW;
   END
   $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.refuse_account_move() FROM PUBLIC;--> statement-breakpoint
 CREATE TRIGGER account_11_identity_fixed BEFORE UPDATE ON public.account
   FOR EACH ROW EXECUTE FUNCTION app.refuse_account_move();--> statement-breakpoint
 
