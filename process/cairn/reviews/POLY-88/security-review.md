@@ -266,3 +266,23 @@ Each check named in (b) and (c) has a test showing it fails: provision-check on 
   - (d) **Accepted** as confirmed: install.sh runs no systemctl.
 
 Nothing else is open on the backend. The three owed tests (V1, V2, and the H6 red test) are qa's, and they gate the verdict, not the web work.
+
+## Web review @ cc27b19a
+
+Read: `apps/web/src/routes/{sign-in,sign-up,settings}/**` (the pages and their loads), `apps/web/src/lib/auth/**`.
+
+**Verdict: one fix (W1); everything else meets the conditions.**
+
+### W1 (medium, functional on a security path) — "Sign in again" cannot work for a provider-only user
+
+`ProviderSettings.svelte` answers a `step_up_required` for a user with no second step by linking to `/sign-in?next=/settings/second-step`, in the same browser and with the session still live. A provider sign-in that finishes in a browser holding a session is refused by design (T8: `session_present`, to `/settings?link=refused`, nothing signed in). So the provider-only user, the case the fresh-sign-in ruling exists for, can never get a fresh session this way, and gets "link refused" instead. A password user can sign in on top, but that leaves the old session live beside the new one. **Must change:** "Sign in again" first ends this session (`POST /api/auth/sign-out`, then `location.assign('/sign-in?next=%2Fsettings%2Fsecond-step')`), for both kinds of user. Test (e2e): a provider-only user with a 6-minute-old session clicks Link, gets "Sign in again", signs in with the provider, lands on `/settings/second-step` and links; the old session row is gone.
+
+### Met
+
+- **O3 and the `/settings` 303.** `settingsTarget` keeps `link` only when it appears exactly once and equals a list value. It writes the list's value, drops every other key, and has a load with no actions. The gate in `hooks.server.ts` runs before the load. `signInNotice` and `signUpNotice` pick `error` and `provider` from fixed lists and render text by key; nothing from the query reaches the page. No `{@html}` anywhere in these files.
+- **The token on Sign up.** It is read once in `onMount` and stripped by `replaceState` before `ready` enables any button. Page data carries `held`, a boolean, never the token. `no-referrer` and `no-store` are set by the load. The typed code goes through `extractInvitationCode` (the code, or a pasted link's `invitation` value). Only that value is sent, in the body, and the field is cleared after a provider send. `autocomplete="off"`.
+- **The refusal wording (limits A–C).** `address` shows neither address. `invite_only` says the sign-in has no account here, with one text for every account state. A dead or typed wrong code is one inline message.
+- **O6, O8 on the page.** Link and unlink go to the service's step-up routes. The page decides nothing the server does not refuse: the last account, `step_up_required` and 429 are all the server's answers.
+- **O14.** The provider buttons follow the `url` the service returns, by `location.assign` (a navigation, outside CSP). There is no form POST to a provider host and no CSP change.
+- **O15.** With no provider on, no buttons render (`NoProviders`). In private-CA mode the list is empty, because config refuses a provider there. `localHost` is the page's own host name, already in the address bar. This is fine, as frontend-lead-88 noted.
+- **tldts.** It is imported only from `providers.server.ts`, and the client-output assertion is owed by qa as ruled.
