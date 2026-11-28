@@ -290,3 +290,13 @@ Read: `apps/web/src/routes/{sign-in,sign-up,settings}/**` (the pages and their l
 ### W1 delta @ d193eb22
 
 **Met.** "Sign in again" posts `/sign-out`, and only on success goes to the fixed `/sign-in?next=%2Fsettings%2Fsecond-step`; on failure the page stays. Landing on `/` rather than Settings after a provider sign-in is accepted. The security point of W1 is that the user gets a fresh session and the old one ends, and both hold. Keeping `next` through a provider sign-in stays the ruling's follow-up 3. The e2e test reads accordingly: a provider-only user with a 6-minute-old session gets "Sign in again", signs in with the provider, lands on `/`, opens Settings and links within 5 minutes, and the old session row is gone.
+
+### qa's gate record (88c7e99d): the tldts assertion and the tests never seen red
+
+- **tldts: re-ruled as qa has it.** My wording ("no client file contains `tldts`") could not fail, because minified code keeps no package name. The assertion is now: no client output file contains `domainWithoutSuffix` or `allowPrivateDomains`, each with a server-side control that does contain it. Mutant T1 (a client import) is killed. Accepted.
+- **D1 equivalent: accepted.** With the NULL raise removed, `token_hash = NULL` matches no row and raises the same `invitation_required`. D1b, the 0023 branch restored, is killed.
+- **Tests never seen red.** PKCE S256 and `redirect_uri` under a forged Host are accepted as they are: they pin library behaviour that no option of ours turns off, and they are there to fail on a library upgrade. Three others guard code of ours, and each must be shown red once before the verdict, with a one-line mutant:
+  1. `/callback/github/x` 404: widen the template matcher (`[^/]+` to `.+` in `route-policy.ts`).
+  2. The double-encoded redirect: decode the value twice in `ourOrigin`.
+  3. The e2e private-CA line: render the provider buttons whatever `providers` holds.
+  The compose-lint rows are accepted as they are: each is a mutation of the baseline fixture.
