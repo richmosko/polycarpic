@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-88
 blocked_by: []
 assignee: qa-engineer
-paths: [process/cairn/issues/POLY-88.md, process/cairn/reviews/POLY-88/**, process/cairn/issues/POLY-88d.md, tests/**, apps/web/tests/**, infra/ci/**, packages/**/*.test.ts]
+paths: [process/cairn/issues/POLY-88.md, process/cairn/reviews/POLY-88/**, process/cairn/issues/POLY-88d.md, tests/**, apps/web/tests/**, apps/web/**/*.test.ts, infra/ci/**, packages/**/*.test.ts]
 stage: execute
 estimate.cost_usd: "14.00"
 estimate.gate_cycles: 3
