@@ -300,3 +300,7 @@ Read: `apps/web/src/routes/{sign-in,sign-up,settings}/**` (the pages and their l
   2. The double-encoded redirect: decode the value twice in `ourOrigin`.
   3. The e2e private-CA line: render the provider buttons whatever `providers` holds.
   The compose-lint rows are accepted as they are: each is a mutation of the baseline fixture.
+
+### Gate @ 5ffb505f
+
+N1–N3 are shown red (N1 on the matcher assertion; the older route test passes the widened matcher because the handler refuses the id too). Moving the expired-hold e2e test to the run-alone project changes no assertion; accepted. **Nothing from seceng is open: the security gate is clear for the verdict.**
