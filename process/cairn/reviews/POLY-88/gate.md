@@ -34,7 +34,7 @@ On `ea909233`: `turbo run test`, `typecheck`, `eslint` and the bundle-list suite
 
 With both fixed (`apps/web/tests` only): **e2e 101 passed, 5.0 min**; `eslint` exit 0.
 
-Two more web commits then landed during that run (`0342d5a9`, `77b6ccf6`, design review rows). On `35131024`: unit and `typecheck` green, e2e **1 failed**: the unlink dialog's body changed to DESIGN @ 1e16351a ("Your data and your other ways to sign in stay as they are"). The test takes DESIGN's text. **Final web re-run, `35131024` plus that line: e2e 101 passed, 5.0 min; `eslint` exit 0.** The db, provision, ci, infra, config and layers results above stand: nothing under `packages/`, `infra/` or `apps/` outside `apps/web/src` changed since `6366f376` except test files (`route-policy-shape.test.ts`, run in N1's control and in the unit runs).
+Two more web commits then landed during that run (`0342d5a9`, `77b6ccf6`, design review rows). On `35131024`: unit and `typecheck` green, e2e **1 failed**: the unlink dialog's body changed to DESIGN @ 1e16351a ("Your data and your other ways to sign in stay as they are"). The test takes DESIGN's text. **Final web re-run, `35131024` plus that line, committed as `5ffb505f` (the final tested sha): e2e 101 passed, 5.0 min; web unit and every other unit task, `typecheck` (on `35131024`; an e2e spec line is all that changed after) and `eslint` green.** The db, provision, ci, infra, config and layers results above stand: nothing under `packages/`, `infra/` or `apps/` outside `apps/web/src` changed since `6366f376` except test files (`route-policy-shape.test.ts`, run in N1's control and in the unit runs).
 
 ## Suite times, same day, same machine, against `main`'s tree
 
