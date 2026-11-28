@@ -11,7 +11,7 @@ labels: [auth]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Login and Sign up offer Continue with Google and Continue with GitHub beside email and password. Sign in with Apple is deferred to the native iOS milestone (Principal, 2026-11-08) and has its own issue (POLY-122). Providers only authenticate an invited user; they never create an account without an invitation and never skip the second step. Each provider asserts a verified email as SECURITY C-05 pins it.
@@ -54,3 +54,11 @@ Two criteria removed here and done in POLY-161 (its ruling R11, `process/cairn/r
 ### @team-lead — 2026-11-24
 
 From the M1 regroup (2026-11-25, architect's review): the first criterion (each button completes sign-in on staging) can only be shown after POLY-104. The code is built and tested before that; the staging proof is the last step and sits on M1's critical path (POLY-160's staging gates, POLY-104, this issue's staging proof, POLY-106). The Principal registers the Google and GitHub OAuth apps; needed by about 2026-12-01 for the M1 target.
+
+### @team-lead — 2026-11-28
+
+Condition from the Principal's decision of 2026-11-28 (`process/DECISIONS.md`; SECURITY R-23): a provider sign-in attaches an invitation only with its token. The emailed link carries the token and the flow carries it through the provider redirect; a callback for an invited address with no token creates nothing and shows the invite-only message, with a way to enter the code by hand. The second acceptance criterion ("no invitation creates nothing") now also covers "an invitation exists but no token was presented"; a test per provider. The sign-up definers take the token as optional today (`$1 IS NULL OR i.token_hash = $1` in migration 0023); this issue makes it required on the provider paths and on the magic-link verify, with seceng at the ruling.
+
+### @team-lead — 2026-11-28
+
+seceng's ten conditions for the token rule are waiting in `process/cairn/reviews/POLY-88/seceng-conditions-token.md`; this loop's ruling carries each one or says why not. Decided by the lead with it (condition 2): on the callback the token and the IdP's verified email must both match the invitation; an invitee whose Google or GitHub address differs from the invited one is refused and signs up by password or is re-invited at that address. Doc work for this loop: the PRD says so in the invitation story (product-manager), and ARCH §3.1c ("needs a verified email when no token is given") changes when the definers refuse a null token (architect). Built state on 2026-11-28: the definers take the token as optional, and no route reaches that branch (no provider is configured; magic-link sign-up is off), so configuring a provider before this rule lands opens it.

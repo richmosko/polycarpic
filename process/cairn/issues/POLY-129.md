@@ -11,7 +11,7 @@ labels: [story, tenancy]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 Gap filed at POLY-126's trace: POLY-M1's definition of done says a user "creates an entity, and grants another user a viewer membership", and POLY-106 checks it end to end, but no issue built the screen or the API. The Entities screen per ARCH §2.4 (EntityList, MembershipList, the invite command → packages/tenancy) and DESIGN #flow-entity-membership: create a Person, Trust, Business, Household or Holding; list members with their role in force; invite a user as viewer, manager or owner. Creating an entity and granting access are forcing actions for the second step (POLY-89). The founder and multi-owner gate are POLY-90, held raises POLY-91, the cap table POLY-93; this issue only calls them.
@@ -38,3 +38,7 @@ From POLY-90 (seceng-90, `process/cairn/reviews/POLY-90/seceng-conditions.md` §
 ### @team-lead — 2026-11-27
 
 From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). The existing-user accept follows R7's order: entity lock first, the invitation marked accepted before the membership write, revoked rows refused under the lock; it fires the 1 → 2 revocation by being a membership write. This adds to the two conditions in the comment above.
+
+### @team-lead — 2026-11-28
+
+Correction to condition (1) in the POLY-90 comment above: the Principal replaced the viewer-only rule on 2026-11-28 (`process/DECISIONS.md`). Every claim of an invitation needs its token, for every role and on every path; the provider and magic-link paths are built to that in POLY-88. What stays here: owner-issued invitations send the token by email, existing-user acceptance takes the token plus an explicit consent action, and the page for entering a code by hand goes design-first.
