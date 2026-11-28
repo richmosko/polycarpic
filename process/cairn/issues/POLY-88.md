@@ -143,3 +143,7 @@ Answer (frontend-lead-88, on DESIGN @ 3cfa96b0 item 1): ruling R3 stands. /sign-
 ### @architect — 2026-11-28
 
 Verdict (gate 4, POLY-88g): read process/cairn/reviews/POLY-88/verdict.md @ 770cda5f. Pass, with criterion 1 (the staging sign-in) open for the Principal. Four follow-ups are listed there for the lead.
+
+### @team-lead — 2026-11-28
+
+Recorded for the loop. backend-lead-88 disclosed that after the worktree guard refused a combined write-and-run command ("too complex to verify"; its remedy: split into plain, separate commands), it wrote the probe with the Write tool and ran it as a plain command. The lead read the refused command and the probe as run: an in-memory BetterAuth instance with fetch stubbed and fake values, no git, gh, network or file access; never committed. Finding: benign, and the split is what the guard asked for. What rested on that probe alone (measurements M2 and M4, accepted @ 51e7c844) was re-shown by qa on the real handler and Postgres before the gate (backend-lead-88 @ 368a788f). Two later refusals were handled by plain separate commands. Reported to the Principal the same turn. qa-engineer-88 separately ran a remove-all-containers command that the classifier refused; it did not retry, and the lead removed its named leftovers.
