@@ -162,3 +162,21 @@ Its own pins stay in `pgtap/12` (EXECUTE for poly_auth only; poly_app, poly_oper
 - **The re-create keeps the grants.** `DROP` and `CREATE` give a new function EXECUTE to PUBLIC by default, so 0025 runs `REVOKE EXECUTE … FROM PUBLIC` and `GRANT … TO poly_app` again right after the `CREATE`. pgtap/10's "no login role executes a new function it is not listed for" and pgtap/08's poly_auth set must stay green with no change. poly_auth does not gain it.
 - **The email comes from `public."user"` for `v_uid` only,** after the existing guards. It is never taken from an argument (the function takes none) or from the session row.
 - **Nowhere else.** The email is not logged and not put in a form action's answer. A test asserts it is absent from `+layout` data and from every other page's `__data.json` (as the architect lists).
+
+### Step-up for link and unlink by a user with no second step (DESIGN @ 6b28123d)
+
+**Accepted: a fresh sign-in is sufficient step-up for these two routes, for a user with no second step.** For such a user, Confirm it's you could only ever re-check the first factor. A sign-in within the last 5 minutes is the same proof, and it is the only proof a provider-only user can give. A stolen older session still fails. The O7 notice is the backstop for a stolen fresh one. 5.11's rule stands for everything else.
+
+What the server enforces:
+- **Scope.** Only `/link-social` and `/unlink-account`, and only while `user.second_step_at IS NULL`. Every other step-up path (`/change-email`, `/revoke-other-sessions`, `/passkey/delete-passkey`, `/two-factor/disable`, `/two-factor/generate-backup-codes`) keeps `requireRecentAuth()` unchanged. A user who has a second step uses Confirm it's you on these two routes too.
+- **Where it is checked.** A database function next to `app.step_up_fresh()` (for example `app.fresh_sign_in()`), with the same owner, `search_path = ''`, EXECUTE to poly_auth only. It reads the marker's session, so it runs on the request's transaction or not at all. It is true only when the user has no `second_step_at` and `session.created_at` falls in `(now() - 300 s, now()]` by the database's clock. A `created_at` in the future is refused. `step_up_fresh()` itself is not widened.
+- **Hook.** The route-policy hook calls `requireRecentAuth()` first, and for these two paths only, falls back to `app.fresh_sign_in()`. Either passing admits the request; otherwise it answers the same 403 `step_up_required`.
+
+Tests (qa), each red against a build that widens the exception or drops the window:
+1. No second step, session 1 minute old: link and unlink (not the last account) succeed, and each writes the O7 notice.
+2. No second step, session 6 minutes old: both answer 403 `step_up_required`, and no account row is added or removed.
+3. A `created_at` set in the future: refused.
+4. A user with a second step, session 1 minute old, no step-up stamp: link answers 403.
+5. No second step, session 1 minute old: `/change-email`, `/revoke-other-sessions` and `/two-factor/generate-backup-codes` still answer 403.
+6. BetterAuth's daily refresh (`updateAge`) leaves `session.created_at` unchanged, so a refresh cannot make an old session fresh.
+7. The new function: poly_app, poly_operator and PUBLIC are refused EXECUTE. The pgtap/08 count and the auth-service-grants list each gain this one entry. That is an exemption I rule here, and there is no other.
