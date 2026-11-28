@@ -112,3 +112,15 @@ A to D break no condition. Three limits on them:
 - **B only for a live token.** The "Google didn't confirm the address" message is shown only when the token names a live invitation and the IdP's email differs or is unverified. A token that is malformed, used, expired or revoked gets the same answer as D (or A on the callback), so B never tells anyone more than holding a live token already does. The reason is chosen server-side; the redirect carries a fixed reason code, never an address, a token or the IdP's email.
 - **C sends only the token.** The pasted link is parsed in the page; only the extracted token leaves it, by POST body or the flow cookie (token condition 4), never in a URL. The field is `autocomplete="off"` and is cleared after the submit; the server does the canonical check regardless of what the page extracted.
 - **A covers every account-state case.** An address with a password account, with an account linked only to the other provider, or with no account at all gets the same A, byte-identical (token condition 5, O5).
+
+## O17. Password length (ruled)
+
+**Ruling.** The minimum is **12**, enforced by the sign-in service in this loop: `emailAndPassword.minPasswordLength: 12` and `maxPasswordLength: 128`, both set explicitly in `options.ts` (the library defaults are 8 and 128). It applies on every path that sets a password: `/sign-up/email`, `/reset-password` and `/change-password`. No composition rules (no "one digit, one symbol"); no forced expiry. The page's `minlength="12"` and the DESIGN copy "At least 12 characters" match it, but the server is the control. Length is counted as the library counts it (UTF-16 code units, the same as the browser's `minlength`), so the page and the server agree.
+
+**Stops.** Online guessing beyond what the C-04 limit (5 a minute per IP and path) slows, and offline cracking of a leaked hash: 8 characters is within reach of a stolen-hash attack, 12 is not for a random-ish password. No real user exists yet, so raising it now costs nobody a reset.
+
+**Test.** On each of the three paths: 11 characters is refused with `PASSWORD_TOO_SHORT` and writes nothing (no user, no account row, the reset token not spent, the old password still valid); 12 is accepted; 129 is refused with `PASSWORD_TOO_LONG`. `options.test.ts` pins both numbers. Each refusal shown red with the option removed.
+
+**Wrong build passes.** A test of the page's `minlength` only; a test of sign-up only (reset and change keep the default 8); a refusal test that does not check the reset token survives.
+
+**Not ruled here.** A breached-password check (BetterAuth's `haveIBeenPwned` plugin sends a hash prefix to an outside service on every password set); it is a separate decision with a privacy and availability cost, not part of this loop. Existing staging test accounts with shorter passwords still sign in; the minimum applies when a password is set.
