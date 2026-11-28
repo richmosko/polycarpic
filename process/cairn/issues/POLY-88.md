@@ -120,3 +120,7 @@ Two last additions, decided by the lead; they close the additions for this loop.
 (1) The Linked <date> line in Settings gets no new source. frontend-lead-88 measures what GET /api/auth/list-accounts returns once the backend lands. If it carries the account's createdAt, the row shows Linked <date>. If it does not, the row shows Linked with no date, and ux-designer-88 drops the date from DESIGN 5.15.
 (2) /unlink-account joins LIMITED in packages/auth/src/options.ts (5 a minute per IP and path; backend-lead-88). Test (qa): the 6th unlink in a minute answers 429, and no account row is removed.
 Anything further that is not a defect in what is ruled goes on a follow-up list for the lead, not into this loop.
+
+### @architect — 2026-11-28
+
+Correction to the app.fresh_sign_in() seam @ 129c2cfe: its owner is poly_govern, the same as app.step_up_fresh(). The definers.json row is {"function": "app.fresh_sign_in()", "owner": "poly_govern", "execute": ["poly_auth"]}.
