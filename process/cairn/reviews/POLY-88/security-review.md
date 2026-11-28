@@ -1,0 +1,70 @@
+# POLY-88 — seceng review of the gate-1 ruling
+
+Reviewed: `ruling.md` @ 0d73d8dd (ruling 54e49b13 + A1) against `seceng-conditions-token.md` (S1–S10) and `seceng-conditions.md` (O1–O17) @ 109695be, and DECISIONS 2026-11-28 (O10, O7) @ 840d198a.
+
+## Verdict
+
+**Blocks the build until an addendum carries B1–B3.** Each is a one-paragraph change; none reopens the design. The test additions (T1–T9) go in the same addendum so qa writes them at tests-red. The rest of the ruling is sound and I do not need a second design round if A2 carries this list as written.
+
+## Blocking
+
+- **B1 (high). R7 and verdict item 4 contradict the lead's O10 decision.** The ruling keeps `encryptOAuthTokens` and asserts the tokens "decrypt to the stand-in's values". Decided @ 840d198a: no access, refresh or ID token is stored. Must change: the account hook sets `accessToken`, `refreshToken` and `idToken` to null on create and update; verdict 4 asserts all three columns NULL after a sign-up, a later sign-in and a link, with a stand-in that sends all three; `encryptOAuthTokens: true` may stay as a second line (harmless), but the test is the null columns. Criterion 4 is re-worded to "not persisted".
+- **B2 (medium). O7 is missing.** In scope by the lead's decision: linking and unlinking a provider each mail the account's address. Must change: the database writes the notice into `app.mail_outbox` and an `audit_event` in the same transaction as an `account` insert or delete whose `provider_id` is not `credential`, on every path (a trigger, as the C-03 notices are). Fixed text naming only "Google" or "GitHub". Test: link and unlink each leave one outbox row and one audit row; a refused link leaves none; a sign-up through a provider (the first account row of a new user) sends no link notice. This needs a migration path and the `packages/db` files in R10 (backend).
+- **B3 (low, but ruled). O17 is missing.** `emailAndPassword.minPasswordLength: 12` and `maxPasswordLength: 128` set explicitly in `options.ts`; pinned in `options.test.ts`; on `/sign-up/email`, `/reset-password` and `/change-password`, 11 refused (nothing written, reset token not spent), 12 accepted, 129 refused.
+
+## Conditions, one by one
+
+| Condition | Status | Where / what is missing |
+|---|---|---|
+| S1 null token refused in the DB | met | R1; verdict 7 |
+| S2 token and verified email both | met | R2 (boolean `emailVerified`), verdict 8 |
+| S3 one row per token | met | R2, verdict 8 |
+| S4 carrying the token | met | R3 option (b); verdict 9; residue ruled below |
+| S5 no oracle | met | R4, verdict 2 |
+| S6 hand-entered code | met | R6: no new route; both routes limited |
+| S7 bootstrap | met | R4, verdict 8 |
+| S8 magic link | met | R2 |
+| S9 linking claims nothing | met | R7, verdict 5 |
+| S10 no attach to an existing account | met | R7 (implicit linking off) |
+| O1 PKCE and state | test missing | T1 |
+| O2 redirect URI | partly | R13 registers the exact URI; T2 |
+| O3 open redirect | partly | R3 closes the body; the success `callbackURL` is still the page's. T3 |
+| O4 mix-up | not met | T4 (low) |
+| O5 implicit linking off | config met, test missing | R7 pins it; T5 is the test that would have caught F1 |
+| O6 link CSRF and session | partly | verdict 5; T6 |
+| O7 link/unlink notice | **not met** | B2 |
+| O8 unlinking | met | A1 (`allowUnlinkingAll` absent, last-account test), step-up |
+| O9 C-05 per provider | met, one case added | R7, verdict 6; T7 |
+| O10 tokens at rest | **contradicted** | B1 |
+| O11 held sign-in | met, one case added | R4, R5; T8 |
+| O12 deadline | met | R8 (4 s per call; the idle stretch is at most 12 s against the 15 s limit). Residue ruled below |
+| O13 rate limits, allowlist | partly | `/sign-in/social` joins `LIMITED`; T9 |
+| O14 edge | met | R13; no CSP or Caddy change. Log case in T9 |
+| O15 home box | met, changed | R9 drops providers in private-CA mode instead of refusing to start. I accept that form: the routes are `realDomainOnly` as well, so the mode is enforced twice. Test with a provider configured in private-CA mode: routes 404, no buttons |
+| O16 secrets | partly | R9 file-only, web mounts no secret. T9 |
+| O17 password length | **not met** | B3 |
+
+## Test additions for A2 (qa writes them at tests-red)
+
+- **T1 (O1).** The authorize URL carries `code_challenge` and `code_challenge_method=S256` for both providers, and the token request the matching verifier. A callback with a valid `state` but no `state` cookie, a replayed `state`, and an expired one each answer `provider` (R4) with no rows.
+- **T2 (O2).** `redirect_uri` equals `<PUBLIC_ORIGIN>/api/auth/callback/<id>` with a forged `Host` and `X-Forwarded-Host` on the request; `/api/auth/callback/github/x` answers 404.
+- **T3 (O3).** `/sign-in/social` and `/link-social` refuse (`invalid_redirect`) each of: `//evil.example`, `/\evil.example`, `/\t/evil.example` (a literal tab), `/%09/evil.example`, `https:evil.example`, `javascript:alert(1)`, an absolute URL with our host on another port. `ourOrigin` resolves with `new URL(value, origin)` and compares origins; a leading `/` check alone fails on the tab case, because the URL parser drops tab and newline.
+- **T4 (O4).** `/sign-in/social` adds the provider id to `serverContext` next to the hash; the callback refuses a state whose provider is not `:id` (`provider` class). Test: a Google-started state finished at `/callback/github`.
+- **T5 (O5, the F1 test).** An existing user whose `email_verified` is **true** (created through Google), with no GitHub account row; a GitHub callback for the same verified address with no session answers `invite_only` and adds no account row and no session. Red with `disableImplicitLinking` removed. A test with an unverified local user does not count: `requireLocalEmailVerified` refuses it anyway.
+- **T6 (O6).** A link callback after the starting session was revoked is refused; an identity already linked to another user is refused; a cross-origin `POST /link-social` is refused. Each leaves no account row.
+- **T7 (O9).** Google with `email_verified` absent is refused; GitHub with `/user/emails` erroring is refused.
+- **T8 (O11).** An owner or manager with no second step enrolled, signing in by a provider, lands on the gate (`/settings/second-step`) and the next page request reaches no shared-entity data. A callback in a browser that already holds a session but carries a sign-in (not link) state creates no user and answers per R4.
+- **T9 (O13, O14, O16).** `/link-social` joins `LIMITED`. The "every endpoint classified" test and the dist enumeration run on an instance built with both providers configured. A run of the provider tests with BetterAuth's logger and ours captured, including the failed-exchange and refused paths, contains no client secret, authorization code, `state` value, provider token or invitation token. Setting the plain `GOOGLE_CLIENT_SECRET` or `GITHUB_CLIENT_SECRET` in auth's environment refuses start (the secret-looking rule; show it covers these names).
+
+## The two residues
+
+- **R3, the hash in the state row for up to 10 minutes.** No added reach, so I record no risk. The same SHA-256 is already at rest in `invitation.token_hash` for the life of the invitation, so a database or backup reader gains nothing. The hash claims only through the definers, which only `poly_auth` calls, and a compromised sign-in service already sees every plaintext token in the request bodies it serves (R-2). Condition: the row is deleted on success and on refusal (R3, verdict 9), and the delete is rate-limited with the callback.
+- **R8, the token exchange not aborted at the deadline.** This is an engineering follow-up, not a security risk. The pool connection is released by the rollback. The latency belongs to Google or GitHub, which no attacker controls, and each started flow needs a fresh `state` behind the 5-a-minute limit. Follow-up 4 stands as filed.
+
+Both are stated for the lead in case either should be a risk row; I recommend neither.
+
+## Other notes (no change needed)
+
+- R9 mounts the client ids into web. A client id is public; web still holds no secret. Accepted.
+- R13 is sound: the callback is the browser's own navigation and carries its cached basic-auth credentials.
+- A1: `/list-accounts` returns no token columns in 1.7.18 (and, after B1, there are none to return).
