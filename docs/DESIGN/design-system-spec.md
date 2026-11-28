@@ -990,8 +990,8 @@ There is no public sign-up: every instance is self-hosted, and accounts on it co
 
   The walkthrough sits directly below as four numbered steps: requirements, deploy, first operator sign-in, invite members. It is an outline that grows as the deployment docs are written.
 - **Sign up** (`sign-up.html`, Login's split layout with its own visual pane, the sunrise; see **Visual-pane image sources**), invite-gated:
-  - Fields, in order: the invitation, then the account (the two `dark` OAuth buttons, or email + password).
-  - From an invite link, the invitation arrives held and validated: a line naming who invited the visitor and to which entity, and **Use a different code**; the token is never shown. Without the link, one **Invitation code** field takes the 43-character code or the whole link pasted; the provider buttons and Create account stay `aria-disabled` until it holds a well-formed code. An invalid, used or expired code shows one inline error under the field.
+  - Fields, in order: the invitation, then the account (the two `dark` OAuth buttons, or name, email and password; a provider sign-up takes the provider's name).
+  - From an invite link, the invitation arrives held: a line reading "Valid invite · from your invitation link", and **Use a different code**; the token is never shown. Without the link, one **Invitation code** field takes the 43-character code or the whole link pasted; the provider buttons and Create account stay `aria-disabled` until it holds a well-formed code. An invalid, used or expired code shows one inline error under the field.
   - A provider sign-in that creates nothing lands on `#invite-only` (no token, no invitation, or an unlinked account: one text) or `#address` (the provider did not confirm the invited address). Exact copy, states and accessibility: `index.html` flow 5.15.
   - "Create account" creates the user's own Person entity (§ Entities & membership) and lands on the dashboard of the invited entity.
   - Footer: "Already have an account? Sign in", then "No invite? Set up your own instance".
