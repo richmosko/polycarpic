@@ -131,8 +131,12 @@ function clearingCookie(c: { name: string; attributes: { path?: string; domain?:
  * the library copies it into its own error redirect, so its value could name any code.
  */
 const PROVIDER_ERROR_CODES: ReadonlySet<string> = new Set(['state_not_found', 'state_mismatch', 'no_code', 'invalid_code', 'provider_mismatch']);
-/** The refusals that a live code turns into "use the invited address": our claim's, and an address the provider did not confirm. */
-const ADDRESS_CODES: ReadonlySet<string> = new Set(['invitation_required', 'unable_to_get_user_info']);
+/**
+ * The refusals that a live code turns into "use the invited address": our claim's, an address the provider did not confirm, and one that
+ * already has an account here. Every refusal that depends on the address is among them, so a code holder learns nothing about which
+ * addresses have accounts (seceng limit A, V2).
+ */
+const ADDRESS_CODES: ReadonlySet<string> = new Set(['invitation_required', 'unable_to_get_user_info', 'account_not_linked']);
 
 const HASH_HEX = /^[0-9a-f]{64}$/;
 

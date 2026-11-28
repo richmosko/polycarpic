@@ -176,6 +176,12 @@ secret_root() { # root services
       if ! in_list "$(basename "$f")" $(files_for "$svc"); then h6="$h6 $f is not a file compose mounts from $svc;"; continue; fi
       [ "$(stat -c '%a %u:%g' "$f")" = "$fmode 0:$gid" ] || h6="$h6 $f is $(stat -c '%a %u:%g' "$f") (want $fmode 0:$gid);"
     done
+    # POLY-88 R9: a provider file always exists, holding `none` while the provider is off. A release that mounts a missing file is
+    # quarantined for good, so its absence fails here, before the deploy timer is started again (INFRA 8.14).
+    # shellcheck disable=SC2046
+    for f in $(files_for "$svc"); do
+      case "$f" in oauth_*) [ -f "$d$f" ] || h6="$h6 $d$f is missing;" ;; esac
+    done
   done
 }
 secret_root "$ETC/secrets" "$PROD_SERVICES host"

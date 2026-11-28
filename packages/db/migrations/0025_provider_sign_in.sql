@@ -232,6 +232,24 @@ REVOKE CREATE ON SCHEMA app FROM poly_govern;--> statement-breakpoint
 CREATE TRIGGER account_81_provider_link AFTER INSERT OR DELETE ON public.account
   FOR EACH ROW EXECUTE FUNCTION app.note_provider_link();--> statement-breakpoint
 
+-- seceng V1: an account row never moves. Changing whose it is, which provider it is or which subject it names would attach an identity
+-- with no insert and so no notice. It is refused for every role and every row, not noticed: BetterAuth never changes these three (its
+-- updates write provider_id back unchanged). Invoker: it reads only the two row versions.
+CREATE FUNCTION app.refuse_account_move() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+  AS $fn$
+  BEGIN
+    IF NEW.user_id IS DISTINCT FROM OLD.user_id OR NEW.provider_id IS DISTINCT FROM OLD.provider_id
+       OR NEW.account_id IS DISTINCT FROM OLD.account_id THEN
+      RAISE EXCEPTION 'an account''s user, provider and subject never change' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END
+  $fn$;--> statement-breakpoint
+CREATE TRIGGER account_11_identity_fixed BEFORE UPDATE ON public.account
+  FOR EACH ROW EXECUTE FUNCTION app.refuse_account_move();--> statement-breakpoint
+
 -- Revoke the file-scoped trigger-creation grant. Only the grantor can revoke it.
 SET ROLE poly_govern;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION app.note_provider_link() FROM poly_owner;--> statement-breakpoint
