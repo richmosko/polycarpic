@@ -97,3 +97,7 @@ From POLY-137: the db suite is about 30 s slower (148 s against 138, 116 and 114
 ### @team-lead — 2026-11-28
 
 From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Three test-infrastructure items. (1) BetterAuth deletes every expired verification row on any lookup, so an e2e test that expires a row is order-dependent; any new expiry spec runs in the serial project, or the sweep is stubbed in e2e (qa's gate @ 5ffb505f, cause measured). (2) Each Playwright run leaves one Postgres test container behind (`poly83-qa-*`); the lead removed thirteen by name during this loop. (3) The db battery grew by 45 s (278 s to 323 s, +121 tests, one run each); about 25 s is the provider-deadline tests waiting out real 10 s deadlines, which a fake clock would remove.
+
+### @team-lead — 2026-11-28
+
+From POLY-88's finish gate (2026-11-28): `run_tests.py --gate finish` failed three times in a row on tests/test_otel_receiver_watchdog_attribution.py (ForeignSessionFilterTests: test_no_session_id_attribute_at_all_is_kept_unconditionally and test_own_session_with_a_direct_transcript_is_kept, each "0 != 1 ... got []"), with six teammate sessions and nine worktrees live. The same file passes alone (18 OK) and the whole suite passes with `--serial --gate finish` (2017 OK, 3 skipped); the branch changed nothing under scripts/cairn. The two tests depend on something the parallel run or the live sessions disturb.

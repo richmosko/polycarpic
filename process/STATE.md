@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-88-sign-in-providers`
 - **Started:** 2026-11-28
 - **Goal:** an invited person can sign up and sign in with Google or GitHub, and no invitation is attached to an account without its token on any path.
-- **Status:** In Progress
+- **Status:** In Review
 
 _Standing context. POLY-90 (Multi-owner gate + founder) merged 2026-11-28 via PR [#163](https://github.com/richmosko/polycarpic/pull/163) — ARCH 1.32.0, SECURITY 1.21.8; follow-ups on POLY-91, POLY-112, POLY-114, POLY-115, POLY-116, POLY-129 and POLY-166. Every entity records its founder, a commit that leaves the founder without owner is refused for every role, direct invitations are revoked when an entity goes from one owner to two, and a user's owner row on their own Person cannot be lowered or removed. Not measured: the founder backfill on staging's data (it refuses and rolls back whole if a live entity has no owner; the read-only check is in `process/cairn/reviews/POLY-90/verdict.md`). Decided by the Principal (`process/DECISIONS.md`, 2026-11-28; SECURITY 1.22.0, R-23): every new claim of an invitation needs its token, on any path and for any role; the token is still optional in the sign-up definers and no route reaches that branch until a provider is configured, so POLY-88 builds the rule (conditions in `process/cairn/reviews/POLY-88/seceng-conditions-token.md`)._
 
