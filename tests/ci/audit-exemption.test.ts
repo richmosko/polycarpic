@@ -121,8 +121,13 @@ describe('the bundle holds exactly the committed packages and never picomatch (R
     const filesUnder = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(join(dir, d.name)) : [join(dir, d.name)])) : []);
     const client = [...filesUnder(join(web, '.svelte-kit/output/client')), ...filesUnder(join(web, 'build/client'))];
     expect(client.length, 'precondition: the build has client output').toBeGreaterThan(10);
-    expect(client.filter((f) => readFileSync(f, 'utf8').includes('tldts'))).toEqual([]);
-    expect(filesUnder(join(web, 'build/server')).some((f) => readFileSync(f, 'utf8').includes('tldts')), 'control: the server output does name it, so the search can find it').toBe(true);
+    // The name alone proves nothing: measured, a client import of tldts leaves no `tldts` in any minified client file. Its result keys survive
+    // minification, so they are searched too; each must be found in the server output, where tldts is, or the search has gone blind.
+    const server = filesUnder(join(web, 'build/server')).map((f) => readFileSync(f, 'utf8'));
+    for (const marker of ['tldts', 'domainWithoutSuffix', 'allowPrivateDomains']) {
+      expect(client.filter((f) => readFileSync(f, 'utf8').includes(marker)), marker).toEqual([]);
+      expect(server.some((s) => s.includes(marker)), `control: the server output holds ${marker}`).toBe(true);
+    }
   }, 300_000);
 
   it('a package imported by a server file only is refused as not in the committed list  [red if: the server side is not read]', () => {
