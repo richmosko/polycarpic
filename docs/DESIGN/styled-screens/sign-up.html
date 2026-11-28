@@ -9,7 +9,7 @@
 <script>(function(){var h=document.documentElement,set=function(){var s=location.hash.slice(1),all=document.querySelectorAll(".auth-state"),hit=null;all.forEach(function(e){if(e.dataset.state===s)hit=e;});hit=hit||all[0];all.forEach(function(e){e.classList.toggle("is-shown",e===hit);});};addEventListener("DOMContentLoaded",set);addEventListener("hashchange",set);})();</script>
 </head>
 <body>
-<!-- Sign up: invite-gated account creation in Login's split layout. The invitation comes first, common to both account paths; a rule and a caption separate it from the account: Google or GitHub, or name, email and password (a provider sign-up takes the name the provider gives). States by URL hash (the first is the default): #default (arrived by the invitation link: the token is held by the page, never shown, and the address bar is cleaned; the line reads "Valid invite · from your invitation link"); #manual (no link: the code field, accepting the 43-character code or the whole link pasted; the provider buttons and Create account stay aria-disabled until the field holds a well-formed code); #wrong-code (one inline message for an invalid, used or expired code); #in-flight (Google clicked); #invite-only (a provider sign-in that brought no token, or matched no invitation, or matched an account not linked to that provider: one page for every case, naming only the provider); #address (the token was valid but the provider did not confirm the invited address: different or unverified, one message, neither address shown); #provider-error (the provider returned an error, was cancelled or timed out during a sign-up: the token is not carried back, so the code is asked again); #local (home box on a .local name). After Create account or a provider sign-up, the invitee lands on Settings with the set-up dialog open (second-step-dialog.html); a viewer sees Skip for now there. -->
+<!-- Sign up: invite-gated account creation in Login's split layout. The invitation comes first, common to both account paths; a rule and a caption separate it from the account: Google or GitHub, or name, email and password (a provider sign-up takes the name the provider gives). States by URL hash (the first is the default): #default (arrived by the invitation link: the token is held by the page, never shown, and the address bar is cleaned; the line reads "Invitation from your link · Checked when you create your account."); #manual (no link: the code field, accepting the 43-character code or the whole link pasted; the provider buttons and Create account stay aria-disabled until the field holds a well-formed code); #wrong-code (one inline message for an invalid, used or expired code); #in-flight (Google clicked); #invite-only (a provider sign-in that brought no token, or matched no invitation, or matched an account not linked to that provider: one page for every case, naming only the provider); #address (the token was valid but the provider did not confirm the invited address: different or unverified, one message, neither address shown); #provider-error (the provider returned an error, was cancelled or timed out during a sign-up: the token is not carried back, so the code is asked again); #local (home box on a .local name). After Create account or a provider sign-up, the invitee lands on Settings with the set-up dialog open (second-step-dialog.html); a viewer sees Skip for now there. -->
 <div class="auth-shell">
   <main class="auth-form-pane">
     <div class="auth-logo"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span>Polycarpic</span></div>
@@ -21,8 +21,8 @@
         <div class="auth-field">
           <span class="auth-field-label" id="su-inv-label">Invitation</span>
           <div class="invite-held" aria-labelledby="su-inv-label">
-            <span class="badge badge-positive-soft"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>Valid invite</span>
-            <span>from your invitation link</span>
+            <span class="badge badge-outline"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>Invitation from your link</span>
+            <span>Checked when you create your account.</span>
           </div>
           <p class="field-help"><a href="#manual">Use a different code</a></p>
         </div>
@@ -144,8 +144,8 @@
         <div class="auth-field">
           <span class="auth-field-label" id="sf-inv-label">Invitation</span>
           <div class="invite-held" aria-labelledby="sf-inv-label">
-            <span class="badge badge-positive-soft"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>Valid invite</span>
-            <span>from your invitation link</span>
+            <span class="badge badge-outline"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>Invitation from your link</span>
+            <span>Checked when you create your account.</span>
           </div>
           <p class="field-help"><span aria-disabled="true">Use a different code</span></p>
         </div>
@@ -258,8 +258,8 @@
         <div class="auth-field">
           <span class="auth-field-label" id="sl-inv-label">Invitation</span>
           <div class="invite-held" aria-labelledby="sl-inv-label">
-            <span class="badge badge-positive-soft"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>Valid invite</span>
-            <span>from your invitation link</span>
+            <span class="badge badge-outline"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>Invitation from your link</span>
+            <span>Checked when you create your account.</span>
           </div>
           <p class="field-help"><a href="#manual">Use a different code</a></p>
         </div>
