@@ -355,6 +355,18 @@ describe('C-05 as our code applies it (O9, T7)', () => {
       await refused('github', { ...who(email, mail('ghv-o')), profileEmail: email }, loc.address('github'), { token });
       await accepted('github', { email, profileEmail: mail('ghv-profile') }, token);
     });
+  it('S2, the second line: even if a provider\'s getUserInfo hands back an unverified address with a live code, the sign-up hook refuses it; verified, the same instance signs up  [red if: the hook\'s emailVerified requirement is removed and the override is the only check]', async () => {
+    let verified: unknown = false;
+    const email = mail('s2-hook');
+    const a = await providerAuth(e, (o) => ({ ...o, socialProviders: { ...o.socialProviders, google: { ...o.socialProviders.google, getUserInfo: async () => ({ user: { id: 's2-hook-subject', name: 'S', email, emailVerified: verified }, data: { sub: 's2-hook-subject', email } }) } } }));
+    const { token } = invite(email);
+    for (const v of [false, undefined]) {
+      verified = v;
+      await refused('google', { email }, loc.address('google'), { token, auth: a, label: `emailVerified ${String(v)}` });
+    }
+    verified = true;
+    await accepted('google', { email }, token, a);
+  });
   it('github: the profile email is never read: invited on the profile, another address primary and verified, claims nothing  [red if: the profile email is the proof]', async () => {
     const email = mail('ghp');
     const { token } = invite(email);

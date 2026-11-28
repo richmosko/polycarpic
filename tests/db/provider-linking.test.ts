@@ -214,6 +214,25 @@ for (const p of PROVIDERS) {
     });
   });
 
+  describe(`${p}: a sign-in finished in a signed-in browser (T8)`, () => {
+    it('another user\'s linked identity signs nobody in on top of a live session: /settings?link=refused, no new session for either user; with no session the same identity signs in  [red if: the session plus sign-in state refusal is dropped, so one browser holds a second account\'s session]', async () => {
+      const here = await signedIn(`t8-here-${p}`);
+      const them = await signedIn(`t8-them-${p}`);
+      await expectLinkAnswer((await link(p, them.cookie, { email: them.email })).res, LINK_OK, 'precondition: the other user\'s identity is linked');
+      const counts = [sessions(here.id), sessions(them.id)];
+      const s = await start(e, auth, p);
+      const before = authCounts(e.db);
+      const res = await callback(e, auth, p, s.state, `${here.cookie}; ${s.cookie}`, { email: them.email });
+      await expectLinkAnswer(res, LINK_REFUSED, 'session + sign-in state, existing user');
+      expect(authCounts(e.db)).toEqual(before);
+      expect([sessions(here.id), sessions(them.id)]).toEqual(counts);
+      expect(stateRow(e.db, s.state)).toBeNull();
+      const alone = await flow(e, auth, p, { email: them.email });
+      expect([alone.res.status, alone.res.headers.get('location'), hasSessionCookie(alone.res)], 'control').toEqual([302, LOGIN_TARGET, true]);
+      expect(sessions(them.id)).toBe(counts[1]! + 1);
+    });
+  });
+
   describe(`${p}: unlink (O8, R7, O7)`, () => {
     const unlink = async (cookie: string, uid: string) => {
       const id = must(`SELECT id FROM public.account WHERE user_id = '${uid}' AND provider_id = '${p}'`, e.db).rows[0]![0]!;
