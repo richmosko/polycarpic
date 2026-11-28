@@ -48,3 +48,7 @@ Flaky test seen on PR #158 (run 45664122857, first attempt; green on rerun): `te
 ### @team-lead — 2026-11-28
 
 From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Three items for the second auth loop. (1) Keep the page the user came from through a provider sign-in, the Settings "Sign in again" path included: today a provider sign-in always lands on "/" (ruling R3; seceng accepted it @ e91bd480), so a provider-only user who signs in again has to open Settings themselves within 5 minutes to link or unlink. (2) A decision for the Principal: checking new passwords against lists of leaked passwords. BetterAuth's plugin sends part of a hash of each new password to an outside service; seceng-88 left it unruled on purpose (`seceng-conditions.md` O17). (3) Abort-at-deadline is done (one 10 s deadline per callback); nothing is owed there.
+
+### @team-lead — 2026-11-28
+
+From POLY-88 (seceng-88, 2026-11-28): in Settings, a linked provider's row says "the second step is still asked" to a user who has no second step. It weakens nothing; the sentence should be true for that user (ux-designer words it, with POLY-139's screens).

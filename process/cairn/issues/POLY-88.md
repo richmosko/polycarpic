@@ -9,7 +9,7 @@ assignee: backend-lead
 paths: [packages/**, apps/**, tests/**, process/cairn/issues/POLY-88.md, process/cairn/reviews/POLY-88/**, docs/ARCH/**, docs/SECURITY/**, docs/INFRA/**, docs/PRD/**, docs/DESIGN/**, layers.json, eslint.config.js, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, scripts/layers/**, .github/workflows/**, infra/**, .gitignore]
 labels: [auth]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/165
 created: 2026-11-08
 updated: 2026-11-28
 ---
@@ -147,3 +147,7 @@ Verdict (gate 4, POLY-88g): read process/cairn/reviews/POLY-88/verdict.md @ 770c
 ### @team-lead — 2026-11-28
 
 Recorded for the loop. backend-lead-88 disclosed that after the worktree guard refused a combined write-and-run command ("too complex to verify"; its remedy: split into plain, separate commands), it wrote the probe with the Write tool and ran it as a plain command. The lead read the refused command and the probe as run: an in-memory BetterAuth instance with fetch stubbed and fake values, no git, gh, network or file access; never committed. Finding: benign, and the split is what the guard asked for. What rested on that probe alone (measurements M2 and M4, accepted @ 51e7c844) was re-shown by qa on the real handler and Postgres before the gate (backend-lead-88 @ 368a788f). Two later refusals were handled by plain separate commands. Reported to the Principal the same turn. qa-engineer-88 separately ran a remove-all-containers command that the classifier refused; it did not retry, and the lead removed its named leftovers.
+
+### @team-lead — 2026-11-28
+
+PR https://github.com/richmosko/polycarpic/pull/165: CI run 46200952005 green on 38386cee, the first run of the final tree (all ten jobs). Merging the code on qa's gate (dadaeaa3, tested 5ffb505f), seceng's clear security gate (10e5fb7e), the design review (d8f6df29) and the architect's verdict (770cda5f, 3dfe7077). The issue stays in review: criterion 1 is the Principal's staging run from INFRA §8.14, and a short follow-up PR ticks it and closes the issue. After this merge staging holds new releases until §8.14's box steps are run.
