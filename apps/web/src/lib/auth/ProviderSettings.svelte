@@ -133,7 +133,7 @@
           {#if r.onlyWayIn}
             {onlyWayInHelp(r.provider, providers)}
           {:else if r.account}
-            {linkedLine(r.account.createdAt)} You can sign in with {providerName} instead of your password; the second step is still asked.
+            {linkedLine(r.account.createdAt)}You can sign in with {providerName} instead of your password; the second step is still asked.
           {:else}
             Not linked. Linking needs a {providerName} account whose confirmed email is {email}.
           {/if}

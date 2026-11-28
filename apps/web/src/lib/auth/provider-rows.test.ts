@@ -22,7 +22,7 @@ describe('the Settings provider rows', () => {
     expect(onlyWayInHelp('google', ['google'])).toBe('This is your only way to sign in, so it stays linked.');
   });
   it('writes the linked line as DESIGN has it, without a date when there is none', () => {
-    expect(linkedLine('2026-11-12T01:00:00.000Z')).toBe('Linked Nov 12, 2026.');
-    for (const v of [undefined, '', 'nonsense']) expect(linkedLine(v)).toBe('Linked.');
+    expect(linkedLine('2026-11-12T01:00:00.000Z')).toBe('Linked Nov 12, 2026. ');
+    for (const v of [undefined, '', 'nonsense']) expect(linkedLine(v)).toBe('');
   });
 });

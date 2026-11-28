@@ -20,8 +20,8 @@ export function onlyWayInHelp(provider: Provider, configured: readonly Provider[
   return other ? `Your only way to sign in. Link ${PROVIDER_NAME[other]} first, so you keep a way in.` : 'This is your only way to sign in, so it stays linked.';
 }
 
-/** "Linked Nov 12, 2026.", or "Linked." when the list carries no usable date. */
+/** "Linked Nov 12, 2026. ", or nothing when the list carries no usable date: the line then starts with its next sentence. */
 export function linkedLine(createdAt: string | undefined): string {
   const at = new Date(createdAt ?? '');
-  return Number.isNaN(at.getTime()) ? 'Linked.' : `Linked ${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}.`;
+  return Number.isNaN(at.getTime()) ? '' : `Linked ${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}. `;
 }
