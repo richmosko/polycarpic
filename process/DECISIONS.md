@@ -1149,3 +1149,11 @@ Add new decisions ABOVE this comment, newest first.
 - Leave the token optional (R-23's mitigation does not meet the threat it names).
 **Cost:** carrying the token through the provider redirect and the magic-link flow; an invitee who goes straight to the sign-in page has to find the email or enter the code.
 **Approved by:** the Principal, 2026-11-28 (their proposal, in session).
+
+### 2026-11-28 — POLY-88: no provider tokens are stored; a link or unlink is mailed to the account
+**Decision:** (O10) The sign-in service stores no Google or GitHub access token, refresh token or ID token; acceptance criterion 4 on POLY-88 is re-worded from "stored encrypted" to "not persisted", and the ruling amends it in place. (O7) Linking a provider to an account, and unlinking one, each send a notice to the account's address, as method, backup-code and password changes already do. Not decided here: anything that would call a provider's API after sign-in (none exists), and unlinking rules beyond what the ruling carries.
+**Why:** (O10) nothing in the product calls Google or GitHub after the sign-in completes, so a stored token is only something to steal; storing none removes the key handling that encryption would need and costs the user nothing. (O7) a linked provider keeps working after a password reset, so the owner of the account has to hear about a link they did not make. Both are seceng-88's recommendations (`process/cairn/reviews/POLY-88/seceng-conditions.md` @ d9615158, "For the lead").
+**Alternatives considered:**
+- Store the tokens encrypted, as the criterion was written (a key to manage and rotate for data nothing reads).
+- No notice on link and unlink (a silent second way into the account).
+**Approved by:** team-lead under the Principal's delegation for POLY-88 (2026-11-28), on seceng-88's recommendations; reported in the loop's closing summary.
