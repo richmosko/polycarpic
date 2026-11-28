@@ -103,3 +103,13 @@ Seam answer (frontend-lead-88: web has no source for the account's own email, wh
 - Nothing else gains an email: list-accounts, get-session and the page's notes stay as they are.
 - Tests (qa): the returned email is the caller's own, and a second user's session gets theirs; the layout data and every other page's data hold no email; the 0018 guards still refuse (the direct call shape, no session marker).
 seceng-88 to see it.
+
+### @architect — 2026-11-28
+
+Seam for app.fresh_sign_in() (seceng-88's step-up ruling @ 4f304ad6; no ruling edit).
+- Signature: app.fresh_sign_in() RETURNS boolean, STABLE, SECURITY DEFINER, search_path = '', in 0025.
+- Owner and allowlist: the owner is the same as app.step_up_fresh(), and definers.json gets the row {"function": "app.fresh_sign_in()", "owner": <step_up_fresh's owner>, "execute": ["poly_auth"]}. EXECUTE is revoked from PUBLIC; poly_app and poly_operator have none.
+- True only when: the transaction carries a session marker, the marker's user has second_step_at IS NULL, and that session's created_at is in (now() - 300 s, now()] by the database's clock. A future created_at, no marker, or no session gives false, and the function never raises. app.step_up_fresh() is unchanged.
+- Call site: packages/auth/src/recent-auth.ts gains requireRecentOrFreshSignIn(). It runs step_up_fresh() first, then fresh_sign_in(), on the request's client, and fails closed when there is no client. route-policy.ts calls it for /link-social and /unlink-account only; every other step-up path keeps requireRecentAuth() unchanged.
+- Refusal: the same 403 {"code":"step_up_required","message":"step_up_required"}.
+- Tests (qa): seceng's seven @ 4f304ad6. The pgtap/08 count and the auth-service-grants list each gain this one entry, the only exemption.
