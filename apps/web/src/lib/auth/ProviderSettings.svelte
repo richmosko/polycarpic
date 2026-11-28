@@ -52,6 +52,18 @@
 
   const confirmThen = (action: string, run: () => void, stale = false) => (hasSecondStep ? stepUp(action, run, stale) : run());
 
+  // A provider sign-in is refused in a browser that holds a session, so this one ends first (seceng W1). If it doesn't end, the page stays.
+  let signInAgainFailed = $state('');
+  async function signOutAndSignIn() {
+    if (busy) return;
+    busy = true;
+    signInAgainFailed = '';
+    const r = await api('POST', '/sign-out', {});
+    if (r.ok) return location.assign('/sign-in?next=%2Fsettings%2Fsecond-step');
+    busy = false;
+    signInAgainFailed = failure(r.status);
+  }
+
   const failure = (status: number) => (status === 429 ? TOO_MANY : 'That did not work. Try again in a minute.');
 
   async function link(provider: Provider, again = false) {
@@ -94,7 +106,7 @@
   const row = 'border-border flex items-center justify-between gap-4 border-t py-3';
   const btn = 'border-border bg-card hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
   const ghost = 'text-foreground hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent';
-  const note = 'focus-visible:ring-ring my-2 flex items-start gap-2 rounded-md border p-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
+  const note = 'focus-visible:ring-ring wrap-anywhere my-2 flex items-start gap-2 rounded-md border p-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
   const done = `${note} border-border bg-muted text-muted-foreground`;
   const caution = `${note} text-warning-foreground dark:text-warning border-transparent bg-[color-mix(in_srgb,var(--warning)_14%,var(--card))]`;
 </script>
@@ -119,15 +131,16 @@
 
 {#if providers.length > 0}
   {#if signInAgain}
-    <p role="alert" class="text-destructive border-border border-t py-3 text-sm">Sign in again to confirm it’s you. <a class="underline" href="/sign-in?next=%2Fsettings%2Fsecond-step">Sign in again</a></p>
+    <p role="alert" class="text-destructive border-border border-t py-3 text-sm">Sign in again to confirm it’s you. <button type="button" class="focus-visible:ring-ring rounded underline focus-visible:ring-2 focus-visible:outline-none" onclick={signOutAndSignIn}>Sign in again</button></p>
+    {#if signInAgainFailed}<p role="alert" class="text-destructive pb-3 text-xs">{signInAgainFailed}</p>{/if}
   {/if}
   {#if loadFailed}
     <p role="alert" class="text-destructive border-border border-t py-3 text-sm">Your sign-in providers could not be loaded. Reload the page.</p>
   {/if}
   {#each rows as r (r.provider)}
     {@const providerName = PROVIDER_NAME[r.provider]}
-    <div class={row}>
-      <div>
+    <div class="{row} flex-wrap">
+      <div class="min-w-48 flex-1 wrap-anywhere">
         <div class="flex items-center gap-1.5 text-sm"><span class="inline-flex size-3.5"><ProviderMark provider={r.provider} /></span>{providerName}</div>
         <div class="text-muted-foreground text-xs" id="provider-help-{r.provider}">
           {#if r.onlyWayIn}

@@ -125,7 +125,7 @@
   {#if refusal}
     {@const p = refusal.provider}
     {@const providerName = PROVIDER_NAME[p]}
-    <h1 class="auth-title" tabindex="-1" bind:this={titleEl}>{refusal.kind === 'address' ? 'Use the invited address' : 'Invitation needed'}</h1>
+    <h1 class="auth-title" tabindex="-1" bind:this={titleEl}>{refusal.kind === 'address' ? 'That sign-in didn’t match' : 'Invitation needed'}</h1>
     <p class="auth-subtitle">
       {#if refusal.kind === 'address'}
         This invitation works only with the address it was sent to.
@@ -136,7 +136,7 @@
     {#if refusal.kind === 'address'}
       <div class="auth-note auth-note--caution" role="alert" tabindex="-1" bind:this={noteEl}>
         <Icon name="alert" class="size-3.5" />
-        <span><strong>{providerName} didn’t confirm the address this invitation was sent to.</strong> Nothing was created. Continue with a {providerName} account whose confirmed email is the invited one, or create your account with email and password.</span>
+        <span><strong>{providerName} sign-in didn’t match this invitation.</strong> Nothing was created. Continue with the {providerName} account whose confirmed email is the invited address, or create your account with email and password.</span>
       </div>
     {:else}
       <div class="auth-note" role="status">
@@ -162,7 +162,7 @@
     <p class="auth-signup-line">Or <a href="/sign-up" onclick={useDifferentCode}>create your account with email and password</a></p>
     {#if refusal.kind === 'address'}
       <p class="auth-signup-line">Want to use a different address? Ask the person who invited you to send the invitation there.</p>
-      <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in</a></p>
+      <p class="auth-signup-line">Already have an account here? <a href="/sign-in">Sign in with your email and password</a>; you can link {providerName} in Settings afterwards.</p>
     {:else}
       <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in with your email and password</a></p>
       <p class="auth-signup-line">No invitation? Ask an owner of the entity you’re joining to invite you.</p>

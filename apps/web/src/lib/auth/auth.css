@@ -16,11 +16,15 @@
 .auth-shell .auth-form-inner { max-width: 380px; width: 100%; margin: auto 0; text-align: center; }
 
 .auth-shell .auth-title { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+.auth-shell .auth-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .auth-shell .auth-subtitle { color: var(--muted-foreground); margin-bottom: 24px; font-size: 14px; }
 
 .auth-shell .auth-oauth-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; text-align: left; }
 .auth-shell .auth-oauth-row + .auth-help { margin: -12px 0 20px; }
 .auth-shell .auth-help { text-align: left; font-size: 12px; color: var(--muted-foreground); margin: -8px 0 16px; }
+
+/* Under a lone provider button (the two refusal pages) there is no button row whose margin the line can sit in. */
+.auth-shell .auth-submit + .auth-help { margin-top: 8px; }
 
 .auth-shell .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font-size: 14px; font-weight: 500; cursor: pointer; transition: filter 120ms ease; }
 .auth-shell .btn-default { background: var(--primary); color: var(--primary-foreground); }
