@@ -104,3 +104,11 @@ Wrong build passes: a log scan on the happy path only (the leak is on the error 
 - O10 recommends not storing provider tokens at all, which changes the wording of acceptance criterion 4 ("stored encrypted" to "not persisted"). No user cost; I recommend it.
 - O7 adds a mailed notice on link and unlink. It is not in the acceptance criteria; it is the control for "a linked provider survives a password reset".
 - No risk is accepted in this file.
+
+## The refusal wording (ux-designer-88's rules A–D)
+
+A to D break no condition. Three limits on them:
+
+- **B only for a live token.** The "Google didn't confirm the address" message is shown only when the token names a live invitation and the IdP's email differs or is unverified. A token that is malformed, used, expired or revoked gets the same answer as D (or A on the callback), so B never tells anyone more than holding a live token already does. The reason is chosen server-side; the redirect carries a fixed reason code, never an address, a token or the IdP's email.
+- **C sends only the token.** The pasted link is parsed in the page; only the extracted token leaves it, by POST body or the flow cookie (token condition 4), never in a URL. The field is `autocomplete="off"` and is cleared after the submit; the server does the canonical check regardless of what the page extracted.
+- **A covers every account-state case.** An address with a password account, with an account linked only to the other provider, or with no account at all gets the same A, byte-identical (token condition 5, O5).
