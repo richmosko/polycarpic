@@ -5,6 +5,8 @@
   import { onMount } from 'svelte';
   import { actionStates } from '../../../lib/second-step-actions';
   import { api } from '../../../lib/second-step/auth-api';
+  import ProviderSettings from '../../../lib/auth/ProviderSettings.svelte';
+  import { linkNotice } from '../../../lib/auth/notice';
   import ConfirmItsYou from '../../../lib/second-step/ConfirmItsYou.svelte';
   import PanelAction from '../../../lib/second-step/PanelAction.svelte';
   import SecondStepSetup from '../../../lib/second-step/SecondStepSetup.svelte';
@@ -14,6 +16,7 @@
   let confirming = $state<{ action: string; run: () => void } | null>(null);
   let open = $state<Open>(null);
   let error = $state('');
+  let signInAgain = $state(false);
 
   // ?setup=1 is a display hint only: it opens the dialog on load and grants nothing.
   onMount(() => {
@@ -25,8 +28,13 @@
   const states = $derived(actionStates({ passkeys: s.passkeys, totp_added_at: s.totpAddedAt, needs_a_method: s.needsAMethod, codes_paused: s.codesPaused }, data.recentAuthOk));
   const day = (iso: string) => iso.slice(0, 10);
   // A step-up action runs directly while the last confirmation is fresh; otherwise it opens Confirm it's you (interim, R6).
-  const stepUp = (action: string, run: () => void) => {
-    if (data.recentAuthOk) return run();
+  const stepUp = (action: string, run: () => void, stale = false) => {
+    if (data.recentAuthOk && !stale) return run();
+    // With no second step there is nothing to confirm with: a fresh sign-in is the check.
+    if (!on) {
+      signInAgain = true;
+      return;
+    }
     confirming = { action, run };
     open = 'confirm';
   };
@@ -116,6 +124,8 @@
       </div>
     {/if}
   {/if}
+  {#if signInAgain}<p role="alert" class="text-destructive mb-2 text-sm">Sign in again to confirm it's you. <a class="underline" href="/sign-in">Sign in again</a></p>{/if}
+  <ProviderSettings providers={data.providers} email={data.email} notice={linkNotice(page.url.searchParams)} {stepUp} />
 </section>
 
 {#if open === 'setup'}

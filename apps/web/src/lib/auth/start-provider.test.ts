@@ -23,10 +23,14 @@ describe('startProvider', () => {
     answer(200, { url: 'https://idp.example/authorize' });
     expect(await startProvider('google')).toEqual({ kind: 'go', url: 'https://idp.example/authorize' });
   });
+  it('tells the rate limit apart', async () => {
+    answer(429, {});
+    expect(await startProvider('google')).toEqual({ kind: 'limited' });
+  });
   it('tells a refused code from every other refusal', async () => {
     answer(403, { code: 'invitation_required' });
     expect(await startProvider('google', CODE)).toEqual({ kind: 'wrong-code' });
-    for (const [status, body] of [[403, { code: 'other' }], [404, {}], [429, {}], [400, { code: 'body_refused' }], [500, {}], [200, {}]] as const) {
+    for (const [status, body] of [[403, { code: 'other' }], [404, {}], [400, { code: 'body_refused' }], [500, {}], [200, {}]] as const) {
       answer(status, body);
       expect(await startProvider('google'), String(status)).toEqual({ kind: 'failed' });
     }

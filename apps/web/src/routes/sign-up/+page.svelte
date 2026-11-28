@@ -9,6 +9,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import ProviderMark from '../../lib/auth/ProviderMark.svelte';
   import { extractInvitationCode } from '../../lib/auth/invitation-code';
+  import { SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
   import Icon from '../../lib/shell/Icon.svelte';
@@ -79,6 +80,10 @@
     if (r.kind === 'go') return location.assign(r.url);
     opening = null;
     if (r.kind === 'wrong-code') return manual(true);
+    if (r.kind === 'limited') {
+      error = TOO_MANY;
+      return;
+    }
     notice = { kind: 'provider', provider };
     await tick();
     noteEl?.focus();
@@ -100,11 +105,11 @@
       if (!held) code = '';
       const body = await res.json().catch(() => ({}));
       if (res.ok) location.assign('/settings/second-step?setup=1'); // R1.1: the set-up dialog opens on Settings (a held manager is sent there anyway)
-      else if (res.status === 429) error = 'Too many attempts. Wait a minute and try again.';
+      else if (res.status === 429) error = TOO_MANY;
       else if (res.status === 403 && body.code === 'invitation_required') await manual(true);
-      else error = 'Could not sign up. Check that the invitation link is current.';
+      else error = SIGN_UP_FAILED;
     } catch {
-      error = 'Could not sign up.';
+      error = SIGN_UP_FAILED;
     } finally {
       busy = false;
     }
@@ -117,24 +122,24 @@
 <AuthShell art="sunrise">
   {#if refusal}
     {@const p = refusal.provider}
-    {@const name_ = PROVIDER_NAME[p]}
+    {@const providerName = PROVIDER_NAME[p]}
     <h1 class="auth-title" tabindex="-1" bind:this={titleEl}>{refusal.kind === 'address' ? 'Use the invited address' : 'Invitation needed'}</h1>
     <p class="auth-subtitle">
       {#if refusal.kind === 'address'}
         This invitation works only with the address it was sent to.
       {:else}
-        {name_} signed you in, but there’s no account here for that sign-in.
+        {providerName} signed you in, but there’s no account here for that sign-in.
       {/if}
     </p>
     {#if refusal.kind === 'address'}
       <div class="auth-note auth-note--caution" role="alert" tabindex="-1" bind:this={noteEl}>
         <Icon name="alert" class="size-3.5" />
-        <span><strong>{name_} didn’t confirm the address this invitation was sent to.</strong> Nothing was created. Continue with a {name_} account whose confirmed email is the invited one, or create your account with email and password.</span>
+        <span><strong>{providerName} didn’t confirm the address this invitation was sent to.</strong> Nothing was created. Continue with a {providerName} account whose confirmed email is the invited one, or create your account with email and password.</span>
       </div>
     {:else}
       <div class="auth-note" role="status">
         <Icon name="info" class="size-3.5" />
-        <span><strong>Invited?</strong> Open the link in your invitation email, or paste its code below and continue with {name_} again.</span>
+        <span><strong>Invited?</strong> Open the link in your invitation email, or paste its code below and continue with {providerName} again.</span>
       </div>
     {/if}
 
@@ -147,9 +152,10 @@
       aria-describedby={usable ? undefined : 'need-code'}
       onclick={() => choose(p)}
     >
-      <span class="oauth-glyph" aria-hidden="true"><ProviderMark provider={p} /></span>{opening === p ? `Opening ${name_}…` : `Continue with ${name_}`}
+      <span class="oauth-glyph" aria-hidden="true"><ProviderMark provider={p} /></span>{opening === p ? `Opening ${providerName}…` : `Continue with ${providerName}`}
     </button>
     {#if !usable}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
+    {#if error}<p class="cap-error" role="alert">{error}</p>{/if}
 
     <p class="auth-signup-line">Or <a href="/sign-up" onclick={useDifferentCode}>create your account with email and password</a></p>
     {#if refusal.kind === 'address'}
@@ -158,6 +164,7 @@
     {:else}
       <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in with your email and password</a></p>
       <p class="auth-signup-line">No invitation? Ask an owner of the entity you’re joining to invite you.</p>
+      <p class="auth-signup-line">Setting up your own? Set up your own instance</p>
     {/if}
   {:else}
     <h1 class="auth-title">Create your account</h1>
@@ -216,5 +223,7 @@
     </form>
 
     <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in</a></p>
+    <p class="auth-signup-line">No invite? Set up your own instance</p>
+    <p class="auth-legal-footer">By creating an account you agree to our Terms of Service and Privacy Policy.</p>
   {/if}
 </AuthShell>

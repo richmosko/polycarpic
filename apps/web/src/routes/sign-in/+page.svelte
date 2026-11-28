@@ -8,6 +8,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
+  import { SIGN_IN_REFUSED, TOO_MANY } from '../../lib/auth/messages';
   import { safeNext } from '../../lib/safe-next';
   import Icon from '../../lib/shell/Icon.svelte';
 
@@ -32,6 +33,10 @@
     const r = await startProvider(provider);
     if (r.kind === 'go') return location.assign(r.url);
     opening = null;
+    if (r.kind === 'limited') {
+      error = TOO_MANY;
+      return;
+    }
     notice = { kind: 'provider', provider };
     await tick();
     noteEl?.focus();
@@ -49,8 +54,8 @@
         body: JSON.stringify({ email, password }),
       });
       const body = await res.json().catch(() => ({}));
-      if (res.status === 429) error = 'Too many attempts. Wait a minute and try again.';
-      else if (!res.ok) error = 'Could not sign in.';
+      if (res.status === 429) error = TOO_MANY;
+      else if (!res.ok) error = SIGN_IN_REFUSED;
       else {
         const next = safeNext(new URLSearchParams(location.search).get('next'));
         // The held page is shown only from this response (R7): a code hold, or a passkey-only user (a display hint, never a fact the page trusts).
@@ -59,7 +64,7 @@
         else location.assign(next);
       }
     } catch {
-      error = 'Could not sign in.';
+      error = SIGN_IN_REFUSED;
     } finally {
       busy = false;
     }
@@ -109,4 +114,7 @@
   </form>
 
   <p class="auth-signup-line">Have an invite? <a href="/sign-up">Create your account</a></p>
+  <!-- The pages these name don't exist yet, so they are text, not links (DESIGN 5.15). -->
+  <p class="auth-signup-line">No invite? Set up your own instance</p>
+  <p class="auth-legal-footer">By signing in you agree to our Terms of Service and Privacy Policy.</p>
 </AuthShell>

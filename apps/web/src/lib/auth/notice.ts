@@ -6,13 +6,16 @@ export const PROVIDER_NAME: Readonly<Record<Provider, string>> = { google: 'Goog
 
 const pick = <T extends string>(list: readonly T[], value: string | null): T | null => list.find((v) => v === value) ?? null;
 
-function notice<K extends string>(kinds: readonly K[], query: URLSearchParams): { kind: K; provider: Provider } | null {
+function notice<K extends string>(kinds: readonly K[], query: Query): { kind: K; provider: Provider } | null {
   const kind = pick(kinds, query.get('error'));
   const provider = pick(PROVIDER_ORDER, query.get('provider'));
   return kind && provider ? { kind, provider } : null;
 }
 
-export const signInNotice = (query: URLSearchParams) => notice(['provider', 'timeout'] as const, query);
-export const signUpNotice = (query: URLSearchParams) => notice(['provider', 'timeout', 'invite_only', 'address'] as const, query);
+export const signInNotice = (query: Query) => notice(['provider', 'timeout'] as const, query);
+export const signUpNotice = (query: Query) => notice(['provider', 'timeout', 'invite_only', 'address'] as const, query);
 export const LINK_NOTICES = ['ok', 'refused', 'provider', 'timeout'] as const;
-export const linkNotice = (query: URLSearchParams) => pick(LINK_NOTICES, query.get('link'));
+export type LinkNotice = (typeof LINK_NOTICES)[number];
+/** The one thing each of these reads from a query. */
+type Query = Pick<URLSearchParams, 'get'>;
+export const linkNotice = (query: Query) => pick(LINK_NOTICES, query.get('link'));
