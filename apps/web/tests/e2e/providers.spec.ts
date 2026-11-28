@@ -272,7 +272,7 @@ test.describe('Settings: linking and unlinking', () => {
     await expect(row(page, 'github').getByRole('button', { name: 'Unlink GitHub' })).not.toHaveAttribute('aria-disabled', 'true');
     await row(page, 'github').getByRole('button', { name: 'Unlink GitHub' }).click();
     const dialog = page.getByRole('dialog', { name: 'Unlink GitHub?' });
-    await expect(dialog).toContainText(`You won’t be able to sign in with GitHub. Your password, second step and data stay as they are. We’ll send a note about it to ${u.email}.`);
+    await expect(dialog).toContainText(`You won’t be able to sign in with GitHub. Your data and your other ways to sign in stay as they are. We’ll send a note about it to ${u.email}.`); // DESIGN @ 1e16351a: true with or without a password
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
     expect(await sql(`SELECT count(*) FROM public.account WHERE user_id = '${u.uid}'`), 'Cancel unlinked nothing').toEqual([['2']]);
