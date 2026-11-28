@@ -244,7 +244,8 @@ describe.each(modes)('route policy, %s mode', (mode) => {
     const stepUp = Object.entries(e.A.AUTH_ROUTES as Record<string, any>).filter(([, r]) => r.class === 'step-up').map(([p]) => p);
     expect(stepUp.sort()).toEqual(['/change-email', '/link-social', '/passkey/delete-passkey', '/revoke-other-sessions', '/two-factor/disable', '/two-factor/generate-backup-codes', '/unlink-account'].sort());
     for (const p of stepUp) {
-      const r = await e.handle(post(p, { password: PW, providerId: 'google', newEmail: 'n@qa.test', id: 'x', provider: 'google', callbackURL: '/' }, cookie), auth);
+      // POLY-88 R3: /link-social takes exactly {provider} (any other key is 400 body_refused before the class check), so it is sent bare here
+      const r = await e.handle(post(p, p === '/link-social' ? { provider: 'google' } : { password: PW, providerId: 'google', newEmail: 'n@qa.test', id: 'x', provider: 'google', callbackURL: '/' }, cookie), auth);
       // realDomainOnly /link-social is 404 in private-CA mode; every other step-up path is 403 with the code
       if (p === '/link-social' && mode === 'private-ca') expect(r.status, p).toBe(404);
       else { expect(r.status, p).toBe(403); expect(JSON.stringify(await body(r)), p).toMatch(/step_up_required/); }
@@ -294,9 +295,9 @@ describe('private-CA mode gates the OAuth routes (C-76)', () => {
     const [[, real], [, priv]] = await instances();
     const u = e.seedUser();
     const { cookie } = await e.signIn(u.email, priv);
-    const reqs = () => [post('/sign-in/social', { provider: 'google', callbackURL: '/' }), get('/callback/google?code=x&state=y'), post('/link-social', { provider: 'google' }, cookie)];
+    const reqs = () => [post('/sign-in/social', { provider: 'google' }), get('/callback/google?code=x&state=y'), post('/link-social', { provider: 'google' }, cookie)];
     for (const r of reqs()) expect((await e.handle(r, priv)).status, 'private-ca').toBe(404);
-    const real0 = await e.handle(post('/sign-in/social', { provider: 'google', callbackURL: '/' }), real);
+    const real0 = await e.handle(post('/sign-in/social', { provider: 'google' }), real);
     expect(real0.status).toBe(200);
     expect(real0.headers.get('location') ?? JSON.stringify(await body(real0))).toMatch(/accounts\.google\.com/);
     void jar; void BASE;
@@ -428,8 +429,11 @@ describe('route policy control: a synthetic plugin (POLY-101)', () => {
     // Without the hook both are real routes (so the 404s above were refusals, not a route that never existed).
     const hookless = await bumped((o) => ({ ...o, hooks: { ...o.hooks, before: undefined } }));
     for (const p of [FITS, NO_ACTION]) expect(await answer(await hookless.handler(get(p))), `hookless auth.handler ${p}`).toEqual(REACHED);
-    // The handler's own refusal covers the path no template matches; the template-shaped one passes it, so only the hook stops that one.
+    // The handler's own refusal covers the path no template matches. POLY-88: it also refuses a /callback/<id> whose provider is not configured,
+    // a second line before BetterAuth (seceng, "Three standing pins" item 3). That the hook alone refuses is the pair above: hookless
+    // auth.handler reaches the route, and with the hook it answers 404.
     expect(await answer(await e.handle(get(NO_ACTION), hookless)), 'handler refusal without the hook').toEqual(HOOK_404);
-    expect(await answer(await e.handle(get(FITS), hookless)), 'only the hook refuses a template-shaped path').toEqual(REACHED);
+    expect(await answer(await e.handle(get(FITS), hookless)), 'the handler refuses an unconfigured provider id').toEqual(HOOK_404);
+    expect((await e.handle(get('/callback/google'), hookless)).status, 'control: a configured provider id passes, so the 404 is the provider check and not a blanket refusal').not.toBe(404);
   });
 });

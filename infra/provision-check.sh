@@ -60,8 +60,8 @@ HOST_ONLY="heartbeat_url=host github_read_token=host"
 files_for() {
   local pair
   case "$1" in
-    postgres) echo db_superuser_password ;; web) echo "db_password_app plaid_secret" ;;
-    auth) echo "db_password_auth auth_secret resend_api_key" ;; worker) echo "db_password_worker credential_keyring resend_api_key" ;;
+    postgres) echo db_superuser_password ;; web) echo "db_password_app plaid_secret oauth_google_client_id oauth_github_client_id" ;;
+    auth) echo "db_password_auth auth_secret resend_api_key oauth_google_client_id oauth_google_secret oauth_github_client_id oauth_github_secret" ;; worker) echo "db_password_worker credential_keyring resend_api_key" ;;
     migrate) echo db_password_migrator ;; operator) echo db_password_operator ;; backup) echo db_password_backup ;;
     uploader) echo backup_store_credential ;; caddy) echo staging_basic_auth ;;
   esac
@@ -176,6 +176,12 @@ secret_root() { # root services
       if ! in_list "$(basename "$f")" $(files_for "$svc"); then h6="$h6 $f is not a file compose mounts from $svc;"; continue; fi
       [ "$(stat -c '%a %u:%g' "$f")" = "$fmode 0:$gid" ] || h6="$h6 $f is $(stat -c '%a %u:%g' "$f") (want $fmode 0:$gid);"
     done
+    # POLY-88 R9: a provider file always exists, holding `none` while the provider is off. A release that mounts a missing file is
+    # quarantined for good, so its absence fails here, before the deploy timer is started again (INFRA 8.14).
+    # shellcheck disable=SC2046
+    for f in $(files_for "$svc"); do
+      case "$f" in oauth_*) [ -f "$d$f" ] || h6="$h6 $d$f is missing;" ;; esac
+    done
   done
 }
 secret_root "$ETC/secrets" "$PROD_SERVICES host"
@@ -193,8 +199,17 @@ find "$ETC/secrets" "$ETC/staging-secrets" -type f -exec sha256sum {} + 2> /dev/
 dups=$(awk '{ c[$1]++; p[$1] = p[$1] " " $2 } END { for (h in c) if (c[h] > 1) print p[h] }' "$tmp_h/sums")
 # POLY-98 R4, K6: copies of one value pass only when every copy has the same basename, sits in the same tree (secrets/ or
 # staging-secrets/), is a file compose mounts from its own service, and is not a name a tool generates or owns.
+all_off() { # paths...: every one is a sign-in provider's file holding `none`, which is "off" and not a secret (POLY-88 R9)
+  local f
+  for f in "$@"; do
+    case "$(basename "$f")" in oauth_google_client_id | oauth_google_secret | oauth_github_client_id | oauth_github_secret) ;; *) return 1 ;; esac
+    grep -qx none "$f" 2> /dev/null || return 1
+    [ "$(wc -c < "$f")" -le 5 ] || return 1
+  done
+}
 dup_ok() { # paths...
   local f name='' tree='' svc b t
+  if all_off "$@"; then return 0; fi
   for f in "$@"; do
     b=$(basename "$f"); svc=$(basename "$(dirname "$f")"); t=$(dirname "$(dirname "$f")")
     case "$b" in db_superuser_password | db_password_* | auth_secret | credential_keyring | staging_basic_auth) return 1 ;; esac

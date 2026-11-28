@@ -1,11 +1,11 @@
 // The allowlist over /api/auth/* (ARCH §3.1c, SECURITY A-34, A-38; POLY-86 ruling R3). Every HTTP route better-auth 1.7.18 and
 // @better-auth/passkey 1.7.18 expose with core, twoFactor, magicLink and passkey is in exactly one class. A path not in the map
 // answers 404, the same answer a blocked path gives. The hook is built from the map; the SvelteKit handle uses the same matcher.
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { addOAuthServerContext, APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { currentClient, currentTx } from '@poly/db/auth';
-import { claimInvitation, decodeInvitationToken, InvitationRequired } from '@poly/tenancy';
+import { claimInvitation, decodeInvitationToken, hashInvitationToken, InvitationRequired } from '@poly/tenancy';
 import { enrolmentGrantLive } from './anchor.ts';
-import { requireRecentAuth } from './recent-auth.ts';
+import { requireRecentAuth, requireRecentOrFreshSignIn } from './recent-auth.ts';
 import { invitationRequired } from './user-hooks.ts';
 
 export type RouteClass = 'open' | 'enrolment' | 'step-up' | 'anchor' | 'reauth' | 'blocked';
@@ -122,19 +122,66 @@ const forbidden = (code: string) => new APIError('FORBIDDEN', { code, message: c
 
 const REDIRECT_KEYS = ['callbackURL', 'newUserCallbackURL', 'errorCallbackURL', 'redirectTo'] as const;
 
-/** A redirect target is a path on our origin ('/x', never '//x' or '/\\x') or a URL whose origin is ours (S12). */
-function ourOrigin(value: unknown, origin: string): boolean {
+/**
+ * A redirect target is a path on our origin or a URL whose origin is ours (S12; POLY-88 R3, seceng O3). It is resolved the way a browser
+ * resolves it, as written and decoded once, and both must be our origin: the URL parser drops tab and newline, so no check of the first
+ * characters is enough, and a value that does not decode is refused. It must also be written as a path or as our `scheme://host`, so
+ * `https:evil.example` (a relative path to the parser) is refused. Nothing downstream may decode a target a second time.
+ */
+export function ourOrigin(value: unknown, origin: string): boolean {
   if (typeof value !== 'string') return false;
-  if (value.startsWith('/')) return value[1] !== '/' && value[1] !== '\\';
+  if (!value.startsWith('/') && value !== origin && !value.startsWith(`${origin}/`)) return false;
   try {
-    return new URL(value).origin === origin;
+    return new URL(value, origin).origin === origin && new URL(decodeURIComponent(value), origin).origin === origin;
   } catch {
     return false;
   }
 }
 
+/**
+ * The two routes that start a provider flow (POLY-88 R3; seceng O3). Each body is closed, and the service sets the redirect targets
+ * itself: the library's own targets, client data in the state, extra authorize parameters and scopes are all unreachable.
+ */
+const FLOW_STARTS: Readonly<Record<string, { keys: readonly string[]; targets: Record<string, string> }>> = {
+  '/sign-in/social': { keys: ['provider', 'invitationToken'], targets: { callbackURL: '/', newUserCallbackURL: '/settings/second-step?setup=1' } },
+  '/link-social': { keys: ['provider'], targets: { callbackURL: '/settings?link=ok' } },
+};
+
+/** The identifier BetterAuth 1.7.18 stores an OAuth state under (dist/state.mjs; stored hashed). */
+export const stateIdentifier = (state: string): string => `auth-state:${state}`;
+
+export interface OAuthStateRecord {
+  link?: unknown;
+  serverContext?: { provider?: unknown; invitation?: unknown };
+}
+export function parseStateRecord(value: unknown): OAuthStateRecord | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const v: unknown = JSON.parse(value);
+    return typeof v === 'object' && v !== null ? (v as OAuthStateRecord) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A callback's two refusals that the library does not make (POLY-88 R3 O4, A2.5). They run here, inside the library, so they stay
+ * behind its rate limiter: a flow started for one provider is not finished at another's callback, and a browser that holds a session
+ * does not finish a sign-in (only a link).
+ */
+async function checkCallback(raw: unknown, ctx: Ctx): Promise<void> {
+  const state = ctx.query?.state;
+  if (!ctx.request || ctx.request.method !== 'GET' || typeof state !== 'string' || state === '') return;
+  const adapter = (ctx.context as { internalAdapter: { findVerificationValue(id: string): Promise<{ value: string } | null> } }).internalAdapter;
+  const record = parseStateRecord((await adapter.findVerificationValue(stateIdentifier(state)))?.value);
+  if (!record) return; // no such state: the library refuses it
+  if (record.serverContext?.provider !== (ctx.params as { id?: unknown } | undefined)?.id) throw forbidden('provider_mismatch');
+  if (!record.link && (await getSessionFromCtx(raw as never, { disableRefresh: true }))) throw forbidden('session_present');
+}
+
 interface Ctx {
   path: string;
+  params?: unknown;
   query?: Record<string, unknown>;
   context?: unknown;
   request?: Request;
@@ -160,6 +207,8 @@ export function routePolicyHook(tlsMode: TlsMode) {
     // BetterAuth's own origin check only runs when cookies are present; a cross-origin state-changing request never passes (S12)
     const sent = ctx.request?.headers.get('origin');
     if (ctx.request && sent && !['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method) && sent !== origin) throw forbidden('invalid_origin');
+    const start = FLOW_STARTS[ctx.path];
+    if (start && Object.keys(body).some((k) => !start.keys.includes(k))) throw new APIError('BAD_REQUEST', { code: 'body_refused', message: 'body_refused' });
     for (const src of [body, (ctx.query ?? {}) as Record<string, unknown>])
       for (const key of REDIRECT_KEYS) if (src[key] !== undefined && !ourOrigin(src[key], origin)) throw forbidden('invalid_redirect');
     if (ctx.path === '/sign-up/email') {
@@ -169,7 +218,7 @@ export function routePolicyHook(tlsMode: TlsMode) {
       const tx = currentClient()?.kind === 'withContextFreeTx' ? currentTx() : null;
       if (!tx) throw invitationRequired();
       try {
-        await claimInvitation(tx, { email: String(body.email ?? ''), token });
+        await claimInvitation(tx, { email: String(body.email ?? ''), tokenHash: hashInvitationToken(token) });
       } catch (e) {
         if (e instanceof InvitationRequired) throw invitationRequired();
         throw e;
@@ -188,32 +237,60 @@ export function routePolicyHook(tlsMode: TlsMode) {
     if (ctx.path === '/passkey/verify-registration' && body.createSession) throw new APIError('BAD_REQUEST', { code: 'create_session_refused', message: 'create_session_refused' });
     if (ctx.path === '/two-factor/enable' && body.method !== undefined && body.method !== 'totp') throw new APIError('BAD_REQUEST', { code: 'method_refused', message: 'method_refused' });
 
-    let cls: RouteClass | 'refused' = rule.class;
-    if (rule.whenSession) {
-      const s = await getSessionFromCtx(raw as never, { disableRefresh: true });
-      if (s) cls = rule.whenSession;
+    if (ctx.path === '/callback/:id') await checkCallback(raw, ctx);
+    let provider: string | undefined;
+    let invitation: string | undefined;
+    if (start) {
+      // R3's order: a provider that is off is the 404 of an unlisted path, then the token's shape. No database is read here.
+      const on = (ctx.context as { socialProviders: { id: string }[] }).socialProviders.map((p) => p.id);
+      if (typeof body.provider !== 'string' || !on.includes(body.provider)) throw notFound();
+      provider = body.provider;
+      if (body.invitationToken !== undefined) {
+        const token = body.invitationToken;
+        if (typeof token !== 'string' || decodeInvitationToken(token) === null) throw invitationRequired();
+        invitation = hashInvitationToken(token).toString('hex'); // only the hash goes on (seceng S4)
+      }
+      await addOAuthServerContext({ provider, ...(invitation ? { invitation } : {}) });
     }
-    if (cls === 'refused') throw forbidden('session_present');
-    if (cls !== 'enrolment' && cls !== 'step-up' && cls !== 'anchor' && cls !== 'reauth') return;
 
-    const session = await getSessionFromCtx(raw as never, { disableRefresh: true });
-    if (!session) return; // BetterAuth's own session middleware answers 401
-    const secondStepAt = (session.user as { secondStepAt?: Date | null }).secondStepAt;
-    if (cls === 'reauth') {
-      // POLY-150 A1: a re-check is for a user who has a second step to re-check.
-      if (!secondStepAt) throw forbidden('no_second_step');
-      return;
-    }
-    if (cls === 'anchor') {
-      // The anchor is for a first enrolment only (R2).
-      if (secondStepAt) throw forbidden('second_step_already_set');
-      return;
-    }
-    // A first factor needs a live grant: the emailed code, confirmed for this session (R5). Any later factor needs a fresh step-up.
-    if (cls === 'enrolment' && !secondStepAt) {
-      if (!(await enrolmentGrantLive())) throw forbidden('email_confirmation_required');
-      return;
-    }
-    await requireRecentAuth(session.session.id);
+    await checkClass(raw, ctx.path, rule);
+    // The hook's body values replace the client's (measured on 1.7.18): the redirect targets are never the caller's.
+    if (start) return { context: { body: { ...body, ...start.targets } } };
+    return;
   });
+}
+
+/** The two step-up routes where a user with no second step may use a fresh sign-in instead; every other one keeps requireRecentAuth. */
+const FRESH_SIGN_IN_STEPS_UP: ReadonlySet<string> = new Set(['/link-social', '/unlink-account']);
+
+/** The route class's session rules. */
+async function checkClass(raw: unknown, path: string, rule: Rule): Promise<void> {
+  let cls: RouteClass | 'refused' = rule.class;
+  if (rule.whenSession) {
+    const s = await getSessionFromCtx(raw as never, { disableRefresh: true });
+    if (s) cls = rule.whenSession;
+  }
+  if (cls === 'refused') throw forbidden('session_present');
+  if (cls !== 'enrolment' && cls !== 'step-up' && cls !== 'anchor' && cls !== 'reauth') return;
+
+  const session = await getSessionFromCtx(raw as never, { disableRefresh: true });
+  if (!session) return; // BetterAuth's own session middleware answers 401
+  const secondStepAt = (session.user as { secondStepAt?: Date | null }).secondStepAt;
+  if (cls === 'reauth') {
+    // POLY-150 A1: a re-check is for a user who has a second step to re-check.
+    if (!secondStepAt) throw forbidden('no_second_step');
+    return;
+  }
+  if (cls === 'anchor') {
+    // The anchor is for a first enrolment only (R2).
+    if (secondStepAt) throw forbidden('second_step_already_set');
+    return;
+  }
+  // A first factor needs a live grant: the emailed code, confirmed for this session (R5). Any later factor needs a fresh step-up.
+  if (cls === 'enrolment' && !secondStepAt) {
+    if (!(await enrolmentGrantLive())) throw forbidden('email_confirmation_required');
+    return;
+  }
+  if (FRESH_SIGN_IN_STEPS_UP.has(path)) return requireRecentOrFreshSignIn();
+  await requireRecentAuth(session.session.id);
 }

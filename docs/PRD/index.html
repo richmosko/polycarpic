@@ -18,8 +18,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>product-manager</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.5.1</span>
-    <span><strong>Last updated:</strong> 2026-11-25</span>
+    <span><strong>Version:</strong> 1.5.3</span>
+    <span><strong>Last updated:</strong> 2026-11-28</span>
   </div>
 </header>
 
@@ -99,7 +99,7 @@
   <p class="section-hint">"As a &lt;persona&gt;, I want to &lt;action&gt; so that &lt;outcome&gt;." Aim for 3–8 stories on v1.</p>
   <div class="stub">Written at initiative grain — each becomes a cairn backlog issue (proposed list queued at <code>temp/prd-spillover-issues.md</code> pending confirmation) and is decomposed further when the architect breaks <code>POLY-V1</code> into milestones/issues.</div>
   <ol>
-    <li>As an invited household member (or the instance operator on first sign-in), I want to create my account from an invite and land directly in my finances, so that joining a self-hosted instance takes one step and never dead-ends. There is no public sign-up and no setting that reopens it: access is invite-gated, with Google, GitHub or email + password as the sign-in methods (Sign in with Apple arrives with the native iOS milestone, POLY-122, where the App Store requires it). Owners and managers add a second step (authenticator app or passkey) when they join; viewers may. Acceptance: an invitee joining as owner or manager cannot reach the entity until the second step is enrolled; Google or GitHub sign-in does not skip it; the operator can issue a standalone invitation from the box for someone who shares no entity yet; and on a home box reached by a <code>.local</code> name, Google and GitHub sign-in are not offered and sign-in is email, password and the second step.</li>
+    <li>As an invited household member (or the instance operator on first sign-in), I want to create my account from an invite and land directly in my finances, so that joining a self-hosted instance takes one step and never dead-ends. There is no public sign-up and no setting that reopens it: access is invite-gated, with Google, GitHub or email + password as the sign-in methods (Sign in with Apple arrives with the native iOS milestone, POLY-122, where the App Store requires it). An invitation is accepted with its link or code, which is needed once, at sign-up, whichever way the person signs up (password, Google or GitHub); after that they sign in by any method. An invitee whose Google or GitHub account uses a different address from the one invited cannot accept with that provider; they sign up by password from the invitation, or the owner re-invites the provider's address. Owners and managers add a second step (authenticator app or passkey) when they join; viewers may. Acceptance: an invitee joining as owner or manager cannot reach the entity until the second step is enrolled; Google or GitHub sign-in does not skip it; the operator can issue a standalone invitation from the box for someone who shares no entity yet; and on a home box reached by a <code>.local</code> name, Google and GitHub sign-in are not offered and sign-in is email, password and the second step.</li>
     <li>As the instance operator, I want an Admin view of my box and stack status that only I can reach, through an SSH tunnel and never over the public internet, so that I can check the instance is healthy without exposing an admin surface.</li>
     <li>As the Principal, I want a dashboard of financial health per entity (Person, Trust, Business, Household, Holding), so that I can tell at a glance how each entity is doing without opening separate spreadsheets or provider sites.</li>
     <li>As the Principal, I want my bank and brokerage transactions imported automatically and staged as drafts, so that I can review and confirm them instead of hand-entering every transaction.</li>

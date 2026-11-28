@@ -83,10 +83,10 @@ export const noteCall = async (path: string): Promise<void> => withLock(() => { 
 export async function signInUi(page: Page, email: string, password: string, next = '/dashboard'): Promise<void> {
   await page.goto(`${base}/sign-in?next=${encodeURIComponent(next)}`);
   await page.waitForLoadState('networkidle');
-  await page.getByLabel(/email/i).fill(email);
-  await page.getByLabel(/password/i).fill(password);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await slot('/sign-in/email');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 export const cookieNames = async (page: Page): Promise<string[]> => (await page.context().cookies()).map((c) => c.name);
 

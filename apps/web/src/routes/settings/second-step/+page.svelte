@@ -5,6 +5,8 @@
   import { onMount } from 'svelte';
   import { actionStates } from '../../../lib/second-step-actions';
   import { api } from '../../../lib/second-step/auth-api';
+  import ProviderSettings from '../../../lib/auth/ProviderSettings.svelte';
+  import { linkNotice } from '../../../lib/auth/notice';
   import ConfirmItsYou from '../../../lib/second-step/ConfirmItsYou.svelte';
   import PanelAction from '../../../lib/second-step/PanelAction.svelte';
   import SecondStepSetup from '../../../lib/second-step/SecondStepSetup.svelte';
@@ -25,8 +27,8 @@
   const states = $derived(actionStates({ passkeys: s.passkeys, totp_added_at: s.totpAddedAt, needs_a_method: s.needsAMethod, codes_paused: s.codesPaused }, data.recentAuthOk));
   const day = (iso: string) => iso.slice(0, 10);
   // A step-up action runs directly while the last confirmation is fresh; otherwise it opens Confirm it's you (interim, R6).
-  const stepUp = (action: string, run: () => void) => {
-    if (data.recentAuthOk) return run();
+  const stepUp = (action: string, run: () => void, stale = false) => {
+    if (data.recentAuthOk && !stale) return run();
     confirming = { action, run };
     open = 'confirm';
   };
@@ -116,6 +118,7 @@
       </div>
     {/if}
   {/if}
+  <ProviderSettings providers={data.providers} email={data.secondStep.email} notice={linkNotice(page.url.searchParams)} hasSecondStep={on} {stepUp} />
 </section>
 
 {#if open === 'setup'}

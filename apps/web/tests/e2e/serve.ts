@@ -171,12 +171,16 @@ for (let i = 0; ; i++) {
   if (await fetch(`http://127.0.0.1:${authPort}/api/auth/ok`, { headers: { 'x-forwarded-for': '127.0.0.1' } }).then((r) => r.ok, () => false)) break;
   await new Promise((r) => setTimeout(r, 200));
 }
+// POLY-88: the provider stacks (providers.ts). Seeded before the build; their previews start after it, from the same build.
+const { seedProviderStacks } = await import('./providers.ts');
+const providerStacks = await seedProviderStacks({ port, webDir: web, authEntry: join(here, '..', '..', '..', '..', 'tests', 'db', 'helpers', 'auth-entry.ts'), outDir: join(here, '.auth'), server, tee });
 const build = run(['vite', 'build']);
 build.on('exit', (code) => {
-  if (code !== 0) { service.kill(); stop(); process.exit(code ?? 1); }
+  if (code !== 0) { service.kill(); providerStacks.stop(); stop(); process.exit(code ?? 1); }
+  providerStacks.startWeb();
   const preview = run(['vite', 'preview', '--port', String(port), '--strictPort']);
-  const done = () => { preview.kill(); service.kill(); stop(); process.exit(0); };
+  const done = () => { preview.kill(); service.kill(); providerStacks.stop(); stop(); process.exit(0); };
   process.on('SIGTERM', done);
   process.on('SIGINT', done);
-  preview.on('exit', () => { service.kill(); stop(); process.exit(0); });
+  preview.on('exit', () => { service.kill(); providerStacks.stop(); stop(); process.exit(0); });
 });

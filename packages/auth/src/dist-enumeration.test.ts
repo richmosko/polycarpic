@@ -165,7 +165,9 @@ function readTree(dir: string, base = dir, out: Record<string, string> = {}): Re
 }
 const realSites = () => [...scanFiles('better-auth', readTree(distOf('better-auth'))), ...scanFiles('@better-auth/passkey', readTree(distOf('@better-auth/passkey')))];
 const loadFixture = (): Row[] => JSON.parse(readFileSync(join(HERE, 'dist-sites.json'), 'utf8')) as Row[];
-const sample = { secret: 'x'.repeat(48), baseURL: 'https://app.qa.test/', tlsMode: 'real-domain' as const, requireClientIp: true, mailer: { send: async () => {} } };
+// POLY-88 O13, T9: the enumeration runs on an instance with BOTH providers configured, so no provider route or option goes unclassified.
+const providerSample = (id: string) => ({ clientId: `qa-${id}`, clientSecret: ['qa', id, 'x'.repeat(20)].join('-') });
+const sample = { secret: 'x'.repeat(48), baseURL: 'https://app.qa.test/', tlsMode: 'real-domain' as const, requireClientIp: true, mailer: { send: async () => {} }, google: providerSample('google'), github: providerSample('github') };
 const optionAt = (o: any, path: string) => path.split('.').reduce((v: any, seg) => {
   const m = /^(\w+)\[([^\]]+)\]$/.exec(seg);
   return m ? (v?.[m[1]!] ?? []).find((p: any) => p.id === m[2]) : v?.[seg];
@@ -175,6 +177,10 @@ describe('B. S9 on the real tree', () => {
   // handler.ts and options.ts pull in better-auth, the db pools and the config loader: the first import is cold on a CI runner and exceeded a test's 5 s
   // (the unit job at 2f65e869). Warm them once, with room, as apps/auth's seam.test does; the tests below then run on warm modules.
   beforeAll(async () => { await import('./route-policy.ts'); await import('./options.ts'); await import('./handler.ts'); }, 120_000);
+  it('the enumeration\'s sample has both providers on (POLY-88 O13)  [red if: it is built from a provider-less configuration]', async () => {
+    const { authOptions } = await import('./options.ts');
+    expect(Object.keys((authOptions(sample as any) as any).socialProviders).sort()).toEqual(['github', 'google']);
+  });
   it('the fixture packages/auth/src/dist-sites.json exists  [red if: the fixture is missing, so any upgrade merges unreviewed]', () => {
     expect(existsSync(join(HERE, 'dist-sites.json'))).toBe(true);
   });

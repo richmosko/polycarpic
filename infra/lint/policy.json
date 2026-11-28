@@ -24,12 +24,18 @@
       ],
       "web": [
         "db_password_app",
-        "plaid_secret"
+        "plaid_secret",
+        "oauth_google_client_id",
+        "oauth_github_client_id"
       ],
       "auth": [
         "db_password_auth",
         "auth_secret",
-        "resend_api_key"
+        "resend_api_key",
+        "oauth_google_client_id",
+        "oauth_google_secret",
+        "oauth_github_client_id",
+        "oauth_github_secret"
       ],
       "worker": [
         "db_password_worker",
@@ -55,12 +61,18 @@
       ],
       "web": [
         "db_password_app",
-        "plaid_secret"
+        "plaid_secret",
+        "oauth_google_client_id",
+        "oauth_github_client_id"
       ],
       "auth": [
         "db_password_auth",
         "auth_secret",
-        "resend_api_key"
+        "resend_api_key",
+        "oauth_google_client_id",
+        "oauth_google_secret",
+        "oauth_github_client_id",
+        "oauth_github_secret"
       ],
       "worker": [
         "db_password_worker",

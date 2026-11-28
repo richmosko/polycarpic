@@ -4,6 +4,9 @@ import { betterAuth } from 'better-auth';
 import { getAuthTables } from 'better-auth/db';
 import { authOptions } from './options.ts';
 import { widenTwoFactorMatcher } from './second-step.ts';
+import { installProviderDeadline, providerDeadlineInstalled } from './provider-deadline.ts';
+
+export { installProviderDeadline, providerDeadlineInstalled, PROVIDER_DEADLINE_MS } from './provider-deadline.ts';
 
 export const name = '@poly/auth';
 
@@ -45,6 +48,8 @@ export async function createAuth(options: Options) {
   if (tf?.options?.otpOptions !== undefined) throw new Error('second step: twoFactor otpOptions are refused (S17)');
   widenTwoFactorMatcher(options.plugins);
   assertFieldsMapped(options);
+  // POLY-88 R8: once per `fetch`. A later instance in the same process finds the wrapper in place.
+  if (!providerDeadlineInstalled()) installProviderDeadline();
   const auth = betterAuth(options as never);
   await auth.$context;
   return auth;

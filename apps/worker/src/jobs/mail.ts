@@ -4,14 +4,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import { armHoldCancel, claimMail, mailFailed, mailSent, type ClaimedMail } from '@poly/db/jobs';
 import {
   backupCodeUsedMail, backupCodesReplacedMail, methodAddedFirstMail, methodAddedHeldMail, methodRemovedMail, passwordChangedMail,
-  type Mail, type Mailer, type Method,
+  providerLinkedMail, providerUnlinkedMail, type LinkedProvider, type Mail, type Mailer, type Method,
 } from '@poly/mail';
 
 const LIMIT = 20;
 
 async function render(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'subject' | 'text'>> {
-  const p = row.payload as { methods?: unknown; at?: unknown; usable_at?: unknown };
+  const p = row.payload as { methods?: unknown; providers?: unknown; at?: unknown; usable_at?: unknown };
   const at = typeof p.at === 'string' ? p.at : new Date();
+  const providers = (Array.isArray(p.providers) ? p.providers : []).filter((x): x is LinkedProvider => x === 'google' || x === 'github');
   const methods = (Array.isArray(p.methods) ? p.methods : []).filter((m): m is Method => m === 'totp' || m === 'passkey');
   switch (row.kind) {
     case 'method_added': {
@@ -25,6 +26,8 @@ async function render(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'sub
     case 'backup_codes_replaced': return backupCodesReplacedMail({ at });
     case 'backup_code_used': return backupCodeUsedMail({ at });
     case 'password_changed': return passwordChangedMail({ at, origin });
+    case 'provider_linked': return providerLinkedMail({ providers, at });
+    case 'provider_unlinked': return providerUnlinkedMail({ providers, at });
     default: throw new Error('unknown outbox kind');
   }
 }

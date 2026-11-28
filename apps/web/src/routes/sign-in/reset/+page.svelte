@@ -41,7 +41,7 @@
       if (res.ok) view = 'done';
       else if (body.code === 'INVALID_TOKEN') view = 'invalid';
       else if (res.status === 429) error = 'Too many tries. Wait a minute and try again.';
-      else if (body.code === 'PASSWORD_TOO_SHORT') error = 'Use at least 8 characters.';
+      else if (body.code === 'PASSWORD_TOO_SHORT') error = 'Use at least 12 characters.';
       else if (body.code === 'PASSWORD_TOO_LONG') error = 'Use at most 128 characters.';
       else error = 'Could not change the password. Try again.';
     } catch {

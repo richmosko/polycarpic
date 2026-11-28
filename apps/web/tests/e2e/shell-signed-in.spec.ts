@@ -73,7 +73,7 @@ test.describe('signed out', () => {
     await page.goto(`${base}/dashboard`);
     expect(new URL(page.url()).pathname).toBe('/sign-in');
     expect(new URL(page.url()).searchParams.get('next')).toBe('/dashboard');
-    await expect(page.getByLabel(/email/i)).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
   });
 
   test('S12: a protocol-relative next never leaves the origin  [red if: next is honoured raw]', async ({ page }) => {

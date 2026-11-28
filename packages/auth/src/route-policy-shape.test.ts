@@ -1,7 +1,7 @@
 // POLY-86 criterion 3, 10 (ARCH §3.1c table; ruling R3). Pure shape of AUTH_ROUTES; the live-instance coverage and the per-class
 // behaviour run in tests/db/auth-route-policy.test.ts (needs Postgres). Titles end with [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
-import { AUTH_ROUTES, SIGN_IN_PATHS, USER_INSERTING } from './route-policy.ts';
+import { AUTH_ROUTES, SIGN_IN_PATHS, USER_INSERTING, matchAuthPath, refusedByHandle } from './route-policy.ts';
 
 const R = AUTH_ROUTES as Record<string, { class: string; insertsUser?: true; realDomainOnly?: true; whenSession?: string }>;
 const of = (c: string) => Object.entries(R).filter(([, r]) => r.class === c).map(([p]) => p).sort();
@@ -47,5 +47,12 @@ describe('AUTH_ROUTES', () => {
 
   it('SIGN_IN_PATHS is the three credential paths  [red if: the hold set drifts from the sign-in set]', () => {
     expect([...SIGN_IN_PATHS].sort()).toEqual(['/callback/:id', '/magic-link/verify', '/sign-in/email']);
+  });
+
+  it('POLY-88 O2: a :param template matches one segment only: /callback/github matches, /callback/github/x matches nothing, so the handle refuses it too  [red if: the template matcher takes a sub-path, which GitHub accepts as a redirect under the registered callback]', () => {
+    expect(matchAuthPath('/api/auth/callback/github')?.template).toBe('/callback/:id');
+    expect(matchAuthPath('/api/auth/callback/github/x')).toBeNull();
+    expect(refusedByHandle('/api/auth/callback/github/x', 'real-domain')).toBe(true);
+    expect(refusedByHandle('/api/auth/callback/github', 'real-domain')).toBe(false);
   });
 });

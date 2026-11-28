@@ -3,7 +3,7 @@
 // fault, the path. It never carries file content or the value of a refused variable (S-3).
 import { constants, fstatSync, openSync, readSync, closeSync } from 'node:fs';
 import { parse as parseHost } from 'tldts';
-import { FORBIDDEN_PLAIN, REGISTRY, SECRET_NAME_ALLOW, SECRET_NAME_RE, stemOf, type Service } from './registry.ts';
+import { CLIENT_ID_RE, FORBIDDEN_PLAIN, PLAIN_SOURCE, PROVIDER_FILES, PROVIDER_OFF, REGISTRY, SECRET_NAME_ALLOW, SECRET_NAME_RE, stemOf, type ProviderId, type Service } from './registry.ts';
 import { Secret } from './secret.ts';
 
 export type Env = Record<string, string | undefined>;
@@ -11,7 +11,7 @@ export type Env = Record<string, string | undefined>;
 /** The fixed fault vocabulary. Also the enum of the `fault` field in log.schema.json. */
 export const FAULTS = [
   'not_set', 'missing', 'unreadable', 'empty', 'multiline', 'whitespace',
-  'forbidden', 'unregistered', 'secret_in_env', 'invalid', 'mismatch',
+  'forbidden', 'unregistered', 'secret_in_env', 'invalid', 'mismatch', 'half_configured',
 ] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -48,6 +48,38 @@ export interface Config {
   readonly zone: string | undefined;
   /** One Secret per registered *_FILE variable that is set, keyed by the variable name. */
   readonly secrets: Readonly<Record<string, Secret>>;
+  /** auth and web: the sign-in providers that are on (POLY-88 R9); empty for every other service. */
+  readonly providers: readonly ProviderId[];
+}
+
+/**
+ * Which providers are on, from the files already read (POLY-88 R9). auth holds both files: both `none` or unset is off, both real is on,
+ * one without the other refuses to start in every APP_ENV. web holds the id file alone. A provider that is on in private-CA mode refuses:
+ * the routes are off there, so a button would lead nowhere.
+ */
+function providersOf(
+  service: Service,
+  tlsMode: Config['tlsMode'] | undefined,
+  secrets: Readonly<Record<string, Secret>>,
+  add: (v: string, fault: Fault, message: string) => void,
+): ProviderId[] {
+  const on: ProviderId[] = [];
+  if (service !== 'auth' && service !== 'web') return on;
+  const real = (v: string): string | undefined => {
+    const value = secrets[v]?.reveal();
+    return value === undefined || value === PROVIDER_OFF ? undefined : value;
+  };
+  for (const p of PROVIDER_FILES) {
+    const clientId = real(p.clientId);
+    if (service === 'auth' && (clientId === undefined) !== (real(p.secret) === undefined)) {
+      add(p.clientId, 'half_configured', `${p.clientId} and ${p.secret} must both be set, or both hold ${PROVIDER_OFF}`);
+    } else if (clientId !== undefined) {
+      if (!CLIENT_ID_RE.test(clientId)) add(p.clientId, 'invalid', `${p.clientId} does not hold a client id`);
+      else if (tlsMode === 'private-ca') add(p.clientId, 'mismatch', `${p.clientId} must hold ${PROVIDER_OFF} when TLS_MODE is private-ca`);
+      else on.push(p.id);
+    }
+  }
+  return on;
 }
 
 const APP_ENVS = ['development', 'staging', 'production'] as const;
@@ -181,7 +213,7 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
 
   // plain-variable fallbacks, refused in every APP_ENV (S-2)
   for (const k of [...FORBIDDEN_PLAIN, ...REGISTRY.filter((r) => r.secret !== false).map((r) => stemOf(r.var))]) {
-    if (set(k) !== undefined) add(k, 'forbidden', `${k} must not be set; the secret comes from ${k === 'BETTER_AUTH_SECRET' ? 'AUTH_SECRET_FILE' : `${k}_FILE`}`);
+    if (set(k) !== undefined) add(k, 'forbidden', `${k} must not be set; the secret comes from ${PLAIN_SOURCE[k] ?? `${k}_FILE`}`);
   }
 
   // *_FILE variables: forbidden here, unregistered, or read (R3)
@@ -209,6 +241,8 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
     else secrets[row.var] = new Secret(value);
   }
 
+  const providers = providersOf(service, tlsMode, secrets, add);
+
   // POLY-137 R1.3: no mail, no start. The key is required for auth and worker in staging and production; MAIL_FROM whenever the key is set.
   let mailFrom: string | undefined;
   if (REGISTRY.some((r) => r.var === 'MAIL_FROM' && r.services.includes(service))) {
@@ -232,7 +266,7 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   }
 
   const config = problems.length === 0 && appEnv && tlsMode && originRaw !== undefined
-    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, zone }
+    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, zone, providers }
     : undefined;
   return { problems, secrets, config };
 }

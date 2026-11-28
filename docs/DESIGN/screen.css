@@ -2112,3 +2112,30 @@ ol.backup-codes { margin-top: 0; }
 .second-step-banner .btn { flex: none; }
 .entity-menu .popover-item { display: flex; align-items: center; gap: 8px; width: 100%; }
 .entity-menu .entity-menu-check { margin-left: auto; }
+
+/* Provider sign-in states on Login and Sign up. The title is the page's
+   h1 in the build; it keeps the body face the mock has always shown.
+   A provider button in flight reads "Opening Google…" with aria-busy and
+   keeps full ink, since it is the one control that is working; the
+   controls it blocks are aria-disabled, so they stay focusable and
+   announce why (the help line is their aria-describedby). No spinner:
+   the browser's own page-load indicator owns the progress. */
+.auth-form-inner h1.auth-title { font-family: inherit; }
+.btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.btn[aria-disabled="true"]:hover { filter: none; }
+.btn-dark[aria-disabled="true"]:hover { background: var(--foreground); }
+.btn[aria-busy="true"] { opacity: 1; cursor: progress; }
+.auth-oauth-row + .auth-help { margin: -12px 0 20px; }
+.auth-field .auth-field-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+.invite-held { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 13px; color: var(--muted-foreground); }
+.auth-field .field-help a { color: var(--primary); text-decoration: none; font-weight: 500; }
+.auth-field .field-help a:hover { text-decoration: underline; }
+.auth-form-inner .btn-dark.auth-submit { margin-top: 0; }
+.auth-form-inner .auth-field .input.mono { font-size: 13px; }
+/* Settings → Sign-in: the provider's own mark beside its name, unaltered
+   (Google's four colours; GitHub in the text colour). */
+.kv-row .provider-mark svg { display: block; }
+.kv-label > span:first-child:has(.provider-mark) { display: inline-flex; align-items: center; gap: 6px; }
+/* A link inside a note takes the note's ink, underlined, so it reads as
+   part of the sentence at the note's own measured contrast. */
+.auth-note a { color: inherit; text-decoration: underline; font-weight: 600; }

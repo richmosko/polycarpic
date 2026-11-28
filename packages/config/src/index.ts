@@ -4,5 +4,5 @@
 export { checkConfig, checkDatabaseConfig, loadConfig, ConfigError, FAULTS, type Config, type Env, type Fault, type Problem } from './check.ts';
 export { runCheckConfig } from './cli.ts';
 export { Secret } from './secret.ts';
-export { REGISTRY, SECRET_NAME_ALLOW, SECRET_NAME_RE, SERVICES, type Service } from './registry.ts';
+export { PROVIDER_FILES, REGISTRY, SECRET_NAME_ALLOW, SECRET_NAME_RE, SERVICES, type ProviderId, type Service } from './registry.ts';
 export const name = '@poly/config';

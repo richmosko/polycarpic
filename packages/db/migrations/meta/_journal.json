@@ -176,6 +176,13 @@
       "when": 1795814218602,
       "tag": "0024_entity_founder_not_null",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795895387386,
+      "tag": "0025_provider_sign_in",
+      "breakpoints": true
     }
   ]
 }

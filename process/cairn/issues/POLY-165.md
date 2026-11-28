@@ -10,7 +10,7 @@ labels: [ops, deploy, security]
 priority: null
 pr: null
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 The part of POLY-160 that gates prod and real data, not staging. Split out by the Principal's decision of 2026-11-25 (`process/DECISIONS.md`), which amends the decision of 2026-11-24 that all of POLY-160 precedes the first staging deploy. The items are described where they were found: POLY-160's body and comments, `process/cairn/reviews/POLY-100/build-review.md`, `process/cairn/reviews/POLY-162/` and `process/cairn/reviews/POLY-161/`. POLY-164 (first prod deploy) is blocked by this issue. seceng reviews the ruling and the build. Add later deploy items that gate prod here.
@@ -61,3 +61,7 @@ Items placed here from the POLY-160 loop (2026-11-25), all before the first prod
 - **D1:** on Ctrl-C, when the stop could not be shown, the alert `interrupted` overwrites `not-stopped` (the name only; two lines and one test).
 - **Tests owed, of code that reads right (seceng's table, each by name):** C21 "during COMMIT" in the proxy form; a render home not root-owned or group- or other-writable; `clear_transient` raising; edge forms of the rollback exit and of the tree check; a second signal inside the stop; stderr closed in `recover`; the read-back against a `docker stop` that exits 0 and leaves the container up; an unreadable quarantine file; a second `rollback`.
 - **Mutants owed:** settle's list, `clear_transient`, edge's tree check, status 08, the provision scripts, the `check-config` timeout per service, `rel.log` after `up`.
+
+### @team-lead — 2026-11-28
+
+From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Before the first prod deploy: a candidate release whose render mounts a secret file that is missing on the box should be refused and retried on the next poll, never quarantined for good (the ruling's finding F6, `ruling.md` @ f4874182). On POLY-88 the order of INFRA §8.14 (stop the timer, install, provision, check, start) keeps a box out of that state; this item removes the reliance on the order.

@@ -15,11 +15,11 @@ const hook = async (model: 'user' | 'account', when: 'create' | 'update', data: 
 describe('pinned options (criterion 2)', () => {
   it('account.encryptOAuthTokens is true  [red if: IdP tokens stored in the clear]', () => expect(o.account.encryptOAuthTokens).toBe(true));
 
-  it('account create and update before-hooks drop idToken and keep the rest  [red if: either hook missing or passes idToken through]', async () => {
+  it('account create and update before-hooks set accessToken, refreshToken and idToken to null and keep the rest (POLY-88 O10)  [red if: either hook is missing or passes a provider token through]', async () => {
     for (const when of ['create', 'update'] as const) {
-      const out = await hook('account', when, { idToken: 'JWT', accessToken: 'at', providerId: 'google' });
-      expect(out.idToken, when).toBeNull();
-      expect(out.accessToken, when).toBe('at');
+      const out = await hook('account', when, { idToken: 'JWT', accessToken: 'at', refreshToken: 'rt', providerId: 'google' });
+      expect([out.idToken, out.accessToken, out.refreshToken], when).toEqual([null, null, null]);
+      expect(out.providerId, when).toBe('google');
     }
   });
 
@@ -110,4 +110,38 @@ describe('image rule (criterion 15, S16b)', () => {
       for (const image of bad) expect((await run({ name: 'n', image })).image, image).toBeNull();
       expect((await run({ name: 'keep', image: 'x' })).name).toBe('keep');
     });
+});
+
+// POLY-88 (ruling @ f353842c R7; seceng O5, O8, O9, O17). The provider rules, on the exported configuration with both providers on.
+describe('POLY-88 provider options', () => {
+  const secret = ['qa', 'provider', 'x'.repeat(20)].join('-');
+  const on: any = authOptions({ ...input, google: { clientId: 'qa-google', clientSecret: secret }, github: { clientId: 'qa-github', clientSecret: secret } });
+  it('accountLinking is exactly the ruled object and storeAccountCookie is unset  [red if: implicit linking is on, a provider is trusted, a different or unverified email links, or the last account can be unlinked]', () => {
+    expect(on.account.accountLinking).toEqual({ enabled: true, disableImplicitLinking: true, trustedProviders: [], allowDifferentEmails: false, requireLocalEmailVerified: true, updateUserInfoOnLink: false, allowUnlinkingAll: false });
+    expect(on.account.storeAccountCookie).toBeUndefined();
+  });
+  it('the password is 12 to 128 characters, set explicitly  [red if: either option is left to the library default of 8 and 128]', () => {
+    expect([on.emailAndPassword.minPasswordLength, on.emailAndPassword.maxPasswordLength]).toEqual([12, 128]);
+  });
+  it('/sign-in/social and /link-social are limited to 5 a minute, and /callback/* stays  [red if: either leaves LIMITED]', () => {
+    for (const p of ['/sign-in/social', '/link-social', '/unlink-account', '/callback/*']) expect(on.rateLimit.customRules[p], p).toEqual({ window: 60, max: 5 });
+  });
+  it('neither provider adds or drops a scope, asks for offline access, trusts disableSignUp, or maps the profile  [red if: a scope, accessType or mapProfileToUser is configured]', () => {
+    for (const p of ['google', 'github']) for (const k of ['scope', 'accessType', 'disableDefaultScope', 'mapProfileToUser']) expect(on.socialProviders[p][k], `${p}.${k}`).toBeUndefined();
+  });
+  describe('Google: only a literal true email_verified is proof (C-05)', () => {
+    const idToken = (claims: Record<string, unknown>) => ['{"alg":"none"}', JSON.stringify({ sub: 's1', email: 'a@qa.test', name: 'N', picture: 'https://example.invalid/p.png', ...claims })].map((x) => Buffer.from(x).toString('base64url')).join('.') + '.';
+    const info = (claims: Record<string, unknown>) => on.socialProviders.google.getUserInfo({ idToken: idToken(claims) });
+    it('email_verified true gives the user, verified, with no picture  [red if: the override refuses everyone, or keeps the image]', async () => {
+      const r = await info({ email_verified: true });
+      expect([r?.user?.email, r?.user?.emailVerified, r?.user?.image]).toEqual(['a@qa.test', true, undefined]);
+    });
+    for (const [label, claims] of [['false', { email_verified: false }], ['absent', {}], ['the string "false"', { email_verified: 'false' }], ['the string "true"', { email_verified: 'true' }], ['1', { email_verified: 1 }], ['a non-string email', { email_verified: true, email: ['a@qa.test'] }]] as const)
+      it(`${label} gives null  [red if: the claim is read for truthiness, or the library default is used]`, async () => {
+        expect(await info(claims as Record<string, unknown>)).toBeNull();
+      });
+    it('no ID token gives null  [red if: the override reads userinfo with the access token]', async () => {
+      expect(await on.socialProviders.google.getUserInfo({ accessToken: 'at' })).toBeNull();
+    });
+  });
 });

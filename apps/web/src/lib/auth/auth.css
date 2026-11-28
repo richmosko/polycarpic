@@ -1,0 +1,106 @@
+/* Login and Sign up (DESIGN 5.15; docs/DESIGN/styled-screens/login.html and sign-up.html). The rules are screen.css's, scoped to .auth-shell so
+   none of them reaches the app shell. Colours, radii and faces are the tokens in app.css. */
+
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.auth-shell .auth-form-pane { display: flex; flex-direction: column; align-items: center; padding: 48px 64px; }
+.auth-shell .auth-logo { align-self: flex-start; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 700; font-size: 18px; }
+.auth-shell .auth-logo svg { width: 24px; height: 24px; flex-shrink: 0; color: var(--primary); }
+.auth-shell .auth-form-inner { max-width: 380px; width: 100%; margin: auto 0; padding-top: 24px; text-align: center; }
+
+.auth-shell .auth-title { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+/* The title or a note focused on arrival after a redirect keeps the focus, so it is read first, and shows no ring: it is not a control. */
+.auth-shell [tabindex='-1']:focus { outline: none; }
+.auth-shell .auth-subtitle { color: var(--muted-foreground); margin-bottom: 24px; font-size: 14px; }
+
+.auth-shell .auth-oauth-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; text-align: left; }
+.auth-shell .auth-oauth-row + .auth-help { margin: -12px 0 20px; }
+.auth-shell .auth-help { text-align: left; font-size: 12px; color: var(--muted-foreground); margin: -8px 0 16px; }
+
+/* Under a lone provider button (the two refusal pages) there is no button row whose margin the line can sit in. */
+.auth-shell .auth-submit + .auth-help { margin-top: 8px; }
+
+.auth-shell .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font-size: 14px; font-weight: 500; cursor: pointer; transition: filter 120ms ease; }
+.auth-shell .btn-default { background: var(--primary); color: var(--primary-foreground); }
+.auth-shell .btn:hover { filter: brightness(1.05); }
+.auth-shell .btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.auth-shell .btn-dark { background: var(--foreground); color: var(--background); }
+.auth-shell .btn-dark:hover { filter: none; background: color-mix(in srgb, var(--foreground) 88%, var(--background)); }
+.auth-shell .oauth-glyph { width: 18px; height: 18px; flex-shrink: 0; display: inline-flex; }
+.auth-shell .oauth-glyph svg { width: 100%; height: 100%; display: block; }
+.auth-shell .btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.auth-shell .btn[aria-disabled='true']:hover { filter: none; }
+.auth-shell .btn-dark[aria-disabled='true']:hover { background: var(--foreground); }
+.auth-shell .btn[aria-busy='true'] { opacity: 1; cursor: progress; }
+.auth-shell .auth-submit { margin-top: 4px; }
+.auth-shell .btn-dark.auth-submit { margin-top: 0; }
+
+.auth-shell .auth-divider { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; color: var(--muted-foreground); font-size: 12px; }
+.auth-shell .auth-divider::before,
+.auth-shell .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.auth-shell .auth-field { margin-bottom: 16px; text-align: left; }
+.auth-shell .field-label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.auth-shell .auth-field label,
+.auth-shell .auth-field-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+.auth-shell .field-label-row label { margin-bottom: 0; }
+.auth-shell .forgot-link { font-size: 12px; color: var(--primary); text-decoration: none; }
+.auth-shell .input { width: 100%; padding: 8px 12px; border: 1px solid var(--input); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); font-size: 14px; font-family: var(--font-sans); }
+.auth-shell .input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.auth-shell .input.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; }
+.auth-shell .input[aria-invalid='true'] { border-color: var(--destructive); }
+.auth-shell .input-with-icon { position: relative; }
+.auth-shell .input-with-icon .input { padding-right: 40px; }
+.auth-shell .reveal-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--muted-foreground); cursor: pointer; background: none; border: none; border-radius: var(--radius-sm); }
+.auth-shell .reveal-icon:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.auth-shell .field-help { font-size: 12px; color: var(--muted-foreground); margin-top: 6px; }
+.auth-shell .cap-error { text-align: left; font-size: 12px; margin-top: 4px; color: color-mix(in srgb, var(--destructive) 80%, var(--foreground)); }
+
+.auth-shell .auth-section-break { margin: 32px 0 20px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.auth-shell .invite-held { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 13px; color: var(--muted-foreground); }
+.auth-shell .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); color: var(--foreground); white-space: nowrap; }
+
+.auth-shell .auth-note { text-align: left; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); font-size: 13px; color: var(--muted-foreground); }
+.auth-shell .auth-note > svg { flex: none; margin-top: 1px; }
+.auth-shell .auth-note strong { color: var(--foreground); font-weight: 600; }
+.auth-shell .auth-note a { color: inherit; text-decoration: underline; font-weight: 600; }
+.auth-shell .auth-note--caution { border-color: transparent; background: color-mix(in srgb, var(--warning) 14%, var(--card)); color: var(--warning-foreground); }
+:where(.dark) .auth-shell .auth-note--caution { color: var(--warning); }
+.auth-shell .auth-note--caution strong { color: inherit; }
+.auth-shell .mono { font-family: var(--font-mono); }
+
+.auth-shell .auth-signup-line { text-align: center; margin-top: 20px; font-size: 13px; color: var(--muted-foreground); }
+.auth-shell .auth-signup-line + .auth-signup-line { margin-top: 6px; }
+.auth-shell .auth-signup-line a,
+.auth-shell .auth-signup-line .link,
+.auth-shell .field-help a,
+.auth-shell .field-help .link { color: var(--primary); text-decoration: none; font-weight: 500; }
+.auth-shell .auth-signup-line a:hover,
+.auth-shell .auth-signup-line .link:hover,
+.auth-shell .field-help a:hover,
+.auth-shell .field-help .link:hover { text-decoration: underline; }
+.auth-shell .link { cursor: pointer; border-radius: var(--radius-sm); }
+.auth-shell a:focus-visible,
+.auth-shell .link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.auth-shell .link[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+
+.auth-shell .auth-legal-footer { text-align: left; margin-top: 48px; font-size: 12px; color: var(--muted-foreground); }
+.auth-shell .auth-legal-footer a { color: inherit; text-decoration: underline; }
+
+/* The visual pane: always the brand's art, whatever the theme; hidden on narrow screens. Decorative. */
+.auth-shell .auth-visual-pane { margin: 24px 24px 24px 0; border-radius: var(--radius-xl); overflow: hidden; position: relative; background: var(--muted); }
+.auth-shell .visual-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 70%; }
+.auth-shell .visual-art--sunrise { object-position: 50% 62%; }
+
+@media (max-width: 760px) {
+  .auth-shell { grid-template-columns: 1fr; }
+  .auth-shell .auth-visual-pane { display: none; }
+  .auth-shell .auth-form-pane { padding: 24px 16px; }
+}

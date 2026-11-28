@@ -2,8 +2,8 @@
 // Order: configuration (refuse before any pool exists), the role and schema checks, then BetterAuth, then the one listener.
 // startAuthService(env) is the testable core; the process wrapper at the bottom runs only when this file is the entry point.
 import { pathToFileURL } from 'node:url';
-import { authOptions, createAuth } from '@poly/auth';
-import { ConfigError, loadConfig, runCheckConfig } from '@poly/config';
+import { authOptions, createAuth, type AuthInput } from '@poly/auth';
+import { ConfigError, loadConfig, PROVIDER_FILES, runCheckConfig, type Config } from '@poly/config';
 import { createLogger } from '@poly/config/log';
 import { resendMailer, type Mailer } from '@poly/mail';
 import { assertRole, onConnectionLost, assertSchemaNotBehind, closePools, configureAuthPool } from '@poly/db/startup';
@@ -14,6 +14,16 @@ import { handlePublic } from './public.ts';
 export interface AuthService {
   publicOrigin: string;
   close(): Promise<void>;
+}
+
+/** The providers that are on, with the credentials read from their files (POLY-88 R9). A provider that is off gives no entry. */
+function providerInput(config: Config): Pick<AuthInput, 'google' | 'github'> {
+  return Object.fromEntries(
+    PROVIDER_FILES.filter((p) => config.providers.includes(p.id)).map((p) => [
+      p.id,
+      { clientId: config.secrets[p.clientId]!.reveal(), clientSecret: config.secrets[p.secret]!.reveal() },
+    ]),
+  );
 }
 
 /** Starts the service from `env`. Throws (and starts nothing) on a config fault, the wrong database role, a schema behind the image, or an unreadable secret. */
@@ -53,7 +63,8 @@ export async function startAuthService(
       tlsMode: config.tlsMode,
       requireClientIp: true,
       mailer,
-      log: (event, fields) => (event === 'mail.failed' ? log.error : log.warn)(event, fields),
+      ...providerInput(config),
+      log: (event, fields) => (event === 'mail.failed' || event === 'auth.library_error' ? log.error : log.warn)(event, fields),
     }),
   );
   const onError = (e: unknown) => log.error('auth.request_failed', { outcome: 'error', err: e });

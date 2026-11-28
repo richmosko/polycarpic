@@ -49,13 +49,22 @@ const attempts: Attempt[] = [
   } },
 ];
 
+/**
+ * A refused sign-in surfaces as a 5xx, except on /callback/:id: POLY-88 R4 rewrites every failed callback, and a code it does not list goes
+ * to invite-only (seceng, security-review.md "Three standing pins", item 2). Cookies, session rows and the handle count are asserted by the caller.
+ */
+const surfaced = (a: Attempt, res: Response) => {
+  if (a.name.startsWith('/callback/')) expect([res.status, res.headers.get('location')]).toEqual([302, '/sign-up?error=invite_only&provider=google']);
+  else expect(res.status, 'a forced handle failure must surface as a 5xx, not a success').toBeGreaterThanOrEqual(500);
+};
+
 describe('R5.3 a forced failure of the real handle INSERT leaves no session row and sets no cookie of either kind', () => {
   for (const a of attempts) {
     it(`${a.name}: 5xx, no Set-Cookie of the session or the handle, no session row [red if: the session commits without its handle or the cookie is set before the commit]`, async () => {
       BOOM('raise');
       const h0 = handles();
       const { res, email } = await a.run();
-      expect(res.status, 'a forced handle failure must surface as a 5xx, not a success').toBeGreaterThanOrEqual(500);
+      surfaced(a, res);
       expect(hasSessionCookie(res)).toBe(false);
       expect(anyHandleCookie(res)).toBe(false);
       expect(sessionsOf(email)).toBe(0);
@@ -78,10 +87,17 @@ describe('R5.2/R5.3 the attach silently inserts nothing: the commit fails 23514 
   for (const a of attempts) {
     it(`${a.name} [red if: the deferred check is absent, so a handle-less session commits]`, async () => {
       BOOM('skip');
+      const logged: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation((...x: unknown[]) => { logged.push(x.map(String).join(' ')); });
+      const h0 = handles();
       const { res, email } = await a.run();
-      expect(res.status).toBeGreaterThanOrEqual(500);
+      surfaced(a, res);
       expect(hasSessionCookie(res)).toBe(false);
+      expect(anyHandleCookie(res)).toBe(false);
       expect(sessionsOf(email)).toBe(0);
+      expect(handles()).toBe(h0);
+      // seceng: the rewrite does not hide the fault: the log event still fires on the callback
+      if (a.name.startsWith('/callback/')) expect(logged.filter((l) => l.includes('session_handle_missing'))).toHaveLength(1);
     });
   }
 });

@@ -10,7 +10,7 @@ labels: [auth, security]
 priority: null
 pr: null
 created: 2026-11-21
-updated: 2026-11-25
+updated: 2026-11-28
 ---
 
 The second auth loop: what POLY-137 deferred by the Principal's scope decision of 2026-11-21 (`process/DECISIONS.md`), plus the follow-ups that loop's ruling, reviews and verdict recorded (`process/cairn/reviews/POLY-137/`). Not a condition of the first deploy. Add later auth nits here.
@@ -44,3 +44,11 @@ Placed in POLY-M6 (Production readiness) at the M1 regroup, 2026-11-25. The arch
 ### @team-lead — 2026-11-25
 
 Flaky test seen on PR #158 (run 45664122857, first attempt; green on rerun): `tests/db/auth-service-main.test.ts`, "the database lost under the auth service (POLY-160 R5)", failed with `listen EADDRINUSE 0.0.0.0:41208`. The file takes `AUTH_PUBLIC_PORT` from `41000 + (pid % 500) * 4` and counts up, which sits inside Linux's ephemeral range (32768 to 60999), so any other process's outgoing connection or `listen(0)` can already hold the port. Fix: take a free port from the OS (listen on 0 and read it back) or retry on EADDRINUSE; check the worker and web outage tests for the same scheme. `db` is behind the required `app` check, so this can block any PR at random; do it as the first commit of the next loop that touches `tests/db` (POLY-90 or POLY-91) rather than waiting for this issue's turn.
+
+### @team-lead — 2026-11-28
+
+From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Three items for the second auth loop. (1) Keep the page the user came from through a provider sign-in, the Settings "Sign in again" path included: today a provider sign-in always lands on "/" (ruling R3; seceng accepted it @ e91bd480), so a provider-only user who signs in again has to open Settings themselves within 5 minutes to link or unlink. (2) A decision for the Principal: checking new passwords against lists of leaked passwords. BetterAuth's plugin sends part of a hash of each new password to an outside service; seceng-88 left it unruled on purpose (`seceng-conditions.md` O17). (3) Abort-at-deadline is done (one 10 s deadline per callback); nothing is owed there.
+
+### @team-lead — 2026-11-28
+
+From POLY-88 (seceng-88, 2026-11-28): in Settings, a linked provider's row says "the second step is still asked" to a user who has no second step. It weakens nothing; the sentence should be true for that user (ux-designer words it, with POLY-139's screens).

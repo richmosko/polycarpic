@@ -100,6 +100,12 @@ const SECRETS: Record<string, { gid: number; files: string[] }> = {
   migrate: { gid: 10103, files: ['db_password_migrator'] },
   operator: { gid: 10106, files: ['db_password_operator'] },
 };
+// POLY-88 R9: the provider files compose mounts, each holding the literal `none` (the provider off), as provision.sh writes them. Not made by
+// secret(): a random value is no valid client id, and `none` must not join the values the log sweep looks for.
+const PROVIDER_OFF: Record<string, string[]> = {
+  web: ['oauth_google_client_id', 'oauth_github_client_id'],
+  auth: ['oauth_google_client_id', 'oauth_google_secret', 'oauth_github_client_id', 'oauth_github_secret'],
+};
 
 function must(r: Res, what: string): Res {
   if (r.code !== 0) throw new Error(`${what} failed (exit ${r.code}): ${r.err.trim() || r.out.trim()}`);
@@ -132,6 +138,7 @@ function prepareBox(): void {
   for (const [svc, { gid, files }] of Object.entries(SECRETS)) {
     must(sh(`install -d -m 0750 -o root -g ${gid} ${ETC}/staging-secrets/${svc}`), `secrets dir ${svc}`);
     for (const f of files) putRoot(`${ETC}/staging-secrets/${svc}/${f}`, secret(`${svc}/${f}`) + '\n', '0440', 'root', String(gid));
+    for (const f of PROVIDER_OFF[svc] ?? []) putRoot(`${ETC}/staging-secrets/${svc}/${f}`, 'none\n', '0440', 'root', String(gid));
   }
   putRoot(`${ETC}/staging-host.env`, 'TLS_MODE=real-domain\nPUBLIC_ORIGIN=https://staging.example.com\nPOLY_INSTANCE=polycarpic-staging\n');
   putRoot(`${ETC}/staging-mail.env`, 'MAIL_FROM="ops@example.com"\n');

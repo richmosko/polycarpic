@@ -118,7 +118,8 @@ describe('R3 *_FILE semantics (criterion 1: a missing or empty file refuses star
   });
 
   describe('optional secrets', () => {
-    const optional: [Svc, string][] = [['auth', 'OAUTH_GOOGLE_SECRET_FILE'], ['auth', 'OAUTH_GITHUB_SECRET_FILE'], ['auth', 'RESEND_API_KEY_FILE'], ['worker', 'RESEND_API_KEY_FILE'], ['web', 'PLAID_SECRET_FILE'], ['worker', 'PLAID_SECRET_FILE'], ['worker', 'PRICE_API_KEY_FILE'], ['worker', 'BLS_API_KEY_FILE'], ['worker', 'CREDENTIAL_KEYRING_FILE']];
+    // POLY-88 R9: the OAuth files come in pairs (a lone one is half_configured), so they are pinned in providers.test.ts, not here.
+    const optional: [Svc, string][] = [['auth', 'RESEND_API_KEY_FILE'], ['worker', 'RESEND_API_KEY_FILE'], ['web', 'PLAID_SECRET_FILE'], ['worker', 'PLAID_SECRET_FILE'], ['worker', 'PRICE_API_KEY_FILE'], ['worker', 'BLS_API_KEY_FILE'], ['worker', 'CREDENTIAL_KEYRING_FILE']];
     for (const [svc, v] of optional) {
       it(`${svc}: ${v} absent is fine`, () => expect(vars(svc, good(svc))).not.toContain(v));
       it(`${svc}: ${v} set to a good file is fine`, () => expect(checkConfig(svc, good(svc, { [v]: file('x\n'), ...(v === 'RESEND_API_KEY_FILE' ? { MAIL_FROM: 'no-reply@mail.example.com' } : {}) }))).toEqual([])); // R1.3: a key needs its sender address

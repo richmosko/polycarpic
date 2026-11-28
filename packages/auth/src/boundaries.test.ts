@@ -38,6 +38,14 @@ describe('packages/auth source', () => {
   });
 });
 
+describe('POLY-88 A2 item 1: app.invitation_live has one caller', () => {
+  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.name === 'node_modules' || d.name.startsWith('.') || d.name === 'build' ? [] : d.isDirectory() ? walk(join(dir, d.name)) : /\.(ts|svelte)$/.test(d.name) && !/\.test\.ts$/.test(d.name) ? [join(dir, d.name)] : []));
+  it('invitationLive is named only where it is defined and exported (packages/tenancy) and in the callback mapping (packages/auth/src/handler.ts)  [red if: another file calls it, giving it a route or a request value]', () => {
+    const named = [...walk(join(root, 'packages')), ...walk(join(root, 'apps'))].filter((f) => /\binvitationLive\b/.test(code(readFileSync(f, 'utf8')))).map((f) => f.slice(root.length + 1)).sort();
+    expect(named).toEqual(['packages/auth/src/handler.ts', 'packages/tenancy/src/index.ts', 'packages/tenancy/src/invitation.ts']);
+  });
+});
+
 describe('dependency pins', () => {
   const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
   const all = { ...pkg.dependencies, ...pkg.devDependencies };

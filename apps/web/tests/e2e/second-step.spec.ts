@@ -94,7 +94,7 @@ test.describe('C5 spec 1: enrol by authenticator app from the gate (Enid)', () =
     await page.goto(`${base}/settings/second-step`);
     // Make new codes, inside her 5-minute window: it asks her password and shows ten codes that differ from the first set (Addendum 2.3).
     await page.getByRole('button', { name: /make new codes/i }).click();
-    await page.getByLabel(/password/i).fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: /^(continue|make new codes)$/i }).last().click();
     await expect(page.getByTestId('backup-code')).toHaveCount(10);
     const fresh10 = (await page.getByTestId('backup-code').allTextContents()).map((c) => c.trim());

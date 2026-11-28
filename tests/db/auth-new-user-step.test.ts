@@ -215,6 +215,10 @@ describe('condition 18: the new definers are on packages/db/sql/definers.json wi
     expect(got['app.claim_invitations(bytea, text)']).toBe('poly_govern>poly_auth');
     expect(got['app.accept_invitations(bytea)']).toBe('poly_govern>poly_auth');
   });
+  it('POLY-88: invitation_live is on the allowlist, owned by poly_govern, EXECUTE to poly_auth alone  [red if: it is unlisted or widened]', () => {
+    const got = Object.fromEntries(loadAllow().map((a) => [a.function, [a.owner, ...a.execute].join('>')]));
+    expect(got['app.invitation_live(bytea)']).toBe('poly_govern>poly_auth');
+  });
 });
 
 describe('condition 32 (S13): a stamp does not survive its transaction', () => {

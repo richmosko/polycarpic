@@ -5,6 +5,7 @@ import { PW, boot, get, jar, post, teardown, type Env } from './helpers/auth';
 import { softAuthenticator } from './helpers/webauthn';
 import { pgmod, totp } from './helpers/second-step';
 import { must } from './helpers/sql';
+import { seedInvitation } from './helpers/invitation';
 
 vi.mock('../../packages/tenancy/src/index.ts', async (o) => (await import('./helpers/auth')).claimFactory(o as any));
 
@@ -239,26 +240,22 @@ describe('C3/C9 the enrolment class and the route policy (R3, R5)', () => {
   });
 });
 
-describe('criterion 16: the IdP id_token is never stored (accountDropIdToken)', () => {
+describe('criterion 16, widened by POLY-88 O10: no provider token is ever stored (accountDropTokens)', () => {
   // The shipped unit test (packages/auth/src/options.test.ts) checks only the hook's return value, which passes against the
   // bug: with-hooks.mjs merges the returned data over the original, so a key left out is still written. These read the STORED row.
-  const idTokens = (email: string) => must(`SELECT a.id_token IS NULL, a.provider_id FROM public.account a JOIN public."user" u ON u.id = a.user_id WHERE u.email = '${email}' AND a.provider_id = 'google'`, e.db).rows;
-  it('account CREATE through the real OAuth callback leaves account.id_token NULL [red if: the hook drops idToken by omitting the key]', async () => {
-    const u = e.seedUser({ password: false });
-    const r = await e.oauth(u.email, e.auth);
-    expect([200, 302, 303]).toContain(r.status);
-    const rows = idTokens(u.email);
-    expect(rows.length).toBe(1);
-    expect(rows[0]![0]).toBe('t');
+  const stored = (email: string) => must(`SELECT a.access_token IS NULL, a.refresh_token IS NULL, a.id_token IS NULL FROM public.account a JOIN public."user" u ON u.id = a.user_id WHERE u.email = '${email}' AND a.provider_id = 'google'`, e.db).rows;
+  it('account CREATE through the real OAuth callback leaves all three token columns NULL [red if: a hook drops a token by omitting the key]', async () => {
+    const email = `drop-${Math.random().toString(36).slice(2, 8)}@qa.test`;
+    const r = await e.oauth(email, e.auth, true, { token: seedInvitation({ db: e.db, email, role: 'viewer' }) });
+    expect(r.status).toBe(302);
+    expect(stored(email)).toEqual([['t', 't', 't']]);
   });
-  it('account UPDATE (a second Google sign-in refreshes the tokens) leaves account.id_token NULL even when a token was stored before [red if: the update hook omits the key instead of returning idToken: null]', async () => {
+  it('account UPDATE (a second Google sign-in refreshes the tokens) leaves all three NULL even when tokens were stored before [red if: the update hook omits a key instead of returning null]', async () => {
     const u = e.seedUser({ password: false });
     await e.oauth(u.email, e.auth);
-    must(`UPDATE public.account SET id_token = 'OLD-IDT-SECRET' WHERE user_id = '${u.id}' AND provider_id = 'google'`, e.db);
+    must(`UPDATE public.account SET access_token = 'OLD-AT', refresh_token = 'OLD-RT', id_token = 'OLD-IDT' WHERE user_id = '${u.id}' AND provider_id = 'google'`, e.db);
     await e.oauth(u.email, e.auth);
-    const rows = idTokens(u.email);
-    expect(rows.length).toBe(1);
-    expect(rows[0]![0]).toBe('t');
+    expect(stored(u.email)).toEqual([['t', 't', 't']]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { mySecondStep } from '@poly/auth/web';
+import { signInOptions } from '../../../lib/auth/providers.server';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -7,5 +8,5 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
   if (!locals.handle) error(401);
   const { secondStep, recentAuthOk } = await mySecondStep(locals.handle);
-  return { secondStep, recentAuthOk, held: locals.secondStepRequired === true };
+  return { secondStep, recentAuthOk, held: locals.secondStepRequired === true, providers: signInOptions().providers };
 };

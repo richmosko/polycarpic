@@ -18,7 +18,11 @@ export const REGISTRY: readonly SecretRow[] = [
   { var: 'DATABASE_PASSWORD_FILE', services: ['web', 'auth', 'worker', 'migrate', 'operator'], required: true, shape: 'line' },
   { var: 'AUTH_SECRET_FILE', services: ['auth'], required: true, shape: 'line' },
   { var: 'CREDENTIAL_KEYRING_FILE', services: ['worker'], required: false, shape: 'text' },
+  // POLY-88 R9: a provider's client id and secret are two files each. A file holding `none` is off. The id is public (it is in every
+  // authorize URL), so web mounts it to know which buttons to show; web never mounts a secret.
+  { var: 'OAUTH_GOOGLE_CLIENT_ID_FILE', services: ['auth', 'web'], required: false, shape: 'line' },
   { var: 'OAUTH_GOOGLE_SECRET_FILE', services: ['auth'], required: false, shape: 'line' },
+  { var: 'OAUTH_GITHUB_CLIENT_ID_FILE', services: ['auth', 'web'], required: false, shape: 'line' },
   { var: 'OAUTH_GITHUB_SECRET_FILE', services: ['auth'], required: false, shape: 'line' },
   { var: 'RESEND_API_KEY_FILE', services: ['auth', 'worker'], required: false, shape: 'line' },
   { var: 'MAIL_FROM', services: ['auth', 'worker'], required: false, shape: 'line', secret: false },
@@ -28,7 +32,24 @@ export const REGISTRY: readonly SecretRow[] = [
 ];
 
 /** S-2: names a library reads itself (BetterAuth has a dev default secret), plus the POLY-83 DB refusals. Refused in every APP_ENV. */
-export const FORBIDDEN_PLAIN = ['BETTER_AUTH_SECRET', 'DATABASE_URL', 'DATABASE_PASSWORD'] as const;
+export const FORBIDDEN_PLAIN = ['BETTER_AUTH_SECRET', 'DATABASE_URL', 'DATABASE_PASSWORD', 'GOOGLE_CLIENT_SECRET', 'GITHUB_CLIENT_SECRET'] as const;
+
+/** Where a refused plain name's value really comes from, where it is not `<name>_FILE`. */
+export const PLAIN_SOURCE: Readonly<Record<string, string>> = {
+  BETTER_AUTH_SECRET: 'AUTH_SECRET_FILE',
+  GOOGLE_CLIENT_SECRET: 'OAUTH_GOOGLE_SECRET_FILE',
+  GITHUB_CLIENT_SECRET: 'OAUTH_GITHUB_SECRET_FILE',
+};
+
+/** The sign-in providers and their two files (POLY-88 R9), in the order the buttons are shown. */
+export type ProviderId = 'google' | 'github';
+export const PROVIDER_FILES: readonly { readonly id: ProviderId; readonly clientId: string; readonly secret: string }[] = [
+  { id: 'google', clientId: 'OAUTH_GOOGLE_CLIENT_ID_FILE', secret: 'OAUTH_GOOGLE_SECRET_FILE' },
+  { id: 'github', clientId: 'OAUTH_GITHUB_CLIENT_ID_FILE', secret: 'OAUTH_GITHUB_SECRET_FILE' },
+];
+/** The content of a provider file that means "this provider is off". */
+export const PROVIDER_OFF = 'none';
+export const CLIENT_ID_RE = /^[A-Za-z0-9._-]{8,200}$/;
 
 /** The plain-variable stem of each registry row (AUTH_SECRET_FILE -> AUTH_SECRET). */
 export const stemOf = (fileVar: string): string => fileVar.replace(/_FILE$/, '');

@@ -52,8 +52,10 @@ class SetSecret(OpsTest):
         self.assertEqual((refused_by("credential_keyring"), refused_by("staging_basic_auth"), refused_by("resend_api_key")), ("init-keyring", "staging-auth", None))
 
     def test_a_name_no_service_mounts_exits_2_with_the_list(self):
-        r = self.put("oauth_google_secret")
-        m = re.match(r"^set-secret: no service in (\S+) mounts oauth_google_secret; names you can set: (.+)\n$", r.err)
+        # POLY-88 mounts the provider files, so the name here is one that still has no consumer (the config registry knows it; no service mounts it)
+        self.assertNotIn("bls_api_key", [n for _, n, _ in mounts("prod")])
+        r = self.put("bls_api_key")
+        m = re.match(r"^set-secret: no service in (\S+) mounts bls_api_key; names you can set: (.+)\n$", r.err)
         self.assertTrue(m, r.err)
         self.assertEqual((r.rc, m.group(2).split(", ")), (2, settable()))
         self.assertEqual(r.prompts, [])
