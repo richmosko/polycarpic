@@ -23,3 +23,7 @@ Severity: **high**, wrong behaviour or a false statement to the user; **follow-u
 | 15 | Narrow (< 760px) | Art pane hidden; padding 24px 16px. Logo gap: see 5. | — |
 
 DESIGN changes made with this review: items 10 and 11 (flow 5.15 and `settings.html`), and item 9's note text with the landing on "/" (row 3). Items 5 and 6 were already in DESIGN @ 3cfa96b0.
+
+## Re-check @ 77b6ccf6 (source)
+
+Rows 5, 6, 8, 9, 10 and 11 are fixed in the source: `.auth-form-inner` has `padding-top: 24px`; `[tabindex="-1"]:focus` and the Settings note class draw no outline; the help line is Create account's description when there are no providers; the Sign in again note is an info note, `role="status"`, with the DESIGN sentence; the unlink dialog and the Linked line read as DESIGN 5.15. Row 3 stays a follow-up. The screenshot check of 77b6ccf6 is still to come.
