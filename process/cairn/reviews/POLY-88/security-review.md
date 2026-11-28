@@ -155,3 +155,10 @@ Tests (qa), added to the architect's: duplicate `link` dropped; wrong case dropp
 3. **`tests/db/auth-service-grants.test.ts`.** The same one entry in the function list.
 
 Its own pins stay in `pgtap/12` (EXECUTE for poly_auth only; poly_app, poly_operator and PUBLIC refused; the true/false cases red against a body that returns true).
+
+### `app.my_second_step()` returns the caller's own email (architect comment @ b407bb38)
+
+**No objection.** It is the caller's own address, shown on their own signed-in, `no-store` Settings page. Whoever holds the session or runs code in web already acts as that user. Conditions:
+- **The re-create keeps the grants.** `DROP` and `CREATE` give a new function EXECUTE to PUBLIC by default, so 0025 runs `REVOKE EXECUTE … FROM PUBLIC` and `GRANT … TO poly_app` again right after the `CREATE`. pgtap/10's "no login role executes a new function it is not listed for" and pgtap/08's poly_auth set must stay green with no change. poly_auth does not gain it.
+- **The email comes from `public."user"` for `v_uid` only,** after the existing guards. It is never taken from an argument (the function takes none) or from the session row.
+- **Nowhere else.** The email is not logged and not put in a form action's answer. A test asserts it is absent from `+layout` data and from every other page's `__data.json` (as the architect lists).
