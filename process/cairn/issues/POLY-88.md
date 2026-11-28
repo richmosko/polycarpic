@@ -21,7 +21,7 @@ Login and Sign up offer Continue with Google and Continue with GitHub beside ema
 - [ ] Each of the two buttons completes sign-in for an already-invited email on staging.
 - [ ] A provider sign-in for an email with no invitation creates nothing and shows the invite-only message.
 - [ ] A provider sign-in by an owner or manager still triggers the second-step prompt.
-- [ ] OAuth access and refresh tokens are stored encrypted and the ID token is not persisted.
+- [ ] No OAuth access token, refresh token or ID token is persisted.
 - [ ] Linking a provider to an existing account requires a signed-in session and the same verified email.
 - [ ] C-05: Google uses email_verified; GitHub reads /user/emails (primary and verified) with read:user and user:email; a test per provider.
 
