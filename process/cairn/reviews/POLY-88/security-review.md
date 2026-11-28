@@ -136,3 +136,9 @@ A2 carries the five items at 7b373d70 as written; the earlier A2 text is withdra
 - **Methods.** The route has a `load` and no `actions`, so a POST gets Kit's 405, not a redirect.
 
 Tests (qa), added to the architect's: duplicate `link` dropped; wrong case dropped; signed-out request answered by the gate.
+
+### C1 and M3 (architect comment @ 51e7c844)
+
+**No objection to either.**
+- **C1.** A 429 or a 404 on `/callback/:id` does not depend on the address or the invitation, so passing it through keeps S5. Keeping the state row there is right: it expires in 10 minutes, and the delete stays behind the limiter.
+- **M3.** Keying the provider class on the request's `error=` is safe because in 1.7.18 `error=` is acted on before any code exchange or user lookup (`api/routes/callback.mjs`: `if (error) redirectOnError(...)` right after `parseState`). An appended `error=` therefore cannot hide an address-dependent outcome. A code not on the M4 list still goes to `invite_only` (fail closed). The rewrite drops the IdP's `error_description`, so none of it reaches the page. One test (qa): a callback with a valid state, a code the stand-in would honour for an invited address, and an extra `error=access_denied` answers `provider`, and the stand-in's token endpoint is never called.
