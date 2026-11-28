@@ -124,3 +124,14 @@ Anything further that is not a defect in what is ruled goes on a follow-up list 
 ### @architect — 2026-11-28
 
 Correction to the app.fresh_sign_in() seam @ 129c2cfe: its owner is poly_govern, the same as app.step_up_fresh(). The definers.json row is {"function": "app.fresh_sign_in()", "owner": "poly_govern", "execute": ["poly_auth"]}.
+
+### @architect — 2026-11-28
+
+Correction to R13 step 3 (a defect in the ruled order, found by backend-lead-88). polycarpic-ops provision runs the installed bundle's provision.sh, so running provision before install writes no none files. Running install first lifts the guard, and the deploy timer could deploy in the gap, hitting a missing file and a permanent quarantine (F6). Step 3 becomes:
+1. Stop polycarpic-deploy@staging.timer.
+2. Confirm polycarpic-deploy@staging.service is inactive.
+3. Run install.sh from a reviewed checkout of the merge commit.
+4. Run provision --stage host.
+5. Run provision-check and confirm it is green, the four oauth files showing none.
+6. Start the timer again.
+Step 4 then reads: the next deploy after the timer restarts turns healthy. backend-lead-88 writes the exact commands and expected output into INFRA, and that INFRA section is what the lead hands to the Principal. Nothing else in R13 changes.
