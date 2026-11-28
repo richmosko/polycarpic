@@ -41,6 +41,8 @@
   /** The invitation this page would send: the held token, or the code in the field. Empty when there is none to send. */
   const usable = $derived(ready && (held || typed !== null));
   const waiting = $derived(busy || opening !== null);
+  // Not while a hand-off is in flight: the typed code is cleared as soon as it is sent.
+  const needsCode = $derived(!held && typed === null && opening === null);
 
   onMount(() => {
     const url = new URL(location.href);
@@ -149,12 +151,12 @@
       class="btn btn-dark auth-submit"
       aria-busy={opening === p ? 'true' : undefined}
       aria-disabled={!usable || waiting ? 'true' : undefined}
-      aria-describedby={usable ? undefined : 'need-code'}
+      aria-describedby={needsCode ? 'need-code' : undefined}
       onclick={() => choose(p)}
     >
       <span class="oauth-glyph" aria-hidden="true"><ProviderMark provider={p} /></span>{opening === p ? `Opening ${providerName}…` : `Continue with ${providerName}`}
     </button>
-    {#if !usable}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
+    {#if needsCode}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
     {#if error}<p class="cap-error" role="alert">{error}</p>{/if}
 
     <p class="auth-signup-line">Or <a href="/sign-up" onclick={useDifferentCode}>create your account with email and password</a></p>
@@ -198,8 +200,8 @@
 
     <div class="auth-section-break">{hasProviders ? 'Then create your account, with Google, GitHub or email' : 'Then create your account with email'}</div>
     {#if hasProviders}
-      <ProviderButtons providers={data.providers} {opening} blocked={!usable || busy} describedby={held ? undefined : 'need-code'} onchoose={choose} />
-      {#if !held && typed === null}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
+      <ProviderButtons providers={data.providers} {opening} blocked={(!usable && opening === null) || busy} describedby={needsCode ? 'need-code' : undefined} onchoose={choose} />
+      {#if needsCode}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
       <div class="auth-divider" aria-hidden="true">or</div>
     {:else}
       <NoProviders localHost={data.localHost} page="sign-up" />
@@ -219,7 +221,7 @@
         <PasswordInput id="sign-up-password" name="password" autocomplete="new-password" placeholder="At least 12 characters" minlength={12} maxlength={128} required aria-describedby={error ? 'sign-up-error' : undefined} bind:value={password} />
         {#if error}<p id="sign-up-error" class="cap-error" role="alert">{error}</p>{/if}
       </div>
-      <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={!held && typed === null && hasProviders ? 'need-code' : undefined}>Create account</button>
+      <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={needsCode && hasProviders ? 'need-code' : undefined}>Create account</button>
     </form>
 
     <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in</a></p>
