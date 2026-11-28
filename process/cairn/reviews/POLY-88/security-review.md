@@ -199,3 +199,58 @@ Tests (qa), each red against a build that widens the exception or drops the wind
 ### `tldts` and `tldts-core` in web's bundle list (frontend-lead-88)
 
 **Approved: exactly the two lines in `apps/web/bundle-packages.txt`, nothing else.** `tldts` 7.4.5 is already an exact pin of `packages/config` (`check.ts` parses hosts with it), and `tldts-core` is its only dependency. Web's process already ran it from `node_modules`; bundling changes where the code comes from, not what runs. Condition: the import stays in a `.server.ts` module, so Kit keeps it out of the browser. One assertion (qa or the guard itself): no file under the client output (`.svelte-kit/output/client`, or the adapter's `build/client`) contains `tldts`. Page data carries only the provider names, never the config object.
+
+## Build review @ c55ba249 (backend)
+
+Read on the real code: `packages/auth` (route-policy, handler, user-hooks, google, github, provider-deadline, recent-auth, options), `packages/db/migrations/0025_provider_sign_in.sql`, `packages/config` (check, registry), `apps/auth/src/main.ts`, `packages/mail/src/templates.ts`, the worker's render, INFRA §8.14, and the `tests/db/provider-*` suites by name and red-if. The web pages are not in this review.
+
+**Verdict: three fixes before the verdict (V1–V3). None stops the web work.** Everything else listed in both condition files, the ruling @ f4874182 and the later sections of this file is built as ruled, and each has a named test with a red-if.
+
+### V1 (medium) — ruling item (1): an UPDATE moves an identity without a notice
+
+poly_auth holds full UPDATE on `public.account` (0014). `account_81_provider_link` fires on INSERT and DELETE only. So `UPDATE account SET user_id = <victim>` moves a Google or GitHub identity onto another user with no notice and no audit row, and `provider_id` can be rewritten the same way. The reach is a compromised or buggy sign-in service (R-2). O7's condition was "on every path", and the notice design (C-03) is the database's word against poly_auth. **Must change:** in 0025, a `BEFORE UPDATE` trigger on `public.account` that refuses (42501) any change of `user_id`, `provider_id` or `account_id`, on every row. This is a refusal, not another notice: BetterAuth never changes these columns. Its update paths write `providerId` back with the same value, so they are unaffected. Tests: as poly_auth, each of the three changes is refused and leaves the row; a re-sign-in and a link's token update still pass; the definer allowlist and pgtap/12's role-reader pin are unaffected, or ruled if it uses the superuser idiom.
+
+### V2 (low) — limit A in the live-token branch
+
+`callbackFailure` shows `address` only for `invitation_required` and `unable_to_get_user_info`. With a live token and an IdP address X that is not the invited one, the answer is:
+- `invite_only` when X already has an account (the library's `account_not_linked`);
+- `address` when X has none.
+
+So whoever holds a live token, and controls X at Google or GitHub, learns whether X has an account here. The T5 test pins the `invite_only` half (`provider-callback.test.ts:156`). **Must change:** `ADDRESS_CODES` gains `account_not_linked`, so with a live token every address-dependent refusal answers `address`, whatever the account state. T5's live-token line expects `address`, and one added pair shows a live token with X holding an account and with X holding none give byte-identical answers. With no token, nothing changes (still invite-only throughout). The unknown-code fail-closed test stays as it is.
+
+### V3 (medium) — ruling item (2): INFRA §8.14's check steps do not gate the next step
+
+The order is right. The timer is stopped first; `install.sh` brings the new `provision.sh` and lifts the guard; provision writes the `none` files before any deploy can run. But nothing stops the operator going on after a failure:
+- The wait is "wait until it prints inactive", read by eye.
+- The only stop named is "after a FAIL H6".
+- Nothing is checked after the restart that turns the providers on.
+
+**Must change (doc, backend-lead):**
+- (a) The wait becomes a loop that ends only when the service is inactive, for example `while systemctl is-active --quiet polycarpic-deploy@staging.service; do sleep 5; done`.
+- (b) `sudo polycarpic-ops provision-check && sudo systemctl start polycarpic-deploy@staging.timer`, with the rule "any FAIL line or non-zero exit: stop, the timer stays stopped", not only H6.
+- (c) After the restart, `polycarpic-ops status --staging` must show auth and web healthy. If auth refuses (`half_configured`, or `mismatch` in private-CA), set the provider's two names to `none` and restart.
+- (d) backend-lead confirms by a code read, and the runbook says it in one line: `install.sh` starts no deploy itself.
+
+Each check named in (b) and (c) has a test showing it fails: provision-check on a missing `none` file, and config on `half_configured`. Both exist (`packages/config/src/providers.test.ts`, the provision-check tests); the runbook cites them.
+
+### Ruling item (3)
+
+`tldts` and `tldts-core` in web's bundle list: approved above (@ 9e4f964c), server-only, with the client-output assertion.
+
+### Checked and met (no change)
+
+- S1–S10: 0025 refuses a null hash in both definers; `proofFor` takes the hash by route; the callback needs `emailVerified === true`; one row per token; bootstrap with and without a token.
+- O1, O2, O4: PKCE, state cookie, replay, expiry; `redirect_uri` from the public origin; `/callback/github/x` 404; the provider mismatch is checked inside the library, behind the limiter.
+- O3: the bodies are closed and the targets server-set; `ourOrigin` checks both the raw and the decoded-once value; the double-encoded test.
+- O5, O6, O8: `accountLinking` is pinned as ruled, with T5 on a verified local user; the link refusals; the last account is kept.
+- O7: the trigger, fixed text, no provider address; no notice on a sign-up; one per link and unlink. V1 adds the UPDATE refusal.
+- O9: `google.ts` takes only `email_verified === true`; the GitHub primary-verified rule; exact scopes.
+- O10: `accountDropTokens` on create and update; tests read NULL after a sign-up, a re-sign-in and a link.
+- O11: the held 302s per provider.
+- O12: the ALS wrapper, installed once, composing both signal forms; `timeout` only from the scope's signal; 9–11 s tests on each hanging call.
+- O13: LIMITED has `/sign-in/social`, `/link-social` and `/unlink-account`.
+- O15, O16: `none` and `half_configured`; the private-CA refusal for auth and web; the plain names refused; the library logger drops its text and data; the log-scan test.
+- O17: 12 and 128 on all three paths.
+- `invitation_live`: STABLE, definer, `search_path=''`, poly_auth only; called once, after the rollback, from the state's hash.
+- `fresh_sign_in`: poly_auth only, a 300 s window on the database clock, refused for a future `created_at`, `second_step_at` null; it serves the two routes only.
+- `my_second_step`: re-revoked from PUBLIC after the re-create.
