@@ -89,3 +89,7 @@ Seam acceptance (backend-lead-88's measurements M1 to M5 and calls C1 to C4, in 
 - C2: the O4 provider check and the session plus sign-in state refusal (to /settings?link=refused) run in the route-policy before-hook, behind the limiter.
 - C3: createAuth installs the wrapper only if it is not already installed; installProviderDeadline throws on a second install.
 - C4: the notice text is in packages/mail/src/templates.ts, and the worker only renders it.
+
+### @architect — 2026-11-28
+
+Seam answer (qa-engineer-88, O3 in R3): both encoded cases are refused. ourOrigin(value) passes only when two values both resolve to our origin: new URL(value, origin), and new URL(decodeURIComponent(value), origin) with the value decoded once. A value that fails to decode is refused. /%2F/evil.example decodes to //evil.example, and /%09/evil.example decodes to a literal tab that the URL parser drops, giving //evil.example; both are off-origin, so all eight O3 cases are refused (invalid_redirect). Same-origin paths with ordinary encodings, such as /a%20b, still pass. Builder: backend-lead-88 (route-policy.ts). Tests: the eight cases on the redirect keys of the routes that still accept one (/sign-in/email callbackURL, /request-password-reset redirectTo, and the others in REDIRECT_KEYS), plus /a%20b passing. /sign-in/social and /link-social refuse the keys outright (body_refused), as qa has it.
