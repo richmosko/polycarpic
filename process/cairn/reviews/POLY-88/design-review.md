@@ -27,3 +27,7 @@ DESIGN changes made with this review: items 10 and 11 (flow 5.15 and `settings.h
 ## Re-check @ 77b6ccf6 (source)
 
 Rows 5, 6, 8, 9, 10 and 11 are fixed in the source: `.auth-form-inner` has `padding-top: 24px`; `[tabindex="-1"]:focus` and the Settings note class draw no outline; the help line is Create account's description when there are no providers; the Sign in again note is an info note, `role="status"`, with the DESIGN sentence; the unlink dialog and the Linked line read as DESIGN 5.15. Row 3 stays a follow-up. The screenshot check of 77b6ccf6 is still to come.
+
+## Re-check @ 5ffb505f (screenshots)
+
+The 30 refreshed screenshots show rows 5, 6, 8, 9, 10 and 11 as DESIGN 5.15 has them: 24px from the logo to the title at desktop and narrow widths; no ring on the focused h1 or note; "Enter your invitation code first." under the code field when there are no providers; the Sign in again info note; the unlink dialog text; the Linked line with no password. No defect is open. Row 3 stays a follow-up (POLY-M2).
