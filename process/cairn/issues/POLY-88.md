@@ -135,3 +135,7 @@ Correction to R13 step 3 (a defect in the ruled order, found by backend-lead-88)
 5. Run provision-check and confirm it is green, the four oauth files showing none.
 6. Start the timer again.
 Step 4 then reads: the next deploy after the timer restarts turns healthy. backend-lead-88 writes the exact commands and expected output into INFRA, and that INFRA section is what the lead hands to the Principal. Nothing else in R13 changes.
+
+### @architect — 2026-11-28
+
+Answer (frontend-lead-88, on DESIGN @ 3cfa96b0 item 1): ruling R3 stands. /sign-in/social takes only provider and invitationToken, and the service sets the redirect targets, so a provider sign-in, the Settings 'Sign in again' included, lands on /. seceng accepts this @ e91bd480. Keeping next through a provider sign-in is ruling follow-up 3 (POLY-M2), not this loop. ux-designer-88 states the / landing in DESIGN 5.15 in place of the Settings return. Nothing changes in the build.
