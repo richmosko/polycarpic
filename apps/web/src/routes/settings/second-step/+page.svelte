@@ -16,7 +16,6 @@
   let confirming = $state<{ action: string; run: () => void } | null>(null);
   let open = $state<Open>(null);
   let error = $state('');
-  let signInAgain = $state(false);
 
   // ?setup=1 is a display hint only: it opens the dialog on load and grants nothing.
   onMount(() => {
@@ -30,11 +29,6 @@
   // A step-up action runs directly while the last confirmation is fresh; otherwise it opens Confirm it's you (interim, R6).
   const stepUp = (action: string, run: () => void, stale = false) => {
     if (data.recentAuthOk && !stale) return run();
-    // With no second step there is nothing to confirm with: a fresh sign-in is the check.
-    if (!on) {
-      signInAgain = true;
-      return;
-    }
     confirming = { action, run };
     open = 'confirm';
   };
@@ -124,8 +118,7 @@
       </div>
     {/if}
   {/if}
-  {#if signInAgain}<p role="alert" class="text-destructive mb-2 text-sm">Sign in again to confirm it's you. <a class="underline" href="/sign-in">Sign in again</a></p>{/if}
-  <ProviderSettings providers={data.providers} email={data.secondStep.email} notice={linkNotice(page.url.searchParams)} {stepUp} />
+  <ProviderSettings providers={data.providers} email={data.secondStep.email} notice={linkNotice(page.url.searchParams)} hasSecondStep={on} {stepUp} />
 </section>
 
 {#if open === 'setup'}

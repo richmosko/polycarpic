@@ -14,12 +14,15 @@
     providers,
     email,
     notice,
+    hasSecondStep,
     stepUp,
   }: {
     providers: readonly Provider[];
     /** The account's own address; a provider's address is never shown. */
     email: string;
     notice: LinkNotice | null;
+    /** Without one there is nothing to confirm with: the sign-in service asks for a recent sign-in instead, and the page just asks it. */
+    hasSecondStep: boolean;
     /** Runs `run` after Confirm it's you, or at once while the last confirmation is fresh. `stale` asks again although the page thought it fresh. */
     stepUp: (action: string, run: () => void, stale?: boolean) => void;
   } = $props();
@@ -32,6 +35,7 @@
   let unlinked = $state<Provider | null>(null);
   let rowError = $state<{ provider: Provider; text: string } | null>(null);
   let busy = $state(false);
+  let signInAgain = $state(false);
   let noteEl = $state<HTMLElement | null>(null);
 
   const rows = $derived(accounts ? providerRows(providers, accounts) : []);
@@ -46,6 +50,8 @@
     void noteEl?.focus();
   });
 
+  const confirmThen = (action: string, run: () => void, stale = false) => (hasSecondStep ? stepUp(action, run, stale) : run());
+
   const failure = (status: number) => (status === 429 ? TOO_MANY : 'That did not work. Try again in a minute.');
 
   async function link(provider: Provider, again = false) {
@@ -57,7 +63,9 @@
     const r = await api<{ url?: unknown }>('POST', '/link-social', { provider });
     if (r.ok && typeof r.body.url === 'string') return location.assign(r.body.url);
     busy = false;
-    if (r.status === 403 && r.body.code === 'step_up_required' && !again) stepUp(`Linking ${PROVIDER_NAME[provider]}`, () => void link(provider, true), true);
+    const stale = r.status === 403 && r.body.code === 'step_up_required';
+    if (stale && !hasSecondStep) signInAgain = true;
+    else if (stale && !again) confirmThen(`Linking ${PROVIDER_NAME[provider]}`, () => void link(provider, true), true);
     else rowError = { provider, text: failure(r.status) };
   }
 
@@ -76,7 +84,8 @@
       await tick();
       noteEl?.focus();
     } else if (r.status === 403 && r.body.code === 'step_up_required') {
-      stepUp(`Unlinking ${PROVIDER_NAME[target.provider]}`, () => (unlinking = target), true);
+      if (!hasSecondStep) signInAgain = true;
+      else stepUp(`Unlinking ${PROVIDER_NAME[target.provider]}`, () => (unlinking = target), true);
     } else if (r.status === 400 && r.body.code === 'FAILED_TO_UNLINK_LAST_ACCOUNT') {
       rowError = { provider: target.provider, text: 'This is your only way to sign in, so it stays linked.' };
     } else rowError = { provider: target.provider, text: failure(r.status) };
@@ -109,6 +118,9 @@
 {/if}
 
 {#if providers.length > 0}
+  {#if signInAgain}
+    <p role="alert" class="text-destructive border-border border-t py-3 text-sm">Sign in again to confirm it’s you. <a class="underline" href="/sign-in?next=%2Fsettings%2Fsecond-step">Sign in again</a></p>
+  {/if}
   {#if loadFailed}
     <p role="alert" class="text-destructive border-border border-t py-3 text-sm">Your sign-in providers could not be loaded. Reload the page.</p>
   {/if}
@@ -138,10 +150,10 @@
             aria-label="Unlink {providerName}"
             aria-disabled={r.onlyWayIn ? 'true' : undefined}
             aria-describedby={r.onlyWayIn ? `provider-help-${r.provider}` : undefined}
-            onclick={() => !r.onlyWayIn && stepUp(`Unlinking ${providerName}`, () => (unlinking = { provider: r.provider, id }))}>Unlink</button>
+            onclick={() => !r.onlyWayIn && confirmThen(`Unlinking ${providerName}`, () => (unlinking = { provider: r.provider, id }))}>Unlink</button>
         {:else}
           <span class="border-border rounded-full border px-2 py-0.5 text-xs">Not linked</span>
-          <button type="button" class={btn} onclick={() => stepUp(`Linking ${providerName}`, () => void link(r.provider))}>Link {providerName}</button>
+          <button type="button" class={btn} onclick={() => confirmThen(`Linking ${providerName}`, () => void link(r.provider))}>Link {providerName}</button>
         {/if}
       </div>
     </div>
