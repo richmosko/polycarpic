@@ -19,6 +19,7 @@ The code was read at c55ba249 and cbda18b9, and the web at 0bb6b18c and later.
 | Token conditions S1 to S10 | pass | gate rows 7 to 9; D1b kills the restored 0023 branch; D1 is equivalent (seceng accepts) | 5ffb505f |
 | OAuth conditions O1 to O17, T1 to T9 | pass | gate rows 9 to 12 and its T table. O14's Caddy log test ran in CI's `image` job | 5ffb505f; CI 46191870801 |
 | Seam acceptances after the ruling | pass, each with a test | the gate's "Later rulings and build review" table:<br>• /settings 303 (S1)<br>• C1 and M3<br>• decode-once (N2)<br>• `my_second_step` email<br>• `fresh_sign_in`<br>• the unlink limit | 5ffb505f |
+| Design review | passed, no open defect; row 3 is follow-up 3 (POLY-M2) | `design-review.md` | d8f6df29 |
 | Security build and web reviews | met | V1 to V3 fixed @ cbda18b9; W1 met @ d193eb22 (seceng e91bd480) | cbda18b9, d193eb22 |
 | Never-red tests (seceng @ d3fa22f8) | shown red: N1, N2, N3 | N1b survives, and correctly: with the matcher widened, the handler still refuses an unconfigured last segment. The matcher's own assertion catches N1 | 5ffb505f |
 | Mutants | 48: 46 killed, 2 survived (D1 equivalent; N1b covered by a second line) | gate mutant table | 5ffb505f |
