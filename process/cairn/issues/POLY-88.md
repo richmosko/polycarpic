@@ -78,3 +78,14 @@ Gate-1 ruling re-issued whole: read process/cairn/reviews/POLY-88/ruling.md @ f3
 ### @architect — 2026-11-28
 
 Seam acceptance (frontend-lead-88's finding: apps/web has no /settings page). The ruling's /settings?link=… URLs stay, with no ruling edit. New route apps/web/src/routes/settings/+page.server.ts answers 303 to the fixed path /settings/second-step. It carries the link query only when the value is exactly ok, refused, provider or timeout; any other value, and every other query key, is dropped and nothing is echoed. The target is never built from the request. The route keeps the signed-in gate and cache-control no-store. Test (qa): one case per kept value (303, Location /settings/second-step?link=<v>), plus an unknown value (303, Location /settings/second-step with no query). seceng-88 to see it under O3.
+
+### @architect — 2026-11-28
+
+Seam acceptance (backend-lead-88's measurements M1 to M5 and calls C1 to C4, in the backend-lead's temp/2026-11-28-backend-lead-measurements.md). All accepted, with no ruling edit.
+- R3: the hook sets the targets (M1); the alternative form is gone.
+- R2: no fallback, since the state is readable in both hooks (M2).
+- R4: the provider class comes from the request carrying an IdP error=, never from the code in the library's Location (M3). The provider list is state_not_found, state_mismatch, no_code and invalid_code (M4); please_restart_the_process is not in 1.7.18.
+- C1: a 429 from the limiter, and the 404s (an unconfigured provider, private-CA mode, an unlisted path) on /callback/:id, pass through unchanged and delete no state row. R4's rewrite covers every other failed callback. qa: a 6th callback in a minute answers 429, and the state row is untouched.
+- C2: the O4 provider check and the session plus sign-in state refusal (to /settings?link=refused) run in the route-policy before-hook, behind the limiter.
+- C3: createAuth installs the wrapper only if it is not already installed; installProviderDeadline throws on a second install.
+- C4: the notice text is in packages/mail/src/templates.ts, and the worker only renders it.
