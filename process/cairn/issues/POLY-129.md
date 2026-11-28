@@ -42,3 +42,7 @@ From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). 
 ### @team-lead — 2026-11-28
 
 Correction to condition (1) in the POLY-90 comment above: the Principal replaced the viewer-only rule on 2026-11-28 (`process/DECISIONS.md`). Every claim of an invitation needs its token, for every role and on every path; the provider and magic-link paths are built to that in POLY-88. What stays here: owner-issued invitations send the token by email, existing-user acceptance takes the token plus an explicit consent action, and the page for entering a code by hand goes design-first.
+
+### @team-lead — 2026-11-28
+
+From POLY-88 (ux-designer-88, DESIGN flow 5.15; `process/DECISIONS.md`, 2026-11-28): the held-invitation line on Sign up shows no names until this issue. Here an invitation first names an entity, so this issue decides, with seceng at the ruling, whether a rate-limited endpoint turns a token into the inviter's name and the entity's name for that line.
