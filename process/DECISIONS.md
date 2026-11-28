@@ -1174,3 +1174,9 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:**
 - One message for every refusal (no new database function; the person with the wrong account is told nothing).
 **Approved by:** team-lead under the Principal's delegation for POLY-88 (2026-11-28); seceng-88 approved the function with conditions.
+
+### 2026-11-28 — POLY-88: the form is fixed after crossed rulings, and one premise corrected
+**Decision:** The ruling for POLY-88 is `process/cairn/reviews/POLY-88/ruling.md` @ f4874182 (the re-issue f353842c plus its one addendum A2, which carries seceng-88's five items @ 7b373d70). The "use the invited address" page and `app.invitation_live` stay, as the previous entry decided; the A2 text of bd5bc2d4, which dropped them, is withdrawn. DESIGN follows that ruling's R4 and R11 (refusals land on Sign up; provider errors return to the page the flow started on), which is the screen set of 539a1c97; the screens of 75983ca6 and bc0ef9b7 followed withdrawn text.
+**Correction to the previous entry's "Why":** a live token alone does not claim by password, because the definer also needs the invited email (seceng-88 @ 7b373d70). The page therefore tells a token's holder one thing they did not know, that the token is still live, and never the address. seceng-88 ruled that harmless: a token cannot be guessed, the check is reached only through a full provider round trip at 5 a minute per address, and liveness without the address claims nothing.
+**Why:** three rulings and two design alignments crossed within minutes; one form had to be named. seceng-88 approved both forms and called the single-message form the stricter fallback; this form helps the invitee who chose the wrong provider account.
+**Approved by:** team-lead under the Principal's delegation for POLY-88 (2026-11-28); reported in the loop's closing summary.
