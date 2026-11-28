@@ -133,7 +133,7 @@ Tests **removed** with the token-less claim (ruling R1): `auth-signup-invite` co
 
 Run on a scratch copy of the tree; each suite passed unmutated first (control). Runner and per-mutant logs are in the session scratchpad.
 
-44 mutants: 43 killed, 1 survived (D1, equivalent). Suites: `pg` = `pgtap.test.ts`, others as named above.
+First run of 44 mutants: 43 killed, 1 survived (D1, equivalent). Four more (N1 to N3) are at the end of the table. Suites: `pg` = `pgtap.test.ts`, others as named above.
 
 | Id | Mutation | Suite | Tests failed |
 |---|---|---|---|
@@ -172,6 +172,14 @@ Run on a scratch copy of the tree; each suite passed unmutated first (control). 
 | T1 | a client component imports tldts | `audit-exemption.test.ts` | 1 (survived the first run) |
 | S1 | `/settings` carries any `link` | `page.server.test.ts` | 10 |
 | W1 | "Sign in again" does not sign out | e2e W1 | 1 (no sign-out request) |
+| N1 | seceng @ d3fa22f8: the template matcher takes a sub-path (`[^/]+` to `.+`) | `route-policy-shape.test.ts` | 1 (the matcher assertion added @ 3d970913) |
+| N1b | the same widening against the older route test, `/callback/github/x` answers 404 | cb | **survived**: see below |
+| N2 | seceng: `ourOrigin` decodes twice | routes | 1 (the double-encoded redirect) |
+| N3 | seceng: the provider buttons render whatever the configuration holds | e2e "home box" | 1 (the private-CA line is not shown) |
+
+With these, 48 mutants: **46 killed; 2 survived, D1 (equivalent) and N1b (below)**.
+
+**N1b:** with the matcher widened, `/callback/github/x` still answers 404, because the handler takes the last segment (`x`) as the provider id and refuses an unconfigured one: a second line of defence. The route test therefore cannot show the matcher fault. The matcher assertion in `route-policy-shape.test.ts` does (N1). Both stay.
 
 **D1 is equivalent, not a gap.** Removing only the `IF $1 IS NULL` raise leaves `i.token_hash = $1`, which matches no row for NULL, so the same `invitation_required` is raised. The restored 0023 branch (D1b) is killed.
 
@@ -180,7 +188,9 @@ Run on a scratch copy of the tree; each suite passed unmutated first (control). 
 - A9: both provider overrides already refuse an unverified address, so nothing reached the hook's own check.
 - T1: seceng's assertion as worded ("no client file contains `tldts`") **cannot fail**: measured, a client import of tldts leaves the name in no minified client file. The test now also searches `domainWithoutSuffix` and `allowPrivateDomains`, each with a server-side control. **For seceng.**
 
-**Tests never seen red** (they pass both before and after the build, so no mutant of mine covers them): PKCE S256 and the `redirect_uri` under a forged Host (library behaviour with no option of ours to remove), `/callback/github/x` 404, the double-encoded redirect, the e2e private-CA line, and the compose-lint refusal rows (each is itself a mutation of the baseline fixture, as are the 14 cases of the web-mount exemption).
+**Tests never seen red, as seceng ruled them (@ d3fa22f8).** Accepted as they are: PKCE S256 and `redirect_uri` under a forged Host (library pins, there to fail on an upgrade), and the compose-lint refusal rows (each is itself a mutation of the baseline fixture, as are the 14 cases of the web-mount exemption). The three that guard code of ours were each shown red: N1, N2, N3.
+
+The unit test added @ 3d970913 came after the gate run on 6366f376; it ran in N1's control (8 of 8 passed). The `tldts` assertion as strengthened and the D1 equivalent are accepted by seceng @ d3fa22f8.
 
 ## Ruled items grepped in the tree
 
