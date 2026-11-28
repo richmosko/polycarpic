@@ -1,12 +1,12 @@
 ---
 id: POLY-88
 title: Sign-in providers: Google, GitHub
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: [POLY-87]
-assignee: null
-paths: [packages/auth/**, apps/web/src/routes/**]
+assignee: backend-lead
+paths: [packages/**, apps/**, tests/**, process/cairn/issues/POLY-88.md, process/cairn/reviews/POLY-88/**, docs/ARCH/**, docs/SECURITY/**, docs/INFRA/**, docs/PRD/**, docs/DESIGN/**, layers.json, eslint.config.js, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, scripts/layers/**, .github/workflows/**, infra/**, .gitignore]
 labels: [auth]
 priority: null
 pr: null
@@ -62,3 +62,7 @@ Condition from the Principal's decision of 2026-11-28 (`process/DECISIONS.md`; S
 ### @team-lead — 2026-11-28
 
 seceng's ten conditions for the token rule are waiting in `process/cairn/reviews/POLY-88/seceng-conditions-token.md`; this loop's ruling carries each one or says why not. Decided by the lead with it (condition 2): on the callback the token and the IdP's verified email must both match the invitation; an invitee whose Google or GitHub address differs from the invited one is refused and signs up by password or is re-invited at that address. Doc work for this loop: the PRD says so in the invitation story (product-manager), and ARCH §3.1c ("needs a verified email when no token is given") changes when the definers refuse a null token (architect). Built state on 2026-11-28: the definers take the token as optional, and no route reaches that branch (no provider is configured; magic-link sign-up is off), so configuring a provider before this rule lands opens it.
+
+### @team-lead — 2026-11-28
+
+Feature started. Branch: `feature/poly-88-sign-in-providers`. The Principal's grant for this loop (2026-11-28): drive to issue completion; the lead takes the decisions on its own recommendations and reports them in the closing summary. The first criterion (each button completes sign-in on staging) needs the Principal's Google and GitHub OAuth apps and is the last step.
