@@ -126,3 +126,13 @@ Nothing else changes. None of the five blocks the builders starting on R1, R2 an
 ### A2 @ f4874182
 
 A2 carries the five items at 7b373d70 as written; the earlier A2 text is withdrawn. **The design is cleared for the build.** Next is the build review at a named sha.
+
+### O3: the `/settings` 303 route (architect comment @ 472cc101)
+
+**Approved.** The target is a fixed path and the one value it carries comes from a four-word allowlist, so it is not an open redirect. Four conditions:
+- **Exact match.** `link` must appear exactly once, compared case-sensitively after URL decoding. Two `link` parameters, `OK`, `ok%00` or `ok ` are each dropped. The kept value is written back from the allowlist constant, never copied from the request.
+- **Signed out.** The signed-in gate answers first, as for any page. If the gate keeps a return path, it is the existing validated `next`, not a new one built here.
+- **The page.** `/settings/second-step` maps `link` to fixed text by key and renders nothing for an unknown key. It never echoes the query.
+- **Methods.** The route has a `load` and no `actions`, so a POST gets Kit's 405, not a redirect.
+
+Tests (qa), added to the architect's: duplicate `link` dropped; wrong case dropped; signed-out request answered by the gate.
