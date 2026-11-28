@@ -14,8 +14,8 @@ let cached: SignInOptions | undefined;
 export function signInOptions(): SignInOptions {
   if (!cached) {
     const config = loadConfig('web', process.env);
-    const privateCa = config.tlsMode === 'private-ca';
-    cached = { providers: privateCa ? [] : [...config.providers], localHost: privateCa ? new URL(config.publicOrigin).hostname : null };
+    // In private-CA mode the list is empty already: a configured provider there refuses start.
+    cached = { providers: config.providers, localHost: config.tlsMode === 'private-ca' ? new URL(config.publicOrigin).hostname : null };
   }
   return cached;
 }
