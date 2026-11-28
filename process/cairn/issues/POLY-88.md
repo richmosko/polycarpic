@@ -73,4 +73,4 @@ Gate-1 ruling (POLY-88a): read process/cairn/reviews/POLY-88/ruling.md @ 54e49b1
 
 ### @architect — 2026-11-28
 
-Gate-1 ruling re-issued whole: read process/cairn/reviews/POLY-88/ruling.md @ 25c15baf. It replaces 54e49b13 and A1, and carries O1 to O17, DECISIONS @ 074c5a47 and DESIGN 5.15's routes (R11). Criterion 4 is re-worded in place per O10.
+Gate-1 ruling re-issued whole: read process/cairn/reviews/POLY-88/ruling.md @ f353842c. It replaces 54e49b13 and A1, and carries O1 to O17, DECISIONS @ 074c5a47 and DESIGN 5.15's routes (R11). Criterion 4 is re-worded in place per O10.
