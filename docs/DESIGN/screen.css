@@ -2132,3 +2132,7 @@ ol.backup-codes { margin-top: 0; }
 .auth-field .field-help a:hover { text-decoration: underline; }
 .auth-form-inner .btn-dark.auth-submit { margin-top: 0; }
 .auth-form-inner .auth-field .input.mono { font-size: 13px; }
+/* Settings → Sign-in: the provider's own mark beside its name, unaltered
+   (Google's four colours; GitHub in the text colour). */
+.kv-row .provider-mark svg { display: block; }
+.kv-label > span:first-child:has(.provider-mark) { display: inline-flex; align-items: center; gap: 6px; }
