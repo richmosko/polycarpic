@@ -194,6 +194,18 @@ for (const p of PROVIDERS) {
         expect(stateRow(e.db, s.state)).toBeNull();
       }
     });
+    it('M3 (seceng): a valid flow with a code that would sign the invited address up, plus an appended error=access_denied, answers `provider` and never calls the token endpoint  [red if: the code is exchanged before error= is read]', async () => {
+      const email = mail(`m3-${p}`);
+      const { token } = invite(email);
+      const s = await start(e, auth, p, { token });
+      const before = authCounts(e.db);
+      idp.reset();
+      const res = await callback(e, auth, p, s.state, s.cookie, { query: { state: s.state, code: codeFor({ email }), error: 'access_denied' } });
+      await expectRedirect(res, loc.signUpError(p), 'appended error');
+      expect(idp.calls).toEqual([]);
+      expect(authCounts(e.db)).toEqual(before);
+      await accepted(p, { email }, token);
+    });
     it('no state, and a state we never made, answer the Login page  [red if: it is JSON, a 4xx, or BetterAuth\'s own error page]', async () => {
       const code = codeFor({ email: mail('nostate') });
       for (const query of [{ code }, { code, state: 'qa-never-issued-state-000000000000' }, {}]) {

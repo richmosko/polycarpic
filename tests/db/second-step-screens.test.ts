@@ -25,7 +25,7 @@ beforeAll(async () => {
 });
 afterAll(() => teardown(e));
 const json = async (r: Response) => (await r.clone().json().catch(() => ({}))) as any;
-const COLUMNS = ['second_step_at', 'totp_added_at', 'passkeys', 'challenge_expires_at', 'resend_available_at', 'grant_expires_at', 'needs_a_method', 'codes_paused'];
+const COLUMNS = ['second_step_at', 'totp_added_at', 'passkeys', 'challenge_expires_at', 'resend_available_at', 'grant_expires_at', 'needs_a_method', 'codes_paused', 'email']; // POLY-88: email, the caller's own (architect @ b407bb38)
 
 describe('R3 no mailer: send-code answers 503 mailer_unavailable first', () => {
   const body = (b: unknown, cookie: string) => post('/second-step/send-code', b, cookie);
@@ -91,7 +91,7 @@ describe('R2 app.my_second_step()', () => {
     expect(r![2]).toMatch(/search_path=""/);
     expect(r![3]).toBe('poly_app');
   });
-  it('returns exactly eight columns: no secret, backup codes, public key, credential id, code hash, attempt count or email (S16) [red if: a column is added or renamed]', () => {
+  it('returns exactly nine columns: no secret, backup codes, public key, credential id, code hash or attempt count (S16; POLY-88 adds the caller\'s own email, seceng) [red if: a column is added or renamed]', () => {
     const cols = must(`SELECT unnest(proargnames) FROM pg_proc WHERE oid = to_regprocedure('app.my_second_step()')`, e.db).rows.map((x: any) => x[0]);
     expect(cols).toEqual(COLUMNS);
   });
@@ -101,6 +101,15 @@ describe('R2 app.my_second_step()', () => {
     expect(r![0]).toBe('timestamp with time zone');
     expect(r![1]).toBe('NO');
     expect(r![2]).toMatch(/now\(\)/);
+  });
+  it('POLY-88: the email is the marker user\'s own from public.user, and a second user\'s session gets theirs; another call shape is still refused [red if: the email comes from an argument or the session row, or the exact-call guard is lost]', async () => {
+    const a = await fresh();
+    const b = await fresh();
+    expect(a.email).not.toBe(b.email);
+    expect((await read(a.id, a.sid))[0].email).toBe(a.email);
+    expect((await read(b.id, b.sid))[0].email).toBe(b.email);
+    const x = await fails(fx.marked('poly_app', a.id, a.sid, (q) => q('SELECT email FROM app.my_second_step()')));
+    expect([codeOf(x), String((x as Error | null)?.message)]).toEqual(['42501', expect.stringMatching(/called on its own/)]);
   });
   it('refused 42501 with no marker, with a poly_auth marker, and with no session behind the marker [red if: any caller reads another user\'s state]', async () => {
     const u = await fresh();

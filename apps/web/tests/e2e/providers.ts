@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { cloneMigrated, dbEnv } from '../../../../tests/db/helpers/api.ts';
+import { ensureBootstrapLockDir } from '../../../../tests/db/helpers/bootstrap-lock.ts';
 
 export const PROVIDER_HOST = 'app.polycarpic-e2e.dev';
 export const providerOrigins = (port: number) => ({ on: `https://${PROVIDER_HOST}:${port + 100}`, none: `https://${PROVIDER_HOST}:${port + 200}` });
@@ -23,6 +24,7 @@ export async function seedProviderStacks(o: { port: number; webDir: string; auth
   const file = (name: string, value: string) => { const p = join(dir, name); writeFileSync(p, `${value}\n`, { mode: 0o600 }); return p; };
   const ssl = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', `/CN=${PROVIDER_HOST}`, '-keyout', join(dir, 'tls.key'), '-out', join(dir, 'tls.crt')]);
   if (ssl.status !== 0) throw new Error(`openssl failed: ${ssl.stderr}`);
+  ensureBootstrapLockDir(); // serve.ts made it already; this keeps a caller of this module from cloning without it
   const db = cloneMigrated();
   const secret = ['e2e', 'auth', randomBytes(24).toString('hex')].join('-');
   const origins = providerOrigins(o.port);
@@ -57,7 +59,8 @@ export async function seedProviderStacks(o: { port: number; webDir: string; auth
 
   const tls = { key: readFileSync(join(dir, 'tls.key')), cert: readFileSync(join(dir, 'tls.crt')) };
   const proxy = (listen: number, target: number) => createServer(tls, (req, res) => {
-    const up = request({ host: '127.0.0.1', port: target, method: req.method, path: req.url, headers: { ...req.headers, host: `localhost:${target}` } }, (r) => { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); });
+    // vite preview listens on `localhost`, which is ::1 on macOS, so the name is dialled, not 127.0.0.1
+    const up = request({ host: 'localhost', port: target, method: req.method, path: req.url, headers: { ...req.headers, host: `localhost:${target}` } }, (r) => { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); });
     up.on('error', () => { res.writeHead(502).end(); });
     req.pipe(up);
   }).listen(listen, '127.0.0.1');

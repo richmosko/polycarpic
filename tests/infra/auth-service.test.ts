@@ -13,6 +13,26 @@ const secretsOf = (svc: any): { source: string; target: string }[] =>
   (svc.secrets ?? []).map((s: any) => (typeof s === 'string' ? { source: s, target: s } : { source: s.source, target: s.target ?? s.source }));
 const need = (d: any): string => { const n = Object.keys(d.services).find((x) => /(^|-)auth$/.test(x)); expect(n, 'the compose file has no auth service').toBeDefined(); return n!; };
 const AUTHISH = /auth_secret|oauth_|db_password_auth/;
+// POLY-88, ruled by seceng (security-review.md, "Exemption: web mounts the two client ids"): `web`, in these compose files, may mount these two
+// PUBLIC client ids, source and target each compared whole, and name them by these two variables. Nothing else is excused.
+const WEB_MOUNTS: ReadonlySet<string> = new Set(['oauth_google_client_id__web/oauth_google_client_id', 'oauth_github_client_id__web/oauth_github_client_id']);
+const WEB_ENV: ReadonlySet<string> = new Set(['OAUTH_GOOGLE_CLIENT_ID_FILE=/run/secrets/oauth_google_client_id', 'OAUTH_GITHUB_CLIENT_ID_FILE=/run/secrets/oauth_github_client_id']);
+/** Every mount and variable of a non-auth service that the pin refuses. */
+function offending(services: Record<string, any>): string[] {
+  const out: string[] = [];
+  for (const [n, svc] of Object.entries(services)) {
+    if (/(^|-)auth$/.test(n)) continue;
+    for (const s of secretsOf(svc)) {
+      const m = `${s.source}/${s.target}`;
+      if (AUTHISH.test(`${n}:${m}`) && !(n === 'web' && WEB_MOUNTS.has(m))) out.push(`${n}:${m}`);
+    }
+    for (const [k, v] of Object.entries<any>(svc.environment ?? {})) {
+      const kv = `${k}=${v}`;
+      if (/AUTH_SECRET_FILE|OAUTH_/.test(kv) && !(n === 'web' && WEB_ENV.has(kv))) out.push(`${n}:${kv}`);
+    }
+  }
+  return out;
+}
 
 for (const f of ['prod.yml', 'staging.yml']) {
   describe(`#17 ${f}: the auth secret is mounted for auth alone`, () => {
@@ -25,11 +45,24 @@ for (const f of ['prod.yml', 'staging.yml']) {
       expect(String(svc.command ?? '').replace(/[\[\]",]/g, ' ').trim().split(/\s+/)[0]).toBe('auth');
     });
     it('no service but auth mounts the auth secret, an OAuth secret or poly_auth\'s password; web, worker, operator, migrate and every staging service included [red if: any other service mounts one]', () => {
-      for (const n of names) {
-        if (/(^|-)auth$/.test(n)) continue;
-        for (const s of secretsOf(d.services[n])) expect(`${n}:${s.source}/${s.target}`, n).not.toMatch(AUTHISH);
-        for (const [k, v] of Object.entries<any>(d.services[n].environment ?? {})) expect(`${n}:${k}=${v}`).not.toMatch(/AUTH_SECRET_FILE|OAUTH_/);
-      }
+      expect(names.length).toBeGreaterThan(1);
+      expect(offending(d.services)).toEqual([]);
+    });
+    it('the exemption is exact: web with a client secret, another service with a client id, a client id under another source, target, variable or path are each refused  [red if: the exemption is a prefix, a pattern or any service]', () => {
+      const mount = (source: string, target: string) => ({ secrets: [{ source, target }] });
+      const env = (k: string, v: string) => ({ environment: { [k]: v } });
+      const bad: [string, any][] = [
+        ['web', mount('oauth_google_secret__web', 'oauth_google_secret')], ['web', mount('oauth_github_secret__web', 'oauth_github_secret')],
+        ['web', mount('oauth_google_client_id__web', 'oauth_google_secret')], ['web', mount('oauth_google_secret__auth', 'oauth_google_client_id')],
+        ['web', mount('oauth_google_client_id__web', 'client_id')], ['web', mount('oauth_google_client_id__web2', 'oauth_google_client_id')],
+        ['web', mount('oauth_google_client_id__web', 'oauth_google_client_id_2')], ['web', mount('auth_secret__web', 'auth_secret')],
+        ['worker', mount('oauth_google_client_id__web', 'oauth_google_client_id')], ['migrate', mount('oauth_github_client_id__web', 'oauth_github_client_id')],
+        ['webx', mount('oauth_google_client_id__web', 'oauth_google_client_id')],
+        ['web', env('OAUTH_GOOGLE_SECRET_FILE', '/run/secrets/oauth_google_secret')], ['web', env('OAUTH_GOOGLE_CLIENT_ID_FILE', '/run/secrets/oauth_google_secret')],
+        ['web', env('OAUTH_GOOGLE_CLIENT_ID', 'x')], ['worker', env('OAUTH_GOOGLE_CLIENT_ID_FILE', '/run/secrets/oauth_google_client_id')],
+      ];
+      for (const [n, svc] of bad) expect(offending({ [n]: svc }), `${n} ${JSON.stringify(svc)}`).toHaveLength(1);
+      expect(offending({ web: { ...mount('oauth_google_client_id__web', 'oauth_google_client_id'), ...env('OAUTH_GOOGLE_CLIENT_ID_FILE', '/run/secrets/oauth_google_client_id') } })).toEqual([]);
     });
     it('auth mounts the auth secret and poly_auth\'s password and no other database password, poly_app\'s above all [red if: auth mounts poly_app\'s password]', () => {
       const a = d.services[need(d)];

@@ -69,10 +69,11 @@ describe('the pages exist, say what the ruling says, and read their token from t
 
 // Wording review (ux-designer, wording-review.md @ fdfc39af): rows 17, 18 and the page titles.
 describe('wording review: the reset page shows our text by code, never the library message', () => {
-  it('row 17: PASSWORD_TOO_SHORT -> "Use at least 8 characters.", PASSWORD_TOO_LONG -> "Use at most 128 characters." (our voice, by body.code)  [red if: the reset page renders what the server said]', () => {
+  it('row 17: PASSWORD_TOO_SHORT -> "Use at least 12 characters." (POLY-88 O17), PASSWORD_TOO_LONG -> "Use at most 128 characters." (our voice, by body.code)  [red if: the reset page renders what the server said, or still says 8]', () => {
     const src = read('sign-in/reset/+page.svelte');
     expect(src).not.toBeNull();
-    for (const t of ['PASSWORD_TOO_SHORT', 'Use at least 8 characters.', 'PASSWORD_TOO_LONG', 'Use at most 128 characters.']) expect(src!, t).toContain(t);
+    for (const t of ['PASSWORD_TOO_SHORT', 'Use at least 12 characters.', 'PASSWORD_TOO_LONG', 'Use at most 128 characters.']) expect(src!, t).toContain(t);
+    expect(src!).not.toMatch(/at least 8 characters|minlength="8"/);
   });
   it('row 17: body.message is never rendered (a library upgrade could change its English without a test noticing)  [red if: the server message reaches the page]', () => {
     const src = read('sign-in/reset/+page.svelte');

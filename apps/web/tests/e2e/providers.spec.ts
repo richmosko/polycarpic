@@ -91,7 +91,9 @@ test.describe('Sign up', () => {
   test('from the link: the code is held and stripped before a provider button can be used; the Google round trip creates the account and lands on set-up; the code is in no URL  [red if: the buttons are live before the strip, the code is sent in a URL, or the flow loses it]', async ({ page }) => {
     const email = `e2e-g-${stamp()}@qa.test`;
     const token = await invite(email);
-    const ssr = await (await page.request.get(on(`/sign-up?invitation=${token}`))).text();
+    // the server's own HTML, read from a navigation (page.request does not use the browser's host mapping)
+    const ssr = await (await page.goto(on(`/sign-up?invitation=${token}`)))!.text();
+    await page.goto('about:blank');
     for (const name of ['Google', 'GitHub']) expect(ssr, `server HTML: ${name} is blocked`).toMatch(new RegExp(`<button[^>]*aria-disabled="true"[^>]*>(?:(?!</button>).)*Continue with ${name}`, 's'));
     const urls: string[] = [];
     page.on('request', (r) => urls.push(r.url()));
@@ -126,7 +128,7 @@ test.describe('Sign up', () => {
     await expect(button(page, 'Google')).toHaveAttribute('aria-disabled', 'true');
     expect(posts, 'a blocked button sends nothing').toBe(0);
     const code = randomBytes(32).toString('base64url');
-    await page.route('https://accounts.google.com/**', (route) => route.abort()); // stay on the page, to read the field after the hand-off
+    await page.route('https://accounts.google.com/**', (route) => route.fulfill({ status: 204 })); // a 204 keeps the page, so the field can be read after the hand-off
     await field.fill(`  ${on(`/sign-up?invitation=${code}`)}  `);
     await expect(button(page, 'Google')).not.toHaveAttribute('aria-disabled', 'true');
     const sent = socialBody(page);
@@ -240,7 +242,11 @@ test.describe('Settings: linking and unlinking', () => {
     ]);
     return { email, uid };
   }
-  const row = (page: Page, p: 'google' | 'github') => page.locator(`#provider-${p}`);
+  /** The innermost element that holds both the provider's name and its Link or Unlink button: its row. */
+  const row = (page: Page, p: 'google' | 'github') => {
+    const name = p === 'google' ? 'Google' : 'GitHub';
+    return page.locator('div').filter({ has: page.getByRole('button', { name: new RegExp(`^(Link|Unlink) ${name}$`) }) }).filter({ has: page.getByText(name, { exact: true }) }).last();
+  };
 
   test('the only way in cannot be unlinked; Link GitHub goes through the provider and comes back linked; then Unlink asks in a dialog and unlinks  [red if: the last way can be unlinked, a link does not return to Settings, or unlink has no dialog]', async ({ page }) => {
     const u = await linkedUser(page, { fresh: true });
@@ -269,6 +275,18 @@ test.describe('Settings: linking and unlinking', () => {
     expect((await done).status()).toBe(200);
     await expect(page.getByRole('status').filter({ hasText: 'GitHub is unlinked.' })).toBeVisible();
     await expect(row(page, 'github').getByRole('button', { name: 'Link GitHub' })).toBeVisible();
+  });
+  test('the account\'s email is in the second-step page\'s data and in no other page\'s  [red if: the layout or another page carries the email]', async ({ page }) => {
+    const u = await linkedUser(page, { fresh: true });
+    await open(page, on('/settings/second-step'));
+    const data = async (path: string) => {
+      const r = await page.evaluate(async (url) => { const res = await fetch(url, { redirect: 'manual' }); return { status: res.status, text: await res.text() }; }, `${path}/__data.json`);
+      expect(r.status, path).toBe(200);
+      return r.text;
+    };
+    expect(await data('/settings/second-step'), 'control').toContain(u.email);
+    for (const path of ['/dashboard', '/settings/sessions', '/entities', '/transactions', '/reports'])
+      expect(await data(path), path).not.toContain(u.email);
   });
   test('with a stale step-up, Link asks to confirm it is you before any provider URL is requested  [red if: a link starts without step-up, or fails silently]', async ({ page }) => {
     await linkedUser(page, { fresh: false });

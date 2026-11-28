@@ -126,5 +126,48 @@ SELECT is(pg_temp.new_user('00000000-0000-4000-8000-00000000c0a3', 'fresh@qa.tes
 SELECT is(pg_temp.add_account('00000000-0000-4000-8000-00000000c0a3', 'google'), '1', 'O7: the sign-up''s first account row');
 SELECT is(pg_temp.notices('00000000-0000-4000-8000-00000000c0a3'), ' audit=0', 'O7: a sign-up is not a link: no notice, no audit row (mutation: signup_txid is not read)');
 
+-- seceng, "Three standing pins" item 1: the one skip is a superuser session with no SET ROLE (a fixture, a restore). The pg_temp.run_as above and
+-- the SET ROLE here run in a superuser session, and both are noticed.
+SELECT is(pg_temp.sx($f$INSERT INTO public."user" (id, name, email, email_verified) VALUES ('00000000-0000-4000-8000-00000000c0a4', 'R', 'restore@qa.test', true)$f$), 'ok', 'fixture: a user for the maintenance skip');
+SELECT is(pg_temp.sx($f$INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('restore-1', 'google', '00000000-0000-4000-8000-00000000c0a4', now())$f$), 'ok', 'O7: a direct superuser insert');
+SELECT is(pg_temp.notices('00000000-0000-4000-8000-00000000c0a4'), ' audit=0', 'O7: writes no notice and no audit row, so a restore mails nobody (mutation: the superuser skip is removed)');
+SELECT is(pg_temp.sx($f$SET LOCAL ROLE poly_auth; INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('restore-2', 'github', '00000000-0000-4000-8000-00000000c0a4', now()); RESET ROLE;$f$), 'ok', 'O7: the same insert after SET ROLE poly_auth');
+SELECT is(pg_temp.notices('00000000-0000-4000-8000-00000000c0a4'), 'provider_linked restore@qa.test audit=1', 'O7: writes one of each (mutation: the skip tests the session user alone)');
+
+-- ---------------------------------------------------------------- seceng @ 4f304ad6: app.fresh_sign_in(), a recent sign-in for a user with no second step
+SELECT is(pg_temp.sx($f$
+  INSERT INTO public."user" (id, name, email, email_verified) VALUES ('00000000-0000-4000-8000-00000000c0b1', 'F', 'fresh12@qa.test', true), ('00000000-0000-4000-8000-00000000c0b2', 'S', 'stepped12@qa.test', true);
+  UPDATE public."user" SET second_step_at = now() WHERE id = '00000000-0000-4000-8000-00000000c0b2';
+  WITH ins AS (INSERT INTO public.session (id, user_id, token, expires_at, created_at) VALUES
+    ('00000000-0000-4000-8000-00000000d001', '00000000-0000-4000-8000-00000000c0b1', 'tk12-young', now() + interval '1 day', now() - interval '1 minute'),
+    ('00000000-0000-4000-8000-00000000d002', '00000000-0000-4000-8000-00000000c0b1', 'tk12-old', now() + interval '1 day', now() - interval '301 seconds'),
+    ('00000000-0000-4000-8000-00000000d003', '00000000-0000-4000-8000-00000000c0b1', 'tk12-future', now() + interval '1 day', now() + interval '1 minute'),
+    ('00000000-0000-4000-8000-00000000d004', '00000000-0000-4000-8000-00000000c0b2', 'tk12-stepped', now() + interval '1 day', now() - interval '1 minute') RETURNING id)
+  INSERT INTO app.session_handle (session_id, handle_hash) SELECT id, sha256(convert_to(id::text, 'UTF8')) FROM ins;
+$f$), 'ok', 'fixtures: sessions 1 minute old, 301 seconds old, from the future, and one of a user with a second step');
+CREATE FUNCTION pg_temp.signed_in(uid text, sid text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE r text;
+BEGIN
+  DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
+  IF uid <> '' THEN INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), uid::uuid, nullif(sid, '')::uuid, 'session'); END IF;
+  SET LOCAL ROLE poly_auth;
+  EXECUTE 'SELECT app.fresh_sign_in()::text' INTO r;
+  RESET ROLE;
+  DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
+  RETURN r;
+EXCEPTION WHEN OTHERS THEN RETURN 'ERR:' || SQLSTATE || ' ' || SQLERRM;
+END $$;
+SELECT is(pg_temp.signed_in('00000000-0000-4000-8000-00000000c0b1', '00000000-0000-4000-8000-00000000d001'), 'true', 'fresh: true for a user with no second step whose marker session is a minute old (mutation: the body returns false)');
+SELECT is(pg_temp.signed_in('00000000-0000-4000-8000-00000000c0b1', '00000000-0000-4000-8000-00000000d002'), 'false', 'fresh: false after 300 seconds (mutation: the window is dropped or widened)');
+SELECT is(pg_temp.signed_in('00000000-0000-4000-8000-00000000c0b1', '00000000-0000-4000-8000-00000000d003'), 'false', 'fresh: false for a created_at in the future (mutation: only the lower bound is checked)');
+SELECT is(pg_temp.signed_in('00000000-0000-4000-8000-00000000c0b2', '00000000-0000-4000-8000-00000000d004'), 'false', 'fresh: false for a user with a second step, however new the session (mutation: second_step_at is not read)');
+SELECT is(pg_temp.signed_in('00000000-0000-4000-8000-00000000c0b1', ''), 'false', 'fresh: false for a marker with no session, and no error (mutation: any session of the user counts)');
+SELECT is(pg_temp.signed_in('', ''), 'false', 'fresh: false with no marker, and no error');
+SELECT matches(pg_temp.run_as(r, '', 'SELECT app.fresh_sign_in()::text'), '^ERR:42501 ', 'fresh: ' || r || ' is refused EXECUTE (mutation: GRANT to ' || r || ' or PUBLIC)') FROM unnest(ARRAY['poly_app', 'poly_operator', 'poly_worker']) r;
+SELECT is((SELECT pg_get_userbyid(proowner) || ' ' || provolatile::text || ' ' || prosecdef::text || ' ' || array_to_string(proconfig, ',') || ' ' || pg_get_function_result(oid)
+    || ' ' || (SELECT string_agg(CASE a.grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',') FROM aclexplode(coalesce(proacl, acldefault('f', proowner))) a WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> proowner)
+    FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname = 'fresh_sign_in'),
+  'poly_govern s true search_path="" boolean poly_auth', 'fresh: owner, STABLE, SECURITY DEFINER, empty search_path, boolean, EXECUTE poly_auth alone');
+
 SELECT * FROM finish();
 ROLLBACK;

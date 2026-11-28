@@ -60,8 +60,8 @@ describe('O12: a provider that never answers ends in `timeout` within the deadli
       expect(stateRow(e.db, r.state), `${r.label}: the state row is deleted`).toBeNull();
     }
     const after = authCounts(e.db);
-    // users, entities and memberships grow here only by the invitations' own fixtures; the hung addresses have no user (above)
-    expect([after.accounts, after.sessions, after.claimed, after.outbox], 'no account, session, claim or mail').toEqual([before.accounts, before.sessions, before.claimed, before.outbox]);
+    // users, entities, memberships and sessions grow here only by the invitations' own fixtures; the hung addresses have no user (above), so no session of theirs
+    expect([after.accounts, after.claimed, after.outbox], 'no account, claim or mail').toEqual([before.accounts, before.claimed, before.outbox]);
     const pool = poolSnap();
     expect([pool.idle, pool.waiting], 'every auth pool connection is back').toEqual([pool.total, 0]);
   });

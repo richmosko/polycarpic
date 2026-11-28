@@ -6,7 +6,7 @@ import { PW, boot, post, teardown, type Env } from './helpers/auth';
 import { claimedBy, inviteRow, seedInvitation, seedOwnerEntity } from './helpers/invitation';
 import { memMailer, fragmentTokenIn, lastTo, sentCount, type Mem } from './helpers/mail';
 import { must } from './helpers/sql';
-import { PROVIDERS, installIdp, providerAuth, providerOptions, setCookies, start, userIds } from './helpers/providers';
+import { PROVIDERS, installIdp, providerAuth, providerOptions, setCookies, start, stateRow, userIds } from './helpers/providers';
 
 installIdp(); // before boot(): the R8 harness rule
 let e: Env;
@@ -50,15 +50,23 @@ describe('R3: /sign-in/social takes exactly {provider, invitationToken?}', () =>
 });
 
 describe('O3: a redirect target is resolved against our origin, not read by its first characters', () => {
-  // /%09/ and /%2F/ stay on our origin under URL resolution; whether they are refused too is the architect's answer (asked 2026-11-28).
-  const offOrigin = ['//evil.example', '/\\evil.example', '/\t/evil.example', 'https:evil.example', 'javascript:alert(1)', 'https://app.qa.test:8443/x', 'http://app.qa.test/x', '/\n/evil.example'];
+  // Architect @ 8ecadcf9: the value AND the value decoded once must both resolve to our origin, so /%09/ and /%2F/ are refused, and an undecodable value too.
+  const offOrigin = ['//evil.example', '/\\evil.example', '/\t/evil.example', '/%09/evil.example', '/%2F/evil.example', 'https:evil.example', 'javascript:alert(1)', 'https://app.qa.test:8443/x', 'http://app.qa.test/x', '/\n/evil.example', '/%E0%A4%A'];
   it('each off-origin target, the tab and newline forms included, is 403 invalid_redirect on /sign-in/email (callbackURL) and /request-password-reset (redirectTo); a path and a URL on our origin pass  [red if: ourOrigin checks only the first two characters]', async () => {
     const u = e.seedUser();
     const send = (path: string, key: string, value: string) => e.handle(post(path, path === '/sign-in/email' ? { email: u.email, password: PW, [key]: value } : { email: u.email, [key]: value }), auth);
     for (const [path, key] of [['/sign-in/email', 'callbackURL'], ['/request-password-reset', 'redirectTo']] as const) {
       for (const value of offOrigin) expect(await body(await send(path, key, value)), `${path} ${JSON.stringify(value)}`).toEqual([403, { code: 'invalid_redirect', message: 'invalid_redirect' }]);
-      for (const value of ['/dashboard?x=1', 'https://app.qa.test/dashboard']) expect((await send(path, key, value)).status, `${path} control ${value}`).toBe(200);
+      for (const value of ['/dashboard?x=1', 'https://app.qa.test/dashboard', '/a%20b']) expect((await send(path, key, value)).status, `${path} control ${value}`).toBe(200);
     }
+  });
+  it('seceng: a double-encoded target is accepted, and is passed on as the same string, never decoded again  [red if: any layer decodes the target a second time]', async () => {
+    const u = e.seedUser();
+    const r = await e.handle(post('/sign-in/email', { email: u.email, password: PW, callbackURL: '/%252F/evil.example' }), auth);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(((await r.clone().json()) as { url?: string }).url).toBe('/%252F/evil.example');
+    const location = r.headers.get('location');
+    if (location !== null) expect(location).toBe('/%252F/evil.example');
   });
 });
 
@@ -81,6 +89,26 @@ describe('O13, T9: five a minute per IP and path', () => {
     const got = await six(() => post('/link-social', { provider: 'google' }, '', from('203.0.113.13')), a);
     expect(got.slice(0, 5)).toEqual(Array(5).fill(401));
     expect(got[5]).toBe(429);
+  });
+  it('/unlink-account: the sixth call from one address is 429 and removes no account  [red if: /unlink-account is not in LIMITED]', async () => {
+    const a = await limited();
+    const u = e.seedUser({ email: mail('ulim') });
+    must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('ulim-${stamp()}', 'github', '${u.id}', now())`, e.db);
+    const id = must(`SELECT id FROM public.account WHERE user_id = '${u.id}' AND provider_id = 'github'`, e.db).rows[0]![0]!;
+    const call = (cookie: string) => post('/unlink-account', { providerId: 'github', accountId: id }, cookie, from('203.0.113.15'));
+    expect(await six(() => call(''), a)).toEqual([401, 401, 401, 401, 401, 429]);
+    const { cookie } = await e.signIn(u.email, auth);
+    expect((await e.handle(call(cookie), a)).status, 'a request that would unlink').toBe(429);
+    expect(e.count(`SELECT 1 FROM public.account WHERE id = '${id}'`)).toBe(1);
+  });
+  it('C1: a limited callback stays a 429 and leaves the flow\'s state row  [red if: the 429 is rewritten to a redirect, or the state is deleted]', async () => {
+    const a = await limited();
+    const s = await start(e, a, 'google', { headers: from('203.0.113.16') });
+    const junk = () => new Request('https://app.qa.test/api/auth/callback/google?code=x&state=nobody', { headers: from('203.0.113.17') });
+    expect((await six(junk, a)).at(-1)).toBe(429);
+    const res = await e.handle(new Request(`https://app.qa.test/api/auth/callback/google?code=x&state=${s.state}`, { headers: { ...from('203.0.113.17'), cookie: s.cookie } }), a);
+    expect(res.status).toBe(429);
+    expect(stateRow(e.db, s.state)).not.toBeNull();
   });
   it('/callback/<provider>: the sixth call is 429, and each provider has its own bucket  [red if: /callback/* leaves LIMITED, or one bucket serves both]', async () => {
     const a = await limited();

@@ -124,7 +124,7 @@ describe('POLY-88 provider options', () => {
     expect([on.emailAndPassword.minPasswordLength, on.emailAndPassword.maxPasswordLength]).toEqual([12, 128]);
   });
   it('/sign-in/social and /link-social are limited to 5 a minute, and /callback/* stays  [red if: either leaves LIMITED]', () => {
-    for (const p of ['/sign-in/social', '/link-social', '/callback/*']) expect(on.rateLimit.customRules[p], p).toEqual({ window: 60, max: 5 });
+    for (const p of ['/sign-in/social', '/link-social', '/unlink-account', '/callback/*']) expect(on.rateLimit.customRules[p], p).toEqual({ window: 60, max: 5 });
   });
   it('neither provider adds or drops a scope, asks for offline access, trusts disableSignUp, or maps the profile  [red if: a scope, accessType or mapProfileToUser is configured]', () => {
     for (const p of ['google', 'github']) for (const k of ['scope', 'accessType', 'disableDefaultScope', 'mapProfileToUser']) expect(on.socialProviders[p][k], `${p}.${k}`).toBeUndefined();

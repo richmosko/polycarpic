@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BASE, boot, get, jar, post, teardown, type Env } from './helpers/auth';
 import { enrolTotp, hasSessionCookie } from './helpers/auth-service';
-import { handleOf } from './helpers/handle';
+import { handleOf, sessionWithHandle } from './helpers/handle';
 import { inviteRow, seedInvitation, seedOwnerEntity } from './helpers/invitation';
 import { freshCookie, memMailer, outbox } from './helpers/mail';
 import { softAuthenticator } from './helpers/webauthn';
@@ -56,7 +56,7 @@ describe('O6, T6: /link-social needs a signed-in session with a fresh step-up, f
     const u = await signedIn('gate');
     const stale = e.seedUser();
     const { cookie: staleCookie } = await e.signIn(stale.email, auth);
-    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET recent_auth_at = now() - interval '1 hour' WHERE user_id = '${stale.id}'; COMMIT;`, e.db);
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET recent_auth_at = now() - interval '1 hour', created_at = now() - interval '1 hour' WHERE user_id = '${stale.id}'; COMMIT;`, e.db);
     const rows = () => Number(must('SELECT count(*) FROM public.verification', e.db).rows[0]![0]);
     const n = rows();
     expect((await startLink('google', '')).res.status).toBe(401);
@@ -74,6 +74,62 @@ describe('O6, T6: /link-social needs a signed-in session with a fresh step-up, f
       expect(await body(s.res), JSON.stringify(extra)).toEqual([400, { code: 'body_refused', message: 'body_refused' }]);
     }
     expect((await startLink('github', u.cookie)).res.status).toBe(200);
+  });
+});
+
+describe('seceng @ 4f304ad6: a sign-in under five minutes old is step-up for link and unlink, for a user with no second step only', () => {
+  const STEP_UP = [403, { code: 'step_up_required', message: 'step_up_required' }];
+  /** A real password sign-in: the session has no step-up stamp. `age` rewrites its created_at (superuser fixture). */
+  async function plain(tag: string, age?: string) {
+    const u = e.seedUser({ email: mail(tag) });
+    const { cookie } = await e.signIn(u.email, auth);
+    if (age) must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET created_at = now() ${age} WHERE user_id = '${u.id}'; COMMIT;`, e.db);
+    expect(must(`SELECT count(*) FROM public.session WHERE user_id = '${u.id}' AND recent_auth_at IS NULL`, e.db).rows[0]![0], 'precondition: no step-up stamp').toBe('1');
+    return { ...u, cookie };
+  }
+  const seedGithub = (uid: string) => must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('seed-${stamp()}', 'github', '${uid}', now())`, e.db);
+  const unlinkGithub = (u: { id: string; cookie: string }) => {
+    const id = must(`SELECT id FROM public.account WHERE user_id = '${u.id}' AND provider_id = 'github'`, e.db).rows[0]![0]!;
+    return e.handle(post('/unlink-account', { providerId: 'github', accountId: id }, u.cookie), auth);
+  };
+  it('1: a one-minute-old sign-in links, and unlinks an account that is not the last, each with its notice  [red if: only a step-up stamp passes, so a provider-only user can never link]', async () => {
+    const u = await plain('fs-ok', "- interval '1 minute'");
+    await expectLinkAnswer((await link('google', u.cookie, { email: u.email })).res, LINK_OK, 'link');
+    seedGithub(u.id);
+    const r = await unlinkGithub(u);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(notices(u.id)).toEqual(['provider_linked', 'provider_unlinked']);
+  });
+  for (const [label, age] of [['2: six minutes old', "- interval '6 minutes'"], ['3: created in the future', "+ interval '1 minute'"]] as const)
+    it(`${label}: link and unlink are both 403 step_up_required and no account row is added or removed  [red if: the window is dropped, widened or one-sided]`, async () => {
+      const u = await plain('fs-no', age);
+      seedGithub(u.id);
+      const before = accountsOf(e.db, u.id);
+      expect(await body((await startLink('google', u.cookie)).res)).toEqual(STEP_UP);
+      expect(await body(await unlinkGithub(u))).toEqual(STEP_UP);
+      expect(accountsOf(e.db, u.id)).toEqual(before);
+    });
+  it('4: a user with a second step, a new session and no step-up stamp is refused the link; with the stamp it starts  [red if: the fresh sign-in is accepted for a user who can re-check]', async () => {
+    const u = e.seedUser({ email: mail('fs-2fa'), secondStepAt: true });
+    const s = sessionWithHandle(e.db, u.id);
+    expect(await body((await startLink('google', await e.cookieForToken(s.token, auth))).res)).toEqual(STEP_UP);
+    expect((await startLink('google', (await freshCookie(e, auth, u.id)).cookie)).res.status).toBe(200);
+  });
+  it('5: the same new session is still refused every other step-up route; the link on it starts  [red if: requireRecentAuth itself was widened]', async () => {
+    const u = await plain('fs-other');
+    for (const [path, payload] of [['/change-email', { newEmail: mail('fs-new') }], ['/revoke-other-sessions', {}], ['/two-factor/generate-backup-codes', { password: 'correct horse battery staple 1' }]] as const)
+      expect(await body(await e.handle(post(path, payload, u.cookie), auth)), path).toEqual(STEP_UP);
+    expect((await startLink('google', u.cookie)).res.status, 'control').toBe(200);
+  });
+  it('6: BetterAuth\'s daily refresh moves expires_at and leaves created_at, so it cannot make an old session fresh  [red if: a refresh rewrites created_at]', async () => {
+    const u = await plain('fs-ref', "- interval '2 days'");
+    const row = () => must(`SELECT created_at, expires_at FROM public.session WHERE user_id = '${u.id}'`, e.db).rows[0]!;
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET expires_at = now() + interval '5 days', updated_at = now() - interval '2 days' WHERE user_id = '${u.id}'; COMMIT;`, e.db);
+    const [created, expires] = row();
+    expect((await e.handle(get('/list-accounts', u.cookie), auth)).status).toBe(200);
+    expect(row()[1], 'precondition: the refresh happened').not.toBe(expires);
+    expect(row()[0]).toBe(created);
+    expect(await body((await startLink('google', u.cookie)).res)).toEqual(STEP_UP);
   });
 });
 
@@ -167,7 +223,7 @@ for (const p of PROVIDERS) {
       const u = await signedIn(`un-${p}`);
       await expectLinkAnswer((await link(p, u.cookie, { email: u.email })).res, LINK_OK, 'precondition');
       const old = await e.signIn(u.email, auth);
-      must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET recent_auth_at = now() - interval '1 hour' WHERE user_id = '${u.id}'; COMMIT;`, e.db);
+      must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET recent_auth_at = now() - interval '1 hour', created_at = now() - interval '1 hour' WHERE user_id = '${u.id}'; COMMIT;`, e.db);
       expect(await body(await unlink(old.cookie, u.id))).toEqual([403, { code: 'step_up_required', message: 'step_up_required' }]);
       expect(providersOf(u.id)).toContain(p);
       const fresh = await freshCookie(e, auth, u.id);
@@ -236,7 +292,7 @@ describe('O7: the worker mails what the database wrote', () => {
       const all = `${m.subject}\n${m.text}`;
       expect(all, `mail ${i}`).toContain(NAMES[p]);
       expect(all, `mail ${i}`).not.toContain(NAMES[p === 'google' ? 'github' : 'google']);
-      expect(all, `mail ${i}`).toMatch(i % 2 === 0 ? /\blinked\b/i : /\bunlinked\b/i);
+      expect(m.subject + m.text, `mail ${i}`).toMatch(i % 2 === 0 ? /was (added|linked)/i : /was (removed|unlinked)/i);
       expect(all, `mail ${i}`).not.toContain('9981');
     });
   });
@@ -246,7 +302,7 @@ describe('O11, R5: a provider is no way round the second step', () => {
   const twoFactorCookie = (r: Response) => r.headers.getSetCookie().some((c) => /two_factor=[^;]/.test(c) && !/max-age=0/i.test(c));
   async function expectHeld(res: Response, location: string, uid: string, sessionsBefore: number) {
     expect([res.status, res.headers.get('location')], await res.clone().text()).toEqual([302, location]);
-    expect(res.headers.get('content-type') ?? '').not.toMatch(/json/);
+    // R5: a navigation is never shown JSON: the answer is the redirect with no body (the library leaves a content-type header on the passkey hold)
     expect(await res.clone().text()).toBe('');
     expect(hasSessionCookie(res), 'no session cookie').toBe(false);
     expect(handleOf(res), 'no web handle').toBeNull();
