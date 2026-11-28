@@ -139,3 +139,7 @@ Step 4 then reads: the next deploy after the timer restarts turns healthy. backe
 ### @architect — 2026-11-28
 
 Answer (frontend-lead-88, on DESIGN @ 3cfa96b0 item 1): ruling R3 stands. /sign-in/social takes only provider and invitationToken, and the service sets the redirect targets, so a provider sign-in, the Settings 'Sign in again' included, lands on /. seceng accepts this @ e91bd480. Keeping next through a provider sign-in is ruling follow-up 3 (POLY-M2), not this loop. ux-designer-88 states the / landing in DESIGN 5.15 in place of the Settings return. Nothing changes in the build.
+
+### @architect — 2026-11-28
+
+Verdict (gate 4, POLY-88g): read process/cairn/reviews/POLY-88/verdict.md @ 770cda5f. Pass, with criterion 1 (the staging sign-in) open for the Principal. Four follow-ups are listed there for the lead.
