@@ -83,3 +83,42 @@ Both are stated for the lead in case either should be a risk row; I recommend ne
 - R3's fallback ("require them to equal these constants") contradicts the closed body, which refuses `callbackURL`. Either form is safe. The builder measures first and the code keeps exactly one of the two. A test pins the one kept.
 - A callback that arrives with a session but a sign-in (not link) state goes to `/settings?link=refused` and writes no user. One test.
 - The O7 trigger fires on INSERT and DELETE only, so a re-sign-in sends no notice. A test shows that a second sign-in writes no outbox row.
+
+### Delta table: f353842c against B1–B3 and T1–T9
+
+| Item | Status | Where in f353842c |
+|---|---|---|
+| B1 tokens not persisted | met | R7 `accountDropTokens`; verdict 4 |
+| B2 link/unlink notice from the DB | met | R1 trigger; R12; verdict 5 |
+| B3 password 12–128 on three paths | met | R7; verdict 12 |
+| T1 PKCE, state cookie, replay, expiry | met | R3 "Login CSRF and replay" |
+| T2 `redirect_uri`, forged Host, `/callback/github/x` | met | R3; verdict 9 |
+| T3 open redirect, tab case | met | R3: the targets are server-set and `callbackURL` is a refused key; `ourOrigin` uses `new URL` |
+| T4 provider mix-up | met | R3, R4; verdict 8 |
+| T5 implicit linking, verified local user | met | verdict 5; assertion table |
+| T6 revoked session, already linked, cross-origin link | met for the first two | R4. Cross-origin `POST /link-social`: the hook's origin check covers it; **missing as a named test** |
+| T7 Google absent, GitHub error | met | R7; verdict 6 |
+| T8 unenrolled owner/manager; session + sign-in state | first met (R5); **second missing** | — |
+| T9 `/link-social` limit, configured enumeration, log scan, plain names | met | R3, R9, R12; verdicts 11–12 |
+| L3 web holds the public client id | **ruled: accepted** | see item 5 above |
+
+### Ruling: the "use the invited address" page — form (b)
+
+**(b) stands, with the conditions in item 1 above.** One correction to the premise: a live token alone does not claim by password, because the definer matches the token *and* the invited email. So (b) tells a token holder one new fact: the token is live. It does not tell them the address. That fact is worth nothing without the address. A guessed token is out of reach (32 bytes). The usual holder of a live token is the invitee, who picked the wrong Google account, and (b) tells them how to fix it, while (a) would send them away puzzled. I rule (b).
+
+Conditions on `invitation_live` (binding; the addendum states them):
+- **Caller.** EXECUTE to poly_auth only, revoked from PUBLIC; listed in `definers.json`. The only call site is R4's mapping in `handler.ts`, after the rollback of a failed callback, with the hash read from the server-set `serverContext`. A test asserts no other file calls `invitationLive`.
+- **Reach.** It is reached only through a completed IdP round trip on `/callback/:id`. That path is limited to 5 a minute per IP and path (C-04). It has no route of its own, and no request value goes into it.
+- **Return.** A boolean only. It takes no email, and it never says which entity, role, inviter, address or expiry. It returns false for null and never raises. `STABLE`, `SECURITY DEFINER`, `search_path = ''`.
+- **Page.** `/sign-up?error=address&provider=<p>` shows neither address and carries no token. A dead token with a mismatch gives `invite_only` (verdict 2).
+- **pgTAP.** It is true only for a live row: false for claimed, revoked, expired, unknown and null. poly_app, poly_operator and PUBLIC are refused. Each test is red against a body that returns true.
+
+### What the addendum must add (exactly this list)
+
+1. The `invitation_live` conditions above, as written.
+2. R8 wrapper conditions: installed once (a second install throws); the scope's signal is composed into both an `init.signal` and a `Request` argument's signal; a fetch outside a scope is untouched (test it with a concurrent request); `timeout` is decided by the scope's `signal.aborted`, not by matching an error message.
+3. R9: web applies auth's private-CA rule (no provider is on in private-CA mode).
+4. R3: one form for the redirect targets. Either the hook sets them, or the client must send exactly the constants. The builder measures, keeps one, and a test pins it. Delete the other sentence.
+5. Tests: a cross-origin `POST /link-social` is refused (T6). A callback that carries a session and a sign-in state goes to `/settings?link=refused` and writes no user (T8). A second sign-in with the same provider writes no outbox row (O7 trigger).
+
+Nothing else changes. None of the five blocks the builders starting on R1, R2 and R7.
