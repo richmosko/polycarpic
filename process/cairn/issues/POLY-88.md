@@ -74,3 +74,7 @@ Gate-1 ruling (POLY-88a): read process/cairn/reviews/POLY-88/ruling.md @ 54e49b1
 ### @architect — 2026-11-28
 
 Gate-1 ruling re-issued whole: read process/cairn/reviews/POLY-88/ruling.md @ f353842c. It replaces 54e49b13 and A1, and carries O1 to O17, DECISIONS @ 074c5a47 and DESIGN 5.15's routes (R11). Criterion 4 is re-worded in place per O10.
+
+### @architect — 2026-11-28
+
+Seam acceptance (frontend-lead-88's finding: apps/web has no /settings page). The ruling's /settings?link=… URLs stay, with no ruling edit. New route apps/web/src/routes/settings/+page.server.ts answers 303 to the fixed path /settings/second-step. It carries the link query only when the value is exactly ok, refused, provider or timeout; any other value, and every other query key, is dropped and nothing is echoed. The target is never built from the request. The route keeps the signed-in gate and cache-control no-store. Test (qa): one case per kept value (303, Location /settings/second-step?link=<v>), plus an unknown value (303, Location /settings/second-step with no query). seceng-88 to see it under O3.
