@@ -24,3 +24,32 @@ That "no context" branch is a pass, so nothing of ours may hash a new password o
 - It enters history once (`git log -S` over `origin/main..HEAD` finds only c9dc4296).
 - `gitleaks git --log-opts=origin/main..HEAD` found exactly this one finding before the entry, and none after it. The list file scanned clean.
 - No history rewrite.
+
+## Build review @ 86bb2707 against P22.1–7
+
+**Verdict: approved, no blocking finding.** I read the code and tests at 86bb2707 and ran no suites. One condition stands: qa-168 shows the reds listed below at the gate.
+
+| P22 | Result | Where |
+|---|---|---|
+| 1. P1–P4 | Met. The generator pins commit `c205c36a…` and the upstream SHA-256 `424a3e03…`, refuses other bytes and uses the exported `normalise`. The output has 117,585 entries = my 117,572 + 13 context words, SHA-256 `7b793985…908b`, recomputed by me; it is pinned in `common-password.ts` and README and asserted by the unit test. `SECLISTS-LICENSE` matches the upstream SHA-256 `3dbdc93d…`. `image.sh` checks that the list and licence exist in the image. No fetch at build time; test asserted. | `packages/auth/data/*`, `common-password.test.ts` P1–P4 |
+| 2. P5–P6 | Met. One `normalise` is shared by the generator, the loader's own-normalise check and the lookup. Case, spaces, full-width, locale, the whole value only, `123456789 `, and 5 emoji refused / 10 accepted on all three paths. | `common-password.ts` `refuse`; `provider-routes.test.ts` |
+| 3. P7–P10 | Met. The `hash` wrapper is the only seam, keyed by `tryGetCurrentAuthEndpointContext()?.path` (S1) against `SET_PATHS`, which is derived from `setsPassword` on exactly three routes. The route-policy shape test, the library hash-site table (13 rows; `/set-password` is server-only and unmounted) and our own source scan (S1) each fail on drift. P8 holds for known, unknown and password-less sign-in; P10 is the restated twin (S2); P9 nothing is written on any path. | `route-policy.ts`, `common-password-sites.json`, tests |
+| 4. P11–P14 | Met. The import list is asserted. The start load comes before the pool for missing, empty, altered and short lists, with a control. `check-config` is `runCheckConfig || checkCommonPasswordList`. The P13 throw. `web` imports only `@poly/auth/web`, which reaches no list code; the source test covers web, worker and migrate. The image greps the web build for an entry, with a control. | `apps/auth/src/main.ts`, `common-password-start.test.ts`, `infra/ci/image.sh` |
+| 5. P15–P17 | Met. 400 `PASSWORD_TOO_COMMON`, with code and message asserted. The page line (`messages.ts`) gives the reason, echoes nothing, names no entry and sets no composition rule. A refusal logs `auth.password_refused_common` with `{ route }` only. The logger and console spy is on each path. A refusal never runs scrypt, and what is stored is the password as typed. | `common-password.ts`, `messages.ts`, `provider-routes.test.ts` |
+| 6. P18–P19 | Met. The grep for `12 characters`, `minlength={12}`, `minlength="12"`, `[12, 128]` and `least 12` over `apps`, `packages`, `tests` and `docs` finds no password rule; it hits only the 512-character browser cut. A seeded listed password still signs in, and so does a short one. | grep at 86bb2707; `provider-routes.test.ts` |
+| 7. Reds | Every new test carries a `[red if: …]` fault; refusals assert status, code and message. Shown red at the gate: see below. | qa-168 |
+
+**Findings, by severity.**
+
+1. **Low: the library hash-site scan sees only `password.hash(` and `password?.hash(`.** A future better-auth that calls hash another way, for example destructured or bracketed, would not appear as a new site. Accepted for now: `@better-auth/core` and `better-auth` are exact pins, and `dist-enumeration.test.ts` forces a review at every bump. Whoever does the bump re-reads the set paths. No change.
+2. **Info: `deps.commonPasswordsPath` reaches only the start-time load.** The running check always uses the bundled list (`options.ts`). This is the safe direction, because a development path cannot weaken the check. It is development-only and refused elsewhere (tested). No change.
+
+**Reds I want shown at the gate (qa-168), each with the named fault in place:**
+
+- P8 sign-in sameness, with the `SET_PATHS` key removed so every hash is checked;
+- P13, with the empty-set guard removed;
+- P12, each of the four bad lists, with the start-time load removed;
+- the 5-emoji refusal, with the code-point check removed;
+- P17, with the password added to the log event's fields;
+- the S1 source scan, with a planted `password.hash(` in a non-test file;
+- P9 on `/reset-password`, with the wrapper off: the listed password is accepted and the token spent, so the test is red.
