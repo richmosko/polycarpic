@@ -1,7 +1,7 @@
 ---
 id: POLY-168
 title: Password minimum 10 and common list
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -41,3 +41,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/168. Gates: ruling ecc85
 ### @team-lead — 2026-11-29
 
 CI run 46304634033 on 75b635c5 was red in two jobs. (1) deploy-real B4: the test helper started a second createAuth process inside the 192 MiB auth container and was OOM-killed once the list was loaded (measured by backend-168; the service itself survived). Fixed after the gate in the test only, 88f655e4: the helper hashes with the library's hashPassword. Nothing but that test file changed since the gated sha 085979b0; only CI can prove B4. (2) db: one port-collision flake in an unchanged file, noted on POLY-143. The measurements also showed a weakness that predates this loop: four simultaneous hashes kill the auth container at staging's limit. seceng ruled the merge may proceed (security-review.md, "Auth memory headroom", 6d1699b9) on the condition that POLY-170 lands before any production deploy.
+
+### @team-lead — 2026-11-29
+
+Validate passed; merging via PR #168. CI green on 2f801d18 (run 46307676610, 11m47s). Closing.

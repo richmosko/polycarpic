@@ -15,19 +15,13 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Password minimum 10 and common list
-- **Issue:** `POLY-168` (cairn); sub-issues POLY-168a to POLY-168f
-- **Milestone:** POLY-M1
-- **Branch:** `feature/poly-168-password-min-10-common-list`
-- **Started:** 2026-11-29
-- **Goal:** a password needs 10 characters, not 12, and a common password is refused on the box at sign-up, reset and change.
-- **Status:** In Review. PR [#168](https://github.com/richmosko/polycarpic/pull/168); all four gates passed, CI running.
+_None. POLY-168 (Password minimum 10 and common list) merged 2026-11-29 via PR [#168](https://github.com/richmosko/polycarpic/pull/168) — ARCH 1.34.0, SECURITY 1.24.0, DESIGN 0.22.0; follow-ups on POLY-170 (auth memory: cap concurrent hashes, before any production deploy), POLY-155, POLY-139 and POLY-143._
 
 _Awaiting the Principal: POLY-88 (Sign-in providers: Google, GitHub) is In Review. The code merged 2026-11-28 via PR [#165](https://github.com/richmosko/polycarpic/pull/165) (PRD 1.5.3, ARCH 1.33.1, SECURITY 1.23.0, INFRA 1.3.49, DESIGN 0.21.0). Open: criterion 1, each button completing a sign-in on staging, which is the Principal's run from INFRA §8.14 (register the two OAuth apps; on the box stop the deploy timer, install, provision, check, start; set the four provider files). **Staging holds new releases until the box steps are run**; it keeps its current release meanwhile. A short follow-up PR then ticks criterion 1 and closes the issue._
 
 _Standing context. POLY-90 (Multi-owner gate + founder) merged 2026-11-28 via PR [#163](https://github.com/richmosko/polycarpic/pull/163) — ARCH 1.32.0, SECURITY 1.21.8; follow-ups on POLY-91, POLY-112, POLY-114, POLY-115, POLY-116, POLY-129 and POLY-166. Every entity records its founder, a commit that leaves the founder without owner is refused for every role, direct invitations are revoked when an entity goes from one owner to two, and a user's owner row on their own Person cannot be lowered or removed. Not measured: the founder backfill on staging's data (it refuses and rolls back whole if a live entity has no owner; the read-only check is in `process/cairn/reviews/POLY-90/verdict.md`). Decided by the Principal (`process/DECISIONS.md`, 2026-11-28; SECURITY 1.22.0, R-23): every new claim of an invitation needs its token, on any path and for any role; the token is still optional in the sign-up definers and no route reaches that branch until a provider is configured, so POLY-88 builds the rule (conditions in `process/cairn/reviews/POLY-88/seceng-conditions-token.md`)._
 
-- **Next:** POLY-91 (Held role raise) and POLY-129 (Entities screen, design first) are unblocked; POLY-88 (Google and GitHub sign-in) carries the token rule and needs the Principal's OAuth apps for its staging proof.
+- **Next:** POLY-170 (Auth memory: cap concurrent hashes, P1) is the team-lead's recommended next loop, then POLY-169 (Passkey sign-in, second step for all); POLY-91 and POLY-129 are unblocked; POLY-88 waits on the Principal's staging run.
 
 _Standing context. POLY-167 (Build red: tools image base pin) merged 2026-11-27 via PR [#162](https://github.com/richmosko/polycarpic/pull/162) — SECURITY 1.21.6, INFRA 1.3.48; follow-up on POLY-165. Before it, POLY-104 (First staging deploy) merged 2026-11-26 via PRs [#159](https://github.com/richmosko/polycarpic/pull/159) and [#160](https://github.com/richmosko/polycarpic/pull/160); staging and the shared Caddy (`edge-2`) run on the Hetzner box._
 
