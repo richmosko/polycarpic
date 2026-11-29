@@ -4,7 +4,7 @@
   // Every secret (password, code, URI, key, QR, backup codes) lives only in this component's state and is cleared on every way out (R3.5).
   import { Dialog } from 'bits-ui';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import { safeNext } from '../safe-next';
   import Icon from '../shell/Icon.svelte';
@@ -41,6 +41,8 @@
   /** The service was at its cap: an info note above the fields, and the button held for a moment (DESIGN 5.15 #server-busy). */
   let serverBusy = $state(false);
   let signInAgain = $state(false);
+  /** The password field on screen: only one of the steps that has one is shown at a time. */
+  let pwEl = $state<HTMLInputElement | null>(null);
   // Secrets: this component's own state, nowhere else.
   let password = $state('');
   let code = $state('');
@@ -124,8 +126,15 @@
       else busy = false;
     });
   };
-  /** Checked before any other reading of an answer: a busy 503 is not "no mail". */
-  const turnedAway = (r: { status: number; body: { code?: string } }) => (serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY');
+  /** Checked before any other reading of an answer: a busy 503 is not "no mail". Focus goes back to the cleared password. */
+  const turnedAway = async (r: { status: number; body: { code?: string } }) => {
+    serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY';
+    if (serverBusy) {
+      await tick();
+      pwEl?.focus();
+    }
+    return serverBusy;
+  };
   const lapsed = (r: { status: number; body: { code?: string } }) => {
     if (r.status === 403 && r.body.code === 'email_confirmation_required') {
       step = 'restart';
@@ -139,7 +148,7 @@
       signInAgain = false;
       const r = await api<{ sentTo?: string }>('POST', '/second-step/send-code', { password });
       password = ''; // the dialog keeps no password past its own request (S5)
-      if (turnedAway(r)) return;
+      if (await turnedAway(r)) return;
       if (r.status === 503) step = 'no-mail';
       else if (r.ok) {
         sentTo = typeof r.body.sentTo === 'string' ? r.body.sentTo : '';
@@ -170,7 +179,7 @@
     cleanly(e, async () => {
       const r = await api<{ totpURI?: string; backupCodes?: string[] }>('POST', '/two-factor/enable', { password });
       password = '';
-      if (turnedAway(r)) return;
+      if (await turnedAway(r)) return;
       if (r.ok && typeof r.body.totpURI === 'string') {
         totpUri = r.body.totpURI;
         codes = Array.isArray(r.body.backupCodes) ? r.body.backupCodes : [];
@@ -215,7 +224,7 @@
     cleanly(e, async () => {
       const r = await api<{ backupCodes?: string[] }>('POST', '/two-factor/generate-backup-codes', { password });
       password = '';
-      if (turnedAway(r)) return;
+      if (await turnedAway(r)) return;
       if (r.ok && Array.isArray(r.body.backupCodes)) {
         codes = r.body.backupCodes;
         saved = false;
@@ -285,7 +294,7 @@
             <form onsubmit={mode === 'newcodes' ? newCodes : sendCode} class="flex flex-col gap-3">
               <div class="flex flex-col gap-1">
                 <label for="ssd-pw">Password</label>
-                <input id="ssd-pw" class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                <input id="ssd-pw" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
               </div>
               {#if offered}<p>You joined as a viewer, so this is optional for now. Owners and managers need one, and the first action that needs it asks again.</p>{/if}
               {#if mode === 'setup'}<p class="text-muted-foreground text-xs">Next we email you a code, then you choose an authenticator app or a passkey.</p>{/if}
@@ -320,7 +329,7 @@
               <p>This set-up took longer than 10 minutes, so for your safety it starts again from your password. Nothing was turned on.</p>
               <div class="flex flex-col gap-1">
                 <label for="ssd-restart">Password</label>
-                <input id="ssd-restart" class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                <input id="ssd-restart" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
               </div>
               {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
               <div class="flex justify-end gap-2">
@@ -348,7 +357,7 @@
               <form onsubmit={showQr} class="flex flex-col gap-3">
                 <div class="flex flex-col gap-1">
                   <label for="ssd-pw2">Your password, again</label>
-                  <input id="ssd-pw2" class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                  <input id="ssd-pw2" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
                 </div>
                 <p class="text-muted-foreground text-xs">Your password unlocks the QR code for your app. This window keeps none of it.</p>
                 {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}

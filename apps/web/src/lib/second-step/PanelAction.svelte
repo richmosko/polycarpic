@@ -3,6 +3,7 @@
   // (asks a name). Browser fetches to /api/auth/*, same mounting and clearing rules as the set-up dialog (R3.0, R3.5).
   import { Dialog } from 'bits-ui';
   import { invalidateAll } from '$app/navigation';
+  import { tick } from 'svelte';
   import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
@@ -16,6 +17,7 @@
   let error = $state('');
   /** The service was at its cap: an info note above the field, and the button held for a moment (DESIGN 5.15 #server-busy). */
   let serverBusy = $state(false);
+  let pwEl = $state<HTMLInputElement | null>(null);
 
   const close = () => {
     password = '';
@@ -34,7 +36,11 @@
         const r = await api('POST', '/two-factor/disable', { password });
         password = '';
         serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY';
-        if (serverBusy) return;
+        if (serverBusy) {
+          await tick();
+          pwEl?.focus(); // back to the cleared password (DESIGN 5.15 #server-busy)
+          return;
+        }
         if (!r.ok) {
           error = r.body.code === 'invalid_password' ? "That password isn't right." : 'That did not work. The database may refuse removing your last method.';
           return;
@@ -70,7 +76,7 @@
         {#if kind === 'removeApp'}
           <div class="flex flex-col gap-1">
             <label for="pa-pw">Password</label>
-            <input id="pa-pw" class="border-input bg-card w-full rounded-md border px-3 py-2" type="password" autocomplete="current-password" bind:value={password} required />
+            <input id="pa-pw" bind:this={pwEl} class="border-input bg-card w-full rounded-md border px-3 py-2" type="password" autocomplete="current-password" bind:value={password} required />
           </div>
         {:else}
           <div class="flex flex-col gap-1">
