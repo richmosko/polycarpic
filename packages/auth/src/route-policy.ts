@@ -9,7 +9,8 @@ import { requireRecentAuth, requireRecentOrFreshSignIn } from './recent-auth.ts'
 import { invitationRequired } from './user-hooks.ts';
 
 export type RouteClass = 'open' | 'enrolment' | 'step-up' | 'anchor' | 'reauth' | 'blocked';
-export type Rule = { class: RouteClass; insertsUser?: true; realDomainOnly?: true; whenSession?: RouteClass | 'refused'; setsPassword?: true };
+/** `hashes`: the route can run scrypt, so the handler takes a place for it before anything else (POLY-170 R2; hash-limit.ts). */
+export type Rule = { class: RouteClass; insertsUser?: true; realDomainOnly?: true; whenSession?: RouteClass | 'refused'; setsPassword?: true; hashes?: true };
 export type TlsMode = 'real-domain' | 'private-ca';
 
 const open = (extra: Omit<Rule, 'class'> = {}): Rule => ({ class: 'open', ...extra });
@@ -22,12 +23,12 @@ const blocked: Rule = { class: 'blocked' };
 export const AUTH_ROUTES: Readonly<Record<string, Rule>> = {
   '/ok': open(),
   '/error': open(),
-  '/sign-in/email': open(),
+  '/sign-in/email': open({ hashes: true }),
   '/sign-in/social': open({ realDomainOnly: true }),
   '/callback/:id': open({ insertsUser: true, realDomainOnly: true }),
   '/sign-in/magic-link': open(),
   '/magic-link/verify': open({ insertsUser: true }),
-  '/sign-up/email': open({ insertsUser: true, setsPassword: true }),
+  '/sign-up/email': open({ insertsUser: true, setsPassword: true, hashes: true }),
   '/sign-out': open(),
   '/two-factor/verify-totp': open({ whenSession: 'enrolment' }),
   '/two-factor/verify-backup-code': open({ whenSession: 'refused' }),
@@ -37,25 +38,25 @@ export const AUTH_ROUTES: Readonly<Record<string, Rule>> = {
   '/send-verification-email': open(),
   '/request-password-reset': open(),
   '/reset-password/:token': blocked, // R2.1: the token travels in a fragment, never in a path; the GET redirect is never reached
-  '/reset-password': open({ setsPassword: true }),
-  '/change-password': open({ setsPassword: true }),
+  '/reset-password': open({ setsPassword: true, hashes: true }),
+  '/change-password': open({ setsPassword: true, hashes: true }),
   '/update-user': open(),
   '/revoke-sessions': open(),
   '/list-accounts': open(),
   '/passkey/list-user-passkeys': open(),
   '/passkey/update-passkey': open(),
-  '/second-step/send-code': anchor,
+  '/second-step/send-code': { ...anchor, hashes: true },
   '/second-step/confirm-code': anchor,
   '/second-step/cancel-hold': open(), // R3.7: the mailed cancel link's POST; no session, no marker (handler NO_MARKER)
   '/second-step/reauth/begin': reauth,
-  '/second-step/reauth': reauth,
+  '/second-step/reauth': { ...reauth, hashes: true },
   '/second-step/reauth/passkey': reauth,
-  '/two-factor/enable': enrolment,
+  '/two-factor/enable': { ...enrolment, hashes: true },
   '/passkey/generate-register-options': enrolment,
   '/passkey/verify-registration': enrolment,
   '/passkey/delete-passkey': stepUp(),
-  '/two-factor/disable': stepUp(),
-  '/two-factor/generate-backup-codes': stepUp(),
+  '/two-factor/disable': stepUp({ hashes: true }),
+  '/two-factor/generate-backup-codes': stepUp({ hashes: true }),
   '/unlink-account': stepUp(),
   '/link-social': stepUp({ realDomainOnly: true }),
   '/change-email': stepUp(),

@@ -1,7 +1,9 @@
 // handleAuthRequest (POLY-86 ruling R4; seceng S1, S14): runs BetterAuth for one /api/auth/* request inside the right
 // transaction of ours, and commits only when BetterAuth's answer is a success.
 import { isIP } from 'node:net';
+import { getIPFromHeader } from '@better-auth/core/utils/ip';
 import { withAuthSession, withContextFreeTx, withSignInTx, type ClientMeta } from '@poly/db/auth';
+import { BUSY_HEADER, busyResponse, processHashLimiter, type HashLimiter } from './hash-limit.ts';
 import type { createAuth } from './index.ts';
 import { invitationLive } from '@poly/tenancy';
 import { matchAuthPath, parseStateRecord, stateIdentifier, USER_INSERTING, type OAuthStateRecord } from './route-policy.ts';
@@ -108,6 +110,11 @@ const clientIpResolved = (request: Request): boolean => {
   // BetterAuth's check is zod's; node's isIP also takes a zone id (fe80::1%eth0). Only address characters pass, so ours is never looser.
   return v !== null && /^[0-9a-fA-F:.]+$/.test(v.trim()) && isIP(v.trim()) !== 0;
 };
+
+/** The key a request's place is counted under (H15): the rate limiter's own reading of the address, with one bucket for none. */
+function addressKey(request: Request, ipv6Subnet: 128 | 64 | 48 | 32 | undefined): string {
+  return getIPFromHeader(request.headers.get('x-forwarded-for') ?? '', { ipv6Subnet }) ?? 'unresolved';
+}
 
 /** The address (the single forwarded entry, when it is an address) and browser the sign-in service passes to the database (POLY-149 R3). */
 const clientMeta = (request: Request): ClientMeta => ({
@@ -255,7 +262,10 @@ async function heldRedirect(request: Request, res: Response, given: Promise<AnyA
 
 /** Every /api/auth answer is `no-store` whatever BetterAuth sent: enable returns the key and the codes, and a refusal is not for a cache either (POLY-150 R10). */
 export async function handleAuthRequest(request: Request, given: Promise<AnyAuth> | AnyAuth = defaultAuth()): Promise<Response> {
-  const res = await heldRedirect(request, await handleAuthRequestInner(request, given), given);
+  let answered = await handleAuthRequestInner(request, given);
+  // A refusal at the hash comes back through the library, after the transaction's rollback: it is answered by the one builder (H9).
+  if (answered.headers.has(BUSY_HEADER)) answered = busyResponse();
+  const res = await heldRedirect(request, answered, given);
   if (res.headers.get('cache-control')?.toLowerCase() === 'no-store') return res;
   const headers = new Headers(res.headers);
   headers.set('cache-control', 'no-store');
@@ -276,6 +286,18 @@ async function handleAuthRequestInner(request: Request, given: Promise<AnyAuth> 
     // A provider that is off has no callback (POLY-88 R3, O15): the same 404 as an unlisted path.
     provider = callbackProvider(request, ctx.socialProviders.map((p) => p.id));
     if (!provider) return notFound();
+  }
+  if (route.rule.hashes) {
+    // POLY-170 R2: the place is taken before the session lookup and before any transaction takes a pool connection.
+    const options = ctx.options as { hashLimiter?: HashLimiter; advanced?: { ipAddress?: { ipv6Subnet?: 128 | 64 | 48 | 32 } } };
+    const limiter = options.hashLimiter ?? processHashLimiter;
+    const ticket = limiter.admit(addressKey(request, options.advanced?.ipAddress?.ipv6Subnet), request.signal);
+    if (!ticket) return busyResponse();
+    try {
+      return await limiter.withTicket(ticket, () => dispatch(request, auth, route.template, null));
+    } finally {
+      ticket.release();
+    }
   }
   if (!PROVIDER_REQUESTS.has(route.template)) return dispatch(request, auth, route.template, null);
   const callback = provider && request.method === 'GET' ? provider : null;

@@ -5,14 +5,14 @@ import { pipeline } from 'node:stream/promises';
 
 export type Handler = (request: Request) => Promise<Response>;
 
-function toRequest(req: IncomingMessage, base: string): Request {
+function toRequest(req: IncomingMessage, base: string, signal: AbortSignal): Request {
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
     if (v === undefined) continue;
     for (const one of Array.isArray(v) ? v : [v]) headers.append(k, one);
   }
   const method = req.method ?? 'GET';
-  const init: RequestInit & { duplex?: 'half' } = { method, headers };
+  const init: RequestInit & { duplex?: 'half' } = { method, headers, signal };
   if (method !== 'GET' && method !== 'HEAD') {
     init.body = Readable.toWeb(req) as unknown as ReadableStream;
     init.duplex = 'half';
@@ -34,9 +34,14 @@ async function send(res: ServerResponse, out: Response): Promise<void> {
 
 export function listener(base: string, handle: Handler, onError: (e: unknown) => void): Server {
   return createServer((req, res) => {
+    // POLY-170 H11: the signal fires when the client goes away before its answer, so a request waiting for a hash gives its place back.
+    const gone = new AbortController();
+    res.once('close', () => {
+      if (!res.writableFinished) gone.abort();
+    });
     (async () => {
       try {
-        await send(res, await handle(toRequest(req, base)));
+        await send(res, await handle(toRequest(req, base, gone.signal)));
       } catch (e) {
         onError(e);
         if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' });

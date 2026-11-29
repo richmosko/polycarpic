@@ -45,6 +45,20 @@ describe('AUTH_ROUTES', () => {
     expect(Object.entries(R).filter(([, r]) => r.setsPassword).map(([p]) => p).sort()).toEqual(['/change-password', '/reset-password', '/sign-up/email']);
   });
 
+  it('POLY-170 R2: hashes marks exactly the nine routes that run scrypt, each of them reachable  [red if: a route that hashes is unmarked, so it takes no ticket before its transaction; or a route that does not hash is marked]', () => {
+    const marked = Object.entries(R as Record<string, { class: string; hashes?: true }>).filter(([, r]) => r.hashes);
+    expect(marked.map(([p]) => p).sort()).toEqual(['/change-password', '/reset-password', '/second-step/reauth', '/second-step/send-code', '/sign-in/email', '/sign-up/email', '/two-factor/disable', '/two-factor/enable', '/two-factor/generate-backup-codes']);
+    expect(marked.filter(([, r]) => r.class === 'blocked')).toEqual([]);
+  });
+
+  it('POLY-170 H15 (seceng B1): the client address is read from x-forwarded-for alone, IPv6 by /64, with no trusted proxies; the hash limit\'s key in handler.ts assumes exactly this  [red if: the rate limiter\'s address options change and addressKey does not follow, so the two limits count different addresses (C-04)]', async () => {
+    const { authOptions } = await import('./options.ts');
+    for (const requireClientIp of [true, false]) {
+      const o = authOptions({ secret: 'x'.repeat(48), baseURL: 'https://app.qa.test', tlsMode: 'real-domain', requireClientIp });
+      expect(o.advanced.ipAddress).toStrictEqual({ ipAddressHeaders: ['x-forwarded-for'], ipv6Subnet: 64 });
+    }
+  });
+
   it('realDomainOnly marks /sign-in/social, /callback/:id and /link-social, and nothing else  [red if: OAuth stays reachable in private-CA mode (C-76)]', () => {
     expect(Object.entries(R).filter(([, r]) => r.realDomainOnly).map(([p]) => p).sort()).toEqual(['/callback/:id', '/link-social', '/sign-in/social']);
   });

@@ -6,6 +6,7 @@
   import { Dialog } from 'bits-ui';
   import { invalidateAll } from '$app/navigation';
   import { onDestroy, onMount, tick } from 'svelte';
+  import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
   import { getCredential, type RequestOptionsJSON } from './webauthn';
@@ -40,6 +41,8 @@
   let paused = $state(false);
   let signInAgain = $state(false);
   let busy = $state(false);
+  /** The service was at its cap: an info note, and the same challenge is tried again (DESIGN 5.15 #server-busy). */
+  let serverBusy = $state(false);
   let pwEl = $state<HTMLInputElement | null>(null);
 
   const clear = () => {
@@ -74,7 +77,9 @@
   }
   /** A refusal, by status and code only (Addendum 4); the service's message is never shown. */
   function refused(r: { status: number; body: { code?: string } }) {
-    if (r.status === 401) location.assign('/sign-in');
+    serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY';
+    if (serverBusy) error = '';
+    else if (r.status === 401) location.assign('/sign-in');
     else if (r.status === 429 && r.body.code === 'ACCOUNT_TEMPORARILY_LOCKED') paused = true;
     else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
     else if (r.status === 403 && r.body.code === 'challenge_expired') {
@@ -98,8 +103,9 @@
     if (busy || !challengeId) return;
     busy = true;
     error = '';
+    serverBusy = false;
     try {
-      const r = await api('POST', '/second-step/reauth', method === 'backup_code' ? { challengeId, password, backupCode } : { challengeId, password, code });
+      const r = await api('POST', '/second-step/reauth',method === 'backup_code' ? { challengeId, password, backupCode } : { challengeId, password, code });
       if (r.ok) return await passed();
       password = ''; // a refusal clears both: the password does not outlive its request, and step_up_failed does not say which was wrong
       code = '';
@@ -109,7 +115,8 @@
       pwEl?.focus(); // back to the password: both fields are empty and the one message above them names neither
       // a wrong password or code does not consume the challenge, so the same one is retried
     } finally {
-      busy = false;
+      if (serverBusy) setTimeout(() => (busy = false), BUSY_HOLD_MS);
+      else busy = false;
     }
   }
 
@@ -117,6 +124,7 @@
     if (busy) return;
     busy = true;
     error = '';
+    serverBusy = false;
     try {
       if (method !== 'passkey' || !options) await begin('passkey');
       const o = options;
@@ -133,7 +141,7 @@
   }
 
   const field = 'border-input bg-card text-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
-  const primary = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
+  const primary = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 aria-disabled:opacity-50';
   const ghost = 'text-foreground hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
   const link = 'text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded text-sm underline focus-visible:ring-2 focus-visible:outline-none';
 </script>
@@ -147,6 +155,7 @@
       <Dialog.Title class="font-heading text-lg font-semibold">Confirm it's you</Dialog.Title>
       <Dialog.Description class="text-muted-foreground mt-1 text-sm">{action} needs a fresh check. You won't be asked again for 5 minutes.</Dialog.Description>
       <div class="mt-4 flex flex-col gap-3 text-sm">
+        {#if serverBusy}<div id="ciy-busy" role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="clock" class="mt-0.5 size-3.5 shrink-0" /><span>{SERVER_BUSY}</span></div>{/if}
         {#if paused}
           <div role="status" class="flex items-start gap-2 rounded-md bg-[color-mix(in_srgb,var(--warning)_14%,var(--card))] p-3 text-sm text-warning-foreground dark:text-warning"><Icon name="clock" class="mt-0.5 size-4 shrink-0" /><span><strong>Codes are paused</strong> after too many wrong codes. Try again later.</span></div>
           {#if hasPasskey}<p class="text-muted-foreground text-xs">Use a passkey if you have one; it still works.</p>{/if}
@@ -176,7 +185,7 @@
             <p class="text-muted-foreground text-xs">Each backup code works once. <button type="button" class={link} onclick={() => begin('totp')}>Use your authenticator app</button></p>
             <div class="flex justify-end gap-2">
               <button type="button" class={ghost} onclick={close}>Cancel</button>
-              <button type="submit" class={primary} disabled={busy || !challengeId}>Confirm</button>
+              <button type="submit" class={primary} disabled={(busy && !serverBusy) || !challengeId} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ciy-busy' : undefined}>Confirm</button>
             </div>
           </form>
         {:else}
@@ -196,7 +205,7 @@
             </p>
             <div class="flex justify-end gap-2">
               <button type="button" class={ghost} onclick={close}>Cancel</button>
-              <button type="submit" class={primary} disabled={busy || !challengeId}>Confirm</button>
+              <button type="submit" class={primary} disabled={(busy && !serverBusy) || !challengeId} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ciy-busy' : undefined}>Confirm</button>
             </div>
           </form>
         {/if}

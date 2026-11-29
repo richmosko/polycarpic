@@ -11,7 +11,7 @@ labels: [ops, observability]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-24
+updated: 2026-11-29
 ---
 
 INFRA §6.5: the 5-minute self-check against the public name (issuer matches TLS_MODE), backup and deploy pings, the Resend path for host alerts, the alert list (spool, backup age from last-upload, certificate, disk, slots and WAL, unaccounted poly_backup connections, B2 cap, GitHub token, pending reboot), and the Healthchecks setup checklist. The ledger-chain SEV1 email is POLY-109's.
@@ -43,3 +43,10 @@ From the POLY-97 loop (ruling Scope): an alert when the worker's `job.run` lines
 ### @team-lead — 2026-11-22
 
 From the POLY-99 verdict (process/cairn/reviews/POLY-99/verdict.md §8): alerts left to this issue: spool older than 2 h, `last-upload` older than 26 h, the 45-day drill alert, WAL kept by a slot. Root (the job runner) sends every ping; `heartbeat_url` is a host-only secret at /etc/polycarpic/secrets/host/, root:root 0400, the full check URL with only /fail appended. Open with the Principal (ruling §D3, seceng's review): a daily off-box listing check with a list-only key, since an uploader that reports uploads it never made is seen only at the monthly drill (SECURITY C-73 residual).
+
+### @team-lead — 2026-11-29
+
+From POLY-170, by the Principal's decision of 2026-11-29 (`process/DECISIONS.md`): the two sign-in alerts are built here, and this issue blocks the first production deploy (POLY-164 already lists it as a blocker; seceng H23, `process/cairn/reviews/POLY-170/seceng-conditions.md` §J).
+1. **Auth restart or OOM kill.** A one-minute timer on the box reads the auth container's `RestartCount`, `StartedAt` and the cgroup's `oom_kill`, and pings on a rise; a new container from a deploy resets the baseline; a failed read sends no success ping, so silence alerts too. Channel: a Healthchecks ping on a host-only URL (seceng refused Resend from root: a second reader of the mail key). devops-170's design is in `process/cairn/reviews/POLY-170/devops-notes.md` §4. POLY-170 built the `polycarpic-ops status` line that shows the same facts when run by hand.
+2. **Sustained busy.** More than 20 `AUTH_BUSY` refusals in 10 minutes (provisional) alerts the operator, read from the aggregate `auth.busy` log line (SECURITY §9, C-91).
+Also noted there: the sign-in-failure alert in SECURITY (more than 20 in 10 minutes) is not built either. Needs from the Principal: a Healthchecks account and one check per alert, and an install on the box. INFRA §6.5 and SECURITY R-36 say these are not in force until this lands.

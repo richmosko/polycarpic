@@ -62,7 +62,13 @@ class Status(OpsTest):
         self.host.write("/var/lib/polycarpic/state/last-upload", "2026-11-22T02:31:00Z\nobject-one\n")
         self.host.write("/var/lib/polycarpic/state/jobs.log", "")
         self.timeouts = set()
+        self.inspect_fails = None
         self.psql_calls = []
+        # POLY-170 R7: the app item reads auth's RestartCount and its cgroup's oom_kill; both projects start clean
+        self.restarts = {"prod": {}, "staging": {}}
+        self.pids = {"prod": {"auth": 4101}, "staging": {"auth": 4202}}
+        for proj in ("prod", "staging"):
+            self.cgroup(proj, oom_kill=0)
         # POLY-100 R10: a deployed, freshly polled box with a token that has weeks left (the new items are tested in test_deploy_status.py)
         for proj in ("prod", "staging"):
             self.host.write("/var/lib/polycarpic/state/deploy/%s/current" % proj, "sha256:%s %s %s %s 2026-11-22T18:21:00Z\n" % ("1a2b3c4d5e6f" + "0" * 52, "v1.0.0" if proj == "prod" else "-", "a" * 40, "0" * 64))  # F6: staging's tag is -
@@ -71,10 +77,18 @@ class Status(OpsTest):
         self.host.write("/etc/polycarpic/secrets/host/github_read_token", "github_pat_" + "a" * 82 + "\n", 0o400)
         self.host.write("/var/lib/polycarpic/state/deploy/token-expiry", "2027-02-01T00:00:00Z\n")
 
+    def cgroup(self, project, oom_kill=0, path=None, events=None):
+        """The host's view of the auth container's cgroup (v2): /proc/<pid>/cgroup names it, memory.events holds its counters."""
+        pid = self.pids[project]["auth"]
+        path = path or "/system.slice/docker-%s.scope" % project
+        self.host.write("/proc/%d/cgroup" % pid, "0::%s\n" % path)
+        text = events if events is not None else "low 0\nhigh 0\nmax 12\noom %d\noom_kill %d\noom_group_kill 0\n" % (oom_kill, oom_kill)
+        self.host.write("/sys/fs/cgroup/system.slice/docker-%s.scope/memory.events" % project, text)
+
     def go(self, **_):
         r = Runner(None)
-        stack(r, "prod", self.prod, self.refs, created=self.created, started=self.started)
-        stack(r, "staging", self.staging if self.staging is not None else self.prod, self.refs)
+        stack(r, "prod", self.prod, self.refs, created=self.created, started=self.started, restarts=self.restarts["prod"], pids=self.pids["prod"])
+        stack(r, "staging", self.staging if self.staging is not None else self.prod, self.refs, restarts=self.restarts["staging"], pids=self.pids["staging"])
         stack(r, "edge", self.edge)
         logs = self.logs if self.logs is not None else ["%s 2026-11-21 19:00:00.000 UTC [1] LOG:  database system is ready to accept connections" % ts(-H(hours=23, minutes=50))]
         r.on(("logs", "--timestamps", "--since", "24h", "polycarpic-prod-postgres-1"), out="\n".join(logs) + "\n")
@@ -87,6 +101,8 @@ class Status(OpsTest):
             return (0, self.revokes[project], "")
 
         r.on(lambda a: "psql" in a, fn=psql)
+        if self.inspect_fails:
+            r.on(("inspect", self.inspect_fails), code=1, err="Error: No such object")
         for tokens in self.timeouts:
             r.on(tokens, raises=TimeoutError("timed out"))
         return self.host.go("status", runner=r, tls=lambda host, port: self._tls(host, port), statvfs=lambda p: self._vfs(p))
@@ -133,6 +149,57 @@ class Status(OpsTest):
         """mutant: the condition widened to every mark"""
         self.host.write("/var/lib/polycarpic/state/deploy/staging/in-progress", "sha256:" + "ab" * 32 + "\n")
         self.assertEqual(self.find(self.go(), "deploy", "staging").split()[0], "OK")
+
+    # ---- POLY-170 R7 (seceng H23): an auth that was restarted by Docker, or had a process OOM-killed, is RED; a read that fails is RED too
+    def test_auth_restarted_by_docker_is_red_with_the_count_though_it_runs_and_is_healthy_again(self):
+        """mutant: RestartCount not read"""
+        self.restarts["staging"] = {"auth": 3}
+        r = self.go()
+        self.assertEqual(self.find(r, "app", "staging"), line("RED", "app", "staging", "auth restarted 3x"))
+        self.assertEqual(self.find(r, "app", "prod"), APP_OK)
+        self.assertEqual((r.rc, r.out.splitlines()[-1]), (1, "STATUS RED: 1: app staging"))
+
+    def test_an_oom_kill_in_auths_cgroup_with_no_restart_is_red(self):
+        """mutant: only RestartCount read; the kernel can kill the healthcheck's process and leave the service up"""
+        self.cgroup("prod", oom_kill=1)
+        r = self.go()
+        self.assertEqual(self.find(r, "app", "prod"), line("RED", "app", "prod", "auth oom_kill 1"))
+        self.assertEqual(self.find(r, "app", "staging").split()[0], "OK")
+
+    def test_a_restart_and_an_oom_kill_are_both_named(self):
+        self.restarts["prod"] = {"auth": 1}
+        self.cgroup("prod", oom_kill=2)
+        self.assertEqual(self.find(self.go(), "app", "prod"), line("RED", "app", "prod", "auth restarted 1x, auth oom_kill 2"))
+
+    def test_only_auth_is_judged_by_its_restarts(self):
+        """mutant: any service's RestartCount turns the line RED"""
+        self.restarts["prod"] = {"web": 5, "worker": 2}
+        self.assertEqual(self.find(self.go(), "app", "prod"), APP_OK)
+
+    def test_every_failed_read_of_auths_restarts_or_cgroup_is_red_never_ok(self):
+        """mutant: a missing or unreadable value counted as zero"""
+        cases = [
+            ("no RestartCount", lambda: self.restarts["prod"].update(auth=None), "auth restarts unread"),
+            ("no process", lambda: self.pids["prod"].update(auth=0), "auth oom_kill unread"),
+            ("no /proc entry", lambda: os.unlink(str(self.host.p("/proc/4101/cgroup"))), "auth oom_kill unread"),
+            ("no memory.events", lambda: os.unlink(str(self.host.p("/sys/fs/cgroup/system.slice/docker-prod.scope/memory.events"))), "auth oom_kill unread"),
+            ("no oom_kill row", lambda: self.cgroup("prod", events="low 0\noom 0\n"), "auth oom_kill unread"),
+            ("a value that is not a number", lambda: self.cgroup("prod", events="oom_kill x\n"), "auth oom_kill unread"),
+            ("a cgroup path that climbs out", lambda: self.cgroup("prod", path="/../../etc"), "auth oom_kill unread"),
+            ("cgroup v1 only", lambda: self.host.write("/proc/4101/cgroup", "1:memory:/docker/x\n"), "auth oom_kill unread"),
+        ]
+        for name, plant, want in cases:
+            with self.subTest(name):
+                self.setUp()
+                plant()
+                r = self.go()
+                self.assertEqual(self.find(r, "app", "prod"), line("RED", "app", "prod", want))
+                self.assertEqual(r.rc, 1, r.out)
+
+    def test_an_auth_that_cannot_be_inspected_is_red(self):
+        """mutant: a failed `docker inspect` of auth skipped"""
+        self.inspect_fails = "polycarpic-prod-auth-1"
+        self.assertEqual(self.find(self.go(), "app", "prod"), line("RED", "app", "prod", "auth restarts unread, auth oom_kill unread"))
 
     # ---- whole-screen shape, summary, exit
     def test_all_green_exact_screen_summary_and_exit_0(self):

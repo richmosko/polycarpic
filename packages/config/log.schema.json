@@ -32,6 +32,10 @@
     "kind": { "type": "string", "enum": ["magic_link", "reset_password", "second_step_code"] },
     "failed": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "dropped": { "type": "integer", "minimum": 1 },
+    "queue_full": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+    "deadline": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+    "per_address": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+    "peak_waiting": { "type": "integer", "minimum": 0, "maximum": 1000000 },
     "err": {
       "type": "object",
       "additionalProperties": false,

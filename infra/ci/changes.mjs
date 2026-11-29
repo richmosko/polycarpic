@@ -22,7 +22,7 @@ export const DB_SHARED = [
 const T = (names) => names.map((n) => `tests/db/${n}.test.ts`);
 export const DB_AREAS = {
   auth: {
-    tests: T(['auth-client-ip', 'auth-fields', 'auth-route-policy', 'auth-routing-pool', 'auth-second-step', 'auth-session', 'second-step-flow', 'second-step-gates', 'second-step-challenge', 'second-step-reset', 'auth-signup-wrap', 'auth-signup-invite', 'auth-new-user-step', 'operator-invite', 'identity-marker', 'auth-enter-session', 'auth-provision-person', 'auth-service-grants', 'auth-signin-tx', 'auth-refresh', 'auth-service-main', 'session-handle-enter', 'session-handle-attach', 'session-handle-definers', 'session-handle-signin', 'session-handle-paths', 'session-handle-pins', 'second-step-lock', 'sign-in-record', 'revocation', 'enter-session-slide', 'sign-in-controls-pins', 'gate-check', 'second-step-screens', 'second-step-lock-band', 'step-up-reauth', 'method-audit', 'last-method-guard', 'auth-method-hold', 'auth-mail-flows', 'auth-notice-triggers', 'worker-mail-jobs', 'provider-signup', 'provider-callback', 'provider-deadline', 'provider-linking', 'provider-routes']),
+    tests: T(['auth-client-ip', 'auth-fields', 'auth-route-policy', 'auth-routing-pool', 'auth-second-step', 'auth-session', 'second-step-flow', 'second-step-gates', 'second-step-challenge', 'second-step-reset', 'auth-signup-wrap', 'auth-signup-invite', 'auth-new-user-step', 'operator-invite', 'identity-marker', 'auth-enter-session', 'auth-provision-person', 'auth-service-grants', 'auth-signin-tx', 'auth-refresh', 'auth-service-main', 'session-handle-enter', 'session-handle-attach', 'session-handle-definers', 'session-handle-signin', 'session-handle-paths', 'session-handle-pins', 'second-step-lock', 'sign-in-record', 'auth-hash-busy', 'revocation', 'enter-session-slide', 'sign-in-controls-pins', 'gate-check', 'second-step-screens', 'second-step-lock-band', 'step-up-reauth', 'method-audit', 'last-method-guard', 'auth-method-hold', 'auth-mail-flows', 'auth-notice-triggers', 'worker-mail-jobs', 'provider-signup', 'provider-callback', 'provider-deadline', 'provider-linking', 'provider-routes']),
     paths: [/^apps\/auth\//, /^packages\/auth\//, /^packages\/tenancy\//, /^apps\/worker\/src\/cli\//, /^apps\/worker\/src\/startup\.ts$/, /^apps\/worker\/package\.json$/, /^bin\/polycarpic$/, /^infra\/postgres\/gate-check\.(sh|sql)$/,
       // POLY-137: the worker's job modules and the mailer package are imported by the auth area's mail tests
       /^apps\/worker\/src\/jobs\//, /^packages\/mail\//],
@@ -84,7 +84,10 @@ export const TABLE = {
     /^infra\/(ops|deploy|compose|caddy|postgres|backup)\//, /^infra\/postgres-major$/, /^infra\/provision(-check)?\.sh$/, /^infra\/ci\/(image|images-env|install-compose|deploy-real-undo)\.sh$/, /^infra\/ci\/deploy-real-sweep\.mjs$/,
     /^packages\/config\/(src\/(?!.*\.test\.ts$)|package\.json$)/,
     /^packages\/db\/(migrations|sql)\//, /^packages\/db\/src\/(migrate|journal|connection|pool|startup|index)\.ts$/,
-    /^apps\/migrate\/src\/(cli|run|index)\.ts$/, /^apps\/(web|worker)\/src\/(main|startup)\.ts$/, /^apps\/auth\/src\/(main|bind|http)\.ts$/,
+    /^apps\/migrate\/src\/(cli|run|index)\.ts$/, /^apps\/(web|worker)\/src\/(main|startup)\.ts$/,
+    // POLY-170 R5: the job holds the burst at auth's memory limit (1-z-auth-memory), so what moves auth's memory sets the key: the service, its
+    // library, and the lockfile (a library upgrade can change the hash or what is loaded). Unit tests set nothing.
+    /^apps\/auth\/src\/(?!.*\.test\.ts$)/, /^packages\/auth\/(?!.*\.test\.ts$)/, /^pnpm-lock\.yaml$/,
     /^apps\/worker\/src\/jobs\/index\.ts$/, /^apps\/web\/src\/ops\/(health|probe|server|zone|console)\.ts$/,
     // POLY-161 R9, R14, R15: the web server the image now runs: its hooks, the signed-out set, the redirect guard, the CSP, the page shell, the health route, the build's configuration and the bundle's package list
     /^apps\/web\/src\/hooks\.server\.ts$/, /^apps\/web\/src\/lib\/(public-routes|safe-next|csp)\.ts$/, /^apps\/web\/src\/app\.html$/, /^apps\/web\/src\/routes\/api\/v1\/health\/\+server\.ts$/,

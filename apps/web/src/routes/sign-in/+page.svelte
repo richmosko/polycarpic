@@ -8,7 +8,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
-  import { SIGN_IN_REFUSED, TOO_MANY } from '../../lib/auth/messages';
+  import { BUSY_HOLD_MS, SERVER_BUSY, SIGN_IN_REFUSED, TOO_MANY } from '../../lib/auth/messages';
   import { safeNext } from '../../lib/safe-next';
   import Icon from '../../lib/shell/Icon.svelte';
 
@@ -18,6 +18,8 @@
   let password = $state('');
   let error = $state('');
   let busy = $state(false);
+  /** The service was at its cap: a line under the button, not the field's error (DESIGN 5.15 #server-busy). */
+  let serverBusy = $state(false);
   let opening = $state<Provider | null>(null);
   // svelte-ignore state_referenced_locally
   let notice = $state(data.notice);
@@ -47,6 +49,8 @@
     if (busy || opening) return;
     busy = true;
     error = '';
+    serverBusy = false;
+    let hold = 0;
     try {
       const res = await fetch('/api/auth/sign-in/email', {
         method: 'POST',
@@ -54,7 +58,10 @@
         body: JSON.stringify({ email, password }),
       });
       const body = await res.json().catch(() => ({}));
-      if (res.status === 429) error = TOO_MANY;
+      if (res.status === 503 && body.code === 'AUTH_BUSY') {
+        serverBusy = true;
+        hold = BUSY_HOLD_MS;
+      } else if (res.status === 429) error = TOO_MANY;
       else if (!res.ok) error = SIGN_IN_REFUSED;
       else {
         const next = safeNext(new URLSearchParams(location.search).get('next'));
@@ -66,7 +73,8 @@
     } catch {
       error = SIGN_IN_REFUSED;
     } finally {
-      busy = false;
+      if (hold) setTimeout(() => (busy = false), hold);
+      else busy = false;
     }
   }
 </script>
@@ -110,7 +118,8 @@
       <PasswordInput id="sign-in-password" name="password" autocomplete="current-password" required aria-describedby={error ? 'sign-in-error' : undefined} bind:value={password} />
       {#if error}<p id="sign-in-error" class="cap-error" role="alert">{error}</p>{/if}
     </div>
-    <button type="submit" class="btn btn-default auth-submit" aria-disabled={busy || opening ? 'true' : undefined}>Sign in</button>
+    <button type="submit" class="btn btn-default auth-submit" aria-disabled={busy || opening ? 'true' : undefined} aria-describedby={serverBusy ? 'sign-in-busy' : undefined}>Sign in</button>
+    {#if serverBusy}<div class="auth-note" id="sign-in-busy" role="status"><Icon name="clock" class="size-3.5" /><span>{SERVER_BUSY}</span></div>{/if}
   </form>
 
   <p class="auth-signup-line">Have an invite? <a href="/sign-up">Create your account</a></p>

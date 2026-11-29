@@ -26,6 +26,7 @@
 
 /* Under a lone provider button (the two refusal pages) there is no button row whose margin the line can sit in. */
 .auth-shell .auth-submit + .auth-help { margin-top: 8px; }
+.auth-shell .auth-submit + .auth-note { margin: 12px 0 4px; }
 
 .auth-shell .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font-size: 14px; font-weight: 500; cursor: pointer; transition: filter 120ms ease; }
 .auth-shell .btn-default { background: var(--primary); color: var(--primary-foreground); }

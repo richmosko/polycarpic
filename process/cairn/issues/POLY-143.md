@@ -105,3 +105,7 @@ From POLY-88's finish gate (2026-11-28): `run_tests.py --gate finish` failed thr
 ### @team-lead — 2026-11-29
 
 From POLY-168's CI (run 46304634033, db job): `tests/db/auth-service-main.test.ts` failed once with `listen EADDRINUSE 0.0.0.0:42368`. Its port is 41000 plus a pid-derived offset, inside Linux's ephemeral range (32768–60999), so a live socket can hold it on CI; macOS starts its range at 49152, so it cannot reproduce locally. `second-step-screens` uses an overlapping range. Fix: an OS-assigned port (freePort) in both files. Also from POLY-168: deploy-real's B4 helper started a second createAuth process inside the 192m auth container; it now hashes directly.
+
+### @team-lead — 2026-11-29
+
+From POLY-170: every local web e2e run leaves one `poly83-qa-*` Postgres container running after it ends (seven removed by name by the lead in one session; cause not measured, gate.md). Fix the harness teardown. Also from the same loop: `cairn`'s test_run_guard refuses CI's own `unittest discover` commands for tests/infra/ops locally, so a gate can only cite CI's provision job for those suites; decide whether the gate owner should have a tier that allows them.

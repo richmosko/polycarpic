@@ -9,7 +9,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import ProviderMark from '../../lib/auth/ProviderMark.svelte';
   import { extractInvitationCode } from '../../lib/auth/invitation-code';
-  import { PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
+  import { BUSY_HOLD_MS, PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
   import Icon from '../../lib/shell/Icon.svelte';
@@ -32,6 +32,8 @@
   /** A refusal of the password itself: it takes the help line's place under the field. */
   let passwordError = $state('');
   let busy = $state(false);
+  /** The service was at its cap: a line under the button (DESIGN 5.15 #server-busy). The invitation is not spent. */
+  let serverBusy = $state(false);
   let opening = $state<Provider | null>(null);
   let codeEl = $state<HTMLInputElement | null>(null);
   let noteEl = $state<HTMLElement | null>(null);
@@ -110,15 +112,22 @@
     error = '';
     passwordError = '';
     codeError = false;
+    serverBusy = false;
+    let hold = 0;
     try {
       const res = await fetch('/api/auth/sign-up/email', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name, email, password, invitationToken }),
       });
-      if (!held) code = '';
       const body = await res.json().catch(() => ({}));
-      if (res.ok) location.assign('/settings/second-step?setup=1'); // R1.1: the set-up dialog opens on Settings (a held manager is sent there anyway)
+      const turnedAway = res.status === 503 && body.code === 'AUTH_BUSY';
+      // A busy answer keeps what was typed, the code included: pressing the button again is all it takes.
+      if (!held && !turnedAway) code = '';
+      if (turnedAway) {
+        serverBusy = true;
+        hold = BUSY_HOLD_MS;
+      } else if (res.ok) location.assign('/settings/second-step?setup=1'); // R1.1: the set-up dialog opens on Settings (a held manager is sent there anyway)
       else if (res.status === 429) error = TOO_MANY;
       else if (res.status === 403 && body.code === 'invitation_required') await manual(true);
       else if (res.status === 400 && passwordRefusal(body.code)) await refusePassword(passwordRefusal(body.code)!);
@@ -126,7 +135,8 @@
     } catch {
       error = SIGN_UP_FAILED;
     } finally {
-      busy = false;
+      if (hold) setTimeout(() => (busy = false), hold);
+      else busy = false;
     }
   }
 </script>
@@ -238,7 +248,8 @@
         {:else}<p id="sign-up-password-help" class="field-help">{PASSWORD_HELP}</p>{/if}
         {#if error}<p id="sign-up-error" class="cap-error" role="alert">{error}</p>{/if}
       </div>
-      <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={needsCode ? 'need-code' : undefined}>Create account</button>
+      <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={serverBusy ? 'sign-up-busy' : needsCode ? 'need-code' : undefined}>Create account</button>
+      {#if serverBusy}<div class="auth-note" id="sign-up-busy" role="status"><Icon name="clock" class="size-3.5" /><span>{SERVER_BUSY}</span></div>{/if}
     </form>
 
     <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in</a></p>

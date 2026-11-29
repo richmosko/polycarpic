@@ -10,6 +10,7 @@ import { secondStepAnchor } from './anchor.ts';
 import { buildSenders } from './mail.ts';
 import { passkeyOnlyHold } from './second-step.ts';
 import { commonPasswordCheck, commonPasswordList } from './common-password.ts';
+import { processHashLimiter, type HashLimiter } from './hash-limit.ts';
 import { cookieLifetime } from './cookie-lifetime.ts';
 import { routePolicyHook, type TlsMode } from './route-policy.ts';
 import { createRoutingPool } from './routing-pool.ts';
@@ -36,6 +37,8 @@ export interface AuthInput {
   mailer?: Mailer;
   /** Where mail.failed and mail.capped go (packages/auth cannot import config/log). Default: a JSON line on stderr. */
   log?: (event: string, fields: Record<string, unknown>) => void;
+  /** POLY-170: the cap on password hashes. The service passes none and gets the process's one; tests pass their own. */
+  hashLimiter?: HashLimiter;
 }
 
 const stderrLog = (event: string, fields: Record<string, unknown>): void => console.error(JSON.stringify({ event, ...fields }));
@@ -57,6 +60,8 @@ export function authOptions(input: AuthInput) {
   const f = authFields;
   const origin = new URL(input.baseURL).origin;
   const senders = buildSenders(input.mailer, origin, input.log);
+  if (!input.hashLimiter && input.log) processHashLimiter.logTo(input.log);
+  const hashLimiter = input.hashLimiter ?? processHashLimiter;
   return {
     appName: 'polycarpic',
     secret: input.secret,
@@ -65,6 +70,8 @@ export function authOptions(input: AuthInput) {
     database: createRoutingPool(),
     emailAndPassword: {
       enabled: true,
+      // POLY-170 R1 (seceng H1): every hash and verify the library or ours makes runs under the cap. The format is the library's.
+      password: { hash: hashLimiter.hash, verify: hashLimiter.verify },
       // POLY-168 (seceng P6, P18): every path that sets a password. The library counts UTF-16 units; our 10 code points are
       // checked in common-password.ts. The library's defaults are 8 and 128; both are stated.
       minPasswordLength: 10,
@@ -158,6 +165,8 @@ export function authOptions(input: AuthInput) {
     },
     rateLimit: { enabled: true, storage: 'memory' as const, customRules },
     requireClientIp: input.requireClientIp,
+    // Read by handler.ts, which takes a request's place before it runs (POLY-170 R2).
+    hashLimiter,
     advanced: {
       // POLY-153 R8: BetterAuth's six cookies are __Secure- and Path=/api/auth, so a page request to web never carries them. The
       // web entry is the separate __Host-poly_handle cookie. BetterAuth's own secure prefix is turned off and Secure forced on, with

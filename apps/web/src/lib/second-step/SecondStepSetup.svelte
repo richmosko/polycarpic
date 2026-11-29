@@ -4,7 +4,8 @@
   // Every secret (password, code, URI, key, QR, backup codes) lives only in this component's state and is cleared on every way out (R3.5).
   import { Dialog } from 'bits-ui';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
+  import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import { safeNext } from '../safe-next';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
@@ -37,7 +38,11 @@
   let step = $state<Step>(mode === 'setup' && resume === 'email_code' ? 'email' : mode === 'setup' && resume === 'factor' ? 'method' : 'password');
   let busy = $state(false);
   let error = $state('');
+  /** The service was at its cap: an info note above the fields, and the button held for a moment (DESIGN 5.15 #server-busy). */
+  let serverBusy = $state(false);
   let signInAgain = $state(false);
+  /** The password field on screen: only one of the steps that has one is shown at a time. */
+  let pwEl = $state<HTMLInputElement | null>(null);
   // Secrets: this component's own state, nowhere else.
   let password = $state('');
   let code = $state('');
@@ -115,7 +120,20 @@
     if (busy) return;
     busy = true;
     error = '';
-    void run().finally(() => (busy = false));
+    serverBusy = false;
+    void run().finally(() => {
+      if (serverBusy) setTimeout(() => (busy = false), BUSY_HOLD_MS);
+      else busy = false;
+    });
+  };
+  /** Checked before any other reading of an answer: a busy 503 is not "no mail". Focus goes back to the cleared password. */
+  const turnedAway = async (r: { status: number; body: { code?: string } }) => {
+    serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY';
+    if (serverBusy) {
+      await tick();
+      pwEl?.focus();
+    }
+    return serverBusy;
   };
   const lapsed = (r: { status: number; body: { code?: string } }) => {
     if (r.status === 403 && r.body.code === 'email_confirmation_required') {
@@ -130,6 +148,7 @@
       signInAgain = false;
       const r = await api<{ sentTo?: string }>('POST', '/second-step/send-code', { password });
       password = ''; // the dialog keeps no password past its own request (S5)
+      if (await turnedAway(r)) return;
       if (r.status === 503) step = 'no-mail';
       else if (r.ok) {
         sentTo = typeof r.body.sentTo === 'string' ? r.body.sentTo : '';
@@ -160,6 +179,7 @@
     cleanly(e, async () => {
       const r = await api<{ totpURI?: string; backupCodes?: string[] }>('POST', '/two-factor/enable', { password });
       password = '';
+      if (await turnedAway(r)) return;
       if (r.ok && typeof r.body.totpURI === 'string') {
         totpUri = r.body.totpURI;
         codes = Array.isArray(r.body.backupCodes) ? r.body.backupCodes : [];
@@ -204,6 +224,7 @@
     cleanly(e, async () => {
       const r = await api<{ backupCodes?: string[] }>('POST', '/two-factor/generate-backup-codes', { password });
       password = '';
+      if (await turnedAway(r)) return;
       if (r.ok && Array.isArray(r.body.backupCodes)) {
         codes = r.body.backupCodes;
         saved = false;
@@ -239,7 +260,7 @@
   }
 
   const field = 'border-input bg-card text-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
-  const primary = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
+  const primary = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 aria-disabled:opacity-50';
   const ghost = 'text-foreground hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
   const outline = 'border-border bg-card text-card-foreground hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
 </script>
@@ -267,19 +288,20 @@
       {:else}
         <div class="mt-4 flex flex-col gap-3 text-sm">
           {#if stepLabel}<p class="text-muted-foreground text-xs font-medium">{stepLabel}</p>{/if}
+          {#if serverBusy}<div id="ssd-busy" role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="clock" class="mt-0.5 size-3.5 shrink-0" /><span>{SERVER_BUSY}</span></div>{/if}
 
           {#if step === 'password'}
             <form onsubmit={mode === 'newcodes' ? newCodes : sendCode} class="flex flex-col gap-3">
               <div class="flex flex-col gap-1">
                 <label for="ssd-pw">Password</label>
-                <input id="ssd-pw" class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                <input id="ssd-pw" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
               </div>
               {#if offered}<p>You joined as a viewer, so this is optional for now. Owners and managers need one, and the first action that needs it asks again.</p>{/if}
               {#if mode === 'setup'}<p class="text-muted-foreground text-xs">Next we email you a code, then you choose an authenticator app or a passkey.</p>{/if}
               {#if error}<p role="alert" class="text-destructive text-sm">{error}{#if signInAgain} <a class="underline" href="/sign-in">Sign in again</a>{/if}</p>{/if}
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>{offered ? 'Skip for now' : 'Cancel'}</button>
-                <button type="submit" class={primary} disabled={busy}>{mode === 'newcodes' ? 'Make new codes' : 'Continue'}</button>
+                <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>{mode === 'newcodes' ? 'Make new codes' : 'Continue'}</button>
               </div>
             </form>
           {:else if step === 'no-mail'}
@@ -307,12 +329,12 @@
               <p>This set-up took longer than 10 minutes, so for your safety it starts again from your password. Nothing was turned on.</p>
               <div class="flex flex-col gap-1">
                 <label for="ssd-restart">Password</label>
-                <input id="ssd-restart" class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                <input id="ssd-restart" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
               </div>
               {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>Cancel</button>
-                <button type="submit" class={primary} disabled={busy}>Continue</button>
+                <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>Continue</button>
               </div>
             </form>
           {:else if step === 'method'}
@@ -335,13 +357,13 @@
               <form onsubmit={showQr} class="flex flex-col gap-3">
                 <div class="flex flex-col gap-1">
                   <label for="ssd-pw2">Your password, again</label>
-                  <input id="ssd-pw2" class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                  <input id="ssd-pw2" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
                 </div>
                 <p class="text-muted-foreground text-xs">Your password unlocks the QR code for your app. This window keeps none of it.</p>
                 {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
                 <div class="flex justify-end gap-2">
                   <button type="button" class={ghost} onclick={close}>Cancel</button>
-                  <button type="submit" class={primary} disabled={busy}>Show the QR code</button>
+                  <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>Show the QR code</button>
                 </div>
               </form>
             {:else}

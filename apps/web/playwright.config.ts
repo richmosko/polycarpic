@@ -6,6 +6,9 @@ export default defineConfig({
   testDir: 'tests/e2e',
   // A spec that takes a limiter slot (support.ts) may wait up to a minute for the shared bucket to reopen; the wait is the cost of the real limit (R8).
   timeout: 150_000,
+  // POLY-170 H15: one client address holds at most 2 of the sign-in service's hash tickets, and every browser here shares one address.
+  // Two workers send at most two password requests at once; a third would get the real AUTH_BUSY. CI's 4-core runner already runs two.
+  workers: 2,
   projects: [
     { name: 'chromium', testIgnore: /rate-limit\.spec/, use: { ...devices['Desktop Chrome'] } },
     // POLY-150 R8: the 429 spec runs after the main project, because it uses up the sign-in service's one shared address for a minute.
