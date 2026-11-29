@@ -142,7 +142,7 @@ Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.
   - The residual is as written in H23, for the team-lead to relay.
   - R-36's approver stays "The Principal (to confirm)" until the team-lead records the answer (H25).
   - Nothing in R1 to R6, or in the status line, depends on this decision. If the Principal chooses "build now", its paths go in by the team-lead's addendum.
-  - The decision: _team-lead addendum, one line._
+  - The decision: the Principal, 2026-11-29: both alerts are deferred to POLY-103 on H23's conditions (DECISIONS "2026-11-29 — Auth alerts deferred to POLY-103").
 - **No-cap red:** one recorded run (R4.4); not a standing job.
 
 ## Folded conditions
