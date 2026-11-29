@@ -25,7 +25,7 @@ Condition from seceng: this lands before any production deploy. The team-lead re
 - [x] `UV_THREADPOOL_SIZE` is not used as the control (seceng: it does not replace the cap). (Proof: `git grep UV_THREADPOOL_SIZE -- infra apps packages bin Dockerfile .github` finds nothing; the cap alone holds the peak in `auth-hash-busy` H3.)
 - [x] The auth `mem_limit` for staging and production is set from a measurement on amd64 of the real service (pool and listener included) at the cap, with at least 32 MiB spare, and a CI check keeps it there. (Proof: `process/cairn/reviews/POLY-170/capped-amd64.md`; `tests/infra/deploy-real/1-z-auth-memory.test.ts` and `tests/infra/auth-memory-band.test.ts`; run 46320652040.)
 - [x] A burst of concurrent sign-ins against the limited container leaves the service up: no OOM kill, excess requests answered 503. Shown on the real-deploy job or an equivalent limited container. (Proof: `1-z-auth-memory.test.ts` in run 46320652040, job `deploy-real`.)
-- [ ] An OOM restart of the auth container raises an alert (INFRA). (Open: the Principal's decision is pending; the team-lead completes this line.)
+- [ ] An OOM restart of the auth container raises an alert (INFRA). — deferred to POLY-103 by the Principal's decision of 2026-11-29 (`process/DECISIONS.md`); POLY-103 blocks the first production deploy (POLY-164). This loop built the `polycarpic-ops status` line that shows RED on a restart or OOM kill.
 - [x] SECURITY records the threat and the control; INFRA records the limits and the measurement. (Proof: SECURITY T-106, C-91, R-36 and §9, and INFRA §2.2, checked in seceng's build review, `security-review.md`.)
 
 ## Comments
@@ -37,3 +37,7 @@ Feature started. Branch: `feature/poly-170-auth-memory-hash-cap`. The Principal 
 ### @team-lead — 2026-11-29
 
 PR opened: https://github.com/richmosko/polycarpic/pull/169. Gates: ruling 296bb285 + A1 e71c6cae + A2 bb96125c; tests red 3cfd4c6e; build ed46a067 with devops's part through 9fd60364, gate green 6bc012f3 (tested 5fc05161 locally and by CI dispatch 46320652040, 10/10 green); verdict ad8052eb: pass with criterion 5 pending. Head-match reports one path since the tested sha: `tests/db/auth-hash-busy.test.ts` (e977aada, the ROLLBACK assert from gate "Red 5"); this PR's CI run is its first in CI. The merge waits for the Principal's decision on the alert (criterion 5). Finish gate: cairn Python suite run serially, 2017 OK (known parallel flake, POLY-143).
+
+### @team-lead — 2026-11-29
+
+The Principal decided on 2026-11-29: both alerts are deferred to POLY-103, which blocks POLY-164 (first production deploy; already listed there); R-36 accepted (`process/DECISIONS.md`). Criterion 5 is marked deferred.
