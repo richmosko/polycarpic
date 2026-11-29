@@ -24,7 +24,7 @@ const MIB = 1024 * 1024;
 const MARGIN_MIB = 32; // seceng H18
 const MIN_RISE_MIB = 50; // two hashes at once are about 64: a smaller rise means the load did not overlap
 const WAVE = 50;
-const ROUNDS = 10;
+const ROUNDS = 12; // with the settles, past 30 s on a fast runner too, so Docker's own first healthcheck falls inside the load
 const ROUND_MS = 1500;
 const SETTLE_MS = 1000;
 const SAMPLES = 5; // fresh containers per limit
@@ -176,7 +176,9 @@ async function burst(file: 'staging' | 'prod', limit: number, n: number, healthc
     // the kernel's own account of an OOM kill, with the tasks that were in the cgroup (names and sizes only)
     if (s.killed) emit(`auth-memory-oom ${file} sample ${n} round ${round}\n${must(root(['sh', '-c', 'dmesg | grep -E "oom-kill|out of memory|Memory cgroup|\\\\[ *[0-9]+\\\\].* (node|runc[^ ]*)$|memory: usage" | tail -30 || true']), 'dmesg')}`);
   }
-  s.hashedPerSecond = Math.round(((s.status['401'] ?? 0) / (loadMs / 1000)) * 10) / 10;
+  // when Docker's own checks ran, in seconds after the container started: the raw record behind each round's count
+  emit(`auth-memory-health ${file} sample ${n} ${must(root(['docker', 'inspect', '-f', '{{.State.StartedAt}} {{json .State.Health.Log}}', auth]), 'health log').trim()}`);
+  s.hashedPerSecond =Math.round(((s.status['401'] ?? 0) / (loadMs / 1000)) * 10) / 10;
   must(root(['docker', 'exec', web, 'node', '-e', READY_JS], { timeout: 90_000 }), 'auth answers after the burst');
   s.afterStatus = must(root(['docker', 'exec', '-i', web, 'node', '-e', SIGN_IN_JS], { input: JSON.stringify({ origin: ORIGIN, ...user }) }), 'sign-in after the burst').trim();
   return s;
