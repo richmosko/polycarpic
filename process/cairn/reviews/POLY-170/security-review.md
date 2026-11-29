@@ -12,3 +12,5 @@ Notes, accepted, with no change to the ruling:
 - **N3.** The auth pool's other routes still wait for a connection with no deadline (R2). That was already true, and C-91 does not rely on it. It is not in this loop.
 
 At build review I check the items in conditions §G, with R4.1–R4.5 as the test list, and that `docs/SECURITY/index.html` (T-106, C-91, R-36, §9) matches what was built.
+
+**Log fields (`packages/config/log.schema.json`): approved.** Four keys are added: `queue_full`, `deadline`, `per_address` and `peak_waiting`. Each is `{"type": "integer", "minimum": 0, "maximum": 1000000}`, never a string or a number. `additionalProperties` stays false. Only the `auth.busy` line writes them, and nothing derived from an address, path, email or password goes in.
