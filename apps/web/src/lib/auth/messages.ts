@@ -2,3 +2,16 @@
 export const TOO_MANY = 'Too many attempts. Wait a minute and try again.';
 export const SIGN_IN_REFUSED = 'That email and password don’t match an account here. Check them and try again.';
 export const SIGN_UP_FAILED = 'Your account wasn’t created. Try again in a minute.';
+
+// Choosing a password (DESIGN 5.15; POLY-168 R4). The page picks a line by the answer's code, never by its message.
+export const PASSWORD_PLACEHOLDER = 'At least 10 characters';
+export const PASSWORD_HELP = 'Very common passwords aren’t accepted.';
+export const PASSWORD_TOO_COMMON = 'That password is too common, so it’s easy to guess. Choose a less common one; a few unrelated words together work well.';
+const PASSWORD_REFUSALS: Readonly<Record<string, string>> = {
+  PASSWORD_TOO_SHORT: 'Use at least 10 characters.',
+  PASSWORD_TOO_LONG: 'Use at most 128 characters.',
+  PASSWORD_TOO_COMMON,
+};
+/** The line for a refused new password, or undefined for any other code. */
+export const passwordRefusal = (code: unknown): string | undefined =>
+  typeof code === 'string' && Object.hasOwn(PASSWORD_REFUSALS, code) ? PASSWORD_REFUSALS[code] : undefined;

@@ -150,10 +150,10 @@ describe('A. S9 on synthetic input (R6.5): each failing condition fails, and the
     expect(multi(lockVersions(lock(['13.3.3', '13.4.0']), FIVE))).toEqual(['@simplewebauthn/server']);
     expect(multi(lockVersions(lock(['13.3.3']), FIVE))).toEqual([]);
   });
-  it('an extra plugin id is a fault; the exact five pass  [red if: an unreviewed plugin can be installed]', () => {
-    const exact = (ids: string[]) => JSON.stringify([...ids].sort()) === JSON.stringify(['cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor']);
-    expect(exact(['cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor'])).toBe(true);
-    expect(exact(['cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor', 'anonymous'])).toBe(false);
+  it('an extra plugin id is a fault; the exact six pass  [red if: an unreviewed plugin can be installed]', () => {
+    const exact = (ids: string[]) => JSON.stringify([...ids].sort()) === JSON.stringify(['common-password', 'cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor']);
+    expect(exact(['common-password', 'cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor'])).toBe(true);
+    expect(exact(['common-password', 'cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor', 'anonymous'])).toBe(false);
   });
 });
 
@@ -216,23 +216,23 @@ describe('B. S9 on the real tree', () => {
     expect(r).toHaveLength(1);
     expect([r[0]!.class, r[0]!.disabledBy]).toEqual(['option-off', 'true']);
   });
-  it('the plugin ids of authOptions(sample) are exactly two-factor, magic-link, second-step-anchor, passkey and cookie-lifetime  [red if: an unreviewed plugin is installed]', async () => {
+  it('the plugin ids of authOptions(sample) are exactly two-factor, magic-link, second-step-anchor, passkey, common-password and cookie-lifetime  [red if: an unreviewed plugin is installed]', async () => {
     const { authOptions } = await import('./options.ts');
     const ids = ((authOptions(sample as any) as any).plugins ?? []).map((p: any) => p.id).sort();
-    expect(ids).toEqual(['cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor']);
+    expect(ids).toEqual(['common-password', 'cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor']);
   });
   it('the lockfile holds exactly one version of better-auth, @better-auth/passkey, @better-auth/core, @simplewebauthn/server and @better-auth/utils  [red if: a bump leaves a second copy]', () => {
     const v = lockVersions(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'), FIVE);
     for (const n of FIVE) expect(v[n], n).toHaveLength(1);
     expect(multi(v)).toEqual([]);
   });
-  it('the four packages packages/auth pins equal the lockfile, and @better-auth/core equals better-auth  [red if: a pin moves alone]', () => {
+  it('the five packages packages/auth pins equal the lockfile, and @better-auth/core equals better-auth  [red if: a pin moves alone]', () => {
     const lock = lockVersions(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'), FIVE);
     const pkg = JSON.parse(readFileSync(join(HERE, '..', 'package.json'), 'utf8'));
     const pins = { ...pkg.dependencies, ...pkg.devDependencies } as Record<string, string>;
     const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const all = { ...rootPkg.devDependencies, ...pins } as Record<string, string>;
-    for (const n of ['better-auth', '@better-auth/passkey', '@simplewebauthn/server', '@better-auth/utils']) expect(all[n], `${n} is pinned`).toBe(lock[n]![0]);
+    for (const n of FIVE) expect(all[n], `${n} is pinned`).toBe(lock[n]![0]);
     expect(lock['@better-auth/core']![0]).toBe(lock['better-auth']![0]);
   });
 });

@@ -21,6 +21,7 @@ const sql = async (text: string) => {
   return must(text, stack().db).rows;
 };
 const stamp = () => `${Date.now()}-${randomBytes(3).toString('hex')}`;
+const COMMON_LINE = 'That password is too common, so it’s easy to guess. Choose a less common one; a few unrelated words together work well.';
 const invite = async (email: string) => {
   const token = randomBytes(32).toString('base64url');
   await sql(`INSERT INTO public.invitation (email, role, token_hash, expires_at) VALUES ('${email}', 'viewer', decode('${createHash('sha256').update(Buffer.from(token, 'base64url')).digest('hex')}', 'hex'), now() + interval '1 day')`);
@@ -153,11 +154,88 @@ test.describe('Sign up', () => {
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toHaveAccessibleDescription(/That code isn’t valid/);
   });
-  test('the password path asks for Name, Email and a 12 to 128 character Password  [red if: the page keeps minlength 8 or drops Name]', async ({ page }) => {
+  test('the password path asks for Name, Email and a 10 to 128 character Password, with the help line tied to it  [red if: the page keeps minlength 12 or drops Name or the help line]', async ({ page }) => {
     await open(page, on('/sign-up'));
     await expect(page.getByLabel('Name', { exact: true })).toHaveAttribute('autocomplete', 'name');
     const pw = page.getByLabel('Password', { exact: true });
-    for (const [k, v] of [['minlength', '12'], ['maxlength', '128'], ['placeholder', 'At least 12 characters']]) await expect(pw).toHaveAttribute(k!, v!);
+    for (const [k, v] of [['minlength', '10'], ['maxlength', '128'], ['placeholder', 'At least 10 characters']]) await expect(pw).toHaveAttribute(k!, v!);
+    await expect(pw).toHaveAccessibleDescription('Very common passwords aren’t accepted.');
+  });
+  test('POLY-168: a listed password gets the common line on the field, which is cleared and focused with name and email kept; a short one gets its line and stays as typed  [red if: a code is unmapped, the generic line shows, or the field keeps a listed password]', async ({ page }) => {
+    const email = `e2e-pw-${stamp()}@qa.test`;
+    const token = await invite(email);
+    await open(page, on(`/sign-up?invitation=${token}`));
+    const name = page.getByLabel('Name', { exact: true });
+    const mailField = page.getByLabel('Email', { exact: true });
+    const pw = page.getByLabel('Password', { exact: true });
+    await name.fill('Pat');
+    await mailField.fill(email);
+    const submit = async (value: string) => {
+      await pw.fill(value);
+      await slot('B/sign-up/email');
+      const answered = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-up/email'));
+      await page.getByRole('button', { name: 'Create account' }).click();
+      return (await answered).status();
+    };
+    expect(await submit('qwertyuiop')).toBe(400);
+    await expect(page.getByRole('alert')).toHaveText(COMMON_LINE);
+    await expect(pw).toHaveAccessibleDescription(COMMON_LINE);
+    await expect(pw).toHaveAttribute('aria-invalid', 'true');
+    await expect(pw).toHaveValue('');
+    await expect(pw).toBeFocused();
+    await expect(name).toHaveValue('Pat');
+    await expect(mailField).toHaveValue(email);
+    await expect(page.getByText('Very common passwords aren’t accepted.')).toHaveCount(0);
+    expect(await submit('🦊🐙🦉🐝🦔'), '10 UTF-16 units pass the field; the server counts 5').toBe(400);
+    await expect(page.getByRole('alert')).toHaveText('Use at least 10 characters.');
+    await expect(pw).toHaveAttribute('aria-invalid', 'true');
+    await expect(pw).toHaveValue('🦊🐙🦉🐝🦔');
+    expect(await sql(`SELECT count(*) FROM public."user" WHERE email = '${email}'`)).toEqual([['0']]);
+  });
+  test('POLY-168: sign-up picks the too-long line by body.code, never by the server text  [red if: the page renders body.message or the generic line]', async ({ page }) => {
+    await page.route('**/api/auth/sign-up/email', (route) => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'PASSWORD_TOO_LONG', message: 'server words' }) }));
+    await open(page, on(`/sign-up?invitation=${randomBytes(32).toString('base64url')}`));
+    await page.getByLabel('Name', { exact: true }).fill('Pat');
+    await page.getByLabel('Email', { exact: true }).fill('pat@qa.test');
+    const pw = page.getByLabel('Password', { exact: true });
+    await pw.fill('a long enough value');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Use at most 128 characters.');
+    await expect(pw).toHaveValue('a long enough value');
+    await expect(page.getByText('server words')).toHaveCount(0);
+  });
+  test('POLY-168: the reset page clears both fields and focuses the first on the common line, and keeps them on a length line  [red if: the list code falls to the generic line, a field keeps the listed password, or a length refusal clears them]', async ({ page }) => {
+    let code = 'PASSWORD_TOO_COMMON';
+    await page.route('**/api/auth/reset-password', (route) => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code, message: 'server words' }) }));
+    await open(page, on('/sign-in/reset#a-token'));
+    const first = page.getByLabel('New password', { exact: true });
+    const again = page.getByLabel('New password again', { exact: true });
+    for (const f of [first, again]) {
+      await expect(f).toHaveAttribute('autocomplete', 'new-password');
+    }
+    await expect(first).toHaveAttribute('minlength', '10');
+    await expect(first).toHaveAttribute('maxlength', '128');
+    await expect(first).toHaveAccessibleDescription('Very common passwords aren’t accepted.');
+    const submit = async () => {
+      await first.fill('a long enough value');
+      await again.fill('a long enough value');
+      await page.getByRole('button', { name: 'Change password' }).click();
+    };
+    await submit();
+    await expect(page.getByRole('alert')).toHaveText(COMMON_LINE);
+    await expect(first).toHaveAccessibleDescription(COMMON_LINE);
+    await expect(first).toHaveAttribute('aria-invalid', 'true');
+    await expect(first).toHaveValue('');
+    await expect(again).toHaveValue('');
+    await expect(first).toBeFocused();
+    for (const [c, line] of [['PASSWORD_TOO_SHORT', 'Use at least 10 characters.'], ['PASSWORD_TOO_LONG', 'Use at most 128 characters.']]) {
+      code = c!;
+      await submit();
+      await expect(page.getByRole('alert')).toHaveText(line!);
+      await expect(first).toHaveValue('a long enough value');
+      await expect(again).toHaveValue('a long enough value');
+    }
+    await expect(page.getByText('server words')).toHaveCount(0);
   });
   test('a Google sign-in nobody invited lands on "Invitation needed", with the code field and Google alone; nothing was created  [red if: the page differs from DESIGN, offers the other provider, or an account appears]', async ({ page }) => {
     const email = `e2e-none-${stamp()}@qa.test`;

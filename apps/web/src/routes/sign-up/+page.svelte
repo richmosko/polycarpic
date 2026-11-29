@@ -9,7 +9,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import ProviderMark from '../../lib/auth/ProviderMark.svelte';
   import { extractInvitationCode } from '../../lib/auth/invitation-code';
-  import { SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
+  import { PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
   import Icon from '../../lib/shell/Icon.svelte';
@@ -29,6 +29,8 @@
   let email = $state('');
   let password = $state('');
   let error = $state('');
+  /** A refusal of the password itself: it takes the help line's place under the field. */
+  let passwordError = $state('');
   let busy = $state(false);
   let opening = $state<Provider | null>(null);
   let codeEl = $state<HTMLInputElement | null>(null);
@@ -91,12 +93,22 @@
     noteEl?.focus();
   }
 
+  /** DESIGN 5.15: a listed password is cleared and the field focused; the length lines leave it as typed. */
+  async function refusePassword(line: string) {
+    passwordError = line;
+    if (line !== PASSWORD_TOO_COMMON) return;
+    password = '';
+    await tick();
+    document.getElementById('sign-up-password')?.focus();
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     const invitationToken = held ? heldToken : typed;
     if (!ready || waiting || !invitationToken) return;
     busy = true;
     error = '';
+    passwordError = '';
     codeError = false;
     try {
       const res = await fetch('/api/auth/sign-up/email', {
@@ -109,6 +121,7 @@
       if (res.ok) location.assign('/settings/second-step?setup=1'); // R1.1: the set-up dialog opens on Settings (a held manager is sent there anyway)
       else if (res.status === 429) error = TOO_MANY;
       else if (res.status === 403 && body.code === 'invitation_required') await manual(true);
+      else if (res.status === 400 && passwordRefusal(body.code)) await refusePassword(passwordRefusal(body.code)!);
       else error = SIGN_UP_FAILED;
     } catch {
       error = SIGN_UP_FAILED;
@@ -220,7 +233,9 @@
       </div>
       <div class="auth-field">
         <label for="sign-up-password">Password</label>
-        <PasswordInput id="sign-up-password" name="password" autocomplete="new-password" placeholder="At least 12 characters" minlength={12} maxlength={128} required aria-describedby={error ? 'sign-up-error' : undefined} bind:value={password} />
+        <PasswordInput id="sign-up-password" name="password" autocomplete="new-password" placeholder={PASSWORD_PLACEHOLDER} minlength={10} maxlength={128} required aria-invalid={passwordError ? 'true' : undefined} aria-describedby={[passwordError ? 'sign-up-password-error' : 'sign-up-password-help', error ? 'sign-up-error' : ''].join(' ').trim()} bind:value={password} />
+        {#if passwordError}<p id="sign-up-password-error" class="cap-error" role="alert">{passwordError}</p>
+        {:else}<p id="sign-up-password-help" class="field-help">{PASSWORD_HELP}</p>{/if}
         {#if error}<p id="sign-up-error" class="cap-error" role="alert">{error}</p>{/if}
       </div>
       <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={needsCode ? 'need-code' : undefined}>Create account</button>

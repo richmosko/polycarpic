@@ -9,6 +9,7 @@ import type { Mailer } from '@poly/mail';
 import { secondStepAnchor } from './anchor.ts';
 import { buildSenders } from './mail.ts';
 import { passkeyOnlyHold } from './second-step.ts';
+import { commonPasswordCheck, commonPasswordList } from './common-password.ts';
 import { cookieLifetime } from './cookie-lifetime.ts';
 import { routePolicyHook, type TlsMode } from './route-policy.ts';
 import { createRoutingPool } from './routing-pool.ts';
@@ -64,8 +65,9 @@ export function authOptions(input: AuthInput) {
     database: createRoutingPool(),
     emailAndPassword: {
       enabled: true,
-      // POLY-88 R7 (seceng O17): every path that sets a password. The library's defaults are 8 and 128; both are stated.
-      minPasswordLength: 12,
+      // POLY-168 (seceng P6, P18): every path that sets a password. The library counts UTF-16 units; our 10 code points are
+      // checked in common-password.ts. The library's defaults are 8 and 128; both are stated.
+      minPasswordLength: 10,
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       // R2.1: 900 s (the library default is 3600). With no mailer the option stays unset, so the route answers RESET_PASSWORD_DISABLED (R1.4).
@@ -214,6 +216,8 @@ export function authOptions(input: AuthInput) {
           },
         },
       }),
+      // POLY-168 R1: refuses a short or common password on the set paths. No list, no service (loading throws).
+      commonPasswordCheck({ list: commonPasswordList(), log: input.log ?? stderrLog }),
       // Last (R7): rewrites the session-token Set-Cookie to the 30-day cap.
       cookieLifetime(),
     ],

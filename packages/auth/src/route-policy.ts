@@ -9,7 +9,7 @@ import { requireRecentAuth, requireRecentOrFreshSignIn } from './recent-auth.ts'
 import { invitationRequired } from './user-hooks.ts';
 
 export type RouteClass = 'open' | 'enrolment' | 'step-up' | 'anchor' | 'reauth' | 'blocked';
-export type Rule = { class: RouteClass; insertsUser?: true; realDomainOnly?: true; whenSession?: RouteClass | 'refused' };
+export type Rule = { class: RouteClass; insertsUser?: true; realDomainOnly?: true; whenSession?: RouteClass | 'refused'; setsPassword?: true };
 export type TlsMode = 'real-domain' | 'private-ca';
 
 const open = (extra: Omit<Rule, 'class'> = {}): Rule => ({ class: 'open', ...extra });
@@ -27,7 +27,7 @@ export const AUTH_ROUTES: Readonly<Record<string, Rule>> = {
   '/callback/:id': open({ insertsUser: true, realDomainOnly: true }),
   '/sign-in/magic-link': open(),
   '/magic-link/verify': open({ insertsUser: true }),
-  '/sign-up/email': open({ insertsUser: true }),
+  '/sign-up/email': open({ insertsUser: true, setsPassword: true }),
   '/sign-out': open(),
   '/two-factor/verify-totp': open({ whenSession: 'enrolment' }),
   '/two-factor/verify-backup-code': open({ whenSession: 'refused' }),
@@ -37,8 +37,8 @@ export const AUTH_ROUTES: Readonly<Record<string, Rule>> = {
   '/send-verification-email': open(),
   '/request-password-reset': open(),
   '/reset-password/:token': blocked, // R2.1: the token travels in a fragment, never in a path; the GET redirect is never reached
-  '/reset-password': open(),
-  '/change-password': open(),
+  '/reset-password': open({ setsPassword: true }),
+  '/change-password': open({ setsPassword: true }),
   '/update-user': open(),
   '/revoke-sessions': open(),
   '/list-accounts': open(),

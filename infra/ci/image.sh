@@ -74,6 +74,19 @@ case "$cmd" in
       if (typeof a.handler !== 'function' || Object.keys(m.AUTH_ROUTES).length !== 53) process.exit(1);"
     docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint node "$ref" --input-type=module --eval "$smoke" >/dev/null 2>&1 \
       || { echo "image check: @poly/auth does not start in the built image" >&2; exit 1; }
+    # POLY-168 R3.3 (seceng P3, P14): the common-password list and its licence ship, the image's own node loads the list, and web's
+    # build holds none of it. The same fixed entry is first found in the list: the control that the search can see it.
+    docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$ref" -c '
+      d=/app/packages/auth/data; e=1qaz2wsx3edc
+      { [ -s $d/common-passwords.txt ] && [ -s $d/SECLISTS-LICENSE ]; } || { echo "image check: the common-password list or its licence is missing" >&2; exit 1; }
+      grep -qxF $e $d/common-passwords.txt || { echo "image check: control failed, the fixed entry is not in the list" >&2; exit 1; }
+      [ -n "$(find /app/apps/web/build -name handler.js 2>/dev/null)" ] || { echo "image check: find cannot see build/handler.js" >&2; exit 1; }
+      grep -rqF $e /app/apps/web/build; rc=$?
+      [ $rc -eq 1 ] || { echo "image check: a list entry is in the web build, or the search failed (grep $rc)" >&2; exit 1; }' \
+      || { echo "image check: common-password list" >&2; exit 1; }
+    list="const m = await import('/app/apps/auth/node_modules/@poly/auth/src/index.ts'); m.commonPasswordList();"
+    docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint node "$ref" --input-type=module --eval "$list" \
+      || { echo "image check: the common-password list does not load in the built image" >&2; exit 1; }
     # POLY-161 R1, S9 (B24, B25, B26): what the web stage left in the FINAL image. Each find has a control that it can see handler.js, so an error or a wrong path is not read as "nothing found".
     docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$ref" -c '
       bad=0; web=/app/apps/web

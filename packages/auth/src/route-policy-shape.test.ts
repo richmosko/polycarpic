@@ -1,9 +1,9 @@
 // POLY-86 criterion 3, 10 (ARCH §3.1c table; ruling R3). Pure shape of AUTH_ROUTES; the live-instance coverage and the per-class
 // behaviour run in tests/db/auth-route-policy.test.ts (needs Postgres). Titles end with [red if: <mutation>].
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { AUTH_ROUTES, SIGN_IN_PATHS, USER_INSERTING, matchAuthPath, refusedByHandle } from './route-policy.ts';
 
-const R = AUTH_ROUTES as Record<string, { class: string; insertsUser?: true; realDomainOnly?: true; whenSession?: string }>;
+const R = AUTH_ROUTES as Record<string, { class: string; insertsUser?: true; realDomainOnly?: true; whenSession?: string; setsPassword?: true }>;
 const of = (c: string) => Object.entries(R).filter(([, r]) => r.class === c).map(([p]) => p).sort();
 
 describe('AUTH_ROUTES', () => {
@@ -41,6 +41,10 @@ describe('AUTH_ROUTES', () => {
     expect(R['/sign-in/social'].insertsUser).toBeUndefined();
   });
 
+  it('POLY-168 R1.2: setsPassword marks /sign-up/email, /reset-password and /change-password, and nothing else  [red if: a set path is unflagged (unchecked), or a sign-in path is flagged]', () => {
+    expect(Object.entries(R).filter(([, r]) => r.setsPassword).map(([p]) => p).sort()).toEqual(['/change-password', '/reset-password', '/sign-up/email']);
+  });
+
   it('realDomainOnly marks /sign-in/social, /callback/:id and /link-social, and nothing else  [red if: OAuth stays reachable in private-CA mode (C-76)]', () => {
     expect(Object.entries(R).filter(([, r]) => r.realDomainOnly).map(([p]) => p).sort()).toEqual(['/callback/:id', '/link-social', '/sign-in/social']);
   });
@@ -54,5 +58,42 @@ describe('AUTH_ROUTES', () => {
     expect(matchAuthPath('/api/auth/callback/github/x')).toBeNull();
     expect(refusedByHandle('/api/auth/callback/github/x', 'real-domain')).toBe(true);
     expect(refusedByHandle('/api/auth/callback/github', 'real-domain')).toBe(false);
+  });
+});
+
+// POLY-168 R1.4b, P7: every listed route whose library body carries a password is reviewed here. One that sets a password must carry
+// setsPassword; one that only reads the current password is named in READS_ONLY. A new route in neither is red.
+const READS_ONLY = ['/delete-user', '/sign-in/email', '/two-factor/disable', '/two-factor/enable', '/two-factor/generate-backup-codes', '/two-factor/get-totp-uri', '/verify-password'];
+function bodyKeys(s: any): string[] {
+  if (!s) return [];
+  if (s.shape) return Object.keys(s.shape);
+  const d = s.def ?? s._def ?? {};
+  return [d.innerType, d.left, d.right, d.in, d.out, ...(d.options ?? [])].flatMap(bodyKeys);
+}
+/** The faults of {path -> body keys} against the flags. */
+const passwordRouteFaults = (routes: [string, string[]][], flags: Record<string, { class: string; setsPassword?: true }>): string[] =>
+  routes.filter(([p, k]) => p in flags && (k.includes('password') || k.includes('newPassword')) && !flags[p]!.setsPassword && !READS_ONLY.includes(p)).map(([p]) => p);
+
+describe('POLY-168: no route sets a password without the check', () => {
+  let routes: [string, string[]][];
+  beforeAll(async () => {
+    const { authOptions } = await import('./options.ts');
+    const { createAuth } = await import('./index.ts');
+    const auth: any = await createAuth(authOptions({ secret: 'x'.repeat(48), baseURL: 'https://app.qa.test', tlsMode: 'real-domain', requireClientIp: true, mailer: { send: async () => {} } }));
+    routes = Object.values(auth.api).map((e: any) => [e.path as string, bodyKeys(e.options?.body)]);
+  }, 120_000);
+  it('the scan sees the bodies: the three set routes carry password or newPassword  [red if: the schema walk reads nothing, so the next test is vacuous]', () => {
+    const keys = Object.fromEntries(routes);
+    expect(keys['/sign-up/email']).toContain('password');
+    expect(keys['/reset-password']).toContain('newPassword');
+    expect(keys['/change-password']).toContain('newPassword');
+  });
+  it('every listed route with a password in its body is flagged setsPassword or reviewed as read-only  [red if: a route that sets a password is unchecked]', () => {
+    expect(passwordRouteFaults(routes, R)).toEqual([]);
+  });
+  it('a set route added unchecked, and a set route that loses its flag, are each a fault  [red if: the rule passes anything]', () => {
+    const added = { ...R, '/new-password-route': { class: 'open' } };
+    expect(passwordRouteFaults([...routes, ['/new-password-route', ['newPassword']]], added)).toEqual(['/new-password-route']);
+    expect(passwordRouteFaults(routes, { ...R, '/reset-password': { class: 'open' } })).toEqual(['/reset-password']);
   });
 });

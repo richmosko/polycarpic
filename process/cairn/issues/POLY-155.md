@@ -10,7 +10,7 @@ labels: [auth, security]
 priority: null
 pr: null
 created: 2026-11-21
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 The second auth loop: what POLY-137 deferred by the Principal's scope decision of 2026-11-21 (`process/DECISIONS.md`), plus the follow-ups that loop's ruling, reviews and verdict recorded (`process/cairn/reviews/POLY-137/`). Not a condition of the first deploy. Add later auth nits here.
@@ -59,3 +59,7 @@ Two notes from the password-length analysis (`process/cairn/reviews/POLY-88/pass
 
 1. The per-email sign-in limit criterion above should meet NIST SP 800-63B-4 section 3.2.2: no more than 100 consecutive failed attempts on one account. Today the only limit is 5 a minute per IP address and path, which a botnet walks around. The analysis ranks this above password length.
 2. Revisit the online breached-password check (BetterAuth's `haveIBeenPwned` plugin) as an addition to the bundled list. The Principal notes every deployment is internet-connected by definition (Plaid and bank API downloads, `*.local` included), so reachability is not the objection; decide the outage behaviour (the plugin refuses password sets when the service is down) and confirm only the 5-character hash prefix leaves the box.
+
+### @team-lead — 2026-11-29
+
+From POLY-168: the Settings "Change password" dialog is not built (the Settings panel has no Password row). Design and strings are ready in DESIGN 5.15 and `docs/DESIGN/styled-screens/settings.html#change-password`; the server path already enforces the 10-character rule and the common-password list. Build the dialog here.

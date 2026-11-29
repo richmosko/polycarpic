@@ -110,13 +110,12 @@ suite('T-real 1b: the running web container serves the real app', () => {
     user.password = secret('web-served/user-password', 18);
     user.name = 'Treal ' + mark('person');
     user.email = `treal-${mark('mail').slice(-6)}@example.test`;
-    // the hash, made by the auth container's own BetterAuth configuration: no hand-rolled format
+    // The hash, made by the hashPassword of the image's own better-auth: no hand-rolled format. authOptions() sets no custom hasher, so this
+    // is the function the service uses; if one is ever set, the sign-in below fails. No second BetterAuth is built here: next to the running
+    // service it does not fit the container's memory limit (POLY-168).
     const hashJs = `
-      const m = await import('/app/apps/auth/node_modules/@poly/auth/src/index.ts');
-      const a = await m.createAuth(m.authOptions({ secret: 'hash-only-'.repeat(6), baseURL: 'https://${HOST}', tlsMode: 'real-domain', requireClientIp: true, mailer: { send: async () => {} } }));
-      const pw = (await a.$context).password;
-      process.stdout.write(await pw.hash(await new Promise((r) => { let s = ''; process.stdin.on('data', (d) => (s += d)); process.stdin.on('end', () => r(s)); })));
-      process.exit(0);`;
+      const { hashPassword } = await import('/app/packages/auth/node_modules/better-auth/dist/crypto/index.mjs');
+      process.stdout.write(await hashPassword(await new Promise((r) => { let s = ''; process.stdin.on('data', (d) => (s += d)); process.stdin.on('end', () => r(s)); })));`;
     const h = exec('auth', ['node', '--input-type=module', '-e', hashJs], user.password);
     expect(h.code, h.err).toBe(0);
     const hash = h.out.trim();

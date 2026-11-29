@@ -1,0 +1,29 @@
+---
+id: POLY-170
+title: Auth memory: cap concurrent hashes
+status: todo
+milestone: POLY-M1
+parent: null
+blocked_by: []
+assignee: backend-lead
+labels: [auth, security, infra]
+priority: P1
+pr: null
+created: 2026-11-29
+updated: 2026-11-29
+---
+
+Found by POLY-168's CI (deploy-real) and measured by backend-168 on 2026-11-29; ruled by seceng in `process/cairn/reviews/POLY-168/security-review.md`, section "Auth memory headroom". Severity Medium: an unauthenticated denial of service on sign-in, with no data exposure. It predates POLY-168 and is present on `main`.
+
+Each scrypt run takes about 32 MiB and the sign-in service runs up to four at once. Four sign-ins at the same moment kill the auth container at staging's 192 MiB limit; at three, the spare was 24 MiB on `main` and 8 MiB with the common-password list loaded (one run each, arm64, a stand-in without the pool or listener). Even an unknown email runs scrypt, and four requests from one address get past the 5-a-minute limit. The container restarts in a few seconds and can be killed again. Production's limit is 256 MiB and has not been measured.
+
+Condition from seceng: this lands before any production deploy. The team-lead recommends it as next work, ahead of POLY-169; the order is the Principal's to confirm.
+
+## Acceptance criteria
+
+- [ ] At most 2 scrypt runs at once in the sign-in service, around both hash and verify; the wait queue is bounded and a request beyond it gets 503. Shown red with the cap removed.
+- [ ] `UV_THREADPOOL_SIZE` is not used as the control (seceng: it does not replace the cap).
+- [ ] The auth `mem_limit` for staging and production is set from a measurement on amd64 of the real service (pool and listener included) at the cap, with at least 32 MiB spare, and a CI check keeps it there.
+- [ ] A burst of concurrent sign-ins against the limited container leaves the service up: no OOM kill, excess requests answered 503. Shown on the real-deploy job or an equivalent limited container.
+- [ ] An OOM restart of the auth container raises an alert (INFRA).
+- [ ] SECURITY records the threat and the control; INFRA records the limits and the measurement.

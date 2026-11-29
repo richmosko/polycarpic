@@ -10,7 +10,7 @@ labels: [design]
 priority: null
 pr: null
 created: 2026-11-11
-updated: 2026-11-24
+updated: 2026-11-29
 ---
 
 POLY-86 shipped placeholder pages for `/sign-in` and Settings → Sessions because DESIGN has no screen for either (ruling follow-up 1; verdict follow-up 14).
@@ -42,3 +42,9 @@ From POLY-150 (designer's build review).
 ### @team-lead — 2026-11-21
 
 From POLY-137 (merged 2026-11-21, PR #144; Principal, `process/DECISIONS.md` 2026-11-21). The three bare pages `/sign-in/forgot`, `/sign-in/reset` and `/sign-in/cancel-method` shipped undesigned; the Principal finds them generic and amateur and wants them redesigned to fit the rest of the design. Design first: ux-designer produces styled screens, the Principal sees them, then the build. Security wording and behaviour that must survive the redesign are in `process/cairn/reviews/POLY-137/wording-review.md` and DESIGN 5.14 (same answer for a known and an unknown address; tokens only in the URL fragment; a plain visit to the cancel page changes nothing). Not a condition of the first deploy.
+
+### @team-lead — 2026-11-29
+
+From POLY-168's design review (`process/cairn/reviews/POLY-168/design-review.md` @ a55fb427), two low findings on the bare reset page, both older than POLY-168 and left for this restyle:
+1. A refusal line on the reset page is plain dark text with no red field outline, unlike sign-up. POLY-168 added the common-password refusal there, so it shows in the same plain style.
+2. The reset page says "Too many tries" where the other auth pages say "Too many attempts".
