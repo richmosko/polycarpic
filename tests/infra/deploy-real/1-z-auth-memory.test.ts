@@ -105,6 +105,17 @@ function startLoad(web: string, email: string): Promise<Load> {
   return new Promise((resolve, reject) => child.once('close', (c) => (c === 0 ? resolve(JSON.parse(out) as Load) : reject(new Error(`load exit ${c}: ${err}`)))));
 }
 
+/**
+ * How many of Docker's OWN healthchecks ran during [from, to], from the container's health log (our `docker exec` runs never appear there).
+ * With ours running back to back, a round where this is not 0 had two healthcheck processes in the cgroup at once. -1 when the log is unread.
+ */
+function dockerChecksBetween(name: string, from: number, to: number): number {
+  const r = root(['docker', 'inspect', '-f', '{{json .State.Health.Log}}', name]);
+  if (r.code !== 0) return -1;
+  const entries = (JSON.parse(r.out) ?? []) as { Start: string; End: string }[];
+  return entries.filter((e) => Date.parse(e.Start) <= to && Date.parse(e.End) >= from).length;
+}
+
 /** One command as a child that does not block the event loop; resolves with its exit code. */
 function execAsync(argv: string[]): Promise<number> {
   const child = spawn(...sudo(argv), { stdio: 'ignore' });
@@ -134,15 +145,20 @@ async function burst(file: 'staging' | 'prod', limit: number, n: number, healthc
   let loadMs = 0;
   for (let round = 1; round <= ROUNDS && !s.killed; round++) {
     let done = false;
+    let roundPassed = 0;
     const t0 = Date.now();
     const running = startLoad(web, user.email).finally(() => (done = true));
+    running.catch(() => {}); // it is awaited below; this only keeps a rejection during the healthcheck loop from being reported as unhandled
     while (!done) {
       const code = await execAsync(['docker', 'exec', auth, ...healthcheck]);
       s.checks++;
       if (code !== 0) s.checkFails++;
+      else roundPassed++;
     }
     const load = await running;
-    loadMs += Date.now() - t0;
+    const t1 = Date.now();
+    loadMs += t1 - t0;
+    const dockerOwn = dockerChecksBetween(auth, t0, t1);
     await sleep(SETTLE_MS);
     s.rounds = round;
     s.sent += load.sent;
@@ -156,7 +172,9 @@ async function burst(file: 'staging' | 'prod', limit: number, n: number, healthc
       s.oomKill = now!['events.oom_kill']!;
       s.anon.push(mib(now!['anon']));
     }
-    emit(`auth-memory-round ${JSON.stringify({ file, limit, sample: n, round, load, peak: s.peak, anon: s.anon.at(-1), killed: s.killed, oomKill: s.oomKill })}`);
+    emit(`auth-memory-round ${JSON.stringify({ file, limit, sample: n, round, load, peak: s.peak, anon: s.anon.at(-1), killed: s.killed, oomKill: s.oomKill, ownChecksPassed: roundPassed, dockerOwnChecks: dockerOwn })}`);
+    // the kernel's own account of an OOM kill, with the tasks that were in the cgroup (names and sizes only)
+    if (s.killed) emit(`auth-memory-oom ${file} sample ${n} round ${round}\n${must(root(['sh', '-c', 'dmesg | grep -E "oom-kill|out of memory|Memory cgroup|\\\\[ *[0-9]+\\\\].* (node|runc[^ ]*)$|memory: usage" | tail -30 || true']), 'dmesg')}`);
   }
   s.hashedPerSecond = Math.round(((s.status['401'] ?? 0) / (loadMs / 1000)) * 10) / 10;
   must(root(['docker', 'exec', web, 'node', '-e', READY_JS], { timeout: 90_000 }), 'auth answers after the burst');
