@@ -1,6 +1,11 @@
 # POLY-170 gate 1 ruling: cap on concurrent scrypt runs (architect-170)
 
-**Status: DRAFT.** Folded in: seceng-170 H1–H20 (`seceng-conditions.md` @ 418b5601), devops-170 (`devops-notes.md` @ 6a04749c) and ux-170 (`ux-copy-handoff.md` @ 27135b6e). Two slots stay open (R7): the alert scope (H21, H22's email) and the `mem_limit` rollout (devops §5). This ruling is not final until both are filled.
+**Status: FINAL (gate 1).** Folded in:
+- seceng-170: H1–H22 and §I (`seceng-conditions.md` @ ce5dbac5)
+- devops-170 (`devops-notes.md` @ 6a04749c)
+- ux-170 (`ux-copy-handoff.md` @ 27135b6e)
+
+The alert itself is the Principal's decision (R7). The team-lead adds it as a one-line addendum, and no build or test here depends on it.
 
 Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.mjs`, `context/helpers.mjs`, `api/routes/sign-in.mjs`, `sign-up.mjs`, `password.mjs`, `plugins/two-factor/index.mjs`), better-call 1.4.5 (`error.mjs`, `to-response.mjs`), pg 8.23.1 (`lib/defaults.js`), `packages/db/src/context.ts`, `pool.ts`, `startup.ts`.
 
@@ -37,7 +42,7 @@ Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.
   - Step 1 runs no handler.
   - Step 2: reset hashes before `consumeVerificationValue` (password.mjs:160-162). It runs outside a transaction, so the library's order alone keeps the token. Sign-up hashes before `createUser` (sign-up.mjs:214), where `userCreateBefore` claims the invitation, and rolls back. The reauth and anchor verifies come before the challenge is spent, and roll back on a 5xx. Sign-in rolls back in `SIGN_IN_TX`.
   - The tests are in R4.2.
-- **Log (H22):** one aggregate line a minute while refusals occur: `auth.busy {queue_full, deadline, per_address, peak_waiting}`. No address, email, body or header, and nothing derived from the password. Per-refusal lines are not used, because the auth log's rotation is not shown to be size-bounded. The email at more than 20 in 10 minutes is in R7.
+- **Log (H22):** one aggregate line a minute while refusals occur: `auth.busy {queue_full, deadline, per_address, peak_waiting}`. No address, email, body or header, and nothing derived from the password. Per-refusal lines are not used. Container logs are size-bounded (`infra/provision.sh` daemon config, `max-size 10m`, `max-file 5`, checked by `provision-check.sh`), but a flood of per-refusal lines would push older auth lines out early. The email at more than 20 in 10 minutes is in R7.
 - **Pages: the code first, never the status alone.** `AUTH_BUSY` is used by no other answer. The client-IP 503 has no code, and send-code's `mailer_unavailable` means mail is not set up. The first branch on every surface is `status === 503 && code === 'AUTH_BUSY'` → `SERVER_BUSY` (`apps/web/src/lib/auth/messages.ts`, DESIGN 5.15 `#server-busy`), with placement as in ux's hand-off.
   - `routes/sign-in/+page.svelte`: `/sign-in/email`
   - `routes/sign-up/+page.svelte`: `/sign-up/email`
@@ -88,7 +93,8 @@ Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.
 ## R5. Measurement (devops §6, H17 to H19)
 - **Order:** the uncapped amd64 baseline (levels 1 to 4, limit raised to 1g) runs on this branch before backend's change merges into it. Then backend's change lands, then the capped measurement at 192m and 256m, with settled `anon` reported per round (H19).
 - **If `anon` climbs across rounds:** a glibc tunable is set in compose and the run repeats. The limit is never raised to absorb it.
-- **Limit rule:** the smallest multiple of 32 MiB at or above the 15-sample maximum at cap 2 (healthcheck overlapping) plus 32 MiB (H18). Prod is checked in the same run. It goes in as addendum 1, with run URLs and the runs per second for R3's Q check.
+- **Margin (F2, H18):** `mem_limit − max(memory.peak) ≥ 32 MiB`, where the maximum is over the 15 samples, with the healthcheck overlapping and swap 0 (`memory.swap.max` asserted 0), at 192m and at prod's value. The whole cgroup counts, including any operator `docker exec`.
+- **Limit rule:** if the margin holds at 192m and at prod's value, no limit changes (rollout option (a), R7). Otherwise the limit is the smallest multiple of 32 MiB at or above that maximum plus 32 MiB. Prod is checked in the same run. It goes in as addendum 1, with run URLs and the runs per second for R3's Q check.
 - **`deploy` CI filter:** agreed. Add `packages/auth/`, `apps/auth/src/`, `packages/db/src/startup.ts` and `pnpm-lock.yaml`, with cases in `tests/ci/changes.test.ts`.
 
 ## R6. Paths
@@ -107,25 +113,46 @@ Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.
 - **Infra (POLY-170f):**
   - `infra/ci/changes.mjs`, `tests/ci/changes.test.ts`
   - `infra/compose/staging.yml`, `infra/compose/prod.yml`, `infra/deploy/compose-allow.json`, `tests/infra/baseline.ts`
-  - the alert files, per R7
-  - `docs/INFRA/**`
+  - the status line: `infra/ops/status/02_app.py` or `infra/ops/status/10_auth_restarts.py`, plus `tests/infra/ops/**`
+  - `docs/INFRA/**` (the limits and the measurement; §6.5, saying the alert is not in force until it is built; the R7 recovery step if (b) applies)
 - **Docs:**
   - `docs/SECURITY/**` (POLY-170b: T-106, C-91, R-36, §9, and the H16 residual in Open Risks)
   - `docs/DESIGN/**` (POLY-170c)
-  - `docs/ARCH/**` (POLY-170a: one sentence in the `packages/auth` row giving the admission ticket, the cap, the per-address share, and the rule tying them to the auth pool size)
+  - `docs/ARCH/**` (architect, landing with the gate-4 verdict so it describes what was built: one sentence in the `packages/auth` row giving the admission ticket, the cap, the per-address share, and the rule tying them to the auth pool size)
 
-## R7. Open slots (not final until filled)
-- **Alert scope (H21, H22's email, devops §4):** _seceng-170 addendum and the Principal's decision; sha to come from the team-lead._
-- **`mem_limit` rollout (devops §5 options a/b/c, rollback gap):** _seceng-170 addendum and the team-lead; sha to come._
+## R7. Rollout, status line, alert
+- **`mem_limit` rollout (devops §5, seceng §I):**
+  - (a) If R5's margin holds at 192m, no limit changes, and no install is needed.
+  - Otherwise (b): one staging deploy with the operator present. A recovery step is written into the INFRA runbook before it runs: re-run `infra/ops/install.sh <target> --commit <previous merge sha>`, which restores the old pin so the old release deploys again. That step is shown to work on staging, or named in the runbook as untested.
+  - (c), a pin that accepts two values, is refused (it weakens the guard).
+  - Prod has no `current` yet, so the first change has no gap there. The later-prod-change gap is a follow-up for the team-lead to file.
+- **Status line, in this loop whichever way the alert goes (seceng §I condition 2):** `polycarpic-ops status` shows RED for auth when its `RestartCount`, or its cgroup `memory.events oom_kill`, is above zero since the container started.
+  - It is read-only, needs no secret and sends nothing.
+  - A new container from a deploy starts at zero, so it is not a failure.
+  - A failed docker or cgroup read shows RED, never OK.
+  - Built by devops-170 in `infra/ops/status/02_app.py` (or a new `10_auth_restarts.py` beside it), with fake-input and clean-input tests in `tests/infra/ops/`.
+  - It is not an alert: it shows only when someone runs `status`.
+- **The alert (H21, H22's email, devops §4): the Principal decides.**
+  - seceng recommends deferring it to a named slice of POLY-103 on four conditions:
+    1. the R4.4 burst check is in CI, with its one recorded no-cap red run;
+    2. the status line above;
+    3. the auth-restart alert blocks the first prod deploy (the team-lead files that edge);
+    4. INFRA §6.5 and SECURITY §9 say the alert is not in force until then.
+  - Channel when built: a Healthchecks ping on a host-only URL, where silence also alerts. Not Resend from root.
+  - The residuals are as written in `seceng-conditions.md` §I, for the team-lead to relay.
+  - Nothing in R1 to R6, or in the status line, depends on this decision. If the Principal chooses "build now", its paths go in by the team-lead's addendum.
+  - The decision: _team-lead addendum, one line._
+- **No-cap red:** one recorded run (R4.4); not a standing job.
 
 ## Folded conditions
-- **seceng-170 @ 418b5601:**
+- **seceng-170 @ 418b5601, §I @ ce5dbac5:**
+  - §I: R2 accepted → R2; F2 margin → R5; §4 deferral and its four conditions → R7; §5 → R7; red run one-time → R4.4, R7; the H22 reason → R3.
   - H1 → R1; H2 → R4.3; H3 → R4.2; H4 → R2.
   - H5 → R4.1; H6 → R3; H7 → R2, R4.2; H8 and H9 → R3, R4.2.
   - H10 → R3, R4.2; H11 → R2, R4.1; H12 → R1, R4.2; H13 and H14 → R1 (accepted, no control); H15 → R2, R4.2.
   - H16 → SECURITY (R6).
   - H17 to H20 → R4.4, R5.
-  - H21 and H22's email → R7; H22's log line → R3.
+  - H21 and H22's email → R7 (the Principal decides); H22's log line → R3.
 - **devops-170 @ 6a04749c:**
   - F1 → R2.
   - F2 → R4.4.
