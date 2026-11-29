@@ -3,16 +3,21 @@
 // Runs on the box `1-first-deploy` made: the real staging compose, the job's image, Postgres, auth's pool and listener. For staging's limit and then
 // prod's, each read from its compose file, on a fresh cgroup with swap pinned off: ROUNDS rounds, each sending waves of WAVE sign-ins at once
 // (a wrong password for a seeded address, and unknown addresses), with the compose healthcheck command run back to back inside the auth container.
-// The load is sent from the `web` container, so no driver is charged to auth's limit. It asserts: no OOM kill and no restart; the container's peak
-// at least MARGIN under the limit; every answer 401 or the one busy 503, at least one of each; the peak well above idle (the load did hash); the
-// healthcheck passing throughout; and a correct sign-in 200 afterwards. `anon` after each round is reported (H19).
+// The load is sent from the `web` container, so no driver is charged to auth's limit. The rounds reach past 30 s, when Docker's own first
+// healthcheck runs, so the peak can include two healthchecks at once, which counts (seceng). It asserts:
+//   - no OOM kill and no restart, and the container's final peak at least MARGIN under the limit;
+//   - every answer 401 or the one busy 503, at least one of each; the healthcheck passing throughout; a correct sign-in 200 afterwards;
+//   - after round BAND_ROUND, with the test's healthcheck beside every round so far and Docker's own not yet started, the peak's rise over idle
+//     inside band.ts's band: two hashes ran at once, not one and not three.
+// `anon` after each round is reported (H19), and on a kill the kernel's own account. Measured figures: process/cairn/reviews/POLY-170/.
 //
-// [red if: the cap is raised or removed, a hash grows, the service or the health check grows, or a compose limit is lowered]
+// [red if: the cap is raised, removed or lowered to 1, a hash grows, the service or the health check grows, or a compose limit is lowered]
 import { spawn } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { BAND_ROUND, riseOutsideBand } from './band.ts';
 import { IN_CI, ROOT, isRoot, log, missing, projectContainers, root, secret } from './harness.ts';
 
 const gap = missing();
@@ -22,14 +27,11 @@ const suite = gap.length ? describe.skip : describe;
 const ORIGIN = 'https://staging.example.com';
 const MIB = 1024 * 1024;
 const MARGIN_MIB = 32; // seceng H18
-const MIN_RISE_MIB = 50; // two hashes at once are about 64: a smaller rise means the load did not overlap
 const WAVE = 50;
-const ROUNDS = 12; // with the settles, past 30 s on a fast runner too, so Docker's own first healthcheck falls inside the load
+const ROUNDS = 12; // with the settles, past 30 s on a fast runner too, so Docker's own first healthcheck can fall inside the load
 const ROUND_MS = 1500;
 const SETTLE_MS = 1000;
-const SAMPLES = 5; // fresh containers per limit
-// TEMPORARY (POLY-170f, ruling R5): the capped measurement. The kill and margin assertions are off: the limit is chosen from these figures.
-const MEASURING = true;
+const DOCKER_FIRST_CHECK_S = 30; // compose's interval: Docker's own first check runs this long after the container starts
 const BUSY_BODY = '{"code":"AUTH_BUSY","message":"AUTH_BUSY"}';
 
 /** The `mem_limit` of the auth service in a compose file of this checkout, in MiB: the file itself, never a copy of its value. */
@@ -116,19 +118,32 @@ function dockerChecksBetween(name: string, from: number, to: number): number {
   return entries.filter((e) => Date.parse(e.Start) <= to && Date.parse(e.End) >= from).length;
 }
 
+/**
+ * The state the band is read in: how old the running container is, and how many of Docker's own checks have been recorded since it started
+ * (the log keeps entries from before a restart, so older ones are left out). -1 checks when the log is unread, which is not 0.
+ */
+function ownDockerChecksSoFar(name: string): { ageS: number; dockerChecks: number } {
+  const r = root(['docker', 'inspect', '-f', '{{.State.StartedAt}}', name]);
+  const started = r.code === 0 ? Date.parse(r.out.trim()) : NaN;
+  const dockerChecks = Number.isFinite(started) ? dockerChecksBetween(name, started, Date.now()) : -1;
+  return { ageS: Math.round((Date.now() - started) / 100) / 10, dockerChecks };
+}
+
 /** One command as a child that does not block the event loop; resolves with its exit code. */
 function execAsync(argv: string[]): Promise<number> {
   const child = spawn(...sudo(argv), { stdio: 'ignore' });
   return new Promise((resolve) => child.once('close', (c) => resolve(c ?? 127)));
 }
 
+/** What the band is read from, after round BAND_ROUND: the rise, and the two facts that make it the single-healthcheck state. */
+interface BandRead { rise: number; roundsWithOwnCheck: number; ageS: number; dockerChecks: number }
 interface Sample {
-  file: string; limit: number; sample: number; rounds: number; killed: boolean; restarts: number; oomKill: number;
-  idle: number; idleAnon: number; peakIdle: number; peak: number; anon: number[];
+  file: string; limit: number; rounds: number; killed: boolean; restarts: number; oomKill: number;
+  idle: number; idleAnon: number; peakIdle: number; peak: number; anon: number[]; band: BandRead | null;
   sent: number; status: Record<string, number>; checks: number; checkFails: number; hashedPerSecond: number; afterStatus: string;
 }
 
-async function burst(file: 'staging' | 'prod', limit: number, n: number, healthcheck: string[], user: { email: string; password: string }): Promise<Sample> {
+async function burst(file: 'staging' | 'prod', limit: number, healthcheck: string[], user: { email: string; password: string }): Promise<Sample> {
   const auth = nameOf('auth');
   const web = nameOf('web');
   must(root(['docker', 'update', '--memory', `${limit}m`, '--memory-swap', `${limit}m`, auth]), 'docker update');
@@ -141,8 +156,9 @@ async function burst(file: 'staging' | 'prod', limit: number, n: number, healthc
   if (start['memory.max'] !== limit * MIB || start['memory.swap.max'] !== 0) throw new Error(`limit not applied: memory.max ${start['memory.max']}, memory.swap.max ${start['memory.swap.max']}`);
   const restartsBefore = Number(inspect(auth, '{{.RestartCount}}'));
 
-  const s: Sample = { file, limit, sample: n, rounds: 0, killed: false, restarts: 0, oomKill: NaN, idle: mib(start['memory.current']), idleAnon: mib(start['anon']), peakIdle: mib(start['memory.peak']), peak: NaN, anon: [], sent: 0, status: {}, checks: 0, checkFails: 0, hashedPerSecond: 0, afterStatus: '' };
+  const s: Sample = { file, limit, rounds: 0, killed: false, restarts: 0, oomKill: NaN, idle: mib(start['memory.current']), idleAnon: mib(start['anon']), peakIdle: mib(start['memory.peak']), peak: NaN, anon: [], band: null, sent: 0, status: {}, checks: 0, checkFails: 0, hashedPerSecond: 0, afterStatus: '' };
   let loadMs = 0;
+  let roundsWithOwnCheck = 0;
   for (let round = 1; round <= ROUNDS && !s.killed; round++) {
     let done = false;
     let roundPassed = 0;
@@ -172,13 +188,18 @@ async function burst(file: 'staging' | 'prod', limit: number, n: number, healthc
       s.oomKill = now!['events.oom_kill']!;
       s.anon.push(mib(now!['anon']));
     }
-    emit(`auth-memory-round ${JSON.stringify({ file, limit, sample: n, round, load, peak: s.peak, anon: s.anon.at(-1), killed: s.killed, oomKill: s.oomKill, ownChecksPassed: roundPassed, dockerOwnChecks: dockerOwn })}`);
+    if (roundPassed > 0) roundsWithOwnCheck++;
+    if (round === BAND_ROUND && !s.killed) {
+      s.band = { rise: Math.round((s.peak - s.idle) * 10) / 10, roundsWithOwnCheck, ...ownDockerChecksSoFar(auth) };
+      emit(`auth-memory-band ${JSON.stringify({ file, limit, ...s.band })}`);
+    }
+    emit(`auth-memory-round ${JSON.stringify({ file, limit, round, load, peak: s.peak, anon: s.anon.at(-1), killed: s.killed, oomKill: s.oomKill, ownChecksPassed: roundPassed, dockerOwnChecks: dockerOwn })}`);
     // the kernel's own account of an OOM kill, with the tasks that were in the cgroup (names and sizes only)
-    if (s.killed) emit(`auth-memory-oom ${file} sample ${n} round ${round}\n${must(root(['sh', '-c', 'dmesg | grep -E "oom-kill|out of memory|Memory cgroup|\\\\[ *[0-9]+\\\\].* (node|runc[^ ]*)$|memory: usage" | tail -30 || true']), 'dmesg')}`);
+    if (s.killed) emit(`auth-memory-oom ${file} round ${round}\n${must(root(['sh', '-c', 'dmesg | grep -E "oom-kill|out of memory|Memory cgroup|\\\\[ *[0-9]+\\\\].* (node|runc[^ ]*)$|memory: usage" | tail -30 || true']), 'dmesg')}`);
   }
-  // when Docker's own checks ran, in seconds after the container started: the raw record behind each round's count
-  emit(`auth-memory-health ${file} sample ${n} ${must(root(['docker', 'inspect', '-f', '{{.State.StartedAt}} {{json .State.Health.Log}}', auth]), 'health log').trim()}`);
-  s.hashedPerSecond =Math.round(((s.status['401'] ?? 0) / (loadMs / 1000)) * 10) / 10;
+  // when Docker's own checks ran: the raw record behind each round's count
+  emit(`auth-memory-health ${file} ${must(root(['docker', 'inspect', '-f', '{{.State.StartedAt}} {{json .State.Health.Log}}', auth]), 'health log').trim()}`);
+  s.hashedPerSecond = Math.round(((s.status['401'] ?? 0) / (loadMs / 1000)) * 10) / 10;
   must(root(['docker', 'exec', web, 'node', '-e', READY_JS], { timeout: 90_000 }), 'auth answers after the burst');
   s.afterStatus = must(root(['docker', 'exec', '-i', web, 'node', '-e', SIGN_IN_JS], { input: JSON.stringify({ origin: ORIGIN, ...user }) }), 'sign-in after the burst').trim();
   return s;
@@ -219,28 +240,29 @@ suite('T-real 1d: auth keeps its memory limit under a sign-in burst (POLY-170)',
     must(root(['docker', 'exec', '-i', nameOf('postgres'), 'psql', '-U', 'postgres', '-d', 'polycarpic', '-X', '-v', 'ON_ERROR_STOP=1'], { input: sql }), 'seed');
 
     const samples: Sample[] = [];
-    for (let n = 1; n <= SAMPLES; n++) {
-      for (const file of ['staging', 'prod'] as const) {
-        const s = await burst(file, limits[file], n, healthcheck, user);
-        samples.push(s);
-        emit(`auth-memory-burst ${JSON.stringify(s)}`);
-      }
+    for (const file of ['staging', 'prod'] as const) {
+      const s = await burst(file, limits[file], healthcheck, user);
+      samples.push(s);
+      emit(`auth-memory-burst ${JSON.stringify(s)}`);
     }
-    const rows = ['| compose file | limit | sample | rounds | killed | peak | spare | idle | anon after round 1 / last / max | requests | hashed answers a second |', '|---|---|---|---|---|---|---|---|---|---|---|'];
-    for (const s of samples) rows.push(`| ${s.file} | ${s.limit} | ${s.sample} | ${s.rounds} | ${s.killed || s.oomKill > 0 ? 'yes' : 'no'} | ${s.peak} | ${Math.round((s.limit - s.peak) * 10) / 10} | ${s.idle} | ${s.anon[0]} / ${s.anon.at(-1)} / ${Math.max(...s.anon)} | ${s.sent} | ${s.hashedPerSecond} |`);
+    const rows = ['| compose file | limit | rounds | killed | peak | spare | idle | rise after round ' + BAND_ROUND + ' | anon after round 1 / last / max | requests | hashed answers a second |', '|---|---|---|---|---|---|---|---|---|---|---|'];
+    for (const s of samples) rows.push(`| ${s.file} | ${s.limit} | ${s.rounds} | ${s.killed || s.oomKill > 0 ? 'yes' : 'no'} | ${s.peak} | ${Math.round((s.limit - s.peak) * 10) / 10} | ${s.idle} | ${s.band?.rise ?? '-'} | ${s.anon[0]} / ${s.anon.at(-1)} / ${Math.max(...s.anon)} | ${s.sent} | ${s.hashedPerSecond} |`);
     emit(`## auth memory burst (MiB)\n${rows.join('\n')}`);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n### auth memory burst (MiB)\n\n${rows.join('\n')}\n`);
 
+    // soft: every assertion is evaluated and reported for both limits, so one failure never hides another (the recorded no-cap run needs this)
     for (const s of samples) {
-      const at = `${s.file}.yml's ${s.limit} MiB, sample ${s.sample}`;
-      if (MEASURING && s.killed) continue;
-      if (!MEASURING) expect({ killed: s.killed, restarts: s.restarts, oomKill: s.oomKill }, `${at}: no OOM kill and no restart`).toEqual({ killed: false, restarts: 0, oomKill: 0 });
-      expect(s.rounds, `${at}: every round ran`).toBe(ROUNDS);
-      expect(Object.keys(s.status).sort(), `${at}: every answer is 401 or the ruled busy 503, and both happened: ${JSON.stringify(s.status)}`).toEqual(['401', 'busy']);
-      if (!MEASURING) expect(s.limit - s.peak, `${at}: spare under the limit at the peak of ${s.peak} MiB`).toBeGreaterThanOrEqual(MARGIN_MIB);
-      expect(s.peak - s.idle, `${at}: the load hashed in parallel (the peak rose over idle)`).toBeGreaterThanOrEqual(MIN_RISE_MIB);
-      expect({ checkFails: s.checkFails, ran: s.checks >= ROUNDS }, `${at}: the healthcheck ran in every round and never failed`).toEqual({ checkFails: 0, ran: true });
-      expect(s.afterStatus, `${at}: a correct sign-in after the burst`).toBe('200');
+      const at = `${s.file}.yml's ${s.limit} MiB`;
+      // the band, after round BAND_ROUND: valid only with the test's healthcheck beside every round so far and Docker's own not yet started
+      const state = s.band && { roundsWithOwnCheck: s.band.roundsWithOwnCheck, dockerChecks: s.band.dockerChecks, beforeDockersFirst: s.band.ageS < DOCKER_FIRST_CHECK_S };
+      expect.soft(state, `${at}: the state the band is read in after round ${BAND_ROUND} (${JSON.stringify(s.band)})`).toEqual({ roundsWithOwnCheck: BAND_ROUND, dockerChecks: 0, beforeDockersFirst: true });
+      expect.soft(riseOutsideBand(s.band?.rise ?? NaN), `${at}: the rise over idle after round ${BAND_ROUND}`).toBeNull();
+      expect.soft({ killed: s.killed, restarts: s.restarts, oomKill: s.oomKill }, `${at}: no OOM kill and no restart`).toEqual({ killed: false, restarts: 0, oomKill: 0 });
+      expect.soft(s.rounds, `${at}: every round ran`).toBe(ROUNDS);
+      expect.soft(Object.keys(s.status).sort(), `${at}: every answer is 401 or the ruled busy 503, and both happened: ${JSON.stringify(s.status)}`).toEqual(['401', 'busy']);
+      expect.soft(s.limit - s.peak, `${at}: spare under the limit at the peak of ${s.peak} MiB`).toBeGreaterThanOrEqual(MARGIN_MIB);
+      expect.soft({ checkFails: s.checkFails, ran: s.checks >= ROUNDS }, `${at}: the healthcheck ran in every round and never failed`).toEqual({ checkFails: 0, ran: true });
+      expect.soft(s.afterStatus, `${at}: a correct sign-in after the burst`).toBe('200');
     }
   }, 12 * 60_000);
 });

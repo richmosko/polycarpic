@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { closeServer, listen, listener } from '../../apps/auth/src/http.ts';
 import { dbEnv } from './helpers/api';
 import { BASE, PW, boot, post, get, teardown, type Env } from './helpers/auth';
+import { capture } from './helpers/auth-service';
 import { sessionWithHandle } from './helpers/handle';
 import { claimedBy, inviteRow, seedInvitation, seedOwnerEntity } from './helpers/invitation';
 import { factor, recordRows, wrongTotp } from './helpers/lock';
@@ -298,14 +299,23 @@ describe('H8, H9: one busy answer, whichever step refuses and whoever asks', () 
 });
 
 describe('H10: a busy answer writes and spends nothing', () => {
-  /** Refused at both steps: first with no ticket, then admitted and waiting past the deadline behind two held slots. */
-  async function refusedAtBothSteps(l: Limited, attempt: () => Promise<Response>, untouched: () => void) {
+  /**
+   * Refused at both steps: first with no ticket, then admitted and waiting past the deadline behind two held slots. On a route that
+   * runs in a transaction, step 2's is rolled back, never committed: the rows alone cannot show it, because on today's paths the library
+   * hashes before it writes, so a committed refusal would leave the same rows.
+   */
+  async function refusedAtBothSteps(l: Limited, attempt: () => Promise<Response>, untouched: () => void, inTransaction = true) {
     const release = fill(l);
     expectBusyAnswer(await read(await attempt()), 'step 1');
     untouched();
     release();
     const done = occupy(l);
-    expectBusyAnswer(await read(await attempt()), 'step 2');
+    const { result, sql } = await capture(attempt);
+    expectBusyAnswer(await read(result), 'step 2');
+    if (inTransaction) {
+      const ends = sql.filter((q) => /^\s*(commit|rollback)\s*;?\s*$/i.test(q)).map((q) => q.trim().replace(/;$/, '').toUpperCase());
+      expect(ends, 'how the refused request\'s transaction ended').toEqual(['ROLLBACK']);
+    }
     await done();
     untouched();
     expect(l.limiter.stats()).toEqual(IDLE);
@@ -331,7 +341,7 @@ describe('H10: a busy answer writes and spends nothing', () => {
     await refusedAtBothSteps(l, attempt, () => {
       expect(hashOf(u.id)).toBe(before);
       expect(live(), 'the reset token is not spent').toBe(rows);
-    });
+    }, false); // /reset-password runs in no transaction of ours: the library's order alone keeps the token
     const ok = await attempt();
     expect(ok.status, await ok.clone().text()).toBe(200);
     expect(hashOf(u.id)).not.toBe(before);

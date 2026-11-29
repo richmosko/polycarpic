@@ -103,7 +103,7 @@ services:
       default: {}
       edge-staging:
         aliases: [staging-auth]
-    mem_limit: 192m
+    mem_limit: 256m
     tmpfs: [/tmp]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/auth/ok',{headers:{'x-forwarded-for':'127.0.0.1'}}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
