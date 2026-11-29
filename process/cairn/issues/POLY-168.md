@@ -1,7 +1,7 @@
 ---
 id: POLY-168
 title: Password minimum 10 and common list
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: [auth, security]
 priority: null
 pr: null
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 The Principal's decision of 2026-11-29 (`process/DECISIONS.md`): the password minimum drops from 12 to 10, and every password set is checked on the box against a bundled list of common passwords. Source: seceng's analysis, `process/cairn/reviews/POLY-88/password-length-analysis.md`. The online breached-password check is out of scope here (noted on POLY-155).
@@ -23,3 +23,9 @@ The Principal's decision of 2026-11-29 (`process/DECISIONS.md`): the password mi
 - [ ] The list ships in the release image and a missing or empty list refuses start rather than passing every password.
 - [ ] Page copy (sign-up, reset, change), DESIGN and SECURITY C-02 say 10 and describe the refusal; ux-designer words the refusal before the build.
 - [ ] Existing passwords are untouched: nobody is forced to change one.
+
+## Comments
+
+### @team-lead — 2026-11-29
+
+Feature started. Branch: `feature/poly-168-password-min-10-common-list`. The Principal authorized driving it to completion (2026-11-29).
