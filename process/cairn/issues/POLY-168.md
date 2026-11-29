@@ -1,14 +1,14 @@
 ---
 id: POLY-168
 title: Password minimum 10 and common list
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: backend-lead
 labels: [auth, security]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/168
 created: 2026-11-28
 updated: 2026-11-29
 ---
@@ -33,3 +33,7 @@ Feature started. Branch: `feature/poly-168-password-min-10-common-list`. The Pri
 ### @team-lead — 2026-11-29
 
 Scope call (team-lead, under the Principal's grant for this loop): ux-168 found the Settings "Change password" dialog is not built. This loop does not build it. The 10-character rule and the list check still apply to the change path on the server and are tested there; the dialog, with ux-168's ready strings (DESIGN 5.15, `settings.html#change-password`), goes to POLY-155. Criterion 5's "change" page copy is deferred to POLY-155 for that reason.
+
+### @team-lead — 2026-11-29
+
+PR opened: https://github.com/richmosko/polycarpic/pull/168. Gates: ruling ecc85d89 + A1 b0ae19c7; tests red c0563700; build 86bb2707, gate green 07c9a695 (tested 085979b0); verdict PASS 052b96d4. Finish gate: the cairn Python suite's known parallel flake (2 tests in test_otel_receiver_watchdog_attribution.py) failed again and passed serially (2017 OK); nothing under scripts/cairn changed here (POLY-143).

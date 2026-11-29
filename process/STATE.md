@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-168-password-min-10-common-list`
 - **Started:** 2026-11-29
 - **Goal:** a password needs 10 characters, not 12, and a common password is refused on the box at sign-up, reset and change.
-- **Status:** In Progress
+- **Status:** In Review. PR [#168](https://github.com/richmosko/polycarpic/pull/168); all four gates passed, CI running.
 
 _Awaiting the Principal: POLY-88 (Sign-in providers: Google, GitHub) is In Review. The code merged 2026-11-28 via PR [#165](https://github.com/richmosko/polycarpic/pull/165) (PRD 1.5.3, ARCH 1.33.1, SECURITY 1.23.0, INFRA 1.3.49, DESIGN 0.21.0). Open: criterion 1, each button completing a sign-in on staging, which is the Principal's run from INFRA §8.14 (register the two OAuth apps; on the box stop the deploy timer, install, provision, check, start; set the four provider files). **Staging holds new releases until the box steps are run**; it keeps its current release meanwhile. A short follow-up PR then ticks criterion 1 and closes the issue._
 
