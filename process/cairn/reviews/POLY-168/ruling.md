@@ -28,8 +28,9 @@ Read against better-auth 1.7.18 `dist/` and the feature branch tip. Every claim 
 ## R4 What the pages receive
 
 - 400, body `{ code: 'PASSWORD_TOO_COMMON', message: 'PASSWORD_TOO_COMMON' }` (`APIError.from('BAD_REQUEST', …)`), on all four set paths; no entry text, no count. A 9-character password still gets `PASSWORD_TOO_SHORT` (the library checks length first).
-- The designer's line is one constant in `apps/web/src/lib/auth/messages.ts`. Sign-up maps `400 && code === 'PASSWORD_TOO_COMMON'` to it ahead of `SIGN_UP_FAILED`; reset adds the branch beside `PASSWORD_TOO_SHORT`.
-- **There is no change-password page in web today**: `/change-password` is an API route only (no page calls it). Its refusal is tested at the route; a page is out of scope here.
+- The pages pick the line by `body.code` only, never from `message` (ux-copy-handoff.md @ 61fccea3, strings character for character). Three codes, each 400: `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` (the library's), `PASSWORD_TOO_COMMON` (ours). The three lines and the help line are constants in `apps/web/src/lib/auth/messages.ts`.
+- Sign-up maps all three ahead of `SIGN_UP_FAILED` (today only 429 and `invitation_required`); reset maps all three. A `PASSWORD_TOO_COMMON` clears the new-password field(s) and focuses the first; too short and too long leave it as typed (handoff behaviour section).
+- The Settings change-password dialog is not built in this loop (POLY-155, recorded on POLY-168 @ ee1e7cf0). `/change-password` still gets 10 and the list, tested at the route.
 
 ## R5 Files for 12 → 10 and the refusal
 
