@@ -1,7 +1,7 @@
 ---
 id: POLY-168b
 title: Password list security review
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: POLY-168
 blocked_by: []
