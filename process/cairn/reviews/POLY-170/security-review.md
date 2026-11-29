@@ -14,3 +14,34 @@ Notes, accepted, with no change to the ruling:
 At build review I check the items in conditions §G, with R4.1–R4.5 as the test list, and that `docs/SECURITY/index.html` (T-106, C-91, R-36, §9) matches what was built.
 
 **Log fields (`packages/config/log.schema.json`): approved.** Four keys are added: `queue_full`, `deadline`, `per_address` and `peak_waiting`. Each is `{"type": "integer", "minimum": 0, "maximum": 1000000}`, never a string or a number. `additionalProperties` stays false. Only the `auth.busy` line writes them, and nothing derived from an address, path, email or password goes in.
+
+## Build review (backend-170 @ ed46a067; qa-170's tests through f25065c3; ruling 296bb285 + A1)
+
+**Verdict: approved for the code and the tests it carries.** No blocking defect. devops-170's part (burst test, limits, status line, INFRA) is not reviewed yet. I review it when it lands, and the C-91/§9 text is checked against it then.
+
+What I checked on purpose:
+- **Admission:** `handler.ts` takes the ticket after the route match, the client-IP 503 and the callback check, before `dispatch`. So it comes before `getSession` and before any `with*Tx`. A refusal returns `busyResponse()` with no handler run. The ticket is released in `finally`.
+- **Per-address key:** `addressKey` is `getIPFromHeader(x-forwarded-for, { ipv6Subnet })`. For our options (no `trustedProxies`, headers `['x-forwarded-for']`, subnet 64) that is exactly what C-04's `getIP` computes. With no address, the key is `unresolved`, one shared bucket (only in development, where getIP would say 127.0.0.1). `unadmitted` has its own bucket of 2. Neither name can equal an address.
+- **busyResponse:** one builder. Step 2 throws an `APIError` carrying `x-poly-busy`, and `handleAuthRequest` replaces that Response before `heldRedirect`, so the header cannot leave the process. The H9 test byte-compares step 1, step 2, and known vs unknown email.
+- **Abort (`http.ts`):** `res.once('close')` aborts only when `!writableFinished`. The signal goes on the Request. The limiter listens only while waiting, so a running hash is never cut, and an aborted request starts nothing, even with a slot free.
+- **Route marks:** the 9 routes match R2 exactly. The spread forms (`{ ...anchor, hashes: true }`, `stepUp({ hashes: true })`) keep each class. H2(a) ties every reachable library site to a marked route, and the H3 rows equal the marked set.
+- **Log schema:** the four integers are 0..1000000, and `additionalProperties` stays false, as A1 says.
+- **No test-only knob:** the limiter's options are constructor arguments only. Production gets `processHashLimiter` with the constants: `main.ts` passes no `hashLimiter`, and nothing reads the environment. `AuthInput.hashLimiter` is reachable only from code.
+- **Limiter logic:** slots are counted synchronously. A late timer cannot start an expired waiter (`freeSlot` checks `until`). `release` is idempotent. A ticket's runs go one after another. An unadmitted run is still under cap, queue and its own share of 2.
+
+Notes, none blocking:
+- **B1. The key equals C-04's only for today's options.** `addressKey` reads `x-forwarded-for` directly and ignores `ipAddressHeaders` and `trustedProxies`. Ask: one assertion in `route-policy-shape.test.ts` or `options.test.ts` that `advanced.ipAddress` is exactly `{ ipAddressHeaders: ['x-forwarded-for'], ipv6Subnet: 64 }` with no `trustedProxies`, so a change there fails until `addressKey` follows it. qa can add it at the gate. Proceeding on this unless the file says otherwise.
+- **B2.** `auth.hash_unadmitted`'s `route` is dropped by the schema for a template with `:` (pattern). The event name still lands, and no route with `:` hashes today. Accepted.
+- **B3.** A count above 1000000 in one minute would be dropped from the line. It is unreachable under C-04, and the event still lands. Accepted.
+
+**Reds for qa-170 to show at the gate** (each a one-line fault, run, red, revert; record the command and the failing test name):
+1. R4.1: `cap: Infinity`, and separately `perAddress: Infinity` → `hash-limit.test.ts` H5 and H15 red.
+2. H3: overlay `HASH_CAP = 100` → every row of `auth-hash-busy` H3 red.
+3. Step 1 moved inside `dispatch` (after `getSession`) → the "no pool client taken" test red.
+4. H9: delete the `BUSY_HEADER` rewrite in `handleAuthRequest` → byte-compare red.
+5. H10: make `busyError` status 200 (no rollback) → the sign-up invitation and sign-in record tests red.
+6. H11: drop `signal` from `toRequest` → the listener disconnect test red.
+7. H12: in `options.ts`, put the limiter outside the common-password check (wrap the plugin's hash) → the H12 test red.
+8. Marks: remove `hashes: true` from `/two-factor/disable` → the H2(a) scan and the "rows are exactly the marked routes" test red.
+9. H2(b): add `import { scrypt } from 'node:crypto'` to a non-test source → scan red.
+10. Log: a fifth key on the `auth.busy` line → `log.test.ts` red (or the key counted in `dropped`).
