@@ -48,3 +48,11 @@ Docs: `docs/ARCH/index.html` (packages/auth row; architect). SECURITY and DESIGN
 - gitleaks on the generated file before its push; a finding goes to seceng (P4).
 - P18's grep returns nothing over `apps`, `packages`, `tests`, `docs` after the build.
 - Every refusal test asserts status, code and message and is shown red on its fault (P22.7).
+
+## Addendum A1 — seceng S1 and S2 (security-review.md @ 4e38a131), adopted
+
+- **A1.1 (S1, replaces R1.1's getter and R1.3's last sentence).** The wrapper reads the path with `tryGetCurrentAuthEndpointContext()` from `@better-auth/core/context`, not `getCurrentAuthEndpointContext()`, which throws outside an endpoint (`dist/context/endpoint-context.mjs` 33–36, read). No context → the original hash, untouched.
+- **A1.2 (S1, extends R1.2's scan).** Because "no context" passes, nothing of ours may hash a new password outside an endpoint. The `common-password.test.ts` source scan over `packages/**` and `apps/**` (tests excluded) fails on any `password.hash(` or `hashPassword(` call, as well as on `setPassword(`. None exists today (`git grep` over non-test source, read); the seeding helpers live under `tests/` and are unaffected.
+- **A1.3 (S2, replaces R1.3's sign-up.mjs:200 sentence).** That timing hash runs only when `shouldReturnGenericDuplicateResponse` holds (`requireEmailVerification` or `autoSignIn: false`, sign-up.mjs:155, read); `options.ts` sets neither. So an existing address answers `USER_ALREADY_EXISTS` before any hash, whatever the password. That answer needs a live invitation for the address, which our before-hook already requires; it does not depend on the password, so the list adds no new signal and P10 (amended) holds.
+- **A1.4 (S2, replaces the P10 twin in R5's `tests/db/provider-routes.test.ts` line).** An existing address gets the same status and code with a listed password as with an unlisted one. A new address with a listed password gets 400 `PASSWORD_TOO_COMMON`, no user, and the invitation unclaimed.
+- No seam, file or path changes; R6 stands.
