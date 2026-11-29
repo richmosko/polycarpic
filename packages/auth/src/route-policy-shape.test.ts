@@ -51,6 +51,14 @@ describe('AUTH_ROUTES', () => {
     expect(marked.filter(([, r]) => r.class === 'blocked')).toEqual([]);
   });
 
+  it('POLY-170 H15 (seceng B1): the client address is read from x-forwarded-for alone, IPv6 by /64, with no trusted proxies; the hash limit\'s key in handler.ts assumes exactly this  [red if: the rate limiter\'s address options change and addressKey does not follow, so the two limits count different addresses (C-04)]', async () => {
+    const { authOptions } = await import('./options.ts');
+    for (const requireClientIp of [true, false]) {
+      const o = authOptions({ secret: 'x'.repeat(48), baseURL: 'https://app.qa.test', tlsMode: 'real-domain', requireClientIp });
+      expect(o.advanced.ipAddress).toStrictEqual({ ipAddressHeaders: ['x-forwarded-for'], ipv6Subnet: 64 });
+    }
+  });
+
   it('realDomainOnly marks /sign-in/social, /callback/:id and /link-social, and nothing else  [red if: OAuth stays reachable in private-CA mode (C-76)]', () => {
     expect(Object.entries(R).filter(([, r]) => r.realDomainOnly).map(([p]) => p).sort()).toEqual(['/callback/:id', '/link-social', '/sign-in/social']);
   });
