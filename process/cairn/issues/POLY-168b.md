@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-168
 blocked_by: []
 assignee: seceng
-paths: [process/cairn/issues/POLY-168b.md, process/cairn/issues/POLY-168.md, process/cairn/reviews/POLY-168/**, docs/SECURITY/**]
+paths: [process/cairn/issues/POLY-168b.md, process/cairn/issues/POLY-168.md, process/cairn/reviews/POLY-168/**, docs/SECURITY/**, .gitleaksignore]
 stage: review
 estimate.cost_usd: "8.00"
 estimate.tokens: 2500000
