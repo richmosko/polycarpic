@@ -1,4 +1,4 @@
-# POLY-170 — seceng review of the gate-1 ruling (`ruling.md` @ 72fc3473)
+# POLY-170 — seceng review of the gate-1 ruling (`ruling.md` @ 296bb285)
 
 **Verdict: approved.** H1–H25 are all folded in (the ruling's fold table checks out item by item). No defect; nothing blocks qa-170 or backend-170.
 
