@@ -115,7 +115,7 @@
         "RESEND_API_KEY_FILE": "/run/secrets/resend_api_key"
       },
       "image": "ghcr.io/richmosko/polycarpic@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-      "mem_limit": "201326592",
+      "mem_limit": "268435456",
       "networks": {
         "default": {},
         "edge-staging": {
