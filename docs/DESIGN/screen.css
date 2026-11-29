@@ -2079,6 +2079,8 @@ table.data-table.cap-table tr.cap-former td:first-child { font-style: italic; }
 .auth-actions { display: flex; gap: 8px; margin-top: 4px; }
 .auth-actions .btn { flex: 1; justify-content: center; }
 .auth-form-inner .auth-note { margin-bottom: 16px; }
+/* The busy note answers the submit, so it sits under it (DESIGN 5.15). */
+.auth-form-inner .auth-submit + .auth-note { margin: 12px 0 4px; }
 .auth-form-inner .auth-note strong { color: var(--foreground); font-weight: 600; }
 /* A paused code step: the caution tier, with its icon and words, never
    colour alone. Same fill as the duplicate warning. */

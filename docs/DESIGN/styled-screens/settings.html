@@ -149,7 +149,7 @@
       </div></div>
     </div>
     <div class="card" id="step-up-states">
-      <span class="eyebrow">Confirm it's you — wrong code, codes paused, backup code, passkey only, passkey not accepted (references)</span>
+      <span class="eyebrow">Confirm it's you — wrong code, server busy, codes paused, backup code, passkey only, passkey not accepted (references)</span>
       <div class="je-modal-scrim" style="margin-top:12px;"><div class="je-modal" role="dialog" aria-modal="true" aria-label="Confirm it's you, code not accepted" style="max-width:440px;">
         <div class="je-modal-title">Confirm it's you</div>
         <div class="je-modal-subtitle">Exporting Mosko (Person) needs a fresh check. You won't be asked again for 5 minutes.</div>
@@ -158,6 +158,14 @@
         <div class="auth-field"><label for="su-code-w">Code from your authenticator app</label><input id="su-code-w" class="input code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-describedby="su-w-msg"></div>
         <p class="card-sub"><button class="btn btn-ghost btn-sm" type="button" style="padding-left:0;"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>Use a passkey instead</button> · <a class="je-link" href="#">Use a backup code</a></p>
         <div class="je-modal-footer"><button class="btn btn-ghost btn-sm" type="button">Cancel</button><button class="btn btn-default btn-sm" type="button">Confirm</button></div>
+      </div></div>
+      <div class="je-modal-scrim" style="margin-top:12px;"><div class="je-modal" role="dialog" aria-modal="true" aria-label="Confirm it's you, server busy" style="max-width:440px;" id="step-up-busy">
+        <div class="je-modal-title">Confirm it's you</div>
+        <div class="je-modal-subtitle">Exporting Mosko (Person) needs a fresh check. You won't be asked again for 5 minutes.</div>
+        <div class="auth-note" id="su-busy-msg" role="status"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><span>The server is busy right now. Wait a few seconds and try again.</span></div>
+        <div class="auth-field"><label for="su-pw-busy">Password</label><input id="su-pw-busy" class="input" type="password" autocomplete="current-password" placeholder="Password" style="outline:2px solid var(--ring);outline-offset:1px;"></div>
+        <div class="auth-field"><label for="su-code-busy">Code from your authenticator app</label><input id="su-code-busy" class="input code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div>
+        <div class="je-modal-footer"><button class="btn btn-ghost btn-sm" type="button">Cancel</button><button class="btn btn-default btn-sm" type="button" aria-disabled="true" aria-describedby="su-busy-msg">Confirm</button></div>
       </div></div>
       <div class="je-modal-scrim" style="margin-top:12px;"><div class="je-modal" role="dialog" aria-modal="true" aria-label="Confirm it's you, codes paused" style="max-width:440px;">
         <div class="je-modal-title">Confirm it's you</div>
