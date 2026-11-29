@@ -67,7 +67,10 @@ A new route that sets a password must get the check: the route-policy shape test
 
 The library hashes before writing on all three paths (`sign-up.mjs` 214, `password.mjs` 160 before `consumeVerificationValue`, `update-user.mjs` 168), so either a before-hook or a path-gated hash wrapper meets this. The seam is the architect's call; these invariants are not.
 
-**P10. Same answer whoever the account is.** The refusal must not depend on account state. Sign-up with a listed password is refused the same way for a new email and for one that already has an account (the library's existing-email branch at `sign-up.mjs` line 200 also hashes, so a hash-wrapper seam meets this; a before-hook meets it by running before the lookup). Test both.
+**P10. The list adds no signal about accounts.** Whether a password is listed must not change what a caller learns about an account.
+
+- With our options, sign-up for an address that already has an account answers `USER_ALREADY_EXISTS` before any hash (`sign-up.mjs` line 155: no generic duplicate response without `requireEmailVerification` or `autoSignIn: false`). That needs a live invitation for that address.
+- Test: an existing address gets the same answer with a listed and an unlisted password; a new address with a listed password gets `PASSWORD_TOO_COMMON` with the invitation unclaimed.
 
 **P11. No outside call.** The check reads only the in-memory set. The module imports no HTTP client and makes no DNS or network call; the `haveIBeenPwned` plugin is not installed. A unit test asserts the module's imports.
 
