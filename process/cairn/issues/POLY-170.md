@@ -1,7 +1,7 @@
 ---
 id: POLY-170
 title: Auth memory: cap concurrent hashes
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -41,3 +41,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/169. Gates: ruling 296bb
 ### @team-lead — 2026-11-29
 
 The Principal decided on 2026-11-29: both alerts are deferred to POLY-103, which blocks POLY-164 (first production deploy; already listed there); R-36 accepted (`process/DECISIONS.md`). Criterion 5 is marked deferred.
+
+### @team-lead — 2026-11-29
+
+Validate passed; merging via PR #169 once its CI run is green. Criterion 5 is deferred to POLY-103 by the Principal's decision. Closing.

@@ -15,13 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Auth memory: cap concurrent hashes
-- **Issue:** `POLY-170` (cairn); sub-issues POLY-170a to POLY-170g
-- **Milestone:** POLY-M1
-- **Branch:** `feature/poly-170-auth-memory-hash-cap`
-- **Started:** 2026-11-29
-- **Goal:** a burst of sign-ins cannot kill the sign-in service: at most two password hashes run at once, the rest wait in a bounded queue or get a busy answer, and the memory limit is set from a measurement.
-- **Status:** In Review. PR [#169](https://github.com/richmosko/polycarpic/pull/169); all four gates passed. The merge waits for the Principal's decision on the alert (criterion 5): defer to POLY-103 or build here. After the merge staging quarantines the release until the operator runs `install.sh` (INFRA §8.15).
+_None. POLY-170 (Auth memory: cap concurrent hashes) merged 2026-11-29 via PR [#169](https://github.com/richmosko/polycarpic/pull/169) — ARCH 1.35.0, SECURITY 1.25 (T-106, C-91, R-36), DESIGN 0.23.2, INFRA (§2.2, §6.5, §8.15); follow-ups on POLY-103 (the two auth alerts, before the first production deploy), POLY-139, POLY-143, POLY-155, POLY-165 and POLY-169._
+
+_Awaiting the Principal on the staging box: this release changes staging's auth memory limit (192 MB to 256 MB), so staging quarantines it until the operator runs `install.sh`; that first deploy is supervised, has no rollback, and its recovery step is untested (INFRA §8.15). Afterwards, read auth's memory peak on the box and run `polycarpic-ops status`._
 
 _Standing context. POLY-168 (Password minimum 10 and common list) merged 2026-11-29 via PR [#168](https://github.com/richmosko/polycarpic/pull/168) — ARCH 1.34.0, SECURITY 1.24.0, DESIGN 0.22.0; follow-ups on POLY-170, POLY-155, POLY-139 and POLY-143._
 
@@ -29,7 +25,7 @@ _Awaiting the Principal: POLY-88 (Sign-in providers: Google, GitHub) is In Revie
 
 _Standing context. POLY-90 (Multi-owner gate + founder) merged 2026-11-28 via PR [#163](https://github.com/richmosko/polycarpic/pull/163) — ARCH 1.32.0, SECURITY 1.21.8; follow-ups on POLY-91, POLY-112, POLY-114, POLY-115, POLY-116, POLY-129 and POLY-166. Every entity records its founder, a commit that leaves the founder without owner is refused for every role, direct invitations are revoked when an entity goes from one owner to two, and a user's owner row on their own Person cannot be lowered or removed. Not measured: the founder backfill on staging's data (it refuses and rolls back whole if a live entity has no owner; the read-only check is in `process/cairn/reviews/POLY-90/verdict.md`). Decided by the Principal (`process/DECISIONS.md`, 2026-11-28; SECURITY 1.22.0, R-23): every new claim of an invitation needs its token, on any path and for any role; the token is still optional in the sign-up definers and no route reaches that branch until a provider is configured, so POLY-88 builds the rule (conditions in `process/cairn/reviews/POLY-88/seceng-conditions-token.md`)._
 
-- **Next:** POLY-170 (Auth memory: cap concurrent hashes, P1) is the team-lead's recommended next loop, then POLY-169 (Passkey sign-in, second step for all); POLY-91 and POLY-129 are unblocked; POLY-88 waits on the Principal's staging run.
+- **Next:** POLY-169 (Passkey sign-in, second step for all, design first); POLY-91 and POLY-129 are unblocked; POLY-88 and POLY-170 both wait on one staging session by the Principal (INFRA §8.14 and §8.15).
 
 _Standing context. POLY-167 (Build red: tools image base pin) merged 2026-11-27 via PR [#162](https://github.com/richmosko/polycarpic/pull/162) — SECURITY 1.21.6, INFRA 1.3.48; follow-up on POLY-165. Before it, POLY-104 (First staging deploy) merged 2026-11-26 via PRs [#159](https://github.com/richmosko/polycarpic/pull/159) and [#160](https://github.com/richmosko/polycarpic/pull/160); staging and the shared Caddy (`edge-2`) run on the Hetzner box._
 
