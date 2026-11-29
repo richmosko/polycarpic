@@ -51,3 +51,10 @@ Notes, none blocking:
 - The band's ends are the midpoints. 75 lies between one and two hashes, so a cap that fell to 1, or a burst that never overlapped, fails. 112 lies between two and three, so a cap of 3 fails. That catch matters at prod's 256 MiB, where three hashes would still leave about 44 MiB spare and pass the margin assert.
 - The bounds hold only with the healthcheck overlapping (without it, two hashes rise only about 71–75), so the round asserts that overlap first.
 - If the capped 15-sample run shifts these figures, devops re-derives both ends by the same midpoint rule and records them with the run URLs in ruling addendum 1.
+
+**Band reds without extra CI runs: accepted, on three conditions.**
+1. The burst test calls the same exported pure function that the unit test checks. There is no second copy of the comparison.
+2. The unit test, in `tests/infra`, uses the measured rises: about 58 (1 in flight) fails low, the 2-in-flight figures pass, and about 121 (3 in flight) fails high. Each edge is also tested at exactly 75, 112, 74.9 and 112.1.
+3. The one recorded no-cap CI run includes a round at 256m, where it is not killed for memory, and records the **band assertion itself** failing high, with its rise. An OOM kill at 192m alone does not count for this, because it fails a different assert.
+
+Real cap-1 and cap-3 runs are not required. That the real measurements reach the function is shown by the capped run passing inside the band together with condition 3.
