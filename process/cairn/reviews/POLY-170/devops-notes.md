@@ -74,7 +74,7 @@ Options for the ruling: (a) no limit change, if the measured peak leaves 32 MiB 
 - File: `tests/infra/deploy-real/1-z-auth-baseline.test.ts`, temporary. It departs from section 1 in one way: each level keeps N requests in flight for 3 s (twice: without, then with the healthcheck back to back), not one shot of N, so the healthcheck is sure to overlap the hashing.
 - `deploy-real` last took 11 min 13 s of its 15 (run 46307676610, 2026-11-29), and `2-rollback` was 394 of the suite's 515 s. While the baseline runs, `tests/infra/vitest.deploy-real.config.ts` leaves that one file out; no workflow edit. The exclusion and the baseline file are removed before the PR.
 - Trigger: `workflow_dispatch` on the branch with `base` set to the commit before the harness, so `deploy-real` and `image` run and no PR is needed. Three runs, one after another (the concurrency group cancels an earlier run on the same ref).
-- 5 samples per level per run, 40 samples; no new sample starts after 8.5 min. Results: the step log, the step summary and the `deploy-real-log` artifact.
+- 5 samples per level per run, 40 samples; no new sample starts after 8.5 min. Results: the step log, the step summary and the `deploy-real-log` artifact. The baseline is taken (`baseline-amd64.md`); the file and the exclusion are removed.
 
 ## 6. What I need
 
