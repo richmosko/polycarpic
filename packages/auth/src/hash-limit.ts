@@ -57,8 +57,11 @@ export interface HashTicket {
 interface Held extends HashTicket {
   readonly signal: AbortSignal | undefined;
   released: boolean;
-  /** The ticket's runs go one after another, so a ticket never holds two slots or two places in the wait. */
-  tail: Promise<unknown>;
+  /**
+   * The ticket's last run while one is under way. Its runs go one after another, so a ticket never holds two slots or two places in
+   * the wait.
+   */
+  tail: Promise<unknown> | undefined;
 }
 
 interface Waiter {
@@ -109,7 +112,7 @@ export function createHashLimiter(options: HashLimiterOptions = {}) {
     const ticket: Held = {
       signal,
       released: false,
-      tail: Promise.resolve(),
+      tail: undefined,
       release() {
         if (ticket.released) return;
         ticket.released = true;
@@ -122,16 +125,19 @@ export function createHashLimiter(options: HashLimiterOptions = {}) {
     return ticket;
   }
 
-  /** Resolves holding a run slot; first come, first served. A refused or abandoned wait never runs later (H11). */
-  function slot(ticket: Held): Promise<void> {
+  /**
+   * Takes a run slot, first come, first served: null when one was free and is now held, otherwise a promise that resolves holding it.
+   * A refused or abandoned wait never runs later (H11).
+   */
+  function slot(ticket: Held): Promise<void> | null {
     const { signal } = ticket;
     if (signal?.aborted) {
       ticket.release();
-      return Promise.reject(busyError());
+      throw busyError();
     }
     if (active < cap && waiters.length === 0) {
       active++;
-      return Promise.resolve();
+      return null;
     }
     return new Promise((resolve, reject) => {
       const leave = (): void => {
@@ -177,15 +183,22 @@ export function createHashLimiter(options: HashLimiterOptions = {}) {
   }
 
   function inSlot<T>(ticket: Held, op: () => Promise<T>): Promise<T> {
-    const result = ticket.tail.then(async () => {
-      await slot(ticket);
+    // With a slot free and no earlier run of this ticket under way, the run starts at once.
+    const start = async (): Promise<T> => {
+      const wait = slot(ticket);
+      if (wait) await wait;
       try {
         return await op();
       } finally {
         freeSlot();
       }
-    });
-    ticket.tail = result.catch(() => undefined);
+    };
+    const result = ticket.tail ? ticket.tail.then(start) : start();
+    const settled: Promise<void> = result.then(done, done);
+    function done(): void {
+      if (ticket.tail === settled) ticket.tail = undefined;
+    }
+    ticket.tail = settled;
     return result;
   }
 
