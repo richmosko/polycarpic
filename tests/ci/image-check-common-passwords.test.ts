@@ -45,9 +45,10 @@ describe('image.sh check covers the common-password list', () => {
     });
   it('P14: a fixed list entry is looked for under /app/apps/web/build in a run of its own, with a control that the search can find something, and a failing run fails the check  [red if: the client bundle is not searched]', () => {
     const list = readFileSync(join(ROOT, 'packages/auth/data/common-passwords.txt'), 'utf8').split('\n');
-    const hit = check().runs.find((x) => x.includes('/app/apps/web/build') && /grep/.test(x) && x.split(/[\s'"]+/).some((w) => w.length >= 10 && list.includes(w)));
+    const words = (x: string) => x.split(/[\s'"=;]+/).filter((w) => w.length >= 10 && list.includes(w));
+    const hit = check().runs.find((x) => x.includes('/app/apps/web/build') && /grep/.test(x) && words(x).length > 0);
     expect(hit, 'a run that greps the web build for a listed entry').toBeDefined();
-    const entry = hit!.split(/[\s'"]+/).find((w) => w.length >= 10 && list.includes(w))!;
+    const entry = words(hit!)[0]!;
     expect(check(entry).status).not.toBe(0);
     expect(hit!.match(/grep/g)!.length, 'a control grep: one that must match, so an empty or wrong path is not read as clean').toBeGreaterThanOrEqual(2);
   });
