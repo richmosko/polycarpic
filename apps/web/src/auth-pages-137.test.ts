@@ -75,17 +75,21 @@ const PASSWORD_LINES = [
 
 // Wording review (ux-designer, wording-review.md @ fdfc39af): rows 17, 18 and the page titles.
 describe('wording review: the reset page shows our text by code, never the library message', () => {
-  it('row 17, POLY-168 R4: messages.ts holds the password lines of DESIGN 5.15 character for character  [red if: a line is reworded, still says 12, or has a straight apostrophe]', async () => {
-    const lines = Object.values(await import('./lib/auth/messages.ts'));
-    for (const t of PASSWORD_LINES) expect(lines, t).toContain(t);
+  it('row 17, POLY-168 R4: messages.ts holds the password lines of DESIGN 5.15 character for character, and passwordRefusal picks one by code only  [red if: a line is reworded, still says 12, has a straight apostrophe, or another code or a server message gets a password line]', async () => {
+    const m: any = await import('./lib/auth/messages.ts');
+    expect(m.PASSWORD_PLACEHOLDER).toBe(PASSWORD_LINES[0]);
+    expect(m.PASSWORD_HELP).toBe(PASSWORD_LINES[1]);
+    expect(['PASSWORD_TOO_SHORT', 'PASSWORD_TOO_LONG', 'PASSWORD_TOO_COMMON'].map((c) => m.passwordRefusal(c))).toEqual(PASSWORD_LINES.slice(2));
+    for (const other of ['INVALID_TOKEN', 'invitation_required', 'Password too short', 'toString', '__proto__', '', undefined, null, 400])
+      expect(m.passwordRefusal(other), String(other)).toBeUndefined();
   });
   for (const dir of ['sign-up', 'sign-in/reset'])
     it(`row 17, POLY-168 R4: ${dir} picks the line by body.code for the three password codes, from messages.ts, with the 10 to 128 field and the help line  [red if: a code is unmapped, a line is written twice in the page, or the field still says 12]`, () => {
       const src = read(`${dir}/+page.svelte`);
       expect(src).not.toBeNull();
       expect(src!).toMatch(/from\s+['"](\.\.\/)+lib\/auth\/messages['"]/);
-      const all = src! + (readFileSync(join(HERE, 'lib', 'auth', 'messages.ts'), 'utf8'));
-      for (const c of ['PASSWORD_TOO_SHORT', 'PASSWORD_TOO_LONG', 'PASSWORD_TOO_COMMON']) expect(all, c).toContain(c);
+      expect(src!, 'the line is picked by the code').toMatch(/passwordRefusal\(\s*body\??\.code\s*\)/);
+      for (const t of PASSWORD_LINES.slice(2)) expect(src!, 'written once, in messages.ts').not.toContain(t);
       expect(src!).toMatch(/minlength=(\{10\}|"10")/);
       expect(src!).toMatch(/maxlength=(\{128\}|"128")/);
       expect(src!).not.toMatch(/at least (8|12) characters|minlength=(\{|")(8|12)\b|body\.message/i);

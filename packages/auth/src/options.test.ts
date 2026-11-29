@@ -35,7 +35,7 @@ describe('pinned options (criterion 2)', () => {
 
   it('plugins are exactly twoFactor, magicLink, passkey, the second-step anchor and (R7, last) cookie-lifetime: no bearer, no extras  [red if: bearer or any unreviewed plugin is installed]', () => {
     const ids = (o.plugins ?? []).map((p: any) => p.id);
-    expect([...ids].sort()).toEqual(['cookie-lifetime', 'magic-link', 'passkey', 'second-step-anchor', 'two-factor']);
+    expect([...ids].sort()).toEqual(['common-password', 'cookie-lifetime', 'magic-link','passkey', 'second-step-anchor', 'two-factor']);
     expect(ids.at(-1)).toBe('cookie-lifetime'); // R7: last in plugins[]
   });
 

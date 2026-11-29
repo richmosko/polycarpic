@@ -1,7 +1,8 @@
 // POLY-168 (ruling @ ecc85d89 R1-R3; seceng P1-P7, P11, P13, S1). The common-password check module and its bundled list. Pure: no
 // database. The route behaviour is in tests/db/provider-routes.test.ts; start refusal is in apps/auth/src/common-password-start.test.ts.
 // Names assumed from the ruling: commonPasswordCheck, SET_PATHS, normalise, isCommonPassword(set, pw) -> boolean,
-// loadCommonPasswords(path) -> Set, CommonPasswordListError, commonPasswordList(). Titles end with [red if: <mutation>].
+// loadCommonPasswords(path) -> Set, CommonPasswordListError, commonPasswordList(). The module imports ./route-policy.ts so that
+// SET_PATHS comes from the setsPassword flag (R1.2). Titles end with [red if: <mutation>].
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
