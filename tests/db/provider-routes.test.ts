@@ -120,6 +120,23 @@ describe('O13, T9: five a minute per IP and path', () => {
   });
 });
 
+// POLY-168 (ruling @ ecc85d89 R2; seceng P9, P15): the bundled common-password list.
+describe('POLY-168: a password on the common list is refused', () => {
+  const TOO_COMMON = [400, { code: 'PASSWORD_TOO_COMMON', message: 'PASSWORD_TOO_COMMON' }];
+  it('/sign-up/email: a listed password is 400 PASSWORD_TOO_COMMON with no user and the invitation unclaimed; the same invitation then signs up with an unlisted 10-character password  [red if: sign-up is not checked, or the refusal writes first]', async () => {
+    const email = mail('pwcommon');
+    const o = seedOwnerEntity(e.db);
+    const t = seedInvitation({ db: e.db, email, role: 'viewer', entityId: o.entityId, as: o.ownerId });
+    const send = (password: string) => e.handle(post('/sign-up/email', { email, password, name: 'P', invitationToken: t }), auth);
+    expect(await body(await send('1234567890'))).toEqual(TOO_COMMON);
+    expect(userIds(e.db, email)).toEqual([]);
+    expect(inviteRow(e.db, t)).toEqual(['', '', '']);
+    const ok = await send('Zq7#vK2mXp');
+    expect(ok.status, await ok.clone().text()).toBe(200);
+    expect(claimedBy(e.db, t)).toBe(userIds(e.db, email)[0]);
+  });
+});
+
 describe('O17: a password is 12 to 128 characters on every path that sets one', () => {
   const pw = (n: number) => 'p4ss word '.repeat(20).slice(0, n);
   const TOO_SHORT = 'PASSWORD_TOO_SHORT';
