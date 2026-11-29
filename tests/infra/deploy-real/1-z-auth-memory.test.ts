@@ -27,7 +27,9 @@ const WAVE = 50;
 const ROUNDS = 10;
 const ROUND_MS = 1500;
 const SETTLE_MS = 1000;
-const SAMPLES = 1; // fresh containers per limit
+const SAMPLES = 5; // fresh containers per limit
+// TEMPORARY (POLY-170f, ruling R5): the capped measurement. The kill and margin assertions are off: the limit is chosen from these figures.
+const MEASURING = true;
 const BUSY_BODY = '{"code":"AUTH_BUSY","message":"AUTH_BUSY"}';
 
 /** The `mem_limit` of the auth service in a compose file of this checkout, in MiB: the file itself, never a copy of its value. */
@@ -211,10 +213,11 @@ suite('T-real 1d: auth keeps its memory limit under a sign-in burst (POLY-170)',
 
     for (const s of samples) {
       const at = `${s.file}.yml's ${s.limit} MiB, sample ${s.sample}`;
-      expect({ killed: s.killed, restarts: s.restarts, oomKill: s.oomKill }, `${at}: no OOM kill and no restart`).toEqual({ killed: false, restarts: 0, oomKill: 0 });
+      if (MEASURING && s.killed) continue;
+      if (!MEASURING) expect({ killed: s.killed, restarts: s.restarts, oomKill: s.oomKill }, `${at}: no OOM kill and no restart`).toEqual({ killed: false, restarts: 0, oomKill: 0 });
       expect(s.rounds, `${at}: every round ran`).toBe(ROUNDS);
       expect(Object.keys(s.status).sort(), `${at}: every answer is 401 or the ruled busy 503, and both happened: ${JSON.stringify(s.status)}`).toEqual(['401', 'busy']);
-      expect(s.limit - s.peak, `${at}: spare under the limit at the peak of ${s.peak} MiB`).toBeGreaterThanOrEqual(MARGIN_MIB);
+      if (!MEASURING) expect(s.limit - s.peak, `${at}: spare under the limit at the peak of ${s.peak} MiB`).toBeGreaterThanOrEqual(MARGIN_MIB);
       expect(s.peak - s.idle, `${at}: the load hashed in parallel (the peak rose over idle)`).toBeGreaterThanOrEqual(MIN_RISE_MIB);
       expect({ checkFails: s.checkFails, ran: s.checks >= ROUNDS }, `${at}: the healthcheck ran in every round and never failed`).toEqual({ checkFails: 0, ran: true });
       expect(s.afterStatus, `${at}: a correct sign-in after the burst`).toBe('200');
