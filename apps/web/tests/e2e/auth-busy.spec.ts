@@ -142,6 +142,7 @@ test.describe('the second-step dialogs: the set-up (the seeded user with no seco
     await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Password', { exact: true }));
     await expect(dlg).not.toContainText('Codes can\'t be sent');
     await expect(dlg.getByLabel('Password', { exact: true })).toHaveValue('');
+    await expect(dlg.getByLabel('Password', { exact: true }), 'focus returns to the cleared password').toBeFocused();
     await dlg.getByLabel('Password', { exact: true }).fill(PW); // so only the hold can keep the next click from sending
     const held = async () => expect((await button.isDisabled()) || (await button.getAttribute('aria-disabled')) === 'true').toBe(true);
     await expectHeldThenReleased(button, held, async () => { await expect(button).toBeEnabled({ timeout: 6000 }); await ariaFree(button)(); }, calls, '/second-step/send-code');
@@ -178,6 +179,7 @@ test.describe('the second-step dialogs: the set-up (the seeded user with no seco
     await dlg.getByRole('button', { name: 'Show the QR code' }).click();
     await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Your password, again'));
     await expect(dlg.getByLabel('Your password, again')).toHaveValue('');
+    await expect(dlg.getByLabel('Your password, again'), 'focus returns to the cleared password').toBeFocused();
     await expect(dlg).not.toContainText('That did not work');
   });
 });
@@ -223,6 +225,7 @@ test.describe('the second-step dialogs: Confirm it\'s you and the actions behind
     await dlg.getByRole('button', { name: 'Make new codes' }).click();
     await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Password', { exact: true }));
     await expect(dlg.getByLabel('Password', { exact: true })).toHaveValue('');
+    await expect(dlg.getByLabel('Password', { exact: true }), 'focus returns to the cleared password').toBeFocused();
     await expect(dlg).not.toContainText('That did not work');
   });
 
@@ -236,6 +239,7 @@ test.describe('the second-step dialogs: Confirm it\'s you and the actions behind
     await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
     await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Password', { exact: true }));
     await expect(dlg.getByLabel('Password', { exact: true })).toHaveValue('');
+    await expect(dlg.getByLabel('Password', { exact: true }), 'focus returns to the cleared password').toBeFocused();
     await expect(dlg).not.toContainText(/did not work|may refuse/);
   });
 });
