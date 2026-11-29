@@ -29,3 +29,7 @@ The Principal's decision of 2026-11-29 (`process/DECISIONS.md`): the password mi
 ### @team-lead — 2026-11-29
 
 Feature started. Branch: `feature/poly-168-password-min-10-common-list`. The Principal authorized driving it to completion (2026-11-29).
+
+### @team-lead — 2026-11-29
+
+Scope call (team-lead, under the Principal's grant for this loop): ux-168 found the Settings "Change password" dialog is not built. This loop does not build it. The 10-character rule and the list check still apply to the change path on the server and are tested there; the dialog, with ux-168's ready strings (DESIGN 5.15, `settings.html#change-password`), goes to POLY-155. Criterion 5's "change" page copy is deferred to POLY-155 for that reason.
