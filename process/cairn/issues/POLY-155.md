@@ -52,3 +52,10 @@ From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Th
 ### @team-lead — 2026-11-28
 
 From POLY-88 (seceng-88, 2026-11-28): in Settings, a linked provider's row says "the second step is still asked" to a user who has no second step. It weakens nothing; the sentence should be true for that user (ux-designer words it, with POLY-139's screens).
+
+### @team-lead — 2026-11-28
+
+Two notes from the password-length analysis (`process/cairn/reviews/POLY-88/password-length-analysis.md`) and the Principal's decision of 2026-11-29 (`process/DECISIONS.md`):
+
+1. The per-email sign-in limit criterion above should meet NIST SP 800-63B-4 section 3.2.2: no more than 100 consecutive failed attempts on one account. Today the only limit is 5 a minute per IP address and path, which a botnet walks around. The analysis ranks this above password length.
+2. Revisit the online breached-password check (BetterAuth's `haveIBeenPwned` plugin) as an addition to the bundled list. The Principal notes every deployment is internet-connected by definition (Plaid and bank API downloads, `*.local` included), so reachability is not the objection; decide the outage behaviour (the plugin refuses password sets when the service is down) and confirm only the 5-character hash prefix leaves the box.
