@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (p: string) => readFileSync(join(HERE, ...p.split('/')), 'utf8');
-const stripComments = (s: string) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+// One pass, so whichever comment opens first wins: a `/*` inside a line comment ("/api/auth/*") opens no block.
+const stripComments = (s: string) => s.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, '');
 const LINE = 'The server is busy right now. Wait a few seconds and try again.';
 
 /** The six surfaces of ruling R3, with the calls on each that can get the busy answer. */
