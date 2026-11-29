@@ -1,7 +1,7 @@
 ---
 id: POLY-170f
 title: Auth memory limits and alert
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-170
 blocked_by: []
@@ -11,6 +11,11 @@ stage: execute
 estimate.cost_usd: "12.00"
 estimate.tokens: 20000000
 estimate.gate_cycles: 2
+actual.cost_usd: "10.8536"
+actual.tokens: 61490031
+actual.gate_cycles: 1
+actual.wall_clock: 111
+ratio: "0.90"
 labels: []
 priority: null
 pr: null
