@@ -108,6 +108,30 @@
       <div class="kv-row" id="provider-google"><span class="kv-label"><span><span class="icon icon-sm provider-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.47a5.53 5.53 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.57-5.17 3.57-8.83z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.88-3.01c-1.08.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.95H1.27v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.29A7.2 7.2 0 0 1 4.9 12c0-.8.14-1.57.37-2.29v-3.1H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4-3.1z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.61l4 3.1C6.22 6.86 8.87 4.75 12 4.75z"/></svg></span> Google</span><span class="kv-help">Linked Nov 12, 2026. You can sign in with Google instead of your password; the second step is still asked.</span></span><span class="kv-value"><span class="badge badge-positive-soft"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>Linked</span><button class="btn btn-ghost btn-sm" type="button" aria-label="Unlink Google">Unlink</button></span></div>
       <div class="kv-row" id="provider-github"><span class="kv-label"><span><span class="icon icon-sm provider-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span> GitHub</span><span class="kv-help">Not linked. Linking needs a GitHub account whose confirmed email is sam@example.com.</span></span><span class="kv-value"><span class="badge badge-outline">Not linked</span><button class="btn btn-outline btn-sm" type="button">Link GitHub</button></span></div>
     </div>
+    <div class="card" id="change-password">
+      <span class="eyebrow">Change password — the dialog (reference)</span>
+      <div class="je-modal-scrim" style="margin-top:12px;"><div class="je-modal" role="dialog" aria-modal="true" aria-label="Change password" style="max-width:440px;">
+        <div class="je-modal-title">Change password</div>
+        <div class="je-modal-subtitle">Changing it signs you out everywhere else.</div>
+        <div class="auth-field"><label for="cp-cur">Current password</label><input id="cp-cur" class="input" type="password" autocomplete="current-password"></div>
+        <div class="auth-field"><label for="cp-new">New password</label><input id="cp-new" class="input" type="password" autocomplete="new-password" placeholder="At least 10 characters" aria-describedby="cp-new-help">
+          <p class="field-help" id="cp-new-help">Very common passwords aren’t accepted.</p></div>
+        <div class="auth-field"><label for="cp-again">New password again</label><input id="cp-again" class="input" type="password" autocomplete="new-password"></div>
+        <div class="je-modal-footer"><button class="btn btn-ghost btn-sm" type="button">Cancel</button><button class="btn btn-default btn-sm" type="button">Change password</button></div>
+      </div></div>
+    </div>
+    <div class="card" id="change-password-common">
+      <span class="eyebrow">Change password — the new password is too common (reference)</span>
+      <div class="je-modal-scrim" style="margin-top:12px;"><div class="je-modal" role="dialog" aria-modal="true" aria-label="Change password, password too common" style="max-width:440px;">
+        <div class="je-modal-title">Change password</div>
+        <div class="je-modal-subtitle">Changing it signs you out everywhere else.</div>
+        <div class="auth-field"><label for="cc-cur">Current password</label><input id="cc-cur" class="input" type="password" autocomplete="current-password" value="••••••••••••"></div>
+        <div class="auth-field"><label for="cc-new">New password</label><input id="cc-new" class="input" type="password" autocomplete="new-password" placeholder="At least 10 characters" aria-invalid="true" aria-describedby="cc-new-err" style="outline:2px solid var(--ring);outline-offset:1px;">
+          <div class="cap-error" id="cc-new-err" role="alert">That password is too common, so it’s easy to guess. Choose a less common one; a few unrelated words together work well.</div></div>
+        <div class="auth-field"><label for="cc-again">New password again</label><input id="cc-again" class="input" type="password" autocomplete="new-password"></div>
+        <div class="je-modal-footer"><button class="btn btn-ghost btn-sm" type="button">Cancel</button><button class="btn btn-default btn-sm" type="button">Change password</button></div>
+      </div></div>
+    </div>
     <div class="card" id="delete-account">
       <div class="card-head"><span class="card-title">Delete your account</span><span class="card-sub">Just you</span></div>
       <div class="kv-row"><span class="kv-label">Delete account<span class="kv-help">You choose what happens to each entity first; nothing changes until the final confirmation.</span></span><button class="btn btn-outline btn-sm" type="button"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></span>Delete account…</button></div>
