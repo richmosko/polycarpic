@@ -46,7 +46,6 @@ export interface HashLimiterOptions {
   hash?: (password: string) => Promise<string>;
   verify?: (data: { hash: string; password: string }) => Promise<boolean>;
   log?: Log;
-  logEveryMs?: number;
 }
 
 /** One request's place. */
@@ -69,7 +68,7 @@ interface Waiter {
 }
 
 export function createHashLimiter(options: HashLimiterOptions = {}) {
-  const { cap = HASH_CAP, queue = HASH_QUEUE, perAddress = HASH_PER_ADDRESS, waitMs = HASH_WAIT_MS, logEveryMs = LOG_EVERY_MS } = options;
+  const { cap = HASH_CAP, queue = HASH_QUEUE, perAddress = HASH_PER_ADDRESS, waitMs = HASH_WAIT_MS } = options;
   const inner = { hash: options.hash ?? hashPassword, verify: options.verify ?? verifyPassword };
   let log = options.log ?? stderrLog;
 
@@ -91,7 +90,7 @@ export function createHashLimiter(options: HashLimiterOptions = {}) {
       log('auth.busy', { ...refusals, peak_waiting: peakWaiting });
       refusals.queue_full = refusals.deadline = refusals.per_address = 0;
       peakWaiting = waiters.length;
-    }, logEveryMs);
+    }, LOG_EVERY_MS);
     logTimer.unref();
   }
 
