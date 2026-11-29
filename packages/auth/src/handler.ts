@@ -290,10 +290,11 @@ async function handleAuthRequestInner(request: Request, given: Promise<AnyAuth> 
   if (route.rule.hashes) {
     // POLY-170 R2: the place is taken before the session lookup and before any transaction takes a pool connection.
     const options = ctx.options as { hashLimiter?: HashLimiter; advanced?: { ipAddress?: { ipv6Subnet?: 128 | 64 | 48 | 32 } } };
-    const ticket = (options.hashLimiter ?? processHashLimiter).admit(addressKey(request, options.advanced?.ipAddress?.ipv6Subnet), request.signal);
+    const limiter = options.hashLimiter ?? processHashLimiter;
+    const ticket = limiter.admit(addressKey(request, options.advanced?.ipAddress?.ipv6Subnet), request.signal);
     if (!ticket) return busyResponse();
     try {
-      return await ticket.run(() => dispatch(request, auth, route.template, null));
+      return await limiter.withTicket(ticket, () => dispatch(request, auth, route.template, null));
     } finally {
       ticket.release();
     }

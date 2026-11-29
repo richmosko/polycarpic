@@ -51,16 +51,13 @@ export interface HashLimiterOptions {
 
 /** One request's place. */
 export interface HashTicket {
-  /** Runs fn with this place: every hash inside it counts against this ticket. */
-  run<T>(fn: () => T): T;
   /** Gives the place back. Safe to call more than once. */
   release(): void;
 }
 
-interface Held {
+interface Held extends HashTicket {
   readonly signal: AbortSignal | undefined;
   released: boolean;
-  release(): void;
   /** The ticket's runs go one after another, so a ticket never holds two slots or two places in the wait. */
   tail: Promise<unknown>;
 }
@@ -212,14 +209,12 @@ export function createHashLimiter(options: HashLimiterOptions = {}) {
 
   return {
     /** A place for one request from `key`, or null: answer busyResponse(). `signal` fires when the client goes away. */
-    admit(key: string, signal?: AbortSignal): HashTicket | null {
-      const ticket = take(key, signal);
-      if (!ticket) return null;
-      return { run: <T>(fn: () => T): T => held.run(ticket, fn), release: () => ticket.release() };
-    },
+    admit: (key: string, signal?: AbortSignal): HashTicket | null => take(key, signal),
+    /** Runs fn with this limiter's `ticket`: every hash inside it counts against that place. */
+    withTicket: <T>(ticket: HashTicket, fn: () => T): T => held.run(ticket as Held, fn),
     hash: (password: string): Promise<string> => limited(() => inner.hash(password)),
     verify: (data: { hash: string; password: string }): Promise<boolean> => limited(() => inner.verify(data)),
-    stats: (): { tickets: number; active: number; waiting: number } => ({ tickets, active, waiting: waiters.length }),
+    stats: (): { tickets: number; running: number; waiting: number } => ({ tickets, running: active, waiting: waiters.length }),
     /** Where this limiter's lines go. */
     logTo(next: Log): void {
       log = next;
