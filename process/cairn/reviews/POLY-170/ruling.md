@@ -1,75 +1,138 @@
 # POLY-170 gate 1 ruling: cap on concurrent scrypt runs (architect-170)
 
-**Status: DRAFT.** Not final until seceng-170's conditions (`seceng-conditions.md`) are on origin and folded in below by number. devops-170's notes (`devops-notes.md` @ 6a04749c) are folded in: F1 in R2, the questions in §6 in R5.
+**Status: DRAFT.** Folded in: seceng-170 H1–H20 (`seceng-conditions.md` @ 418b5601), devops-170 (`devops-notes.md` @ 6a04749c) and ux-170 (`ux-copy-handoff.md` @ 27135b6e). Two slots stay open (R7): the alert scope (H21, H22's email) and the `mem_limit` rollout (devops §5). This ruling is not final until both are filled.
 
-Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.mjs`, `context/helpers.mjs`, `api/routes/sign-in.mjs`, `sign-up.mjs`, `plugins/two-factor/index.mjs`), better-call 1.4.5 (`error.mjs`, `to-response.mjs`), pg 8.23.1 (`lib/defaults.js`), `packages/db/src/context.ts`, `pool.ts`, `startup.ts`.
+Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.mjs`, `context/helpers.mjs`, `api/routes/sign-in.mjs`, `sign-up.mjs`, `password.mjs`, `plugins/two-factor/index.mjs`), better-call 1.4.5 (`error.mjs`, `to-response.mjs`), pg 8.23.1 (`lib/defaults.js`), `packages/db/src/context.ts`, `pool.ts`, `startup.ts`.
 
-## R1. Memory seam: `emailAndPassword.password.{hash, verify}` in `authOptions`
-- **Read:** the library builds `ctx.password.hash/verify` from `options.emailAndPassword.password.{hash,verify}`, else its own functions (create-context.mjs:183-184). Every scrypt call in the installed library goes through `ctx.context.password.*`: sign-in's two timing hashes and its verify (sign-in.mjs:320, 327, 331), sign-up's duplicate-address hash and its real hash (sign-up.mjs:200, 214), reset, change-password, and `validatePassword`/`checkPassword` (two-factor). Ours: `reauth.ts:143` and `anchor.ts:63` call `ctx.context.password.verify`. Nothing else in `packages/` or `apps/` calls scrypt.
-- **Ruled:** `emailAndPassword.password = { hash, verify }`, each the library's own function (`better-auth/crypto`) run through the limiter's `run`. It is not a plugin wrapper, so it holds whatever the plugin order.
-- **With POLY-168:** `commonPasswordCheck.init` wraps the limited `ctx.password.hash`. Per call: length and list check → run slot → scrypt. A short or listed password takes no run slot and runs no scrypt. (It does hold an admission ticket, from R2.)
-- The timing hashes are limited and refused like any other run: a 503 depends on load, never on whether the address has an account.
+## R1. The memory seam (H1, H12)
+- **Read:** the library builds `ctx.password.hash/verify` from `options.emailAndPassword.password.{hash,verify}`, else its own functions (create-context.mjs:183-184). Every scrypt call reaches it through `ctx.context.password.*` (seceng's table A). That includes sign-in's two timing hashes and its verify (sign-in.mjs:320, 327, 331), and change-password's two runs (update-user.mjs:168-169). Ours: `reauth.ts:143`, `anchor.ts:63`.
+- **Ruled:** `emailAndPassword.password = { hash, verify }` from `hash-limit.ts`. These are the library's own `hashPassword`/`verifyPassword` (`better-auth/crypto`, same format), each run through the limiter. `hash-limit.ts` is the only own file that imports them (H2b).
+- **With POLY-168:** `commonPasswordCheck.init` wraps the limited `ctx.password.hash`. Per call: length check → list check → run slot → scrypt. A short or listed password takes no run slot and does not wait (H12). It does hold its request's ticket from R2.
+- The timing hashes are limited and refused like every other run: one slot each for unknown email, no credential and known email (H13).
 
-## R2. Admission comes before the transaction (devops F1)
-- **F1 confirmed:** `withSignInTx` (context.ts:235) and `withContextFreeTx` take an `authPool` client before BetterAuth runs and hold it through scrypt. The pool sets no `max` (pg default 10, defaults.js:42) and no `connectionTimeoutMillis`. A limiter at the hash alone would back requests up at the pool, never send its 503, and hold open transactions.
-- **Ruled: two steps, one limiter.**
-  1. **Ticket, in `handler.ts`:** for a route marked `hashes: true` in `AUTH_ROUTES` (`route-policy.ts`), `handleAuthRequestInner` takes a ticket after the route match and the client-IP check, before `getSession` and before any transaction. At most `HASH_CAP + HASH_QUEUE` tickets exist at once. With none free, the route answers 503 `AUTH_BUSY` (R3) at once: no wait, no pool client, no transaction. The ticket is released in `finally` once the Response is built. It travels to the hash in an `AsyncLocalStorage`.
-  2. **Run slot, at the hash (R1):** a run with a ticket waits FIFO for one of `HASH_CAP` slots, for at most `HASH_WAIT_MS`, then gets 503. A run with no ticket (a route not marked) must take a ticket on the spot, or it is refused. Either way it logs `auth.hash_unadmitted {route}`, so memory stays bounded even on a route the marks missed.
-- **Marked `hashes: true`:** `/sign-in/email`, `/sign-up/email`, `/reset-password`, `/change-password`, `/second-step/send-code`, `/second-step/reauth`, `/two-factor/enable`, `/two-factor/disable`, `/two-factor/generate-backup-codes`. These are the routed paths whose handler can reach `ctx.context.password`. The route test proves the list complete (R4.2).
-- **Pool:** `configureAuthPool` sets `max: AUTH_POOL_MAX` (exported from `packages/db/src/startup.ts`, `= 10`, the value in force now). Password routes hold at most `HASH_CAP + HASH_QUEUE` clients, so the pool never waits on them. No `connectionTimeoutMillis`: the pool's wait for other routes was there before this loop, and a timeout would turn their stall into a 500. That is out of scope.
-- One Node process per auth container (`command: ["auth"]`; no `cluster` or `worker_threads`), so the limiter is in-process state and nothing is shared between processes. `UV_THREADPOOL_SIZE` is not set or relied on.
+## R2. Admission before the transaction (devops F1, H7 form (a), H15)
+- **Confirmed:** `withSignInTx` (context.ts:235) and `withContextFreeTx` take an `authPool` client before BetterAuth runs and hold it through scrypt. The pool has no `max` (pg default 10, defaults.js:42) and no acquire timeout.
+- **Step 1, ticket, in `handler.ts`:** for a route marked `hashes: true` in `AUTH_ROUTES` (`route-policy.ts`), `handleAuthRequestInner` takes a ticket after the route match and the client-IP check. That is before `getSession` and before any transaction.
+  - At most `HASH_CAP + HASH_QUEUE` tickets in all.
+  - At most `HASH_PER_ADDRESS` tickets per client address (H15). The key is the one the rate limiter uses: the single resolved `x-forwarded-for` address, IPv6 by /64 as `ipAddress.ipv6Subnet`. With no resolved address (only where `requireClientIp` is false), the key is one shared bucket.
+  - With no ticket free, the answer is the R3 503 at once: no wait, no pool client, no handler.
+  - The ticket is released in `finally` once the Response is built, and carried to the hash in an `AsyncLocalStorage`.
+- **Step 2, run slot, at the hash:** a run with a ticket waits FIFO for one of `HASH_CAP` slots, for at most `HASH_WAIT_MS`, then gets the R3 503. Runs inside one ticket go one after another (change-password's two runs).
+  - A run with no ticket (a route the marks missed) takes a ticket on the spot, under the key `unadmitted`, or is refused. Either way it logs `auth.hash_unadmitted {route}`, so the memory bound holds whatever the marks say.
+- **Disconnect and expiry (H11):** `apps/auth/src/http.ts` gives each `Request` an `AbortSignal` that fires on the socket's `close` before the response is sent. If it fires while waiting, the waiter leaves the queue and gives back its place. An expired waiter is removed and never runs later. The ticket is freed by the request's `finally`.
+- **Marked `hashes: true`:** `/sign-in/email`, `/sign-up/email`, `/reset-password`, `/change-password`, `/second-step/send-code`, `/second-step/reauth`, `/two-factor/enable`, `/two-factor/disable`, `/two-factor/generate-backup-codes`.
+- **Pool:** `configureAuthPool` sets `max: AUTH_POOL_MAX`, exported from `packages/db/src/startup.ts` as `10` (the value in force now). Password routes hold at most 6 clients, so 4 stay free for session reads and `/ok`. No acquire timeout is added; the wait on other routes was there before this loop.
+- One Node process per auth container (`command: ["auth"]`; no `cluster` or `worker_threads`), so the limiter is in-process state and nothing is shared between processes. `UV_THREADPOOL_SIZE` is not set or relied on, and the cap of 2 is under libuv's 4 (H4: no startup check).
 
-## R3. Constants and the refusal
-- **One file, `packages/auth/src/hash-limit.ts`:** `HASH_CAP = 2`, `HASH_QUEUE = 4` (6 tickets), `HASH_WAIT_MS = 2000`, `HASH_RETRY_AFTER_S = 2`. `createHashLimiter({ cap, queue, waitMs })` returns `{ admit(), run(fn), active(), waiting(), tickets() }`. This is the red-proof seam: an overlay of this one file with the cap raised gives the no-cap image. A test asserts `HASH_CAP + HASH_QUEUE <= AUTH_POOL_MAX - 4`.
-- **The queue is 4, not the security review's estimate of 32:** 32 exceeds the pool (R2). (unmeasured: throughput at cap 2; devops measures it.)
-- **503 answer, the same from both steps:** body `{"code":"AUTH_BUSY","message":"AUTH_BUSY"}`; headers `content-type: application/json`, `retry-after: 2`, `cache-control: no-store` (handleAuthRequest), and no Set-Cookie. Step 1 builds the Response itself. Step 2 throws `APIError('SERVICE_UNAVAILABLE', body, { 'retry-after': '2' })`, which better-call renders with its headers (to-response.mjs:127-131), and `inTransaction` rolls back (status of 400 or more). One log line per refusal: `auth.hash_busy {route, reason: 'no_ticket'|'wait_expired'}`, with nothing derived from the password.
-- **Pages: check the code first, never the status alone.** The busy code is `AUTH_BUSY`, which no other answer uses. Other 503s carry another code or none: the client-IP refusal has none, and send-code's `mailer_unavailable` means mail is not set up. So on every surface the first branch is `status === 503 && code === 'AUTH_BUSY'` → `SERVER_BUSY` (`apps/web/src/lib/auth/messages.ts`, DESIGN 5.15 `#server-busy`, placement as in `ux-copy-handoff.md` @ 27135b6e). That applies to sign-in, sign-up and reset too, not "any 503". The six surfaces, and the marked routes each one calls:
+## R3. Constants, the refusal, the pages (H6, H8, H9, H10, H22)
+- **One file, `packages/auth/src/hash-limit.ts`:** `HASH_CAP = 2`, `HASH_QUEUE = 4`, `HASH_PER_ADDRESS = 2`, `HASH_WAIT_MS = 2000`, `HASH_RETRY_AFTER_S = 2`, and `busyResponse()`. It is the red-proof seam: an overlay of this file with the cap raised makes the no-cap image. A test asserts `HASH_CAP + HASH_QUEUE <= AUTH_POOL_MAX - 4`.
+  - The queue of 4 is accepted by seceng (§H, H6). D = 2 s, under Caddy's and the client's timeouts.
+  - Whether Q ≤ D × runs per second holds is (unmeasured); devops measures runs per second at cap 2, and addendum 1 changes Q only if it fails.
+- **The 503, byte-equal from both steps (H8, H9):** `busyResponse()` is the only builder.
+  - Status 503. Body `{"code":"AUTH_BUSY","message":"AUTH_BUSY"}`. Headers `content-type: application/json`, `retry-after: 2` (fixed), `cache-control: no-store`. No `set-cookie`.
+  - Step 1 returns it.
+  - Step 2 throws `APIError('SERVICE_UNAVAILABLE', …, { 'x-poly-busy': '1' })`. `inTransaction` rolls back (status ≥ 400 and not kept). `handleAuthRequest` then replaces any Response carrying `x-poly-busy` with `busyResponse()`. This works whether or not the route ran in a transaction, and the internal header never leaves the process.
+  - The decision reads only limiter state.
+- **Writes nothing (H10):**
+  - Step 1 runs no handler.
+  - Step 2: reset hashes before `consumeVerificationValue` (password.mjs:160-162). It runs outside a transaction, so the library's order alone keeps the token. Sign-up hashes before `createUser` (sign-up.mjs:214), where `userCreateBefore` claims the invitation, and rolls back. The reauth and anchor verifies come before the challenge is spent, and roll back on a 5xx. Sign-in rolls back in `SIGN_IN_TX`.
+  - The tests are in R4.2.
+- **Log (H22):** one aggregate line a minute while refusals occur: `auth.busy {queue_full, deadline, per_address, peak_waiting}`. No address, email, body or header, and nothing derived from the password. Per-refusal lines are not used, because the auth log's rotation is not shown to be size-bounded. The email at more than 20 in 10 minutes is in R7.
+- **Pages: the code first, never the status alone.** `AUTH_BUSY` is used by no other answer. The client-IP 503 has no code, and send-code's `mailer_unavailable` means mail is not set up. The first branch on every surface is `status === 503 && code === 'AUTH_BUSY'` → `SERVER_BUSY` (`apps/web/src/lib/auth/messages.ts`, DESIGN 5.15 `#server-busy`), with placement as in ux's hand-off.
   - `routes/sign-in/+page.svelte`: `/sign-in/email`
   - `routes/sign-up/+page.svelte`: `/sign-up/email`
   - `routes/sign-in/reset/+page.svelte`: `/reset-password`
-  - `lib/second-step/ConfirmItsYou.svelte`: `/second-step/reauth`, `/second-step/send-code`
-  - `lib/second-step/SecondStepSetup.svelte`: `/second-step/send-code`, `/two-factor/enable`, `/two-factor/generate-backup-codes`
-  - `lib/second-step/PanelAction.svelte`: `/two-factor/disable`
+  - `lib/second-step/ConfirmItsYou.svelte`: reauth, send-code
+  - `lib/second-step/SecondStepSetup.svelte`: send-code, enable, generate-backup-codes
+  - `lib/second-step/PanelAction.svelte`: disable
 
-  Each of those routes is in R2's marked list. No page retries on its own.
-- **Invariant: a busy refusal changes nothing, so "try again" stays true.** No row is written. No reset token is consumed. No invitation is claimed. No verification, challenge or counter row is spent, and no cookie is set.
-  - Step 1 opens no transaction and runs no handler, so the invariant holds by construction.
-  - Step 2, read: `/reset-password` hashes before `consumeVerificationValue` (password.mjs:160-162). That route runs outside a transaction, so the library's order alone keeps the token. `/sign-up/email` hashes before `createUser` (sign-up.mjs:214), where `userCreateBefore` claims the invitation, and its `withContextFreeTx` rolls back on the 503. The reauth and send-code verify comes before the challenge is spent or written (reauth.ts:143, anchor.ts:63), and their 5xx rolls back (`COMMITS_REFUSAL` keeps only 4xx).
-  - Pinned by R4.2: after a library upgrade, the test fails if the order changes.
+  No page retries on its own.
 
-## R4. Proof (seams the tests go through)
-1. **Unit, `packages/auth/src/hash-limit.test.ts`:** with stub runs, never more than `cap` active, never more than `cap+queue` tickets. With no ticket free, `admit` refuses at once. A wait past the limit is refused. A throwing run frees its slot. An unadmitted run takes a ticket or is refused. Red with `cap: Infinity`.
-2. **Route, `tests/db/auth-hash-busy.test.ts`** (with a DB_AREAS entry in `infra/ci/changes.mjs`), through `handleAuthRequest` with an injected limiter (`AuthInput.hashLimiter`):
-   - With every ticket held: each marked route answers the R3 503, writes no row and opens no transaction (the pool's `totalCount` does not change).
-   - With tickets free and run slots held: the wait expires, then 503 and rollback.
-   - A listed password on sign-up still answers 400 `PASSWORD_TOO_COMMON`.
-   - The invariant (R3), for step 1 and step 2. After a busy `/reset-password`, the same token resets the password once the limiter is free. After a busy `/sign-up/email`, the same invitation signs up. After a busy `/second-step/reauth`, the same challenge is accepted.
-   - Completeness: every marked route is driven to its hash with a free limiter and logs no `auth.hash_unadmitted`.
-3. **Burst, `tests/infra/deploy-real/1-z-auth-memory.test.ts`**, devops-170 and qa-170, as in devops §1 to §3. The driver runs from `web` to `http://auth:3000`, with the healthcheck overlapping each burst. Load: 3 rounds of 60 at once, against 6 tickets. The asserts are devops §2's, at the staging limit and again at prod's (R5).
-4. **Pages, `apps/web/src/auth-busy.test.ts`:**
+## R4. Proof
+1. **Unit, `packages/auth/src/hash-limit.test.ts`** (runs alone), with stub runs:
+   - never more than `cap` active, `cap+queue` tickets, or `perAddress` tickets per key;
+   - `admit` with no ticket free refuses at once;
+   - a wait past the limit is refused, and the expired waiter never runs (H11);
+   - an abort while waiting frees the place (H11);
+   - a throwing run frees its slot (H5);
+   - an unadmitted run takes a ticket or is refused.
+
+   Red with `cap: Infinity`.
+2. **Route, `tests/db/auth-hash-busy.test.ts`** (with a DB_AREAS entry in `infra/ci/changes.mjs`), through `handleAuthRequest` with `AuthInput.hashLimiter` injected:
+   - **H3:** the inner hash and verify are a slow stand-in that records peak concurrency. 12 requests in parallel on each table-A row see at most 2 runs: sign-in known, unknown and OAuth-only; sign-up with an invitation; reset with a live token; change-password; two-factor disable; reauth; anchor. Red with the cap removed.
+   - **Every ticket held:** each marked route answers the 503 with no pool client taken (`totalCount` unchanged). A third request from one address is refused `per_address` while other addresses are admitted (H15).
+   - **H7:** cap + Q + `AUTH_POOL_MAX` parallel sign-ins. None waits past D, and `/ok` and a session read answer throughout.
+   - **H9:** a byte-compare of step 1's Response, step 2's (rewritten) Response, and step 2's for a known and an unknown email.
+   - **H10, after a busy answer:**
+     - sign-up: the invitation is still live and the same invitation then signs up;
+     - reset: the token is still live and then resets;
+     - reauth: no wrong attempt is counted and the challenge is then accepted;
+     - sign-in: no `app.sign_in_record` row and nothing counted toward the sign-in-failure alert.
+   - **H12:** with every slot held, a listed password on `/change-password` and `/sign-up/email` answers its 400 at once.
+   - **Completeness:** each marked route, driven to its hash, logs no `auth.hash_unadmitted`.
+3. **Static scan, H2:** extend POLY-168's scan (`common-password.test.ts`, `common-password-sites.json`).
+   - (a) Every `password.hash(`, `password.verify(`, `checkPassword(` and `validatePassword(` site in the `better-auth` and `@better-auth/passkey` dist is listed and classified; an unlisted site fails.
+   - (b) No source in `packages/**`, `apps/**`, `scripts/**` or `bin/**` (tests excluded) imports `scrypt`/`scryptSync`, or `hashPassword`/`verifyPassword` from `better-auth/crypto` or `@better-auth/utils/password`, except `hash-limit.ts`.
+   - (c) A red case for each form.
+4. **Burst, `tests/infra/deploy-real/1-z-auth-memory.test.ts`** (devops-170, qa-170; devops §1 to §3, H17 to H20):
+   - The driver runs from `web` to `http://auth:3000`, with distinct addresses and the healthcheck overlapping (F2). At least 10 rounds of at least 50, known and unknown mixed.
+   - It reads `mem_limit` from the compose files and runs at staging's and at prod's limit.
+   - Asserts: no OOM kill and the restart count unchanged; peak ≤ limit − 32 MiB; every answer is 200, 401 or the R3 503 (no other 5xx, no reset connection); at least one 503 and one 401; a correct sign-in answers 200 afterwards.
+   - The no-cap red is a one-time recorded run, by the overlay of `hash-limit.ts` (H20). The standing reds are R4.1 and R4.2.
+5. **Pages, `apps/web/src/auth-busy.test.ts`:**
    - Each surface in R3 shows `SERVER_BUSY` for 503 `AUTH_BUSY`.
-   - `send-code` 503 `AUTH_BUSY` shows the busy line, not the no-mail step. `send-code` 503 `mailer_unavailable` still shows no-mail.
-   - A 503 with no code does not show the busy line.
-   - The typed values and the `aria` pins are as in `ux-copy-handoff.md`, "Tests should pin".
+   - send-code with `AUTH_BUSY` shows busy, not no-mail; with `mailer_unavailable` it shows no-mail.
+   - A 503 with no code shows no busy line.
+   - The typed-value and `aria` pins are from ux's "Tests should pin".
 
-## R5. Answers to devops §6
-- **Order:** the uncapped amd64 baseline (levels 1 to 4, limit raised to 1g, devops §1) runs on this branch before backend's change merges into it. Then backend lands, then the capped measurement at 192m and 256m. The limit rule: the smallest multiple of 32 MiB that is at least the 15-sample maximum at cap 2 (healthcheck overlapping) plus the margin. It goes in as addendum 1, with the run URLs.
-- **Prod in the same run:** yes, by `docker update` to `prod.yml`'s value.
+## R5. Measurement (devops §6, H17 to H19)
+- **Order:** the uncapped amd64 baseline (levels 1 to 4, limit raised to 1g) runs on this branch before backend's change merges into it. Then backend's change lands, then the capped measurement at 192m and 256m, with settled `anon` reported per round (H19).
+- **If `anon` climbs across rounds:** a glibc tunable is set in compose and the run repeats. The limit is never raised to absorb it.
+- **Limit rule:** the smallest multiple of 32 MiB at or above the 15-sample maximum at cap 2 (healthcheck overlapping) plus 32 MiB (H18). Prod is checked in the same run. It goes in as addendum 1, with run URLs and the runs per second for R3's Q check.
 - **`deploy` CI filter:** agreed. Add `packages/auth/`, `apps/auth/src/`, `packages/db/src/startup.ts` and `pnpm-lock.yaml`, with cases in `tests/ci/changes.test.ts`.
-- **Red proof:** a one-time no-cap run, recorded with its numbers, plus the load asserts (≥ 1 503, peak ≥ idle + 50 MiB) as the standing check, unless seceng's conditions require a permanent one.
-- **Margin, rollback gap (§5 options), alert channel (§4):** _slots for seceng-170 and the team-lead._
 
 ## R6. Paths
-- **Build (POLY-170e):** `packages/auth/src/hash-limit.ts` (new), `options.ts`, `handler.ts`, `route-policy.ts`, `index.ts` (all `packages/auth/src/`), `packages/db/src/startup.ts`, `apps/web/src/lib/auth/messages.ts`, `apps/web/src/routes/sign-in/+page.svelte`, `sign-up/+page.svelte`, `sign-in/reset/+page.svelte`, `apps/web/src/lib/second-step/ConfirmItsYou.svelte`, `SecondStepSetup.svelte`, `PanelAction.svelte` (all `apps/web/src/lib/second-step/`), `apps/web/src/lib/auth/auth.css`.
-- **Tests (POLY-170d):** `packages/auth/src/hash-limit.test.ts`, `packages/auth/src/route-policy-shape.test.ts` (the new flag), `tests/db/auth-hash-busy.test.ts`, `apps/web/src/auth-busy.test.ts`, `tests/infra/deploy-real/1-z-auth-memory.test.ts` (with devops).
-- **Infra (POLY-170f):** `infra/ci/changes.mjs`, `tests/ci/changes.test.ts`, `infra/compose/staging.yml`, `infra/compose/prod.yml`, `infra/deploy/compose-allow.json`, `tests/infra/baseline.ts`, the alert files (`infra/ops/**`, `infra/provision.sh`, `tests/infra/ops/**`), `docs/INFRA/**`.
-- **Docs:** `docs/SECURITY/**` (POLY-170b), `docs/DESIGN/**` (POLY-170c), `docs/ARCH/**` (POLY-170a: one sentence in the `packages/auth` row giving the admission ticket, the cap, and the rule tying them to the auth pool size).
+- **Build (POLY-170e):**
+  - `packages/auth/src/`: `hash-limit.ts` (new), `options.ts`, `handler.ts`, `route-policy.ts`, `index.ts`
+  - `apps/auth/src/http.ts`
+  - `packages/db/src/startup.ts`
+  - `apps/web/src/lib/auth/`: `messages.ts`, `auth.css`
+  - `apps/web/src/routes/`: `sign-in/+page.svelte`, `sign-up/+page.svelte`, `sign-in/reset/+page.svelte`
+  - `apps/web/src/lib/second-step/`: `ConfirmItsYou.svelte`, `SecondStepSetup.svelte`, `PanelAction.svelte`
+- **Tests (POLY-170d):**
+  - `packages/auth/src/`: `hash-limit.test.ts`, `common-password.test.ts`, `common-password-sites.json`, `route-policy-shape.test.ts`
+  - `tests/db/auth-hash-busy.test.ts`
+  - `apps/web/src/auth-busy.test.ts`
+  - `tests/infra/deploy-real/1-z-auth-memory.test.ts` (with devops)
+- **Infra (POLY-170f):**
+  - `infra/ci/changes.mjs`, `tests/ci/changes.test.ts`
+  - `infra/compose/staging.yml`, `infra/compose/prod.yml`, `infra/deploy/compose-allow.json`, `tests/infra/baseline.ts`
+  - the alert files, per R7
+  - `docs/INFRA/**`
+- **Docs:**
+  - `docs/SECURITY/**` (POLY-170b: T-106, C-91, R-36, §9, and the H16 residual in Open Risks)
+  - `docs/DESIGN/**` (POLY-170c)
+  - `docs/ARCH/**` (POLY-170a: one sentence in the `packages/auth` row giving the admission ticket, the cap, the per-address share, and the rule tying them to the auth pool size)
+
+## R7. Open slots (not final until filled)
+- **Alert scope (H21, H22's email, devops §4):** _seceng-170 addendum and the Principal's decision; sha to come from the team-lead._
+- **`mem_limit` rollout (devops §5 options a/b/c, rollback gap):** _seceng-170 addendum and the team-lead; sha to come._
 
 ## Folded conditions
-- devops-170 @ 6a04749c: F1 → R2. F2 (healthcheck inside the limit) → R4.3, R5. §1 to §3 → R4.3, R5. §6 → R5.
-- ux-170 @ 27135b6e:
-  - Six surfaces → R3 list.
-  - The 503 collision → the code-first rule, `AUTH_BUSY` (R3).
-  - Token and invitation unspent → the R3 invariant, R4.2.
-  - The pins → R4.4.
-- seceng-170: _pending._
+- **seceng-170 @ 418b5601:**
+  - H1 → R1; H2 → R4.3; H3 → R4.2; H4 → R2.
+  - H5 → R4.1; H6 → R3; H7 → R2, R4.2; H8 and H9 → R3, R4.2.
+  - H10 → R3, R4.2; H11 → R2, R4.1; H12 → R1, R4.2; H13 and H14 → R1 (accepted, no control); H15 → R2, R4.2.
+  - H16 → SECURITY (R6).
+  - H17 to H20 → R4.4, R5.
+  - H21 and H22's email → R7; H22's log line → R3.
+- **devops-170 @ 6a04749c:**
+  - F1 → R2.
+  - F2 → R4.4.
+  - §1 to §3 → R4.4, R5.
+  - §4 and §5 → R7.
+  - §6 → R5.
+- **ux-170 @ 27135b6e:**
+  - the six surfaces and the code-first rule → R3;
+  - token and invitation left unspent → R3, R4.2;
+  - the pins → R4.5.
