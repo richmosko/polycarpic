@@ -1,7 +1,7 @@
 # POLY-170 gate 1 ruling: cap on concurrent scrypt runs (architect-170)
 
 **Status: FINAL (gate 1).** Folded in:
-- seceng-170: H1–H22 and §I (`seceng-conditions.md` @ ce5dbac5)
+- seceng-170: H1–H25 (`seceng-conditions.md` @ 153274fa; §J numbers the §I rulings as H23–H25)
 - devops-170 (`devops-notes.md` @ 6a04749c)
 - ux-170 (`ux-copy-handoff.md` @ 27135b6e)
 
@@ -121,32 +121,34 @@ Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.
   - `docs/ARCH/**` (architect, landing with the gate-4 verdict so it describes what was built: one sentence in the `packages/auth` row giving the admission ticket, the cap, the per-address share, and the rule tying them to the auth pool size)
 
 ## R7. Rollout, status line, alert
-- **`mem_limit` rollout (devops §5, seceng §I):**
+- **`mem_limit` rollout (devops §5, H24):**
   - (a) If R5's margin holds at 192m, no limit changes, and no install is needed.
   - Otherwise (b): one staging deploy with the operator present. A recovery step is written into the INFRA runbook before it runs: re-run `infra/ops/install.sh <target> --commit <previous merge sha>`, which restores the old pin so the old release deploys again. That step is shown to work on staging, or named in the runbook as untested.
   - (c), a pin that accepts two values, is refused (it weakens the guard).
   - Prod has no `current` yet, so the first change has no gap there. The later-prod-change gap is a follow-up for the team-lead to file.
-- **Status line, in this loop whichever way the alert goes (seceng §I condition 2):** `polycarpic-ops status` shows RED for auth when its `RestartCount`, or its cgroup `memory.events oom_kill`, is above zero since the container started.
+- **Status line, in this loop whichever way the alert goes (H23 condition 2):** `polycarpic-ops status` shows RED for auth when its `RestartCount`, or its cgroup `memory.events oom_kill`, is above zero since the container started.
   - It is read-only, needs no secret and sends nothing.
   - A new container from a deploy starts at zero, so it is not a failure.
   - A failed docker or cgroup read shows RED, never OK.
   - Built by devops-170 in `infra/ops/status/02_app.py` (or a new `10_auth_restarts.py` beside it), with fake-input and clean-input tests in `tests/infra/ops/`.
   - It is not an alert: it shows only when someone runs `status`.
 - **The alert (H21, H22's email, devops §4): the Principal decides.**
-  - seceng recommends deferring it to a named slice of POLY-103 on four conditions:
+  - seceng's H23 recommends deferring both alerts (the restart/OOM alert and the busy-refusal email) to POLY-103. Neither is a condition of merging. The deferral holds on three conditions:
     1. the R4.4 burst check is in CI, with its one recorded no-cap red run;
     2. the status line above;
-    3. the auth-restart alert blocks the first prod deploy (the team-lead files that edge);
-    4. INFRA §6.5 and SECURITY §9 say the alert is not in force until then.
+    3. the POLY-103 alert slice blocks the first prod deploy (the team-lead files that edge).
+  - Until then, INFRA §6.5, SECURITY §9 and R-36 say both alerts are not in force.
   - Channel when built: a Healthchecks ping on a host-only URL, where silence also alerts. Not Resend from root.
-  - The residuals are as written in `seceng-conditions.md` §I, for the team-lead to relay.
+  - The residual is as written in H23, for the team-lead to relay.
+  - R-36's approver stays "The Principal (to confirm)" until the team-lead records the answer (H25).
   - Nothing in R1 to R6, or in the status line, depends on this decision. If the Principal chooses "build now", its paths go in by the team-lead's addendum.
   - The decision: _team-lead addendum, one line._
 - **No-cap red:** one recorded run (R4.4); not a standing job.
 
 ## Folded conditions
-- **seceng-170 @ 418b5601, §I @ ce5dbac5:**
-  - §I: R2 accepted → R2; F2 margin → R5; §4 deferral and its four conditions → R7; §5 → R7; red run one-time → R4.4, R7; the H22 reason → R3.
+- **seceng-170 @ 418b5601, H23–H25 @ 153274fa:**
+  - §I: R2 accepted → R2; F2 margin → R5; red run one-time → R4.4, R7; the H22 reason → R3.
+  - H23 (alert deferral, three conditions) → R7; H24 (rollout) → R7; H25 (R-36 approver) → R7.
   - H1 → R1; H2 → R4.3; H3 → R4.2; H4 → R2.
   - H5 → R4.1; H6 → R3; H7 → R2, R4.2; H8 and H9 → R3, R4.2.
   - H10 → R3, R4.2; H11 → R2, R4.1; H12 → R1, R4.2; H13 and H14 → R1 (accepted, no control); H15 → R2, R4.2.
