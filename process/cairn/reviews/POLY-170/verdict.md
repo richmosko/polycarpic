@@ -1,6 +1,6 @@
 # POLY-170 gate 4 verdict (architect-170)
 
-**Verdict: pass, with one acceptance criterion pending.** The OOM-restart alert is the Principal's decision and is recorded as pending, not passed. Built sha: `5fc05161` (gate.md @ 6bc012f3, CI dispatch 46320652040, 10/10 green). The test-only follow-up `e977aada` (Red 5) is included. Origin head when read: 38af3241. Reviews: security-review.md approves the ruling, the build, devops's part and the gate (@ 51c67c04). design-review.md passes (@ c5beeb08), with F1 fixed @ e42f285c.
+**Verdict: pass.** One acceptance criterion, the OOM-restart alert, is deferred to POLY-103 by the Principal's decision (2026-11-29). It is not passed. Built sha: `5fc05161` (gate.md @ 6bc012f3, CI dispatch 46320652040, 10/10 green). The test-only follow-up `e977aada` (Red 5) is included. Origin head when read: 38af3241. Reviews: security-review.md approves the ruling, the build, devops's part and the gate (@ 51c67c04). design-review.md passes (@ c5beeb08), with F1 fixed @ e42f285c.
 
 ## Against the ruling
 
@@ -28,7 +28,7 @@
 | `UV_THREADPOOL_SIZE` not the control | passed | not set anywhere in `infra/`, `apps/` or `packages/` (grep) |
 | `mem_limit` from an amd64 measurement of the real service at the cap, ≥ 32 MiB spare, CI check | passed | A2: 197.2 max, 58.8 spare at 256m; the standing burst check in `deploy-real` |
 | burst leaves the service up, excess answered 503 | passed | 46320652040 table (3036 and 3124 busy 503s, 0 kills) |
-| an OOM restart raises an alert | **pending: the Principal's decision.** The H23 deferral conditions are built in this loop: the CI burst check with its no-cap run, and the status line | R7 |
+| an OOM restart raises an alert | **deferred to POLY-103 by the Principal's decision** (2026-11-29; DECISIONS "2026-11-29 — Auth alerts deferred to POLY-103"). H23's conditions are built in this loop: the CI burst check with its no-cap run, and the status line. The POLY-103 slice blocks the first prod deploy | R7 |
 | SECURITY records the threat and control; INFRA the limits and the measurement | passed | SECURITY T-106, C-91, R-36 (approved @ 51c67c04); INFRA §2.2 auth limit, §8.15 |
 
 ## Beyond R6 (accepted)
@@ -43,7 +43,7 @@
 - The status line's RED on a real restart.
 
 ## Follow-ups (for the team-lead to file or place)
-- The alert: the Principal's decision. If deferred: the POLY-103 slice (restart/OOM ping and the busy email), blocking the first prod deploy (H23); and R-36's approver (H25).
+- The alert, deferred by the Principal: the POLY-103 slice (restart/OOM ping and the busy email), with its edge blocking the first prod deploy (H23); and R-36's approver (H25).
 - The later-prod-limit-change gap in the guard's rollback (H24).
 - Other auth routes still wait on the pool with no deadline. This was there before the loop and is out of scope (§I F1).
 - People behind one home address share two places (H15); watch for real users meeting the busy answer.
