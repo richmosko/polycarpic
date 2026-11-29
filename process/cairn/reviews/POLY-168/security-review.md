@@ -74,3 +74,34 @@ That "no context" branch is a pass, so nothing of ours may hash a new password o
 - Reaching the backstops in a test would need a way to give the loader a different expected digest. That is the very option P12 must not have, so I do not want one added.
 
 POLY-168b is done; it can close at this commit.
+
+## Auth memory headroom (deploy-real red)
+
+Input: backend-168's measurements (hand-off `2026-11-29-backend-168-auth-memory.md`, not tracked). They are one run each, on arm64, against a stand-in with no pool or listener, so every figure is an estimate. The compose files say `auth` has `mem_limit: 192m` on staging and `256m` on prod, and `restart: unless-stopped`.
+
+**1. Merge: yes, with only the helper fix.**
+
+- The red is the test helper's second auth process sharing the 192 MiB container. A helper that calls the library's `hashPassword` directly fixes it and changes no product code.
+- The crash at four hashes at once exists on `main` already. This branch takes about 3 to 15 MiB more and does not create that crash.
+- The list path also saves memory: a listed password is refused before scrypt runs.
+- What the branch does do: on staging, the margin at three hashes at once falls from about 24 MiB to about 8 (estimate). The real service, with its pool and listener, may already have no margin left there. Staging alone is exposed, and Docker restarts the container.
+- So the merge is acceptable only if the new issue below is next work, and done before any production deployment.
+
+**2. The existing issue: Medium. Anyone online can repeatedly knock out sign-in. Nothing leaks.**
+
+- **Attack.** Four sign-in requests at the same moment, from one IP address, unauthenticated, with any email. An unknown email still runs scrypt (the timing hash), and a known one runs it in `verify`. The limit of 5 a minute per IP lets 4 through.
+- **Effect.** The auth container is killed for running out of memory (it holds no more than about 3 hashes on staging). Docker restarts it, so sign-in, sign-up and reset fail for everyone for a few seconds. Requests in flight fail, and the attacker can repeat this every minute from each address.
+- **Estimate.** Prod's 256m probably survives 4 at once, because libuv runs no more than 4 (unmeasured), but the margin is thin.
+- **Not affected.** No data leaks and no check is bypassed.
+
+**Remedy for the new issue:**
+
+- **a. A cap on scrypt work in the process.** One semaphore around both `password.hash` and `password.verify` in `packages/auth`. The hash wrapper is already ours; `verify` gets the same wrapper. The cap is 2 at once. The wait queue is bounded (32, estimate), and a request beyond it gets 503 with no hash run. A request that has waited past a deadline (2 s, estimate) also gets 503. This bounds memory whatever the traffic.
+  - Tests: a burst of N parallel sign-ins never has more than 2 scrypt runs active, shown red with the cap removed; and the queue overflow answers 503.
+- **b. `UV_THREADPOOL_SIZE`: not the remedy.**
+  - It caps every libuv job (file reads, `dns.lookup`, crypto), not only scrypt.
+  - Its queue is unbounded, so a burst becomes an unbounded wait instead of a refusal.
+  - It may be set as well, but it does not replace (a).
+- **c. The memory limit is chosen by measurement, not raised blindly.** Measure on amd64 (CI), with the real service (pool and listener). `mem_limit` must leave at least 32 MiB spare at the cap from (a), on staging and on prod. A CI check that runs the burst against the image under each compose limit keeps it true.
+- **d. Make the crash visible.** An out-of-memory kill or restart of `auth` raises the existing service-down alert (devops: confirm it does).
+- **e. The per-account wrong-password limit stays its own issue** (it is in the length analysis, section 5). It addresses guessing, not this crash.
