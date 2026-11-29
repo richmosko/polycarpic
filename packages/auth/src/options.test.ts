@@ -120,8 +120,18 @@ describe('POLY-88 provider options', () => {
     expect(on.account.accountLinking).toEqual({ enabled: true, disableImplicitLinking: true, trustedProviders: [], allowDifferentEmails: false, requireLocalEmailVerified: true, updateUserInfoOnLink: false, allowUnlinkingAll: false });
     expect(on.account.storeAccountCookie).toBeUndefined();
   });
-  it('the password is 12 to 128 characters, set explicitly  [red if: either option is left to the library default of 8 and 128]', () => {
-    expect([on.emailAndPassword.minPasswordLength, on.emailAndPassword.maxPasswordLength]).toEqual([12, 128]);
+  it('the password is 10 to 128 characters, set explicitly (POLY-168)  [red if: either option is left to the library default of 8 and 128]', () => {
+    expect([on.emailAndPassword.minPasswordLength, on.emailAndPassword.maxPasswordLength]).toEqual([10, 128]);
+  });
+  it('POLY-168 R1.4d: the common-password plugin is installed, cookieLifetime is still last, and no other plugin touches password in its init  [red if: the list check is not installed, or another plugin replaces password.hash]', () => {
+    const ids = (on.plugins ?? []).map((p: any) => p.id);
+    expect(ids).toContain('common-password');
+    expect(ids.at(-1)).toBe('cookie-lifetime');
+    for (const p of on.plugins.filter((x: any) => x.id !== 'common-password')) expect(String(p.init ?? ''), p.id).not.toMatch(/password\s*[:.=]/);
+  });
+  it('POLY-168 R3.4: no AuthInput field turns the list off or names another one  [red if: a caller can build auth without the check]', () => {
+    const off: any = authOptions({ ...input, commonPasswordsPath: '/dev/null', commonPasswords: new Set(), skipCommonPasswordCheck: true } as never);
+    expect((off.plugins ?? []).map((p: any) => p.id)).toContain('common-password');
   });
   it('/sign-in/social and /link-social are limited to 5 a minute, and /callback/* stays  [red if: either leaves LIMITED]', () => {
     for (const p of ['/sign-in/social', '/link-social', '/unlink-account', '/callback/*']) expect(on.rateLimit.customRules[p], p).toEqual({ window: 60, max: 5 });
