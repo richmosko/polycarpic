@@ -8,7 +8,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
-  import { BUSY_HOLD_MS, isServerBusy, SERVER_BUSY, SIGN_IN_REFUSED, TOO_MANY } from '../../lib/auth/messages';
+  import { BUSY_HOLD_MS, SERVER_BUSY, SIGN_IN_REFUSED, TOO_MANY } from '../../lib/auth/messages';
   import { safeNext } from '../../lib/safe-next';
   import Icon from '../../lib/shell/Icon.svelte';
 
@@ -58,7 +58,7 @@
         body: JSON.stringify({ email, password }),
       });
       const body = await res.json().catch(() => ({}));
-      if (isServerBusy(res.status, body.code)) {
+      if (res.status === 503 && body.code === 'AUTH_BUSY') {
         serverBusy = true;
         hold = BUSY_HOLD_MS;
       } else if (res.status === 429) error = TOO_MANY;

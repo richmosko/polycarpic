@@ -9,7 +9,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import ProviderMark from '../../lib/auth/ProviderMark.svelte';
   import { extractInvitationCode } from '../../lib/auth/invitation-code';
-  import { BUSY_HOLD_MS, isServerBusy, PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
+  import { BUSY_HOLD_MS, PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
   import Icon from '../../lib/shell/Icon.svelte';
@@ -121,7 +121,7 @@
         body: JSON.stringify({ name, email, password, invitationToken }),
       });
       const body = await res.json().catch(() => ({}));
-      const turnedAway = isServerBusy(res.status, body.code);
+      const turnedAway = res.status === 503 && body.code === 'AUTH_BUSY';
       // A busy answer keeps what was typed, the code included: pressing the button again is all it takes.
       if (!held && !turnedAway) code = '';
       if (turnedAway) {

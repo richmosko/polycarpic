@@ -5,7 +5,7 @@
   import { Dialog } from 'bits-ui';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { onDestroy } from 'svelte';
-  import { BUSY_HOLD_MS, isServerBusy, SERVER_BUSY } from '../auth/messages';
+  import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import { safeNext } from '../safe-next';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
@@ -125,7 +125,7 @@
     });
   };
   /** Checked before any other reading of an answer: a busy 503 is not "no mail". */
-  const turnedAway = (r: { status: number; body: { code?: string } }) => (serverBusy = isServerBusy(r.status, r.body.code));
+  const turnedAway = (r: { status: number; body: { code?: string } }) => (serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY');
   const lapsed = (r: { status: number; body: { code?: string } }) => {
     if (r.status === 403 && r.body.code === 'email_confirmation_required') {
       step = 'restart';

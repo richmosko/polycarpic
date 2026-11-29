@@ -6,7 +6,7 @@
   import { Dialog } from 'bits-ui';
   import { invalidateAll } from '$app/navigation';
   import { onDestroy, onMount, tick } from 'svelte';
-  import { BUSY_HOLD_MS, isServerBusy, SERVER_BUSY } from '../auth/messages';
+  import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
   import { getCredential, type RequestOptionsJSON } from './webauthn';
@@ -77,7 +77,7 @@
   }
   /** A refusal, by status and code only (Addendum 4); the service's message is never shown. */
   function refused(r: { status: number; body: { code?: string } }) {
-    serverBusy = isServerBusy(r.status, r.body.code);
+    serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY';
     if (serverBusy) error = '';
     else if (r.status === 401) location.assign('/sign-in');
     else if (r.status === 429 && r.body.code === 'ACCOUNT_TEMPORARILY_LOCKED') paused = true;

@@ -2,7 +2,7 @@
   // POLY-137 R2.5: the token arrives in the fragment (RC5). It is read here, in the browser, and the fragment is removed at once.
 
   import { tick } from 'svelte';
-  import { BUSY_HOLD_MS, isServerBusy, PASSWORD_HELP, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY } from '../../../lib/auth/messages';
+  import { BUSY_HOLD_MS, PASSWORD_HELP, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY } from '../../../lib/auth/messages';
 
   let token = '';
   let pw = $state('');
@@ -59,7 +59,7 @@
         body: JSON.stringify({ token, newPassword: pw }),
       });
       const body = (await res.json().catch(() => ({}))) as { code?: string };
-      if (isServerBusy(res.status, body.code)) {
+      if (res.status === 503 && body.code === 'AUTH_BUSY') {
         serverBusy = true;
         hold = BUSY_HOLD_MS;
       } else if (res.ok) view = 'done';

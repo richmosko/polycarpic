@@ -3,7 +3,7 @@
   // (asks a name). Browser fetches to /api/auth/*, same mounting and clearing rules as the set-up dialog (R3.0, R3.5).
   import { Dialog } from 'bits-ui';
   import { invalidateAll } from '$app/navigation';
-  import { BUSY_HOLD_MS, isServerBusy, SERVER_BUSY } from '../auth/messages';
+  import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
   import { createCredential, type CreationOptionsJSON } from './webauthn';
@@ -33,7 +33,7 @@
       if (kind === 'removeApp') {
         const r = await api('POST', '/two-factor/disable', { password });
         password = '';
-        serverBusy = isServerBusy(r.status, r.body.code);
+        serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY';
         if (serverBusy) return;
         if (!r.ok) {
           error = r.body.code === 'invalid_password' ? "That password isn't right." : 'That did not work. The database may refuse removing your last method.';
