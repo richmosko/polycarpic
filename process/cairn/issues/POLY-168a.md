@@ -1,7 +1,7 @@
 ---
 id: POLY-168a
 title: Password list ruling
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-168
 blocked_by: []
@@ -11,6 +11,11 @@ stage: plan
 estimate.cost_usd: "6.00"
 estimate.tokens: 2000000
 estimate.gate_cycles: 1
+actual.cost_usd: "2.4687"
+actual.tokens: 4677746
+actual.gate_cycles: 0
+actual.wall_clock: null
+ratio: "0.41"
 labels: []
 priority: null
 pr: null
