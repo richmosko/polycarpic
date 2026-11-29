@@ -7,7 +7,7 @@ parent: null
 blocked_by: []
 assignee: backend-lead
 labels: [auth, security, infra]
-priority: high
+priority: P1
 pr: null
 created: 2026-11-29
 updated: 2026-11-29
