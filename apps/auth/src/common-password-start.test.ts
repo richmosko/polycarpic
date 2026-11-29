@@ -1,7 +1,7 @@
 // POLY-168 (ruling @ ecc85d89 R3.5; seceng P12, P22.4): a missing or bad common-password list stops the sign-in service before any pool
 // or listener, and fails `auth check-config`. No database: @poly/db/startup is a recorder, so "no pool" is observed, not assumed. The built
 // image is checked at the gate. Assumed: startAuthService(env, { commonPasswordsPath }) (development only), and
-// checkCommonPasswordList(path?) -> 0 | 1 exported by packages/auth/src/common-password.ts or apps/auth/src/main.ts.
+// checkCommonPasswordList(path?) -> 0 | 1, exported by apps/auth/src/main.ts.
 // Titles end [red if: ...].
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,11 +40,7 @@ const envFor = (appEnv: string): Record<string, string> => {
 };
 
 let main: any;
-let lib: any;
-beforeAll(async () => {
-  main = await import('./main.ts');
-  lib = await import('../../../packages/auth/src/common-password.ts');
-}, 120_000);
+beforeAll(async () => { main = await import('./main.ts'); }, 120_000);
 beforeEach(() => { startup.calls.length = 0; });
 const startErr = (appEnv: string, deps?: unknown): Promise<any> => main.startAuthService(envFor(appEnv), deps).then(async (s: any) => { await s.close(); return null; }, (e: unknown) => e);
 
@@ -74,7 +70,7 @@ describe('P12: a bad list refuses start, before any pool or listener', () => {
 
 describe('P12: auth check-config covers the list', () => {
   const check = (path?: string): { code: number; err: string } => {
-    const fn = lib.checkCommonPasswordList ?? main.checkCommonPasswordList;
+    const fn = main.checkCommonPasswordList;
     expect(typeof fn, 'checkCommonPasswordList is exported').toBe('function');
     let err = '';
     const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((c: unknown) => { err += String(c); return true; }) as never);

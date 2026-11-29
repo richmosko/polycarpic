@@ -227,7 +227,7 @@ function siteFaults(sites: ReturnType<typeof hashSites>, rows: Row[], setPaths: 
     else if (r.class === 'server-only' && r.route in routes) out.push(`${key(r)}: ${r.route} is mounted, so it is not server-only`);
   }
   const setRoutes = [...new Set(rows.filter((r) => r.class === 'set').map((r) => r.route!))].sort();
-  if (JSON.stringify(setRoutes) !== JSON.stringify([...setPaths].sort())) out.push(`set routes ${setRoutes.join()} != SET_PATHS ${[...setPaths].sort().join()}`);
+  if (JSON.stringify(setRoutes) !== JSON.stringify([...setPaths].sort())) out.push(`SET_PATHS mismatch: rows classed set name ${setRoutes.join()}, SET_PATHS is ${[...setPaths].sort().join()}`);
   return out;
 }
 
@@ -242,7 +242,7 @@ describe('R1.4c, P7: every password.hash( site in better-auth and the passkey pl
     const r = rows();
     expect(siteFaults([...real(), { pkg: 'better-auth', file: 'api/routes/new.mjs', line: 1 }], r, SET_PATHS, AUTH_ROUTES).join('\n')).toMatch(/unclassified/);
     expect(siteFaults(real(), r.map((x, i) => (i === 0 ? { ...x, line: x.line + 1 } : x)), SET_PATHS, AUTH_ROUTES).join('\n')).toMatch(/stale/);
-    expect(siteFaults(real(), r, new Set([...SET_PATHS].filter((p) => p !== '/reset-password')), AUTH_ROUTES).join('\n')).toMatch(/!= SET_PATHS/);
+    expect(siteFaults(real(), r, new Set([...SET_PATHS].filter((p) => p !== '/reset-password')), AUTH_ROUTES).join('\n')).toMatch(/SET_PATHS mismatch/);
     expect(siteFaults(real(), r.map((x) => (x.route === '/change-password' ? { ...x, class: 'timing' as const } : x)), SET_PATHS, AUTH_ROUTES).join('\n')).toMatch(/timing site on a checked path/);
   });
 });

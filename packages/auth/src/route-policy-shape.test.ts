@@ -71,7 +71,7 @@ function bodyKeys(s: any): string[] {
   return [d.innerType, d.left, d.right, d.in, d.out, ...(d.options ?? [])].flatMap(bodyKeys);
 }
 /** The faults of {path -> body keys} against the flags. */
-const passwordRouteFaults = (routes: [string, string[]][], flags: Record<string, { setsPassword?: true }>): string[] =>
+const passwordRouteFaults = (routes: [string, string[]][], flags: Record<string, { class: string; setsPassword?: true }>): string[] =>
   routes.filter(([p, k]) => p in flags && (k.includes('password') || k.includes('newPassword')) && !flags[p]!.setsPassword && !READS_ONLY.includes(p)).map(([p]) => p);
 
 describe('POLY-168: no route sets a password without the check', () => {
