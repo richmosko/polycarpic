@@ -7,6 +7,10 @@ parent: POLY-168
 blocked_by: []
 assignee: backend-lead
 paths: [process/cairn/issues/POLY-168e.md, process/cairn/issues/POLY-168.md, process/cairn/reviews/POLY-168/**, packages/**, apps/auth/**, apps/web/src/**, infra/**, package.json, pnpm-lock.yaml, eslint.config.js]
+stage: execute
+estimate.cost_usd: "10.00"
+estimate.tokens: 3000000
+estimate.gate_cycles: 1
 labels: []
 priority: null
 pr: null

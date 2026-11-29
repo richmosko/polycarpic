@@ -7,6 +7,10 @@ parent: POLY-168
 blocked_by: []
 assignee: architect
 paths: [process/cairn/issues/POLY-168a.md, process/cairn/issues/POLY-168.md, process/cairn/reviews/POLY-168/**, docs/ARCH/**]
+stage: plan
+estimate.cost_usd: "6.00"
+estimate.tokens: 2000000
+estimate.gate_cycles: 1
 labels: []
 priority: null
 pr: null
