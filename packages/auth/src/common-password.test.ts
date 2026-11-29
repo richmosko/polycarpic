@@ -172,7 +172,8 @@ describe('P11: the module reaches no network', () => {
 
 // ---- R1.2, S1: nothing of ours hashes or sets a password outside the checked paths -----------------------------------------------------------
 const OWN_CALL = /\bsetPassword\s*\(|\bpassword\??\.hash\s*\(|\bhashPassword\s*\(/;
-const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+// One pass, so whichever comment opens first wins: a `/*` inside a line comment ("/api/auth/*") opens no block that hides code (POLY-170).
+const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, '');
 const ownCalls = (files: Record<string, string>) => Object.entries(files).filter(([, text]) => OWN_CALL.test(stripComments(text))).map(([f]) => f);
 const SKIP = new Set(['node_modules', 'build', 'dist', '.svelte-kit', '.turbo', 'tests', 'test-results', 'playwright-report']);
 function sources(dir: string, out: Record<string, string> = {}): Record<string, string> {
@@ -336,6 +337,7 @@ describe('POLY-170 H2(b): only hash-limit.ts imports scrypt or the library hash 
       utils: "import { verifyPassword } from '@better-auth/utils/password';",
       utilsNode: "const p = await import('@better-auth/utils/password.node');",
       dynamic: "const c = await import('better-auth/crypto');",
+      behindAGlob: "// serves /api/auth/*\nimport { scrypt } from 'node:crypto';\n/* a later block */",
     };
     expect(directScrypt(faulty)).toEqual(Object.keys(faulty));
     expect(directScrypt({ fine: "import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';\nimport { randomBytes } from 'node:crypto';", comment: "// import { scrypt } from 'node:crypto'\n/* scryptSync( */" })).toEqual([]);
