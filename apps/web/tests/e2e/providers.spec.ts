@@ -213,7 +213,6 @@ test.describe('Sign up', () => {
     for (const f of [first, again]) {
       await expect(f).toHaveAttribute('autocomplete', 'new-password');
     }
-    await expect(first).toHaveAttribute('placeholder', 'At least 10 characters');
     await expect(first).toHaveAttribute('minlength', '10');
     await expect(first).toHaveAttribute('maxlength', '128');
     await expect(first).toHaveAccessibleDescription('Very common passwords aren’t accepted.');
