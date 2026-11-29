@@ -213,7 +213,7 @@ describe('POLY-168: a password on the common list is refused on every path that 
       const t = await TARGETS[path]!();
       const five = '🦊🐙🦉🐝🦔';
       expect(five.length).toBe(10);
-      for (const pw of ['123456789 ', '   abcdefgh   ', five]) expect(await body(await t.send(pw)), JSON.stringify(pw)).toEqual(SHORT);
+      for (const pw of [five, '123456789 ', '   abcdefgh   ']) expect(await body(await t.send(pw)), JSON.stringify(pw)).toEqual(SHORT);
       await t.unchanged();
       await accepts(t, `${five}🦒🦓🦘🦙🦚`);
     });
