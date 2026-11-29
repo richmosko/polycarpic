@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: null
 pr: null
 created: 2026-11-12
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 loops. None blocks a feature; each is taken when the `db` job's same-day median on `main` nears its 100 s warning budget, or when a loop is already in the files concerned. The timing rule these serve: a loop's cost is the branch's battery-step median minus `main`'s at the merge base, same session, at least three runs each (POLY-87 ruling, "Timing guard").
@@ -101,3 +101,7 @@ From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Th
 ### @team-lead — 2026-11-28
 
 From POLY-88's finish gate (2026-11-28): `run_tests.py --gate finish` failed three times in a row on tests/test_otel_receiver_watchdog_attribution.py (ForeignSessionFilterTests: test_no_session_id_attribute_at_all_is_kept_unconditionally and test_own_session_with_a_direct_transcript_is_kept, each "0 != 1 ... got []"), with six teammate sessions and nine worktrees live. The same file passes alone (18 OK) and the whole suite passes with `--serial --gate finish` (2017 OK, 3 skipped); the branch changed nothing under scripts/cairn. The two tests depend on something the parallel run or the live sessions disturb.
+
+### @team-lead — 2026-11-29
+
+From POLY-168's CI (run 46304634033, db job): `tests/db/auth-service-main.test.ts` failed once with `listen EADDRINUSE 0.0.0.0:42368`. Its port is 41000 plus a pid-derived offset, inside Linux's ephemeral range (32768–60999), so a live socket can hold it on CI; macOS starts its range at 49152, so it cannot reproduce locally. `second-step-screens` uses an overlapping range. Fix: an OS-assigned port (freePort) in both files. Also from POLY-168: deploy-real's B4 helper started a second createAuth process inside the 192m auth container; it now hashes directly.
