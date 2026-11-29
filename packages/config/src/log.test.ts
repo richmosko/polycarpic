@@ -37,9 +37,23 @@ describe('the committed schema', () => {
   it('requires exactly ts, level, service, event', () => expect([...schema().required].sort()).toEqual(['event', 'level', 'service', 'ts']));
   it('declares exactly the allowed fields (SECURITY 9 "Logged" list + R3/R4 needs), and no free-text msg', () => {
     const keys = Object.keys(schema().properties).sort();
-    expect(keys).toEqual(['commit', 'count', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var'].sort());
+    expect(keys).toEqual(['commit', 'count', 'deadline', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'peak_waiting', 'per_address', 'queue_full', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
+  });
+  const BUSY = ['queue_full', 'deadline', 'per_address', 'peak_waiting'] as const;
+  it('POLY-170 A1: the four auth.busy fields are integers from 0 to 1000000, never a string  [red if: a count field is free text or unbounded]', () => {
+    for (const k of BUSY) expect(schema().properties[k], k).toEqual({ type: 'integer', minimum: 0, maximum: 1000000 });
+  });
+  it('POLY-170 H22: an auth.busy line carries all four counts and nothing is dropped  [red if: the allowlist drops the counts, so the line says only that something was busy]', () => {
+    const { log, json } = make();
+    const fields = { queue_full: 3, deadline: 4, per_address: 1, peak_waiting: 4 };
+    log.warn('auth.busy', fields);
+    const o = json()[0];
+    expect(o).toMatchObject(fields);
+    expect(o).not.toHaveProperty('dropped');
+    expect(validate(o), JSON.stringify(validate.errors)).toBe(true);
+    for (const k of BUSY) for (const bad of ['192.0.2.1', -1, 1.5, 1000001]) expect(validate({ ...o, [k]: bad }), `${k}=${bad}`).toBe(false);
   });
   it('err is { type, code? } only', () => {
     const e = schema().properties.err;
