@@ -1,0 +1,28 @@
+---
+id: POLY-169
+title: Passkey sign-in, second step for all
+status: todo
+milestone: POLY-M1
+parent: null
+blocked_by: []
+assignee: backend-lead
+labels: [auth, security]
+priority: null
+pr: null
+created: 2026-11-29
+updated: 2026-11-29
+---
+
+The Principal's decisions of 2026-11-29 (`process/DECISIONS.md`): every account needs a second step, viewers included; a passkey can be the whole sign-in; signing in offers passkey set-up; a session ends after one day without use. User-facing pages go design-first: ux-designer styles the sign-in button, the set-up offer and the viewer invitation wording before the build.
+
+## Acceptance criteria
+
+- [ ] A viewer on someone else's entity with no second step is sent to the set-up page from every page, and gets through after enrolling; a user with only their own unshared Person is not sent there. The same holds after a Google or GitHub sign-in.
+- [ ] A viewer cannot remove their last second-step method.
+- [ ] The sign-in page has a "Sign in with a passkey" button. A registered passkey of any type signs the person in with no password and no further step; the session counts as having passed the second step.
+- [ ] A hardware key registered through our set-up works with that button without typing an address first (seceng rules the registration options; existing keys that cannot are named in the ruling).
+- [ ] The passkey button tells an unknown passkey, a cancelled prompt and a held method apart only as far as the ruling allows, and does not say whether an account exists.
+- [ ] After a sign-in on a device that used no passkey, the person is offered passkey set-up without visiting Settings. seceng rules which proofs that offer needs for a first method and for an added one; a password alone never enrols a first method.
+- [ ] A session with no request for one day is refused; a session in daily use stays signed in up to the 30-day absolute limit, which is shown by a test. "Use" is any request that carries the session; no page keeps a session alive by itself, and a test pins that.
+- [ ] The viewer invitation says a second step will be asked for before the invitee accepts.
+- [ ] SECURITY C-03 and §4.1, PRD and DESIGN say the same; the gate-only limit and its dependency on a second client are recorded in C-03.
