@@ -37,11 +37,25 @@ Each condition is numbered **P1…P22**. The ruling cites them by number; the bu
 - **Unicode.** NIST §3.1.1.2 says verifiers SHOULD apply NFC before hashing. For the *comparison* I rule NFKC, which folds more (full-width digits to ASCII digits, ligatures), so look-alike variants of a listed password are refused too. This is the comparison only.
 - **What is hashed does not change.** The stored hash is still of the password exactly as typed. Changing what is hashed would need its own decision (P20).
 
-**P6. Short after trimming.** If the trimmed value is under 10 characters, the password is refused as too short (`PASSWORD_TOO_SHORT`, the same message as any short password). Otherwise `123456789 ` passes the length rule and misses the list, because the list holds only entries of 10 or more. Length is counted as the library counts it (UTF-16 code units), as O17 ruled.
+**P6. Our own minimum: 10 Unicode code points, after trimming.** On the P7 paths our check counts the code points of the trimmed password as typed (`[...s.trim()].length`, before NFKC) and refuses fewer than 10 as too short (`PASSWORD_TOO_SHORT`, the same message as any short password).
+
+- This meets NIST §3.1.1.2: "Each Unicode code point SHALL be counted as a single character when evaluating password length." So 5 emoji (10 UTF-16 units) are refused; 10 emoji are accepted unless listed.
+- It also stops `123456789 ` passing the length rule and missing the list, because the list holds only entries of 10 or more.
+- The library's `minPasswordLength: 10` (UTF-16 units) stays underneath. It is never stricter: 10 code points are always at least 10 units.
+- The maximum stays 128 as the library counts it (UTF-16 units), so at least 64 code points always fit, which is NIST's SHOULD.
+- The page's `minlength` counts UTF-16 units and may let 5 emoji through to the server, which refuses them. The server is the control; no page change is needed for this.
 
 ## Where it runs
 
-**P7. Paths.** The check runs on `/sign-up/email`, `/reset-password` and `/change-password`, in the sign-in service, on the server. The page may give early help but is not the control. A new route that sets a password must get the check: the route-policy shape test is extended so a route whose body carries `password` or `newPassword` and sets one fails the test unless it is in the checked set.
+**P7. Paths.** The check runs on `/sign-up/email`, `/reset-password` and `/change-password`, in the sign-in service, on the server. The page may give early help but is not the control. These are the only set paths reachable over HTTP:
+
+- `/set-password` exists in better-auth 1.7.18 but is `createAuthEndpoint.serverOnly` (`api/routes/update-user.mjs` line 194). better-call's router skips server-only endpoints (`router.mjs` line 22).
+- It is not in our route map (`packages/auth/src/route-policy.ts`), so the handle answers 404.
+- No code in `packages` or `apps` calls `auth.api.setPassword` (grep at the branch head).
+- The ruling may add `/set-password` to the checked set as a guard for a future server call; that is allowed, not required. If it is added, test it through `auth.api.setPassword`.
+- What is required: a test that fails if code calls `setPassword` while the checked set leaves it out.
+
+A new route that sets a password must get the check: the route-policy shape test is extended so a route whose body carries `password` or `newPassword` and sets one fails the test unless it is in the checked set.
 
 **P8. Never on sign-in or a verify path.** better-auth 1.7.18 calls `password.hash()` on paths that do not set a password, to even out timing: `/sign-in/email` for an unknown email or a password-less account (`api/routes/sign-in.mjs` lines 320 and 327), and `checkPassword` (`utils/password.mjs` line 63). If the check sat inside `hash()` without a path allowlist, a common password typed at sign-in would get a different refusal for an unknown email than for a known one. That would tell an attacker which addresses have accounts. The check must be keyed to the three paths of P7 only. A test asserts `/sign-in/email` with a listed password gives the same `INVALID_EMAIL_OR_PASSWORD` for a known and an unknown email.
 
@@ -97,7 +111,7 @@ The maximum stays 128. There is no change-password page in `web` today; the rout
 
 **P19. Existing passwords are untouched.** The list and the minimum apply only when a password is set. Sign-in does not check them, and no flag, banner or forced reset is added. Test: an account whose stored password is on the list (seeded directly) still signs in.
 
-**P20. Not changed here, and recorded for the lead.** NIST §3.1.1.2 says "Each Unicode code point SHALL be counted as a single character". We count UTF-16 code units (O17), so a character outside the basic plane, such as an emoji, counts as 2. Effect: 5 emoji pass the 10 minimum. I judge the security effect negligible: each such character is drawn from tens of thousands. Hashing without NFC normalisation is a NIST SHOULD we also skip. Neither is changed in this loop. The first is a SHALL we miss and needs the Principal's acceptance in Open Risks, or a follow-up issue. I have not written it into SECURITY as accepted.
+**P20. Not changed here.** Code-point counting is closed by P6. NIST §3.1.1.2's NFC normalisation before hashing is a SHOULD we skip: the hash is of the password as typed. That is not changed in this loop.
 
 **P21. Out of scope, still open.** The online breached-password check (POLY-155) and the per-account wrong-password limit (the analysis's section 5) are not part of this loop.
 
@@ -106,7 +120,7 @@ The maximum stays 128. There is no change-password page in `web` today; the rout
 **P22.** I check, against the built sha:
 
 1. P1–P4: the generator's pinned commit and SHA-256; the committed file's SHA-256 and count, matched by the unit test; the licence text in the repo and in the image; no fetch in the Dockerfile.
-2. P5–P6: the normalise function used identically by the generator and the check. Tests for `PASSWORD1234`-style case, surrounding spaces, a full-width variant, a substring that must *not* be refused (a listed entry inside a longer unlisted password), and `123456789 ` refused as too short.
+2. P5–P6: the normalise function used identically by the generator and the check. Tests for `PASSWORD1234`-style case, surrounding spaces, a full-width variant, a substring that must *not* be refused (a listed entry inside a longer unlisted password), `123456789 ` refused as too short, 5 emoji refused as too short and 10 emoji accepted (each on all three paths, the 5-emoji refusal shown red with the code-point check removed).
 3. P7–P10: refusal on all three paths with nothing written; the shape test red when a set route is added unchecked; sign-in with a listed password gives identical answers for known and unknown emails; sign-up identical for new and existing emails.
 4. P11–P14: no network import; start refused for missing, empty, altered and short-count lists, each shown red with the guard removed; the empty-set call-time guard shown red; no list entry in the client bundle.
 5. P15–P17: the message text against P15; the logger spy test on each path.
