@@ -55,7 +55,19 @@ It rises over the first rounds, by about 5 to 12 MiB, and then stays level or fa
 
 Across all 30 containers the peak after round 6 (before Docker's first check) was 175.3 to 182.9, over an idle of 81.8 to 87.3: a rise of roughly 90 to 98 (per-container rises were not tabulated; the standing check prints each). The final rise reached 110.6 where two checks overlapped, close to the band's 112, which is why the band is read after round 6 (seceng @ e7e38070).
 
+## The recorded no-cap red run (ruling R4.4, A2; seceng @ 2ebf6a6d, e7e38070)
+
+Run https://github.com/richmosko/polycarpic/actions/runs/46319952650, head 8067c856 (temporary, since reverted), base 9fd60364: the standing check, with the release's image carrying `hash-limit.ts` at `HASH_CAP = 1000` (a harness overlay; no product file changed). Both limits were 256 MiB. `deploy-real` **failed, as it must**. 7.0.0-1020-azure, 3 GiB host swap, pinned off in the container.
+
+| compose file | read after round 6 (age, Docker's checks, rounds with devops's check) | **rise after round 6** (band 75 to 112) | killed, restarts, `oom_kill` | final peak, spare | answers |
+|---|---|---|---|---|---|
+| staging, 256 | 23.8 s, 0, 6 of 6 | **162.2: failed high** | no, 0, 0 | 249.7, **6.3** | 600 × 401, no 503 |
+| prod, 256 | 22.5 s, 0, 6 of 6 | **160.2: failed high** | no, 0, 0 | 250.1, **5.9** | 600 × 401, no 503 |
+
+Six assertions failed, the same three for each file: the rise after round 6, above 112; no busy 503 among the answers; spare under 32 MiB. The assertion on the state the band is read in **passed** for both, so the reads are valid. The healthcheck passed throughout and the sign-in afterwards answered 200. The suite stops at its first failing file, so `2-rollback` and the sweep part did not run.
+
+Nothing was killed, so the test's kernel OOM print was **not** exercised and is still unproven. No 192 MiB container was run without the cap.
+
 ## Still open
 
-- The recorded no-cap red run (ruling R4.4, A2).
 - A read of `auth`'s peak on the staging box after the deploy.
