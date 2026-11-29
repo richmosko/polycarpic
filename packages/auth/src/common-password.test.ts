@@ -233,7 +233,8 @@ function siteFaults(sites: ReturnType<typeof hashSites>, rows: Row[], setPaths: 
 
 describe('R1.4c, P7: every password.hash( site in better-auth and the passkey plugin is reviewed', () => {
   const real = () => [...hashSites('better-auth'), ...hashSites('@better-auth/passkey')];
-  const rows = () => JSON.parse(readFileSync(join(HERE, 'common-password-sites.json'), 'utf8')) as Row[];
+  // The file also holds the verify and check sites (POLY-170, below); the rows with no `call` are the hash sites.
+  const rows = () => (JSON.parse(readFileSync(join(HERE, 'common-password-sites.json'), 'utf8')) as (Row & { call?: string })[]).filter((r) => !r.call);
   it('every site has a row, no row is stale, each obeys its class, and the set routes equal SET_PATHS  [red if: a library bump adds or moves a set path, or a path leaves the checked set]', () => {
     expect(real().length).toBeGreaterThanOrEqual(8);
     expect(siteFaults(real(), rows(), SET_PATHS, AUTH_ROUTES)).toEqual([]);
@@ -244,5 +245,105 @@ describe('R1.4c, P7: every password.hash( site in better-auth and the passkey pl
     expect(siteFaults(real(), r.map((x, i) => (i === 0 ? { ...x, line: x.line + 1 } : x)), SET_PATHS, AUTH_ROUTES).join('\n')).toMatch(/stale/);
     expect(siteFaults(real(), r, new Set([...SET_PATHS].filter((p) => p !== '/reset-password')), AUTH_ROUTES).join('\n')).toMatch(/SET_PATHS mismatch/);
     expect(siteFaults(real(), r.map((x) => (x.route === '/change-password' ? { ...x, class: 'timing' as const } : x)), SET_PATHS, AUTH_ROUTES).join('\n')).toMatch(/timing site on a checked path/);
+  });
+});
+
+// ---- POLY-170 R4.3 (seceng H2): every site that runs scrypt is known, and reaches it only through the limiter ---------------------------------
+// A site reaches scrypt by ctx.context.password.hash / .verify, directly or through checkPassword / validatePassword; authOptions installs
+// the limiter's two functions there (hash-limit.ts). tests/db/auth-hash-busy.test.ts drives every route marked hashes: true.
+const CALLS = { hash: /password\??\.hash\(/g, verify: /password\??\.verify\(/g, checkPassword: /\bcheckPassword\(/g, validatePassword: /\bvalidatePassword\(/g } as const;
+type Call = keyof typeof CALLS;
+type ScryptSite = { pkg: string; file: string; line: number; call: Call };
+type ScryptRow = Omit<ScryptSite, 'call'> & { call?: Call; class: string; route?: string };
+type Marks = Record<string, { class: string; hashes?: true }>;
+function scryptSites(pkg: string): ScryptSite[] {
+  const base = join(realpathSync(join(HERE, '..', 'node_modules', ...pkg.split('/'))), 'dist');
+  const out: ScryptSite[] = [];
+  const walk = (d: string) => {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (n.endsWith('.mjs'))
+        readFileSync(p, 'utf8').split('\n').forEach((l, i) => {
+          for (const call of Object.keys(CALLS) as Call[]) for (const _ of l.matchAll(CALLS[call])) out.push({ pkg, file: relative(base, p), line: i + 1, call });
+        });
+    }
+  };
+  walk(base);
+  return out;
+}
+const scryptKey = (s: ScryptSite | ScryptRow) => `${s.pkg}|${s.file}|${s.line}|${s.call ?? 'hash'}`;
+/** A row with no `call` is a hash site, classed for POLY-168 above. The other calls are: limited, blocked, helper or not-loaded. */
+function scryptFaults(sites: ScryptSite[], rows: ScryptRow[], routes: Marks): string[] {
+  const out: string[] = [];
+  const have = new Set(rows.map(scryptKey));
+  const want = new Set(sites.map(scryptKey));
+  for (const k of want) if (!have.has(k)) out.push(`unclassified ${k}`);
+  for (const r of rows) {
+    const k = scryptKey(r);
+    if (!want.has(k)) out.push(`stale ${k}`);
+    if (r.class === 'not-loaded' || NOT_LOADED.test(r.file)) {
+      if (r.class !== 'not-loaded' || !NOT_LOADED.test(r.file)) out.push(`${k}: not-loaded and an unloaded plugin's file go together`);
+    } else if (r.class === 'helper') {
+      if (r.file !== 'utils/password.mjs') out.push(`${k}: only the library's own password helpers are helpers`);
+    } else if (r.class === 'server-only') {
+      if (r.route! in routes) out.push(`${k}: ${r.route} is mounted, so it is not server-only`);
+    } else if (r.class === 'blocked') {
+      if (routes[r.route!]?.class !== 'blocked') out.push(`${k}: ${r.route} is not blocked`);
+    } else if (!['limited', 'set', 'timing'].includes(r.class)) out.push(`${k}: unknown class ${r.class}`);
+    else if (routes[r.route!]?.hashes !== true) out.push(`${k}: ${r.route} reaches scrypt and is not marked hashes: true`);
+  }
+  return out;
+}
+
+describe('POLY-170 H2(a): every password hash, verify and check site in the library is classified against the route marks', () => {
+  const real = () => [...scryptSites('better-auth'), ...scryptSites('@better-auth/passkey')];
+  const rows = () => JSON.parse(readFileSync(join(HERE, 'common-password-sites.json'), 'utf8')) as ScryptRow[];
+  it('every site has a row, no row is stale, and every reachable one names a route marked hashes: true  [red if: a library bump adds a scrypt path, or a reachable route is unmarked]', () => {
+    for (const call of Object.keys(CALLS)) expect(real().filter((s) => s.call === call).length, `the scan sees ${call}`).toBeGreaterThanOrEqual(2);
+    expect(scryptFaults(real(), rows(), AUTH_ROUTES as Marks)).toEqual([]);
+  });
+  it('the check fails on a new site of each form, a stale row, an unmarked route and a blocked route that is opened  [red if: any rule is not enforced]', () => {
+    const marks = AUTH_ROUTES as Marks;
+    for (const call of Object.keys(CALLS) as Call[])
+      expect(scryptFaults([...real(), { pkg: 'better-auth', file: 'api/routes/new.mjs', line: 1, call }], rows(), marks).join('\n'), call).toContain(`unclassified better-auth|api/routes/new.mjs|1|${call}`);
+    expect(scryptFaults(real().slice(1), rows(), marks).join('\n')).toMatch(/stale/);
+    const { hashes: _, ...unmarked } = marks['/two-factor/disable']!;
+    expect(scryptFaults(real(), rows(), { ...marks, '/two-factor/disable': unmarked }).join('\n')).toMatch(/\/two-factor\/disable reaches scrypt and is not marked/);
+    expect(scryptFaults(real(), rows(), { ...marks, '/delete-user': { class: 'open' } }).join('\n')).toMatch(/\/delete-user is not blocked/);
+  });
+});
+
+/** The ways a source can reach scrypt without ctx.context.password: node's own, or the library's hash functions. */
+const DIRECT: [string, RegExp][] = [
+  ['node scrypt', /\bscrypt(Sync)?\b(?=[^;]*?\bfrom\s*['"](node:)?crypto['"])|\bscrypt(Sync)?\s*\(/],
+  ['better-auth/crypto hash functions', /\b(import|export)\b[^;'"]*?(\b(hashPassword|verifyPassword)\b|\*)[^;'"]*?\bfrom\s*['"]better-auth\/crypto['"]/],
+  ['@better-auth/utils/password', /['"]@better-auth\/utils\/password(\.node)?['"]/],
+  ['a runtime import of better-auth/crypto', /\b(import|require)\s*\(\s*['"]better-auth\/crypto['"]\s*\)/],
+];
+const directScrypt = (files: Record<string, string>) => Object.entries(files).filter(([, text]) => DIRECT.some(([, re]) => re.test(stripComments(text)))).map(([f]) => f);
+const LIMITER = 'packages/auth/src/hash-limit.ts';
+
+describe('POLY-170 H2(b): only hash-limit.ts imports scrypt or the library hash functions', () => {
+  it('the scanner sees each form, and passes a comment and the other crypto helpers  [red if: a form is missed, so the scan below proves nothing]', () => {
+    const faulty = {
+      named: "import { scrypt } from 'node:crypto';",
+      aliased: "import { randomBytes, scryptSync as s } from 'crypto';",
+      namespaced: "import * as c from 'node:crypto';\nc.scrypt(pw, salt, 64, cb);",
+      libraryHash: "import { hashPassword } from 'better-auth/crypto';",
+      libraryVerify: "import {\n  symmetricDecrypt,\n  verifyPassword as check,\n} from 'better-auth/crypto';",
+      star: "export * from 'better-auth/crypto';",
+      utils: "import { verifyPassword } from '@better-auth/utils/password';",
+      utilsNode: "const p = await import('@better-auth/utils/password.node');",
+      dynamic: "const c = await import('better-auth/crypto');",
+    };
+    expect(directScrypt(faulty)).toEqual(Object.keys(faulty));
+    expect(directScrypt({ fine: "import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';\nimport { randomBytes } from 'node:crypto';", comment: "// import { scrypt } from 'node:crypto'\n/* scryptSync( */" })).toEqual([]);
+  });
+  it('no source in packages/**, apps/**, scripts/** or bin/** (tests excluded) does so, and hash-limit.ts does  [red if: a second place can run scrypt outside the cap]', () => {
+    const bin = Object.fromEntries(readdirSync(join(ROOT, 'bin'), { withFileTypes: true }).filter((n) => n.isFile()).map((n) => [`bin/${n.name}`, readFileSync(join(ROOT, 'bin', n.name), 'utf8')]));
+    const files = { ...sources(join(ROOT, 'packages')), ...sources(join(ROOT, 'apps')), ...sources(join(ROOT, 'scripts')), ...bin };
+    expect(Object.keys(files)).toEqual(expect.arrayContaining([LIMITER, 'packages/auth/src/reauth.ts', 'bin/polycarpic']));
+    expect(directScrypt(files)).toEqual([LIMITER]);
   });
 });
