@@ -48,3 +48,7 @@ From POLY-137 (merged 2026-11-21, PR #144; Principal, `process/DECISIONS.md` 202
 From POLY-168's design review (`process/cairn/reviews/POLY-168/design-review.md` @ a55fb427), two low findings on the bare reset page, both older than POLY-168 and left for this restyle:
 1. A refusal line on the reset page is plain dark text with no red field outline, unlike sign-up. POLY-168 added the common-password refusal there, so it shows in the same plain style.
 2. The reset page says "Too many tries" where the other auth pages say "Too many attempts".
+
+### @team-lead — 2026-11-29
+
+From POLY-170's design review (`process/cairn/reviews/POLY-170/design-review.md` @ c5beeb08), F4 (Low, older than POLY-170): on Sign up, the note shown on a home box running on a local network name says "Sign in with your email, password and second step", which is Sign in's line. Also F3 (optional): the dialog busy note's styling is copied in three files; one shared component would keep them in step.

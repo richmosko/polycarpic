@@ -26,3 +26,9 @@ The Principal's decisions of 2026-11-29 (`process/DECISIONS.md`): every account 
 - [ ] A session with no request for one day is refused; a session in daily use stays signed in up to the 30-day absolute limit, which is shown by a test. "Use" is any request that carries the session; no page keeps a session alive by itself, and a test pins that.
 - [ ] The viewer invitation says a second step will be asked for before the invitee accepts.
 - [ ] SECURITY C-03 and §4.1, PRD and DESIGN say the same; the gate-only limit and its dependency on a second client are recorded in C-03.
+
+## Comments
+
+### @team-lead — 2026-11-29
+
+From POLY-170: the Settings "Set up a second step" dialog says "Owners and managers of shared entities need one." That becomes untrue when this issue makes a second step required for every account; reword it here. Also: this issue's passkey sign-in route must be checked against POLY-170's ticket rule (routes that run a password hash are marked `hashes: true`; a passkey sign-in runs none).
