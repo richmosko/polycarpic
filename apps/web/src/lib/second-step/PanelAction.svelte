@@ -3,6 +3,8 @@
   // (asks a name). Browser fetches to /api/auth/*, same mounting and clearing rules as the set-up dialog (R3.0, R3.5).
   import { Dialog } from 'bits-ui';
   import { invalidateAll } from '$app/navigation';
+  import { BUSY_HOLD_MS, isServerBusy, SERVER_BUSY } from '../auth/messages';
+  import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
   import { createCredential, type CreationOptionsJSON } from './webauthn';
 
@@ -12,6 +14,8 @@
   let name = $state('');
   let busy = $state(false);
   let error = $state('');
+  /** The service was at its cap: an info note above the field, and the button held for a moment (DESIGN 5.15 #server-busy). */
+  let serverBusy = $state(false);
 
   const close = () => {
     password = '';
@@ -24,10 +28,13 @@
     if (busy) return;
     busy = true;
     error = '';
+    serverBusy = false;
     try {
       if (kind === 'removeApp') {
         const r = await api('POST', '/two-factor/disable', { password });
         password = '';
+        serverBusy = isServerBusy(r.status, r.body.code);
+        if (serverBusy) return;
         if (!r.ok) {
           error = r.body.code === 'invalid_password' ? "That password isn't right." : 'That did not work. The database may refuse removing your last method.';
           return;
@@ -44,7 +51,8 @@
       await invalidateAll();
       close();
     } finally {
-      busy = false;
+      if (serverBusy) setTimeout(() => (busy = false), BUSY_HOLD_MS);
+      else busy = false;
     }
   }
 </script>
@@ -58,6 +66,7 @@
       <Dialog.Title class="font-heading text-lg font-semibold">{kind === 'removeApp' ? 'Remove the authenticator app' : 'Add a passkey'}</Dialog.Title>
       <Dialog.Description class="text-muted-foreground mt-1 text-sm">{kind === 'removeApp' ? 'Its backup codes stop working too.' : 'Your browser asks for Touch ID, Face ID or your security key.'}</Dialog.Description>
       <form onsubmit={submit} class="mt-4 flex flex-col gap-3 text-sm">
+        {#if serverBusy}<div id="pa-busy" role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="clock" class="mt-0.5 size-3.5 shrink-0" /><span>{SERVER_BUSY}</span></div>{/if}
         {#if kind === 'removeApp'}
           <div class="flex flex-col gap-1">
             <label for="pa-pw">Password</label>
@@ -72,7 +81,7 @@
         {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
         <div class="flex justify-end gap-2">
           <button type="button" class="hover:bg-accent rounded-md px-3 py-1.5" onclick={close}>Cancel</button>
-          <button type="submit" disabled={busy} class="bg-primary text-primary-foreground rounded-md px-3 py-1.5 font-medium disabled:opacity-50">{kind === 'removeApp' ? 'Remove' : 'Create passkey'}</button>
+          <button type="submit" disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'pa-busy' : undefined} class="bg-primary text-primary-foreground rounded-md px-3 py-1.5 font-medium disabled:opacity-50 aria-disabled:opacity-50">{kind === 'removeApp' ? 'Remove' : 'Create passkey'}</button>
         </div>
       </form>
     </Dialog.Content>

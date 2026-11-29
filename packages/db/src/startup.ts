@@ -91,9 +91,15 @@ export async function assertRole(role: 'poly_auth'): Promise<void> {
   if (got !== role) throw new WrongRoleError(role, got);
 }
 
+/**
+ * The auth pool's size (pg's own default, now stated). A password route holds a connection while it waits for its hash, so the places
+ * @poly/auth admits (HASH_CAP + HASH_QUEUE, hash-limit.ts) stay at least 4 under it, which session reads keep (POLY-170 R2).
+ */
+export const AUTH_POOL_MAX = 10;
+
 /** The sign-in service hands its environment to the auth pool (POLY-152): apps/auth may import db/startup alone, so it cannot call configure. */
 export function configureAuthPool(env: Record<string, string | undefined>): void {
-  configure({ auth: env });
+  configure({ auth: env, max: AUTH_POOL_MAX });
 }
 
 /** Ends the pools the process opened (the sign-in service's shutdown). */

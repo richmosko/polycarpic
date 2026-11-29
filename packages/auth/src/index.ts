@@ -11,6 +11,7 @@ export { installProviderDeadline, providerDeadlineInstalled, PROVIDER_DEADLINE_M
 export const name = '@poly/auth';
 
 export { authOptions, type AuthInput } from './options.ts';
+export { createHashLimiter, busyResponse, HASH_CAP, HASH_QUEUE, HASH_PER_ADDRESS, HASH_WAIT_MS, HASH_RETRY_AFTER_S, type HashLimiter, type HashLimiterOptions, type HashTicket } from './hash-limit.ts';
 export { SET_PATHS, commonPasswordList, loadCommonPasswords, CommonPasswordListError } from './common-password.ts';
 export { AUTH_ROUTES, USER_INSERTING, SIGN_IN_PATHS, matchAuthPath, refusedByHandle, type RouteClass, type TlsMode } from './route-policy.ts';
 export { createRoutingPool } from './routing-pool.ts';

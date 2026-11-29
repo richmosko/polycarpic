@@ -5,6 +5,7 @@
   import { Dialog } from 'bits-ui';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { onDestroy } from 'svelte';
+  import { BUSY_HOLD_MS, isServerBusy, SERVER_BUSY } from '../auth/messages';
   import { safeNext } from '../safe-next';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
@@ -37,6 +38,8 @@
   let step = $state<Step>(mode === 'setup' && resume === 'email_code' ? 'email' : mode === 'setup' && resume === 'factor' ? 'method' : 'password');
   let busy = $state(false);
   let error = $state('');
+  /** The service was at its cap: an info note above the fields, and the button held for a moment (DESIGN 5.15 #server-busy). */
+  let serverBusy = $state(false);
   let signInAgain = $state(false);
   // Secrets: this component's own state, nowhere else.
   let password = $state('');
@@ -115,8 +118,14 @@
     if (busy) return;
     busy = true;
     error = '';
-    void run().finally(() => (busy = false));
+    serverBusy = false;
+    void run().finally(() => {
+      if (serverBusy) setTimeout(() => (busy = false), BUSY_HOLD_MS);
+      else busy = false;
+    });
   };
+  /** Checked before any other reading of an answer: a busy 503 is not "no mail". */
+  const turnedAway = (r: { status: number; body: { code?: string } }) => (serverBusy = isServerBusy(r.status, r.body.code));
   const lapsed = (r: { status: number; body: { code?: string } }) => {
     if (r.status === 403 && r.body.code === 'email_confirmation_required') {
       step = 'restart';
@@ -130,6 +139,7 @@
       signInAgain = false;
       const r = await api<{ sentTo?: string }>('POST', '/second-step/send-code', { password });
       password = ''; // the dialog keeps no password past its own request (S5)
+      if (turnedAway(r)) return;
       if (r.status === 503) step = 'no-mail';
       else if (r.ok) {
         sentTo = typeof r.body.sentTo === 'string' ? r.body.sentTo : '';
@@ -160,6 +170,7 @@
     cleanly(e, async () => {
       const r = await api<{ totpURI?: string; backupCodes?: string[] }>('POST', '/two-factor/enable', { password });
       password = '';
+      if (turnedAway(r)) return;
       if (r.ok && typeof r.body.totpURI === 'string') {
         totpUri = r.body.totpURI;
         codes = Array.isArray(r.body.backupCodes) ? r.body.backupCodes : [];
@@ -204,6 +215,7 @@
     cleanly(e, async () => {
       const r = await api<{ backupCodes?: string[] }>('POST', '/two-factor/generate-backup-codes', { password });
       password = '';
+      if (turnedAway(r)) return;
       if (r.ok && Array.isArray(r.body.backupCodes)) {
         codes = r.body.backupCodes;
         saved = false;
@@ -239,7 +251,7 @@
   }
 
   const field = 'border-input bg-card text-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
-  const primary = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
+  const primary = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 aria-disabled:opacity-50';
   const ghost = 'text-foreground hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
   const outline = 'border-border bg-card text-card-foreground hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
 </script>
@@ -267,6 +279,7 @@
       {:else}
         <div class="mt-4 flex flex-col gap-3 text-sm">
           {#if stepLabel}<p class="text-muted-foreground text-xs font-medium">{stepLabel}</p>{/if}
+          {#if serverBusy}<div id="ssd-busy" role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="clock" class="mt-0.5 size-3.5 shrink-0" /><span>{SERVER_BUSY}</span></div>{/if}
 
           {#if step === 'password'}
             <form onsubmit={mode === 'newcodes' ? newCodes : sendCode} class="flex flex-col gap-3">
@@ -279,7 +292,7 @@
               {#if error}<p role="alert" class="text-destructive text-sm">{error}{#if signInAgain} <a class="underline" href="/sign-in">Sign in again</a>{/if}</p>{/if}
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>{offered ? 'Skip for now' : 'Cancel'}</button>
-                <button type="submit" class={primary} disabled={busy}>{mode === 'newcodes' ? 'Make new codes' : 'Continue'}</button>
+                <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>{mode === 'newcodes' ? 'Make new codes' : 'Continue'}</button>
               </div>
             </form>
           {:else if step === 'no-mail'}
@@ -312,7 +325,7 @@
               {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>Cancel</button>
-                <button type="submit" class={primary} disabled={busy}>Continue</button>
+                <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>Continue</button>
               </div>
             </form>
           {:else if step === 'method'}
@@ -341,7 +354,7 @@
                 {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
                 <div class="flex justify-end gap-2">
                   <button type="button" class={ghost} onclick={close}>Cancel</button>
-                  <button type="submit" class={primary} disabled={busy}>Show the QR code</button>
+                  <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>Show the QR code</button>
                 </div>
               </form>
             {:else}
