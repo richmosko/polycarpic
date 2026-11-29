@@ -70,3 +70,23 @@ Real cap-1 and cap-3 runs are not required. That the real measurements reach the
    - The test asserts that its own healthcheck overlapped in rounds 1–6.
    - The test asserts that Docker's own check had not started by then (no health log entry before that read). If it had, the round-6 read is invalid and the test fails. Skipping it is not allowed.
    - The unit test from the earlier entry keeps the same edges, and the no-cap run's high-end red is read at round 6 too.
+
+## Build review, devops-170's part (gate head 5fc05161)
+
+**Verdict: approved.** No blocking defect. H17–H25 and the later entries are met:
+- **Burst test** (`1-z-auth-memory.test.ts`) does all of these:
+  - reads both limits from the compose files, and checks the deployed container runs at staging's limit;
+  - pins swap to 0 and refuses a sample whose `memory.max` or `memory.swap.max` was not applied;
+  - runs 12 rounds of 50 from distinct addresses, sent from `web`;
+  - asserts no kill, restart or `oom_kill`, 32 MiB spare at the final peak, answers only 401 or the busy 503 (both seen), a passing healthcheck every round, and a 200 sign-in afterwards;
+  - reads the band at round 6 after asserting the state (`roundsWithOwnCheck 6, dockerChecks 0`). A wrong state fails; nothing is skipped.
+- **Band** (`band.ts` + `tests/infra/auth-memory-band.test.ts`): one function, which the burst test imports. The edges 74.9, 75, 112 and 112.1, a 58 rise, the 2-in-flight rises and a 121 rise are tested, and a NaN rise fails.
+- **No-cap record** (run 46319952650): at 256m, unkilled, the band failed high at round 6 (162.2 / 160.2), with a valid state read. The no-busy and spare asserts also failed. That meets my condition 3. A 192m no-cap run is not required. The dmesg capture is unproven, which is acceptable: it is diagnostic, not an assert.
+- **Measurement** (`capped-amd64.md`): the 197.2 maximum, double healthcheck counted. 256m leaves 58.8 spare. H19 is answered: anon levels off, and no allocator setting is needed. The C1 death at 192m stays counted as an OOM kill, as ruled. Its cause is not recorded, and no sample at 256m died or counted an `oom_kill`, so it does not block.
+- **Limit and pin:** staging `mem_limit: 256m` and the guard pin `268435456` move together. Prod is unchanged.
+- **Status line** (`02_app.py`): RED on any `RestartCount`, on `oom_kill` in the running cgroup, and on either one unread. The cgroup path is matched strictly and `..` is refused. It is a screen, not an alert, and INFRA says so.
+- **INFRA:** §2.2 has the limits, the measurement and the check. §6.5 now says most of the section is not in force and that nothing alerts on an auth kill. §8.15 is the option (b) runbook: write down `<previous>` before the merge; be present; the no-rollback gap is stated; the recovery is marked untested, with a stop-and-ask. It warns against running it on prod without a decision.
+- **B1** is pinned in `route-policy-shape.test.ts`.
+- **SECURITY:** I updated C-91 in this commit to state the built values: 6 places, 2 per address, pool 10, 2 s, 256 MB with two healthchecks counted, the band, the status line, status POLY-M1. T-106, R-36 and §9 already match.
+
+**Still open, not blocking:** the read of auth's peak on the staging box after the deploy (INFRA). The lead tracks it to the operator step of §8.15.
