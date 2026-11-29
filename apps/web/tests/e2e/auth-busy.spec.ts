@@ -37,6 +37,11 @@ async function expectBusyLine(scope: Page | Locator): Promise<Locator> {
   await expect(scope.getByText(/AUTH_BUSY/)).toHaveCount(0);
   return line;
 }
+/** DESIGN 5.15 #server-busy: in a dialog the line takes the message slot above the fields, never a place below them. */
+async function expectAbove(line: Locator, field: Locator): Promise<void> {
+  const [l, f] = [await line.boundingBox(), await field.boundingBox()];
+  expect(l && f && l.y + l.height <= f.y, `the busy line ${JSON.stringify(l)} sits above the field ${JSON.stringify(f)}`).toBe(true);
+}
 /** Held for about 3 s, then released; the line stays. No second request goes out by itself. */
 async function expectHeldThenReleased(button: Locator, held: () => Promise<void>, released: () => Promise<void>, calls: string[], path: string): Promise<void> {
   const t0 = Date.now();
@@ -134,7 +139,7 @@ test.describe('the second-step dialogs: the set-up (the seeded user with no seco
     await dlg.getByLabel('Password', { exact: true }).fill(PW);
     const button = dlg.getByRole('button', { name: 'Continue' });
     await button.click();
-    await expectBusyLine(dlg);
+    await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Password', { exact: true }));
     await expect(dlg).not.toContainText('Codes can\'t be sent');
     await expect(dlg.getByLabel('Password', { exact: true })).toHaveValue('');
     await dlg.getByLabel('Password', { exact: true }).fill(PW); // so only the hold can keep the next click from sending
@@ -171,7 +176,7 @@ test.describe('the second-step dialogs: the set-up (the seeded user with no seco
     await dlg.getByRole('radio', { name: /authenticator app/i }).click();
     await dlg.getByLabel('Your password, again').fill(PW);
     await dlg.getByRole('button', { name: 'Show the QR code' }).click();
-    await expectBusyLine(dlg);
+    await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Your password, again'));
     await expect(dlg.getByLabel('Your password, again')).toHaveValue('');
     await expect(dlg).not.toContainText('That did not work');
   });
@@ -195,7 +200,7 @@ test.describe('the second-step dialogs: Confirm it\'s you and the actions behind
     await go(page, '/settings/second-step');
     await page.getByRole('button', { name: /make new codes/i }).click();
     const dlg = await confirmWith(page);
-    await expectBusyLine(dlg);
+    await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Password', { exact: true }));
     await expect(dlg.getByRole('alert')).toHaveCount(0);
     await expect(dlg.getByLabel('Password', { exact: true })).toHaveValue('');
     await expect(dlg.getByLabel(/code from your authenticator app/i)).toHaveValue('');
@@ -216,7 +221,7 @@ test.describe('the second-step dialogs: Confirm it\'s you and the actions behind
     const dlg = page.getByRole('dialog', { name: /make new backup codes/i });
     await dlg.getByLabel('Password', { exact: true }).fill(PW);
     await dlg.getByRole('button', { name: 'Make new codes' }).click();
-    await expectBusyLine(dlg);
+    await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Password', { exact: true }));
     await expect(dlg.getByLabel('Password', { exact: true })).toHaveValue('');
     await expect(dlg).not.toContainText('That did not work');
   });
@@ -229,7 +234,7 @@ test.describe('the second-step dialogs: Confirm it\'s you and the actions behind
     const dlg = page.getByRole('dialog', { name: /remove the authenticator app/i });
     await dlg.getByLabel('Password', { exact: true }).fill(PW);
     await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
-    await expectBusyLine(dlg);
+    await expectAbove(await expectBusyLine(dlg), dlg.getByLabel('Password', { exact: true }));
     await expect(dlg.getByLabel('Password', { exact: true })).toHaveValue('');
     await expect(dlg).not.toContainText(/did not work|may refuse/);
   });
