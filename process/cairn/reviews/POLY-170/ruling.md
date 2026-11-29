@@ -165,3 +165,11 @@ Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.
   - the six surfaces and the code-first rule → R3;
   - token and invitation left unspent → R3, R4.2;
   - the pins → R4.5.
+
+## A1. Log schema for `auth.busy` (seceng-170, `security-review.md` @ 1c8f0dc3)
+- `packages/config/log.schema.json` is a closed allowlist, so R3's `auth.busy` fields have to be added to it. Four fields: `queue_full`, `deadline`, `per_address`, `peak_waiting`, each an integer from 0 to 1000000.
+- `additionalProperties` stays `false`. Only the `auth.busy` line writes these fields.
+- `packages/config/src/log.test.ts` (qa-170) pins the key list with the four fields.
+- Paths:
+  - Build (POLY-170e): `packages/config/log.schema.json`.
+  - Tests (POLY-170d): `packages/config/src/log.test.ts`.
