@@ -17,12 +17,12 @@ The Principal's decision of 2026-11-29 (`process/DECISIONS.md`): the password mi
 
 ## Acceptance criteria
 
-- [ ] Sign-up, reset and change accept a 10-character password and refuse a 9-character one; the maximum stays 128.
-- [ ] Sign-up, reset and change refuse a password on the bundled list, with one clear message that does not say which list entry matched; a password not on the list is accepted. The check runs on the box with no outside call.
-- [ ] The list's source, size, licence and matching rule (case, surrounding spaces) are ruled by seceng before the build, cover at least OWASP ASVS 6.2.4 (top 3,000 that meet the length rule), and are recorded in SECURITY.
-- [ ] The list ships in the release image and a missing or empty list refuses start rather than passing every password.
-- [ ] Page copy (sign-up, reset, change), DESIGN and SECURITY C-02 say 10 and describe the refusal; ux-designer words the refusal before the build.
-- [ ] Existing passwords are untouched: nobody is forced to change one.
+- [x] Sign-up, reset and change accept a 10-character password and refuse a 9-character one; the maximum stays 128. — tests/db/provider-routes.test.ts: "/sign-up/email: 9 and 129 are refused with no user and the invitation unclaimed; 10 and 128 sign up"; "/reset-password" and "/change-password": "9 and 129 are refused with nothing written; then 10 is accepted" and "128 is accepted"
+- [x] Sign-up, reset and change refuse a password on the bundled list, with one clear message that does not say which list entry matched; a password not on the list is accepted. The check runs on the box with no outside call. — tests/db/provider-routes.test.ts: "<path>: a listed password in any case, with surrounding spaces or full-width, is 400 PASSWORD_TOO_COMMON with nothing written; then an unlisted 10-character password is accepted"; packages/auth/src/common-password.test.ts: "imports only node:fs, node:crypto, node:url, better-auth and @better-auth/core; no fetch, no dynamic import; no haveIBeenPwned"
+- [x] The list's source, size, licence and matching rule (case, surrounding spaces) are ruled by seceng before the build, cover at least OWASP ASVS 6.2.4 (top 3,000 that meet the length rule), and are recorded in SECURITY. — packages/auth/src/common-password.test.ts: "P1-P4: the bundled list and what travels with it" and "P5: one matching rule"; ruled in reviews/POLY-168/seceng-conditions.md; recorded in SECURITY C-02
+- [x] The list ships in the release image and a missing or empty list refuses start rather than passing every password. — apps/auth/src/common-password-start.test.ts: "P12: a bad list refuses start, before any pool or listener"; tests/ci/image-check-common-passwords.test.ts: "image.sh check covers the common-password list"; real image in reviews/POLY-168/gate.md
+- [x] Page copy (sign-up, reset, change), DESIGN and SECURITY C-02 say 10 and describe the refusal; ux-designer words the refusal before the build. — apps/web/src/auth-pages-137.test.ts: "row 17, POLY-168 R4: messages.ts holds the password lines of DESIGN 5.15 character for character, and passwordRefusal picks one by code only"; apps/web/tests/e2e/providers.spec.ts: the POLY-168 sign-up and reset cases. The "change" page copy is deferred to POLY-155 (dialog not built)
+- [x] Existing passwords are untouched: nobody is forced to change one. — tests/db/provider-routes.test.ts: "P19: an account whose stored password is on the list still signs in"; "an existing password shorter than 10 still signs in"
 
 ## Comments
 
