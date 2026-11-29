@@ -32,8 +32,11 @@ def _oom_kills(ctx, pid):
     if not m or ".." in m.group(1).split("/"):
         return None
     events = ts.read_text(ctx.p("/sys/fs/cgroup%s/memory.events" % m.group(1)), limit=4096) or ""
-    n = re.search(r"^oom_kill ([0-9]{1,12})$", events, re.M)
-    return int(n.group(1)) if n else None
+    for row in events.split("\n"):
+        n = re.fullmatch(r"oom_kill ([0-9]{1,12})", row)
+        if n:
+            return int(n.group(1))
+    return None
 
 
 def _auth_memory(ctx, info):
