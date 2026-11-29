@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-170-auth-memory-hash-cap`
 - **Started:** 2026-11-29
 - **Goal:** a burst of sign-ins cannot kill the sign-in service: at most two password hashes run at once, the rest wait in a bounded queue or get a busy answer, and the memory limit is set from a measurement.
-- **Status:** In Progress
+- **Status:** In Review. PR [#169](https://github.com/richmosko/polycarpic/pull/169); all four gates passed. The merge waits for the Principal's decision on the alert (criterion 5): defer to POLY-103 or build here. After the merge staging quarantines the release until the operator runs `install.sh` (INFRA §8.15).
 
 _Standing context. POLY-168 (Password minimum 10 and common list) merged 2026-11-29 via PR [#168](https://github.com/richmosko/polycarpic/pull/168) — ARCH 1.34.0, SECURITY 1.24.0, DESIGN 0.22.0; follow-ups on POLY-170, POLY-155, POLY-139 and POLY-143._
 

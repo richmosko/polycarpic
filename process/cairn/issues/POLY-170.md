@@ -1,14 +1,14 @@
 ---
 id: POLY-170
 title: Auth memory: cap concurrent hashes
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: backend-lead
 labels: [auth, security, infra]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/169
 created: 2026-11-29
 updated: 2026-11-29
 ---
@@ -33,3 +33,7 @@ Condition from seceng: this lands before any production deploy. The team-lead re
 ### @team-lead — 2026-11-29
 
 Feature started. Branch: `feature/poly-170-auth-memory-hash-cap`. The Principal confirmed it as next work and authorized driving it to completion (2026-11-29). backend-168's measurements from POLY-168 are placed at `process/cairn/reviews/POLY-170/measurements-2026-11-29.md`.
+
+### @team-lead — 2026-11-29
+
+PR opened: https://github.com/richmosko/polycarpic/pull/169. Gates: ruling 296bb285 + A1 e71c6cae + A2 bb96125c; tests red 3cfd4c6e; build ed46a067 with devops's part through 9fd60364, gate green 6bc012f3 (tested 5fc05161 locally and by CI dispatch 46320652040, 10/10 green); verdict ad8052eb: pass with criterion 5 pending. Head-match reports one path since the tested sha: `tests/db/auth-hash-busy.test.ts` (e977aada, the ROLLBACK assert from gate "Red 5"); this PR's CI run is its first in CI. The merge waits for the Principal's decision on the alert (criterion 5). Finish gate: cairn Python suite run serially, 2017 OK (known parallel flake, POLY-143).

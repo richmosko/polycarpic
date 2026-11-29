@@ -10,7 +10,7 @@ labels: [ops, deploy, security]
 priority: null
 pr: null
 created: 2026-11-24
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 The part of POLY-160 that gates prod and real data, not staging. Split out by the Principal's decision of 2026-11-25 (`process/DECISIONS.md`), which amends the decision of 2026-11-24 that all of POLY-160 precedes the first staging deploy. The items are described where they were found: POLY-160's body and comments, `process/cairn/reviews/POLY-100/build-review.md`, `process/cairn/reviews/POLY-162/` and `process/cairn/reviews/POLY-161/`. POLY-164 (first prod deploy) is blocked by this issue. seceng reviews the ruling and the build. Add later deploy items that gate prod here.
@@ -65,3 +65,7 @@ Items placed here from the POLY-160 loop (2026-11-25), all before the first prod
 ### @team-lead — 2026-11-28
 
 From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Before the first prod deploy: a candidate release whose render mounts a secret file that is missing on the box should be refused and retried on the next poll, never quarantined for good (the ruling's finding F6, `ruling.md` @ f4874182). On POLY-88 the order of INFRA §8.14 (stop the timer, install, provision, check, start) keeps a box out of that state; this item removes the reliance on the order.
+
+### @team-lead — 2026-11-29
+
+From POLY-170 (seceng H24, `process/cairn/reviews/POLY-170/seceng-conditions.md`): a release that changes a pinned compose value such as `mem_limit` is quarantined until the operator installs the new policy, and the first deploy after it has no rollback, because the old release no longer matches the installed pin. POLY-170 takes that once on staging with the operator present (INFRA §8.15, recovery step untested). Production has no `current` yet, so its first deploy has no gap, but every later pinned-value change on production will. Design a rollback that works across a pin change without making the guard accept two values (seceng refused that).

@@ -63,3 +63,7 @@ Two notes from the password-length analysis (`process/cairn/reviews/POLY-88/pass
 ### @team-lead — 2026-11-29
 
 From POLY-168: the Settings "Change password" dialog is not built (the Settings panel has no Password row). Design and strings are ready in DESIGN 5.15 and `docs/DESIGN/styled-screens/settings.html#change-password`; the server path already enforces the 10-character rule and the common-password list. Build the dialog here.
+
+### @team-lead — 2026-11-29
+
+From POLY-170: (1) one client address may hold at most 2 of the 6 password-check places (H15), so a third password request at the same instant from one home address is answered "busy"; watch for real users meeting it. (2) Other auth routes still wait on the database pool with no deadline (older than POLY-170; seceng §I F1). (3) A busy answer at the hash still uses one of the caller's 5-a-minute rate-limit counts (seceng N1).
