@@ -58,3 +58,8 @@ Notes, none blocking:
 3. The one recorded no-cap CI run includes a round at 256m, where it is not killed for memory, and records the **band assertion itself** failing high, with its rise. An OOM kill at 192m alone does not count for this, because it fails a different assert.
 
 Real cap-1 and cap-3 runs are not required. That the real measurements reach the function is shown by the capped run passing inside the band together with condition 3.
+
+**H18 maximum with two healthcheck processes at once: it counts.** The kernel charges everything in the cgroup. Docker's own check and one more process inside the container (an operator `docker exec`, or a deploy tool's probe) are a real state, so the margin must hold there.
+- **Staging's limit follows the R5 rule from the 192.5 sample:** 192.5 + 32 → **256m**. It is a change from 192m and takes rollout option (b).
+- **Run 46317239385 is not valid for H18:** none of Docker's own checks was seen, so F2's overlap is not shown. Its samples do not set the limit, and they do not argue for a lower one.
+- **The 192m container that died in round 10 of run 46316008044 counts as an OOM kill until `memory.events` or the exit code shows otherwise.** Addendum 1 records which it was. If the cause is something other than memory, it is a separate defect and blocks the gate until it is explained.
