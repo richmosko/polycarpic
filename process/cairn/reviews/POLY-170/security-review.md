@@ -45,3 +45,9 @@ Notes, none blocking:
 8. Marks: remove `hashes: true` from `/two-factor/disable` → the H2(a) scan and the "rows are exactly the marked routes" test red.
 9. H2(b): add `import { scrypt } from 'node:crypto'` to a non-test source → scan red.
 10. Log: a fifth key on the `auth.busy` line → `log.test.ts` red (or the key counted in `dropped`).
+
+**Burst "really hashed" assertion (devops-170's test @ 7ec3199e): replace "peak ≥ idle + 50 MiB" with a band: `75 ≤ memory.peak − idle ≤ 112` MiB, in the same container, with the healthcheck shown to overlap in that round.**
+- Derivation (`baseline-amd64.md`, with the healthcheck): one hash in flight rises about 58 over idle, two rise about 89–95, and each extra hash adds about 32.
+- The band's ends are the midpoints. 75 lies between one and two hashes, so a cap that fell to 1, or a burst that never overlapped, fails. 112 lies between two and three, so a cap of 3 fails. That catch matters at prod's 256 MiB, where three hashes would still leave about 44 MiB spare and pass the margin assert.
+- The bounds hold only with the healthcheck overlapping (without it, two hashes rise only about 71–75), so the round asserts that overlap first.
+- If the capped 15-sample run shifts these figures, devops re-derives both ends by the same midpoint rule and records them with the run URLs in ruling addendum 1.
