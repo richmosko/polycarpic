@@ -221,6 +221,13 @@ export function release(commit: string, badWeb = false): Release {
   const env = ['postgres', 'tools', 'caddy'].map((n) => `POLY_${n.toUpperCase()}_IMAGE=${REG}/polycarpic-${n}@${siblings[n]}`).join('\n') + '\n';
   const files: Record<string, string> = { 'images.env': env };
   let extra = 'COPY --chown=root:root images.env /release/infra/release/images.env';
+  // TEMPORARY (POLY-170f, ruling R4.4, seceng H20): the one recorded no-cap run. The release's image carries hash-limit.ts with the cap out of the way.
+  const capped = readFileSync(join(ROOT, 'packages/auth/src/hash-limit.ts'), 'utf8');
+  const uncapped = capped.replace('export const HASH_CAP = 2;', 'export const HASH_CAP = 1000;');
+  if (uncapped === capped) throw new Error('no-cap overlay: the cap line was not found in hash-limit.ts');
+  files['hash-limit.ts'] = uncapped;
+  extra += '\nCOPY --chown=root:root hash-limit.ts /app/packages/auth/src/hash-limit.ts';
+  log('NO-CAP RUN: HASH_CAP = 1000 in this image');
   if (badWeb) {
     files['web-main.ts'] = readFileSync(join(ROOT, 'tests/infra/deploy-real/fixtures/web-main-stub.ts'), 'utf8');
     extra += '\nCOPY --chown=root:root web-main.ts /app/apps/web/src/main.ts';
