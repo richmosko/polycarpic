@@ -15,3 +15,12 @@ That "no context" branch is a pass, so nothing of ours may hash a new password o
   - an existing address gets the same answer with a listed password as with an unlisted one;
   - a new address with a listed password gets `PASSWORD_TOO_COMMON`, and the invitation stays unclaimed.
 - The amended P10 is in `seceng-conditions.md`.
+
+## gitleaks exemption (P4)
+
+**Ruled: not a secret; one fingerprint added to `.gitleaksignore`.** The finding is `c9dc4296deebf1ea0bb11165a6bbd1dea5169c5b:packages/auth/src/common-password.ts:generic-api-key:23`.
+
+- The flagged value is `COMMON_PASSWORDS_SHA256`. It equals `shasum -a 256 packages/auth/data/common-passwords.txt` (`7b793985…908b`), the checksum of a public list. Anyone can recompute it, and it opens nothing.
+- It enters history once (`git log -S` over `origin/main..HEAD` finds only c9dc4296).
+- `gitleaks git --log-opts=origin/main..HEAD` found exactly this one finding before the entry, and none after it. The list file scanned clean.
+- No history rewrite.

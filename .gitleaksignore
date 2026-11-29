@@ -22,3 +22,7 @@ b0cca50690f9ea9fc4369f33fb75c146b3cd2be4:tests/ci/deploy-real-sweep.test.ts:gene
 b0cca50690f9ea9fc4369f33fb75c146b3cd2be4:tests/ci/deploy-real-sweep.test.ts:generic-api-key:26
 b0cca50690f9ea9fc4369f33fb75c146b3cd2be4:tests/ci/deploy-real-sweep.test.ts:generic-api-key:28
 b0cca50690f9ea9fc4369f33fb75c146b3cd2be4:tests/ci/deploy-real-sweep.test.ts:generic-api-key:29
+
+# POLY-168 (seceng-168): COMMON_PASSWORDS_SHA256, the SHA-256 of the public common-password list (packages/auth/data/common-passwords.txt),
+# pinned so the sign-in service refuses to start on a changed list. Anyone can recompute it from the file; it opens nothing.
+c9dc4296deebf1ea0bb11165a6bbd1dea5169c5b:packages/auth/src/common-password.ts:generic-api-key:23
