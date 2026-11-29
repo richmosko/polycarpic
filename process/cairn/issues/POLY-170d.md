@@ -1,7 +1,7 @@
 ---
 id: POLY-170d
 title: Hash cap tests
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-170
 blocked_by: []
@@ -11,6 +11,11 @@ stage: execute
 estimate.cost_usd: "10.00"
 estimate.tokens: 30000000
 estimate.gate_cycles: 3
+actual.cost_usd: "9.7474"
+actual.tokens: 60773368
+actual.gate_cycles: 1
+actual.wall_clock: 139
+ratio: "0.97"
 labels: []
 priority: null
 pr: null
