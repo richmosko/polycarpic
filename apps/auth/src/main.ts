@@ -94,9 +94,10 @@ export async function startAuthService(
 }
 
 /** `check-config`'s second half (POLY-168 R3.5): the image's list loads. One stderr line and exit 1 when it does not. */
-function checkCommonPasswordList(): number {
+export function checkCommonPasswordList(path?: string): 0 | 1 {
   try {
-    commonPasswordList();
+    if (path === undefined) commonPasswordList();
+    else loadCommonPasswords(path);
     return 0;
   } catch (e) {
     if (!(e instanceof CommonPasswordListError)) throw e;
