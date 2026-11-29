@@ -15,7 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-168 (Password minimum 10 and common list) merged 2026-11-29 via PR [#168](https://github.com/richmosko/polycarpic/pull/168) — ARCH 1.34.0, SECURITY 1.24.0, DESIGN 0.22.0; follow-ups on POLY-170 (auth memory: cap concurrent hashes, before any production deploy), POLY-155, POLY-139 and POLY-143._
+- **Feature:** Auth memory: cap concurrent hashes
+- **Issue:** `POLY-170` (cairn); sub-issues POLY-170a to POLY-170g
+- **Milestone:** POLY-M1
+- **Branch:** `feature/poly-170-auth-memory-hash-cap`
+- **Started:** 2026-11-29
+- **Goal:** a burst of sign-ins cannot kill the sign-in service: at most two password hashes run at once, the rest wait in a bounded queue or get a busy answer, and the memory limit is set from a measurement.
+- **Status:** In Progress
+
+_Standing context. POLY-168 (Password minimum 10 and common list) merged 2026-11-29 via PR [#168](https://github.com/richmosko/polycarpic/pull/168) — ARCH 1.34.0, SECURITY 1.24.0, DESIGN 0.22.0; follow-ups on POLY-170, POLY-155, POLY-139 and POLY-143._
 
 _Awaiting the Principal: POLY-88 (Sign-in providers: Google, GitHub) is In Review. The code merged 2026-11-28 via PR [#165](https://github.com/richmosko/polycarpic/pull/165) (PRD 1.5.3, ARCH 1.33.1, SECURITY 1.23.0, INFRA 1.3.49, DESIGN 0.21.0). Open: criterion 1, each button completing a sign-in on staging, which is the Principal's run from INFRA §8.14 (register the two OAuth apps; on the box stop the deploy timer, install, provision, check, start; set the four provider files). **Staging holds new releases until the box steps are run**; it keeps its current release meanwhile. A short follow-up PR then ticks criterion 1 and closes the issue._
 

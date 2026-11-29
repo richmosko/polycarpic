@@ -1,7 +1,7 @@
 ---
 id: POLY-170
 title: Auth memory: cap concurrent hashes
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -27,3 +27,9 @@ Condition from seceng: this lands before any production deploy. The team-lead re
 - [ ] A burst of concurrent sign-ins against the limited container leaves the service up: no OOM kill, excess requests answered 503. Shown on the real-deploy job or an equivalent limited container.
 - [ ] An OOM restart of the auth container raises an alert (INFRA).
 - [ ] SECURITY records the threat and the control; INFRA records the limits and the measurement.
+
+## Comments
+
+### @team-lead — 2026-11-29
+
+Feature started. Branch: `feature/poly-170-auth-memory-hash-cap`. The Principal confirmed it as next work and authorized driving it to completion (2026-11-29). backend-168's measurements from POLY-168 are placed at `process/cairn/reviews/POLY-170/measurements-2026-11-29.md`.
