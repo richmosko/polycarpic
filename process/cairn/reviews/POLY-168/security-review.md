@@ -53,3 +53,24 @@ That "no context" branch is a pass, so nothing of ours may hash a new password o
 - P17, with the password added to the log event's fields;
 - the S1 source scan, with a planted `password.hash(` in a non-test file;
 - P9 on `/reset-password`, with the wrapper off: the listed password is accepted and the token spent, so the test is red.
+
+## Gate @ 07c9a695 (tested sha 085979b0)
+
+**My reds are shown as asked.** `gate.md` shows each one red:
+
+- P8, with the path key removed;
+- P13;
+- P12, all four lists, both in the tree and in the built image;
+- the 5-emoji refusal;
+- P17;
+- the S1 own-source scan;
+- P9 on `/reset-password`: the listed password answers 200 and spends the token.
+
+**Ruling on gate.md's "not isolated" line: accepted as is; no new test required.** For P12 the digest check is the effective guard, and the empty, count and own-normalise checks are untested backstops.
+
+- A file passes the SHA-256 pin only if it is byte-for-byte the committed file. The unit test proves that file is non-empty, holds exactly 117,585 entries and is sorted, unique and self-normalised. So no file that passes the digest can trip the other three; they are unreachable by construction.
+- Removing the digest check is shown red ("one entry altered" loads).
+- The one way past the pin is to change the file and the pinned constant together. That is a reviewed commit, and the committed-file unit test checks it in CI.
+- Reaching the backstops in a test would need a way to give the loader a different expected digest. That is the very option P12 must not have, so I do not want one added.
+
+POLY-168b is done; it can close at this commit.
