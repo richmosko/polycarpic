@@ -1,7 +1,7 @@
 ---
 id: POLY-170a
 title: Hash cap ruling
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-170
 blocked_by: []
@@ -11,7 +11,12 @@ stage: plan
 estimate.cost_usd: "5.00"
 estimate.tokens: 6000000
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "2.6056"
+actual.tokens: 4279569
+actual.gate_cycles: 3
+actual.wall_clock: 11
+ratio: "0.52"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-11-29
