@@ -20,6 +20,40 @@ def _digest(info):
     return "sha256:" + m.group(1) if m else "unknown"
 
 
+CGROUP = re.compile(r"0::(/[A-Za-z0-9_.@/-]*)")
+
+
+def _oom_kills(ctx, pid):
+    """`oom_kill` of the cgroup (v2) the process sits in, as the host sees it. None when any step cannot be read."""
+    if not isinstance(pid, int) or pid <= 0:
+        return None
+    own = ts.read_text(ctx.p("/proc/%d/cgroup" % pid), limit=4096) or ""
+    m = CGROUP.fullmatch(own.strip())
+    if not m or ".." in m.group(1).split("/"):
+        return None
+    events = ts.read_text(ctx.p("/sys/fs/cgroup%s/memory.events" % m.group(1)), limit=4096) or ""
+    n = re.search(r"^oom_kill ([0-9]{1,12})$", events, re.M)
+    return int(n.group(1)) if n else None
+
+
+def _auth_memory(ctx, info):
+    """POLY-170 R7: what is wrong with auth since its container was made: restarts by Docker, and OOM kills in its running cgroup (the kernel can
+    kill the health check's process and leave the service up). A new container from a deploy starts at zero. A value not read is a fault.
+    This shows on a screen someone asked for; it is not an alert."""
+    restarts = (info or {}).get("RestartCount")
+    kills = _oom_kills(ctx, ((info or {}).get("State") or {}).get("Pid"))
+    out = []
+    if not isinstance(restarts, int):
+        out.append("auth restarts unread")
+    elif restarts:
+        out.append("auth restarted %dx" % restarts)
+    if kills is None:
+        out.append("auth oom_kill unread")
+    elif kills:
+        out.append("auth oom_kill %d" % kills)
+    return out
+
+
 def _one(ctx, project):
     rows = compose.ps(ctx, "polycarpic-" + project)
     if rows is None:
@@ -39,6 +73,9 @@ def _one(ctx, project):
     if bad:
         return Line("RED", "app", project, ", ".join(bad))
     info = {s: compose.inspect(ctx, by[s].get("Name", "")) for s in ("web", "auth", "worker")}
+    memory = _auth_memory(ctx, info["auth"])
+    if memory:
+        return Line("RED", "app", project, ", ".join(memory))
     if len({compose.image_ref(i) for i in info.values()}) != 1:
         return Line("RED", "app", project, "web, auth and worker run different images")
     created = ts.parse_docker((info["web"] or {}).get("Created", ""))

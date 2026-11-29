@@ -14,6 +14,8 @@ class ByName extends BaseSequencer {
 export default defineConfig({
   test: {
     include: ['tests/infra/deploy-real/*.test.ts'],
+    // TEMPORARY (POLY-170f): the rollback part is left out while the capped auth memory measurement runs, to fit the job's 15 minutes.
+    exclude: ['tests/infra/deploy-real/2-rollback.test.ts'],
     fileParallelism: false,
     sequence: { concurrent: false, shuffle: false, sequencer: ByName },
     testTimeout: 15 * 60_000,

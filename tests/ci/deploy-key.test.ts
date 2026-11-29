@@ -61,9 +61,15 @@ const ROWS: [string, string][] = [
   ['tests/infra/vitest.deploy-real.config.ts', "the suite's config"],
   ['infra/ci/changes.mjs', 'its trigger'],
   ['.github/workflows/ci.yml', 'its job'],
+  // POLY-170 R5: the job holds the burst at auth's memory limit, so what moves auth's memory sets the key
+  ['packages/auth/src/hash-limit.ts', 'POLY-170: the cap on concurrent hashes'],
+  ['packages/auth/package.json', 'POLY-170: what auth loads'],
+  ['apps/auth/src/public.ts', 'POLY-170: the sign-in service'],
+  ['packages/db/src/startup.ts', 'POLY-170: the auth pool size the ticket count sits under'],
+  ['pnpm-lock.yaml', 'POLY-170: a library upgrade can move the hash or the memory'],
 ];
 
-/** Paths that must NOT set the key (ruling: the rest of apps/ and packages/, lockfile and manifests, tests). */
+/** Paths that must NOT set the key (ruling: the rest of apps/ and packages/, manifests, tests). */
 const NEGATIVES = [
   'apps/web/src/routes/+page.svelte',
   'apps/web/src/lib/components/Button.svelte',
@@ -73,8 +79,10 @@ const NEGATIVES = [
   'apps/web/src/ops/server.test.ts',
   'apps/web/src/lib/safe-next.test.ts',
   'apps/web/src/lib/components/Button.svelte',
-  'pnpm-lock.yaml',
   'package.json',
+  'packages/auth/src/hash-limit.test.ts',
+  'apps/auth/src/bind.test.ts',
+  'packages/authz/src/index.ts',
   'docs/PRD/index.html',
   'process/cairn/issues/POLY-100.md',
 ];
