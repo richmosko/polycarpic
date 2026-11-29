@@ -1,7 +1,7 @@
 ---
 id: POLY-168d
 title: Password list tests
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-168
 blocked_by: []
@@ -11,7 +11,12 @@ stage: execute
 estimate.cost_usd: "8.00"
 estimate.tokens: 2500000
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "4.9810"
+actual.tokens: 23486778
+actual.gate_cycles: 3
+actual.wall_clock: 53
+ratio: "0.62"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-11-29

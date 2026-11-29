@@ -1,7 +1,7 @@
 ---
 id: POLY-168e
 title: Password list build
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-168
 blocked_by: []
@@ -11,7 +11,12 @@ stage: execute
 estimate.cost_usd: "10.00"
 estimate.tokens: 3000000
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "2.6659"
+actual.tokens: 12622118
+actual.gate_cycles: 2
+actual.wall_clock: 24
+ratio: "0.27"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-11-29
