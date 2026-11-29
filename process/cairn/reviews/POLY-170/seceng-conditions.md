@@ -65,3 +65,17 @@ Facts the conditions rest on:
 ## G. What I check at build review
 
 H1–H22 against the sha: the scan and its red case (H2), the per-path concurrency test and its red case (H3), the H7 form and its test, the byte-compare (H9), the rollback tests (H10), the order test (H12), the per-address share (H15), devops's measurement file (H17–H19), the CI check's red run (H20), the alerts (H21–H22), and that `docs/SECURITY/index.html` (T-106, C-91, R-36, §9) matches what was built.
+
+## H. Against the draft ruling (`ruling.md` as merged at 1f842245)
+
+Met by the draft: H1 (R1), H5 (R4.1), H7 by form (a) (R2), H8 (R3), H12 (R1, R4.2), H17–H18 (R5, margin 32 MiB). H6: a queue of 4 is accepted; the pool argument holds. H4: "not set or relied on" is enough; no startup check needed.
+
+Still to fold, by number:
+- **H2.** The R4.2 completeness test drives routes; add the static scan as well: every `password.verify(`, `checkPassword(`, `validatePassword(` site joins the POLY-168 sites file, and no own source imports scrypt or the library's hash functions outside `hash-limit.ts`/`options.ts`. It catches a site no route test reaches.
+- **H3.** R4.2 shows refusal on every marked route; also show peak ≤ 2 runs on each A-table row with free tickets, red with `cap: Infinity`.
+- **H9.** The two refusal steps must give the same bytes: one test compares step 1's Response and step 2's rendered APIError (status, body, `retry-after`, `cache-control`, no `set-cookie`), and known vs unknown email at step 2.
+- **H10.** Name the rows: invitation still live after a busy sign-up, reset token still live after a busy reset, no wrong attempt after a busy reauth, no `sign_in_record` row and no count toward the sign-in-failure alert after a busy sign-in.
+- **H11.** A waiter whose client disconnects gives its ticket and place back; an expired waiter never runs later.
+- **H15 (required, not in the draft).** At most 2 tickets per client address (the C-04 key). With 6 tickets, one address could otherwise take all of them in one burst across sign-in and sign-up. Reason `per_address`, same 503.
+- **H20.** A one-time recorded no-cap red run is enough for the burst job; the permanent red lives in R4.1 and H3. The standing check reads `mem_limit` from the compose files.
+- **H21–H22.** Alert on any `auth` restart or OOM kill (devops §4 slot). One `auth.hash_busy` line per refusal is acceptable if log rotation is size-bounded; otherwise aggregate per minute. The >20-in-10-minutes alert stands.
