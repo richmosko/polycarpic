@@ -2,7 +2,7 @@
 // Order: configuration (refuse before any pool exists), the role and schema checks, then BetterAuth, then the one listener.
 // startAuthService(env) is the testable core; the process wrapper at the bottom runs only when this file is the entry point.
 import { pathToFileURL } from 'node:url';
-import { authOptions, createAuth, type AuthInput } from '@poly/auth';
+import { authOptions, CommonPasswordListError, commonPasswordList, createAuth, loadCommonPasswords, type AuthInput } from '@poly/auth';
 import { ConfigError, loadConfig, PROVIDER_FILES, runCheckConfig, type Config } from '@poly/config';
 import { createLogger } from '@poly/config/log';
 import { resendMailer, type Mailer } from '@poly/mail';
@@ -29,7 +29,7 @@ function providerInput(config: Config): Pick<AuthInput, 'google' | 'github'> {
 /** Starts the service from `env`. Throws (and starts nothing) on a config fault, the wrong database role, a schema behind the image, or an unreadable secret. */
 export async function startAuthService(
   env: Record<string, string | undefined> = process.env,
-  deps: { mailer?: Mailer } = {},
+  deps: { mailer?: Mailer; commonPasswordsPath?: string } = {},
 ): Promise<AuthService> {
   const log = createLogger({ service: 'auth' });
   // POLY-160 R5: a lost database connection is a warning, not a crash. The original error never leaves pool.ts (it carries the password).
@@ -39,9 +39,15 @@ export async function startAuthService(
   });
   const config = loadConfig('auth', env);
   // POLY-150 R4: a delivery stand-in is a development-only argument; the process wrapper passes none, and a release image refuses one.
-  if (deps.mailer && config.appEnv !== 'development') {
-    throw new ConfigError([{ var: 'deps', fault: 'forbidden', message: 'deps.mailer is accepted only when APP_ENV is development' }]);
+  // POLY-168 R3.5: so is another path for the common-password list.
+  for (const name of ['mailer', 'commonPasswordsPath'] as const) {
+    if (deps[name] !== undefined && config.appEnv !== 'development') {
+      throw new ConfigError([{ var: 'deps', fault: 'forbidden', message: `deps.${name} is accepted only when APP_ENV is development` }]);
+    }
   }
+  // POLY-168 R3.5 (seceng P12): a bad list refuses the start before any pool or listener.
+  if (deps.commonPasswordsPath !== undefined) loadCommonPasswords(deps.commonPasswordsPath);
+  else commonPasswordList();
   // POLY-137 R1.3: staging and production always have the key and the sender (check-config refused otherwise); development may have neither.
   const apiKey = config.secrets.RESEND_API_KEY_FILE;
   const mailer = deps.mailer ?? (apiKey && config.mailFrom ? resendMailer({ apiKey: apiKey.reveal(), from: config.mailFrom }) : undefined);
@@ -87,6 +93,18 @@ export async function startAuthService(
   };
 }
 
+/** `check-config`'s second half (POLY-168 R3.5): the image's list loads. One stderr line and exit 1 when it does not. */
+function checkCommonPasswordList(): number {
+  try {
+    commonPasswordList();
+    return 0;
+  } catch (e) {
+    if (!(e instanceof CommonPasswordListError)) throw e;
+    process.stderr.write(`check-config: ${e.message}\n`);
+    return 1;
+  }
+}
+
 const crash = (log: ReturnType<typeof createLogger>) => (e: unknown): never => {
   log.fatal('process.crash', { outcome: 'error', err: e });
   process.exit(1);
@@ -96,7 +114,7 @@ async function cli(): Promise<void> {
   const log = createLogger({ service: 'auth' });
   process.on('uncaughtException', crash(log));
   process.on('unhandledRejection', crash(log));
-  if (process.argv[2] === 'check-config') process.exit(runCheckConfig('auth'));
+  if (process.argv[2] === 'check-config') process.exit(runCheckConfig('auth') || checkCommonPasswordList());
   try {
     const svc = await startAuthService(process.env);
     const stop = () => void svc.close().then(() => process.exit(0));
