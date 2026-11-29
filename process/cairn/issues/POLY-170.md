@@ -21,12 +21,12 @@ Condition from seceng: this lands before any production deploy. The team-lead re
 
 ## Acceptance criteria
 
-- [ ] At most 2 scrypt runs at once in the sign-in service, around both hash and verify; the wait queue is bounded and a request beyond it gets 503. Shown red with the cap removed.
-- [ ] `UV_THREADPOOL_SIZE` is not used as the control (seceng: it does not replace the cap).
-- [ ] The auth `mem_limit` for staging and production is set from a measurement on amd64 of the real service (pool and listener included) at the cap, with at least 32 MiB spare, and a CI check keeps it there.
-- [ ] A burst of concurrent sign-ins against the limited container leaves the service up: no OOM kill, excess requests answered 503. Shown on the real-deploy job or an equivalent limited container.
-- [ ] An OOM restart of the auth container raises an alert (INFRA).
-- [ ] SECURITY records the threat and the control; INFRA records the limits and the measurement.
+- [x] At most 2 scrypt runs at once in the sign-in service, around both hash and verify; the wait queue is bounded and a request beyond it gets 503. Shown red with the cap removed. (Proof: `packages/auth/src/hash-limit.test.ts`; `tests/db/auth-hash-busy.test.ts` H3, H7; reds 1a, 2 in `process/cairn/reviews/POLY-170/gate.md`.)
+- [x] `UV_THREADPOOL_SIZE` is not used as the control (seceng: it does not replace the cap). (Proof: `git grep UV_THREADPOOL_SIZE -- infra apps packages bin Dockerfile .github` finds nothing; the cap alone holds the peak in `auth-hash-busy` H3.)
+- [x] The auth `mem_limit` for staging and production is set from a measurement on amd64 of the real service (pool and listener included) at the cap, with at least 32 MiB spare, and a CI check keeps it there. (Proof: `process/cairn/reviews/POLY-170/capped-amd64.md`; `tests/infra/deploy-real/1-z-auth-memory.test.ts` and `tests/infra/auth-memory-band.test.ts`; run 46320652040.)
+- [x] A burst of concurrent sign-ins against the limited container leaves the service up: no OOM kill, excess requests answered 503. Shown on the real-deploy job or an equivalent limited container. (Proof: `1-z-auth-memory.test.ts` in run 46320652040, job `deploy-real`.)
+- [ ] An OOM restart of the auth container raises an alert (INFRA). (Open: the Principal's decision is pending; the team-lead completes this line.)
+- [x] SECURITY records the threat and the control; INFRA records the limits and the measurement. (Proof: SECURITY T-106, C-91, R-36 and §9, and INFRA §2.2, checked in seceng's build review, `security-review.md`.)
 
 ## Comments
 
