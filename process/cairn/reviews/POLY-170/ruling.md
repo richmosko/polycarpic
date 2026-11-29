@@ -173,3 +173,21 @@ Read from the code at 98811962: BetterAuth 1.7.18 (`dist/context/create-context.
 - Paths:
   - Build (POLY-170e): `packages/config/log.schema.json`.
   - Tests (POLY-170d): `packages/config/src/log.test.ts`.
+
+## A2. The measured limit (R5; seceng-170, `security-review.md` @ e7e38070 and a001a9d2)
+This is the last addendum. It is the "addendum 1" that R5 and seceng's entries mention. The figures, the run URLs and which samples were double are in `baseline-amd64.md` and devops-170's capped table.
+- **The maximum:** the capped amd64 peak is **197.2 MiB**, with both healthcheck processes overlapping (devops's own and Docker's). Both count toward H18's maximum: the kernel charges the whole cgroup.
+- **The limits:**
+  - Staging's auth `mem_limit` becomes **256m**, by R5's rule: 58.8 MiB spare.
+  - Prod's stays at 256m.
+  - The limit stays 256m unless a recorded sample exceeds 224 MiB. CI enforces 32 MiB spare on every run.
+  - Rollout is R7 option (b).
+- **The "really hashed" assert (it replaces R4.4's "peak ≥ idle + 50 MiB"):** `75 ≤ memory.peak − idle ≤ 112` MiB, read at the end of round 6. The margin is still read on the final peak.
+  - The burst test asserts that its own healthcheck overlapped in rounds 1–6, and that Docker's check had not started before the round-6 read. If it had, the test fails; it is never skipped.
+  - The comparison is one exported pure function. The burst test calls it, and a unit test in `tests/infra` checks it: about 58 fails low, the 2-in-flight rises pass, about 121 fails high, and the edges are 74.9, 75, 112 and 112.1.
+  - There are no cap-1 or cap-3 CI runs. The one recorded no-cap run includes a round at 256m that shows the band failing high, read at round 6.
+- **Run 46317239385 is not valid for H18:** no Docker healthcheck was seen in it. It neither sets the limit nor argues for a lower one.
+- **The run-1 death at 192m (round 10 of run 46316008044):** recorded as unexplained and counted as an OOM kill. If `memory.events` or the exit code later shows a cause other than memory, it is a separate defect and blocks the gate until explained (seceng).
+- Paths:
+  - Already in R6: `infra/compose/staging.yml`, `infra/deploy/compose-allow.json`, `tests/infra/baseline.ts`, `tests/infra/deploy-real/1-z-auth-memory.test.ts`.
+  - New: the band function and its unit test, a module and its test file under `tests/infra/`. Its owner names the files at build start.
