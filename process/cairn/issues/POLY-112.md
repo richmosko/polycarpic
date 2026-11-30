@@ -40,3 +40,7 @@ From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). 
 ### @team-lead — 2026-11-30
 
 From POLY-91 (Principal, 2026-11-30, `process/DECISIONS.md`: a raise for a member with no multi-factor authentication is refused, not held). The approval-path half is built here: a `role_raise` request for an unenrolled member is refused at request and declined at apply, with a notice to raiser and member and one audit row. It is already ruled: `process/cairn/reviews/POLY-91/ruling.md` R2 and `seceng-conditions.md` A1–A5. Build to those; no second design.
+
+### @team-lead — 2026-11-30
+
+From POLY-91's architecture review (`process/cairn/reviews/POLY-91/arch-review.md` @ 940d0d01): the invitation seat path built in migration 0028 locks user, then entity; `apply_change` is ruled (POLY-91 ruling R2) to lock entity, then user. This issue's ruling must check the two orders against each other so they cannot deadlock.
