@@ -1,6 +1,6 @@
 # POLY-129 — the invitation experience, in words
 
-ux-designer, for the Principal's review before anything is drawn. Built on seceng's `design-conditions.md` (C1–C26, decisions D1–D6, addendum 1) and architect's `inventory.md`. The Principal's choices are in **Choices**, with seceng's recommendation beside mine; after the addendum the two agree on every one. Nothing below has a screen or route today except a new person's sign-up and the waiting page (count only); the table at the end sizes every piece and marks the smallest first part.
+ux-designer, for the Principal's review before anything is drawn. Built on seceng's `design-conditions.md` (C1–C26, decisions D1–D6, addendum 1) and architect's `inventory.md`. The Principal's choices are in **Choices**, with seceng's recommendation beside mine; after the addendum the two agree on every one. On A6 the team-lead's position against it is shown too. Nothing below has a screen or route today except a new person's sign-up and the waiting page (count only); the table at the end sizes every piece and marks the smallest first part.
 
 ## What "accepting an invitation" means
 
@@ -19,7 +19,7 @@ The same invitation page serves cases B to E.
    - *Owner*: everything a manager does, plus inviting and removing members and closing the entity.
    Below: "They'll see who invited them and to what, and choose whether to accept. Before they can open it, they set up multi-factor authentication." **Send invite**. On an entity with more than one owner, inviting waits for co-owner approval (flow 5.12), which is built separately; until then the button there is unavailable and says "Invitations on an entity with more than one owner need every owner's approval, which isn't available yet." Every send answers "Invitation sent to jo@example.com", whether or not that address has an account (C3); an existing member's address answers "Already a member." Too many sends: "You've sent as many invitations as you can for now. Try again tomorrow." (C6).
 5. **Revoke** (on *Sent* and *Accepted, waiting…* rows) → "Revoke the invitation to jo@example.com? Its link stops working at once." → the row goes. The invitee is not emailed (C4). **Resend** on a live row and **Re-invite** on an expired or declined one send a new link; the dialog says the earlier link no longer works (C5).
-6. **Raise refused.** Changing a member to manager or owner when they have no multi-factor authentication shows: "Alex Rivera needs to set up multi-factor authentication before they can be made a manager. Their role hasn't changed." (C7). See choice A6.
+6. **Raise refused.** Changing a member to manager or owner when they have no multi-factor authentication shows: "Alex Rivera needs to set up multi-factor authentication before they can be made a manager. Their role hasn't changed." (C7). The owner raises again once they have set it up. (Choice A6 would add a button here.)
 
 ## B. A new person, from the email link
 
@@ -44,17 +44,17 @@ The same invitation page serves cases B to E.
 2. **Accept** → accepted; the set-up dialog opens straight away.
 3. Done → **in**. Left early → the waiting page and banner as in B6.
 
-## E. Someone already seated, invited to a higher role
+## E. Someone already seated who should have a higher role
 
-1. Invitation page: "You're a viewer of The Moskos. Accepting makes you a manager." with the manager line (C23).
-2. **Accept** → with multi-factor authentication: manager at once. Without: "You stay a viewer until you set up multi-factor authentication; then you become a manager." Set-up opens; done → manager.
-3. An invitation to the same or a lower role: "You already have this access or more; nothing will change." It never lowers a role.
+1. A seated member's role changes by the owner's raise, not by an invitation: the invite dialog answers "Already a member" to a member's address (C3).
+2. **Owner raises** the member in the members list. With multi-factor authentication on, the new role applies at once. Without it, the raise is refused with the message in A6 above; the member keeps their role, and the owner raises again once they have set it up.
+3. The rare overlap the database already handles: someone holding two invitations to the same entity, or seated between an invitation being sent and accepted. Accepting the higher one gives the higher role and never lowers one. It has no screen of its own, only the invitation page's result line: "You're now a manager of The Moskos." or "You already have this access or more; nothing changed."
 
 ## F. Saying no, and links that don't work
 
 1. **Decline** is on the invitation page and the waiting page, signed in as the invited address → confirm "Decline Sam Mosko's invitation to The Moskos?" → "You declined. Nothing was shared with you." Final; no email (C22).
 2. The owner's row turns *Declined · Nov 30*, with Re-invite.
-3. Not wanting to join and having no account: ignore the email; the row turns *Expired* on its date (choice D6). The length of an entity invitation is set at the ruling; no screen names a number until then (seceng A1.6). Once accepted, an invitation waiting for set-up does not expire.
+3. Not wanting to join and having no account: ignore the email; the row turns *Expired* after it expires (choice D6). How long an entity invitation lasts is set at the ruling; no screen or email names a number of days until then (seceng A1.6). Once accepted, an invitation waiting for set-up does not expire.
 4. **Expired, revoked, declined, used by another account, wrong account, or garbled**: one page, one text, naming nothing: "This invitation link doesn't work. It may have expired or been withdrawn, or it was sent to a different address. Sign in with the account for the address it was sent to, or ask the person who invited you for a new one." (C24). Already accepted by this same account: "You've already joined The Moskos" and a link to it (C19).
 5. Too many attempts anywhere here: "Too many attempts. Wait a minute and try again." (C26).
 
@@ -68,7 +68,7 @@ The same invitation page serves cases B to E.
 | D4 | Bind an invitation to the invited address, not to whoever holds the link? | Yes | Yes |
 | D5 | A new account also presses Accept before set-up? | Yes | Yes |
 | D6 | Allow declining without an account? | No | No |
-| A6 | A refused raise also offers **Invite as manager instead** (an invitation that waits for their set-up, case E)? | Acceptable (A1.7) | Yes |
+| A6 | A refused raise also offers **Invite as manager instead**? | Acceptable (A1.7); team-lead: No | Yes |
 
 **D2, names before signing in.** seceng and ux now both recommend yes; the architect's inventory (Q9) recommended no before seceng re-weighed it.
 - *Attacker's reach, in seceng's words (A1.3):* "only someone who already has the link can read the names, and that person can today create an account with it and then read the same names on the waiting page… What the lookup adds is reading the names *without* creating an account, so without spending the link and without a trace the owner or the invitee would notice." Conditions: names and role only, 80-character cap, plain text, rate-limited per network address, never cached, nothing happens until a button is pressed, and a dead link gets the one text with no names.
@@ -77,7 +77,11 @@ The same invitation page serves cases B to E.
 
 **D6:** I agree with seceng. Declining without an account would let whoever finds the link turn it down for the invitee, without a trace; ignoring the email is a plain "no" and expires on its own. Decline never asks for multi-factor authentication.
 
-**A6:** an owner whose raise is refused otherwise has to wait for the member and try again. "Invite as manager instead" sends a case-E invitation that waits for the member's set-up and that the member accepts themselves. It also settles where case E comes from: the invite dialog answers "Already a member" to a member's address (C3), so without A6 no screen sends a seated member a higher-role invitation, and case E only happens when someone accepts two invitations to one entity. If A6 is No, either C3 lets a member's address through for a higher role, or case E is dropped from this issue.
+**A6, "Invite as manager instead" on a refused raise.** Not in the flow above; shown here as an option.
+- *What it does:* the refused-raise message gets a button that emails the member an invitation to the higher role. They accept it on the invitation page, and the role applies when they set up multi-factor authentication. It is a raise that waits, by invitation.
+- *ux, yes:* without it the owner has to remember to come back, and the member never hears they were asked for. The member accepts the higher role themselves, which an ordinary raise does not ask of them. seceng finds it acceptable (A1.7): an ordinary invitation to the member's own address, raising only after set-up.
+- *team-lead, no:* the Principal decided today that a raise for a member without multi-factor authentication is refused and made again later. An invitation to a higher role for that member would be a held raise by another door. A seated member's role changes by the owner's raise.
+- *If yes, C3 bends:* the invite dialog still answers "Already a member" to a member's address, but this button bypasses the dialog for exactly one case: the member named in the refused raise, at the role that was refused. A member's address typed into the dialog stays refused.
 
 ## Screens and states, sized
 
@@ -96,7 +100,7 @@ Size is the drawing effort: S = a state on an existing screen or a line of text;
 | Owner notices: joined, declined | changed notifications reference | S | 2 |
 | Invitation email (subject, body per role, one link) | flow 5.16 text | S | 2 |
 | Invitation page, signed out: the two cards (with and without names, per D2) | **new** `invitation.html` | M | 2 |
-| Invitation page, signed in: with multi-factor authentication; without; higher role; same or lower role; declined; already joined | **new** `invitation.html` | L | 2 |
+| Invitation page, signed in: with multi-factor authentication; without; declined; already joined; the overlap result lines (E3) | **new** `invitation.html` | L | 2 |
 | Invitation page: link doesn't work (also wrong account, with Sign out); too many attempts | **new** `invitation.html` | S | 2 |
 | Sign up: arriving from the invitation page, invitation held; names if D2 | changed `sign-up.html` | S | 2 |
 | Sign in: invitation held, returns to the invitation page | changed `login.html` | S | 2 |
@@ -105,3 +109,5 @@ Size is the drawing effort: S = a state on an existing screen or a line of text;
 | DESIGN flows 5.1, 5.7, 5.11, 5.15, 5.16 and spec rows | text | M | 1 and 2 |
 
 Part 1 is about a third of the drawing. It needs the entity and member readers and the create route, but no invitation, email or new security path.
+
+**Set at the ruling, not here:** how long an entity invitation lasts (the wording says "after it expires" until then); the send limits behind C6; whether viewers see the full members list (product manager, inventory Q7).
