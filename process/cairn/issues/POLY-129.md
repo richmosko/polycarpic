@@ -92,3 +92,7 @@ Design review with the Principal, 2026-11-30, on the flow in `process/cairn/revi
 - An entity invitation expires after 7 days for now. Later, not here: the inviter chooses the expiry.
 - Anyone who may invite may invite an address with no account, which creates a new account, within the caps (seceng C6) plus a low cap on how many new accounts one user's invitations can create; the number is set at the ruling, as an instance setting the operator can change (0 allowed). An invitation with no entity from the UI and the per-user allocation belong to POLY-173 (instance administration).
 Still open with the Principal: A6 ("Invite as manager instead" on a refused raise) and whether to split into two PRs.
+
+### @team-lead — 2026-11-30
+
+Design review, continued (Principal, 2026-11-30; `process/DECISIONS.md`, "More access is always an offer the person accepts"). A6 is replaced by a wider decision: every raise of a seated member is an offer the member accepts on the invitation page (option 1 of three). The owner's screen has no direct raise, so the refused-raise message and "Invite as manager instead" are both dropped; case E in the flow becomes the normal way a role goes up. Lowering and removing stay direct. Still open with the Principal: one PR or two.
