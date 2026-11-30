@@ -230,6 +230,38 @@ viewer-gate sign-in-passkey passkey-offer keepalive --project=chromium`.
   field, `sign-up.spec`'s sentence, the existing specs that wait for `next` after a password sign-in, and the string changes in `mail.test`,
   `jobs.test`, `auth-pages-137.test`, `worker-mail-jobs` and `second-step-reset`.
 
+## Slice 3, second batch: against the built screens
+
+Run on the branch with frontend's slice 3 (`caa1940f`, then `7b004be4` for the signed-out note). The whole browser suite: **151 passed**.
+The whole db suite: **1899 passed, 1 skipped**.
+
+The new cases in this batch were written against screens already built, so they were not seen red first: `setup-dialog-states` (A5.4 and
+the post-reset flow), the A5.6 fault cases, the offer's states in `passkey-offer`, the two sign-up landings and the A5 mail-failure db tests.
+
+First run on the built screens: 135 passed, 10 failed, 6 not run. No product defect: each failure was a spec behind the build, or a
+missing limiter slot.
+
+### Existing tests changed, with what changes each
+
+| Test | Change | Condition |
+|---|---|---|
+| `sign-in-flow` (2), `safe-next` (4), `second-step-held` specs 3 and 4 | pass the offer with "Not now" (`pastOffer`, which first asserts the offer), then assert the same destination. In `safe-next` the off-origin cases would otherwise pass without ever following `next` | R1.3 |
+| `providers.spec` sign-up | lands on `/passkey-offer`, plain offer, not the set-up page | ruling A5 |
+| `providers.spec` sign-up and no-provider texts; the "or" divider now on Sign in only | DESIGN's current words and the passkey button above the divider | DESIGN 5.16 |
+| `second-step-reauth` T10 by passkey | "no authenticator app on the page" becomes "Add authenticator app is offered" | the Settings row under the last required method |
+| `support.ts`, `second-step`, `second-step-misc`, `auth-busy`, `providers` | button and message names say multi-factor authentication | vocabulary (DECISIONS 2026-11-30) |
+| `mail.test`, `jobs.test`, `auth-pages-137.test`, `worker-mail-jobs`, `second-step-reset` | the same wording; R8's code line is unchanged | `mfa-inventory.md` |
+| `route-policy-shape`, `helpers/providers` | the new-account target is `/passkey-offer` | ruling A5 |
+| `tests/db/web-server` "a random handle", `deploy-real/1-web-served` "a random handle" | a dead handle's redirect carries `ended=1`; the db test also pins that a request with no handle does not. The test was behind: DESIGN 5.16 asks for the flag | DESIGN 5.16 |
+| `deploy-real/1-web-served` B38 | the new Settings heading. `deploy-real` was not run locally; CI runs it | vocabulary |
+
+### The leaked Postgres containers
+
+Each Playwright run left its `poly83-qa-*` container up. Two causes: `playwright.config.ts` set no `gracefulShutdown`, so Playwright
+SIGKILLed the server's process group and `serve.ts`'s SIGTERM handler never ran; and a throw while seeding skipped `stop()`. Measured:
+one container up after the run before the fix, none after each of the three runs since. Fixed with `gracefulShutdown: SIGTERM`, and in
+`serve.ts` a `process.on('exit', stop)` with signal handlers registered before the seed. The throw path is not separately exercised.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501

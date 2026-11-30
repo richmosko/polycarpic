@@ -66,7 +66,7 @@ test.describe('O4 / R1: after an operator reset, set-up asks for the code read o
     await expect(dlg.getByText('Step 2 of 3 · Two codes')).toBeVisible();
     const emailed = await codeFor('rita@e2e.test', mark);
     await dlg.getByLabel('Code from the email').fill(emailed);
-    await dlg.getByLabel('8-digit code from the call').fill(READ_OUT === '00000000' ? '11111111' : '00000000');
+    await dlg.getByLabel('8-digit code from the call').fill('00000000'); // not READ_OUT
     await slot('/second-step/confirm-reset-code');
     await dlg.getByRole('button', { name: 'Continue' }).click();
     await expect(dlg.getByRole('alert')).toContainText('That code didn’t work.');
