@@ -132,3 +132,41 @@ conditions come at the ruling. Each condition has a number (C1…); the ones the
 | D4 | Bind an invitation to the invited address, not to whoever holds the link? | Yes (as today) |
 | D5 | A new account also presses Accept before set-up? | Yes |
 | D6 | Allow declining without an account? | No |
+
+## Addendum 1 (after the inventory @ 36a0d08b and ux's flow proposal @ 5968d424)
+
+- **A1.1 One invitation page for every address.** The email link opens one page (`/invitation`), never `/sign-up`, so the link is
+  the same whether or not the address has an account (C10). `/sign-up` is public and ignores an existing session today; the
+  invitation page must branch on the session: signed out → Accept and create account, or Sign in to accept; signed in → Accept as
+  this account. A signed-in person is never offered sign-up. After Sign in to accept, the person returns to the page and presses
+  Accept (ux's C1 (a)); signing in alone accepts nothing (R-22). C12 holds on this page: token read once, removed from the address
+  bar, no referrer, no caching.
+- **A1.2 The owner's pending view covers a claimed, unseated invitation.** C2's status *Accepted, waiting for multi-factor
+  authentication* is exactly that row; the owner may see it. It needs a new owner-only reader returning the address, role, dates
+  and status, and nothing else; the general column grant is not widened. It does not tell the owner whether the address had an
+  account, because it appears only after the invitee acts, for new and existing people alike. *Declined* must show as declined,
+  not as revoked, even if decline is stored the same way. A one-line notice to the owner on decline or on joining (ux F2) is
+  allowed: the address and the entity only.
+- **A1.3 D2 changes: I now recommend showing the two names before sign-up, with conditions.** ux's draft makes the case and I
+  re-weighed the reach. Plainly: only someone who already has the link can read the names, and that person can today create an
+  account with it (R-22) and then read the same names on the waiting page; the link going live or dead is already answered by the
+  sign-up check. What the lookup adds is reading the names *without* creating an account, so without spending the link and
+  without a trace the owner or the invitee would notice. Conditions if chosen: names and role only (as D3), 80-character cap,
+  plain text; rate-limited per network address; never cached; the page acts on nothing until a button is pressed (C11); a dead,
+  revoked, used or unknown link gets the one C24 text with no names. Cost: one more public lookup to build and test.
+- **A1.4 D4 stands, against ux's "Accept as Pat".** The invitation is bound to the address today; ux's draft would let any signed-in
+  account accept with the link. Reach of the weaker option: a forwarded or leaked link joins the entity under the finder's own
+  account at the invited role, owner included, and the owner sees a stranger. With A1.3 adopted, a wrong account may see the
+  names (it could sign out and see them anyway), but Accept is refused with: "This invitation was sent to a different address.
+  Sign out and sign in with the account for that address." This replaces C15's "names only after the address matches" and C24's
+  wrong-account case, only if D2 is yes.
+- **A1.5 D6 stands (decline needs the signed-in invited account), against ux's F1.** With A1.3 adopted the signed-out page exists,
+  so a Decline there costs little to build. Reach of the weaker option: whoever finds the link turns the invitation down for the
+  invitee, without an account and without a trace; the owner re-invites. Recommendation stays no: a person who does not want to
+  join can ignore the email. Decline asks for no multi-factor authentication (it removes access, never grants it).
+- **A1.6 Expiry wording.** ux's dead-link text says 14 days; the only invitation that exists now (the operator's) expires in 7, and
+  the entity invitation's length is set at the ruling. The text must not name a number until then, or should use the ruled one.
+- **A1.7 ux's A6 (b) "Invite as manager instead"** is acceptable: it is an ordinary invitation, emailed to the member's own address
+  with its own link, and it raises only after set-up (C23).
+
+Updated table: D2 → recommended **yes, with A1.3's conditions**. D1, D3, D4, D5, D6 unchanged.
