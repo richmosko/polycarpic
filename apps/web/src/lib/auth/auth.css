@@ -95,6 +95,26 @@
 .auth-shell .auth-legal-footer { text-align: left; margin-top: 48px; font-size: 12px; color: var(--muted-foreground); }
 .auth-shell .auth-legal-footer a { color: inherit; text-decoration: underline; }
 
+/* Sign in with a passkey, the wait line, and the offer's two actions (DESIGN 5.16; screen.css). */
+.auth-shell .auth-oauth-row .auth-passkey-help { margin: -2px 0 6px; font-size: 12px; color: var(--muted-foreground); text-align: center; }
+.auth-shell a.btn { text-decoration: none; }
+.auth-shell .btn-outline { background: transparent; color: var(--foreground); border-color: var(--border); }
+.auth-shell .auth-body { text-align: left; font-size: 14px; margin: 0 0 16px; }
+.auth-shell .auth-actions { display: flex; gap: 8px; margin-top: 4px; }
+.auth-shell .auth-actions .btn { flex: 1; }
+.auth-shell .auth-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 8px 0 20px; font-size: 13px; color: var(--muted-foreground); }
+.auth-shell .auth-wait-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--secondary); color: var(--secondary-foreground); display: inline-flex; align-items: center; justify-content: center; }
+
+/* Sign up, two parts: the invitation panel is context, not a step; then one heading over the alternatives, and a quiet line after them. */
+.auth-shell .invite-ready { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--primary) 7%, var(--card)); font-size: 13px; color: var(--muted-foreground); }
+.auth-shell .invite-ready > svg { flex: none; margin-top: 1px; color: var(--primary); }
+.auth-shell .invite-ready strong { color: var(--foreground); font-weight: 600; }
+.auth-shell .invite-ready--field { display: block; }
+.auth-shell .invite-ready--field .auth-field { margin-bottom: 0; }
+.auth-shell .auth-choose { text-align: left; font-size: 14px; font-weight: 600; color: var(--foreground); margin: 24px 0 10px; }
+.auth-shell .auth-choose-help { text-align: left; font-size: 13px; color: var(--muted-foreground); margin: -4px 0 14px; }
+.auth-shell .auth-after { text-align: left; font-size: 12px; color: var(--muted-foreground); margin: 10px 0 16px; }
+
 /* The visual pane: always the brand's art, whatever the theme; hidden on narrow screens. Decorative. */
 .auth-shell .auth-visual-pane { margin: 24px 24px 24px 0; border-radius: var(--radius-xl); overflow: hidden; position: relative; background: var(--muted); }
 .auth-shell .visual-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 70%; }

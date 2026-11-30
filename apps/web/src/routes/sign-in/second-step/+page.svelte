@@ -2,6 +2,7 @@
   // POLY-150 R7: the held sign-in, a bare page with no server code. Web learns to show it only from the sign-in response; the hold itself is a cookie
   // the sign-in service keeps at /api/auth. The page is the same for every caller: no email, no list of factors, no "passkey available". Every
   // write is a browser fetch to /api/auth/*. Wrong codes read one way and show no count of tries; a lock shows no time (D1, D6 a).
+  import { offerPath } from '../../../lib/auth/passkey-offer';
   import { safeNext } from '../../../lib/safe-next';
   import Icon from '../../../lib/shell/Icon.svelte';
   import { api } from '../../../lib/second-step/auth-api';
@@ -16,7 +17,9 @@
   // D6 (b): a rough band the service sends only on the lock refusal of a valid hold; absent, the page says "later".
   let band = $state('');
 
-  const go = () => location.assign(safeNext(new URLSearchParams(location.search).get('next')));
+  const next = () => new URLSearchParams(location.search).get('next');
+  /** A passkey goes straight on; a code or a backup code used none, so it goes by the offer (POLY-169 R1.3). */
+  const go = (usedPasskey: boolean) => location.assign(usedPasskey ? safeNext(next()) : offerPath(next()));
 
   /** One verify call; the answer decides the next view. 401 with no valid hold cookie: expired; 429 with the lock code: locked; anything else wrong: one message. */
   async function verify(path: '/two-factor/verify-totp' | '/two-factor/verify-backup-code', value: string) {
@@ -25,7 +28,7 @@
     error = '';
     try {
       const r = await api('POST', path, { code: value });
-      if (r.ok) return go();
+      if (r.ok) return go(false);
       if (r.status === 401 && r.body.code === 'INVALID_TWO_FACTOR_COOKIE') view = 'expired';
       else if (r.status === 429 && r.body.code === 'ACCOUNT_TEMPORARILY_LOCKED') {
         band = typeof r.body.pausedFor === 'string' ? r.body.pausedFor : '';
@@ -52,7 +55,7 @@
       }
       const response = o.ok ? await getCredential(o.body) : null;
       const v = response ? await api('POST', '/passkey/verify-authentication', { response }) : null;
-      if (v?.ok) return go();
+      if (v?.ok) return go(true);
       view = back;
       error = "That didn't work. Check it and try again.";
     } finally {
@@ -78,7 +81,7 @@
         void verify('/two-factor/verify-totp', code);
       }}
     >
-      <h1 class="font-heading text-xl font-semibold">Second step</h1>
+      <h1 class="font-heading text-xl font-semibold">Multi-factor authentication</h1>
       <p class="text-muted-foreground text-sm">Enter the code from your authenticator app.</p>
       <div class="flex flex-col gap-1">
         <label for="si-code" class="text-sm">6-digit code</label>
@@ -88,7 +91,7 @@
       <button type="submit" class={primary} disabled={busy}>Continue</button>
       <button type="button" class={link} onclick={usePasskey}>Use a passkey instead</button>
       <button type="button" class={link} onclick={() => { view = 'backup'; error = ''; }}>Use a backup code</button>
-      <p class={reset}>Lost every method? The person who runs this instance can reset your second step.</p>
+      <p class={reset}>Lost every method? The person who runs this instance can reset your multi-factor authentication.</p>
     </form>
   {:else if view === 'backup'}
     <form
@@ -99,7 +102,7 @@
       }}
     >
       <h1 class="font-heading text-xl font-semibold">Use a backup code</h1>
-      <p class="text-muted-foreground text-sm">Enter one of the ten codes you saved when you set up your second step. Each works once.</p>
+      <p class="text-muted-foreground text-sm">Enter one of the ten codes you saved when you set up multi-factor authentication. Each works once.</p>
       <div class="flex flex-col gap-1">
         <label for="si-backup" class="text-sm">Backup code</label>
         <input id="si-backup" class="{field} font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxxx-xxxxx" bind:value={backup} aria-invalid={error ? 'true' : undefined} required />
@@ -110,7 +113,7 @@
       <p class={reset}>Once you're in, make new codes in Settings if you are running low.</p>
     </form>
   {:else if view === 'passkey'}
-    <h1 class="font-heading text-xl font-semibold">Second step</h1>
+    <h1 class="font-heading text-xl font-semibold">Multi-factor authentication</h1>
     <div role="status" class="border-border bg-card rounded-md border p-3 text-sm">Follow your browser's prompt to use your passkey.</div>
     <button type="button" class="border-border bg-card hover:bg-accent rounded-md border px-3 py-2 text-sm" onclick={() => { view = 'code'; busy = false; }}>Use a code instead</button>
     <p class={reset}>Nothing happened? This device may not hold your passkey. Use your phone's code, or a security key.</p>
@@ -121,12 +124,12 @@
     {#if error}<p role="alert" class="text-destructive text-xs">{error}</p>{/if}
     <button type="button" class={primary} onclick={usePasskey}>Use a passkey</button>
     <p class={reset}>If this wasn't you, someone may know your password. Tell the person who runs this instance.</p>
-    <p class={reset}>Lost every method? The person who runs this instance can reset your second step.</p>
+    <p class={reset}>Lost every method? The person who runs this instance can reset your multi-factor authentication.</p>
     <a class={link} href="/sign-in">Back to sign in</a>
   {:else}
     <h1 class="font-heading text-xl font-semibold">Sign in again</h1>
     <p class="text-muted-foreground text-sm">For your safety, this sign-in stopped after 10 minutes or 5 wrong codes. Nothing was changed.</p>
     <a class="bg-primary text-primary-foreground rounded-md px-3 py-2 text-center text-sm font-medium" href="/sign-in">Start again</a>
-    <p class={reset}>Lost every method? The person who runs this instance can reset your second step.</p>
+    <p class={reset}>Lost every method? The person who runs this instance can reset your multi-factor authentication.</p>
   {/if}
 </div>

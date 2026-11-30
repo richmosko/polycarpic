@@ -1,6 +1,7 @@
 <script lang="ts">
   // "Continue with Google" / "Continue with GitHub" (DESIGN 5.15): only the configured ones, always in this order. A blocked button stays
   // focusable (aria-disabled, never disabled) and does nothing when pressed.
+  import type { Snippet } from 'svelte';
   import ProviderMark from './ProviderMark.svelte';
   import { PROVIDER_NAME, PROVIDER_ORDER, type Provider } from './notice';
 
@@ -10,7 +11,10 @@
     blocked = false,
     describedby,
     onchoose,
+    lead,
   }: {
+    /** Drawn first in the row: Sign in's passkey button and its help line (DESIGN 5.16). */
+    lead?: Snippet;
     providers: readonly Provider[];
     /** The provider whose hand-off is in flight. */
     opening: Provider | null;
@@ -23,6 +27,7 @@
 </script>
 
 <div class="auth-oauth-row">
+  {@render lead?.()}
   {#each shown as p (p)}
     {@const off = blocked || opening !== null}
     <button

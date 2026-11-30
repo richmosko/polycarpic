@@ -9,7 +9,7 @@
   import { api } from './auth-api';
   import { createCredential, type CreationOptionsJSON } from './webauthn';
 
-  let { kind, onclose }: { kind: 'removeApp' | 'addPasskey'; onclose: () => void } = $props();
+  let { kind, hasPassword = true, onclose }: { kind: 'removeApp' | 'addPasskey'; hasPassword?: boolean; onclose: () => void } = $props();
 
   let password = $state('');
   let name = $state('');
@@ -33,7 +33,7 @@
     serverBusy = false;
     try {
       if (kind === 'removeApp') {
-        const r = await api('POST', '/two-factor/disable', { password });
+        const r = await api('POST', '/two-factor/disable', hasPassword ? { password } : {}); // an account with no password sends none (O4)
         password = '';
         serverBusy = r.status === 503 && r.body.code === 'AUTH_BUSY';
         if (serverBusy) {
@@ -74,10 +74,12 @@
       <form onsubmit={submit} class="mt-4 flex flex-col gap-3 text-sm">
         {#if serverBusy}<div id="pa-busy" role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="clock" class="mt-0.5 size-3.5 shrink-0" /><span>{SERVER_BUSY}</span></div>{/if}
         {#if kind === 'removeApp'}
-          <div class="flex flex-col gap-1">
-            <label for="pa-pw">Password</label>
-            <input id="pa-pw" bind:this={pwEl} class="border-input bg-card w-full rounded-md border px-3 py-2" type="password" autocomplete="current-password" bind:value={password} required />
-          </div>
+          {#if hasPassword}
+            <div class="flex flex-col gap-1">
+              <label for="pa-pw">Password</label>
+              <input id="pa-pw" bind:this={pwEl} class="border-input bg-card w-full rounded-md border px-3 py-2" type="password" autocomplete="current-password" bind:value={password} required />
+            </div>
+          {/if}
         {:else}
           <div class="flex flex-col gap-1">
             <label for="pa-name">Name this passkey</label>
