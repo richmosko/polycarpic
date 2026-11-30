@@ -77,7 +77,15 @@ export function secondStepAnchor(opts: { senders: Senders; log: SignInLog }): Be
         const code = rows[0]?.issue_email_challenge ?? null;
         if (code !== null) {
           // Before commit: a failed send rolls the challenge back.
-          await senders.sendCode({ email: user.email, code });
+          try {
+            await senders.sendCode({ email: user.email, code });
+          } catch (e) {
+            // POLY-169 (seceng's ruling): the send, and only the send, has its own answer, so the page can say the mail did not go.
+            // No commit header. The answer and the log carry no provider text, address or message: the error's type and code only.
+            const x = e as { name?: unknown; code?: unknown } | null;
+            opts.log('mail.failed', { err: { type: typeof x?.name === 'string' ? x.name : 'Error', ...(typeof x?.code === 'string' ? { code: x.code } : {}) } });
+            return new Response(JSON.stringify({ code: 'mail_send_failed', message: 'mail_send_failed' }), { status: 502, headers: { 'content-type': 'application/json' } });
+          }
         }
         return ctx.json({ status: true, sentTo: maskEmail(user.email) });
       }),
