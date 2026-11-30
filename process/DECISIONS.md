@@ -1285,3 +1285,10 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** the loop straight after POLY-169, ahead of POLY-91 and POLY-129 (the team-lead's recommendation: the remaining POLY-M1 loops add browser tests and may reach the 10-minute cap first).
 **Consequence accepted:** if a POLY-M1 loop reaches the cap before then, the team-lead brings either a ruling on the guard or one narrow fix pulled forward (the rate-limit waits), not the whole loop.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — Experiment code is never committed; `spikes/` is removed without rewriting history
+**Decision:** spike and other experiment code is never committed or pushed. It lives in the main checkout's `temp/spikes/<ID>/`, is shared with teammates by absolute path, and `/sweep-temp` places its findings in a tracked record and discards the code. `spikes/` (POLY-76 and POLY-148) is deleted from the tree in POLY-172, straight after POLY-169 merges, and from every local copy. `main`'s history is not rewritten: the files stay reachable in old commits.
+**Why:** the Principal found `spikes/` on `main` of a public repository: "test experiments should never end up in github… Why isn't this under temp/ where the sweeps would have caught it?" Tracking spike code was the team-lead's choice, made so teammates in separate worktrees could share it and a checker could reproduce the run; it was never a recorded decision, and neither need required a commit. History stays because `main` is protected against force-pushes, a rewrite would invalidate the signed tags `edge-1` to `edge-3` and the build records the box verifies against, and a secret scan of the directory found no leak.
+**Alternatives considered:** rewriting `main` to erase the files (refused by the Principal); keeping the directory as the evidence behind two architecture decisions (their findings are already in DECISIONS, ARCH and `process/cairn/reviews/POLY-148/spike.md`).
+**Open:** whether `prototype/` goes in the same change (its own README says to delete it once the real app's first screens ship).
+**Approved by:** Principal (2026-11-30).

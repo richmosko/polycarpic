@@ -23,3 +23,9 @@ The Principal, 2026-11-30: "it should be removed. and test experiments should ne
 - [ ] The Principal's decision on `prototype/` (tracked, 46 files, described in STATE as a throwaway look-and-feel reference) is recorded, and carried out if it is to go.
 - [ ] The Principal's decision on git history is recorded: the files stay reachable in `main`'s history unless it is rewritten; a secret scan of `spikes/` found no leak (gitleaks, 2026-11-30).
 - [ ] Local copies are gone: the main checkout, and no teammate worktree holds one after the merge.
+
+## Comments
+
+### @team-lead — 2026-11-30
+
+Decided by the Principal on 2026-11-30: `main`'s history is not rewritten. `spikes/` is deleted from the tree and stays reachable in old commits; gitleaks over the directory found no leak that day. On `prototype/`, facts for the Principal's decision: it was deliberate, from the kickoff (`docs/project_kickoff.md` §2; `process/DECISIONS.md` 2026-09-27), and its own README sets the trigger: "Delete `prototype/` once the real app's first screens ship. DESIGN keeps the screenshots (`docs/DESIGN/styled-screens/thumbs/`) as the durable record." The real app's first screens have shipped. DESIGN does not link into it: the sample screens are `docs/DESIGN/styled-screens/` (the prototype imports DESIGN's `tokens.css` and `screen.css` and generates its routes from those pages, never the reverse); DESIGN/index.html mentions it in prose only. Other references to update if it goes: `eslint.config.js`, `tests/ci/changes.test.ts` and `infra/ci/changes.mjs`, STATE's Current Phase line, PRD's milestone table.
