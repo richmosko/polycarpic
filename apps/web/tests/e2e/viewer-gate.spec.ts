@@ -11,7 +11,7 @@ import { accountIdFor, codeFor, type Identity } from '../../../../tests/db/helpe
 import { PUBLIC_ROUTES } from '../../src/lib/public-routes.ts';
 import { virtualAuthenticator } from './passkey-fixtures.ts';
 // support's codeFor reads the mailed code; idp's codeFor (above) is the provider stand-in's.
-import { base, codeFor as emailedCode, outboxMark, PASSWORD, pastOffer, seed, signInUi, slot } from './support.ts';
+import { base, codeFor as emailedCode, enrolByAppToCodes, outboxMark, PASSWORD, seed, signInUi, slot } from './support.ts';
 
 // The provider cases' host rule; it names one made-up host, so the other cases are unaffected. launchOptions can only be set for a whole file.
 test.use({ launchOptions: { args: ['--host-resolver-rules=MAP app.polycarpic-e2e.dev 127.0.0.1'] } });
@@ -152,10 +152,10 @@ test.describe('AC 1: a seated viewer whose second step the operator reset', () =
     await dlg.getByRole('button', { name: 'Create passkey' }).click();
     await expect(dlg).toContainText('Your passkey is set up.');
     await dlg.getByRole('button', { name: 'Done' }).click();
-    // Done follows next: the offer they were on the way to, which carries on to where they asked to go.
-    await page.waitForURL((u) => u.pathname === '/passkey-offer');
-    await pastOffer(page);
+    // Done goes straight to where they asked to go. The offer follows a sign-in, never a set-up (ux-169's ruling, confirmed by the lead).
     await page.waitForURL((u) => u.pathname === '/entities');
+    await page.waitForLoadState('networkidle');
+    expect(new URL(page.url()).pathname, 'and stays there').toBe('/entities');
 
     expectOpen(await walk(page.request, base, {}));
     // No page reads entity rows yet, so the seat is read as web would read it: poly_app, entered with this browser's own handle.
@@ -163,6 +163,43 @@ test.describe('AC 1: a seated viewer whose second step the operator reset', () =
     const seen = must(`BEGIN;\nSELECT * FROM app.enter_session($1) \\bind '${handle}' \\g /dev/null\nSELECT name FROM public.entity WHERE id = '${shared.sharedEntityId}';\nCOMMIT;`, db, { role: 'poly_app' }).rows;
     expect(seen.flat(), 'the shared entity reads again').toContain(shared.sharedEntityName);
     expect(must(`SELECT role::text FROM public.membership WHERE user_id = '${uid}' AND entity_id = '${shared.sharedEntityId}'`, db).rows).toEqual([['viewer']]);
+  });
+});
+
+test.describe('AC 1 and AC 6: a first set-up on the way from a sign-in', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  // An authenticator app: its user can later sign in without a passkey, which a passkey-only user cannot.
+  test('Done lands on next and not on the offer; a later sign-in without a passkey, in the same browser, still shows the offer  [red if: the offer follows the set-up, or the set-up silences the offer after later sign-ins]', async ({ page }) => {
+    const { db, server } = seed<{ db: string; server: unknown }>('db.json');
+    const shared = seed<{ sharedEntityId: string }>('seeds.json');
+    process.env.POLY_TEST_SERVER = JSON.stringify(server);
+    const { must } = await import('../../../../tests/db/helpers/pg.ts');
+    const email = `first-app-${randomBytes(4).toString('hex')}@e2e.test`;
+    const uid = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Fay First', '${email}', true) RETURNING id`, db).rows[0]![0]!;
+    must(`INSERT INTO public.account (account_id, provider_id, user_id, password) SELECT '${uid}', 'credential', '${uid}', a.password FROM public.account a JOIN public."user" u ON u.id = a.user_id WHERE u.email = 'ada@e2e.test' AND a.provider_id = 'credential'`, db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${shared.sharedEntityId}', '${uid}', 'viewer')`, db);
+
+    await signInUi(page, email, PASSWORD, '/entities');
+    await page.waitForURL((u) => u.pathname === SETUP && u.searchParams.get('setup') === '1');
+    const { codes } = await enrolByAppToCodes(page, email);
+    const dlg = page.getByRole('dialog');
+    await dlg.getByRole('checkbox').check();
+    await dlg.getByRole('button', { name: 'Finish' }).click();
+    await dlg.getByRole('button', { name: 'Done' }).click();
+    await page.waitForURL((u) => u.pathname === '/entities');
+    await page.waitForLoadState('networkidle');
+    expect(new URL(page.url()).pathname, 'and stays there').toBe('/entities');
+
+    // The next sign-in uses no passkey: the offer follows it. Signed out by dropping the cookies, so the tab and its storage stay.
+    await page.context().clearCookies();
+    await signInUi(page, email, PASSWORD, '/entities');
+    await page.waitForURL((u) => u.pathname === '/sign-in/second-step');
+    await page.getByRole('button', { name: /use a backup code/i }).or(page.getByRole('link', { name: /use a backup code/i })).first().click();
+    await page.getByLabel('Backup code').fill(codes[0]!);
+    await slot('/two-factor/verify-backup-code');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.waitForURL((u) => u.pathname === '/passkey-offer');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Use a passkey on this device?');
   });
 });
 
