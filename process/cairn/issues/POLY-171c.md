@@ -1,0 +1,20 @@
+---
+id: POLY-171c
+title: Reset: failing tests
+status: todo
+milestone: POLY-M1
+parent: POLY-171
+blocked_by: []
+assignee: qa-engineer
+paths: [process/cairn/issues/POLY-171.md, process/cairn/reviews/POLY-171/**, process/cairn/issues/POLY-171c.md]
+stage: execute
+estimate.cost_usd: "6.00"
+estimate.gate_cycles: 2
+labels: [auth, security]
+priority: null
+pr: null
+created: 2026-11-29
+updated: 2026-11-29
+---
+
+The failing tests from the ruling and seceng's conditions, then the verdict. Paths are set from the ruling.
