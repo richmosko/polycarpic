@@ -18,12 +18,12 @@ A raise to manager or owner for a member with no multi-factor authentication is 
 
 ## Acceptance criteria
 
-- [ ] Direct path: any raise of an unenrolled member into manager or owner, a manager's raise to owner included, is refused with 42501 `second_step_required`; the membership row is unchanged and no audit or notification row claims a raise.
+- [x] Direct path: any raise of an unenrolled member into manager or owner, a manager's raise to owner included, is refused with 42501 `second_step_required`; the membership row is unchanged and no audit or notification row claims a raise. — proven by `tests/db/role-raise-refusal.test.ts` (T1, T2, T3, T4, T10c, D4)
 - [ ] Approval path: a `role_raise` change request whose member is unenrolled when it would apply is declined, not applied and not left pending; the raiser and the member each get one notification; one audit row records it. — deferred to POLY-112: `change_request` and `apply_change` are not built; the rule is ruled here (ruling R2, seceng A1–A5) for POLY-112 to build
-- [ ] An existing member who claims an invitation to a higher role gets that role or the claim is refused; the invitation is never marked accepted without its effect (POLY-89 N4).
-- [ ] The broad seating policies are replaced by narrow ones (ruling R4, R5; seceng P1–P3): a seat or a raise by claim is admitted only for an invitation accepted in the same transaction for that entity, user and role, and the creator's seat only for the founder of an entity with no members (POLY-89 architect finding 3).
+- [x] An existing member who claims an invitation to a higher role gets that role or the claim is refused; the invitation is never marked accepted without its effect (POLY-89 N4). — proven by `tests/db/role-raise-refusal.test.ts` (T5, T6, T6b, T6c, T7)
+- [x] The broad seating policies are replaced by narrow ones (ruling R4, R5; seceng P1–P3): a seat or a raise by claim is admitted only for an invitation accepted in the same transaction for that entity, user and role, and the creator's seat only for the founder of an entity with no members (POLY-89 architect finding 3). — proven by `tests/db/role-raise-refusal.test.ts` (T8/T8+, T9/T9+, T10, T10b, T11, AD(a), AD(c), AD(e))
 - [ ] No `pending_*` column, `app.hold_unenrolled_role()` or `app.promote_held_roles()` exists, and ARCH §3.1c, SECURITY A-25 and DESIGN's waiting flow describe the refusal, not a held raise.
-- [ ] Tests assert SQLSTATE and message for each refusal and carry a positive case for each guard (an enrolled member's raise applies; a matching claimed invitation seats).
+- [x] Tests assert SQLSTATE and message for each refusal and carry a positive case for each guard (an enrolled member's raise applies; a matching claimed invitation seats). — proven by `tests/db/role-raise-refusal.test.ts` (every refusal in the file asserts code and message; T3, T4, T8+, T9+, T10b+, AD(e)+)
 
 ## Comments
 

@@ -62,6 +62,16 @@ cannot isolate the definer's `purged_at` conjunct: `entity_founder_tombstone_che
 Pinned by predicate, not by name: the read policy (AD1 names it `membership_govern_own_read`).
 AD4–AD6 scanner tests are backend's; their red is reproduced from backend's first sha at stage 2.
 
+## Scanner red states (AD4, AD5, AD7; backend's tests, reproduced by qa at stage 2)
+
+`packages/db` checked out at each test-first sha, then `pnpm --filter @poly/db exec vitest run src/migrations-check.test.ts`.
+
+| Sha | Result | What was red |
+|---|---|---|
+| 0a36b4ae | 20 red, 14 green | the seven AD4 forms that must pass; twelve AD5 forms that must be refused; "the migration folder has no problems" |
+| a1c52538 | 5 red, 37 green | the five AD7 quoted, qualified and escaped `set_config` calls |
+| aa9acdf5 (built) | 44 green | none |
+
 ## Notes
 
 - The act under test in T8–T10b runs as session `poly_migrator` (not a superuser) with `SET LOCAL ROLE poly_govern`; the helper
