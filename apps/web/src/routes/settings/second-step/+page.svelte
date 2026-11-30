@@ -10,6 +10,7 @@
   import ConfirmItsYou from '../../../lib/second-step/ConfirmItsYou.svelte';
   import PanelAction from '../../../lib/second-step/PanelAction.svelte';
   import SecondStepSetup from '../../../lib/second-step/SecondStepSetup.svelte';
+  import Icon from '../../../lib/shell/Icon.svelte';
 
   let { data } = $props();
   type Open = null | 'setup' | 'newcodes' | 'addapp' | 'confirm' | 'removeApp' | 'addPasskey';
@@ -58,13 +59,16 @@
 
 {#if data.held}
   <!-- It names no entity, owner or inviter (R1.3). -->
-  <p role="status" class="border-border bg-card mb-4 max-w-2xl rounded-md border p-3 text-sm">
-    {#if s.resetCodeNeeded}
-      <strong>Your multi-factor authentication was reset.</strong> To set up a new one you need your password, a code we email you, and a code the person who runs Polycarpic reads to you on the phone call they make to you. Until then, only this page opens.
-    {:else}
-      <strong>One more step before anything opens.</strong> Your account shares an entity with others, so it needs multi-factor authentication: a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. It keeps someone who learns your password away from the books shared with you. It takes about two minutes.
-    {/if}
-  </p>
+  <div role="status" class="bg-secondary text-secondary-foreground mb-4 flex max-w-2xl items-center gap-2 rounded-md px-4 py-2.5 text-[13px]">
+    <Icon name="shield" class="size-4 shrink-0" />
+    <span class="min-w-0 flex-1">
+      {#if s.resetCodeNeeded}
+        <strong>Your multi-factor authentication was reset.</strong> To set up a new one you need your password, a code we email you, and a code the person who runs Polycarpic reads to you on the phone call they make to you. Until then, only this page opens.
+      {:else}
+        <strong>One more step before anything opens.</strong> Your account shares an entity with others, so it needs multi-factor authentication: a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. It keeps someone who learns your password away from the books shared with you. It takes about two minutes.
+      {/if}
+    </span>
+  </div>
 {/if}
 
 <section id="second-step" class="bg-card border-border max-w-2xl rounded-xl border p-5">

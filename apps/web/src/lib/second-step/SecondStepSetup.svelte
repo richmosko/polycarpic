@@ -447,7 +447,7 @@
                   class="border-border rounded-md border p-3 text-left {method === m.id ? 'border-primary bg-accent' : 'bg-card'} focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
                   onclick={() => { method = m.id as 'app' | 'passkey'; error = ''; }}
                 >
-                  <span class="block font-medium">{m.name}</span>
+                  <span class="flex items-center gap-1.5 font-medium"><Icon name={m.id === 'passkey' ? 'key' : 'smartphone'} class="size-3.5 shrink-0" />{m.name}</span>
                   <span class="text-muted-foreground text-xs">{m.text}</span>
                 </button>
               {/each}

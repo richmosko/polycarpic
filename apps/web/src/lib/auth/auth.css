@@ -22,7 +22,7 @@
 
 .auth-shell .auth-oauth-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; text-align: left; }
 .auth-shell .auth-oauth-row + .auth-help { margin: -12px 0 20px; }
-.auth-shell .auth-help { text-align: left; font-size: 12px; color: var(--muted-foreground); margin: -8px 0 16px; }
+.auth-shell .auth-help { text-align: center; font-size: 12px; color: var(--muted-foreground); margin: -8px 0 16px; }
 
 /* Under a lone provider button (the two refusal pages) there is no button row whose margin the line can sit in. */
 .auth-shell .auth-submit + .auth-help { margin-top: 8px; }
@@ -118,6 +118,7 @@
 .auth-shell .invite-ready strong { color: var(--foreground); font-weight: 600; }
 .auth-shell .invite-ready--field { display: block; }
 .auth-shell .invite-ready--field .auth-field { margin-bottom: 0; }
+.auth-shell .invite-ready--field .auth-field label { color: var(--foreground); }
 .auth-shell .auth-choose { text-align: left; font-size: 14px; font-weight: 600; color: var(--foreground); margin: 24px 0 10px; }
 .auth-shell .auth-choose-help { text-align: left; font-size: 13px; color: var(--muted-foreground); margin: -4px 0 14px; }
 .auth-shell .auth-after { text-align: left; font-size: 12px; color: var(--muted-foreground); margin: 10px 0 16px; }
