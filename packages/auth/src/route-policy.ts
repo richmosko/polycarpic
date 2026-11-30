@@ -146,8 +146,9 @@ export function ourOrigin(value: unknown, origin: string): boolean {
  * unreachable. `provider`: the flow goes to an identity provider.
  */
 const FLOW_STARTS: Readonly<Record<string, { keys: readonly string[]; targets: Record<string, string>; provider?: true }>> = {
-  // POLY-169 R1.3: a provider sign-in used no passkey, so it lands on the offer; a new account lands on the set-up page.
-  '/sign-in/social': { keys: ['provider', 'invitationToken'], targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/settings/second-step?setup=1' }, provider: true },
+  // POLY-169 R1.3, ruling A5: a provider sign-in used no passkey, so it lands on the offer, a new account's included. The offer is
+  // gated like every page, so a user who must set up a method still meets the set-up page.
+  '/sign-in/social': { keys: ['provider', 'invitationToken'], targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/passkey-offer' }, provider: true },
   '/link-social': { keys: ['provider'], targets: { callbackURL: '/settings?link=ok' }, provider: true },
   // The mailed link carries these (it is the library's own URL). It used no passkey either.
   '/sign-in/magic-link': { keys: ['email'], targets: { callbackURL: '/passkey-offer', errorCallbackURL: '/sign-in' } },
