@@ -36,16 +36,28 @@ function stripComments(sql: string): string {
   return out;
 }
 
+/** One column update reads like a role setting (POLY-91, seceng AD4). Only this table and this form; the span ends at '=', so the
+ *  value after it is still scanned. */
+const MEMBERSHIP_ROLE_UPDATE = /\bUPDATE\s+public\.membership(?:\s+(?:AS\s+)?(?!SET\b)[A-Za-z_][A-Za-z0-9_]*)?\s+SET\s+role\s*=/gi;
+
 /** Dollar-quoted bodies are scanned too (fail closed). */
 export function checkSql(file: string, raw: string): Problem[] {
-  const sql = stripComments(raw);
+  const sql = stripComments(raw)
+    .replace(MEMBERSHIP_ROLE_UPDATE, (m) => ' '.repeat(m.length))
+    // A setting name is read in any case, quoted or not (AD5), so a quoted one is scanned as the bare word.
+    .replace(/"role"/gi, ' role ');
   const out: Problem[] = [];
   const add = (check: Problem['check'], detail: string) => out.push({ file, check, detail });
   if (/\bSESSION\s+AUTHORIZATION\b/i.test(sql)) add('session-authorization', 'a session authorization switch is banned');
   for (const m of sql.matchAll(/\bRESET\s+(ROLE|ALL|SESSION\s+AUTHORIZATION)\b/gi)) add('reset', `banned statement: ${m[0].replace(/\s+/g, ' ').toUpperCase()}`);
   if (/\bSET\s+LOCAL\s+ROLE\b/i.test(sql)) add('local-role', 'a transaction-local role switch is banned');
   if (/set_config\s*\(\s*'role'/i.test(sql)) add('set-config-role', 'a role set through the settings function is banned');
-  if (/\bSET\s+role\s*(=|\bTO\b)/i.test(sql)) add('function-role-clause', 'a function role clause is banned');
+  if (/\bSET\s+(?:(?:SESSION|LOCAL)\s+)?role\s*(=|\bTO\b)/i.test(sql)) add('function-role-clause', 'a function role clause is banned');
+  // A Unicode-escaped name cannot be read here, so every one is refused; so is a setting name that is not a plain literal (AD5).
+  if (/\bSET\s+(?:(?:SESSION|LOCAL)\s+)?U&"/i.test(sql)) add('role-target', 'a setting named by a Unicode escape cannot be read and is banned');
+  for (const m of sql.matchAll(/\bset_config\s*\(/gi)) {
+    if (!/^\s*'(?:[^']|'')*'\s*,/.test(sql.slice(m.index + m[0].length))) add('set-config-role', 'a setting name that is not a plain literal is banned');
+  }
   let last: string | undefined;
   // Any such statement whose target does not parse is itself a problem (fail closed).
   for (const m of sql.matchAll(/\bSET\s+(?:SESSION\s+)?ROLE\b(\s+(?:'([^']*)'|"([^"]*)"|([A-Za-z0-9_]+)))?/gi)) {
