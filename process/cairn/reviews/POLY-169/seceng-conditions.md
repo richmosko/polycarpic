@@ -282,6 +282,32 @@ the build that makes it pass. Every refusal names its status, its `code` and its
 - Addendum A1 stands as pushed: R6 reads through `app.reset_pending()`, the exact R9 privileges, and a malformed read-out entry is not
   counted.
 
+## Addendum A3: how `app.my_second_step()` reads `has_password` (O4)
+
+- A3.1 **Ruled: B, a generated column.** `public.account` gains
+  `has_password boolean GENERATED ALWAYS AS (password IS NOT NULL) STORED`, declared as generated in the Drizzle schema so that
+  drizzle-kit never diffs it away. `has_password` in `my_second_step()` is
+  `EXISTS (account WHERE user_id = me AND provider_id = 'credential' AND has_password)`, the same test `anchor.ts` makes.
+  - A is refused: it would give every `poly_govern` definer the scrypt hashes, for the sake of one boolean.
+- A3.2 **Snapshot entry.** `poly_govern` holds `SELECT (user_id, provider_id, has_password)` on `public.account`, and nothing more on
+  that table. `poly_auth`'s table-level SELECT, INSERT, UPDATE and DELETE are unchanged; its table-level SELECT covers the new column.
+  No other role gains anything. Shown red by a planted `SELECT (password)` for `poly_govern`.
+- A3.3 **Safe across BetterAuth's writes.**
+  - BetterAuth names its columns on INSERT and UPDATE and never names this one. Postgres refuses any write to a generated column
+    (428C9), so no path can set it out of step with `password`.
+  - A `RETURNING *` or select-all only gains a boolean that BetterAuth's output mapping ignores (unmeasured; the suites below confirm
+    it).
+  - `pg_dump` and restore keep a generated column as generated.
+  - The `account_80_password_changed` trigger fires on `UPDATE OF password` as before.
+  - The builder confirms all this by running the existing sign-up, password-reset, change-password, link-social and unlink-account db
+    suites green on the column.
+- A3.4 `[red]` Tests:
+  - a provider-only account gives `false`;
+  - a credential row with a null password gives `false`;
+  - an account with a password gives `true`;
+  - a provider-only account that completes a password reset (which creates its password) gives `true` in the next read;
+  - a direct `UPDATE … SET has_password = true` as `poly_auth` is refused with 428C9.
+
 ## Measurements before the build
 
 - M1 (operator, with the Principal's go-ahead; read only): list staging's passkey rows as `user_id`, `device_type`, `backed_up`,
