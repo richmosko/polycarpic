@@ -7,7 +7,9 @@ import { cloneMigrated, dbEnv } from './helpers/api';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { ROOT, url } from './helpers/pg';
-import { fixture, pgmod, fails, msgOf } from './helpers/second-step';
+import { codeOf, fixture, pgmod, fails, msgOf } from './helpers/second-step';
+import { BASE_GRANTS, grantSnapshot } from './helpers/grants';
+import { softAuthenticator } from './helpers/webauthn';
 import { must } from './helpers/sql';
 
 let db: string;
@@ -151,5 +153,188 @@ describe('C6 the command (apps/worker/src/cli/user-reset-mfa.ts)', () => {
       expect(msgOf(x), text).toMatch(/on its own|exact|called/i);
     }
     expect(must(`SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'`, db).rows[0]![0]).toBe('1');
+  });
+});
+
+// POLY-171 (ruling R2, R3; seceng conditions A1 to A3, A5 to A8). One reset queues exactly one `second_step_reset` notice, written by the definer.
+const rowsOf = (uid: string) => must(`SELECT id, kind, to_address, payload::text, coalesce(sent_at::text, ''), attempts FROM app.mail_outbox WHERE user_id = '${uid}' ORDER BY kind, id`, db).rows;
+const kindsOf = (uid: string) => rowsOf(uid).map((r) => r[1]);
+const allRows = () => must('SELECT id, user_id, kind, to_address, payload::text FROM app.mail_outbox ORDER BY id', db).rows;
+const ownRemoval = (u: { id: string; email: string }) => must(`INSERT INTO app.mail_outbox (user_id, kind, to_address, payload, tx) VALUES ('${u.id}', 'method_removed', '${u.email}', '{"methods":["totp"],"at":"2026-01-01T00:00:00Z"}'::jsonb, '1'::xid8) RETURNING id`, db).rows[0]![0]!;
+const addPasskeyRow = (uid: string, credential: string) => must(`INSERT INTO public.passkey (public_key, user_id, credential_id, counter, device_type, backed_up) VALUES ('k', '${uid}', '${credential}', 0, 'singleDevice', false)`, db);
+
+describe('POLY-171 A1, A2: one second_step_reset notice per reset', () => {
+  it('A1: TOTP and two passkeys reset: exactly one second_step_reset row to the stored address, payload {at}, unsent, and no method_removed row [red if: the definer leaves the method_removed notice of sync_second_step, or writes a second row beside it]', async () => {
+    const u = await enrolled();
+    addPasskeyRow(u.id, `second${u.id}`);
+    expect(rowsOf(u.id), 'the fixture queues nothing').toEqual([]);
+    await reset(u.email);
+    expect(kindsOf(u.id)).toEqual(['second_step_reset']);
+    const [, , to, payload, sent, attempts] = rowsOf(u.id)[0]!;
+    expect([to, sent, attempts]).toEqual([u.email, '', '0']);
+    const p = JSON.parse(payload!);
+    expect(Object.keys(p), 'no method list in the reset notice').toEqual(['at']);
+    expect(Math.abs(Date.parse(p.at) - Date.now())).toBeLessThan(60_000);
+  });
+  it('A1: a passkey-only user gets the same one row [red if: only a TOTP reset is announced]', async () => {
+    const u = await f.user();
+    addPasskeyRow(u.id, `only${u.id}`);
+    await reset(u.email);
+    expect(kindsOf(u.id)).toEqual(['second_step_reset']);
+  });
+  it("A1: an earlier method_removed notice of the user's own, and another user's rows, are left as they were [red if: the rewrite matches rows of other transactions or other users]", async () => {
+    const u = await enrolled();
+    const other = await enrolled();
+    const mine = ownRemoval(u);
+    const theirs = ownRemoval(other);
+    const before = allRows().filter((r) => r[0] === mine || r[0] === theirs);
+    await reset(u.email);
+    expect(allRows().filter((r) => r[0] === mine || r[0] === theirs)).toEqual(before);
+    expect(kindsOf(u.id)).toEqual(['method_removed', 'second_step_reset']);
+    expect(kindsOf(other.id)).toEqual(['method_removed']);
+  });
+  it('A2: a user with no method at all still gets one second_step_reset row; two resets, two rows [red if: the notice comes only from a factor delete]', async () => {
+    const u = await f.user();
+    await reset(u.email);
+    expect(rowsOf(u.id).map((r) => [r[1], r[2]])).toEqual([['second_step_reset', u.email]]);
+    expect(Object.keys(JSON.parse(rowsOf(u.id)[0]![3]!))).toEqual(['at']);
+    await reset(u.email);
+    expect(kindsOf(u.id)).toEqual(['second_step_reset', 'second_step_reset']);
+  });
+  it('A2: a half-enrolled user (an unverified TOTP only) still gets the notice [red if: the notice depends on a verified method]', async () => {
+    const u = await f.user();
+    must(`INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${u.id}', false)`, db);
+    await reset(u.email);
+    expect(kindsOf(u.id)).toEqual(['second_step_reset']);
+  });
+  it("R2.2 fail closed: when the notice cannot be queued nothing is reset, with a method (the rewrite) and without one (the insert) [red if: the notice is written outside the reset's transaction or its error is swallowed]", async () => {
+    must(`CREATE FUNCTION public.qa171_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'qa171 planted outbox fault' USING ERRCODE = 'QA171'; END $$;
+      CREATE TRIGGER qa171_refuse BEFORE INSERT OR UPDATE ON app.mail_outbox FOR EACH ROW WHEN (NEW.kind = 'second_step_reset') EXECUTE FUNCTION public.qa171_refuse()`, db);
+    try {
+      for (const u of [await enrolled(), await f.user()]) {
+        const state = () => must(`SELECT (SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'), (SELECT count(*) FROM public.passkey WHERE user_id = '${u.id}'), (SELECT count(*) FROM public.session WHERE user_id = '${u.id}'), (SELECT count(*) FROM public.audit_event WHERE subject_user_id = '${u.id}' AND kind LIKE 'second_step.%'), (SELECT count(*) FROM app.mail_outbox WHERE user_id = '${u.id}')`, db).rows[0];
+        const before = state();
+        const x = await fails(reset(u.email));
+        expect([codeOf(x), msgOf(x)]).toEqual(['QA171', 'qa171 planted outbox fault']);
+        expect(state()).toEqual(before);
+      }
+    } finally { must('DROP TRIGGER IF EXISTS qa171_refuse ON app.mail_outbox; DROP FUNCTION IF EXISTS public.qa171_refuse()', db); }
+  });
+});
+
+describe('POLY-171 A3: the address is the stored one, read by the definer', () => {
+  it("A3: a differently-cased input still mails the stored address, with a method and without one [red if: the operator's typed string reaches to_address]", async () => {
+    for (const u of [await enrolled(), await f.user()]) {
+      const stored = `Mixed.Case${u.id.slice(-8)}@QA.test`;
+      must(`UPDATE public."user" SET email = '${stored}' WHERE id = '${u.id}'`, db);
+      await reset(stored.toLowerCase());
+      expect(rowsOf(u.id).map((r) => [r[1], r[2]])).toEqual([['second_step_reset', stored]]);
+    }
+  });
+  it('A3: app.reset_second_step takes one argument, the email to match: no address can be passed in [red if: an address argument or an overload is added]', () => {
+    expect(must(`SELECT pg_get_function_identity_arguments(oid) FROM pg_proc WHERE proname = 'reset_second_step' AND pronamespace = 'app'::regnamespace`, db).rows).toEqual([['p_email text']]);
+  });
+});
+
+describe('POLY-171 A5: the audit rows and the hold rule are unchanged', () => {
+  it('A5: one method_removed audit row per method with actor operator, and one second_step.reset row [red if: rewriting the notice touches the audit]', async () => {
+    const u = await enrolled();
+    await reset(u.email);
+    const audit = must(`SELECT kind, actor, coalesce(payload ->> 'method', '') FROM public.audit_event WHERE subject_user_id = '${u.id}' AND kind IN ('second_step.method_removed', 'second_step.reset') ORDER BY 1, 3`, db).rows;
+    expect(audit).toEqual([['second_step.method_removed', 'operator', 'passkey'], ['second_step.method_removed', 'operator', 'totp'], ['second_step.reset', 'operator', '']]);
+  });
+  it('A5: as poly_auth the first method after a reset is not held; after the user then removes it themselves, the next one is held [red if: the removals of a reset stop reading as the operator’s, or the exemption outlives a later self-removal]', async () => {
+    const u = await enrolled();
+    await reset(u.email);
+    const add = async () => {
+      const s = f.session(u.id, true);
+      must(`INSERT INTO app.enrolment_grant (user_id, session_id, expires_at) VALUES ('${u.id}', '${s}', now() + interval '10 minutes')`, db);
+      const k = softAuthenticator();
+      await f.committed('poly_auth', u.id, s, (q) => q(`INSERT INTO public.passkey (public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ($1, $2, $3, 0, 'singleDevice', false, 'internal')`, [k.publicKey, u.id, k.credentialId]));
+    };
+    const holdCount = () => must(`SELECT count(*) FROM app.method_hold WHERE user_id = '${u.id}'`, db).rows[0]![0];
+    await add();
+    expect(holdCount(), 'the first method after the reset is a first set-up').toBe('0');
+    const s = f.session(u.id, true);
+    await f.committed('poly_auth', u.id, s, (q) => q('DELETE FROM public.passkey WHERE user_id = $1', [u.id]));
+    expect(must(`SELECT count(*) FROM public.passkey WHERE user_id = '${u.id}'`, db).rows[0]![0], 'the self-removal happened').toBe('0');
+    await add();
+    expect(holdCount(), 'after a later self-removal the next method is held').toBe('1');
+  });
+});
+
+describe('POLY-171 A6: a refused reset queues nothing', () => {
+  const refusedQueuingNothing = async (attempt: () => Promise<unknown>, code: string, message: string) => {
+    const before = allRows();
+    const x = await fails(attempt());
+    expect([codeOf(x), msgOf(x)]).toEqual([code, message]);
+    expect(allRows()).toEqual(before);
+  };
+  it('A6: an unknown email is P0002 and leaves no outbox row [red if: the notice is written before the match]', async () => {
+    await refusedQueuingNothing(() => reset('nobody-here@qa.test'), 'P0002', 'no such user');
+  });
+  it('A6: two users differing only in case are 21000 and leave no outbox row [red if: either is mailed]', async () => {
+    const a = await enrolled();
+    const b = await enrolled();
+    const tag = b.id.slice(-8);
+    must(`UPDATE public."user" SET email = 'Two${tag}@qa.test' WHERE id = '${a.id}'; UPDATE public."user" SET email = 'two${tag}@qa.test' WHERE id = '${b.id}'`, db);
+    await refusedQueuingNothing(() => reset(`two${tag}@qa.test`), '21000', 'more than one user matches');
+  });
+  it('A6: a call with a user in context is 42501, resets nothing and leaves no outbox row [red if: the marker refusal is dropped by the replaced body]', async () => {
+    const u = await enrolled();
+    await refusedQueuingNothing(() => asOperator(async (q) => {
+      const xid = (await q('SELECT pg_current_xact_id()::text AS x')).rows[0].x;
+      must(`INSERT INTO app.tx_identity (xid, user_id, kind) VALUES ('${xid}'::xid8, '${u.id}', 'session')`, db);
+      return q('SELECT app.reset_second_step($1)', [u.email]);
+    }), '42501', 'the reset is issued without a user in context');
+    expect(must(`SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'`, db).rows[0]![0]).toBe('1');
+  });
+});
+
+describe("POLY-171 A7: the command's lines", () => {
+  const cli = async (email: string) => {
+    const mod: any = await import('../../apps/worker/src/cli/user-reset-mfa.ts');
+    const { configure, close } = (await import('../../packages/db/src/index.ts')) as any;
+    await close();
+    configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+    let out = '';
+    let err = '';
+    const code = await mod.runUserResetMfa({ email }, { stdout: { write: (s: string) => { out += s; } }, stderr: { write: (s: string) => { err += s; } }, origin: 'https://app.qa.test' });
+    await close();
+    return { code, out, err };
+  };
+  it('A7: success prints exactly the queued line, and no address, user id, method or count, on either stream [red if: the line says the notice was sent, or names who or what was reset]', async () => {
+    const u = await enrolled();
+    const r = await cli(u.email.toUpperCase());
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toBe("second step reset; a notice is queued to the account's address; the user must enrol again\n");
+    const both = (r.out + r.err).toLowerCase();
+    for (const never of [u.email.toLowerCase(), u.id, 'passkey', 'totp', 'authenticator', 'backup']) expect(both, never).not.toContain(never);
+  });
+  it("A7: an unknown email prints `refused: no such user`, exits 2 and prints no address [red if: the app's line is no longer distinct from the wrapper's refusals]", async () => {
+    const r = await cli('nobody-here@qa.test');
+    expect([r.code, r.out]).toEqual([2, '']);
+    expect(r.err.split('\n')).toContain('refused: no such user');
+    expect(r.err).not.toContain('nobody-here');
+  });
+});
+
+describe('POLY-171 A8: no grant changes', () => {
+  const diff = (now: string[]) => ({ added: now.filter((x) => !BASE_GRANTS.includes(x)), removed: BASE_GRANTS.filter((x) => !now.includes(x)) });
+  it('A8: poly_operator, poly_worker and poly_govern hold exactly what they held before this issue (tables, columns, sequences, routines, schemas, memberships) [red if: the migration grants or revokes anything]', () => {
+    const now = grantSnapshot(cloneMigrated());
+    expect(diff(now)).toEqual({ added: [], removed: [] });
+    expect(now).toEqual([...BASE_GRANTS].sort());
+  });
+  it('A8: the snapshot sees one planted privilege of each kind it can plant on a clone, and names it [red if: the snapshot cannot see a grant]', () => {
+    const planted = cloneMigrated();
+    must(`GRANT SELECT ON app.mail_outbox TO poly_operator; GRANT UPDATE (name) ON public."user" TO poly_worker;
+      GRANT EXECUTE ON FUNCTION app.reset_second_step(text) TO poly_worker; GRANT CREATE ON SCHEMA app TO poly_govern`, planted);
+    expect(diff(grantSnapshot(planted)).added.sort()).toEqual([
+      'poly_govern schema app [CREATE USAGE]',
+      'poly_operator table app.mail_outbox [SELECT]',
+      'poly_worker column public.user.name [UPDATE]',
+      'poly_worker routine app.reset_second_step(text) [EXECUTE]',
+    ]);
   });
 });

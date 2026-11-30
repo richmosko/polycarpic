@@ -15,7 +15,17 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-170 (Auth memory: cap concurrent hashes) merged 2026-11-29 via PR [#169](https://github.com/richmosko/polycarpic/pull/169) — ARCH 1.35.0, SECURITY 1.25 (T-106, C-91, R-36), DESIGN 0.23.2, INFRA (§2.2, §6.5, §8.15); follow-ups on POLY-103 (the two auth alerts, before the first production deploy), POLY-139, POLY-143, POLY-155, POLY-165 and POLY-169._
+- **Feature:** Passkey sign-in, second step for all
+- **Issue:** `POLY-169` (cairn)
+- **Milestone:** `POLY-M1`
+- **Branch:** `feature/poly-169-passkey-sign-in-second-step`
+- **Started:** 2026-11-30
+- **Goal:** every account needs a second step, a passkey can be the whole sign-in, a session ends after one day without use, and the first enrolment after an operator reset needs a code the operator reads out.
+- **Status:** In Progress — rulings and design next; nothing built
+
+_Standing context. POLY-171 (Operator reset of a second step) merged 2026-11-30 via PR [#171](https://github.com/richmosko/polycarpic/pull/171) — ARCH 1.36.0, SECURITY 1.26.0 (T-107, R-37), INFRA 1.3.51 (§7.5); follow-ups on POLY-169 (the read-out enrolment code, which removes R-37) and POLY-165. `polycarpic-ops cli user reset-mfa` works and queues one notice to the account's stored address. Not shown by any run: the verb on a real box, and a real mail send._
+
+_Standing context. POLY-170 (Auth memory: cap concurrent hashes) merged 2026-11-29 via PR [#169](https://github.com/richmosko/polycarpic/pull/169) — ARCH 1.35.0, SECURITY 1.25 (T-106, C-91, R-36), DESIGN 0.23.2, INFRA (§2.2, §6.5, §8.15); follow-ups on POLY-103 (the two auth alerts, before the first production deploy), POLY-139, POLY-143, POLY-155, POLY-165 and POLY-169._
 
 _Staging, 2026-11-30: the Principal's session ran INFRA §8.14 and §8.15 in one pass. Staging runs release bc3dd2d7 (POLY-88, 90, 168 and 170) with auth at 256 MB; Google and GitHub sign-in are on and proven there; the deploy timer polls again. The session's findings are on POLY-155, POLY-103, POLY-165 and POLY-169._
 

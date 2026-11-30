@@ -73,3 +73,7 @@ From POLY-170 (seceng H24, `process/cairn/reviews/POLY-170/seceng-conditions.md`
 ### @team-lead — 2026-11-29
 
 Runbook corrections from the Principal's staging session, 2026-11-30 (INFRA is devops-engineer's to edit). §8.14: (a) Google's console is now "Google Auth Platform" with Branding (authorized domains; the App domain links are optional and need https), Audience (External, Testing, test users), Data Access (scopes) and Clients (Create client, Web application); the client secret is shown once and afterwards only by adding a new one. (b) GitHub's form may label the callback "Redirect URIs". (c) On an instance with no user the first invitation needs `--bootstrap`; the runbook's invite line omits it and the command refuses. (d) When one address is the person's Google account and their GitHub primary, GitHub cannot claim a second invitation: prove it by linking from Settings and then signing in; say so. (e) Say that an unlinked provider sign-in for an existing address answers the invite-only page by design. (f) Say that §8.14 and §8.15 run as one pass when both are pending. §8.15: ran once on staging without needing the recovery step, which stays untested.
+
+### @team-lead — 2026-11-29
+
+From POLY-171 (devops-171, 2026-11-30): INFRA §7.3 tells the operator to run `polycarpic-ops cli user mfa-methods --all-owners`, but the wrapper refuses that verb as unknown (`infra/ops/commands/cli.py` enables only `user invite` and `user reset-mfa`). Older than POLY-171. Either enable the verb with its own grant review or reword the step.

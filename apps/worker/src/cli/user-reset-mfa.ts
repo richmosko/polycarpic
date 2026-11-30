@@ -15,7 +15,7 @@ export async function runUserResetMfa(args: { email: string }, io: InviteIo): Pr
   }
   try {
     await withOperatorTx((tx) => resetSecondStep(tx, args));
-    io.stdout.write('second step reset; the user must enrol again\n');
+    io.stdout.write("second step reset; a notice is queued to the account's address; the user must enrol again\n");
     log.info('second_step.reset', { outcome: 'ok' });
     return 0;
   } catch (e) {

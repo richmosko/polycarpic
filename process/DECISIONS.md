@@ -1215,3 +1215,20 @@ Add new decisions ABOVE this comment, newest first.
 - Email from the box through the existing mail provider (refused by seceng: a second reader of the mail key and a new sending path as root).
 **Also decided by measurement in this loop (team-lead, under the Principal's grant; seceng rulings a001a9d2, e7e38070):** staging's auth memory limit goes from 192 MB to 256 MB, the same as production, from a measured peak of 197.2 MiB with two healthcheck processes overlapping. That release waits on staging until the operator runs `install.sh`, with the operator present and no rollback for that first deploy (INFRA §8.15; recovery step untested).
 **Approved by:** Principal (2026-11-29).
+
+### 2026-11-30 — After an operator reset, the first enrolment needs a code read out on the call; built in POLY-169
+**Decision:** the operator reset of a second step (POLY-171) ships with the identity-check procedure in INFRA §7.5 and no further control. The stronger control is built in POLY-169: the reset prints a one-time enrolment code on the operator's terminal, the operator reads it to the person on the verified call, and the first enrolment after a reset needs that code as well as the mailed one.
+**Why:** a reset removes every method and session, and password reset, the magic link and the enrolment code all go by email, so from the reset until the person enrols the account is only as safe as its mailbox (seceng, `process/cairn/reviews/POLY-171/seceng-conditions.md` §1 and §3 P1). Someone who holds the mailbox and talks the operator into a reset gets the whole account and can enrol their own passkey; the warning mail goes to the mailbox they hold. POLY-169 makes a second step required for every account, so more people have a method to lose, and it already reworks the enrolment path and the set-up page under seceng's ruling.
+**Alternatives considered:**
+- Its own issue in POLY-M6, due before prod opens to a second person (seceng's recommendation, the architect concurring; estimated $60–120, unmeasured, as its own loop).
+- The procedure alone (no cost; relies on the only operator knowing every user personally).
+**Not costed:** the team-lead recommended POLY-169 on the grounds that the code shares that loop's review of the enrolment path; the architect confirms at POLY-169's ruling whether it is cheaper there. It needs one new EXECUTE for the sign-in role, which POLY-171 excludes by its "no grant changes" criterion.
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The operator reset does not record how identity was checked
+**Decision:** `polycarpic-ops cli user reset-mfa` takes the address only. The system records that an operator reset a person's second step, not how the operator verified them; the operator's own note (INFRA §7.5 step 7) is the record.
+**Why:** there is one operator, so a stored word would repeat that operator's note. It gives an attacker nothing either way; it matters only after the fact, when telling a mistaken reset from a tricked one (seceng P2, `process/cairn/reviews/POLY-171/seceng-conditions.md` §3; the architect and the team-lead concur).
+**Alternatives considered:**
+- A required `--checked in-person|call` word stored in the audit payload (a new two-argument definer and its exact-call check; estimated $10–20, unmeasured).
+**Revisit when:** a second person can run resets.
+**Approved by:** Principal (2026-11-30).

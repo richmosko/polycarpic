@@ -185,15 +185,18 @@ describe('R3.2, R3.3 a method added after the first is held, and its notice is w
     expect(outbox(e, u.id).filter((r) => r[1] === 'method_added')).toEqual([]);
     expect(must(`SELECT app.method_held('passkey', (SELECT id FROM public.passkey WHERE credential_id = '${k.credentialId}'))`, e.db, { role: 'poly_auth' }).rows[0]![0]).toBe('f');
   });
-  it('R3.10.7 every removal writes exactly one method_removed row per transaction: an operator reset of three methods is one mail [red if: a removal is silent, or one mail per method]', async () => {
+  // POLY-171: not the operator's reset, which rewrites its row to second_step_reset (second-step-reset.test.ts A1). The TOTP stays.
+  it('R3.10.7 every removal writes exactly one method_removed row per transaction: two passkeys the user removes in one transaction are one mail [red if: a removal is silent, or one mail per method]', async () => {
     const x = await enrol(e, auth, mm);
-    await addPasskey(x.u.id);
-    await addPasskey(x.u.id);
+    const ids = [(await addPasskey(x.u.id)).id, (await addPasskey(x.u.id)).id];
     expect(outbox(e, x.u.id, 'method_removed')).toEqual([]);
-    await operatorReset(e, x.u.email);
+    const { id: sid } = await freshCookie(e, auth, x.u.id);
+    await fx.committed('poly_auth', x.u.id, sid, async (q) => {
+      for (const id of ids) expect((await q('DELETE FROM public.passkey WHERE id = $1', [id])).rowCount, 'the passkey is removed').toBe(1);
+    });
     const rm = outbox(e, x.u.id, 'method_removed');
     expect(rm).toHaveLength(1);
-    expect(JSON.parse(rm[0]![3]!).methods.sort()).toEqual(['passkey', 'passkey', 'totp']);
+    expect(JSON.parse(rm[0]![3]!).methods).toEqual(['passkey', 'passkey']);
   });
 });
 
