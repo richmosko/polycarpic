@@ -336,6 +336,36 @@ the build that makes it pass. Every refusal names its status, its `code` and its
   and A1.2's grants limit each command. The exemption holds only while that policy's TO list is exactly `{poly_govern}`, pinned in the
   same test, and while A1.2's snapshot test passes.
 
+## Addendum A5: a failed code send, and what the set-up dialog shows for each answer
+
+- A5.1 `[red]` `/second-step/send-code` answers 502 `{"code":"mail_send_failed","message":"mail_send_failed"}` when, and only when,
+  `senders.sendCode` throws. That point is reached only after the password or fresh-session check and the cap. The answer carries no
+  commit header, so the challenge rolls back. Nothing else maps to this code.
+- A5.2 The body carries nothing else: no provider text, address or error message. The service logs one event with the error's type and
+  code only (C-33), never the address or the provider's message. It stays a 5xx so that alerting sees a mail outage.
+- A5.3 Unchanged:
+  - a send suppressed by the 3-in-15 rule or the 10-wrong rule answers the same 200 as a sent one;
+  - the per-address cap answers 429 `mail_capped`;
+  - no mailer answers 503 `mailer_unavailable`;
+  - the hash cap answers 503 `AUTH_BUSY`;
+  - the rate limiter answers its usual 429;
+  - any other fault answers 500.
+- A5.4 **What the set-up dialog shows.** Only the 502 says a send failed. No answer names a rule, a count or a time beyond the existing
+  3-in-15 hint.
+  - 200 (sent or suppressed) and 429 `mail_capped` both read as sent: the code step, "We've asked for a code to be sent…". The cap gets
+    no line of its own, so the dialog never says which rule held a send back (§4.1).
+  - 502 `mail_send_failed` gives `#email-not-sent`, with the password cleared.
+  - 503 `mailer_unavailable` gives `#no-mail`.
+  - 503 `AUTH_BUSY` gives the server-busy note (DESIGN 5.15, `SERVER_BUSY`); the password is kept and the button held for 3 s.
+  - Any other 429 gives the existing `TOO_MANY` line ("Too many attempts. Wait a minute and try again."); the password is kept.
+  - 403 `invalid_password` and 403 `recent_sign_in_required` keep their states.
+  - A 500 or any other answer gives the dialog's generic error. It says nothing was changed, with no detail.
+- A5.5 Tests:
+  - a failing `sendCode` stub gives 502 with that exact body, no challenge row, and no log line carrying the address;
+  - a database fault in the route still gives 500;
+  - the suppressed 200 is unchanged.
+  - e2e: each answer in A5.4 reaches its state, and `#email-not-sent` appears on the 502 alone.
+
 ## Measurements before the build
 
 - M1 (operator, with the Principal's go-ahead; read only): list staging's passkey rows as `user_id`, `device_type`, `backed_up`,
