@@ -233,6 +233,23 @@ the build that makes it pass. Every refusal names its status, its `code` and its
   sign-in answers 200. A spy on `ctx.context.password` sees no call during a button sign-in; shown red by a planted `password.hash` call
   on the route. Any later change that hashes on these routes must add the mark in the same commit.
 
+## Addendum A1: who reads `app.reset_code`, and the exact privileges (R6, R9, R4)
+
+- A1.1 R6's read goes through `app.reset_pending()`. It takes no argument, returns whether a row exists for `app.current_user_id()`
+  only, and answers false with no marker. It is owned by `poly_govern`, `SECURITY DEFINER`, with EXECUTE revoked from PUBLIC and granted
+  to `poly_authz` alone. `app.second_step_required()` (owner `poly_authz`) calls it.
+  - It is a read-only helper with no exact-call check, like `second_step_required()`. The catalog test that pins that set names it, and
+    gate-check pins its owner and EXECUTE.
+- A1.2 R9's snapshot entries are exactly these:
+  - `poly_govern` holds SELECT, INSERT and DELETE on `app.reset_code`, and UPDATE on (`attempts`, `confirmed_session_id`, `voided_at`)
+    only. A later reset replaces the user's row by DELETE then INSERT, so `code_hash`, `id` and `expires_at` are never updated.
+  - FORCE RLS: the table's policies name `poly_govern` only.
+  - `poly_authz` holds EXECUTE on `app.reset_pending()`; `poly_auth` holds EXECUTE on `app.confirm_reset_code(text)`.
+  - No other role holds any privilege on `app.reset_code`, `app.reset_pending()` or `app.confirm_reset_code(text)`.
+  - Shown red by planting, separately, SELECT on the table for `poly_app` and EXECUTE on `app.reset_pending()` for `poly_app`.
+- A1.3 R4: a malformed entry (after spaces are dropped, not `^[0-9]{8}$`) answers the same 403 `invalid_code` and is **not** counted
+  toward the five, since it can never be right. A test asserts that five malformed entries leave the code usable.
+
 ## Measurements before the build
 
 - M1 (operator, with the Principal's go-ahead; read only): list staging's passkey rows as `user_id`, `device_type`, `backed_up`,
