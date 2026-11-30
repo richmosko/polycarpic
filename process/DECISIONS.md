@@ -1278,3 +1278,10 @@ Add new decisions ABOVE this comment, newest first.
 **Risk accepted, in seceng's terms:** someone with a stolen password, before the person enrols, reads those two names. The same session already reads the person's own books; someone who holds the mailbox has both names from the invitation email; nothing else of the entity is reachable. The mechanism is a narrow definer returning only the two names for the user's own claimed, pending invitations (capped, plain text), recorded on POLY-129.
 **Why not now:** nobody can reach the page until POLY-129 lets an owner send an entity invitation, the page's wording is redesigned there under the design-first requirement, and POLY-169 is already large.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The CI and test-time loop runs after POLY-M1 closes
+**Decision:** POLY-143 (CI and test-time follow-ups), widened to include a redundancy audit of the test suites and tiering of what runs per pull request, is worked as its own loop straight after POLY-M1 closes and before POLY-M2's features.
+**Why:** the Principal asked whether CI simply has too many tests and whether anyone had looked for redundancy, since the growth will become prohibitive. Nobody had. On 2026-11-30 the browser step timed out at its 8-minute limit (151 tests; 115 took 6.0 min) and was raised to 10, the most the `tests/ci` guard allows; three faults already listed on POLY-143 each cost a CI run or a clean-up that day.
+**Alternatives considered:** the loop straight after POLY-169, ahead of POLY-91 and POLY-129 (the team-lead's recommendation: the remaining POLY-M1 loops add browser tests and may reach the 10-minute cap first).
+**Consequence accepted:** if a POLY-M1 loop reaches the cap before then, the team-lead brings either a ruling on the guard or one narrow fix pulled forward (the rate-limit waits), not the whole loop.
+**Approved by:** Principal (2026-11-30).

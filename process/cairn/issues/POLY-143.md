@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: null
 pr: null
 created: 2026-11-12
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 loops. None blocks a feature; each is taken when the `db` job's same-day median on `main` nears its 100 s warning budget, or when a loop is already in the files concerned. The timing rule these serve: a loop's cost is the branch's battery-step median minus `main`'s at the merge base, same session, at least three runs each (POLY-87 ruling, "Timing guard").
@@ -109,3 +109,8 @@ From POLY-168's CI (run 46304634033, db job): `tests/db/auth-service-main.test.t
 ### @team-lead — 2026-11-29
 
 From POLY-170: every local web e2e run leaves one `poly83-qa-*` Postgres container running after it ends (seven removed by name by the lead in one session; cause not measured, gate.md). Fix the harness teardown. Also from the same loop: `cairn`'s test_run_guard refuses CI's own `unittest discover` commands for tests/infra/ops locally, so a gate can only cite CI's provision job for those suites; decide whether the gate owner should have a tier that allows them.
+
+### @team-lead — 2026-11-30
+
+Scheduled by the Principal on 2026-11-30: this umbrella runs as its own loop straight after POLY-M1 closes, ahead of POLY-M2's feature work. The Principal's question that prompted it: "do we just have too many tests in CI? has anyone looked if tests are redundant or could be consolidated? This will quickly become prohibitive as we add many more features". Nobody has audited for redundancy. Scope for that loop, in order of likely payoff: (1) rank per-file timings from the records already kept; (2) remove the sign-in rate-limit waits from the browser suite (seceng rules the test-only mechanism; it must be impossible to enable in production); (3) a redundancy audit by qa and seceng: map each test to the condition it proves, and where a condition is proven at several levels keep the cheapest test that fails on the fault; (4) tiering: per pull request only what the change can affect, everything on main and nightly; (5) close the recurring faults for good.
+From POLY-169 (2026-11-30), measured: CI's browser step ran 115 tests in 6.0 min and timed out at 8 min with 151; the limit is now 10 min, the most `tests/ci` allows (devops-169 @ bc8263bc; the step now prints each test and its time). The db battery went 1713 to 1899 tests over POLY-171 and POLY-169. Three items already on this list cost a CI run or a clean-up each on 2026-11-30: the hand-pinned auth route count in `infra/ci/image.sh` (53 to 54), a cold-import timeout (`packages/auth/src/hash-limit.test.ts`, 535 ms first case), and the e2e container leak (Playwright SIGKILLs `serve.ts`; a throw while seeding skips `stop()`; both fixed by qa-169 in POLY-169, the labelled-reaper criteria above still open). Risk until this loop runs: POLY-129, POLY-133 and POLY-134 add browser tests and may reach the 10-minute cap; raising it needs a ruling.
