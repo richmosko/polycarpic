@@ -669,8 +669,8 @@ The moments where the app asks for more than a click: multi-factor authenticatio
      - sent, or held back by a send rule (200), and the per-address cap (429 `mail_capped`): the emailed-code step, as sent;
      - the send failed (502 `mail_send_failed`): `#email-not-sent`, the password cleared;
      - no mailer (503 `mailer_unavailable`): `#no-mail`;
-     - the server busy (503 `AUTH_BUSY`): the server-busy note of index.html 5.15, the password kept, the button held for 3 seconds;
-     - any other 429: "Too many attempts. Wait a minute and try again.", the password kept;
+     - the server busy (503 `AUTH_BUSY`): the server-busy note of index.html 5.15, the password cleared and focused, the button held for 3 seconds;
+     - any other 429: "Too many attempts. Wait a minute and try again.", the password cleared;
      - a wrong password (403 `invalid_password`): "That password isn't right."; a stale sign-in on an account with no password (403 `recent_sign_in_required`): `#recent-sign-in`;
      - anything else (a 500, no answer): "That didn’t work, and nothing was changed. Try again in a minute.", with no detail. Cancel is the same for everyone: an invitee who cancels keeps an invitation waiting, and a seated user the set-up page holds is brought back to it. On a server that cannot send email (`#no-mail`), Continue on step 1 is answered before the password is checked or anything is counted, and the step shows one fixed `.auth-note`: "Codes can't be sent from this server yet, so multi-factor authentication can't be set up. Ask the person who runs Polycarpic." It shows no password field, no retry and no error text; its one button is **Close**. Nothing offers another way to get the code.
   2. **Check your email** (`#email`, `#email-error`): the same words, field and error line as the interstitial. After a reload the masked address is not known again, so the line reads "your account email". Resending asks for the password again.
