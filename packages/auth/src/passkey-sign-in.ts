@@ -9,11 +9,11 @@
 //                   AUTHENTICATION_FAILED, so "held" can only be told from inside, before the UPDATE.
 import type { VerifiedRegistrationResponse } from '@simplewebauthn/server';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { createRoutingPool } from './routing-pool.ts';
+import { createRoutingPool, requestQueryFault } from './routing-pool.ts';
 
 const pool = createRoutingPool();
 
-const refusal = (status: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN', code: string) => new APIError(status, { code, message: code });
+const refusal = (status: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR', code: string) => new APIError(status, { code, message: code });
 /** K2: a registration whose authenticator did not verify the user; B3: every refused assertion but a held one's. */
 const notAccepted = (status: 'BAD_REQUEST' | 'UNAUTHORIZED') => refusal(status, 'passkey_not_accepted');
 
@@ -67,16 +67,29 @@ const registrationAnswer = createAuthMiddleware(async (ctx) => {
 });
 
 /**
+ * The database's refusals on the sign-in's writes that are answers, not faults (seceng's ruling): matched on SQLSTATE and exact text,
+ * never on the class, because a missing grant is 42501 too and has to be seen.
+ *   the hold's trigger, when the hold appeared after our check read it           -> B4
+ *   a signed-in user presses the button with another user's passkey (the guard)  -> B3
+ */
+const REFUSALS = { code: '42501', held: 'method_on_hold', notTheirs: 'a passkey belongs to its own user' } as const;
+
+/**
  * B3, B6. Every refusal of an assertion is one answer, whatever its cause; the hold's, which only a verified assertion reaches, is
- * the one exception. A server fault stays a 5xx. A success carries no session at all: its token is what the HttpOnly cookie hides.
+ * the one exception. A success carries no session at all: its token is what the HttpOnly cookie hides. A server fault is a 5xx: the
+ * plugin reports a failed write as a refused assertion, so any other failed statement of the request makes the answer a 500 (the
+ * handler then rolls back, and no session or handle cookie leaves). The writes run only after the assertion verified.
  */
 const signInAnswer = createAuthMiddleware(async (ctx) => {
   const returned = ctx.context.returned as { body?: { code?: string }; statusCode?: number; user?: unknown } | undefined;
-  if (returned instanceof APIError) {
-    if (returned.body?.code === 'method_on_hold' || returned.statusCode >= 500) return;
-    throw notAccepted('UNAUTHORIZED');
+  if (!(returned instanceof APIError)) return ctx.json({ user: returned?.user });
+  if (returned.body?.code === 'method_on_hold' || returned.statusCode >= 500) return;
+  const fault = requestQueryFault();
+  if (fault) {
+    if (fault.code !== REFUSALS.code || (fault.message !== REFUSALS.held && fault.message !== REFUSALS.notTheirs)) throw refusal('INTERNAL_SERVER_ERROR', 'sign_in_failed');
+    if (fault.message === REFUSALS.held) throw refusal('FORBIDDEN', 'method_on_hold');
   }
-  return ctx.json({ user: returned?.user });
+  throw notAccepted('UNAUTHORIZED');
 });
 
 const on = <H>(path: string, handler: H) => ({ matcher: (c: { path?: string }) => c.path === path, handler });
