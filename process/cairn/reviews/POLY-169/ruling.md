@@ -157,6 +157,18 @@ M1 is the operator's and does not block the build. M2 is backend's, measured bef
 for K5's constraint wherever the passkey table's Drizzle schema lives; the builder corrects the path if it lives elsewhere. No builder
 needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`. A builder who finds otherwise stops and reports.
 
+## Addendum A1: existing tests the ruling changes (qa's table, `red-run.md` @ 85a9ac6f)
+
+- **Paths.** qa's paths gain `tests/db/session-handle-enter.test.ts,tests/db/auth-session.test.ts,tests/db/second-step-lock.test.ts,tests/db/worker-mail-jobs.test.ts,tests/db/auth-method-hold.test.ts,tests/db/matrix.test.ts,tests/db/pgtap/08_poly_auth_grants.sql`.
+  `tests/db/helpers/**` is already there.
+- **The edits.** Each change in the table is ruled as listed, against the condition named beside it. The removal of
+  `second-step-gates` C2 is ruled too: V1 makes its answer the opposite. seceng checks that no other change loosens a test.
+- **`app.confirm_reset_code(text)`** returns boolean (false for every refusal, so the count commits).
+  - With no marker it refuses 42501 `no user in context`.
+  - The route strips spaces.
+  - The definer checks `^[0-9]{8}$` and counts a malformed entry as a wrong one toward the five. That is the stricter reading of R4,
+    and the definer tests it.
+
 ## R5: docs (current design only: no version runs, change notes or development status)
 
 - ARCH (architect, at the verdict): §3.1c and the `email_challenge` row of §3.1. They gain viewers in the gate, passkey sign-in, the
