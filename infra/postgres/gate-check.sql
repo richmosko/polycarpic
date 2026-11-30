@@ -53,7 +53,9 @@ WITH logins AS (
          ('app.purge_mail_outbox()', 'poly_purge', 'poly_worker'),
          ('app.note_codes_replaced()', 'poly_govern', NULL), ('app.note_password_changed()', 'poly_govern', NULL),
          ('app.reset_second_step(text)', 'poly_govern', 'poly_operator'),
-         ('app.confirm_reset_code(text)', 'poly_govern', 'poly_auth')
+         ('app.confirm_reset_code(text)', 'poly_govern', 'poly_auth'),
+         -- POLY-169 seceng A1.1: no login role calls it; line 25 pins its one caller
+         ('app.reset_pending()', 'poly_govern', NULL)
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.
@@ -270,6 +272,16 @@ WITH logins AS (
   SELECT 'FAIL purge: app.sign_in_record holds ' || 'rows older than 401 days' FROM cnt WHERE k = 'sign_in_record' AND n > 0
   UNION ALL
   SELECT 'FAIL purge: app.mail_outbox holds ' || 'sent rows older than 31 days' FROM cnt WHERE k = 'mail_sent_old' AND n > 0
+  -- 25. (POLY-169 seceng A1.1) app.reset_pending(): EXECUTE belongs to its owner and poly_authz, which calls it, and to nothing else
+  UNION ALL
+  SELECT 'FAIL function app.reset_pending(): poly_authz cannot execute it'
+  WHERE to_regprocedure('app.reset_pending()') IS NOT NULL
+    AND NOT has_function_privilege('poly_authz', to_regprocedure('app.reset_pending()'), 'EXECUTE')
+  UNION ALL
+  SELECT 'FAIL function app.reset_pending(): EXECUTE is granted to ' || CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END
+  FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+  WHERE p.oid = to_regprocedure('app.reset_pending()') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner
+    AND a.grantee IS DISTINCT FROM (SELECT r.oid FROM pg_roles r WHERE r.rolname = 'poly_authz')
 )
 SELECT line FROM f
 UNION ALL SELECT 'gate: pass' WHERE NOT EXISTS (SELECT 1 FROM f);

@@ -117,8 +117,10 @@ export function authOptions(input: AuthInput) {
       additionalFields: {
         recentAuthAt: { type: 'date', required: false, input: false, fieldName: f.session.fields.recentAuthAt },
       },
-      expiresIn: 7 * DAY,
-      updateAge: DAY,
+      // POLY-169 I1, I2: a session ends a day after its last use; a request with 23 hours or less left moves it. The database clamps
+      // expires_at to a day ahead and 30 days after sign-in (0027), whatever this file says. freshAge is not the idle bound.
+      expiresIn: DAY,
+      updateAge: DAY / 24,
       freshAge: 30 * DAY,
       cookieCache: { enabled: false },
     },
