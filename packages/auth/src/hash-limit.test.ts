@@ -10,7 +10,7 @@
 //   HashLimiter.hash(password) / .verify({ hash, password })     step 2; what authOptions installs as emailAndPassword.password.
 //   HashLimiter.stats() -> { tickets, running, waiting }
 //   HashTicket.release()                                         idempotent.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HASH_CAP, HASH_PER_ADDRESS, HASH_QUEUE, HASH_RETRY_AFTER_S, HASH_WAIT_MS, busyResponse, createHashLimiter } from './hash-limit.ts';
 
 /** Runs that stay open until the test ends them; `peak` is the most that were open at once. */
@@ -287,11 +287,23 @@ describe('POLY-169 H2: a passkey sign-in takes no ticket and is never answered b
     expect(lim.admit('10.1.0.99'), 'the fixture: no place is left').toBeNull();
     return lim;
   };
+  /** The service and its libraries, loaded once. */
+  const load = () => Promise.all([
+    import('./options.ts'), import('./index.ts'), import('./handler.ts'), import('better-auth/adapters/memory'), import('../../../tests/db/helpers/webauthn.ts'),
+  ]);
+  let loaded: Awaited<ReturnType<typeof load>>;
+  // The cost of these cases is the FIRST load of the whole service (transform and import of better-auth and its plugins), not a hash: full()
+  // only takes places and runs nothing. Measured on a Mac: the first case 535 ms, the second 6 ms. On CI's runner, with the other packages
+  // running beside it, the first case passed the 5 s test default (run 46377701478). The load gets its own hook and a timeout that does not
+  // depend on the runner; each case then keeps the default.
+  beforeAll(async () => {
+    loaded = await load();
+    const [{ authOptions }, { createAuth }] = loaded;
+    await (await createAuth(authOptions({ secret: 'x'.repeat(48), baseURL: BASE, tlsMode: 'real-domain', requireClientIp: false }))).$context;
+  }, 120_000);
   /** A button sign-in against an instance whose every hash place is taken; `plant` changes the options first. */
   async function buttonSignIn(plant: (options: any) => any = (o) => o) {
-    const [{ authOptions }, { createAuth }, { handleAuthRequest }, { memoryAdapter }, { softAuthenticator }] = await Promise.all([
-      import('./options.ts'), import('./index.ts'), import('./handler.ts'), import('better-auth/adapters/memory'), import('../../../tests/db/helpers/webauthn.ts'),
-    ]);
+    const [{ authOptions }, { createAuth }, { handleAuthRequest }, { memoryAdapter }, { softAuthenticator }] = loaded;
     const lim = full();
     const k = softAuthenticator(BASE);
     const tables: Record<string, any[]> = { user: [], session: [], account: [], verification: [], two_factor: [], passkey: [], rateLimit: [] };
