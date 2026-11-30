@@ -1,7 +1,7 @@
 ---
 id: POLY-169h
 title: Passkey: build review
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-169
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/issues/POLY-169.md, process/cairn/issues/POLY-169h.md, pro
 stage: review
 estimate.cost_usd: "12.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "3.4672"
+actual.tokens: 12592237
+actual.gate_cycles: 1
+actual.wall_clock: 52
+ratio: "0.29"
 labels: [auth, security]
 priority: null
 pr: null
