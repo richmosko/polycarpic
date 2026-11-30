@@ -230,6 +230,27 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
   - `tests/db/auth-route-policy.test.ts` (db): the mailed link's `callbackURL` is `/passkey-offer`, and a client-sent `callbackURL` is
     refused, with status and `code` asserted.
 
+## Addendum A4: K2's code, and two handler edits (R1.2, R1.6)
+
+- **K2's code.** On 1.7.18, `verifyRegistrationResponse` with `requireUserVerification` refuses a UV=0 response before
+  `registration.afterVerification` runs (code-read, `index.mjs` 428–450), and writes no passkey row (469). The grant is therefore not
+  consumed.
+  - An after-hook in `passkey-sign-in.ts` maps every `FAILED_TO_VERIFY_REGISTRATION` on `/passkey/verify-registration` to 400
+    `{"code":"passkey_not_accepted","message":"passkey_not_accepted"}`, without parsing the attestation.
+  - A `userVerified` check stays in `registration.afterVerification` as a backstop (seceng), with the same answer.
+  - K3's `rk` check is unchanged.
+- **`packages/auth/src/handler.ts`, backend.**
+  - `/second-step/confirm-reset-code` commits on its 403 `invalid_code` only, so a wrong entry's count survives (R4). It commits on
+    no other refusal.
+  - After a rolled-back passkey request, the response clears the WebAuthn challenge cookie and sets no session or handle cookie.
+  - Backend's paths gain `packages/auth/src/handler.ts,packages/auth/src/cookie-lifetime.ts`.
+- **qa's tests that change** (all within qa's paths):
+  - `tests/db/auth-route-policy.test.ts`: K2's case asserts the code above. A second non-UV failure (a bad attestation signature)
+    gets the same answer, with no row and the grant still live. B3's and B4's cookie-name sets include the cleared challenge cookie
+    and no session or handle cookie.
+  - `tests/db/second-step-challenge.test.ts`: through the route, a wrong read-out entry is still counted after its 403 (one commit),
+    and five malformed entries leave the count at zero.
+
 ## R5: docs (current design only: no version runs, change notes or development status)
 
 - ARCH (architect, at the verdict): §3.1c and the `email_challenge` row of §3.1. They gain viewers in the gate, passkey sign-in, the
