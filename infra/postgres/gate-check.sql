@@ -28,16 +28,20 @@ WITH logins AS (
          -- POLY-137 R3.8 lines 16 and 20: the hold's guards and the three notice triggers
          ('public.two_factor', 'two_factor_12_method_hold'), ('public.passkey', 'passkey_12_method_hold'),
          ('public."user"', 'user_21_email_fixed'), ('public.two_factor', 'two_factor_84_codes_replaced'),
-         ('public.account', 'account_80_password_changed')
+         ('public.account', 'account_80_password_changed'),
+         -- POLY-169 (seceng, the architect's F3): the bound on a session's life, and the reset code's no-truncate guard
+         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate')
 ), trig_fn(tbl, name, fn) AS (
   VALUES ('public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'),
          ('public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'),
          ('public."user"', 'user_21_email_fixed', 'app.refuse_email_change()'),
          ('public.two_factor', 'two_factor_84_codes_replaced', 'app.note_codes_replaced()'),
-         ('public.account', 'account_80_password_changed', 'app.note_password_changed()')
+         ('public.account', 'account_80_password_changed', 'app.note_password_changed()'),
+         ('public.session', 'session_20_expiry_clamp', 'app.clamp_session_expiry()')
 ), trig_def(tbl, name, frag) AS (
   VALUES ('public.two_factor', 'two_factor_12_method_hold', 'BEFORE UPDATE OF failed_verification_count, backup_codes'),
-         ('public.passkey', 'passkey_12_method_hold', 'BEFORE UPDATE OF counter')
+         ('public.passkey', 'passkey_12_method_hold', 'BEFORE UPDATE OF counter'),
+         ('public.session', 'session_20_expiry_clamp', 'BEFORE INSERT OR UPDATE OF expires_at')
 ), body_chk(sig, needle) AS (
   -- Line 17 is a TRIPWIRE, not a proof: a comment in the body would satisfy it. The proof is behavioural (tests/db/auth-method-hold.test.ts,
   -- R3.10 tests 3, 7 and 8); this gate is read-only and cannot run them.
