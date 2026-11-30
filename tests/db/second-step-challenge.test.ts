@@ -239,7 +239,7 @@ const wrong8 = (code: string) => (code === '00000000' ? '00000001' : '00000000')
 /** A user whose second step the operator just reset, with the code the operator saw. Sessions are made after the reset, which deletes them. */
 async function pending() {
   const u = await f.user({ enrolled: true });
-  const code = await operatorReset(u.email);
+  const code = String(await operatorReset(u.email)); // eight digits (second-step-reset.test.ts R1 pins that)
   return { ...u, code };
 }
 const grants = (uid: string) => Number(f.one(`SELECT count(*) FROM app.enrolment_grant WHERE user_id = '${uid}'`));
@@ -324,7 +324,18 @@ describe('POLY-169 R4: app.confirm_reset_code', () => {
     expect(await enter(u, f.session(u.id), u.code)).toBe(false);
     expect(resetRow(u.id)![1], 'nothing was confirmed').toBe('');
   });
-  it('R4 [red]: expired, no pending reset and malformed input are each false and confirm nothing [red if: any refusal is accepted or raises]', async () => {
+  // Ruling addendum A1: the definer checks ^[0-9]{8}$ and counts a malformed entry toward the five. Spaces are the route's to strip.
+  it('R4 [red]: each malformed entry is counted as a wrong one, and the fifth voids the code [red if: a malformed entry returns false without counting]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    const bad = ['', u.code.slice(0, 7), `${u.code}0`, `${u.code.slice(0, 4)} ${u.code.slice(4)}`, `${u.code}\n`];
+    for (const [i, text] of bad.entries()) {
+      expect(await enter(u, s, text), JSON.stringify(text)).toBe(false);
+      expect(resetRow(u.id), JSON.stringify(text)).toEqual([String(i + 1), '', i === 4 ? 'true' : 'false']);
+    }
+    expect(await enter(u, s, u.code), 'voided').toBe(false);
+  });
+  it('R4 [red]: expired, no pending reset and a null or non-digit input are each false and confirm nothing [red if: any refusal is accepted or raises]', async () => {
     const expired = await pending();
     const se = f.session(expired.id);
     must(`UPDATE app.reset_code SET created_at = now() - interval '31 minutes', expires_at = now() - interval '1 minute' WHERE user_id = '${expired.id}'`, db);
@@ -333,7 +344,7 @@ describe('POLY-169 R4: app.confirm_reset_code', () => {
     expect(await enter(none, f.session(none.id), '12345678'), 'no pending reset').toBe(false);
     const u = await pending();
     const s = f.session(u.id);
-    for (const bad of ['', u.code.slice(0, 7), `${u.code}0`, 'abcdefgh', `${u.code}\n`]) expect(await enter(u, s, bad), JSON.stringify(bad)).toBe(false);
+    expect(await enter(u, s, 'abcdefgh'), 'non-digits').toBe(false);
     expect(await enter(u, s, null as never), 'null').toBe(false);
     expect(resetRow(u.id)![1]).toBe('');
   });

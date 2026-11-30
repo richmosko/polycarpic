@@ -65,7 +65,6 @@ Pins, green on the base by design: I5(a), (b), (c) at the database; AC 7's daily
 
 ### Choices a ruling did not spell out
 
-- `app.confirm_reset_code` returns boolean: R4 needs a refusal that commits its count.
-- With no marker it answers 42501 `no user in context`, the sibling definer's text.
-- Spaces in the typed code are tested at the route (slice 2), not at the definer.
-- Whether a malformed entry counts toward the five is not asserted.
+Settled by ruling addendum A1: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501 `no user in context`; the route
+strips spaces; the definer counts a malformed entry toward the five (`second-step-challenge` R4 tests it, added after the run above;
+it fails on the base as the other R4 cases do, `app.confirm_reset_code` absent). A null argument's count is not asserted.
