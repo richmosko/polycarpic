@@ -2105,9 +2105,19 @@ table.data-table.cap-table tr.cap-former td:first-child { font-style: italic; }
 /* The busy note answers the submit, so it sits under it (DESIGN 5.15). */
 .auth-form-inner .auth-submit + .auth-note { margin: 12px 0 4px; }
 .auth-form-inner .auth-note strong { color: var(--foreground); font-weight: 600; }
-/* Sign up: what follows account creation, said before the person commits:
-   under the invitation, above every button that creates the account. */
-.auth-form-inner .auth-next-step { margin: 4px 0 16px; }
+/* Sign up, two parts. The invitation panel is context, not a step: a
+   tinted box that holds the "ready" line (arrived by link) or the code
+   field (no link). Then one heading over the alternatives; the "or" is
+   the page's only rule, so Google, GitHub and email read as one choice.
+   The quiet line under the choices says what follows, with no box. */
+.invite-ready { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--primary) 7%, var(--card)); font-size: 13px; color: var(--muted-foreground); }
+.invite-ready > .icon { flex: none; margin-top: 1px; color: var(--primary); }
+.invite-ready strong { color: var(--foreground); font-weight: 600; }
+.invite-ready--field { display: block; }
+.invite-ready--field .auth-field { margin-bottom: 0; }
+.auth-form-inner .auth-choose { text-align: left; font-size: 14px; font-weight: 600; color: var(--foreground); margin: 24px 0 10px; }
+.auth-form-inner .auth-choose-help { text-align: left; font-size: 13px; color: var(--muted-foreground); margin: -4px 0 14px; }
+.auth-form-inner .auth-after { text-align: left; font-size: 12px; color: var(--muted-foreground); margin: 10px 0 16px; }
 /* A paused code step: the caution tier, with its icon and words, never
    colour alone. Same fill as the duplicate warning. */
 .auth-note--caution { border-color: transparent; background: color-mix(in srgb, var(--warning) 14%, var(--card)); color: var(--warning-foreground); }
