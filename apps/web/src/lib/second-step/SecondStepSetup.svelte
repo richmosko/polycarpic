@@ -187,23 +187,15 @@
 
   const sendNow = async () => {
       const r = await api<{ sentTo?: string }>('POST', '/second-step/send-code', proof());
-      // Each answer's state is seceng A5.4's. Busy and the rate limit keep the typed password; every other answer drops it.
-      if (r.status === 503 && r.body.code === 'AUTH_BUSY') {
-        serverBusy = true;
-        return;
-      }
-      // The per-address cap reads as sent, so the dialog never says which rule held a send back.
-      const sent = r.ok || (r.status === 429 && r.body.code === 'mail_capped');
-      if (r.status === 429 && !sent) {
-        error = TOO_MANY;
-        return;
-      }
-      password = '';
-      if (sent) {
+      password = ''; // the dialog keeps no password past its own request (S5, DESIGN 5.15)
+      if (await turnedAway(r)) return;
+      // Each answer's state is seceng A5.4's. The per-address cap reads as sent, so the dialog never says which rule held a send back.
+      if (r.ok || (r.status === 429 && r.body.code === 'mail_capped')) {
         sentTo = typeof r.body.sentTo === 'string' ? r.body.sentTo : '';
         code = '';
         step = 'email';
-      } else if (r.status === 503 && r.body.code === 'mailer_unavailable') step = 'no-mail';
+      } else if (r.status === 429) error = TOO_MANY;
+      else if (r.status === 503 && r.body.code === 'mailer_unavailable') step = 'no-mail';
       else if (r.status === 502 && r.body.code === 'mail_send_failed') step = 'email-not-sent';
       else if (r.status === 403 && r.body.code === 'recent_sign_in_required') step = 'recent-sign-in';
       else if (r.body.code === 'email_not_verified') error = 'Verify your email address first, then come back.';
