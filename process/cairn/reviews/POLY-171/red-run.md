@@ -48,6 +48,12 @@ first run of the 42501 case failed on my fixture's `tx_identity.kind` and was fi
   dropped, wrong owner, invoker, `EXECUTE` to `poly_auth`, `poly_worker`, `poly_migrator`, revoked from `poly_operator`. (`EXECUTE` to
   PUBLIC is already refused by line 9.)
 
+## Addendum: `auth-method-hold.test.ts` R3.10.7 (ruling @ `cd5b61b1`)
+
+The case no longer goes through the operator reset, which R2.1 rewrites: the user removes two passkeys in one transaction as `poly_auth`, the
+TOTP stays, and one `method_removed` row naming both is expected. Not a red case: `… tests/db/auth-method-hold` on the base's product code
+passed, 26 of 26.
+
 ## A8 [red] by planted grant
 
 - **The literal** (`BASE_GRANTS`, `tests/db/helpers/grants.ts`, 146 lines): captured at `73cc8ac7b4b74664f25d507c503c95666c5c690a`, before
