@@ -1,7 +1,7 @@
 ---
 id: POLY-169c
 title: Passkey: design
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-169
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-169.md, process/cairn/reviews/POLY-169/**, pro
 stage: plan
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 3
-labels: [auth, security]
+actual.cost_usd: "21.1268"
+actual.tokens: 64679504
+actual.gate_cycles: 7
+actual.wall_clock: 85
+ratio: "1.41"
+labels: [auth, security, bloat]
 priority: null
 pr: null
 created: 2026-11-29
