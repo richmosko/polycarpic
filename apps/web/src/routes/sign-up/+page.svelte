@@ -11,7 +11,7 @@
   import { extractInvitationCode } from '../../lib/auth/invitation-code';
   import { BUSY_HOLD_MS, PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
-  import { offerPath } from '../../lib/auth/passkey-offer';
+  import { forgetEnrolled, offerPath } from '../../lib/auth/passkey-offer';
   import { startProvider } from '../../lib/auth/start-provider';
   import Icon from '../../lib/shell/Icon.svelte';
 
@@ -50,6 +50,7 @@
   const needsCode = $derived(!held && typed === null && opening === null);
 
   onMount(() => {
+    forgetEnrolled(); // a new account's first landing is the offer, whatever this tab did before
     const url = new URL(location.href);
     if (held) heldToken = url.searchParams.get('invitation') ?? '';
     if (url.searchParams.has('invitation')) {

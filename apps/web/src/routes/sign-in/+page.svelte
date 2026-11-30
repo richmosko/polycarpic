@@ -9,7 +9,7 @@
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { startProvider } from '../../lib/auth/start-provider';
   import { BUSY_HOLD_MS, SERVER_BUSY, SIGN_IN_REFUSED, TOO_MANY } from '../../lib/auth/messages';
-  import { offerPath } from '../../lib/auth/passkey-offer';
+  import { forgetEnrolled, offerPath } from '../../lib/auth/passkey-offer';
   import { passkeySignIn } from '../../lib/auth/passkey-sign-in';
   import { safeNext } from '../../lib/safe-next';
   import Icon from '../../lib/shell/Icon.svelte';
@@ -30,7 +30,10 @@
   /** The passkey attempt on screen: while it is set, the form gives way to the wait line (DESIGN 5.16). */
   let passkey = $state<AbortController | null>(null);
 
-  onMount(() => void noteEl?.focus());
+  onMount(() => {
+    forgetEnrolled(); // a sign-in starts here, and the offer follows a sign-in
+    noteEl?.focus();
+  });
 
   async function show(next: Notice) {
     notice = next;

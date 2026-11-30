@@ -6,10 +6,10 @@
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { onDestroy, onMount, tick } from 'svelte';
   import { BUSY_HOLD_MS, SERVER_BUSY, TOO_MANY } from '../auth/messages';
-  import { rememberSetup } from '../auth/passkey-offer';
+  import { markEnrolled, pastOffer, rememberSetup } from '../auth/passkey-offer';
+  import { safeNext } from '../safe-next';
   import { providerNames, type LinkedAccount } from '../auth/provider-rows';
   import WaitDisc from './WaitDisc.svelte';
-  import { safeNext } from '../safe-next';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
   import { createCredential, type CreationOptionsJSON } from './webauthn';
@@ -262,6 +262,7 @@
       if (r.ok) {
         code = '';
         totpUri = ''; // the URI, the key and the QR are dropped; no route returns them again (S7, S9)
+        markEnrolled(); // before the data reloads: from here the offer has nothing left to say in this tab
         step = 'codes';
         await invalidateAll(); // the session rotated: the host's data loads under the new handle (R3.6)
       } else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
@@ -281,6 +282,7 @@
       if (!response) return failed();
       const v = await api('POST', '/passkey/verify-registration', { response, name: passkeyName.trim() || 'Passkey' }); // never createSession (S19)
       if (!v.ok) return failed();
+      markEnrolled();
       step = 'done';
       await invalidateAll();
     });
@@ -319,7 +321,7 @@
     URL.revokeObjectURL(url); // the object URL is revoked once used
   }
   function finish() {
-    const go = mode === 'setup' && next ? safeNext(next) : null;
+    const go = mode === 'setup' && next ? pastOffer(safeNext(next)) : null;
     close();
     if (go) void goto(go);
   }

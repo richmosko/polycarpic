@@ -4,7 +4,7 @@
   // Not now is not remembered (5.11). Set-up and the extra check run in the existing dialogs, on the existing endpoints (seceng O1).
   import { onMount, untrack } from 'svelte';
   import AuthShell from '../../lib/auth/AuthShell.svelte';
-  import { afterOffer, dismissOffer, offerDismissed, takeSetup } from '../../lib/auth/passkey-offer';
+  import { afterOffer, dismissOffer, enrolledHere, offerDismissed, takeSetup } from '../../lib/auth/passkey-offer';
   import { api } from '../../lib/second-step/auth-api';
   import ConfirmItsYou from '../../lib/second-step/ConfirmItsYou.svelte';
   import SecondStepSetup from '../../lib/second-step/SecondStepSetup.svelte';
@@ -30,7 +30,8 @@
     next = afterOffer(new URLSearchParams(location.search).get('next'));
     // A set-up that had to sign in again opens straight after, whatever this device chose.
     if (takeSetup() && !opened.on) open = 'setup';
-    else if (!opened.waiting && offerDismissed()) return location.replace(next);
+    // Nothing is offered after a set-up in this tab: the offer only follows a sign-in.
+    else if (!opened.waiting && (enrolledHere() || offerDismissed())) return location.replace(next);
     ready = true;
   });
 

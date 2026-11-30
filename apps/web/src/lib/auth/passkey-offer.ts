@@ -17,6 +17,45 @@ export function afterOffer(next: unknown): string {
 }
 
 /**
+ * Where a finished set-up goes. The offer only follows a sign-in, so a `next` that is the offer (the set-up page holds a person who was
+ * on their way there) is passed over for the address the offer would have gone on to.
+ */
+export function pastOffer(next: unknown): string {
+  const to = safeNext(next);
+  return afterOffer(to) === to ? to : afterOffer(new URL(to, 'https://self.invalid').searchParams.get('next'));
+}
+
+/**
+ * A method was set up in this tab since its last sign-in: the offer's page has nothing left to say, however it is reached (Back
+ * included). A bare flag in the tab, which the server never reads and which grants nothing. Sign in and Sign up clear it.
+ */
+const ENROLLED = 'poly-setup-done';
+
+export function markEnrolled(store: Pick<Storage, 'setItem'> | null = tab()): void {
+  try {
+    store?.setItem(ENROLLED, '1');
+  } catch {
+    /* refused: `next` still passes over the offer */
+  }
+}
+
+export function enrolledHere(store: Pick<Storage, 'getItem'> | null = tab()): boolean {
+  try {
+    return store?.getItem(ENROLLED) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function forgetEnrolled(store: Pick<Storage, 'removeItem'> | null = tab()): void {
+  try {
+    store?.removeItem(ENROLLED);
+  } catch {
+    /* nothing was kept */
+  }
+}
+
+/**
  * A password-less set-up that had to sign in again (the dialog's Sign in again): "this set-up opens straight after". A provider sign-in
  * comes back with no `next`, so the tab remembers it; the offer's page takes it once.
  */
