@@ -1,7 +1,7 @@
 ---
 id: POLY-171d
 title: Reset: ops verb and runbook
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: POLY-171
 blocked_by: []

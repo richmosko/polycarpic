@@ -1,7 +1,7 @@
 ---
 id: POLY-171e
 title: Reset: email to the owner
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: POLY-171
 blocked_by: []
