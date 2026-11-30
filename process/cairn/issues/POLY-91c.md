@@ -1,7 +1,7 @@
 ---
 id: POLY-91c
 title: Raise refusal: tests, verdict
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-91
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-91.md, process/cairn/reviews/POLY-91/**, proce
 stage: execute
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 2
-labels: [db, tenancy, security]
+actual.cost_usd: "5.2443"
+actual.tokens: 29464050
+actual.gate_cycles: 5
+actual.wall_clock: 68
+ratio: "0.35"
+labels: [db, tenancy, security, bloat]
 priority: null
 pr: null
 created: 2026-11-30
