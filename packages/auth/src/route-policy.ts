@@ -141,13 +141,16 @@ export function ourOrigin(value: unknown, origin: string): boolean {
 }
 
 /**
- * The two routes that start a provider flow (POLY-88 R3; seceng O3). Each body is closed, and the service sets the redirect targets
- * itself: the library's own targets, client data in the state, extra authorize parameters and scopes are all unreachable.
+ * The routes that start a sign-in or link flow (POLY-88 R3; seceng O3; POLY-169 ruling A3). Each body is closed, and the service sets
+ * the redirect targets itself: the library's own targets, client data in the state, extra authorize parameters and scopes are all
+ * unreachable. `provider`: the flow goes to an identity provider.
  */
-const FLOW_STARTS: Readonly<Record<string, { keys: readonly string[]; targets: Record<string, string> }>> = {
+const FLOW_STARTS: Readonly<Record<string, { keys: readonly string[]; targets: Record<string, string>; provider?: true }>> = {
   // POLY-169 R1.3: a provider sign-in used no passkey, so it lands on the offer; a new account lands on the set-up page.
-  '/sign-in/social': { keys: ['provider', 'invitationToken'], targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/settings/second-step?setup=1' } },
-  '/link-social': { keys: ['provider'], targets: { callbackURL: '/settings?link=ok' } },
+  '/sign-in/social': { keys: ['provider', 'invitationToken'], targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/settings/second-step?setup=1' }, provider: true },
+  '/link-social': { keys: ['provider'], targets: { callbackURL: '/settings?link=ok' }, provider: true },
+  // The mailed link carries these (it is the library's own URL). It used no passkey either.
+  '/sign-in/magic-link': { keys: ['email'], targets: { callbackURL: '/passkey-offer', errorCallbackURL: '/sign-in' } },
 };
 
 /** The identifier BetterAuth 1.7.18 stores an OAuth state under (dist/state.mjs; stored hashed). */
@@ -245,7 +248,7 @@ export function routePolicyHook(tlsMode: TlsMode) {
     if (ctx.path === '/callback/:id') await checkCallback(raw, ctx);
     let provider: string | undefined;
     let invitation: string | undefined;
-    if (start) {
+    if (start?.provider) {
       // R3's order: a provider that is off is the 404 of an unlisted path, then the token's shape. No database is read here.
       const on = (ctx.context as { socialProviders: { id: string }[] }).socialProviders.map((p) => p.id);
       if (typeof body.provider !== 'string' || !on.includes(body.provider)) throw notFound();

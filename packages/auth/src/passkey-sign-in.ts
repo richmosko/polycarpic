@@ -7,7 +7,6 @@
 //   authentication: challenge -> look-up by credential id -> verify -> authentication.afterVerification -> the counter UPDATE (where
 //                   the database's hold trigger fires) -> the session. A refusal after verify reaches the client as
 //                   AUTHENTICATION_FAILED, so "held" can only be told from inside, before the UPDATE.
-import { decodeAttestationObject, isoBase64URL, parseAuthenticatorData } from '@simplewebauthn/server/helpers';
 import type { VerifiedRegistrationResponse } from '@simplewebauthn/server';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { createRoutingPool } from './routing-pool.ts';
@@ -21,7 +20,6 @@ const notAccepted = (status: 'BAD_REQUEST' | 'UNAUTHORIZED') => refusal(status, 
 interface ClientData {
   id?: unknown;
   clientExtensionResults?: { credProps?: { rk?: unknown } };
-  response?: { attestationObject?: unknown };
 }
 
 /** K1, K3: the registration asks the browser whether the credential is discoverable; K2, K3: what is refused before the row is written. */
@@ -50,17 +48,6 @@ export const passkeyAuthentication = {
   },
 };
 
-/** True only when the response's own authenticator data says the user was not verified. */
-function userNotVerified(response: unknown): boolean {
-  const attestation = (response as ClientData | undefined)?.response?.attestationObject;
-  if (typeof attestation !== 'string') return false;
-  try {
-    return parseAuthenticatorData(decodeAttestationObject(isoBase64URL.toBuffer(attestation)).get('authData')).flags.uv === false;
-  } catch {
-    return false;
-  }
-}
-
 /** K4: the account picker shows the address as the user name (the library's) and the user's name as the display name (ours). */
 const namedOptions = createAuthMiddleware(async (ctx) => {
   const returned = ctx.context.returned as { user?: { name: string; displayName: string } } | undefined;
@@ -69,11 +56,14 @@ const namedOptions = createAuthMiddleware(async (ctx) => {
   return ctx.json({ ...returned, user: { ...returned.user, displayName: name || returned.user.name } });
 });
 
-/** K2: the library refuses an unverified user before any hook of ours, with its own code; that one cause gets ours. */
+/**
+ * K2 (ruling A4): the library's verify refuses an unverified user before any hook of ours, and writes no row. Every
+ * FAILED_TO_VERIFY_REGISTRATION gets our one answer, without reading the attestation. The library also uses that code when the
+ * write fails; it has logged that error itself before answering.
+ */
 const registrationAnswer = createAuthMiddleware(async (ctx) => {
   const returned = ctx.context.returned as { body?: { code?: string } } | undefined;
-  if (!(returned instanceof APIError) || returned.body?.code !== 'FAILED_TO_VERIFY_REGISTRATION') return;
-  if (userNotVerified((ctx.body as { response?: unknown } | undefined)?.response)) throw notAccepted('BAD_REQUEST');
+  if (returned instanceof APIError && returned.body?.code === 'FAILED_TO_VERIFY_REGISTRATION') throw notAccepted('BAD_REQUEST');
 });
 
 /**
