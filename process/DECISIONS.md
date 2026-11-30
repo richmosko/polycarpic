@@ -1232,3 +1232,9 @@ Add new decisions ABOVE this comment, newest first.
 - A required `--checked in-person|call` word stored in the audit payload (a new two-argument definer and its exact-call check; estimated $10–20, unmeasured).
 **Revisit when:** a second person can run resets.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — R-37's narrower residual approved, for once the read-out code exists
+**Decision:** when POLY-169 ships the read-out enrolment code, SECURITY R-37 reads: someone who passes the operator's identity check (a voice the operator mistakes, or a saved number that is no longer the person's) gets the code, and with the mailbox the account. The INFRA §7.5 check is the control for it. Someone who holds only the mailbox gets nothing after a reset.
+**Why:** seceng's P1 (`process/cairn/reviews/POLY-169/seceng-conditions.md`, "For the Principal"; the architect concurs). Daily cost none: a reset gains one read-out of eight digits, and a missed 30 minutes means a second reset call.
+**Alternatives considered:** none at reasonable cost while there is one operator; a second channel (a code handed over in person) does not exist for remote family.
+**Approved by:** Principal (2026-11-30).
