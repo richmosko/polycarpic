@@ -24,7 +24,15 @@ const { server, stop: stopServer } = startServer();
 process.env.POLY_TEST_SERVER = JSON.stringify(server);
 // Outside vitest's globalSetup, so this entry point makes the bootstrap lock directory itself (the lock throws when it is unset).
 ensureBootstrapLockDir();
-const stop = () => { stopServer(); releaseBootstrapLockDir(); };
+let stopped = false;
+const stop = () => { if (stopped) return; stopped = true; stopServer(); releaseBootstrapLockDir(); };
+// The database container is this process's alone, so every way out stops it: a throw while seeding ('exit' runs after it; stop() is
+// synchronous), and Playwright's shutdown, which signals SIGTERM only because playwright.config.ts asks it to (it SIGKILLs by default,
+// which no handler sees). Until the previews are up, a signal exits; after that `done` below also stops the children.
+process.on('exit', stop);
+const early = () => process.exit(1);
+process.on('SIGTERM', early);
+process.on('SIGINT', early);
 setRolePasswords();
 const db = cloneMigrated();
 
@@ -187,6 +195,8 @@ build.on('exit', (code) => {
   providerStacks.startWeb();
   const preview = run(['vite', 'preview', '--port', String(port), '--strictPort']);
   const done = () => { preview.kill(); service.kill(); providerStacks.stop(); stop(); process.exit(0); };
+  process.removeListener('SIGTERM', early);
+  process.removeListener('SIGINT', early);
   process.on('SIGTERM', done);
   process.on('SIGINT', done);
   preview.on('exit', () => { service.kill(); providerStacks.stop(); stop(); process.exit(0); });

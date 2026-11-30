@@ -88,7 +88,16 @@ export async function signInUi(page: Page, email: string, password: string, next
   await slot('/sign-in/email');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
-export const cookieNames = async (page: Page): Promise<string[]> => (await page.context().cookies()).map((c) => c.name);
+/**
+ * POLY-169 R1.3: a sign-in that used no passkey stops at the offer. This asserts it did, then declines, so the caller can assert where
+ * `next` really goes. A destination assertion made without this passes vacuously: the offer is already on our origin and off /sign-in.
+ */
+export async function pastOffer(page: Page, timeout = 30_000): Promise<void> {
+  await page.waitForURL((u) => u.pathname === '/passkey-offer', { timeout });
+  await page.getByRole('button', { name: 'Not now', exact: true }).or(page.getByRole('link', { name: 'Not now', exact: true })).click();
+  await page.waitForURL((u) => u.pathname !== '/passkey-offer', { timeout });
+}
+export const cookieNames =async (page: Page): Promise<string[]> => (await page.context().cookies()).map((c) => c.name);
 
 /** Every URL the page requests, so a spec can assert none carries a secret (R10). */
 export function watchUrls(page: Page): string[] {

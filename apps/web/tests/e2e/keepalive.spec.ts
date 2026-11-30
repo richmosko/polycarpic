@@ -42,7 +42,10 @@ for (const [label, state, path, email] of [
       expect(asked).toEqual([]);
       await pass(email);
       await page.goto(`${base}/entities`);
-      expect(new URL(page.url()).pathname).toBe('/sign-in');
+      const at = new URL(page.url());
+      expect([at.pathname, at.searchParams.get('ended'), at.searchParams.get('next')]).toEqual(['/sign-in', '1', '/entities']);
+      // DESIGN 5.16 as the Principal chose it (DECISIONS 2026-11-30): one text for every cause, giving no reason.
+      await expect(page.getByRole('status')).toHaveText('You were signed out. Sign in again to carry on. If your password no longer works, use Forgot your password, then tell the person who runs Polycarpic.');
     });
   });
 

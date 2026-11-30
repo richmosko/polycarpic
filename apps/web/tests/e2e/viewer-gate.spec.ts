@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { accountIdFor, codeFor, type Identity } from '../../../../tests/db/helpers/idp.ts';
 import { PUBLIC_ROUTES } from '../../src/lib/public-routes.ts';
-import { base, seed } from './support.ts';
+import { base, seed, slot } from './support.ts';
 
 // The provider cases' host rule; it names one made-up host, so the other cases are unaffected. launchOptions can only be set for a whole file.
 test.use({ launchOptions: { args: ['--host-resolver-rules=MAP app.polycarpic-e2e.dev 127.0.0.1'] } });
@@ -45,7 +45,7 @@ async function walk(api: APIRequestContext, origin: string, headers: Record<stri
   const read = async (method: 'get' | 'post', url: string, asked: string) => {
     const r = await api[method](`${origin}${url}`, { maxRedirects: 0, headers: { ...headers, ...(method === 'post' ? { origin: headers['x-qa-origin'] ?? origin } : {}) }, ...(method === 'post' ? { form: { x: '1' } } : {}) });
     let status = r.status();
-    let location = r.headers()['location'] ?? null;
+    let location: string | null = r.headers()['location'] ?? null;
     if (url.includes('__data.json') && status === 200) {
       const body = (await r.json().catch(() => null)) as { type?: string; location?: string } | null;
       if (body?.type === 'redirect') { status = 303; location = body.location ?? null; }
@@ -146,6 +146,7 @@ test.describe('after a Google and a GitHub sign-in', () => {
       await consent(page, identity);
       const on = stack().origins.on;
       await page.goto(`${on}/sign-in`, { waitUntil: 'load' });
+      await slot('B/sign-in/social'); // the provider stack's own limit, shared with providers.spec
       await page.getByRole('button', { name: `Continue with ${name}`, exact: true }).click();
       await page.waitForURL((u) => u.pathname === SETUP);
       // The walk goes by node, which knows nothing of the browser's host rule: the proxy is dialled by address, with the browser's cookies.

@@ -22,5 +22,7 @@ export default defineConfig({
     port,
     reuseExistingServer: false,
     timeout: 300_000,
+    // Without this Playwright SIGKILLs the process group, serve.ts's cleanup never runs, and its Postgres container outlives the run.
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 },
   },
 });

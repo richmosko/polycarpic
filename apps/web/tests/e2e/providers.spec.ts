@@ -121,7 +121,7 @@ test.describe('Sign up', () => {
     await open(page, on('/sign-up'));
     const field = page.getByLabel('Invitation code', { exact: true });
     await expect(field).toHaveAttribute('autocomplete', 'off');
-    await expect(page.getByText('Paste the code from your invitation email, or the whole link.')).toBeVisible();
+    await expect(page.getByText('It’s in your invitation email. Opening the link in that email fills this in for you.')).toBeVisible();
     for (const b of [button(page, 'Google'), button(page, 'GitHub'), page.getByRole('button', { name: 'Create account' })]) await expect(b).toHaveAttribute('aria-disabled', 'true');
     await expect(button(page, 'Google')).toHaveAccessibleDescription('Enter your invitation code first.');
     let posts = 0;
@@ -278,7 +278,7 @@ test.describe('Sign up', () => {
   test('a provider failure on a sign-up returns to Sign up with its own text  [red if: it lands on Sign in or shows the Login text]', async ({ page }) => {
     for (const q of ['error=provider&provider=google', 'error=timeout&provider=google']) {
       await open(page, on(`/sign-up?${q}`));
-      await expect(page.getByRole('alert')).toContainText('Nothing was created. Paste your invitation code again and retry, or open the link in your invitation email.');
+      await expect(page.getByRole('alert')).toContainText('Google sign-in didn’t finish. Nothing was created. Open the link in your invitation email again, or paste its code below and retry.');
       await expect(page.getByLabel('Invitation code', { exact: true })).toBeVisible();
     }
   });
@@ -286,16 +286,17 @@ test.describe('Sign up', () => {
 
 // ---------------------------------------------------------------- no provider
 test.describe('no provider configured', () => {
-  test('a real domain: no button, no divider, and DESIGN\'s note on both pages  [red if: a button shows for a `none` provider, or the .local line is used]', async ({ page }) => {
+  test('a real domain: no provider button, a divider only on Sign in (under the passkey button), and DESIGN\'s note on both pages [red if: a button shows for a `none` provider, or the .local line is used]', async ({ page }) => {
     for (const [path, text] of [
       ['/sign-in', 'Google and GitHub sign-in aren’t turned on for this instance. Sign in with a passkey, or with your email, password and multi-factor authentication.'],
-      ['/sign-up', 'Google and GitHub sign-in aren’t turned on for this instance, so create your account with your email and a password.'],
+      ['/sign-up', 'Google and GitHub sign-in aren’t turned on for this instance.'],
     ] as const) {
       await open(page, `${stack().origins.none}${path}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page.getByText(text)).toBeVisible();
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+      if (path === '/sign-up') await expect(page.getByText('Create your account with your email and a password', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /Google|GitHub/ })).toHaveCount(0);
-      await expect(page.getByText('or', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('or', { exact: true }), path).toHaveCount(path === '/sign-in' ? 1 : 0);
     }
   });
   // the home box is the main stack, so this one stands without the provider stacks

@@ -100,7 +100,8 @@ test.describe('T10 by passkey (Kit)', () => {
     await remove.getByLabel('Password', { exact: true }).fill('e2e correct horse battery staple');
     await remove.getByRole('button', { name: 'Remove' }).click();
     await expect(remove).toBeHidden();
-    await expect(page.getByText(/authenticator app/i).first()).toBeHidden();
+    // The app is gone: Settings offers to add one again (POLY-169's row under the one required method left).
+    await expect(page.getByRole('button', { name: 'Add authenticator app', exact: true })).toBeVisible();
     expect(writes).toEqual([]);
   });
 });

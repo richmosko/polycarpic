@@ -10,8 +10,9 @@ const FAILED = 'That didn’t work, and nothing was changed. Try again in a minu
 
 async function openDialog(page: Page) {
   await page.goto(`${base}/passkey-offer`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: /^Set up (a passkey|multi-factor authentication)$/ }).click();
   const dlg = page.getByRole('dialog');
+  // A user the gate holds (a reset left them one) is sent to the set-up page, which opens the dialog itself; anyone else opens it here.
+  if (new URL(page.url()).pathname === '/passkey-offer') await page.getByRole('button', { name: 'Set up a passkey', exact: true }).click();
   await expect(dlg).toBeVisible();
   return dlg;
 }
