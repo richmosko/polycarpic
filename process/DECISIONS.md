@@ -1260,3 +1260,14 @@ Add new decisions ABOVE this comment, newest first.
 - The new term only where a person first meets it, the short form after; or on one button only.
 **Cost:** the team-lead's guess is $15–25 on top of POLY-169, unmeasured; the architect scopes the built strings.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The signed-out note gives no reason
+**Decision:** the note on Sign in after a session has ended reads: "**You were signed out.** Sign in again to carry on. If your password no longer works, use Forgot your password, then tell the person who runs Polycarpic." It replaces the text approved earlier the same day, which gave the one-day and 30-day limits as the reason.
+**Why:** seceng's finding in the early read of POLY-169's screens: web cannot tell an expired session from a revoked one (a password change elsewhere, sign out everywhere, an operator reset), so the earlier note gave a false reason after a revoke and reassured someone whose password an attacker had just changed. The chosen text is true for every cause, tells the person what to do in the bad case, and stays calm for someone who sees it after any gap of more than a day (ux-169's draft (a)).
+**Alternatives considered:** one note naming every cause (true, long, and still reads as routine in the attack case); a note per cause (the sign-in service would have to tell web why a session ended).
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The invitation experience is designed in POLY-129 before any build
+**Decision:** POLY-169 builds only the mechanism for a pending viewer invitation. The whole experience (sending, the email, a new person, an existing user with and without multi-factor authentication, accept and decline, the owner's pending view) is drawn by the ux-designer and reviewed by the Principal in POLY-129 before anything is built there.
+**Why:** the Principal asked what accepting an invitation is and how it looks to a user who already has multi-factor authentication. Neither is designed: no route lets an existing account claim an invitation, signing up with the link is the only consent, and no screen names the entity before seating.
+**Approved by:** Principal (2026-11-30).
