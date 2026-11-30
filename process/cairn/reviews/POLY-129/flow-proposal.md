@@ -1,6 +1,6 @@
 # POLY-129 — the invitation experience, in words
 
-ux-designer, for the Principal's review before anything is drawn. Built on seceng's `design-conditions.md` (C1–C26, decisions D1–D6) and architect's `inventory.md`. Where seceng's recommendation and mine differ, both are in **Choices**. Nothing below has a screen or route today except a new person's sign-up and the waiting page (count only); the table at the end sizes every piece and marks the smallest first part.
+ux-designer, for the Principal's review before anything is drawn. Built on seceng's `design-conditions.md` (C1–C26, decisions D1–D6, addendum 1) and architect's `inventory.md`. The Principal's choices are in **Choices**, with seceng's recommendation beside mine; after the addendum the two agree on every one. Nothing below has a screen or route today except a new person's sign-up and the waiting page (count only); the table at the end sizes every piece and marks the smallest first part.
 
 ## What "accepting an invitation" means
 
@@ -36,7 +36,7 @@ The same invitation page serves cases B to E.
 1. Email link →
    - **Signed in as the invited address**: the invitation page (names, role, what it allows). **Accept** · Decline. Accept → **in** at once: The Moskos' dashboard (C17).
    - **Signed out**: the two cards, as in B2; **I have an account: sign in** (password and code, or passkey) → back on the invitation page → **Accept** → in.
-   - **Signed in as another account**: one page, the same text as every link that can't be used (C24, below), plus **Sign out**, which leads to Sign in with the invitation kept. The page names nothing (D4).
+   - **Signed in as another account**: no Accept (D4: the invitation belongs to the address it was sent to). If D2 is yes, the page shows the names and "This invitation was sent to a different address. Sign out and sign in with the account for that address." with **Sign out**, which leads to Sign in with the invitation kept (seceng A1.4). If D2 is no, the page names nothing and shows the text every unusable link gets (F4), with the same Sign out.
 
 ## D. An existing user with no multi-factor authentication (own Person only)
 
@@ -54,7 +54,7 @@ The same invitation page serves cases B to E.
 
 1. **Decline** is on the invitation page and the waiting page, signed in as the invited address → confirm "Decline Sam Mosko's invitation to The Moskos?" → "You declined. Nothing was shared with you." Final; no email (C22).
 2. The owner's row turns *Declined · Nov 30*, with Re-invite.
-3. Not wanting to join and having no account: ignore the email; the row turns *Expired* after 7 days (choice D6).
+3. Not wanting to join and having no account: ignore the email; the row turns *Expired* on its date (choice D6). The length of an entity invitation is set at the ruling; no screen names a number until then (seceng A1.6). Once accepted, an invitation waiting for set-up does not expire.
 4. **Expired, revoked, declined, used by another account, wrong account, or garbled**: one page, one text, naming nothing: "This invitation link doesn't work. It may have expired or been withdrawn, or it was sent to a different address. Sign in with the account for the address it was sent to, or ask the person who invited you for a new one." (C24). Already accepted by this same account: "You've already joined The Moskos" and a link to it (C19).
 5. Too many attempts anywhere here: "Too many attempts. Wait a minute and try again." (C26).
 
@@ -62,19 +62,20 @@ The same invitation page serves cases B to E.
 
 | | Question | seceng | ux |
 |---|---|---|---|
-| D2 | Name the inviter and entity on the signed-out invitation page and Sign up, before anyone signs in? | **No** (architect too, inventory Q9) | **Yes** |
+| D2 | Name the inviter and entity on the signed-out invitation page and Sign up, before anyone signs in? | Yes, with conditions (addendum A1.3; architect's inventory Q9 said no before it) | Yes |
 | D1 | Tell an owner whether an invited address already has an account? | No | No |
 | D3 | Show the role and what it allows before set-up (invitation and waiting pages)? | Yes | Yes |
 | D4 | Bind an invitation to the invited address, not to whoever holds the link? | Yes | Yes |
 | D5 | A new account also presses Accept before set-up? | Yes | Yes |
 | D6 | Allow declining without an account? | No | No |
-| A6 | A refused raise also offers **Invite as manager instead** (an invitation that waits for their set-up, case E)? | (not ruled) | Yes |
+| A6 | A refused raise also offers **Invite as manager instead** (an invitation that waits for their set-up, case E)? | Acceptable (A1.7) | Yes |
 
-**D2, the one disagreement.**
-- *seceng (No):* "The person has just come from the email that names both; Sign up adds nothing to learn." Attacker's reach with names shown: "whoever finds a leaked link (a forwarded mail, a browser history, a log) reads both names and learns the link is live without making an account or leaving a trace in the account tables. It is also a second public door that answers for a token." Cost to the person: none to security; they create an account on a page that does not say who invited them or to what.
-- *ux (Yes):* the Principal's confusion was exactly a page asking for work before saying what it is for. For a new person the signed-out invitation page and Sign up are that page: they leave the email, land on a form, and must trust that it is the same invitation. With the names, the page reads "Sam Mosko invited you to The Moskos", and the person creates the account knowing why. Cost: one rate-limited public lookup (new; today only a yes/no check exists) and the reach above. Both designs keep Accept on the invitation page after sign-up (D5), so accepting means the same thing either way.
+**D2, names before signing in.** seceng and ux now both recommend yes; the architect's inventory (Q9) recommended no before seceng re-weighed it.
+- *Attacker's reach, in seceng's words (A1.3):* "only someone who already has the link can read the names, and that person can today create an account with it and then read the same names on the waiting page… What the lookup adds is reading the names *without* creating an account, so without spending the link and without a trace the owner or the invitee would notice." Conditions: names and role only, 80-character cap, plain text, rate-limited per network address, never cached, nothing happens until a button is pressed, and a dead link gets the one text with no names.
+- *If no:* the person creates an account on a page that does not say who invited them or to what, having just read both in the email. Nothing extra to build.
+- *ux, why yes:* the Principal's confusion was exactly a page asking for work before saying what it is for. For a new person the signed-out invitation page and Sign up are that page: they leave the email, land on a form, and must trust that it is the same invitation. With the names, the page reads "Sam Mosko invited you to The Moskos", and the person creates the account knowing why. Cost: one rate-limited public lookup (new; today only a yes/no check exists) and the reach above. Both designs keep Accept on the invitation page after sign-up (D5), so accepting means the same thing either way.
 
-**D6:** I agree with seceng. Declining without an account would be one more public door on the token; ignoring the email is a plain "no" and expires on its own.
+**D6:** I agree with seceng. Declining without an account would let whoever finds the link turn it down for the invitee, without a trace; ignoring the email is a plain "no" and expires on its own. Decline never asks for multi-factor authentication.
 
 **A6:** an owner whose raise is refused otherwise has to wait for the member and try again. "Invite as manager instead" sends a case-E invitation that waits for the member's set-up and that the member accepts themselves. It also settles where case E comes from: the invite dialog answers "Already a member" to a member's address (C3), so without A6 no screen sends a seated member a higher-role invitation, and case E only happens when someone accepts two invitations to one entity. If A6 is No, either C3 lets a member's address through for a higher role, or case E is dropped from this issue.
 
