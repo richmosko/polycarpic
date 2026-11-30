@@ -80,6 +80,18 @@ tests that changed was loosened.
     call. The database's R3 still refuses the grant, so this case shows that the page sends no ceremony without it.
   - The A5.1 db case also needs its red by plant: stub `senders.sendCode` to throw with the `try` removed, so that the 500 appears.
 
+## After the reviewed sha
+
+- **Design fixes (`git diff 46e3b5a5 cd8c87dc -- apps/web`):** CSS, two icons, the banner's markup and an unnamed passkey shown as
+  "Passkey". Nothing I reviewed changes, and neither does the SECURITY edit. The passkey name is still rendered as escaped text, and
+  the banner still names no entity, owner or inviter.
+- **Architect's F3, ruled: pin the clamp in this loop.** I3 makes `session_20_expiry_clamp` the bound on a session's life, and every
+  other second-step and session trigger is pinned.
+  - `infra/postgres/gate-check.sql` (backend) adds `('public.session', 'session_20_expiry_clamp')` to `trig`, the same row with
+    `app.clamp_session_expiry()` to `trig_fn`, and `'BEFORE INSERT OR UPDATE OF expires_at'` to `trig_def`. It also adds
+    `('app.reset_code', 'reset_code_no_truncate')` to `trig`.
+  - A test (qa): the gate fails, naming the trigger, when it is dropped, disabled, or bound to another function.
+
 ## Not in scope here
 
 - The SECURITY edit (C-03, §4.1, T-107, R-37, §9) lands in the same stage, as a separate commit.
