@@ -509,7 +509,8 @@
               <p class="text-muted-foreground text-xs">Next you get ten backup codes to keep somewhere safe.</p>
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>Cancel</button>
-                <button type="submit" class={primary} disabled={busy}>Turn on multi-factor authentication</button>
+                <!-- On Add authenticator app it is already on: the button says what it adds. -->
+                <button type="submit" class={primary} disabled={busy}>{mode === 'addapp' ? 'Add the app' : 'Turn on multi-factor authentication'}</button>
               </div>
             </form>
           {:else if step === 'codes'}
