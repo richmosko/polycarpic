@@ -91,7 +91,7 @@
     } else if (r.status === 403 && r.body.code === 'recent_sign_in_required') {
       signInAgain = true;
       error = 'Sign in again to confirm it\'s you.';
-    } else if (r.status === 403 && r.body.code === 'step_up_failed') error = method === 'passkey' ? "That passkey didn't work. Try again." : "That password or code didn't work. Check both and try again.";
+    } else if (r.status === 403 && r.body.code === 'step_up_failed') error = method === 'passkey' ? "That passkey didn't work. Try again." : hasPassword ? "That password or code didn't work. Check both and try again." : "That code didn't work. Check it and try again.";
     else error = 'That did not work. Close this and try again.';
   }
   /** A new challenge for the method on screen, keeping the message that asked for it. */

@@ -19,11 +19,11 @@
   let {
     mode = 'setup',
     resume = 'password',
-    title = mode === 'newcodes' ? 'Make new backup codes' : mode === 'addapp' ? 'Add authenticator app' : 'Set up multi-factor authentication',
+    title = mode === 'newcodes' ? 'Make new backup codes' : mode === 'addapp' ? 'Add an authenticator app' : 'Set up multi-factor authentication',
     subtitle = mode === 'newcodes'
       ? 'New codes replace the ones you have now.'
       : mode === 'addapp'
-        ? ''
+        ? 'A 6-digit code from an app on your phone, for when your passkey isn’t at hand.'
         : 'Multi-factor authentication is a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. It keeps someone who learns your password away from your books. Everyone who shares an entity with others needs it.',
     next,
     hasPassword = true,
@@ -529,7 +529,9 @@
               <button type="button" class={primary} disabled={!saved} aria-disabled={!saved} onclick={() => (mode === 'newcodes' ? close() : (step = 'done'))}>Finish</button>
             </div>
           {:else if step === 'done'}
-            {#if method === 'passkey'}
+            {#if mode === 'addapp'}
+              <WaitDisc icon="shield-check">Your authenticator app is added. It works for sign-in a day after you added it. We’ve emailed you about it.</WaitDisc>
+            {:else if method === 'passkey'}
               <WaitDisc icon="shield-check">Your passkey is set up. Next time, choose <strong class="text-foreground">Sign in with a passkey</strong> and use Face ID, your fingerprint or your device PIN. No password needed.</WaitDisc>
               <p class="text-muted-foreground text-center text-xs">A passkey has no backup codes. To get them, add an authenticator app in Settings.</p>
             {:else}

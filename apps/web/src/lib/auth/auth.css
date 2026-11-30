@@ -105,6 +105,13 @@
 .auth-shell .auth-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 8px 0 20px; font-size: 13px; color: var(--muted-foreground); }
 .auth-shell .auth-wait-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--secondary); color: var(--secondary-foreground); display: inline-flex; align-items: center; justify-content: center; }
 
+/* Sign in, multi-factor authentication (sign-in-second-step.html): the code field, and the two quiet ways to another method. */
+.auth-shell .input.code-input { font-family: var(--font-mono); font-size: 20px; letter-spacing: 0.4em; text-align: center; }
+.auth-shell .btn-ghost { width: auto; background: transparent; color: var(--foreground); }
+.auth-shell .btn-ghost:hover { filter: none; background: var(--accent); }
+.auth-shell .btn-sm { padding: 6px 12px; font-size: 13px; }
+.auth-shell .auth-linkbutton { background: none; border: none; padding: 0; font: inherit; }
+
 /* Sign up, two parts: the invitation panel is context, not a step; then one heading over the alternatives, and a quiet line after them. */
 .auth-shell .invite-ready { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--primary) 7%, var(--card)); font-size: 13px; color: var(--muted-foreground); }
 .auth-shell .invite-ready > svg { flex: none; margin-top: 1px; color: var(--primary); }
