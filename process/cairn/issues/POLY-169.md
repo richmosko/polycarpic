@@ -4,7 +4,7 @@ title: Passkey sign-in, second step for all
 status: in-progress
 milestone: POLY-M1
 parent: null
-blocked_by: [POLY-171]
+blocked_by: []
 assignee: backend-lead
 labels: [auth, security]
 priority: null
