@@ -57,13 +57,13 @@ const namedOptions = createAuthMiddleware(async (ctx) => {
 });
 
 /**
- * K2 (ruling A4): the library's verify refuses an unverified user before any hook of ours, and writes no row. Every
- * FAILED_TO_VERIFY_REGISTRATION gets our one answer, without reading the attestation. The library also uses that code when the
- * write fails; it has logged that error itself before answering.
+ * K2 (ruling A4): the library's verify refuses an unverified user before any hook of ours, and writes no row. Every 400
+ * FAILED_TO_VERIFY_REGISTRATION gets our one answer, without reading the attestation. The library uses the same code with a 500 when
+ * the passkey's write fails (a database fault or refusal): that stays a 5xx, so it is not read as a refused key and can be alerted on.
  */
 const registrationAnswer = createAuthMiddleware(async (ctx) => {
-  const returned = ctx.context.returned as { body?: { code?: string } } | undefined;
-  if (returned instanceof APIError && returned.body?.code === 'FAILED_TO_VERIFY_REGISTRATION') throw notAccepted('BAD_REQUEST');
+  const returned = ctx.context.returned as { body?: { code?: string }; statusCode?: number } | undefined;
+  if (returned instanceof APIError && returned.statusCode === 400 && returned.body?.code === 'FAILED_TO_VERIFY_REGISTRATION') throw notAccepted('BAD_REQUEST');
 });
 
 /**
