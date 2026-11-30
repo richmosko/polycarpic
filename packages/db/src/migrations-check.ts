@@ -44,8 +44,9 @@ const MEMBERSHIP_ROLE_UPDATE = /\bUPDATE\s+public\.membership(?:\s+(?:AS\s+)?(?!
 export function checkSql(file: string, raw: string): Problem[] {
   const sql = stripComments(raw)
     .replace(MEMBERSHIP_ROLE_UPDATE, (m) => ' '.repeat(m.length))
-    // A setting name is read in any case, quoted or not (AD5), so a quoted one is scanned as the bare word.
-    .replace(/"role"/gi, ' role ');
+    // A setting name is read in any case, quoted or not (AD5), and so is the function that writes one (AD7), so a quoted one is
+    // scanned as the bare word. A qualifier before it, quoted or not, does not change the match.
+    .replace(/"(role|set_config)"/gi, ' $1 ');
   const out: Problem[] = [];
   const add = (check: Problem['check'], detail: string) => out.push({ file, check, detail });
   if (/\bSESSION\s+AUTHORIZATION\b/i.test(sql)) add('session-authorization', 'a session authorization switch is banned');
@@ -55,6 +56,8 @@ export function checkSql(file: string, raw: string): Problem[] {
   if (/\bSET\s+(?:(?:SESSION|LOCAL)\s+)?role\s*(=|\bTO\b)/i.test(sql)) add('function-role-clause', 'a function role clause is banned');
   // A Unicode-escaped name cannot be read here, so every one is refused; so is a setting name that is not a plain literal (AD5).
   if (/\bSET\s+(?:(?:SESSION|LOCAL)\s+)?U&"/i.test(sql)) add('role-target', 'a setting named by a Unicode escape cannot be read and is banned');
+  // A function or schema named by a Unicode escape, with or without its UESCAPE clause (AD7).
+  if (/U&"(?:[^"]|"")*"(?:\s*UESCAPE\s*'[^']')?\s*[(.]/i.test(sql)) add('set-config-role', 'a call or qualifier named by a Unicode escape cannot be read and is banned');
   for (const m of sql.matchAll(/\bset_config\s*\(/gi)) {
     if (!/^\s*'(?:[^']|'')*'\s*,/.test(sql.slice(m.index + m[0].length))) add('set-config-role', 'a setting name that is not a plain literal is banned');
   }
