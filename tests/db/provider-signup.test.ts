@@ -50,3 +50,22 @@ describe('thin slice: a Google sign-up with the invitation token', () => {
     expect(idp.calls.map((c) => new URL(c.url).hostname)).toEqual(['oauth2.googleapis.com']);
   });
 });
+
+// POLY-169 ruling addendum A2, seceng P1: after a provider sign-up too, a viewer invitation is claimed and left pending.
+describe('POLY-169 A2: a viewer who signs up with a provider is not seated yet', () => {
+  for (const p of ['google', 'github'] as const)
+    it(`[red] ${p}: the invitation is claimed and unaccepted, the entity has no membership row for the new user, and they are sent to set-up  [red if: a provider sign-up seats a viewer with no second step]`, async () => {
+      idp.reset();
+      const o = seedOwnerEntity(e.db);
+      const email = `a2-${p}-${stamp()}@qa.test`;
+      const t = seedInvitation({ db: e.db, email, role: 'viewer', entityId: o.entityId, as: o.ownerId });
+      const s = await start(e, auth, p, { token: t });
+      const res = await callback(e, auth, p, s.state, s.cookie, { email });
+      expect([res.status, res.headers.get('location')], await res.clone().text()).toEqual([302, NEW_USER_TARGET]);
+      const [uid] = userIds(e.db, email);
+      const [claimed, , accepted] = inviteRow(e.db, t);
+      expect([claimed, accepted]).toEqual([uid, '']);
+      expect(e.count(`SELECT 1 FROM public.membership WHERE user_id = '${uid}' AND entity_id = '${o.entityId}'`)).toBe(0);
+      expect(e.count(`SELECT 1 FROM public.membership WHERE user_id = '${uid}'`), 'their own Person only').toBe(1);
+    });
+});

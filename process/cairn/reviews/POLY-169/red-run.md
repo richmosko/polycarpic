@@ -131,8 +131,45 @@ Run on the same base product code, after the slice 2 commit (`ac7aee54`).
 | A planted `SELECT (password)` for `poly_govern` is seen (pin) | A3.2 | green on the base by design |
 | `my_second_step()` has twelve columns, `invitations_waiting` third among the added | ruling A2 | columns absent |
 
-Ruling addendum A2's other tests (a viewer invitation waits for the second step) are **not written yet**: they belong with the held
-viewer-gate batch (`b2e0b7b1`).
+Ruling addendum A2's tests are in the next section.
+
+## Slice 1, ruling addendum A2: a viewer invitation waits for the second step
+
+Written after backend's slice 1 build (`8a20b465`), so shown red against the base's **schema**: the run set `POLY_DB_MIGRATIONS` to a copy
+of the migrations with `0027` taken out of the journal (a scratch copy, nothing tracked changed). `second-step-gates`, `provider-signup`,
+`auth-signup-invite`, `owner-transition`: 128 run, 23 red, each because the base seats a viewer at claim, leaves viewers out of the gate,
+or lacks the new column or definer. On the build: `second-step-gates` and `provider-signup` 75 of 75, `auth-signup-invite` and
+`owner-transition` 53 of 53.
+
+| New `[red]` | Condition | Failing line on the base |
+|---|---|---|
+| a first passkey and a first authenticator app seat the viewer | P2 | no membership, `accepted_at` null |
+| the pending invitee reads nothing of the entity (claimed through `accept_invitations`) | P4 | one entity row is read |
+| a viewer INSERT for an unenrolled user, as `poly_govern` | P3 | the insert succeeds |
+| `invitations_waiting` counts 2 | A2 | column absent |
+| viewer sign-up by password, Google and GitHub leaves the claim pending | P1 | seated at sign-up |
+
+Pins, green on both: P1's enrolled acceptor seated at once; a revoked claim seats nothing. P6's pin fails on the base only in its control
+(the base has already seated the viewer).
+
+**Held cases (`b2e0b7b1`).** Unchanged, and green on the build. Their viewer is seated by a superuser fixture, which A2 allows ("through
+a reset or a fixture").
+
+### Existing tests changed by A2 and by the build's schema
+
+| File | Change | Condition |
+|---|---|---|
+| `auth-signup-invite` replay, race, condition 6 (both routes), condition 24 | a viewer claim is pending: no membership, `accepted_at` null, landing on the own Person | A2, P1 |
+| `owner-transition` R7b (both), T-R5b (both) | pending claim in place of a seat; T-R5b's unrevoked twin now enrols and must then seat | A2, P1, P2 |
+| `owner-transition` T-R7b (i) | the raise that waits behind the sign-up now revokes its pending claim | P6 |
+| `pgtap/05` C15 (three), POLY-88 control | claimed, not seated; the control checks the claim instead of the seat | P1 |
+| `pgtap/05` C31 | a fixture first sets `b1.accepted_at`, which acceptance no longer sets, so "cannot move it once set" still tests that | P1 |
+| `pgtap/04` | 19 truncate triggers become 20 | R1 (`app.reset_code`) |
+| `provider-linking` O-6 refresh | the row is aged to 12 h left, not 5 days: the refresh is due at 23 h or less | I2 |
+| `second-step-reset` A1.2 holders, POLY-171 planted case | the table's owner `poly_owner` is left out of the holder list; the planted case filters the ruled additions | A1.2, R9 |
+
+`auth-provision-person`, `operator-invite`, `auth-new-user-step` and `pgtap/13_provider_invitation`, which A2 lists as changing, pass on
+the build unchanged: none of their cases seats an entity viewer at sign-up (read from the run, not case by case).
 
 ### Choices a ruling did not spell out
 

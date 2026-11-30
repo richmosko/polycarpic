@@ -479,12 +479,13 @@ describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege s
     expect(diff(grantSnapshot(planted)).added).toContain('poly_govern column public.account.password [SELECT]');
   });
 
-  // seceng A1.2: over every poly role, not only the snapshot's three. poly_backup reads the table through pg_read_all_data.
+  // seceng A1.2: over every poly role, not only the snapshot's three. Left out: poly_owner, which owns the table (no login, FORCE RLS and
+  // no policy names it), and poly_backup, which reads it through pg_read_all_data.
   const holders = (d: string) => must(`SELECT r.rolname || ' ' || o FROM pg_roles r CROSS JOIN LATERAL (
       SELECT 'table' AS o WHERE has_table_privilege(r.oid, 'app.reset_code', 'DELETE, TRUNCATE, TRIGGER') OR has_any_column_privilege(r.oid, 'app.reset_code', 'SELECT, INSERT, UPDATE, REFERENCES')
       UNION ALL SELECT 'reset_pending' WHERE has_function_privilege(r.oid, 'app.reset_pending()', 'EXECUTE')
       UNION ALL SELECT 'confirm_reset_code' WHERE has_function_privilege(r.oid, 'app.confirm_reset_code(text)', 'EXECUTE')) x
-    WHERE r.rolname LIKE 'poly\\_%' AND NOT r.rolsuper AND NOT pg_has_role(r.oid, 'pg_read_all_data', 'MEMBER') ORDER BY 1`, d).rows.map((r) => r[0]);
+    WHERE r.rolname LIKE 'poly\\_%' AND r.rolname <> 'poly_owner' AND NOT r.rolsuper AND NOT pg_has_role(r.oid, 'pg_read_all_data', 'MEMBER') ORDER BY 1`, d).rows.map((r) => r[0]);
   const HOLDERS = ['poly_auth confirm_reset_code', 'poly_authz reset_pending', 'poly_govern confirm_reset_code', 'poly_govern reset_pending', 'poly_govern table'];
   it('A1.2 [red]: the table is poly_govern\'s alone, reset_pending() is executed by its owner and poly_authz, confirm_reset_code by its owner and poly_auth; the policies name poly_govern only [red if: any other role reaches one of the three]', () => {
     expect(holders(db)).toEqual(HOLDERS);
@@ -519,7 +520,7 @@ describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege s
     const planted = cloneMigrated();
     must(`GRANT SELECT ON app.mail_outbox TO poly_operator; GRANT UPDATE (name) ON public."user" TO poly_worker;
       GRANT EXECUTE ON FUNCTION app.reset_second_step(text) TO poly_worker; GRANT CREATE ON SCHEMA app TO poly_govern`, planted);
-    expect(diff(grantSnapshot(planted)).added.sort()).toEqual([
+    expect(diff(grantSnapshot(planted)).added.filter((x) => !RESET_CODE_GRANTS.includes(x)).sort()).toEqual([
       'poly_govern schema app [CREATE USAGE]',
       'poly_operator table app.mail_outbox [SELECT]',
       'poly_worker column public.user.name [UPDATE]',

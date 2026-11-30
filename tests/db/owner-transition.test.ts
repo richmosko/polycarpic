@@ -53,6 +53,30 @@ function soleWithViewer() {
   return { ...b, viewer: v };
 }
 
+/** POLY-169 A2, P1: a sign-up claims a viewer invitation and seats nothing. */
+function expectPendingClaim(entity: string, invitation: string, user: string) {
+  expect(roleOf(db, entity, user), 'no membership yet').toBe('');
+  expect(must(`SELECT coalesce(claimed_user_id::text, ''), (accepted_at IS NULL)::text, (revoked_at IS NULL)::text FROM public.invitation WHERE id = '${invitation}'`, db).rows[0]).toEqual([user, 'true', 'true']);
+}
+
+// seceng P6 (a pin: 0023's revoke matches any role with accepted_at null).
+describe("POLY-169 P6: the 1 -> 2 transition cancels a claimed, pending viewer invitation", () => {
+  it("P6 pin: a pending viewer claim on an entity that gains its second owner is revoked with its audit row and the inviter's notice, and enrolment then seats nothing; with no second owner the same claim seats  [red if: the transition spares viewer rows, or a revoked claim is seated]", async () => {
+    for (const second of [true, false]) {
+      const b = soleWithViewer();
+      const u = newUser(db, { enrolled: false });
+      const i = invite(db, b.entity, b.owner, { role: 'viewer', email: u.email, claimedBy: u.id });
+      const at = second ? await raise(db, b.owner, b.entity, b.viewer) : '';
+      if (second) {
+        expect(revokedAt(i.id, at)).toBe('true');
+        expectRecords([i], b.entity, { actor: 'user', user: b.owner }, b.owner);
+      }
+      await enrol(db, u.id);
+      expect(roleOf(db, b.entity, u.id), second ? 'revoked' : 'control').toBe(second ? '' : 'viewer');
+    }
+  });
+});
+
 describe('R6 the 1 -> 2 revocation, the raise path', () => {
   it('T-R6a: the sole owner raising a member to owner revokes every outstanding direct invitation of that entity in the same transaction, and nothing else  [red if: the trigger is dropped, filters on claimed_at IS NULL or on expires_at, or the revocation runs later]', async () => {
     const b = soleWithViewer();
@@ -325,7 +349,7 @@ describe('R7 one lock order: a definer waiting for the entity row holds no invit
         await probe(b.entity, i.id, await pidOf(s), () => (fn === 'claim_invitations' ? s.q(CLAIM, [hash, i.email]) : s.q(ACCEPT, [hash])));
         if (fn === 'claim_invitations') { await signUpEntry(s.q, id, i.email); await s.q(ACCEPT, [hash]); }
         expect(await s.commit()).toBeNull();
-        expect(roleOf(db, b.entity, id)).toBe('viewer');
+        expectPendingClaim(b.entity, i.id, id);
       } finally { await s.end(); }
     });
   }
@@ -361,7 +385,7 @@ describe('R7 one lock order: a definer waiting for the entity row holds no invit
 });
 
 describe('T-R7b a viewer sign-up against the sole owner\'s raise on the same entity', () => {
-  it('T-R7b (i): the sign-up holds after its claim, the raise waits: both commit, the viewer is seated, no 40P01  [red if: R7b step 1 is dropped (the raise and the sign-up deadlock)]', async () => {
+  it('T-R7b (i): the sign-up holds after its claim, the raise waits: both commit with no 40P01; the claimed, pending viewer invitation is then revoked by the raise (POLY-169 P6) [red if: R7b step 1 is dropped (the raise and the sign-up deadlock)]', async () => {
     const b = soleWithViewer();
     const mine = invite(db, b.entity, b.owner);
     const open2 = invite(db, b.entity, b.owner, { role: 'owner' });
@@ -377,9 +401,9 @@ describe('T-R7b a viewer sign-up against the sole owner\'s raise on the same ent
       expect(signed, 'the sign-up: no 40P01, no refusal').toBeNull();
       expect(await raised, 'the raise: no 40P01, no refusal').toBeNull();
     } finally { await signup.end(); await raising.end(); }
-    expect([roleOf(db, b.entity, id), roleOf(db, b.entity, b.viewer)]).toEqual(['viewer', 'owner']);
+    expect([roleOf(db, b.entity, id), roleOf(db, b.entity, b.viewer)]).toEqual(['', 'owner']);
     const s = invState(db, mine.id);
-    expect({ accepted: s.accepted !== '', revoked: s.revoked !== '' }).toEqual({ accepted: true, revoked: false });
+    expect({ accepted: s.accepted !== '', revoked: s.revoked !== '' }).toEqual({ accepted: false, revoked: true });
     expect(invState(db, open2.id).revoked).not.toBe('');
   });
 
@@ -435,7 +459,9 @@ describe('R5 a revoked invitation is refused at every acceptance step', () => {
       const live = invite(db, b.entity, b.owner);
       const ok = signUp(live.email, live.token, claim);
       expect(await ok.done).toBeNull();
-      expect(roleOf(db, b.entity, ok.id)).toBe('viewer');
+      expectPendingClaim(b.entity, live.id, ok.id);
+      await enrol(db, ok.id);
+      expect(roleOf(db, b.entity, ok.id), 'POLY-169 A2: the unrevoked twin seats at the second step').toBe('viewer');
     });
   }
 
