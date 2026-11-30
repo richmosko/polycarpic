@@ -1,9 +1,9 @@
 # POLY-91 — qa verdict on aa9acdf5
 
-2026-11-30. **Code and tests: PASS. Criterion 5: NOT MET (DESIGN only).** Not ready to close until the two DESIGN leftovers below
-are fixed or the Principal accepts them. Full CI (dispatch 46488459056) is not part of this verdict. The security review
+2026-11-30. **Code and tests: PASS. Criterion 5: NOT MET (one DESIGN sentence).** Not ready to close until the open line below
+is fixed or the Principal accepts it. Documents re-searched at df6dcc6a; no code changed since aa9acdf5, so the runs stand. Full CI (dispatch 46488459056) is not part of this verdict. The security review
 (ecde0764, approved) and the architecture look (940d0d01, no blocking finding) landed while it was written; neither covers the
-DESIGN lines below.
+DESIGN line below.
 
 ## Acceptance criteria
 
@@ -20,13 +20,18 @@ DESIGN lines below.
 
 | Where | Text | Owner |
 |---|---|---|
-| `docs/DESIGN/styled-screens/entities.html` 107, 184–185 | a member row "Waiting for multi-factor authentication" with Cancel raise, and the "Cancel raise" dialog (its thumbnail not checked) | ux-designer |
-| `docs/DESIGN/design-system-spec.md` 943 | the screen inventory lists that state and the "raise cancelled" notices | ux-designer |
+| ~~`docs/DESIGN/styled-screens/entities.html` 107, 184–185~~ | **cleared at df6dcc6a** (DESIGN 0.24.2): the waiting row, the notices and the Cancel raise dialog (thumbnail changed in the commit, not viewed) | ux-designer |
+| ~~`docs/DESIGN/design-system-spec.md` 943~~ | **cleared at df6dcc6a** (the search below no longer matches) | ux-designer |
+| **`docs/DESIGN/design-system-spec.md` 665 (open)** | "Accepting a raise reaches the same block from the **Role raise waiting** notice." That notice belongs to the held raise; the ruling §5 drops it. It was there at aa9acdf5; my first search missed it | ux-designer |
 | ~~`docs/SECURITY/index.html` 626~~ | **cleared at f245386b** (SECURITY 1.28.2, read in the diff): was "A raised owner still waiting for enrolment …" | seceng |
 
 Also seen, outside the criterion: ARCH §3.1c's section hint still quotes PRD §5 "a viewer promoted to manager or owner enrols
-before the new role takes effect". The quote does not say held; PM's and architect's call. A search of ARCH, SECURITY and DESIGN
-for held-raise names and phrases found nothing further; it is a phrase search, not a read of the three documents.
+before the new role takes effect". The quote does not say held; PM's and architect's call.
+
+Re-search at df6dcc6a (ARCH, SECURITY, DESIGN; held-raise names, "raise" near waits/waiting/held/parked/promote, "accept a
+raise", "raise waiting"): the other matches are the refusal itself, the rejected alternative (ARCH §3.1c), the test line that
+says no `pending_*` object exists (SECURITY C-03), the anchor id `held-role`, and unrelated approval or invitation waits.
+It is a phrase search, not a read of the three documents.
 
 ## Runs (qa's own, on aa9acdf5 unless said)
 
