@@ -1,0 +1,25 @@
+---
+id: POLY-172
+title: Remove spikes from the repo
+status: todo
+milestone: POLY-D
+parent: null
+blocked_by: []
+assignee: devops-engineer
+labels: [infra, process]
+priority: P1
+pr: null
+created: 2026-11-30
+updated: 2026-11-30
+---
+
+The Principal, 2026-11-30: "it should be removed. and test experiments should never end up in github. It should be removed locally too." `spikes/` (POLY-76 and POLY-148; 46 files, about 360 KB) is tracked on `main` of a public repository. Both spikes' findings are already recorded (`process/DECISIONS.md` 2026-11-09 and 2026-11-13 to 2026-11-15, ARCH §6.2 and §3.1, `process/cairn/reviews/POLY-148/spike.md`). It was the team-lead's choice to track spike code, never a recorded decision. Taken straight after POLY-169 merges.
+
+## Acceptance criteria
+
+- [ ] `spikes/` is deleted from the tree, and nothing tracked refers to it: `.dockerignore`, `eslint.config.js`, `infra/ci/changes.mjs` and its test fixture in `tests/ci/changes.test.ts`, and any workflow path filter.
+- [ ] Each review record that points at spike code says where in history to find it (the last commit that held it), so the evidence behind the two decisions is not lost.
+- [ ] `process/WORKFLOW.md` states the rule: experiment code is never committed; it lives in the main checkout's `temp/spikes/<ID>/`, is shared by absolute path, and `/sweep-temp` places its findings and discards it. A CI check refuses a tracked top-level `spikes/` directory.
+- [ ] The Principal's decision on `prototype/` (tracked, 46 files, described in STATE as a throwaway look-and-feel reference) is recorded, and carried out if it is to go.
+- [ ] The Principal's decision on git history is recorded: the files stay reachable in `main`'s history unless it is rewritten; a secret scan of `spikes/` found no leak (gitleaks, 2026-11-30).
+- [ ] Local copies are gone: the main checkout, and no teammate worktree holds one after the merge.
