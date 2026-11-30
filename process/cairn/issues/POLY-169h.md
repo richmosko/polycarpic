@@ -1,0 +1,20 @@
+---
+id: POLY-169h
+title: Passkey: build review
+status: todo
+milestone: POLY-M1
+parent: POLY-169
+blocked_by: []
+assignee: seceng
+paths: [process/cairn/issues/POLY-169.md, process/cairn/issues/POLY-169h.md, process/cairn/reviews/POLY-169/**, docs/SECURITY/**]
+stage: review
+estimate.cost_usd: "12.00"
+estimate.gate_cycles: 2
+labels: [auth, security]
+priority: null
+pr: null
+created: 2026-11-29
+updated: 2026-11-29
+---
+
+seceng's review of the build at the exact sha, and the SECURITY edit (C-03, 4.1, T-107, R-37).
