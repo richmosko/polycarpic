@@ -102,6 +102,12 @@ tests that changed was loosened.
 - **F3 verified:** `gate-check.sql` @ 91cce5c2 carries the four entries as ruled. `tests/db/gate-check` covers the trigger dropped,
   disabled, rebound and narrowed to INSERT, and `reset_code_no_truncate` dropped and disabled: 6 of 6 green, and all 6 red with the
   rows taken out.
+- **Later delta (`git diff cd8c87dc 93f57e4e -- apps/web`):** the phone layout, the "Add the app" label, and Done going straight to
+  `next`. Nothing I reviewed changes.
+  - The third tab flag, `poly-setup-done = '1'`, is bare, never read by the server, and cleared when Sign in or Sign up opens. It only
+    skips the offer page; the server's gate still sends a gated user to the set-up page.
+  - `pastOffer` runs through `safeNext`, and its unit test covers off-origin targets.
+  - `hooks.server.ts` is untouched.
 - **Verdict stands: approved, with nothing open.**
 
 ## Not in scope here
