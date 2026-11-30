@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { checkSql } from './migrations-check.ts';
+import { checkFolder, checkSql } from './migrations-check.ts';
 
 // Built from pieces so the repo's own session-SET lint does not read these fixtures as statements.
 const S = 'SE' + 'T ';
@@ -27,4 +28,62 @@ test("'--' inside a string does not hide a later role switch", () => {
 test('comments are ignored, dollar-quoted bodies are not', () => {
   expect(checks(`-- ${S}ROLE evil\n/* RESET ROLE */ SELECT 1;`)).toEqual([]);
   expect(checks('DO $$ BEGIN RESET ROLE; END $$;')).toContain('reset');
+});
+
+// POLY-91 seceng AD4: one column update is not a role switch. The span the scan ignores ends at '='.
+const COL = `UPDATE public.membership m ${S}role = r.role WHERE m.user_id = v_uid;`;
+
+test.each([
+  ['with an alias', COL],
+  ['with AS alias', `UPDATE public.membership AS m ${S}role = r.role;`],
+  ['with no alias', `UPDATE public.membership ${S}role = 'viewer';`],
+  ['in lower case', `update public.membership m ${S.toLowerCase()}role = r.role;`],
+  ['in upper case', `UPDATE PUBLIC.MEMBERSHIP M ${S}ROLE = R.ROLE;`],
+  ['across line breaks', `UPDATE\n  public.membership\n  AS\n  m\n  ${S}\n  role\n  = r.role;`],
+  ['inside a function body', `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $fn$ BEGIN ${COL} END $fn$;`],
+])('AD4: an update of membership.role passes %s', (_name, sql) => {
+  expect(checks(sql)).toEqual([]);
+});
+
+test.each([
+  ['a bare role setting', `${S}role = 'poly_app';`, 'function-role-clause'],
+  ['a role setting with TO', `${S}role TO poly_app;`, 'function-role-clause'],
+  ['a function role clause', `CREATE FUNCTION f() RETURNS void LANGUAGE sql ${S}role = poly_app AS $$ SELECT 1 $$;`, 'function-role-clause'],
+  ["another table's role column", `UPDATE public.invitation ${S}role = 'viewer';`, 'function-role-clause'],
+  ['the TO form on membership', `UPDATE public.membership ${S}role TO 'viewer';`, 'function-role-clause'],
+  ['a switch after the equals sign', `UPDATE public.membership ${S}role = (${S}ROLE poly_app);`, 'role-target'],
+])('AD4: still refused: %s', (_name, sql, check) => {
+  expect(checks(sql)).toContain(check);
+});
+
+test('AD4: a switch in the statement after the exempt update is still read', () => {
+  const found = checks(`UPDATE public.membership ${S}role = 'x'; ${S}ROLE poly_app;`);
+  expect(found).toContain('role-target');
+  expect(found).toContain('last-role-not-owner');
+});
+
+// POLY-91 seceng AD5: Postgres reads a setting name in any case and quoted, and set_config takes a computed name.
+test.each([
+  `${S}"role" TO poly_app;`,
+  `${S}"ROLE" = poly_app;`,
+  `${S}SESSION "role" poly_app;`,
+  `${S}LOCAL "Role" TO x;`,
+  `${S}U&"\\0072ole" TO x;`,
+  `${S}SESSION U&"\\0072ole" TO x;`,
+  `${S}LOCAL u&"\\0072ole" TO x;`,
+  `CREATE FUNCTION f() RETURNS void LANGUAGE sql ${S}"role" = poly_app AS $$ SELECT 1 $$;`,
+  `UPDATE public.membership ${S}"role" = 'viewer';`,
+  `SELECT set_config('ro' || 'le', 'x', false);`,
+  `SELECT set_config(E'role', 'x', false);`,
+  `SELECT pg_catalog.set_config(v_name, 'x', false);`,
+])('AD5: refused: %s', (sql) => {
+  expect(checks(sql)).not.toEqual([]);
+});
+
+test.each([`UPDATE t ${S}"col" = 1;`, `SELECT pg_catalog.set_config('app.user_id', $1::pg_catalog.text, true);`])('AD5: still passes: %s', (sql) => {
+  expect(checks(sql)).toEqual([]);
+});
+
+test('the migration folder has no problems', () => {
+  expect(checkFolder(fileURLToPath(new URL('../migrations', import.meta.url)))).toEqual([]);
 });
