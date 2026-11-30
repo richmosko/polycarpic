@@ -11,7 +11,7 @@ labels: [story, tenancy]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 Gap filed at POLY-126's trace: POLY-M1's definition of done says a user "creates an entity, and grants another user a viewer membership", and POLY-106 checks it end to end, but no issue built the screen or the API. The Entities screen per ARCH §2.4 (EntityList, MembershipList, the invite command → packages/tenancy) and DESIGN #flow-entity-membership: create a Person, Trust, Business, Household or Holding; list members with their role in force; invite a user as viewer, manager or owner. Creating an entity and granting access are forcing actions for the second step (POLY-89). The founder and multi-owner gate are POLY-90, held raises POLY-91, the cap table POLY-93; this issue only calls them.
@@ -46,3 +46,7 @@ Correction to condition (1) in the POLY-90 comment above: the Principal replaced
 ### @team-lead — 2026-11-28
 
 From POLY-88 (ux-designer-88, DESIGN flow 5.15; `process/DECISIONS.md`, 2026-11-28): the held-invitation line on Sign up shows no names until this issue. Here an invitation first names an entity, so this issue decides, with seceng at the ruling, whether a rate-limited endpoint turns a token into the inviter's name and the entity's name for that line.
+
+### @team-lead — 2026-11-29
+
+From POLY-169 (2026-11-30). (1) The Principal decided a viewer invitation stays claimed and pending until the invitee has a second step (`process/DECISIONS.md`, 2026-11-30); the invitee is seated in the enrolling transaction, and an enrolled user is seated at claim (seceng P1, `process/cairn/reviews/POLY-169/seceng-conditions.md` addendum A2). This screen's "once accepted" criterion and the owner's members list must show a pending invitation as pending, and the owner can revoke it. (2) No invitation email exists in the code. Its wording is in DESIGN 5.16 (ux-169); build it with this issue's invite. Whether the email may name the inviter and the entity, when no screen does before seating, is with seceng (ux-169's Q6). (3) The invite dialog's sentence about the second step is designed in `docs/DESIGN/styled-screens/entities.html`.
