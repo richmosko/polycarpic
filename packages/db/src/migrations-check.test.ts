@@ -98,6 +98,15 @@ test.each([
   expect(checks(sql)).not.toEqual([]);
 });
 
+// The escape character can be chosen by a clause that stands between the name and the parenthesis.
+test('AD7: refused: a Unicode-escaped name with its UESCAPE clause', () => {
+  expect(checks(`SELECT U&"set!005fconfig" UESCAPE '!' ('role', 'poly_app', false);`)).toContain('set-config-role');
+});
+
+test('AD7: still passes: a Unicode-escaped string that is not a call or a qualifier', () => {
+  expect(checks(`SELECT 1 AS U&"d!0061ta" UESCAPE '!' FROM t;`)).toEqual([]);
+});
+
 test.each([`SELECT pg_catalog.${CFG}('${USER_SETTING}', $1, true);`, `SELECT ${CFG}('${USER_SETTING}', $1, true);`])('AD7: still passes: %s', (sql) => {
   expect(checks(sql)).toEqual([]);
 });
