@@ -111,7 +111,8 @@
     {#each s.passkeys as k (k.id)}
       <div class={row}>
         <div>
-          <div class="text-sm">Passkey: <span>{k.name}</span></div>
+          <!-- With no name typed the stored one is "Passkey": the word alone, never "Passkey: Passkey". -->
+          <div class="text-sm">{#if k.name && k.name !== 'Passkey'}Passkey: <span>{k.name}</span>{:else}Passkey{/if}</div>
           <div class="text-muted-foreground text-xs">Added {day(k.createdAt)}{#if lastOne}. {LAST_METHOD}{/if}</div>
         </div>
         {#if states.removePasskey !== 'hidden'}
