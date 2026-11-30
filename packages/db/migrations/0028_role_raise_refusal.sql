@@ -101,7 +101,6 @@ CREATE OR REPLACE FUNCTION app.seat_claimed_invitations() RETURNS void
   AS $fn$
   DECLARE
     v_uid uuid := app.current_user_id();
-    v_actor text;
     r record;
   BEGIN
     IF v_uid IS NULL THEN
@@ -130,14 +129,9 @@ CREATE OR REPLACE FUNCTION app.seat_claimed_invitations() RETURNS void
         AND pg_catalog.array_position(ARRAY['viewer', 'manager', 'owner'], m.role)
             < pg_catalog.array_position(ARRAY['viewer', 'manager', 'owner'], r.role);
       CONTINUE WHEN FOUND;
-      -- The actor, as app.audit_membership() computes it (its current body, 0017).
-      v_actor := coalesce(
-        (SELECT CASE t.kind WHEN 'signup' THEN 'user' WHEN 'auth' THEN 'user' WHEN 'session' THEN 'user' ELSE t.kind END
-           FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned()),
-        nullif(pg_catalog.current_setting('app.actor', true), ''),
-        'none');
+      -- The actor is the user: past the return above there is always a marker user, whose own claim this is.
       INSERT INTO public.audit_event (entity_id, actor_user_id, actor, kind, subject_user_id, payload)
-      VALUES (r.entity_id, v_uid, v_actor, 'invitation.accepted', v_uid,
+      VALUES (r.entity_id, v_uid, 'user', 'invitation.accepted', v_uid,
               pg_catalog.jsonb_build_object('invitation_id', r.id, 'role', r.role, 'no_change', true));
     END LOOP;
   END
