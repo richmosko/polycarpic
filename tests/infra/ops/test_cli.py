@@ -1,9 +1,16 @@
-"""POLY-98 R8, K3, K7: the cli pass-through. One verb, run --rm -T, deployed images only, inherited stdout."""
+"""POLY-98 R8, K3, K7: the cli pass-through, run --rm -T, deployed images only, inherited stdout. POLY-171 W1-W6: two verbs, `user invite` and `user reset-mfa`."""
 import unittest
 
-from base import APP_REF, BUNDLE, FIXED_ENV, OpsTest, PG_REF, Runner, stack
+from base import APP_REF, BUNDLE, FIXED_ENV, OpsTest, PG_REF, Runner, load_dispatcher, stack
 
 LINK = "https://app.example.com/accept?t=" + "q" * 8  # an obviously fake invite link
+UNKNOWN = "refused: unknown cli command; available: user invite, user reset-mfa\n"
+BAD_EMAIL = "refused: not a valid operator email address\n"
+NO_RENDER = "cli: refused state (no saved render of current)\n"
+VERBS = ("invite", "reset-mfa")
+BAD_EMAILS = ["-a@example.com", "a b@example.com", "a@example", "nodomain", "a@example.com\x1b[31m", "a\x1b@example.com", "a\u0085@example.com",
+              "café@example.com", "a@@example.com", "x" * 250 + "@a.co", "a@b.c\n", "@example.com", "ab"]
+GOOD_EMAILS = ("a+tag@example.com", "o.brien@sub.example.co", "a" * (254 - len("@bc.example")) + "@bc.example")
 
 
 class Cli(OpsTest):
@@ -15,9 +22,14 @@ class Cli(OpsTest):
         r.runs = [c for c in runner.calls if "run" in c["argv"]]
         return r
 
-    def argv(self, project, email, *tail):
+    def argv(self, project, email, *tail, verb="invite"):
         return ["docker", "compose", "-f", str(self.host.p(BUNDLE + "/infra/compose/%s.yml" % project)), "-p", "polycarpic-" + project, "--profile", "operator",
-                "run", "--rm", "-T", "--pull", "never", "--no-deps", "operator", "user", "invite", email] + list(tail)
+                "run", "--rm", "-T", "--pull", "never", "--no-deps", "operator", "user", verb, email] + list(tail)
+
+    def refused(self, *words):
+        """A refusal with a runner that knows no child process: (code, stderr, every child process call)."""
+        r = self.host.go("cli", *words, runner=Runner(None))
+        return (r.rc, r.err, r.runner.calls)
 
     def test_exact_argv_and_image_env_stdout_inherited(self):
         r = self.go(["user", "invite", "owner@example.com"])
@@ -43,46 +55,114 @@ class Cli(OpsTest):
         for code in (0, 1, 2):
             self.assertEqual(self.go(["user", "invite", "owner@example.com"], code=code).rc, code)
 
-    def test_refused_verbs_exit_2_with_the_message_and_run_nothing(self):
-        for verb in (["user", "reset-mfa", "a@example.com"], ["membership", "remove-owner", "x"], ["entity", "set-founder", "x"], ["secrets", "rotate"], ["secrets", "init"]):
-            r = self.host.go("cli", *verb, runner=Runner(None))
-            self.assertEqual((r.rc, r.err, r.runner.calls), (2, "refused: cli %s is not enabled in polycarpic-ops: it needs its own security review first\n" % " ".join(verb[:2]), []), verb)
+    # ---- POLY-171 W4: the four other verbs stay refused, one case each ----
+    def assertNotEnabled(self, verb, *words):
+        self.assertEqual(self.refused(*words), (2, "refused: cli %s is not enabled in polycarpic-ops: it needs its own security review first\n" % verb, []))
 
-    def test_unknown_verbs_and_extra_arguments_exit_2(self):
-        r = self.host.go("cli", "frobnicate", "x", runner=Runner(None))
-        self.assertEqual((r.rc, r.err, r.runner.calls), (2, "refused: unknown cli command; available: user invite\n", []))
+    def test_membership_remove_owner_stays_refused(self):
+        self.assertNotEnabled("membership remove-owner", "membership", "remove-owner", "x")
+
+    def test_entity_set_founder_stays_refused(self):
+        self.assertNotEnabled("entity set-founder", "entity", "set-founder", "x")
+
+    def test_secrets_rotate_stays_refused(self):
+        self.assertNotEnabled("secrets rotate", "secrets", "rotate")
+
+    def test_secrets_init_stays_refused(self):
+        self.assertNotEnabled("secrets init", "secrets", "init")
+
+    def test_the_unknown_command_line_names_both_enabled_verbs(self):  # W4
+        for words in (("frobnicate", "x"), ("user", "reset", "a@example.com")):
+            self.assertEqual(self.refused(*words), (2, UNKNOWN, []), words)
+
+    def test_help_names_both_verbs(self):  # R1.4
+        load_dispatcher()
+        from commands import cli
+        self.assertIn("user invite <email> [--bootstrap]", cli.HELP)
+        self.assertIn("user reset-mfa <email>", cli.HELP)
+
+    def test_invite_with_a_wrong_word_count_or_flag_is_unknown(self):
         for argv in (["user", "invite"], ["user", "invite", "a@example.com", "--evil"], ["user", "invite", "a@example.com", "b@example.com"], ["user", "invite", "a@example.com", "--boot"]):
-            r = self.host.go("cli", *argv, runner=Runner(None))
-            self.assertEqual((r.rc, r.runner.calls), (2, []), argv)
+            self.assertEqual(self.refused(*argv), (2, UNKNOWN, []), argv)
+
+    # ---- POLY-171: user reset-mfa ----
+    def test_reset_mfa_exact_argv_element_by_element_and_image_env(self):  # W1 [red]
+        r = self.go(["user", "reset-mfa", "owner@example.com"])
+        self.assertEqual((r.rc, r.err), (0, ""))
+        self.assertEqual([c["argv"] for c in r.runs], [self.argv("prod", "owner@example.com", verb="reset-mfa")])
+        self.assertEqual(r.runs[0]["kind"], "inherit")
+        self.assertEqual(r.runs[0]["env"], dict(FIXED_ENV, POLY_APP_IMAGE=APP_REF, POLY_POSTGRES_IMAGE=PG_REF))
+
+    def test_reset_mfa_with_staging_runs_in_polycarpic_staging(self):  # W1 [red]
+        r = self.go(["--staging", "user", "reset-mfa", "owner@example.com"], project="staging")
+        self.assertEqual((r.rc, r.err), (0, ""))
+        self.assertEqual([c["argv"] for c in r.runs], [self.argv("staging", "owner@example.com", verb="reset-mfa")])
+        self.assertIn("polycarpic-staging", r.runs[0]["argv"])
+        self.assertNotIn("polycarpic-prod", r.runs[0]["argv"])
+
+    def test_reset_mfa_takes_exactly_three_words(self):  # W2 [red]; W6: no --yes, no reason
+        for argv in (["user", "reset-mfa"], ["user", "reset-mfa", "a@example.com", "b@example.com"], ["user", "reset-mfa", "a@example.com", "--bootstrap"],
+                     ["user", "reset-mfa", "a@example.com", "--yes"], ["user", "reset-mfa", "a@example.com", "lost", "phone"],
+                     ["user", "reset-mfa", "a@example.com", "--staging"], ["user", "reset-mfa", "--bootstrap", "a@example.com"]):
+            self.assertEqual(self.refused(*argv), (2, UNKNOWN, []), argv)
+
+    def test_reset_mfa_asks_nothing(self):  # W6: Host.go raises on any confirm or getpass; run with no terminal
+        runner = Runner(None)
+        stack(runner)
+        runner.on(("run", "--rm"), code=0)
+        r = self.host.go("cli", "user", "reset-mfa", "owner@example.com", runner=runner, tty=False)
+        self.assertEqual((r.rc, r.prompts, r.confirms), (0, [], []))
+        self.assertEqual([c["stdin"] for c in runner.calls if "run" in c["argv"]], [None])
+
+    def test_reset_mfa_passes_the_apps_exit_code_through(self):  # W5
+        for code in (0, 1, 2):
+            r = self.go(["user", "reset-mfa", "owner@example.com"], code=code)
+            self.assertEqual((r.rc, len(r.runs), r.err), (code, 1, ""), code)
+
+    def test_the_wrappers_own_exit_2_lines_start_refused_and_never_say_no_such_user(self):  # W5: the app's "refused: no such user" stays distinct
+        for argv in (["user", "reset-mfa"], ["user", "reset-mfa", "nodomain"], ["secrets", "init"]):
+            rc, err, calls = self.refused(*argv)
+            self.assertEqual((rc, err.startswith("refused: "), calls), (2, True, []), (argv, err))
+            self.assertNotIn("no such user", err)
+
+    # ---- POLY-171 W3: every failing input gives both verbs the same refusal, line and code, and nothing is run ----
+    def assertBothRefuse(self, expected_code, expected_err, label, **kw):
+        for verb in VERBS:
+            r = self.go(["user", verb, "owner@example.com"], **kw)
+            self.assertEqual((r.rc, r.err, r.runs), (expected_code, expected_err, []), (verb, label))
+
+    def test_both_verbs_refuse_the_same_emails_with_the_same_line(self):
+        for e in BAD_EMAILS:
+            for verb in VERBS:
+                self.assertEqual(self.refused("user", verb, e), (2, BAD_EMAIL, []), (verb, e))
+
+    def test_both_verbs_accept_the_same_boundary_emails(self):
+        for e in GOOD_EMAILS:
+            for verb in VERBS:
+                r = self.go(["user", verb, e])
+                self.assertEqual((r.rc, [c["argv"] for c in r.runs]), (0, [self.argv("prod", e, verb=verb)]), (verb, e))
+
+    def test_both_verbs_refuse_a_stopped_service_the_same_way(self):
+        for services in ({"web": ("running", "healthy")}, {"postgres": ("running", "healthy")}, {"postgres": ("running", "healthy"), "web": ("exited", "")}):
+            self.assertBothRefuse(1, "polycarpic-prod is not running: deploy it first\n", services, services=services)
+
+    def test_both_verbs_refuse_an_unpinned_image_the_same_way(self):  # K7: regex, not substring
+        for refs, who in (({"web": "ghcr.io/richmosko/polycarpic:latest"}, "web"), ({"postgres": "postgres:16"}, "postgres"),
+                          ({"web": "ghcr.io/x/y@sha256:" + "z" * 64}, "web"), ({"web": "ghcr.io/x/y@sha256:" + "a" * 63}, "web")):
+            self.assertBothRefuse(1, "running %s image is not pinned by digest\n" % who, refs, refs=refs)
+
+    def test_both_verbs_refuse_without_a_saved_render_the_same_way(self):
+        self.host.write("/var/lib/polycarpic/state/deploy/prod/current", "not a pointer\n")
+        self.assertBothRefuse(1, NO_RENDER, "unreadable current pointer")
 
     def test_emails_that_break_the_pattern_exit_2_and_run_nothing(self):  # R8, K3
-        bad = ["-a@example.com", "a b@example.com", "a@example", "nodomain", "a@example.com\x1b[31m", "a\x1b@example.com", "a\u0085@example.com",
-               "café@example.com", "a@@example.com", "x" * 250 + "@a.co", "a@b.c\n", "@example.com", "ab"]
-        for e in bad:
-            r = self.host.go("cli", "user", "invite", e, runner=Runner(None))
-            self.assertEqual((r.rc, r.runner.calls), (2, []), repr(e))
+        for e in BAD_EMAILS:
+            self.assertEqual(self.refused("user", "invite", e), (2, BAD_EMAIL, []), repr(e))
 
     def test_positive_twins_plus_address_and_the_254_limit(self):
-        for e in ("a+tag@example.com", "o.brien@sub.example.co", "a" * (254 - len("@bc.example")) + "@bc.example"):
+        for e in GOOD_EMAILS:
             r = self.go(["user", "invite", e])
             self.assertEqual(r.rc, 0, repr(e))
-
-    def test_a_tag_only_image_exits_1_and_nothing_runs(self):  # K7
-        for refs, who in (({"web": "ghcr.io/richmosko/polycarpic:latest"}, "web"), ({"postgres": "postgres:16"}, "postgres")):
-            r = self.go(["user", "invite", "owner@example.com"], refs=refs)
-            self.assertEqual((r.rc, r.err), (1, "running %s image is not pinned by digest\n" % who), refs)
-            self.assertEqual(r.runs, [])
-
-    def test_a_malformed_digest_is_not_pinned(self):  # K7: regex, not substring
-        r = self.go(["user", "invite", "owner@example.com"], refs={"web": "ghcr.io/x/y@sha256:" + "z" * 64})
-        self.assertEqual((r.rc, r.runs), (1, []))
-        r = self.go(["user", "invite", "owner@example.com"], refs={"web": "ghcr.io/x/y@sha256:" + "a" * 63})
-        self.assertEqual((r.rc, r.runs), (1, []))
-
-    def test_postgres_or_web_not_running_exits_1_with_the_message(self):
-        for services in ({"web": ("running", "healthy")}, {"postgres": ("running", "healthy")}, {"postgres": ("running", "healthy"), "web": ("exited", "")}):
-            r = self.go(["user", "invite", "owner@example.com"], services=services)
-            self.assertEqual((r.rc, r.err, r.runs), (1, "polycarpic-prod is not running: deploy it first\n", []), services)
 
 
 if __name__ == "__main__":

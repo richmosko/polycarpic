@@ -74,6 +74,25 @@ describe('R1.2 the Resend adapter', () => {
   });
 });
 
+// POLY-171 R2.4 (seceng M1 to M3): the notice of an operator's second-step reset. Fixed text; the time is the only thing that varies.
+describe("POLY-171 secondStepResetMail: the owner's notice of an operator reset", () => {
+  const body = (at: string) => `The person who runs this polycarpic reset the second step on this account at ${at}. Every passkey, authenticator app and backup code on it was removed, and every device was signed out.\n\nIf you asked for this, sign in and set up a new second step.\n\nIf you did not ask for it, contact the person who runs polycarpic at once, by a phone number or in person, not by replying to this email.`;
+  it('M1, M2: the subject and the exact body, with the time in UTC [red if: a word of the notice changes, or the time is not the reset\'s in UTC]', async () => {
+    const { secondStepResetMail } = await mod();
+    expect(secondStepResetMail({ at: '2026-11-30T11:04:09.123456-07:00' })).toEqual({ subject: 'Your second step was reset', text: body('2026-11-30 18:04 UTC') });
+    expect(secondStepResetMail({ at: new Date('2027-01-02T03:04:05Z') })).toEqual({ subject: 'Your second step was reset', text: body('2027-01-02 03:04 UTC') });
+  });
+  it('M3: no link, placeholder or address, and nothing but the time comes from the caller [red if: a link is added, or a payload field or an address reaches the mail]', async () => {
+    const { secondStepResetMail } = await mod();
+    const at = '2026-11-30T18:04:00Z';
+    const extra = { at, methods: ['passkey'], origin: 'https://app.qa.test', email: 'typed@qa.test', operator: 'Op Name' };
+    const m = secondStepResetMail(extra);
+    expect(m).toEqual(secondStepResetMail({ at }));
+    expect(`${m.subject}\n${m.text}`).not.toMatch(/http|\{|@|www\./i);
+    expect(Object.keys(m).sort()).toEqual(['subject', 'text']);
+  });
+});
+
 describe('R1.6 the fake', () => {
   it('records each Mail in sent; { fail: true } throws MailError(502) and records nothing [red if: the fake swallows or mis-codes a failure]', async () => {
     const { fakeMailer } = await fake();

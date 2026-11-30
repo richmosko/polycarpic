@@ -1,0 +1,185 @@
+// POLY-171 A8: every privilege poly_operator, poly_worker and poly_govern hold, as the catalog answers it (has_*_privilege, so PUBLIC and
+// membership are included): tables and views, sequences, columns beyond the table privilege, routines, schemas, and role membership both ways.
+// One line per (role, kind, object). Extension-owned routines are skipped: no migration grants them.
+import { must } from './sql.ts';
+
+const SNAPSHOT = `
+WITH r(role) AS (VALUES ('poly_operator'), ('poly_worker'), ('poly_govern')),
+ns AS (SELECT oid, nspname FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema') AND nspname !~ '^pg_(toast|temp)'),
+rel AS (SELECT c.oid, c.relkind, ns.nspname || '.' || c.relname AS name FROM pg_class c JOIN ns ON ns.oid = c.relnamespace),
+g(role, kind, object, priv) AS (
+  SELECT role, 'table', name, p FROM r, rel, unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']) p
+   WHERE rel.relkind IN ('r', 'p', 'v', 'm', 'f') AND has_table_privilege(role, rel.oid, p)
+  UNION ALL
+  SELECT role, 'sequence', name, p FROM r, rel, unnest(ARRAY['USAGE', 'SELECT', 'UPDATE']) p
+   WHERE rel.relkind = 'S' AND has_sequence_privilege(role, rel.oid, p)
+  UNION ALL
+  SELECT role, 'column', rel.name || '.' || a.attname, p FROM r, rel JOIN pg_attribute a ON a.attrelid = rel.oid AND a.attnum > 0 AND NOT a.attisdropped,
+         unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) p
+   WHERE rel.relkind IN ('r', 'p', 'v', 'm', 'f') AND has_column_privilege(role, rel.oid, a.attnum, p) AND NOT has_table_privilege(role, rel.oid, p)
+  UNION ALL
+  SELECT role, 'routine', f.oid::regprocedure::text, 'EXECUTE' FROM r, pg_proc f JOIN ns ON ns.oid = f.pronamespace
+   WHERE has_function_privilege(role, f.oid, 'EXECUTE') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = f.oid AND d.deptype = 'e')
+  UNION ALL
+  SELECT role, 'schema', ns.nspname, p FROM r, ns, unnest(ARRAY['USAGE', 'CREATE']) p WHERE has_schema_privilege(role, ns.oid, p)
+  UNION ALL
+  SELECT role, 'membership', 'member of ' || g.rolname, concat_ws(',', CASE WHEN a.inherit_option THEN 'inherit' END, CASE WHEN a.set_option THEN 'set' END, CASE WHEN a.admin_option THEN 'admin' END)
+    FROM r JOIN pg_roles m ON m.rolname = role JOIN pg_auth_members a ON a.member = m.oid JOIN pg_roles g ON g.oid = a.roleid
+  UNION ALL
+  SELECT role, 'membership', 'granted to ' || m.rolname, concat_ws(',', CASE WHEN a.inherit_option THEN 'inherit' END, CASE WHEN a.set_option THEN 'set' END, CASE WHEN a.admin_option THEN 'admin' END)
+    FROM r JOIN pg_roles g ON g.rolname = role JOIN pg_auth_members a ON a.roleid = g.oid JOIN pg_roles m ON m.oid = a.member
+)
+SELECT role || ' ' || kind || ' ' || object || ' [' || string_agg(DISTINCT priv, ' ' ORDER BY priv) || ']' FROM g GROUP BY role, kind, object`;
+
+/** Sorted here, not by the server: the order must not depend on the database collation. */
+export const grantSnapshot = (db: string): string[] => must(SNAPSHOT, db).rows.map((r) => r[0]!).sort();
+
+/** Captured on 73cc8ac7 (migrations through 0025, the same as 6de0f7c0). A migration that changes one of the three roles' privileges changes this list on purpose. */
+export const BASE_GRANTS: string[] = `
+poly_govern column public.account.provider_id [SELECT]
+poly_govern column public.account.user_id [SELECT]
+poly_govern column public.audit_event.actor [SELECT]
+poly_govern column public.audit_event.created_at [SELECT]
+poly_govern column public.audit_event.kind [SELECT]
+poly_govern column public.audit_event.subject_user_id [SELECT]
+poly_govern column public.entity.founding_owner_user_id [UPDATE]
+poly_govern column public.entity.id [SELECT]
+poly_govern column public.entity.name [INSERT]
+poly_govern column public.entity.self_user_id [INSERT SELECT]
+poly_govern column public.entity.type_id [INSERT]
+poly_govern column public.entity_type.id [SELECT]
+poly_govern column public.entity_type.system_key [SELECT]
+poly_govern column public.invitation.accepted_at [UPDATE]
+poly_govern column public.invitation.claimed_at [UPDATE]
+poly_govern column public.invitation.claimed_user_id [UPDATE]
+poly_govern column public.invitation.email [INSERT]
+poly_govern column public.invitation.expires_at [INSERT]
+poly_govern column public.invitation.issued_via [INSERT]
+poly_govern column public.invitation.revoked_at [UPDATE]
+poly_govern column public.invitation.role [INSERT]
+poly_govern column public.invitation.token_hash [INSERT]
+poly_govern column public.notification.kind [INSERT]
+poly_govern column public.notification.payload [INSERT]
+poly_govern column public.notification.recipient_user_id [INSERT]
+poly_govern column public.session.created_at [SELECT]
+poly_govern column public.session.id [SELECT]
+poly_govern column public.session.recent_auth_at [SELECT UPDATE]
+poly_govern column public.session.user_id [SELECT]
+poly_govern column public.user.email [SELECT]
+poly_govern column public.user.email_verified [SELECT]
+poly_govern column public.user.id [SELECT]
+poly_govern column public.user.name [SELECT]
+poly_govern column public.user.second_step_at [SELECT UPDATE]
+poly_govern column public.user.signup_txid [SELECT UPDATE]
+poly_govern column public.user.two_factor_enabled [SELECT UPDATE]
+poly_govern column public.verification.id [SELECT]
+poly_govern column public.verification.value [SELECT]
+poly_govern membership granted to poly_migrator [set]
+poly_govern routine app.accept_invitations(bytea) [EXECUTE]
+poly_govern routine app.arm_hold_cancel(uuid,bytea) [EXECUTE]
+poly_govern routine app.audit_membership() [EXECUTE]
+poly_govern routine app.begin_step_up(text,bytea) [EXECUTE]
+poly_govern routine app.cancel_method_hold(text) [EXECUTE]
+poly_govern routine app.check_factor_removal(uuid,text,uuid) [EXECUTE]
+poly_govern routine app.claim_invitations(bytea,text) [EXECUTE]
+poly_govern routine app.claim_mail() [EXECUTE]
+poly_govern routine app.complete_step_up(text,uuid,bigint) [EXECUTE]
+poly_govern routine app.confirm_email_challenge(text) [EXECUTE]
+poly_govern routine app.consume_passkey_grant() [EXECUTE]
+poly_govern routine app.current_session_id() [EXECUTE]
+poly_govern routine app.current_user_id() [EXECUTE]
+poly_govern routine app.effective_owner_count(uuid) [EXECUTE]
+poly_govern routine app.enrol_proof(text) [EXECUTE]
+poly_govern routine app.enrolment_grant_live() [EXECUTE]
+poly_govern routine app.fresh_sign_in() [EXECUTE]
+poly_govern routine app.guard_second_step_lock() [EXECUTE]
+poly_govern routine app.guard_second_step_lock_delete() [EXECUTE]
+poly_govern routine app.invitation_live(bytea) [EXECUTE]
+poly_govern routine app.issue_email_challenge(text) [EXECUTE]
+poly_govern routine app.mail_failed(uuid,integer) [EXECUTE]
+poly_govern routine app.mail_sent(uuid) [EXECUTE]
+poly_govern routine app.method_held(text,uuid) [EXECUTE]
+poly_govern routine app.my_second_step() [EXECUTE]
+poly_govern routine app.note_codes_replaced() [EXECUTE]
+poly_govern routine app.note_password_changed() [EXECUTE]
+poly_govern routine app.note_provider_link() [EXECUTE]
+poly_govern routine app.note_totp_step(uuid,bigint) [EXECUTE]
+poly_govern routine app.own_person_exempt(uuid) [EXECUTE]
+poly_govern routine app.owner_transition() [EXECUTE]
+poly_govern routine app.provision_person() [EXECUTE]
+poly_govern routine app.record_session_sign_in() [EXECUTE]
+poly_govern routine app.record_step_up_failure() [EXECUTE]
+poly_govern routine app.require_enrolled_inviter() [EXECUTE]
+poly_govern routine app.require_second_step_for_role() [EXECUTE]
+poly_govern routine app.reset_second_step(text) [EXECUTE]
+poly_govern routine app.seat_claimed_invitations() [EXECUTE]
+poly_govern routine app.seat_creator() [EXECUTE]
+poly_govern routine app.second_step_needed() [EXECUTE]
+poly_govern routine app.set_two_factor_enabled(boolean) [EXECUTE]
+poly_govern routine app.sign_in_address(text) [EXECUTE]
+poly_govern routine app.signup_stamp_cleared() [EXECUTE]
+poly_govern routine app.step_up_challenge_hash(uuid) [EXECUTE]
+poly_govern routine app.step_up_fresh() [EXECUTE]
+poly_govern routine app.step_up_pending_resolved() [EXECUTE]
+poly_govern routine app.step_up_spent() [EXECUTE]
+poly_govern routine app.sync_second_step() [EXECUTE]
+poly_govern routine app.take_recent_auth_stamp(uuid) [EXECUTE]
+poly_govern routine app.two_factor_consistent() [EXECUTE]
+poly_govern schema app [USAGE]
+poly_govern schema public [USAGE]
+poly_govern table app.email_challenge [DELETE INSERT SELECT UPDATE]
+poly_govern table app.enrolment_grant [DELETE INSERT SELECT UPDATE]
+poly_govern table app.mail_outbox [INSERT SELECT UPDATE]
+poly_govern table app.method_hold [INSERT SELECT UPDATE]
+poly_govern table app.second_step_streak [DELETE INSERT SELECT UPDATE]
+poly_govern table app.sign_in_record [INSERT]
+poly_govern table app.step_up_challenge [DELETE INSERT SELECT]
+poly_govern table app.step_up_pending [DELETE INSERT SELECT]
+poly_govern table app.step_up_totp [INSERT SELECT UPDATE]
+poly_govern table app.tx_identity [SELECT]
+poly_govern table public.audit_event [INSERT]
+poly_govern table public.invitation [SELECT]
+poly_govern table public.membership [INSERT]
+poly_govern table public.passkey [DELETE SELECT]
+poly_govern table public.session [DELETE]
+poly_govern table public.two_factor [DELETE SELECT]
+poly_govern table public.verification [DELETE]
+poly_operator routine app.issue_operator_invitation(text,bytea,boolean) [EXECUTE]
+poly_operator routine app.reset_second_step(text) [EXECUTE]
+poly_operator schema app [USAGE]
+poly_worker column public.entity_type.created_at [SELECT]
+poly_worker column public.entity_type.id [SELECT]
+poly_worker column public.entity_type.kind [SELECT]
+poly_worker column public.entity_type.name [SELECT]
+poly_worker column public.entity_type.system_key [SELECT]
+poly_worker column public.invitation.accepted_at [SELECT]
+poly_worker column public.invitation.created_at [SELECT]
+poly_worker column public.invitation.email [SELECT]
+poly_worker column public.invitation.entity_id [SELECT]
+poly_worker column public.invitation.expires_at [SELECT]
+poly_worker column public.invitation.id [SELECT]
+poly_worker column public.invitation.inviter_user_id [SELECT]
+poly_worker column public.invitation.revoked_at [SELECT]
+poly_worker column public.invitation.role [SELECT]
+poly_worker routine app.arm_hold_cancel(uuid,bytea) [EXECUTE]
+poly_worker routine app.claim_mail() [EXECUTE]
+poly_worker routine app.current_user_id() [EXECUTE]
+poly_worker routine app.enter_job(text,uuid,uuid) [EXECUTE]
+poly_worker routine app.has_role(uuid,text) [EXECUTE]
+poly_worker routine app.mail_failed(uuid,integer) [EXECUTE]
+poly_worker routine app.mail_sent(uuid) [EXECUTE]
+poly_worker routine app.owner_count(uuid) [EXECUTE]
+poly_worker routine app.purge_mail_outbox() [EXECUTE]
+poly_worker routine app.purge_sign_in_record() [EXECUTE]
+poly_worker routine app.purge_tx_identity() [EXECUTE]
+poly_worker routine app.visible_entities() [EXECUTE]
+poly_worker schema app [USAGE]
+poly_worker schema drizzle [USAGE]
+poly_worker schema public [USAGE]
+poly_worker table app.tx_identity [SELECT]
+poly_worker table drizzle.__drizzle_migrations [SELECT]
+poly_worker table public.audit_event [SELECT]
+poly_worker table public.entity [SELECT]
+poly_worker table public.membership [SELECT]
+poly_worker table public.notification [SELECT]
+`.trim().split('\n');

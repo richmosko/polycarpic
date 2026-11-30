@@ -136,6 +136,8 @@ const DEF137: [sig: string, owner: string, exec: string | null][] = [
   ['app.mail_sent(uuid)', 'poly_govern', 'poly_worker'], ['app.mail_failed(uuid,integer)', 'poly_govern', 'poly_worker'],
   ['app.purge_mail_outbox()', 'poly_purge', 'poly_worker'],
   ['app.note_codes_replaced()', 'poly_govern', null], ['app.note_password_changed()', 'poly_govern', null],
+  // POLY-171 R2.6 (seceng A9): the operator's reset joins the definer pins
+  ['app.reset_second_step(text)', 'poly_govern', 'poly_operator'],
 ];
 const TRIG137: [tbl: string, name: string, runs: string][] = [
   ['public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'], ['public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'],
@@ -168,7 +170,9 @@ const plants137: Plant[] = [
   ['sync_second_step body no longer names app.mail_outbox', `UPDATE pg_proc SET prosrc = replace(prosrc, 'app.mail_outbox', 'app.x') WHERE oid = 'app.sync_second_step()'::regprocedure`, 'function app.sync_second_step(): its body does not mention app.mail_outbox'],
   ['complete_step_up body no longer names method_hold', `UPDATE pg_proc SET prosrc = replace(prosrc, 'method_hold', 'x') WHERE oid = 'app.complete_step_up(text,uuid,bigint)'::regprocedure`, 'function app.complete_step_up(text,uuid,bigint): its body does not mention method_hold'],
   ['check_factor_removal body no longer names method_hold', `UPDATE pg_proc SET prosrc = replace(prosrc, 'method_hold', 'x') WHERE oid = 'app.check_factor_removal(uuid,text,uuid)'::regprocedure`, 'function app.check_factor_removal(uuid,text,uuid): its body does not mention method_hold'],
-  // 18. the nine new definers
+  // POLY-171 R2.6: the reset's body queues its notice (the same tripwire as line 17; the proof is tests/db/second-step-reset.test.ts A1, A2)
+  ['reset_second_step body no longer names mail_outbox', `UPDATE pg_proc SET prosrc = replace(prosrc, 'mail_outbox', 'x') WHERE oid = 'app.reset_second_step(text)'::regprocedure`, 'function app.reset_second_step(text): its body does not mention mail_outbox'],
+  // 18. the definers
   ...DEF137.flatMap(([f, owner, exec]): Plant[] => [
     [`${f} dropped`, `DROP FUNCTION ${f} CASCADE`, `function ${f}: missing`],
     [`${f} owned by poly_owner (not ${owner})`, `ALTER FUNCTION ${f} OWNER TO poly_owner`, `function ${f}: owner is poly_owner`],

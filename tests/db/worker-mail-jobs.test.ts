@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { boot, teardown, type Env } from './helpers/auth';
 import { tx } from './helpers/auth-tx';
-import { holds, memMailer, outbox } from './helpers/mail';
+import { holds, memMailer, operatorReset, outbox } from './helpers/mail';
 import { codeOf, fails, fixture, msgOf } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { softAuthenticator } from './helpers/webauthn';
@@ -138,6 +138,63 @@ describe('R5.4 the drain against the database: one row sends one mail, a failure
     expect(h[5], 'a 32-byte hash is armed').toMatch(/^\\x[0-9a-f]{64}$/);
     expect(h[7], 'the notice is recorded as accepted').not.toBe('');
     expect(Number(must(`SELECT extract(epoch FROM (usable_at - clock_timestamp())) / 3600 FROM app.method_hold WHERE user_id = '${u.id}'`, e.db).rows[0]![0])).toBeGreaterThan(23.9);
+  });
+});
+
+// POLY-171 (ruling R2; seceng A4, M1, M4): the reset commits whatever happens to its mail; only the worker sends it.
+describe('POLY-171 A4: the operator reset and the delivery of its notice', () => {
+  const drain = async (mailer: any) => ((await import('../../apps/worker/src/jobs/mail.ts')) as any).drainMail({ mailer, origin: 'https://app.qa.test' });
+  const enrolledWithSession = async () => {
+    const u = await fx.user({ enrolled: true });
+    fx.session(u.id, true);
+    return u;
+  };
+  const resetStands = (uid: string, label: string) => {
+    expect(must(`SELECT (SELECT count(*) FROM public.two_factor WHERE user_id = '${uid}'), (SELECT count(*) FROM public.passkey WHERE user_id = '${uid}'), (SELECT count(*) FROM public.session WHERE user_id = '${uid}')`, e.db).rows[0], `${label}: factors and sessions gone`).toEqual(['0', '0', '0']);
+    expect(must(`SELECT actor FROM public.audit_event WHERE subject_user_id = '${uid}' AND kind = 'second_step.reset'`, e.db).rows, `${label}: audit row`).toEqual([['operator']]);
+  };
+  const state = (uid: string) => must(`SELECT kind, sent_at IS NULL, attempts, coalesce(last_status::text, '') FROM app.mail_outbox WHERE user_id = '${uid}'`, e.db).rows;
+
+  it('A4: with a failing mailer the reset stays committed and the row unsent with attempts 1 and status 502; a later working drain sends `Your second step was reset` to the stored address and marks it sent [red if: the reset depends on the mail, or the worker cannot render or retry the notice]', async () => {
+    const u = await enrolledWithSession();
+    expect(await operatorReset(e, u.email.toUpperCase())).toBe(true);
+    const bad = memMailer({ fail: true });
+    expect(await drain(bad)).toEqual({ sent: 0, failed: 1 });
+    resetStands(u.id, 'failed send');
+    expect(state(u.id)).toEqual([['second_step_reset', 't', '1', '502']]);
+    must(`UPDATE app.mail_outbox SET claimed_at = now() - interval '6 minutes' WHERE user_id = '${u.id}'`, e.db);
+    const good = memMailer();
+    expect(await drain(good)).toEqual({ sent: 1, failed: 0 });
+    expect(good.sent.map((m) => [m.to, m.subject])).toEqual([[u.email, 'Your second step was reset']]);
+    expect(good.sent[0]!.text).toMatch(/at \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\./);
+    expect(good.sent[0]!.text).not.toMatch(/http|\{/);
+    expect(state(u.id).map((r) => [r[0], r[1], r[2]])).toEqual([['second_step_reset', 'f', '2']]);
+  });
+  it('A4: a send that fails with no provider status (a missing key) and ten spent attempts leave the reset committed and the row unsent [red if: a mail failure undoes or blocks the reset]', async () => {
+    const u = await enrolledWithSession();
+    expect(await operatorReset(e, u.email)).toBe(true);
+    const noKey = { send: async () => { throw new Error('no api key'); } };
+    expect(await drain(noKey)).toEqual({ sent: 0, failed: 1 });
+    expect(state(u.id)).toEqual([['second_step_reset', 't', '1', '']]);
+    must(`UPDATE app.mail_outbox SET attempts = 10, claimed_at = now() - interval '6 minutes' WHERE user_id = '${u.id}'`, e.db);
+    const good = memMailer();
+    expect(await drain(good)).toEqual({ sent: 0, failed: 0 });
+    expect(good.sent).toEqual([]);
+    expect(state(u.id).map((r) => [r[0], r[1], r[2]])).toEqual([['second_step_reset', 't', '10']]);
+    resetStands(u.id, 'attempts spent');
+  });
+  it('M4: a kind the worker does not know is a failed send, never a mail [red if: the render default sends something]', async () => {
+    // the CHECK is dropped on this file's own database only, and put back as it was
+    const check = must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'mail_outbox_kind_check'`, e.db).rows[0]![0]!;
+    must('ALTER TABLE app.mail_outbox DROP CONSTRAINT mail_outbox_kind_check', e.db);
+    try {
+      const u = e.seedUser();
+      const id = row(u.id, u.email, { kind: 'qa_unknown_kind' });
+      const good = memMailer();
+      expect(await drain(good)).toEqual({ sent: 0, failed: 1 });
+      expect(good.sent).toEqual([]);
+      expect(must(`SELECT sent_at IS NULL FROM app.mail_outbox WHERE id = '${id}'`, e.db).rows[0]![0]).toBe('t');
+    } finally { must(`DELETE FROM app.mail_outbox WHERE kind = 'qa_unknown_kind'; ALTER TABLE app.mail_outbox ADD CONSTRAINT mail_outbox_kind_check ${check}`, e.db); }
   });
 });
 
