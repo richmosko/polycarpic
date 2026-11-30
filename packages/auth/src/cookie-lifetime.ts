@@ -1,4 +1,4 @@
-// The session cookie lives to the 30-day cap (POLY-152 R7). BetterAuth sets it with Max-Age = expiresIn (7 days); the row, not the
+// The session cookie lives to the 30-day cap (POLY-152 R7). BetterAuth sets it with Max-Age = expiresIn (1 day); the row, not the
 // cookie, is the idle bound, so this plugin rewrites every session-token Set-Cookie to the seconds left until created_at + 30 days.
 // Measured against 1.7.18: an after-hook sees ctx.context.responseHeaders and ctx.context.newSession, and an in-place rewrite of the
 // headers reaches the client. The matcher accepts every path: widenTwoFactorMatcher counts after-hooks that accept /sign-in/email

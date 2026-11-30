@@ -9,6 +9,7 @@ import type { Mailer } from '@poly/mail';
 import { secondStepAnchor } from './anchor.ts';
 import { buildSenders } from './mail.ts';
 import { passkeyOnlyHold } from './second-step.ts';
+import { passkeyAuthentication, passkeyRegistration } from './passkey-sign-in.ts';
 import { commonPasswordCheck, commonPasswordList } from './common-password.ts';
 import { processHashLimiter, type HashLimiter } from './hash-limit.ts';
 import { cookieLifetime } from './cookie-lifetime.ts';
@@ -18,7 +19,7 @@ import { accountDropTokens, sessionCreateBefore, userCreateAfter, userCreateBefo
 
 const DAY = 86400;
 /** C-04: five a minute per IP on the credential and verification paths (S19). */
-const LIMITED = ['/sign-in/email', '/sign-in/magic-link', '/sign-up/email', '/request-password-reset', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/passkey/verify-authentication', '/second-step/send-code', '/second-step/confirm-code', '/second-step/reauth/begin', '/second-step/reauth', '/second-step/reauth/passkey', '/callback/*', '/magic-link/verify', '/reset-password', '/second-step/cancel-hold', '/sign-in/social', '/link-social', '/unlink-account'];
+const LIMITED = ['/sign-in/email', '/sign-in/magic-link', '/sign-up/email', '/request-password-reset', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/passkey/generate-authenticate-options', '/passkey/verify-authentication', '/second-step/send-code', '/second-step/confirm-code', '/second-step/confirm-reset-code','/second-step/reauth/begin', '/second-step/reauth', '/second-step/reauth/passkey', '/callback/*', '/magic-link/verify', '/reset-password', '/second-step/cancel-hold', '/sign-in/social', '/link-social', '/unlink-account'];
 const customRules = Object.fromEntries(LIMITED.map((p) => [p, { window: 60, max: 5 }]));
 
 export interface Provider {
@@ -209,6 +210,11 @@ export function authOptions(input: AuthInput) {
       secondStepAnchor({ senders }),
       passkey({
         rpName: 'polycarpic',
+        // POLY-169 K1, K6: a discoverable credential, so the sign-in button needs no address; user verification, so one passkey is two
+        // factors (the device and its PIN or biometric). The second makes both verify routes require it. Attestation stays none.
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        registration: passkeyRegistration,
+        authentication: passkeyAuthentication,
         schema: {
           passkey: {
             modelName: 'passkey',

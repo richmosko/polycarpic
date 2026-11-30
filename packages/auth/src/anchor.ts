@@ -1,13 +1,15 @@
 // The second-step anchor (POLY-89 R2): the emailed code that first enrolment rests on. A BetterAuth plugin, so it moves to the sign-in
-// service with BetterAuth (stage 2). Two routes, both for a signed-in user with no second step yet:
-//   POST /second-step/send-code     password (or, with no password, a session under 5 minutes old) -> a code by mail, before commit
-//   POST /second-step/confirm-code  the code -> an enrolment grant for this session
+// service with BetterAuth (stage 2). Three routes, each for a signed-in user with no second step yet:
+//   POST /second-step/send-code           password (or, with no password, a session under 5 minutes old) -> a code by mail, before commit
+//   POST /second-step/confirm-reset-code  after an operator reset only: the code the operator read out (POLY-169 R4)
+//   POST /second-step/confirm-code        the mailed code -> an enrolment grant for this session
 // The database is the proof (app.issue_email_challenge, app.confirm_email_challenge); the password half is this file's, because
 // Postgres cannot check a password. The answer to send-code is the same whether a code was sent or suppressed (R2, S8).
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
 import type { Senders } from './mail.ts';
 import { lockBandHook } from './lock-band.ts';
+import { passkeyAnswerHooks } from './passkey-sign-in.ts';
 import { noteTotpStepHook, reauthEndpoints } from './reauth.ts';
 import { createRoutingPool } from './routing-pool.ts';
 
@@ -44,7 +46,7 @@ export function secondStepAnchor(opts: { senders: Senders }): BetterAuthPlugin {
   const { senders } = opts;
   return {
     id: 'second-step-anchor',
-    hooks: { after: [lockBandHook, noteTotpStepHook] }, // POLY-150 D6 (b)
+    hooks: { after: [lockBandHook, noteTotpStepHook, ...passkeyAnswerHooks] }, // POLY-150 D6 (b); POLY-169 B3, B6, K2, K4
     endpoints: {
       ...reauthEndpoints(),
       sendSecondStepCode: createAuthEndpoint('/second-step/send-code', { method: 'POST', use: [sessionMiddleware] }, async (ctx) => {
@@ -86,6 +88,17 @@ export function secondStepAnchor(opts: { senders: Senders }): BetterAuthPlugin {
         if (typeof token !== 'string') throw invalid();
         const rows = asRows<{ cancel_method_hold: boolean }>(await pool.query('SELECT app.cancel_method_hold($1)', [token]));
         if (rows[0]?.cancel_method_hold !== true) throw invalid();
+        return ctx.json({ status: true });
+      }),
+      // POLY-169 R4: the code the operator read out after a reset. The page sends it before the mailed code (the database mints no grant
+      // otherwise). One answer for every refusal, with the commit header: the definer's count of a wrong entry must commit.
+      confirmSecondStepResetCode: createAuthEndpoint('/second-step/confirm-reset-code', { method: 'POST', use: [sessionMiddleware] }, async (ctx) => {
+        const given = (ctx.body as { code?: unknown } | undefined)?.code;
+        const code = typeof given === 'string' ? given.replace(/ /g, '') : '';
+        // A malformed entry can never be right: it is refused here (and by the definer) and counts for nothing.
+        if (!/^[0-9]{8}$/.test(code)) return refusal(403, 'invalid_code');
+        const rows = asRows<{ confirm_reset_code: boolean }>(await pool.query('SELECT app.confirm_reset_code($1)', [code]));
+        if (rows[0]?.confirm_reset_code !== true) return refusal(403, 'invalid_code');
         return ctx.json({ status: true });
       }),
       confirmSecondStepCode: createAuthEndpoint('/second-step/confirm-code', { method: 'POST', use: [sessionMiddleware] }, async (ctx) => {

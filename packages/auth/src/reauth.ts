@@ -1,6 +1,7 @@
 // Confirm it's you (POLY-150 Addendum 3 and 4): a signed-in, enrolled user proves a second step again and earns a fresh step-up for 300 s.
 //   POST /second-step/reauth/begin    {method}                                      -> {challengeId, options?}
 //   POST /second-step/reauth          {challengeId, password, code | backupCode}    -> the factor check and the stamp, in one transaction
+//                                     (an account with no password sends none, on a sign-in under 300 s old: POLY-169 O4)
 //   POST /second-step/reauth/passkey  {challengeId, response}                       -> the assertion check and the stamp
 // The stamp is app.complete_step_up, the one writer of session.recent_auth_at. The database checks the challenge, the lock and the
 // TOTP step; the factor itself is checked here, because only this service can read the secret. Every refusal is `{code, message}`.
@@ -18,6 +19,7 @@ const asRows = <T>(r: unknown): T[] => (r as { rows: T[] }).rows;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FAILURES = 10;
 const LOCK_MS = 15 * 60_000;
+const FRESH_SIGN_IN_MS = 5 * 60_000;
 
 const refuse = (status: 'BAD_REQUEST' | 'FORBIDDEN' | 'TOO_MANY_REQUESTS', code: string) => new APIError(status, { code, message: code });
 /** One answer for every way a re-check fails: a wrong password, a wrong code, a spent step, a refused or foreign assertion. */
@@ -129,7 +131,7 @@ export function reauthEndpoints() {
     const { user } = ctx.context.session;
     const body = exact(ctx.body, ['challengeId', 'password', 'code', 'backupCode']);
     const challengeId = challengeIdOf(body);
-    if (typeof body.password !== 'string' || (body.code === undefined) === (body.backupCode === undefined)) throw invalid();
+    if ((body.password !== undefined && typeof body.password !== 'string') || (body.code === undefined) === (body.backupCode === undefined)) throw invalid();
     if (body.code !== undefined && (typeof body.code !== 'string' || !/^[0-9]{6}$/.test(body.code))) throw invalid();
     if (body.backupCode !== undefined && (typeof body.backupCode !== 'string' || body.backupCode.length === 0 || body.backupCode.length > 64)) throw invalid();
     const row = await verifiedRow(ctx, user.id);
@@ -139,8 +141,15 @@ export function reauthEndpoints() {
     // 2. The password, against the signed-in user's own account. It never touches the factor's counter.
     const accounts = await ctx.context.internalAdapter.findAccounts(user.id);
     const credential = accounts.find((a: { providerId: string; password?: string | null }) => a.providerId === 'credential' && a.password);
-    if (!credential) throw refuse('FORBIDDEN', 'password_required');
-    if (!(await ctx.context.password.verify({ hash: credential.password, password: body.password }))) throw failed();
+    if (credential) {
+      if (typeof body.password !== 'string') throw invalid(); // an account with a password never leaves it out
+      if (!(await ctx.context.password.verify({ hash: credential.password, password: body.password }))) throw failed();
+    } else {
+      // POLY-169 O4 (POLY-155): with no password of its own, a sign-in under 300 s old stands in for it. A password sent anyway is
+      // not read. The same bound send-code applies to a first method (anchor.ts).
+      const age = Date.now() - new Date(ctx.context.session.session.createdAt).getTime();
+      if (!(age <= FRESH_SIGN_IN_MS)) throw refuse('FORBIDDEN', 'recent_sign_in_required');
+    }
     // 3. The factor, against this user's own row.
     const viaBackup = body.backupCode !== undefined;
     let remaining: string[] = [];
