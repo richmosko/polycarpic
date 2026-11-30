@@ -1,12 +1,12 @@
 ---
 id: POLY-129
 title: Entities screen: create, members, invite
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: null
-blocked_by: [POLY-62, POLY-86, POLY-89, POLY-90]
-assignee: null
-paths: [apps/web/src/routes/**/entities/**, apps/web/src/routes/api/v1/entities/**, packages/tenancy/**]
+blocked_by: []
+assignee: frontend-lead
+paths: [apps/web/**, apps/auth/**, apps/worker/**, packages/**, tests/**, infra/ci/**, docs/**, process/**]
 labels: [story, tenancy]
 priority: null
 pr: null
@@ -78,3 +78,7 @@ From POLY-91 (Principal, 2026-11-30: a raise for a member with no multi-factor a
 ### @team-lead — 2026-11-30
 
 Update to the note above: the held-raise elements were removed from `styled-screens/entities.html`, its caption and the spec's inventory row in POLY-91 (DESIGN 0.24.2 @ df6dcc6a, 94e1bfb2). What remains for this issue's design stage is the new part only: the message an owner sees when a raise is refused because the member has no multi-factor authentication (database answer 42501 `second_step_required`), and how a claimed invitation to a higher role shows for someone already seated.
+
+### @team-lead — 2026-11-30
+
+Feature started. Branch: `feature/poly-129-entities-screen-invitations`. Stage 1 is design only, as the Principal required: POLY-129a (architect: what exists), POLY-129b (seceng: design conditions), POLY-129c (ux: the Entities screen and the whole invitation experience). No build sub-issue is filed until the Principal has reviewed the design; the split into one PR or two is decided at that review.
