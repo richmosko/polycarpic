@@ -16,7 +16,7 @@ export async function runUserResetMfa(args: { email: string }, io: InviteIo): Pr
   }
   try {
     const code = await withOperatorTx((tx) => resetSecondStep(tx, args));
-    io.stdout.write("second step reset; a notice is queued to the account's address; the user must enrol again\n");
+    io.stdout.write("multi-factor authentication reset; a notice is queued to the account's address; the user must enrol again\n");
     io.stdout.write(`read this code to them on the call: ${code.slice(0, 4)} ${code.slice(4)} (works for 30 minutes and 5 tries; if it runs out, reset again)\n`);
     log.info('second_step.reset', { outcome: 'ok' });
     return 0;
