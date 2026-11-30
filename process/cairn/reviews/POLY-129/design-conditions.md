@@ -242,3 +242,61 @@ inviting user. A1.3 and A1.4's names branch are unused: C15 and C24 stand, and a
   offer per day, then "Too many attempts. Wait a minute and try again." (C26), within the mail service's per-address cap.
 - **A3.2 Who gets it:** any signed-in person with an unaccepted invitation or offer sent to their own address. A new invitee who is
   signed in and waiting has already accepted, so there is no link to resend; they see the set-up prompt, not this button.
+
+## Addendum 4 (Accept in the app behind Confirm it's you; the Principal's change to D7)
+
+### What the account's address proves today
+
+- An account's address is fixed when it is created: no login role can change `user.email`. It was bound at creation by one of: an
+  invitation token for that address (password sign-up: proves only that the person held the link, R-22), a Google or GitHub
+  address the provider marks verified, or a magic link (proves the mailbox).
+- `email_verified` is **not** a reliable "mailbox proven" flag: it is false after a password sign-up (a test pins this) and true
+  after Google or GitHub. How a password account later becomes verified was not traced here (ruling stage).
+- What does prove the mailbox: the first multi-factor set-up sends a code to the account's address and enrols nothing without it.
+  So every enrolled account has, at least once, shown it reads its own mailbox. An account made from a leaked link by someone else
+  cannot enrol, so it can never be seated.
+
+### Conditions
+
+- **A4.1 One rule for Accept, on every path.** Accept takes effect only for an account signed in as the invited address (D4) that
+  passes Confirm it's you at that moment: the password or a fresh sign-in, plus the code, a backup code or a passkey; a passkey
+  alone is a whole check. A Confirm it's you done in the last 5 minutes counts, as for every step-up action (export, purge,
+  provider link).
+- **A4.2 The emailed link needs the same check.** Once Accept works in the app, the token adds nothing the session lacks, so the
+  link path must ask for Confirm it's you too, or it becomes the weaker door. The link only opens the invitation page.
+- **A4.3 No multi-factor yet.** Confirm it's you cannot run. Accept binds the invitation to the account (pending, nothing visible)
+  and opens set-up; set-up's emailed code and first method are the check, and seating happens in the set-up transaction (as built
+  in POLY-169). Leaving set-up leaves it pending; it is never seated without set-up.
+- **A4.4 Google- or GitHub-only accounts** have no password. Confirm it's you asks them for a passkey, or for the code or a backup
+  code on a sign-in under 5 minutes old; an older session is sent to sign in again first, then back to Accept. Design shows that
+  step ("Sign in again to confirm").
+- **A4.5 New accounts are unchanged.** Sign-up still needs the token; the new account is not enrolled, so A4.3 applies.
+- **A4.6 Where it shows.** An enrolled or unenrolled signed-in account sees its own unaccepted invitations and offers in the app
+  (entity, inviter, role, what it allows, D3), each with Accept and Decline. Nothing before sign-in (D2). Accept, Decline and
+  Confirm it's you keep their rate limits (C26; Confirm it's you already has its own).
+
+### What replaces "every claim needs its token" (decision of 2026-11-28)
+
+New wording, for the Principal to accept: **"A new account claims an invitation only with its token. An existing account accepts an
+invitation sent to its own address only by passing Confirm it's you, or, without multi-factor authentication, by completing its
+first set-up, which emails a code to that address."** The provider and magic-link rules (no account created without the token)
+stay. SECURITY R-22 and R-23 are reworded at the ruling.
+
+Attacker's reach, by variant:
+- **Link plus session, no check (rejected):** someone with a stolen session and the person's open mailbox accepts, owner role included.
+- **In the app, no check (rejected):** a stolen session alone accepts.
+- **Either path with Confirm it's you (recommended):** the attacker needs the session and the second factor itself (the phone, the
+  passkey's device or a backup code); a session and the mailbox together are no longer enough. Left over: someone who has all
+  three already controls the account.
+- **Not covered:** a mailbox the person lost after enrolling (an old work address) no longer stops them accepting in the app; this
+  is in their favour, since a new link to that address would go to whoever holds it now.
+
+### Changes
+
+- **A2.2 and D7** are replaced by A4.1–A4.6.
+- **Addendum 3 ("Email me the link again") loses its purpose**: with Accept in the app it only sends mail. Recommended: drop it,
+  one less way to make Polycarpic send email. If kept, A3.1's limit stands.
+
+**For the Principal to accept:** the new wording above (it changes the decision of 2026-11-28); dropping "Email me the link again";
+and that a Confirm it's you from the last 5 minutes counts, as it does for every other step-up action (the stricter choice, always
+asking again at Accept, costs one prompt more and nothing to build).
