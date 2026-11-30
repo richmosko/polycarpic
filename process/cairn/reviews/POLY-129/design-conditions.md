@@ -233,3 +233,12 @@ inviting user. A1.3 and A1.4's names branch are unused: C15 and C24 stand, and a
     then stop invitations to people who already have accounts, which is not what 0 is meant to do.
   - Attacker's reach with a send-time refusal on accountless addresses only: any owner learns which addresses have accounts, one
     send at a time. **Principal: D8** (recommended: check at account creation).
+
+## Addendum 3 ("Email me the link again", flow v3 @ 2d6df31f)
+
+- **A3.1 Acceptable as ux drew it.** It sends a new link only to the address the offer was sent to, which must be the signed-in
+  account's own address, and the old link stops working. Attacker's reach: someone holding a stolen session can make Polycarpic
+  email the member and spoil the old link, but cannot read the new one; the extra email also warns the member. Limit: 3 presses per
+  offer per day, then "Too many attempts. Wait a minute and try again." (C26), within the mail service's per-address cap.
+- **A3.2 Who gets it:** any signed-in person with an unaccepted invitation or offer sent to their own address. A new invitee who is
+  signed in and waiting has already accepted, so there is no link to resend; they see the set-up prompt, not this button.
