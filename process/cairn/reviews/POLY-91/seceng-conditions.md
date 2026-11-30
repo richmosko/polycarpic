@@ -64,3 +64,29 @@ Read against origin b558693f (migrations 0003, 0007, 0013, 0023, 0027). Each con
 
 1. Move criterion 2 (approval path) to POLY-112 as A1–A5. **Recommend yes**: nothing exists to test, and at ≥ 2 owners no raise is possible today.
 2. N4: apply-as-raise (recommended) vs refuse the claim.
+
+## Addendum 1 — `poly_govern`'s reads for R3–R5
+
+Supersedes P2's inline `NOT EXISTS (… membership …)` form; P1, P3 and D/N stand. Basis: `poly_govern` has no read on `membership` before 0028; it already reads `entity` (0014 `SELECT (id, self_user_id)`, 0023 `entity_govern_lock_read USING (true)`); `poly_authz` already reads `entity.founding_owner_user_id, purged_at` (0023) and every `membership` row (0003 `membership_authz_read`).
+
+- **AD1. Own rows only.** `GRANT SELECT (entity_id, user_id, role) ON public.membership TO poly_govern`; `CREATE POLICY membership_govern_own_read ON public.membership FOR SELECT TO poly_govern USING (user_id = app.current_user_id())`. Never `USING (true)`: every `poly_govern` definer, the sign-in ones included, would read the whole member graph. R3's UPDATE needs only the marker user's own row.
+- **AD2. No new `entity` grant to `poly_govern`.** The founder fact is read by AD3, not by `poly_govern`.
+- **AD3. One `poly_authz` definer answers R5.**
+  ```sql
+  CREATE FUNCTION app.founder_seat_open(p_entity uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+    AS $$ SELECT app.current_user_id() IS NOT NULL
+            AND EXISTS (SELECT 1 FROM public.entity e WHERE e.id = p_entity AND e.purged_at IS NULL
+                          AND e.founding_owner_user_id = app.current_user_id())
+            AND NOT EXISTS (SELECT 1 FROM public.membership m WHERE m.entity_id = p_entity) $$;
+  ALTER FUNCTION app.founder_seat_open(uuid) OWNER TO poly_authz;   -- or created under SET ROLE poly_authz, as 0023 does
+  REVOKE EXECUTE ON FUNCTION app.founder_seat_open(uuid) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION app.founder_seat_open(uuid) TO poly_govern;
+  ```
+  `membership_seat` becomes `FOR INSERT TO poly_govern WITH CHECK (user_id = app.current_user_id() AND role = 'owner' AND app.founder_seat_open(entity_id))`. `definers.json` gains `{ "function": "app.founder_seat_open(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] }`. It answers a boolean only, about the marker's own founding; it takes no lock.
+- **Tests.**
+  (a) As `poly_govern` with marker U, `SELECT … FROM membership` returns U's rows and none of another user's on the same entity.
+  (b) U founded the entity and another user holds a seat on it: U's owner INSERT as `poly_govern` is refused, 42501 `new row violates row-level security policy for table "membership"`. Red against an inline `NOT EXISTS` under AD1. Positive: creating an entity seats its founder.
+  (c) Catalog: exactly one `poly_govern` SELECT policy on `membership`, with qual `user_id = app.current_user_id()`; `poly_govern`'s column privileges on `membership` are exactly SELECT (entity_id, user_id, role), UPDATE (role), INSERT; no `poly_govern` SELECT on `entity.founding_owner_user_id`.
+  (d) The ruling's T3 and T5 (an enrolled raise, a claimed invitation's raise) still apply.
+  (e) `app.founder_seat_open` is owned by `poly_authz` and executable by `poly_govern` alone (`poly_app` refused 42501 permission denied); it returns false for an entity another user founded, a purged entity, and with no marker.
