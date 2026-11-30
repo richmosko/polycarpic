@@ -314,14 +314,18 @@ describe('POLY-169 A2: a viewer invitation waits for the second step', () => {
   it('P3 [red]: the database refuses a viewer INSERT for a user with no second step, 42501 second_step_required, through a role that may insert; an enrolled user\'s passes [red if: the membership guard checks manager and owner only]', async () => {
     const owner = await seed({ enrolled: true });
     const ent = await shared(owner.id, `p3-${owner.id}`);
+    // POLY-91 R4: poly_govern's seat needs an invitation accepted in its own transaction, so both users hold a claimed one.
     const insert = (user: string) => asDefinerCaller(user, 'poly_govern', async (q) => {
+      expect((await q('UPDATE public.invitation SET accepted_at = now() WHERE claimed_user_id = $1', [user])).rowCount).toBe(1);
       await q(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ($1, $2, 'viewer')`, [ent, user]);
     });
     const unenrolled = await seed();
+    invite(ent, owner.id, { role: 'viewer', hash: 'f1', claimedBy: unenrolled.id });
     const x = await fails(insert(unenrolled.id));
     expect([codeOf(x), msgOf(x)]).toEqual(['42501', 'second_step_required']);
     expect(seatOf(ent, unenrolled.id)).toEqual([]);
     const ok = await seed({ enrolled: true });
+    invite(ent, owner.id, { role: 'viewer', hash: 'f2', claimedBy: ok.id });
     await insert(ok.id);
     expect(seatOf(ent, ok.id)).toEqual([['viewer']]);
   });

@@ -1,29 +1,29 @@
 ---
 id: POLY-91
-title: Held role raise
-status: backlog
+title: Role raise without MFA
+status: done
 milestone: POLY-M1
 parent: null
-blocked_by: [POLY-89, POLY-90]
+blocked_by: []
 assignee: backend-lead
-paths: [packages/db/migrations/**, packages/tenancy/**]
+paths: [packages/db/**, packages/tenancy/**, infra/postgres/**, tests/db/**, tests/ci/**, infra/ci/changes.mjs, docs/**, process/**]
 labels: [db, tenancy, security]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/174
 created: 2026-11-08
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
-A raise to manager or owner for an unenrolled member is parked on membership.pending_role while they keep viewer access, and promoted only by app.promote_held_roles() at enrolment (ARCH §3.1c; SECURITY A-25; DESIGN Waiting for second step).
+A raise to manager or owner for a member with no multi-factor authentication is refused, cleanly, on both paths; nothing is parked. Since POLY-169 nobody is seated on a shared entity without it, so the only such member is one whose methods an operator has just reset. The two invitation defects left by POLY-89 are fixed here too. (Rescoped by the Principal on 2026-11-30, `process/DECISIONS.md`; the park-and-promote design in the comments below is superseded.)
 
 ## Acceptance criteria
 
-- [ ] A raise to manager or owner stays pending, with viewer access intact, until the member enrols; then it takes effect with no second invitation.
-- [ ] Four pending_* columns, null together; CHECK pending_role ⇒ role = viewer.
-- [ ] app.hold_unenrolled_role(): an UPDATE raise is held with the member's notice and a role.held audit; an unenrolled INSERT as manager or owner is refused (second_step_required).
-- [ ] app.promote_held_roles() (poly_govern) is the only upward write, in the enrolment transaction, one role.promoted audit per row; its write fires the 1 → 2 transition.
-- [ ] An owner's cancel needs no approval and notifies raiser and member; the 1 → 2 transition cancels direct-path held raises and keeps approved ones.
-- [ ] Tests: ARCH §3.1c held-role and held-raise items.
+- [x] Direct path: any raise of an unenrolled member into manager or owner, a manager's raise to owner included, is refused with 42501 `second_step_required`; the membership row is unchanged and no audit or notification row claims a raise. — proven by `tests/db/role-raise-refusal.test.ts` (T1, T2, T3, T4, T10c, D4)
+- [ ] Approval path: a `role_raise` change request whose member is unenrolled when it would apply is declined, not applied and not left pending; the raiser and the member each get one notification; one audit row records it. — deferred to POLY-112: `change_request` and `apply_change` are not built; the rule is ruled here (ruling R2, seceng A1–A5) for POLY-112 to build
+- [x] An existing member who claims an invitation to a higher role gets that role or the claim is refused; the invitation is never marked accepted without its effect (POLY-89 N4). — proven by `tests/db/role-raise-refusal.test.ts` (T5, T6, T6b, T6c, T7)
+- [x] The broad seating policies are replaced by narrow ones (ruling R4, R5; seceng P1–P3): a seat or a raise by claim is admitted only for an invitation accepted in the same transaction for that entity, user and role, and the creator's seat only for the founder of an entity with no members (POLY-89 architect finding 3). — proven by `tests/db/role-raise-refusal.test.ts` (T8/T8+, T9/T9+, T10, T10b, T11, AD(a), AD(c), AD(e))
+- [x] No `pending_*` column, `app.hold_unenrolled_role()` or `app.promote_held_roles()` exists, and ARCH §3.1c, SECURITY A-25 and DESIGN's waiting flow describe the refusal, not a held raise. — proven by `tests/db/role-raise-refusal.test.ts` (T11) and a phrase search of the three documents at 94e1bfb2 (`reviews/POLY-91/verdict.md`)
+- [x] Tests assert SQLSTATE and message for each refusal and carry a positive case for each guard (an enrolled member's raise applies; a matching claimed invitation seats). — proven by `tests/db/role-raise-refusal.test.ts` (every refusal in the file asserts code and message; T3, T4, T8+, T9+, T10b+, AD(e)+)
 
 ## Comments
 
@@ -80,3 +80,19 @@ From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). 
 ### @team-lead — 2026-11-29
 
 From POLY-169 (architect-169, 2026-11-30): ARCH describes `app.hold_unenrolled_role()`, but no migration creates it; the held raise is this issue and is not built. The architect's ruling for POLY-169 first named that function by mistake (corrected at c3542e87). When this issue is ruled, check ARCH's wording against what exists, so the doc does not read as built.
+
+### @team-lead — 2026-11-30
+
+Feature started. Branch: `feature/poly-91-role-raise-without-mfa`. Rescoped by the Principal today (option 1: refuse, do not hold); description and criteria rewritten, the comments above about the held raise and the lock are history. Sub-issues POLY-91a to POLY-91f.
+
+### @team-lead — 2026-11-30
+
+Plan gate: seceng conditions @ b537231c (19), ruling @ da3492b3 (R1–R5, migration `0028_role_raise_refusal.sql`), no disagreement. Criteria 1 and 4 reworded to the ruling. Criterion 2 is deferred to POLY-112: the approval path is not built, which the lead had assumed it was; the rule itself (decline at apply, refuse at request) is ruled here. N4 is applied as a raise, never lowering, enrolled only (seceng and architect agree). The ruling also closes a gap in 0027: an unenrolled manager could be raised to owner.
+
+### @team-lead — 2026-11-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/174. Verdict pass @ a9cc31d1 (verified code at fc97d2c4), security review approved @ ecde0764, architecture review @ 940d0d01. A dispatched CI run on aa9acdf5 failed one db test (enter-session-slide I3, a journal fixture); fixed in the test at fc97d2c4. Awaiting the PR's CI.
+
+### @team-lead — 2026-11-30
+
+PR #174 CI green on 8718c8c6 (first full run since the I3 test fix). Teammates shut down, nine worktrees removed clean. Validate passed; merging via PR #174. Closing. Criterion 2 stays open by design, deferred to POLY-112 (ruled: ruling R2, seceng A1–A5); lock order to check there (arch-review). Follow-ups: POLY-129 (refused-raise message), POLY-115 (deletion for a reset member), POLY-143 (journal fixtures), POLY-134 (scanner forms beyond AD7, e.g. dynamic EXECUTE).

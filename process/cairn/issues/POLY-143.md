@@ -126,3 +126,7 @@ Second sighting of the port flake, on POLY-169's PR (run 46400863838, db job, fi
 ### @team-lead — 2026-11-30
 
 Second occurrence in two PRs: `tests/db/auth-service-main.test.ts` failed PR #173's db job with `listen EADDRINUSE 0.0.0.0:41368` (run 46461247455; PR #172 hit the same on port 41620). Passed on a rerun of the same commit both times. The test picks a port that something else in the parallel battery can hold; fix it in this loop (bind port 0 and read the assigned port).
+
+### @team-lead — 2026-11-30
+
+From POLY-91: two db tests rebuild the migration journal by cutting a fixed migration number (K5 in `auth-second-step.test.ts`, I3 in `enter-session-slide.test.ts`); each breaks whenever a migration is added and needed a one-line edit. Make the cut relative to the migration under test. Also: backend and qa both skipped db files they judged out of reach by object names, and CI caught I3; any new migration reaches every journal fixture, so a migration loop runs the whole db battery before the PR.

@@ -105,15 +105,15 @@ SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f5', NU
 SELECT is((SELECT count(*)::int FROM public.membership WHERE user_id = '00000000-0000-4000-8000-0000000000f5'), 0, 'C15: and nothing is seated');
 SELECT is(pg_temp.run_as('poly_govern', '00000000-0000-4000-8000-0000000000f5', NULL,
     $q$WITH i AS (INSERT INTO public.membership (entity_id, user_id, role) VALUES ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000f5', 'manager') RETURNING 1) SELECT count(*)::text FROM i$q$),
-  'ERR:42501', 'S6: the poly_govern INSERT policy on membership seats viewers only (mutation: policy without role = viewer)');
+  'ERR:42501', 'S6: poly_govern seats no manager without an invitation accepted in the transaction (mutation: a policy that admits a role by name; POLY-91 R4)');
 SELECT is((SELECT array_agg(p.proname::text ORDER BY p.proname COLLATE "C") FROM pg_proc p
     WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* 'insert\s+into\s+("?public"?\.)?"?membership'),
   ARRAY['accept_invitations', 'seat_claimed_invitations', 'seat_creator'], 'C15: only seat_creator, accept_invitations and seat_claimed_invitations (POLY-89 R3 #12, called only by sync_second_step) insert into membership (body scan)');
 SELECT is((SELECT count(*)::int FROM pg_policy WHERE polrelid = 'public.membership'::regclass AND polcmd = 'a'
-    AND polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]), 3, 'C15: exactly three poly_govern INSERT policies on membership: seat_creator, accept_invitations and (POLY-89) the claimed-invitation seat');
+    AND polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]), 2, 'C15: exactly two poly_govern INSERT policies on membership: the founder''s seat and the seat by invitation (POLY-91 R4, R5)');
 SELECT is((SELECT count(*)::int FROM pg_policy WHERE polrelid = 'public.membership'::regclass AND polcmd = 'a'
     AND polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]
-    AND pg_get_expr(polwithcheck, polrelid) ~ 'viewer' AND pg_get_expr(polwithcheck, polrelid) ~ 'current_user_id'), 1, 'S6: one of them is limited to role = viewer for app.current_user_id()');
+    AND pg_get_expr(polwithcheck, polrelid) ~ 'current_user_id'), 2, 'S6: both are bound to app.current_user_id()');
 
 -- ---------------------------------------------------------------- POLY-88 S1: no token-less accept, verified or not (the roles are pinned in 12)
 SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f6', NULL, $q$SELECT app.accept_invitations(NULL)::text$q$), 'ERR:42501',

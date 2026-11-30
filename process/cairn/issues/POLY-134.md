@@ -11,7 +11,7 @@ labels: [frontend, security]
 priority: null
 pr: null
 created: 2026-11-10
-updated: 2026-11-10
+updated: 2026-11-30
 ---
 
 Non-blocking follow-ups from the POLY-128 loop, batched: seceng's pre-merge review (`reviewed @ 5229d9b`, `@ daac457`, `@ 89f020a`) and one doc line the loop could not touch. None is reachable by a user until POLY-88 serves the shell.
@@ -23,3 +23,9 @@ Non-blocking follow-ups from the POLY-128 loop, batched: seceng's pre-merge revi
 - [ ] `hooks.server.test.ts` covers the `sidebar:state` cookie as it covers `poly-theme`: hostile values are never echoed into the page, and the placeholder is never left in it.
 - [ ] The test for SvelteKit's cross-origin form check (a forged form post is refused, SECURITY C-06) exists; it lands with the first route that changes data, and this criterion names that issue when it is known.
 - [ ] PRD says eight sidebar items, with Tax, matching DESIGN §5.10 and ARCH §2.4 (`docs/PRD/index.html` still says "seven nav items"). The product-manager owns that line.
+
+## Comments
+
+### @team-lead — 2026-11-30
+
+From POLY-91 (seceng Addendum 1, AD7): the migration scanner now refuses quoted and schema-qualified `set_config` forms and quoted or `U&` role names. Left for this issue: other ways to change the role setting that the scan does not see, such as a dynamic `EXECUTE`.
