@@ -251,6 +251,36 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
   - `tests/db/second-step-challenge.test.ts`: through the route, a wrong read-out entry is still counted after its 403 (one commit),
     and five malformed entries leave the count at zero.
 
+## Addendum A5: a new account's first landing, and the late rulings
+
+- **A new account lands on `/passkey-offer`.** This replaces R1.5's "every sign-up already lands on the set-up page". The offer page
+  shows its waiting state while `invitations_waiting > 0` (DESIGN 5.16), else the plain offer. It is gated like every page, so a
+  seated user with no method still meets the set-up page. Where each path sets it:
+  - **Password sign-up** (frontend): `apps/web/src/routes/sign-up/+page.svelte` goes to `/passkey-offer` on success, not
+    `/settings/second-step?setup=1`.
+  - **Google or GitHub sign-up** (backend): `packages/auth/src/route-policy.ts` `FLOW_STARTS['/sign-in/social']` sets
+    `newUserCallbackURL` to `/passkey-offer`.
+  - **Magic link:** creates no user (`disableSignUp`), so nothing changes.
+- **Pins (qa).** These replace the old `?setup=1` pin.
+  - `packages/auth/src/route-policy-shape.test.ts`: `newUserCallbackURL` is `/passkey-offer`.
+  - `tests/db/provider-signup.test.ts`: a new provider account's callback redirects to `/passkey-offer`.
+  - `apps/web/tests/e2e/sign-up.spec.ts`: a password sign-up with an entity invitation lands on the waiting state, and one with an
+    operator invitation lands on the plain offer.
+  - `apps/web/tests/e2e/providers.spec.ts`: the same for a Google sign-up.
+  - `apps/web/tests/e2e/viewer-gate.spec.ts`: a seated viewer after a reset is sent from `/passkey-offer` to the set-up page.
+- **Registration refusals (corrects A4).** Only the library's 400 `FAILED_TO_VERIFY_REGISTRATION` is renamed to 400
+  `passkey_not_accepted`. Its 500 (a failed write, a database refusal or fault) stays a 5xx: seceng A4.2.
+- **Faults during passkey sign-in: seceng A4.3.** The routing pool (`packages/auth/src/routing-pool.ts`) marks the request when one
+  of its queries fails. The mark is per request, in the pool's AsyncLocalStorage scope, and carries the failure's SQLSTATE and message.
+  `passkey-sign-in.ts` answers from A4.3's explicit list, matched on SQLSTATE and the exact message:
+  - `method_on_hold` gives B4's 403;
+  - "a passkey belongs to its own user" gives B3's 401;
+  - "a passkey's counter never goes down" gives B3's 401, and logs `passkey.counter_regressed` with `passkey_id` only (A4.4);
+  - anything else, "a passkey is written under a user" and a missing grant included, gives a 500 with no session or handle cookie.
+- **seceng A4.1 and A4.5** bind as written: the challenge pin, and pgTAP 02's exemption for `app.reset_code`.
+- **A failed code send: seceng A5.1–A5.5.** `anchor.ts` catches `senders.sendCode` only and answers 502 `mail_send_failed` with no
+  commit header. A suppressed send stays the same 200 as a sent one. The dialog's states follow A5.4.
+
 ## R5: docs (current design only: no version runs, change notes or development status)
 
 - ARCH (architect, at the verdict): §3.1c and the `email_challenge` row of §3.1. They gain viewers in the gate, passkey sign-in, the
