@@ -15,27 +15,21 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Passkey sign-in, second step for all
-- **Issue:** `POLY-169` (cairn)
-- **Milestone:** `POLY-M1`
-- **Branch:** `feature/poly-169-passkey-sign-in-second-step`
-- **Started:** 2026-11-30
-- **Goal:** every account needs a second step, a passkey can be the whole sign-in, a session ends after one day without use, and the first enrolment after an operator reset needs a code the operator reads out.
-- **Status:** In Progress — rulings and design next; nothing built
+_None. POLY-169 (Passkey sign-in, second step for all) merged 2026-11-30 via PR [#172](https://github.com/richmosko/polycarpic/pull/172) — ARCH 1.37.0, SECURITY 1.27.0 (C-03, T-107, R-37, R-7), PRD 1.6.0, INFRA 1.3.52, DESIGN (5.11, 5.15, 5.16); migration 0027. Every shared seat needs multi-factor authentication and a viewer invitation stays pending until the invitee enrols; a passkey is a whole sign-in; a session ends after one day without use; the first enrolment after an operator reset needs a read-out code; user-facing text says "multi-factor authentication". Not shown by any run: a real mail, a real hardware key or Face ID, any browser but Chromium, dark mode. Follow-ups on POLY-139, POLY-129, POLY-133, POLY-103, POLY-143, POLY-165 and POLY-172._
+
+- **Next:** POLY-172 (remove `spikes/` and `prototype/`; experiment code is never committed), then the rest of POLY-M1: POLY-91, POLY-129 (the invitation experience, design first), POLY-133, POLY-134, POLY-106. POLY-143 (CI and test time, with a redundancy audit) runs straight after POLY-M1 closes (`process/DECISIONS.md`, 2026-11-30). CI's browser step runs 8.8 min against a 10-minute cap.
 
 _Standing context. POLY-171 (Operator reset of a second step) merged 2026-11-30 via PR [#171](https://github.com/richmosko/polycarpic/pull/171) — ARCH 1.36.0, SECURITY 1.26.0 (T-107, R-37), INFRA 1.3.51 (§7.5); follow-ups on POLY-169 (the read-out enrolment code, which removes R-37) and POLY-165. `polycarpic-ops cli user reset-mfa` works and queues one notice to the account's stored address. Not shown by any run: the verb on a real box, and a real mail send._
 
 _Standing context. POLY-170 (Auth memory: cap concurrent hashes) merged 2026-11-29 via PR [#169](https://github.com/richmosko/polycarpic/pull/169) — ARCH 1.35.0, SECURITY 1.25 (T-106, C-91, R-36), DESIGN 0.23.2, INFRA (§2.2, §6.5, §8.15); follow-ups on POLY-103 (the two auth alerts, before the first production deploy), POLY-139, POLY-143, POLY-155, POLY-165 and POLY-169._
 
-_Staging, 2026-11-30: the Principal's session ran INFRA §8.14 and §8.15 in one pass. Staging runs release bc3dd2d7 (POLY-88, 90, 168 and 170) with auth at 256 MB; Google and GitHub sign-in are on and proven there; the deploy timer polls again. The session's findings are on POLY-155, POLY-103, POLY-165 and POLY-169._
+_Staging, 2026-11-30: the box ran release a6f0331 (through POLY-171) and was GREEN when read at 08:29Z; POLY-169's merge deploys by the box's timer and applies migration 0027 (staging's data was checked read-only beforehand: no passkey, one provider-only user on their own Person). The edge is `edge-3`, cut by the Principal so that the staging allowlist holds both of their addresses; a changed allowlist needs a new signed edge release (POLY-165). Google and GitHub sign-in are on for staging._
 
 _Standing context. POLY-168 (Password minimum 10 and common list) merged 2026-11-29 via PR [#168](https://github.com/richmosko/polycarpic/pull/168) — ARCH 1.34.0, SECURITY 1.24.0, DESIGN 0.22.0; follow-ups on POLY-170, POLY-155, POLY-139 and POLY-143._
 
 _Standing context. POLY-88 (Sign-in providers: Google, GitHub) merged 2026-11-28 via PR [#165](https://github.com/richmosko/polycarpic/pull/165) and closed 2026-11-30 once the Principal proved both buttons on staging; follow-ups on POLY-129, POLY-143, POLY-155 and POLY-165._
 
 _Standing context. POLY-90 (Multi-owner gate + founder) merged 2026-11-28 via PR [#163](https://github.com/richmosko/polycarpic/pull/163) — ARCH 1.32.0, SECURITY 1.21.8; follow-ups on POLY-91, POLY-112, POLY-114, POLY-115, POLY-116, POLY-129 and POLY-166. Every entity records its founder, a commit that leaves the founder without owner is refused for every role, direct invitations are revoked when an entity goes from one owner to two, and a user's owner row on their own Person cannot be lowered or removed. Not measured: the founder backfill on staging's data (it refuses and rolls back whole if a live entity has no owner; the read-only check is in `process/cairn/reviews/POLY-90/verdict.md`). Decided by the Principal (`process/DECISIONS.md`, 2026-11-28; SECURITY 1.22.0, R-23): every new claim of an invitation needs its token, on any path and for any role; the token is still optional in the sign-up definers and no route reaches that branch until a provider is configured, so POLY-88 builds the rule (conditions in `process/cairn/reviews/POLY-88/seceng-conditions-token.md`)._
-
-- **Next:** POLY-169 (Passkey sign-in, second step for all, design first); it needs a working operator reset of a second step first (`reset-mfa` is refused by `polycarpic-ops` today). POLY-91 and POLY-129 are unblocked. Nothing waits on the staging box.
 
 _Standing context. POLY-167 (Build red: tools image base pin) merged 2026-11-27 via PR [#162](https://github.com/richmosko/polycarpic/pull/162) — SECURITY 1.21.6, INFRA 1.3.48; follow-up on POLY-165. Before it, POLY-104 (First staging deploy) merged 2026-11-26 via PRs [#159](https://github.com/richmosko/polycarpic/pull/159) and [#160](https://github.com/richmosko/polycarpic/pull/160); staging and the shared Caddy (`edge-2`) run on the Hetzner box._
 
