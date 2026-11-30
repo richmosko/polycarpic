@@ -151,3 +151,5 @@ or form is exempt. In the same change it closes AD5: the role setting written do
 any `SET [SESSION|LOCAL] U&"` is refused; a `set_config(` whose first argument is not a plain single-quoted literal is refused. AD6
 pins `app.founder_seat_open` exactly. Ownership: backend owns `migrations-check.ts` and `migrations-check.test.ts` (packages/db),
 with AD4's and AD5's pass and refuse cases, each refusal shown red on the current scan first.
+AD7 (@ 1480e31b) joins it: a double-quoted or `pg_catalog.`-qualified `set_config` is read as `set_config`, and a `U&"…"`
+identifier followed by `(` or `.` is refused; same owner and test file.
