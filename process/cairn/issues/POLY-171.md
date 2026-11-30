@@ -29,3 +29,7 @@ Stage 1 of POLY-169, merged as its own PR by the Principal's decision of 2026-11
 ### @team-lead — 2026-11-29
 
 Feature started. Branch: `feature/poly-171-operator-second-step-reset`, cut from POLY-169's branch at e50a6dd2. Filed as its own issue, not as POLY-169a, because the finish and merge gates allow one PR per issue number. Sub-issues: 171a (seceng, plan), 171b (architect, plan), 171c (qa, execute), 171d (devops, execute), 171e (backend, execute), 171f (seceng, review); hand estimates total $36.
+
+### @team-lead — 2026-11-29
+
+Plan gate cleared: seceng's conditions `process/cairn/reviews/POLY-171/seceng-conditions.md` @ 06f9a7b3, the architect's ruling `process/cairn/reviews/POLY-171/ruling.md` @ f21ecdcd (conditions folded in by reference; no disagreement). Builder paths set from ruling R4. seceng's P1 (an enrolment code read out on the call) and P2 (recording how identity was checked) are put to the Principal; this loop builds neither.

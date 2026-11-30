@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-171
 blocked_by: []
 assignee: devops-engineer
-paths: [process/cairn/issues/POLY-171.md, process/cairn/reviews/POLY-171/**, process/cairn/issues/POLY-171d.md]
+paths: [process/cairn/issues/POLY-171d.md, infra/ops/commands/cli.py, docs/INFRA/**]
 stage: execute
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2
