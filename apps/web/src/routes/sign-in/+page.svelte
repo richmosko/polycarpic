@@ -157,7 +157,7 @@
         {:else if notice.kind === 'link'}
           <span><strong>That sign-in link didn’t work.</strong> A link works once, for a short time. Nothing was changed. Sign in below.</span>
         {:else if notice.kind === 'ended'}
-          <span><strong>You were signed out.</strong> For your safety, Polycarpic signs you out after a day without use, and a month after you signed in. Sign in again to carry on.</span>
+          <span><strong>You were signed out.</strong> Sign in again to carry on. If your password no longer works, use Forgot your password, then tell the person who runs Polycarpic.</span>
         {/if}
       </div>
     {/if}
