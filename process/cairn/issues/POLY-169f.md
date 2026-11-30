@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-169
 blocked_by: []
 assignee: frontend-lead
-paths: [process/cairn/issues/POLY-169f.md, apps/web/src/routes/sign-in/**, apps/web/src/routes/passkey-offer/**, apps/web/src/routes/sign-up/+page.svelte, apps/web/src/routes/settings/second-step/**, apps/web/src/lib/second-step/**, apps/web/src/lib/auth/**]
+paths: [process/cairn/issues/POLY-169f.md, apps/web/src/routes/sign-in/**, apps/web/src/routes/passkey-offer/**, apps/web/src/routes/sign-up/+page.svelte, apps/web/src/routes/settings/second-step/**, apps/web/src/routes/entities/+page.svelte, apps/web/src/lib/second-step/**, apps/web/src/lib/auth/**]
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 4
