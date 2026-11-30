@@ -1,70 +1,106 @@
 # POLY-129 — the invitation experience, in words
 
-ux-designer, for the Principal's review before anything is drawn. Points marked **[seceng]** depend on `design-conditions.md`; points marked **[code]** depend on `inventory.md`.
+ux-designer, for the Principal's review before anything is drawn. Built on seceng's `design-conditions.md` (C1–C26, decisions D1–D6) and architect's `inventory.md`. Where seceng's recommendation and mine differ, both are in **Choices**. Nothing below has a screen or route today except a new person's sign-up and the waiting page (count only); the table at the end sizes every piece and marks the smallest first part.
 
 ## What "accepting an invitation" means
 
-An invitation is an offer from an entity's owner: "join *this entity* as *this role*." **Accepting is pressing Accept on the invitation page, which names the entity, the person who invited you and the role.** It is always your own deliberate choice, made before anything else is asked of you, and you can press Decline instead. Accepting is not the same as getting in: you are **in** (you see the entity, in the switcher and on its dashboard) once you have accepted *and* multi-factor authentication is on for your account. If it is already on, accepting gets you in at once. If not, Polycarpic asks you to set it up straight after you accept, and you are in the moment it is done. Multi-factor authentication protects the entity's books; it never stands between you and reading what the invitation is.
+An invitation is an offer from an entity's owner, sent to one email address: "join *this entity* as *this role*." **Accepting is pressing Accept on the invitation page, which names the entity, the person who invited you, the role and what the role allows.** It is always a button you press while signed in as the invited address; opening the link never does anything by itself. Accepting is not yet getting in: you are **in** (the entity appears in your switcher and you land on its dashboard) once you have accepted *and* multi-factor authentication is on. If it is already on, Accept gets you in at once. If not, set-up opens straight after you accept, and you are in the moment it is done. You always decide first, then set up.
 
-One page carries this for every case below: **the invitation page**, opened from the email link.
+The same invitation page serves cases B to E.
 
 ## A. The owner
 
-1. **Entities** (sidebar). Each entity is a card; the person's own Person is always there.
-2. **New entity** → dialog: Name, Type, Tax classification. Each type has one line: *Person* — one individual's own accounts. *Trust* — assets held in trust, with its own tax. *Business* — a company or sole proprietorship. *Household* — groups people and businesses and can hold joint accounts. *Holding* — groups entities for a holding structure. **Create** → the card appears; the creator is its owner and founder. (No multi-factor authentication yet: the existing "Set up multi-factor authentication first" page opens instead, then returns here.)
-3. **Members** on each card: name or email, role, and a status badge: *Invited* (sent, not answered, with "expires Dec 14"), *Accepted — setting up multi-factor authentication* **[seceng: may the owner see this step?]**, *Declined*, *Expired*. Joined members show their role only.
+1. **Entities** (sidebar): one card per entity; your own Person is always there.
+2. **New entity** → dialog: Name, Type, Tax classification. One line per type: *Person*: one individual's own accounts. *Trust*: assets held in trust, taxed on its own. *Business*: a company or sole proprietorship. *Household*: groups people and businesses and can hold joint accounts. *Holding*: groups entities for a holding structure. **Create** → the card appears and the entity joins the top bar's entity switcher; you are its owner and founder. Any signed-in person with multi-factor authentication may create one, whatever their roles elsewhere. (No multi-factor authentication yet: the existing "Set up multi-factor authentication first" page opens instead, then returns here.)
+3. **Members** on each card: name and role for everyone seated. Owners and managers see every member; a viewer sees only their own row today (the product manager decides whether viewers see the rest, inventory Q7). Owners also see pending invitations as rows (managers and viewers see none, C1): address, role, date sent, and a status: *Sent · expires Dec 7*, *Accepted, waiting for multi-factor authentication*, *Declined*, *Expired* (C2). Telling *Sent* from *Accepted, waiting…* needs a new owner-only reader; possible, not yet built.
 4. **Invite member** → dialog: Email, then Role as three radio cards, one line each:
-   - *Viewer* — sees balances, activity and reports; changes nothing.
-   - *Manager* — records and edits transactions and accounts; cannot change who has access.
-   - *Owner* — everything a manager does, plus inviting and removing members and closing the entity.
-   One sentence below: "They'll see who invited them and to what, and choose to accept. Before they can open the entity, they set up multi-factor authentication." **Send invite** (or **Request invite** on a multi-owner entity, flow 5.12). The row appears at once as *Invited*.
-5. **Revoke** on a pending row → confirm "Revoke the invitation to jo@example.com? The link stops working at once." → row gone; nobody is told.
-6. **Raise refused.** Changing a member's role to manager or owner when they have no multi-factor authentication shows, in the role control's place: "Alex Rivera can't become a manager yet: they haven't set up multi-factor authentication. They stay a viewer. Ask them to set it up in Settings, then change their role again." See choice A6.
+   - *Viewer*: sees balances, activity and reports; cannot change anything.
+   - *Manager*: records and edits transactions and accounts; cannot change who has access.
+   - *Owner*: everything a manager does, plus inviting and removing members and closing the entity.
+   Below: "They'll see who invited them and to what, and choose whether to accept. Before they can open it, they set up multi-factor authentication." **Send invite**. On an entity with more than one owner, inviting waits for co-owner approval (flow 5.12), which is built separately; until then the button there is unavailable and says "Invitations on an entity with more than one owner need every owner's approval, which isn't available yet." Every send answers "Invitation sent to jo@example.com", whether or not that address has an account (C3); an existing member's address answers "Already a member." Too many sends: "You've sent as many invitations as you can for now. Try again tomorrow." (C6).
+5. **Revoke** (on *Sent* and *Accepted, waiting…* rows) → "Revoke the invitation to jo@example.com? Its link stops working at once." → the row goes. The invitee is not emailed (C4). **Resend** on a live row and **Re-invite** on an expired or declined one send a new link; the dialog says the earlier link no longer works (C5).
+6. **Raise refused.** Changing a member to manager or owner when they have no multi-factor authentication shows: "Alex Rivera needs to set up multi-factor authentication before they can be made a manager. Their role hasn't changed." (C7). See choice A6.
 
 ## B. A new person, from the email link
 
-1. Email: "Sam Mosko invited you to The Moskos on Polycarpic" → **View invitation**.
-2. **Invitation page**, signed out: "Sam Mosko invited you to **The Moskos** as a **viewer**." The viewer line from A4. "Joining asks you to set up multi-factor authentication: a quick check it's really you, usually Face ID or your fingerprint." Buttons: **Accept and create account** · Decline · small "Already have an account? Sign in to accept."
-3. Accept → **Sign up**, invitation panel reads "You're accepting Sam Mosko's invitation to The Moskos." Then the one choice (Google, GitHub, or email and password) → account created. **Accepted here.**
-4. Straight into multi-factor authentication set-up (password, emailed code, passkey or app). No "Not now" page in between.
-5. Done → **in**: The Moskos' dashboard, with "You've joined The Moskos as a viewer."
-   If they close the tab at step 4: next sign-in shows the waiting page, "You accepted Sam Mosko's invitation to The Moskos. Set up multi-factor authentication to open it," and their own dashboard carries the same banner.
+1. Email: subject "Sam Mosko invited you to The Moskos on Polycarpic"; body names the role, says multi-factor authentication will be asked for, "Open this link to accept. If you don't have an account yet, you'll create one." One link, nothing else (C8–C10).
+2. The link opens the **invitation page** (one link for everyone, so the email says nothing about whether an account exists). Signed out, it shows the choice as two side-by-side cards, not steps: **I'm new: create an account** · **I have an account: sign in**, under "You've been invited to Polycarpic" (choice D2 decides whether it reads "Sam Mosko invited you to The Moskos" instead). The invitation is kept for whichever the person picks (C12).
+3. **Create an account** → Sign up with the invitation held ("Your invitation is ready"), then the one choice: Google, GitHub, or email and password.
+4. Account created → back on the **invitation page**, now signed in: "Sam Mosko invited you to **The Moskos** as a **viewer**. Viewers see balances, activity and reports and cannot change anything." "Joining asks you to set up multi-factor authentication next." **Accept** · Decline. **Accepted here** (D5).
+5. Accept → the set-up dialog opens over the page (password, emailed code, passkey or app).
+6. Done → **in**: The Moskos' dashboard, "You've joined The Moskos as a viewer."
+   Left before accepting: the invitation stays open until it expires; signing in again shows the invitation page. Left after accepting, before set-up finished: each sign-in shows the waiting page, "You accepted Sam Mosko's invitation to The Moskos (viewer). Set up multi-factor authentication to open it." with Set up and Decline, and their own dashboard carries the same banner (C20).
 
 ## C. An existing user who has multi-factor authentication
 
-1. Email link → **invitation page**.
-   - **Signed in**: names entity, inviter, role; "You'll join as Rich Mosko (rich@…)." **Accept** · Decline. Accept → **in** at once: The Moskos' dashboard.
-   - **Signed out**: **Sign in to accept** · Decline. Sign in (password + code, or passkey) → back on the invitation page, now signed in → **Accept** → in. See choice C1.
-   - **Signed in as a different account**: the page shows which account would join: "You're signed in as Pat Lee. Accept as Pat, or sign out and sign in as someone else." **[seceng: may any signed-in account accept with the token, or only one whose address matches?]**
+1. Email link →
+   - **Signed in as the invited address**: the invitation page (names, role, what it allows). **Accept** · Decline. Accept → **in** at once: The Moskos' dashboard (C17).
+   - **Signed out**: the two cards, as in B2; **I have an account: sign in** (password and code, or passkey) → back on the invitation page → **Accept** → in.
+   - **Signed in as another account**: one page, the same text as every link that can't be used (C24, below), plus **Sign out**, which leads to Sign in with the invitation kept. The page names nothing (D4).
 
 ## D. An existing user with no multi-factor authentication (own Person only)
 
 1. Email link → invitation page (sign in first if signed out, as C).
-2. **Accept** → **accepted**; the set-up dialog opens straight away over the page.
-3. Done → **in**. Closed early → the waiting page and dashboard banner as in B5.
+2. **Accept** → accepted; the set-up dialog opens straight away.
+3. Done → **in**. Left early → the waiting page and banner as in B6.
 
 ## E. Someone already seated, invited to a higher role
 
-1. Email link → invitation page: "Sam Mosko invited you to be a **manager** of The Moskos. You're a viewer now." Manager line from A4.
+1. Invitation page: "You're a viewer of The Moskos. Accepting makes you a manager." with the manager line (C23).
 2. **Accept** → with multi-factor authentication: manager at once. Without: "You stay a viewer until you set up multi-factor authentication; then you become a manager." Set-up opens; done → manager.
-   (This is how an owner gets a raise to wait for the member, where a direct raise is refused. See choice A6.)
+3. An invitation to the same or a lower role: "You already have this access or more; nothing will change." It never lowers a role.
 
-## F. Saying no, and dead links
+## F. Saying no, and links that don't work
 
-1. **Decline** on the invitation page (no account or sign-in needed) → confirm "Decline Sam Mosko's invitation to The Moskos?" → "You declined. The link no longer works." Nothing is created.
-2. The owner's row turns *Declined · Nov 30*, with Remove and Invite again; the owner gets one notice "jo@example.com declined your invitation to The Moskos." **[seceng]**
-3. Ignoring it is also fine: the row turns *Expired* on its date.
-4. **Expired, revoked or already-used link**: one page, one text, naming nothing: "This invitation can't be used. Invitations work once and expire after 14 days. Ask the person who invited you to send a new one." If the signed-in person already accepted it, the link just opens the entity.
+1. **Decline** is on the invitation page and the waiting page, signed in as the invited address → confirm "Decline Sam Mosko's invitation to The Moskos?" → "You declined. Nothing was shared with you." Final; no email (C22).
+2. The owner's row turns *Declined · Nov 30*, with Re-invite.
+3. Not wanting to join and having no account: ignore the email; the row turns *Expired* after 7 days (choice D6).
+4. **Expired, revoked, declined, used by another account, wrong account, or garbled**: one page, one text, naming nothing: "This invitation link doesn't work. It may have expired or been withdrawn, or it was sent to a different address. Sign in with the account for the address it was sent to, or ask the person who invited you for a new one." (C24). Already accepted by this same account: "You've already joined The Moskos" and a link to it (C19).
+5. Too many attempts anywhere here: "Too many attempts. Wait a minute and try again." (C26).
 
 ## Choices for the Principal
 
-- **Accept before or after creating the account (B).** (a) *Before*: the invitation page with names and Accept comes first, then sign-up. Needs a rate-limited lookup that turns the link's code into the two names **[seceng; POLY-88's open question]**. (b) *After*: sign-up first (no names), then the invitation page. No lookup, but the person creates an account before seeing what they are accepting, which is the confusion you named. **Recommend (a)**: it is how GitHub, Slack and Google Workspace invitations work, and the email already shows both names.
-- **Accept before or after multi-factor authentication.** (a) *Accept first*, then set up. (b) *Set up first*, then accept. **Recommend (a)**, per your earlier direction: decide first, then do the work.
-- **C1: after "Sign in to accept".** (a) Return to the invitation page and press Accept (two clicks, consent made while signed in). (b) Signing in completes the acceptance. **Recommend (a)**; it is also what seceng's rule R-22 asks for (an explicit consent by the signed-in user).
-- **Where Accept lives.** (a) Its own page (above). (b) A banner on the dashboard with Accept/Decline. **Recommend (a)** for the link; the dashboard banner only points to that page when an accepted invitation still waits for set-up.
-- **A6: refused raise.** (a) The message only. (b) The message plus **Invite as manager instead**, which sends an invitation that waits for their set-up (case E). **Recommend (b)**.
+| | Question | seceng | ux |
+|---|---|---|---|
+| D2 | Name the inviter and entity on the signed-out invitation page and Sign up, before anyone signs in? | **No** (architect too, inventory Q9) | **Yes** |
+| D1 | Tell an owner whether an invited address already has an account? | No | No |
+| D3 | Show the role and what it allows before set-up (invitation and waiting pages)? | Yes | Yes |
+| D4 | Bind an invitation to the invited address, not to whoever holds the link? | Yes | Yes |
+| D5 | A new account also presses Accept before set-up? | Yes | Yes |
+| D6 | Allow declining without an account? | No | No |
+| A6 | A refused raise also offers **Invite as manager instead** (an invitation that waits for their set-up, case E)? | (not ruled) | Yes |
 
-## Screens
+**D2, the one disagreement.**
+- *seceng (No):* "The person has just come from the email that names both; Sign up adds nothing to learn." Attacker's reach with names shown: "whoever finds a leaked link (a forwarded mail, a browser history, a log) reads both names and learns the link is live without making an account or leaving a trace in the account tables. It is also a second public door that answers for a token." Cost to the person: none to security; they create an account on a page that does not say who invited them or to what.
+- *ux (Yes):* the Principal's confusion was exactly a page asking for work before saying what it is for. For a new person the signed-out invitation page and Sign up are that page: they leave the email, land on a form, and must trust that it is the same invitation. With the names, the page reads "Sam Mosko invited you to The Moskos", and the person creates the account knowing why. Cost: one rate-limited public lookup (new; today only a yes/no check exists) and the reach above. Both designs keep Accept on the invitation page after sign-up (D5), so accepting means the same thing either way.
 
-**Changed:** `entities.html` (create dialog type lines; members list status badges; invite dialog role cards and sentence; revoke confirm; refused-raise message), `sign-up.html` (invitation panel names entity and inviter; "Accept and create account"), `passkey-offer.html#invitation-waiting` and `dashboard.html#invitation-waiting` (name entity and inviter, "You accepted …"), `login.html` ("Sign in to accept" context line), the invitation email in flow 5.16 ("View invitation" instead of "create your account", so it fits existing users), flows 5.1, 5.7, 5.11, 5.15, 5.16 text.
-**New:** `invitation.html` — states: signed out; signed in with multi-factor authentication; signed in without; already seated, higher role; different account; declined; can't be used. Owner notices for declined and joined.
+**D6:** I agree with seceng. Declining without an account would be one more public door on the token; ignoring the email is a plain "no" and expires on its own.
+
+**A6:** an owner whose raise is refused otherwise has to wait for the member and try again. "Invite as manager instead" sends a case-E invitation that waits for the member's set-up and that the member accepts themselves. It also settles where case E comes from: the invite dialog answers "Already a member" to a member's address (C3), so without A6 no screen sends a seated member a higher-role invitation, and case E only happens when someone accepts two invitations to one entity. If A6 is No, either C3 lets a member's address through for a higher role, or case E is dropped from this issue.
+
+## Screens and states, sized
+
+Size is the drawing effort: S = a state on an existing screen or a line of text; M = a new dialog or several states; L = a new page with many states. **Part 1** marks the smallest whole that lets an owner create an entity and see its members, with no invitation at all; everything else is Part 2. The Principal may split the work there.
+
+| Screen / state | Change | Size | Part |
+|---|---|---|---|
+| Entities: entity cards (each entity, type, your role) and the only-your-Person state | changed `entities.html` | M | **1** |
+| Entities: New entity dialog, one line per type; validation errors | changed `entities.html` | M | **1** |
+| Entities: no multi-factor authentication yet → existing "Set up first" page, then back | existing, re-pointed | S | **1** |
+| Entities: members list, seated members with roles (owner/manager view; a viewer's own row) | changed `entities.html` | M | **1** |
+| Top bar: entity switcher lists every entity; a new one appears there | changed shell, shared by all screens | S | **1** |
+| Entities: Invite member dialog (role cards, sentence, "Invitation sent", "Already a member", limit reached, multi-owner unavailable) | changed `entities.html` | M | 2 |
+| Entities: pending rows and statuses; Revoke confirm; Resend / Re-invite | changed `entities.html` | M | 2 |
+| Entities: refused-raise message (+ "Invite as manager instead" if A6) | changed `entities.html` | S | 2 |
+| Owner notices: joined, declined | changed notifications reference | S | 2 |
+| Invitation email (subject, body per role, one link) | flow 5.16 text | S | 2 |
+| Invitation page, signed out: the two cards (with and without names, per D2) | **new** `invitation.html` | M | 2 |
+| Invitation page, signed in: with multi-factor authentication; without; higher role; same or lower role; declined; already joined | **new** `invitation.html` | L | 2 |
+| Invitation page: link doesn't work (also wrong account, with Sign out); too many attempts | **new** `invitation.html` | S | 2 |
+| Sign up: arriving from the invitation page, invitation held; names if D2 | changed `sign-up.html` | S | 2 |
+| Sign in: invitation held, returns to the invitation page | changed `login.html` | S | 2 |
+| Waiting page and dashboard banner: names, role, "You accepted…", Decline | changed `passkey-offer.html`, `dashboard.html` | S | 2 |
+| Joined: "You've joined The Moskos as a viewer" on the entity's dashboard | changed `dashboard.html` | S | 2 |
+| DESIGN flows 5.1, 5.7, 5.11, 5.15, 5.16 and spec rows | text | M | 1 and 2 |
+
+Part 1 is about a third of the drawing. It needs the entity and member readers and the create route, but no invitation, email or new security path.
