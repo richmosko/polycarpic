@@ -79,9 +79,10 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (isPublic(pathname)) return page();
 
   // A bare Response is not stamped with event.cookies, so the clearing header of a dead handle is written on the 303 itself.
-  const signIn = (clearHandle = false) => {
-    const headers = new Headers({ location: `/sign-in?${new URLSearchParams({ next: safeNext(pathname + search) })}` });
-    if (clearHandle) headers.append('set-cookie', `${HANDLE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
+  // `ended` is a dead or expired handle: Sign in then says the session ran out (DESIGN 5.16). A display hint, which grants nothing.
+  const signIn = (ended = false) => {
+    const headers = new Headers({ location: `/sign-in?${new URLSearchParams({ ...(ended ? { ended: '1' } : {}), next: safeNext(pathname + search) })}` });
+    if (ended) headers.append('set-cookie', `${HANDLE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
     return new Response(null, { status: 303, headers });
   };
   const handleValue = event.cookies.get(HANDLE_COOKIE);
