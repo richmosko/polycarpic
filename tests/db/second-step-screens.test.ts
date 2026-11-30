@@ -241,6 +241,14 @@ describe('R2 app.my_second_step()', () => {
     expect((await read(u.id, u.sid))[0].needs_a_method).toBe(true);
     expect(await fx.marked('poly_app', u.id, u.sid, async (q) => (await q('SELECT app.second_step_required() AS r')).rows[0].r)).toBe(false);
   });
+  it('[red] V2: needs_a_method is true for a viewer on a shared entity [red if: the flag keeps the manager-or-owner rule]', async () => {
+    const v = await fresh({ enrolled: true });
+    const owner = await fresh({ enrolled: true });
+    const name = `Shared-169-${owner.id}`;
+    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [name]));
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ((SELECT id FROM public.entity WHERE name = '${name}'), '${v.id}', 'viewer')`, e.db);
+    expect((await read(v.id, v.sid))[0].needs_a_method).toBe(true);
+  });
   it('codes_paused is a boolean while the verified factor\'s lock runs, and the time is not returned [red if: locked_until, or any time of the lock, is in the row]', async () => {
     const u = await fresh({ enrolled: true });
     expect((await read(u.id, u.sid))[0].codes_paused).toBe(false);
