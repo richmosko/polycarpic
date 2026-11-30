@@ -9,14 +9,13 @@ flowchart TD
   invite([Invite link from\nan entity owner]) --> signup
   login -- "Have an invite?\nCreate your account" --> signup[Sign up:\ninvite code, then account\nGoogle, GitHub\nor email + password]
   login -- "No invite?\nSet up your own instance" --> gs
+  login -- "Sign in with\na passkey" --> landed([Dashboard])
   login -- enter login credentials --> known{Has a\nsecond step?}
-  known -- no --> landed([Dashboard])
+  known -- no --> landed
   known -- "yes: code\nor passkey" --> landed
   gs -- "yes: I have an invite" --> signup
   gs -- "no: my own instance" --> walk[Walkthrough, same page:\nrequirements, deploy,\noperator sign-in, invite]
-  signup -- valid invite --> role{Joining as owner\nor manager?}
-  role -- yes --> enrol[Set up a second step:\npassword, emailed code,\nthen app or passkey]
-  role -- "viewer: offered,\nSkip for now" --> invited
+  signup -- "valid invite,\nany role" --> enrol[Set up a second step:\npassword, emailed code,\nthen passkey or app]
   enrol --> invited([Dashboard of the\ninvited entity])
 ```
 
@@ -27,5 +26,5 @@ flowchart TD
 - **Every sign-in lands on a dashboard.** Account creation also creates the user's own Person entity, so there is no signed-in state without an entity (design-system-spec.md § Entities & membership). Login lands on the last-viewed entity, else that Person entity; the operator's first sign-in after setup lands on the operator's own Person entity.
 - **Sign up is invite-gated.** The code arrives pre-filled and validated from an invite link, or is typed. A valid invite names the inviter and the entity. The invite is common to both account paths (Google or GitHub, or email + password), and creating the account lands on the dashboard of the invited entity.
 - An invalid or used code keeps the visitor on Sign up with an inline error under the field; it never sends them to a dead end.
-- **A second step for owners and managers.** An invitee joining as owner or manager sets up an authenticator app or a passkey on Sign up before landing, then receives backup codes; a viewer is offered the same step with **Skip for now**. Choosing Google or GitHub exempts no one. Sign in asks for the code or passkey only on a new device. Flow 5.11.
+- **A second step for every invitee.** Every invitee, viewers included, sets up a passkey or an authenticator app after Sign up and before anything shared opens; the app comes with backup codes. Sign up says so before Create account. Choosing Google or GitHub exempts no one. A passkey signs in by itself; a password or provider sign-in asks for the code or a passkey. Flows 5.11 and 5.16.
 - **Home box on a `.local` name.** Login and Sign up render no Google or GitHub button and no "or" divider; one line in their place reads "Google and GitHub sign-in are not available on this home box, because it runs on a local network name (polycarpic.local). Sign in with your email, password and second step." (`login.html#local`). On a home box with a real domain, the buttons show as usual.
