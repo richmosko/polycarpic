@@ -82,3 +82,13 @@ Update to the note above: the held-raise elements were removed from `styled-scre
 ### @team-lead — 2026-11-30
 
 Feature started. Branch: `feature/poly-129-entities-screen-invitations`. Stage 1 is design only, as the Principal required: POLY-129a (architect: what exists), POLY-129b (seceng: design conditions), POLY-129c (ux: the Entities screen and the whole invitation experience). No build sub-issue is filed until the Principal has reviewed the design; the split into one PR or two is decided at that review.
+
+### @team-lead — 2026-11-30
+
+Design review with the Principal, 2026-11-30, on the flow in `process/cairn/reviews/POLY-129/flow-proposal.md` @ b9789d1d. Decided so far:
+- The flow and its definition of accepting are approved: Accept is a button on an invitation page that shows the offer; decide first, set up multi-factor authentication second.
+- D2 no: the inviter and entity are not named before the person has signed in or signed up as the invited address ("that information is already sent in the email invite"). The signed-out page says only "You've been invited to Polycarpic"; a wrong account sees no names. No public name lookup is built.
+- D1 no, D3 yes, D4 yes, D5 yes, D6 no: seceng's and ux's recommendations.
+- An entity invitation expires after 7 days for now. Later, not here: the inviter chooses the expiry.
+- Anyone who may invite may invite an address with no account, which creates a new account, within the caps (seceng C6) plus a low cap on how many new accounts one user's invitations can create; the number is set at the ruling, as an instance setting the operator can change (0 allowed). An invitation with no entity from the UI and the per-user allocation belong to POLY-173* (instance administration).
+Still open with the Principal: A6 ("Invite as manager instead" on a refused raise) and whether to split into two PRs.
