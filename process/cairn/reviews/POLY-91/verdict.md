@@ -7,7 +7,7 @@ red** (below); it is fixed here, and CI has not been re-run by qa.
 
 ## Found by CI, not by qa
 
-CI's db job failed 1 of 71 files: `enter-session-slide` "I3: the migration clamps every existing row the same way", `refused
+The run's other red job, `app`, is the aggregate and names only `db`. CI's db job failed 1 of 71 files: `enter-session-slide` "I3: the migration clamps every existing row the same way", `refused
 (not-a-prefix) … #28 0027_passkey_sign_in`. Reproduced locally (1 red, 12 green). Cause: the fixture's "before 0027" journal
 removed 0027 alone, so with 0028 present the applied list was no longer a prefix. It is the K5 pattern. 0027 and its journal
 entry are unchanged and 0028's entry is a plain append: no fault in 0028. Fixed in the test: drop every entry from 0027 on.
@@ -37,8 +37,9 @@ pattern. A search of `tests/` for journal filters now finds `auth-service-grants
 | ~~`docs/DESIGN/design-system-spec.md` 665~~ | **cleared at 94e1bfb2**: was "Accepting a raise reaches the same block from the Role raise waiting notice." It was there at aa9acdf5; qa's first search missed it | ux-designer |
 | ~~`docs/SECURITY/index.html` 626~~ | **cleared at f245386b** (SECURITY 1.28.2, read in the diff): was "A raised owner still waiting for enrolment …" | seceng |
 
-Also seen, outside the criterion: ARCH §3.1c's section hint still quotes PRD §5 "a viewer promoted to manager or owner enrols
-before the new role takes effect". The quote does not say held; PM's and architect's call.
+Also seen, outside the criterion: ARCH §3.1c's section hint quoted the old PRD §5 sentence ("… enrols before the new role takes
+effect"). PM and architect reworded both while the CI fix was made (cf8be48f, a0d40c82); the old sentence no longer appears in
+either file (searched; the new wording was not reviewed by qa).
 
 Re-search at 94e1bfb2 (ARCH, SECURITY, DESIGN; held-raise names, "raise" near waits/waiting/held/parked/promote, "accept a
 raise", "raise waiting"): the other matches are the refusal itself, the rejected alternative (ARCH §3.1c), the test line that
