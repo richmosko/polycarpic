@@ -74,3 +74,7 @@ Approved by the Principal on 2026-11-30, to be built here: the "An invitation is
 ### @team-lead — 2026-11-30
 
 From POLY-91 (Principal, 2026-11-30: a raise for a member with no multi-factor authentication is refused, not held; DESIGN 0.24.1 @ a6b0de00). The styled screen `docs/DESIGN/styled-screens/entities.html` still draws a held raise: the Waiting badge row (line 107), the raise-cancelled notices (162–163) and the Cancel raise modal (184); its spec inventory row (design-system-spec.md line 943) and the screen caption in index.html (line 784) match the file. Redraw all three in this issue's design stage, with the refused-raise message (the owner is told the member must set up multi-factor authentication first).
+
+### @team-lead — 2026-11-30
+
+Update to the note above: the held-raise elements were removed from `styled-screens/entities.html`, its caption and the spec's inventory row in POLY-91 (DESIGN 0.24.2 @ df6dcc6a, 94e1bfb2). What remains for this issue's design stage is the new part only: the message an owner sees when a raise is refused because the member has no multi-factor authentication (database answer 42501 `second_step_required`), and how a claimed invitation to a higher role shows for someone already seated.

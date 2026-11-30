@@ -15,14 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Role raise without MFA (was "Held role raise")
-- **Issue:** `POLY-91` (cairn)
-- **Milestone:** POLY-M1
-- **Branch:** `feature/poly-91-role-raise-without-mfa`
-- **Started:** 2026-11-30
-- **Goal:** a raise for a member with no multi-factor authentication is refused cleanly on both paths, and the two invitation defects from POLY-89 are fixed.
-- **Status:** In Review, PR [#174](https://github.com/richmosko/polycarpic/pull/174)
-- **Last merged:** POLY-172 (Remove spikes from the repo), 2026-11-30, PR [#173](https://github.com/richmosko/polycarpic/pull/173); before it POLY-169, PR [#172](https://github.com/richmosko/polycarpic/pull/172), deployed to staging 11:07 UTC.
+_None. POLY-91 (Role raise without MFA; was "Held role raise") merged 2026-11-30 via PR [#174](https://github.com/richmosko/polycarpic/pull/174) — PRD 1.6.2, ARCH 1.38.4, SECURITY 1.28.2, DESIGN 0.24.2; migration 0028. Rescoped by the Principal (`process/DECISIONS.md`): a raise for a member with no multi-factor authentication is refused, not held; a claimed invitation to a higher role applies as a raise at enrolment; the seating policies are narrowed; the migration scanner refuses quoted role and `set_config` forms. The approval-path half is ruled and built in POLY-112. Before it the same day: POLY-172 (PR [#173](https://github.com/richmosko/polycarpic/pull/173)) and POLY-169 (PR [#172](https://github.com/richmosko/polycarpic/pull/172))._
 
 - **Next:** the rest of POLY-M1: POLY-129 (the invitation experience, design first), POLY-133, POLY-134, POLY-106. POLY-143 (CI and test time, with a redundancy audit) runs straight after POLY-M1 closes (`process/DECISIONS.md`, 2026-11-30). CI's browser step runs 8.8 min against a 10-minute cap.
 

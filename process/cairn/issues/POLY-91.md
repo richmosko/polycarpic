@@ -1,7 +1,7 @@
 ---
 id: POLY-91
 title: Role raise without MFA
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -92,3 +92,7 @@ Plan gate: seceng conditions @ b537231c (19), ruling @ da3492b3 (R1–R5, migrat
 ### @team-lead — 2026-11-30
 
 PR opened: https://github.com/richmosko/polycarpic/pull/174. Verdict pass @ a9cc31d1 (verified code at fc97d2c4), security review approved @ ecde0764, architecture review @ 940d0d01. A dispatched CI run on aa9acdf5 failed one db test (enter-session-slide I3, a journal fixture); fixed in the test at fc97d2c4. Awaiting the PR's CI.
+
+### @team-lead — 2026-11-30
+
+PR #174 CI green on 8718c8c6 (first full run since the I3 test fix). Teammates shut down, nine worktrees removed clean. Validate passed; merging via PR #174. Closing. Criterion 2 stays open by design, deferred to POLY-112 (ruled: ruling R2, seceng A1–A5); lock order to check there (arch-review). Follow-ups: POLY-129 (refused-raise message), POLY-115 (deletion for a reset member), POLY-143 (journal fixtures), POLY-134 (scanner forms beyond AD7, e.g. dynamic EXECUTE).
