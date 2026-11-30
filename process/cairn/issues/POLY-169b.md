@@ -10,11 +10,11 @@ paths: [process/cairn/issues/POLY-169.md, process/cairn/reviews/POLY-169/**, pro
 stage: plan
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 3
-actual.cost_usd: "8.3998"
-actual.tokens: 19772923
-actual.gate_cycles: 8
-actual.wall_clock: 43
-ratio: "0.56"
+actual.cost_usd: "8.9892"
+actual.tokens: 21845913
+actual.gate_cycles: 9
+actual.wall_clock: 45
+ratio: "0.60"
 labels: [auth, security, bloat]
 priority: null
 pr: null
