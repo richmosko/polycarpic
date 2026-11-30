@@ -117,7 +117,7 @@ export const flows = (name: string): any[] => (existsSync(join(AUTH_DIR, name)) 
 /** Opens the set-up dialog if it is not already open (the gate's `?setup=1` opens it on load; Settings has a button). */
 export async function openSetup(page: Page): Promise<Locator> {
   const dlg = page.getByRole('dialog');
-  if (!(await dlg.isVisible().catch(() => false))) await page.getByRole('button', { name: 'Set up second step' }).first().click();
+  if (!(await dlg.isVisible().catch(() => false))) await page.getByRole('button', { name: 'Set up multi-factor authentication' }).first().click();
   await expect(dlg).toBeVisible();
   return dlg;
 }
@@ -140,14 +140,14 @@ export async function enrolByAppToCodes(page: Page, email: string): Promise<{ ke
   await dlg.getByLabel('Code from the email').fill(code);
   await slot('/second-step/confirm-code');
   await dlg.getByRole('button', { name: 'Continue' }).click();
-  await dlg.getByRole('radio', { name: /authenticator app/i }).click(); // the default, chosen explicitly
+  await dlg.getByRole('radio', { name: /authenticator app/i }).click(); // Passkey leads since POLY-169, so the app is chosen
   await dlg.getByLabel('Your password, again').fill(PASSWORD); // step 3 asks it again for /two-factor/enable (R3.3), then shows the QR code
   await dlg.getByRole('button', { name: 'Show the QR code' }).click();
   const key = ((await dlg.getByTestId('totp-key').textContent()) ?? '').replace(/\s/g, '');
   expect(key, 'the typed-out key').toMatch(/^[A-Z2-7]{16,}$/);
   await dlg.getByLabel('Enter the 6-digit code it shows').fill(totp(key));
   await slot('/two-factor/verify-totp');
-  await dlg.getByRole('button', { name: 'Turn on second step' }).click();
+  await dlg.getByRole('button', { name: 'Turn on multi-factor authentication' }).click();
   await expect(dlg.getByTestId('backup-code')).toHaveCount(10);
   const codes = (await dlg.getByTestId('backup-code').allTextContents()).map((c) => c.trim());
   return { key, codes };

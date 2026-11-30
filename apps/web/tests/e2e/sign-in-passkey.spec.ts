@@ -23,13 +23,20 @@ async function press(page: Page) {
   await slot('/passkey/verify-authentication');
   await button(page).click();
 }
-/** The one alert a failed press shows; the person stays on Sign in with no session. */
-async function refusalText(page: Page): Promise<string> {
-  const alert = page.getByRole('alert');
-  await expect(alert).toBeVisible();
+/** DESIGN 5.16's notes, word for word (mfa-inventory and login.html). */
+const NOTE = {
+  none: 'No passkey was used, so you’re not signed in. Try again, or sign in with your email and password.',
+  refused: 'That passkey wasn’t accepted. Try again, or sign in with your email and password. A passkey that was removed or replaced no longer works.',
+  held: 'That passkey is too new to sign in with. A new passkey works for sign-in a day after it was added. Until then, sign in with your email and password.',
+  fault: 'Sign-in isn’t working right now. The problem is on our side, not with your passkey. Nothing was changed. Try again in a few minutes.',
+} as const;
+/** The one note a failed press shows (a status or an alert); the person stays on Sign in with no session. */
+async function noted(page: Page, note: keyof typeof NOTE): Promise<void> {
+  const shown = page.getByRole('alert').or(page.getByRole('status'));
+  await expect(shown).toHaveText(NOTE[note]);
+  await expect(shown, 'one note').toHaveCount(1);
   expect(new URL(page.url()).pathname).toBe('/sign-in');
   expect(await cookieNames(page)).not.toContain('__Host-poly_handle');
-  return ((await alert.textContent()) ?? '').replace(/\s+/g, ' ').trim();
 }
 
 for (const [transport, key] of [['internal', 'pkint'], ['usb', 'pkusb']] as const)
@@ -50,16 +57,15 @@ test('[red] K6: an authenticator that cannot verify the user signs nobody in  [r
   await virtualAuthenticator(page, { userVerified: false, credential: user('pkuv') });
   await open(page);
   await press(page);
-  await refusalText(page);
+  await noted(page, 'none'); // the browser's own refusal: with user verification required it offers no credential
 });
 
 test('[red] B2: no passkey on the device, a cancelled prompt and an aborted one show one message, send no assertion, and say nothing of an account  [red if: the three read differently, or one claims no account exists]', async ({ page, context }) => {
-  const texts: string[] = [];
   const run = async (p: Page, prepare: () => Promise<unknown>) => {
     await prepare();
     const seen = await open(p);
     await press(p);
-    texts.push(await refusalText(p));
+    await noted(p, 'none');
     expect(seen.auth.filter((r) => r.path === '/passkey/verify-authentication')).toEqual([]);
   };
   await run(page, () => virtualAuthenticator(page));
@@ -67,24 +73,32 @@ test('[red] B2: no passkey on the device, a cancelled prompt and an aborted one 
     const p = await context.newPage();
     await run(p, () => p.addInitScript((n) => { navigator.credentials.get = () => Promise.reject(new DOMException('qa', n)); }, name));
   }
-  expect(new Set(texts).size, JSON.stringify(texts)).toBe(1);
-  expect(texts[0]).not.toMatch(/no account|account (does not|doesn’t|doesn't) exist|not registered|none of your/i);
 });
 
-test('[red] B3, B4 as the page shows them: a key the server does not know and a held one read differently; only the held one speaks of a day; neither names an account or a time  [red if: held reads as unknown, or either says more]', async ({ browser }) => {
-  const texts: Record<string, string> = {};
-  for (const key of ['pkgone', 'pkheld'] as const) {
+test('[red] B3, B4 as the page shows them: a key the server does not know reads "not accepted", a held one reads "too new", and neither is the fault note  [red if: held reads as unknown, either says more, or a refusal reads as our fault (A5.6)]', async ({ browser }) => {
+  for (const [key, note] of [['pkgone', 'refused'], ['pkheld', 'held']] as const) {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     await virtualAuthenticator(page, { credential: user(key) });
     await open(page);
     await press(page);
-    texts[key] = await refusalText(page);
-    expect(texts[key]).not.toContain(user(key).email);
-    expect(texts[key]).not.toMatch(/\b\d{1,2}:\d{2}\b|\bUTC\b|no account/i);
+    await noted(page, note);
+    await expect(page.locator('body')).not.toContainText(NOTE.fault);
     await context.close();
   }
-  expect(texts.pkheld).not.toBe(texts.pkgone);
-  expect(texts.pkheld).toMatch(/\bday\b/i);
-  expect(texts.pkgone).not.toMatch(/\bday\b|\bhold\b|\bheld\b/i);
 });
+
+// seceng A5.6: the fault note is for a 5xx on either passkey request, and for no answer. Planted at the browser: nothing reaches the service.
+for (const [label, path, plant] of [
+  ['a 500 on the options', 'generate-authenticate-options', { status: 500, json: { code: 'x', message: 'x' } }],
+  ['a 500 on the verification', 'verify-authentication', { status: 500, json: { code: 'sign_in_failed', message: 'sign_in_failed' } }],
+  ['a network failure on the options', 'generate-authenticate-options', 'abort'],
+  ['a network failure on the verification', 'verify-authentication', 'abort'],
+] as const)
+  test(`A5.6: ${label} shows the "not working right now" note  [red if: our fault reads as the passkey's, or as nothing]`, async ({ page }) => {
+    await virtualAuthenticator(page, { credential: user('pkint') });
+    await page.route(`**/api/auth/passkey/${path}`, (route) => (plant === 'abort' ? route.abort('connectionrefused') : route.fulfill(plant)));
+    await open(page);
+    await button(page).click(); // no limiter slot: the planted request never reaches the service
+    await noted(page, 'fault');
+  });

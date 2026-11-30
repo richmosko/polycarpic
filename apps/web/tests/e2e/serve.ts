@@ -154,7 +154,10 @@ writeSecret('lock-users.json', lockUsers);
 // POLY-169 (passkey-fixtures.ts): one user per spec case, so no case shares a session, a passkey counter or a hold.
 const { seedPasskeyUsers } = await import('./passkey-fixtures.ts');
 seedPasskeyUsers({ db, origin, sharedEntityId: SHARED, ownerId: OWNER_ID, hash, outDir: join(here, '.auth'), must, softAuthenticator });
-for (const key of ['vera', 'pend', 'idle', 'idlev'] as const) writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
+for (const key of ['vera', 'pend', 'idle', 'idlev', 'dina', 'rita'] as const) writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
+// Hilda has an authenticator app and is signed in: the offer's "Add a passkey" for a user who already has a method (O3).
+addPlain('Hilda Held', 'hilda@e2e.test');
+writeSecret('hilda.json', state((await enrolTotp('hilda@e2e.test')).verified));
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));
 await close();
