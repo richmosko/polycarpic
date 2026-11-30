@@ -118,3 +118,7 @@ From POLY-169 (2026-11-30), measured: CI's browser step ran 115 tests in 6.0 min
 ### @team-lead — 2026-11-30
 
 Measured in POLY-169 (qa-169's verdict, `process/cairn/reviews/POLY-169/verdict.md`): in one 152-test browser run the two workers waited 722 s between them for the sign-in service's real five-a-minute limit (`.auth/slot-waits.jsonl`; 455 s of it on `/sign-in/email`); this is the likely driver of the browser suite's growth (not isolated). Same day, same Mac: db 335 s for 1742 tests on main against 332 s for 1900 on the branch (no measurable change); browser 5.6 min for 115 tests against 8.3 min for 157. CI's Web e2e step: 6.0 min before, 8.3 min at 152 to 155 tests, limit 10 min.
+
+### @team-lead — 2026-11-30
+
+Second sighting of the port flake, on POLY-169's PR (run 46400863838, db job, first attempt; green on a rerun of the job): `tests/db/auth-service-main.test.ts`, "the database lost under the auth service (POLY-160 R5)", `listen EADDRINUSE 0.0.0.0:41620`. The fix is on POLY-155 (comment of 2026-11-25): take a free port from the OS, or retry on EADDRINUSE; check the worker and web outage tests for the same scheme. It was to be the first commit of the next loop touching `tests/db`; three loops touched it and none did. First item of this loop.

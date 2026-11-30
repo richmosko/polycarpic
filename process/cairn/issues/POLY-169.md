@@ -1,14 +1,14 @@
 ---
 id: POLY-169
 title: Passkey sign-in, second step for all
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: backend-lead
 labels: [auth, security]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/172
 created: 2026-11-29
 updated: 2026-11-30
 ---
@@ -72,3 +72,7 @@ Staging data checked before the merge, read-only, by the team-lead with the Prin
 - No invitation pending. `public.session`: 0 rows, so the one-day clamp shortens nothing.
 - 27 migrations applied (through 0026); 0027 is next.
 Expected at the merge: the box's timer deploys within minutes and 0027 applies cleanly. Not shown by this check: the deploy itself.
+
+### @team-lead — 2026-11-30
+
+Validate passed; merging via PR #172 under the Principal's delegation of 2026-11-30 ("Drive the rest of the Issue… merge when everything is complete"). Gates: seceng conditions 567692c0 (A1 to A5); ruling d90b1397 (A1 to A5); design approved by the Principal, final 240644d0 and the vocabulary pass 03068ba6; tests red in slices (85a9ac6f, ac7aee54) and by plant for the cases written after the build; builds 8a20b465, c0b19b76 and d701f5f8 (backend), a2ecf089 to 93f57e4e (frontend), 91cce5c2 (gate pins); seceng's build review approved with nothing open (4a3436aa, last delta d6e54c5a); architect's review, no blocking finding (593076e8); verdict 857ab4f4 on head d7c0b566, pass. PR CI on 7a0d143f: run 46400863838, 10 of 10 green; its db job failed once on the known port flake in `tests/db/auth-service-main.test.ts` (EADDRINUSE 0.0.0.0:41620; POLY-155's comment of 2026-11-25) and passed on a rerun of that job alone, same commit. Web e2e step 8.8 min. Head-match PASS against d7c0b566. Finish gate: the cairn Python suite failed one file, `test_otel_receiver_watchdog_attribution.py`, in the full serial run and passed alone (POLY-143). Loop cost by the scorecard at the PR: $228.14. The staging box deploys this merge within minutes and applies migration 0027.
