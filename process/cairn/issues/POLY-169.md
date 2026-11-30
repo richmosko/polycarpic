@@ -10,7 +10,7 @@ labels: [auth, security]
 priority: null
 pr: null
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 The Principal's decisions of 2026-11-29 (`process/DECISIONS.md`): every account needs a second step, viewers included; a passkey can be the whole sign-in; signing in offers passkey set-up; a session ends after one day without use. User-facing pages go design-first: ux-designer styles the sign-in button, the set-up offer and the viewer invitation wording before the build.
@@ -60,3 +60,13 @@ Decided by the Principal on 2026-11-30 (`process/DECISIONS.md`): user-facing tex
 ### @team-lead — 2026-11-29
 
 Design gate: the Principal approved the design's layout on 2026-11-30 (screens @ 240644d0, Sign up as redesigned after their review). The wording changes once more with the vocabulary decision ("multi-factor authentication"); ux-169's pass and its string inventory are the last design commit. frontend-169 starts on structure now and takes strings from the inventory.
+
+### @team-lead — 2026-11-30
+
+Staging data checked before the merge, read-only, by the team-lead with the Principal's go-ahead (2026-11-30, about 09:50Z; `BEGIN TRANSACTION READ ONLY` as postgres in the staging stack, rolled back). This is seceng's M1 and the verdict's "0027 has not been applied to staging's data".
+- `public.passkey`: 0 rows, so 0 duplicate `credential_id`; K5's unique constraint will apply. No registered key exists for K7 to affect.
+- One user: no multi-factor authentication set, no passkey, no TOTP row, no credential password; two accounts, `github` and `google` (the provider-only case, O4).
+- One entity, the user's own Person; one membership, owner on it, sole member; so `own_person_exempt` holds and V1/P3 change nothing for it.
+- No invitation pending. `public.session`: 0 rows, so the one-day clamp shortens nothing.
+- 27 migrations applied (through 0026); 0027 is next.
+Expected at the merge: the box's timer deploys within minutes and 0027 applies cleanly. Not shown by this check: the deploy itself.
