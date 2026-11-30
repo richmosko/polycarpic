@@ -92,6 +92,18 @@ tests that changed was loosened.
     `('app.reset_code', 'reset_code_no_truncate')` to `trig`.
   - A test (qa): the gate fails, naming the trigger, when it is dropped, disabled, or bound to another function.
 
+- **F1 closed** (`red-run.md` @ fe4ba03f, "Security-bearing cases…"). Each plant went red and was restored, with `git status` shown:
+  - (a) `#email-not-sent` on any refused send but the real 502;
+  - (b) the fault note on 401, and on 403;
+  - (c) `confirm-code` sent with the read-out code unconfirmed, or after a refused one. No method appears under the plant, because R3
+    holds in the database, so the case is asserted on what the page sends;
+  - (d) A5.1 answering 500 with the `try` removed.
+  O4's no-password field and V3's set-up page data were added and also shown red by plant.
+- **F3 verified:** `gate-check.sql` @ 91cce5c2 carries the four entries as ruled. `tests/db/gate-check` covers the trigger dropped,
+  disabled, rebound and narrowed to INSERT, and `reset_code_no_truncate` dropped and disabled: 6 of 6 green, and all 6 red with the
+  rows taken out.
+- **Verdict stands: approved, with nothing open.**
+
 ## Not in scope here
 
 - The SECURITY edit (C-03, §4.1, T-107, R-37, §9) lands in the same stage, as a separate commit.
