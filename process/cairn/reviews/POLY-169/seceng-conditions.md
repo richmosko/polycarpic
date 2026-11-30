@@ -365,6 +365,15 @@ the build that makes it pass. Every refusal names its status, its `code` and its
   - a database fault in the route still gives 500;
   - the suppressed 200 is unchanged.
   - e2e: each answer in A5.4 reaches its state, and `#email-not-sent` appears on the 502 alone.
+- A5.6 **The passkey button's fault notice** (`login.html#passkey-unavailable`): "Sign-in isn't working right now. The problem is on
+  our side, not with your passkey. Nothing was changed. Try again in a few minutes."
+  - It is shown for any 5xx on either passkey request, and when the server cannot be reached.
+  - It meets B3 and B7: one text for every cause, before or after an assertion. So it does not tell a verified key from an unchecked
+    one, and it names no account.
+  - "not with your passkey" is a reassurance, not a finding. It is allowed because the text is the same whether or not a key was ever
+    checked.
+  - It never appears for 401 `passkey_not_accepted` or 403 `method_on_hold`, and those never show it. e2e: a planted 500 and a
+    network failure each show it, and B3's and B4's answers never do.
 
 ## Measurements before the build
 
