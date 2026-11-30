@@ -51,9 +51,10 @@
     else error = 'That passkey could not be removed. The database may refuse removing your last method.';
   }
 
-  const btn = 'border-border bg-card hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
-  // On a phone the controls drop under the words: the words keep a readable width and nothing leaves the card.
-  const row = 'border-border flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t py-3 first:border-t-0 [&>:first-child]:min-w-48 [&>:first-child]:flex-1';
+  const btn = 'border-border bg-card hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
+  // screen.css's phone rule: below 760px a row that holds buttons gives its words the full width, and the actions sit under them,
+  // left-aligned and wrapping. A row with only a badge keeps its one line.
+  const row = 'border-border flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t py-3 first:border-t-0 [&>:first-child]:min-w-48 [&>:first-child]:flex-1 max-[760px]:has-[button]:[&>:first-child]:basis-full';
 </script>
 
 <h1 class="font-heading mb-4 text-xl font-semibold">Settings</h1>
@@ -83,7 +84,7 @@
         <div class="text-sm font-medium">Multi-factor authentication (MFA)</div>
         <div class="text-muted-foreground text-xs">{data.held ? 'Off. Required for your account.' : 'Off. You need it before you share an entity or join one shared with you.'}</div>
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
+      <div class="flex flex-wrap items-center justify-end gap-2 max-[760px]:justify-start">
         <span class="border-border rounded-full border px-2 py-0.5 text-xs">Off</span>
         <button type="button" class={btn} aria-haspopup="dialog" onclick={() => (open = 'setup')}>Set up multi-factor authentication</button>
       </div>
@@ -157,7 +158,7 @@
 </section>
 
 {#snippet addButtons()}
-  <div class="ml-auto flex flex-wrap justify-end gap-2">
+  <div class="ml-auto flex flex-wrap justify-end gap-2 max-[760px]:ml-0 max-[760px]:justify-start">
     {#if states.addPasskey !== 'hidden'}
       <button type="button" class={btn} onclick={() => stepUp('Adding a passkey', () => (open = 'addPasskey'))}>Add passkey</button>
     {/if}
