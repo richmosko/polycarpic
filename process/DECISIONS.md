@@ -1250,3 +1250,13 @@ Add new decisions ABOVE this comment, newest first.
 **Cost:** the architect estimates +$15–30 for the whole loop, seceng +$25–45 in teammate cost; both unmeasured.
 **Supersedes:** the Principal's same-day acceptance that a gated viewer who will not enrol has no way out; that case no longer arises for a new invitee.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The product says "multi-factor authentication", not "second step"
+**Decision:** every user-facing string names the feature "multi-factor authentication": screens, dialogs, buttons, Settings, emails, and the wording in DESIGN and PRD. Two rules: it is spelled out, and "MFA" never stands alone before a newcomer (a Settings label may read "Multi-factor authentication (MFA)"); wherever a person first meets it, the plain gloss stays beside it ("a quick check that it's really you, usually Face ID or your fingerprint"). Internal names do not change: routes such as `/settings/second-step`, database functions, test and file names. The change is made in POLY-169.
+**Why:** the Principal found "second step" wonky and asked whether the standard term is multi-factor authentication. It is the standards term (NIST; SECURITY C-03 and the operator's `reset-mfa` already use it), and it stays true for a passkey, which the 2026-11-29 decision made the whole sign-in: a passkey is two factors in one action, so for that person there is no second step. No earlier decision chose "second step"; it was a plain-language habit of the early design.
+**Alternatives considered:**
+- "Second authentication step" (the Principal's first suggestion; more illuminating than "second step", still untrue for a passkey).
+- "Two-factor authentication" or "two-step verification" (the consumer terms at Apple, Google and Microsoft).
+- The new term only where a person first meets it, the short form after; or on one button only.
+**Cost:** the team-lead's guess is $15–25 on top of POLY-169, unmeasured; the architect scopes the built strings.
+**Approved by:** Principal (2026-11-30).

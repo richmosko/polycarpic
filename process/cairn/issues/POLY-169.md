@@ -52,3 +52,7 @@ Rulings in: seceng's conditions `process/cairn/reviews/POLY-169/seceng-condition
 ### @team-lead — 2026-11-29
 
 The Principal chose option B on 2026-11-30 (`process/DECISIONS.md`): a viewer invitation stays claimed and pending until the invitee has a second step; they are seated in the enrolling transaction; the ruled gate stays as the backstop for a seated viewer after an operator reset. Criterion 1 is reworded to match. Also approved the same day: R-37's narrower residual (seceng P1). The architect and seceng each add an addendum; qa's held viewer-gate tests (b2e0b7b1) are revised from it.
+
+### @team-lead — 2026-11-29
+
+Decided by the Principal on 2026-11-30 (`process/DECISIONS.md`): user-facing text says "multi-factor authentication", not "second step", everywhere (screens, dialogs, Settings, emails, DESIGN, PRD), spelled out, with the plain gloss at first meeting; internal names are unchanged. Also from the Principal's design review the same day: the passkey button stays at the top of Sign in; one signed-out message for both limits; Sign up was redesigned after their review (design @ 240644d0) and awaits their approval. Treat the vocabulary change as an acceptance criterion of this issue.
