@@ -18,7 +18,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>architect</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.38.3</span>
+    <span><strong>Version:</strong> 1.38.4</span>
     <span><strong>Last updated:</strong> 2026-11-30</span>
   </div>
 </header>
@@ -357,7 +357,7 @@ stateDiagram-v2
   </ul>
 
   <h3 id="held-role">3.1c A raise to manager or owner needs the second step</h3>
-  <p class="section-hint">SECURITY §4.1, C-03; PRD §5 ("a viewer promoted to manager or owner enrols before the new role takes effect"); DESIGN second-step flow. Meets SECURITY A-25 / C-03 / T-81: the stored role every check reads never rises to manager or owner for a member without a second step.</p>
+  <p class="section-hint">SECURITY §4.1, C-03; PRD §5, the multi-factor authentication requirement ("The system shall refuse to raise a member without it to manager or owner; the raise can be made again once they have set it up."); DESIGN second-step flow. Meets SECURITY A-25 / C-03 / T-81: the stored role every check reads never rises to manager or owner for a member without a second step.</p>
   <p><strong>Choice: refuse the raise.</strong> No write makes a member manager or owner while their <code>second_step_at</code> is null; the raiser raises again once the member has enrolled. Since every seat on a shared entity needs a second step, the only seated member without one is one whose methods an operator has reset, and that member reaches nothing but the set-up page until they enrol. The reset leaves their existing role in place and it resumes at enrolment, so refusing a raise in that window is consistent with it. The rejected alternative, parking the raise in pending columns and promoting it at enrolment, adds security-sensitive state and code to save an owner one repeated action in a rare window.</p>
   <pre class="mermaid">
 flowchart LR
