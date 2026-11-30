@@ -159,8 +159,8 @@ describe('R3.2, R3.3 a method added after the first is held, and its notice is w
     expect((await e.handle(post('/two-factor/disable', { password: PW }, c2), auth)).status).toBe(200);
     await enrol(e, auth, mm, y.u);
     expect(holds(e, y.u.id), 'rule 2: held after the user removed their own').toHaveLength(1);
-    await operatorReset(e, y.u.email);
-    await enrol(e, auth, mm, y.u);
+    const readOut = await operatorReset(e, y.u.email);
+    await enrol(e, auth, mm, y.u, readOut);
     expect(holds(e, y.u.id), 'after reset-mfa the add is a first set-up: no new hold').toHaveLength(1);
   });
   it('R3.10.7 two passkeys added in one transaction write ONE method_added row naming both methods, and two holds sharing its id [red if: a merged add writes two mails, or one hold]', async () => {

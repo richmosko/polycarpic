@@ -138,6 +138,8 @@ const DEF137: [sig: string, owner: string, exec: string | null][] = [
   ['app.note_codes_replaced()', 'poly_govern', null], ['app.note_password_changed()', 'poly_govern', null],
   // POLY-171 R2.6 (seceng A9): the operator's reset joins the definer pins
   ['app.reset_second_step(text)', 'poly_govern', 'poly_operator'],
+  // POLY-169 R9: the read-out code's check
+  ['app.confirm_reset_code(text)', 'poly_govern', 'poly_auth'],
 ];
 const TRIG137: [tbl: string, name: string, runs: string][] = [
   ['public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'], ['public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'],
@@ -172,6 +174,8 @@ const plants137: Plant[] = [
   ['check_factor_removal body no longer names method_hold', `UPDATE pg_proc SET prosrc = replace(prosrc, 'method_hold', 'x') WHERE oid = 'app.check_factor_removal(uuid,text,uuid)'::regprocedure`, 'function app.check_factor_removal(uuid,text,uuid): its body does not mention method_hold'],
   // POLY-171 R2.6: the reset's body queues its notice (the same tripwire as line 17; the proof is tests/db/second-step-reset.test.ts A1, A2)
   ['reset_second_step body no longer names mail_outbox', `UPDATE pg_proc SET prosrc = replace(prosrc, 'mail_outbox', 'x') WHERE oid = 'app.reset_second_step(text)'::regprocedure`, 'function app.reset_second_step(text): its body does not mention mail_outbox'],
+  // POLY-169 R9: the re-created reset's body also draws its read-out code (tripwire; the proof is second-step-reset.test.ts R1)
+  ['reset_second_step body no longer names app.reset_code', `UPDATE pg_proc SET prosrc = replace(prosrc, 'app.reset_code', 'app.x') WHERE oid = 'app.reset_second_step(text)'::regprocedure`, 'function app.reset_second_step(text): its body does not mention app.reset_code'],
   // 18. the definers
   ...DEF137.flatMap(([f, owner, exec]): Plant[] => [
     [`${f} dropped`, `DROP FUNCTION ${f} CASCADE`, `function ${f}: missing`],

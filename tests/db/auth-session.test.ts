@@ -4,6 +4,7 @@
 // Titles end with [red if: <mutation>].
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PW, boot, get, post, teardown, type Env } from './helpers/auth';
+import { age } from './helpers/auth-service';
 import { handleOf } from './helpers/handle';
 import { must } from './helpers/sql';
 
@@ -140,7 +141,7 @@ describe('withSession: the shell, the caps and the idle bound (S14, S15)', () =>
   it('30-day absolute cap: a 31-day-old session that keeps being refreshed is refused by withSession and on /api/auth/*; the row is deleted and the cookie expired  [red if: only BetterAuth\'s sliding expiry applies]', async () => {
     const u = e.seedUser();
     const { cookie } = await e.signIn(u.email, auth);
-    must(`UPDATE public.session SET created_at = now() - interval '31 days', updated_at = now(), expires_at = now() + interval '6 days' WHERE user_id = '${u.id}'`, e.db);
+    age(e, u.id, { createdDaysAgo: 31, expiresInDays: 6, updatedDaysAgo: 0 }); // expiry first, then created_at: POLY-169 I3 clamps at the write of expires_at
     const viaApi = await e.handle(get('/list-accounts', cookie), auth);
     expect(viaApi.status).toBe(401);
     expect(e.count(`SELECT 1 FROM public.session WHERE user_id = '${u.id}'`)).toBe(0);
@@ -148,14 +149,17 @@ describe('withSession: the shell, the caps and the idle bound (S14, S15)', () =>
     expect(viaApi.headers.getSetCookie().some((c) => /^__Host-poly_handle=;.*max-age=0/i.test(c)), 'the cap also clears the handle cookie').toBe(true);
     // and by handle, with a freshly capped session
     const again = await e.signIn(u.email, auth);
-    must(`UPDATE public.session SET created_at = now() - interval '31 days', updated_at = now(), expires_at = now() + interval '6 days' WHERE user_id = '${u.id}'`, e.db);
+    age(e, u.id, { createdDaysAgo: 31, expiresInDays: 6, updatedDaysAgo: 0 });
+    expect(must(`SELECT expires_at > now() FROM public.session WHERE user_id = '${u.id}'`, e.db).rows[0]![0], 'the fixture: only the cap refuses it').toBe('t');
     await expect(bySession(handleOf(again.res)!, async () => 1)).rejects.toBeInstanceOf(e.dbm.NoLiveSession);
   });
 
-  it('7-day idle: an 8-day-idle session is refused by handle and on /api/auth  [red if: expiresIn is not 7 days]', async () => {
+  // POLY-169 AC 7, I1, I5(a): the idle bound is one day.
+  it('1-day idle: a real sign-in with no request for 24 h 1 m is refused by handle and on /api/auth  [red if: the session lives longer than a day without use]', async () => {
     const u = e.seedUser();
     const { cookie, res } = await e.signIn(u.email, auth);
-    must(`UPDATE public.session SET updated_at = now() - interval '8 days', expires_at = now() - interval '1 day' WHERE user_id = '${u.id}'`, e.db);
+    must(`UPDATE public.session SET created_at = created_at - interval '24 hours 1 minute', updated_at = updated_at - interval '24 hours 1 minute' WHERE user_id = '${u.id}'`, e.db);
+    must(`UPDATE public.session SET expires_at = expires_at - interval '24 hours 1 minute' WHERE user_id = '${u.id}'`, e.db);
     await expect(bySession(handleOf(res)!, async () => 1)).rejects.toBeInstanceOf(e.dbm.NoLiveSession);
     expect((await e.handle(get('/list-accounts', cookie), auth)).status).toBe(401);
   });

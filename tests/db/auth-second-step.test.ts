@@ -2,8 +2,14 @@
 // pinned versions. An enrolled TOTP user and an enrolled passkey-only user must leave /sign-in/email, /magic-link/verify and
 // /callback/:id with no session row and no session cookie; an unenrolled user must still get a session on all three.
 // Titles end with [red if: <mutation>].
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { freshDb, migrateCli, REAL_MIGRATIONS } from './helpers/api';
 import { get, post, PW, boot, jar, teardown, type Env } from './helpers/auth';
+import { server } from './helpers/pg';
+import { pgmod } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { SIGN_IN_PATHS } from '../../packages/auth/src/route-policy.ts';
 
@@ -93,6 +99,52 @@ describe('S10: the matcher patch finds its hook by behaviour', () => {
     expect(hits).toHaveLength(1);
     for (const p of SIGN_IN_PATHS) expect(hits[0].matcher({ path: p }), p).toBe(true);
     expect([...SIGN_IN_PATHS].sort()).toEqual(['/callback/:id', '/magic-link/verify', '/sign-in/email']);
+  });
+});
+
+// POLY-169 K5 (ruling R1.2; seceng conditions §1): a credential id belongs to one row across all users. Without it, the sign-in's lookup by
+// credential id picks an arbitrary row.
+describe('K5: passkey.credential_id is unique across all users', () => {
+  const insert = (db: string, user: string, credential: string) =>
+    `INSERT INTO public.passkey (public_key, user_id, credential_id, counter, device_type, backed_up) VALUES ('k', '${user}', '${credential}', 0, 'singleDevice', false)`;
+  const asSuper = async (sql: string) => {
+    const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${e.db}`) });
+    await c.connect();
+    try { await c.query(sql); return null; } catch (x) { return x as { code?: string; constraint?: string; message: string }; } finally { await c.end(); }
+  };
+
+  it('K5 [red]: a second row with an existing credential id is refused 23505 on the credential-id constraint, for another user and for the same one [red if: the column has a plain index only]', async () => {
+    const a = e.seedUser();
+    const b = e.seedUser();
+    const credential = `k5-${a.id}`;
+    expect(await asSuper(insert(e.db, a.id, credential))).toBeNull();
+    for (const [who, user] of [['another user', b.id], ['the same user', a.id]] as const) {
+      const x = await asSuper(insert(e.db, user, credential));
+      expect([x?.code, x?.constraint], who).toEqual(['23505', expect.stringMatching(/credential_id/)]);
+      expect(x!.message, who).toMatch(/^duplicate key value violates unique constraint "[a-z_]*credential_id[a-z_]*"$/);
+    }
+    expect(e.count(`SELECT 1 FROM public.passkey WHERE credential_id = '${credential}'`)).toBe(1);
+    expect(await asSuper(insert(e.db, b.id, `${credential}-other`)), 'control: another id is accepted').toBeNull();
+  });
+  it('K5 [red]: it is a unique CONSTRAINT on exactly (credential_id) [red if: uniqueness is per user, or only part of a wider key]', () => {
+    expect(must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.passkey'::regclass AND contype = 'u'`, e.db).rows).toEqual([['UNIQUE (credential_id)']]);
+  });
+  it('K5 [red]: over existing duplicates the migration fails and keeps both rows [red if: 0027 deletes or rewrites a duplicate, or runs without the constraint]', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'poly169-k5-'));
+    cpSync(REAL_MIGRATIONS, dir, { recursive: true });
+    const jp = join(dir, 'meta', '_journal.json');
+    const j = JSON.parse(readFileSync(jp, 'utf8'));
+    j.entries = j.entries.filter((x: { tag: string }) => !/^0027_/.test(x.tag));
+    writeFileSync(jp, JSON.stringify(j));
+    const db = freshDb();
+    const first = migrateCli(db, dir);
+    expect(first.code, first.err + first.out).toBe(0);
+    const ids = ['d1', 'd2'].map((n) => must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('D', '${n}-k5@qa.test', true) RETURNING id`, db).rows[0]![0]!);
+    for (const id of ids) must(insert(db, id, 'k5-duplicate'), db);
+    const second = migrateCli(db, REAL_MIGRATIONS);
+    expect(second.code, 'the migration must fail').not.toBe(0);
+    expect(second.err + second.out).toMatch(/could not create unique index .*credential_id|23505/);
+    expect(must(`SELECT count(*) FROM public.passkey WHERE credential_id = 'k5-duplicate'`, db).rows[0]![0]).toBe('2');
   });
 });
 

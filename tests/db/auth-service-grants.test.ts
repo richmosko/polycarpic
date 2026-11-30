@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated, freshDb, migrateCli, REAL_MIGRATIONS } from './helpers/api';
 import { signUpEntry, snapshot, tx } from './helpers/auth-tx';
 import { loadAllow } from './helpers/definers';
+import { AUTH_BASE_GRANTS, AUTH_RESET_CODE_GRANTS, grantSnapshot } from './helpers/grants';
 import { codeOf, fails } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { withHandle } from './helpers/handle';
@@ -79,6 +80,20 @@ describe('A2 the sign-up stamp names poly_auth only', () => {
     const def = must(`SELECT pg_get_functiondef('app.stamp_signup_user()'::regprocedure)`, db).rows[0]![0]!;
     expect(def).toMatch(/poly_auth/);
     expect(def).not.toMatch(/poly_app/);
+  });
+});
+
+// POLY-169 R9 (seceng conditions §6): poly_auth's privileges, as the catalog answers them, change by exactly the new definer.
+describe('POLY-169 R9: poly_auth gains exactly app.confirm_reset_code', () => {
+  const diff = (now: string[]) => ({ added: now.filter((x) => !AUTH_BASE_GRANTS.includes(x)).sort(), removed: AUTH_BASE_GRANTS.filter((x) => !now.includes(x)) });
+  it('R9 [red]: the snapshot of 88e894bb plus EXECUTE on app.confirm_reset_code(text), nothing else added or removed [red if: the migration moves any other poly_auth privilege]', () => {
+    const now = grantSnapshot(cloneMigrated(), ['poly_auth']);
+    expect(diff(now)).toEqual({ added: AUTH_RESET_CODE_GRANTS, removed: [] });
+  });
+  it('R9: a planted grant to poly_auth is named by the snapshot [red if: the snapshot cannot see it]', () => {
+    const planted = cloneMigrated();
+    must('GRANT SELECT ON app.mail_outbox TO poly_auth', planted);
+    expect(diff(grantSnapshot(planted, ['poly_auth'])).added).toContain('poly_auth table app.mail_outbox [SELECT]');
   });
 });
 

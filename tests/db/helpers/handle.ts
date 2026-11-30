@@ -26,11 +26,16 @@ export type SessionOpts = { fresh?: boolean; recentSecondsAgo?: number; createdD
 export function sessionWithHandle(db: string, userId: string, o: SessionOpts = {}): { id: string; token: string; handle: string } {
   const token = o.token ?? `tk${Math.random().toString(36).slice(2)}${Date.now()}`;
   const handle = o.handle ?? newHandle();
-  const cols = ['user_id', 'token', 'expires_at', ...(o.id ? ['id'] : []), ...(o.fresh || o.recentSecondsAgo !== undefined ? ['recent_auth_at'] : []), ...(o.createdDaysAgo !== undefined ? ['created_at'] : [])];
+  // POLY-169 I3: the database clamps expires_at to created_at + 30 days. A row past the cap with expires_at still ahead is made in two
+  // steps (insert, then move created_at alone), so a test of the cap's own check does not turn into a test of expiry.
+  const pastCap = o.createdDaysAgo !== undefined && o.createdDaysAgo >= 30;
+  const created = o.createdDaysAgo !== undefined && !pastCap;
+  const cols = ['user_id', 'token', 'expires_at', ...(o.id ? ['id'] : []), ...(o.fresh || o.recentSecondsAgo !== undefined ? ['recent_auth_at'] : []), ...(created ? ['created_at'] : [])];
   const vals = [`'${userId}'`, `'${token}'`, `now() + interval '${o.expiresInDays ?? 1} days'`, ...(o.id ? [`'${o.id}'`] : []), ...(o.recentSecondsAgo !== undefined ? [`now() - interval '${o.recentSecondsAgo} seconds'`] : o.fresh ? ['now()'] : []),
-    ...(o.createdDaysAgo !== undefined ? [`now() - interval '${o.createdDaysAgo} days'`] : [])];
+    ...(created ? [`now() - interval '${o.createdDaysAgo} days'`] : [])];
   const id = must(`WITH ins AS (INSERT INTO public.session (${cols.join(', ')}) VALUES (${vals.join(', ')}) RETURNING id),
     h AS (INSERT INTO app.session_handle (session_id, handle_hash) SELECT id, decode('${hashHex(handle)}', 'hex') FROM ins) SELECT id FROM ins`, db).rows[0]![0]!;
+  if (pastCap) must(`UPDATE public.session SET created_at = now() - interval '${o.createdDaysAgo} days' WHERE id = '${id}'`, db);
   return { id, token, handle };
 }
 /** Attach a fresh handle to a session created in this poly_auth transaction (the plugin's call). Returns the plain handle. */

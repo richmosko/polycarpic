@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PW, boot, jar, post, teardown, type Env } from './helpers/auth';
 import { enrolTotp, heldSignIn, hasSessionCookie } from './helpers/auth-service';
 import { dbEnv } from './helpers/api';
+import { tx } from './helpers/auth-tx';
 import { codeOf, fails, fixture, totp } from './helpers/second-step';
 import { must } from './helpers/sql';
 
@@ -25,7 +26,8 @@ beforeAll(async () => {
 });
 afterAll(() => teardown(e));
 const json = async (r: Response) => (await r.clone().json().catch(() => ({}))) as any;
-const COLUMNS = ['second_step_at', 'totp_added_at', 'passkeys', 'challenge_expires_at', 'resend_available_at', 'grant_expires_at', 'needs_a_method', 'codes_paused', 'email']; // POLY-88: email, the caller's own (architect @ b407bb38)
+const NINE = ['second_step_at', 'totp_added_at', 'passkeys', 'challenge_expires_at', 'resend_available_at', 'grant_expires_at', 'needs_a_method', 'codes_paused', 'email']; // POLY-88: email, the caller's own (architect @ b407bb38)
+const ADDED = ['has_password', 'reset_code_needed']; // POLY-169 O4, R5; their order between themselves is not ruled
 
 describe('R3 no mailer: send-code answers 503 mailer_unavailable first', () => {
   const body = (b: unknown, cookie: string) => post('/second-step/send-code', b, cookie);
@@ -91,9 +93,40 @@ describe('R2 app.my_second_step()', () => {
     expect(r![2]).toMatch(/search_path=""/);
     expect(r![3]).toBe('poly_app');
   });
-  it('returns exactly nine columns: no secret, backup codes, public key, credential id, code hash or attempt count (S16; POLY-88 adds the caller\'s own email, seceng) [red if: a column is added or renamed]', () => {
+  it('[red] returns exactly eleven columns: the nine, then has_password and reset_code_needed; no secret, backup codes, public key, credential id, code hash or attempt count (S16; POLY-88 adds the caller\'s own email, seceng; POLY-169 O4, R5) [red if: a column is added or renamed]', () => {
     const cols = must(`SELECT unnest(proargnames) FROM pg_proc WHERE oid = to_regprocedure('app.my_second_step()')`, e.db).rows.map((x: any) => x[0]);
-    expect(cols).toEqual(COLUMNS);
+    expect(cols.slice(0, NINE.length)).toEqual(NINE);
+    expect(cols.slice(NINE.length).sort()).toEqual(ADDED);
+  });
+  it("[red] O4: has_password is the caller's own credential password: false for a provider-only account, for a credential row with none, and whatever another user holds [red if: it is any account row, or not bound to the caller]", async () => {
+    const u = await fresh();
+    const other = await fresh();
+    const account = (uid: string, provider: string, password: string | null) => must(`INSERT INTO public.account (account_id, provider_id, user_id, password, updated_at) VALUES ('${uid}', '${provider}', '${uid}', ${password === null ? 'NULL' : `'${password}'`}, now())`, e.db);
+    const has = async () => (await read(u.id, u.sid))[0].has_password;
+    account(other.id, 'credential', 'h');
+    expect(await has(), 'no account row').toBe(false);
+    account(u.id, 'google', null);
+    expect(await has(), 'provider only').toBe(false);
+    account(u.id, 'credential', null);
+    expect(await has(), 'a credential row with no password').toBe(false);
+    must(`UPDATE public.account SET password = 'h' WHERE user_id = '${u.id}' AND provider_id = 'credential'`, e.db);
+    expect(await has()).toBe(true);
+  });
+  it('[red] R5: reset_code_needed is true from the reset, whether the code is confirmed, expired or voided, until the pending row is gone; false for everyone else [red if: it follows the code\'s life instead of the pending reset]', async () => {
+    const u = await fresh({ enrolled: true });
+    const bystander = await fresh();
+    expect((await read(u.id, u.sid))[0].reset_code_needed).toBe(false);
+    await tx(e.db, 'poly_operator', async (q) => { await q('SELECT app.reset_second_step($1)', [u.email]); }, true);
+    const s = fx.session(u.id, true);
+    const needed = async () => (await read(u.id, s))[0].reset_code_needed;
+    expect(await needed()).toBe(true);
+    must(`UPDATE app.reset_code SET confirmed_session_id = '${s}' WHERE user_id = '${u.id}'`, e.db);
+    expect(await needed(), 'confirmed').toBe(true);
+    must(`UPDATE app.reset_code SET voided_at = now(), created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE user_id = '${u.id}'`, e.db);
+    expect(await needed(), 'expired and voided').toBe(true);
+    expect((await read(bystander.id, bystander.sid))[0].reset_code_needed).toBe(false);
+    must(`DELETE FROM app.reset_code WHERE user_id = '${u.id}'`, e.db);
+    expect(await needed()).toBe(false);
   });
   it('0018 adds two_factor.created_at timestamptz NOT NULL DEFAULT now(), and a row BetterAuth inserts without naming it gets a value [red if: the column or its default is missing]', () => {
     const r = must(`SELECT data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'two_factor' AND column_name = 'created_at'`, e.db).rows[0];
@@ -124,7 +157,9 @@ describe('R2 app.my_second_step()', () => {
     const rows = await read(u.id, u.sid);
     expect(rows.length).toBe(1);
     const r = rows[0];
-    expect(Object.keys(r)).toEqual(COLUMNS);
+    expect(Object.keys(r).slice(0, NINE.length)).toEqual(NINE);
+    expect(Object.keys(r).slice(NINE.length).sort()).toEqual(ADDED);
+    expect([r.has_password, r.reset_code_needed]).toEqual([false, false]);
     expect(r.second_step_at).toBeNull();
     expect(r.totp_added_at).toBeNull();
     expect(r.passkeys).toEqual([]);

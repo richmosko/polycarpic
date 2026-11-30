@@ -5,10 +5,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated, dbEnv } from './helpers/api';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { ROOT, url } from './helpers/pg';
 import { codeOf, fixture, pgmod, fails, msgOf } from './helpers/second-step';
-import { BASE_GRANTS, grantSnapshot } from './helpers/grants';
+import { BASE_GRANTS, RESET_CODE_GRANTS, grantSnapshot } from './helpers/grants';
 import { softAuthenticator } from './helpers/webauthn';
 import { must } from './helpers/sql';
 
@@ -39,7 +40,7 @@ describe('C6 reset_second_step (R6)', () => {
   it('clears every factor, second_step_at and two_factor_enabled, deletes sessions, challenges, grants and trust-device rows, writes audit second_step.reset (actor operator, subject = the user) and a notification [red if: the definer is absent or leaves any of these]', async () => {
     const u = await enrolled();
     must(`INSERT INTO app.email_challenge (user_id, session_id, purpose, code_hash, expires_at) VALUES ('${u.id}', '${u.s1}', 'first_enrolment', decode(repeat('00', 32), 'hex'), now() + interval '5 minutes')`, db);
-    expect(await reset(u.email)).toBe(true);
+    expect(await reset(u.email)).toMatch(/^\d{8}$/);
     const c = (sql: string) => must(sql, db).rows[0]![0];
     expect(c(`SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'`)).toBe('0');
     expect(c(`SELECT count(*) FROM public.passkey WHERE user_id = '${u.id}'`)).toBe('0');
@@ -53,7 +54,7 @@ describe('C6 reset_second_step (R6)', () => {
   });
   it('matches the email lower-cased, as the unique index does [red if: the match is case-sensitive]', async () => {
     const u = await enrolled();
-    expect(await reset(u.email.toUpperCase())).toBe(true);
+    expect(await reset(u.email.toUpperCase())).toMatch(/^\d{8}$/);
     expect(must(`SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'`, db).rows[0]![0]).toBe('0');
   });
   it('an unknown email raises (the CLI exits 2) and changes nothing [red if: it returns false or succeeds silently]', async () => {
@@ -319,12 +320,128 @@ describe("POLY-171 A7: the command's lines", () => {
   });
 });
 
-describe('POLY-171 A8: no grant changes', () => {
-  const diff = (now: string[]) => ({ added: now.filter((x) => !BASE_GRANTS.includes(x)), removed: BASE_GRANTS.filter((x) => !now.includes(x)) });
-  it('A8: poly_operator, poly_worker and poly_govern hold exactly what they held before this issue (tables, columns, sequences, routines, schemas, memberships) [red if: the migration grants or revokes anything]', () => {
+// POLY-169 (ruling R1.6; seceng conditions §6): the read-out code.
+const codeRow = (uid: string) => must(`SELECT id::text, encode(code_hash, 'hex'), extract(epoch FROM (expires_at - created_at))::int, attempts, coalesce(confirmed_session_id::text, ''), (voided_at IS NULL)::text, (abs(extract(epoch FROM (now() - created_at))) < 60)::text FROM app.reset_code WHERE user_id = '${uid}'`, db).rows;
+const hashed = (code: string, id: string) => createHash('sha256').update(`${code}:${id}`).digest('hex');
+const rowsHolding = (text: string) => must(`SELECT table_schema || '.' || quote_ident(table_name) FROM information_schema.tables WHERE table_schema IN ('public', 'app') AND table_type = 'BASE TABLE'`, db).rows
+  .map((r) => r[0]!)
+  .filter((t) => must(`SELECT count(*) FROM ${t} x WHERE x::text LIKE '%${text}%'`, db).rows[0]![0] !== '0');
+
+describe('POLY-169 R1: the reset draws a read-out code and stores only its hash', () => {
+  it('R1 [red]: the definer returns eight digits and stores one row: sha256(code || \':\' || id), 30 minutes, no attempt, nothing confirmed or voided [red if: no code is returned, the hash is unsalted or the life differs]', async () => {
+    const u = await enrolled();
+    const code = await reset(u.email);
+    expect(code).toMatch(/^\d{8}$/);
+    const rows = codeRow(u.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.slice(1)).toEqual([hashed(code, rows[0]![0]!), '1800', '0', '', 'true', 'true']);
+  });
+  it('R1 [red]: app.reset_code has exactly the ruled columns, keyed by user_id, with row-level security enabled and forced [red if: a column holds the code, or RLS is off]', () => {
+    expect(must(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'reset_code' ORDER BY 1`, db).rows.map((r) => r[0]))
+      .toEqual(['attempts', 'code_hash', 'confirmed_session_id', 'created_at', 'expires_at', 'id', 'user_id', 'voided_at']);
+    expect(must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'app.reset_code'::regclass AND contype = 'p'`, db).rows).toEqual([['PRIMARY KEY (user_id)']]);
+    expect(must(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'app.reset_code'::regclass`, db).rows).toEqual([['t', 't']]);
+  });
+  it("R1 [red]: a later reset replaces the user's row: a new id and hash, with attempts, confirmation and void cleared; two resets draw two codes [red if: a second row is added, or the old row's state survives]", async () => {
+    const u = await enrolled();
+    const first = await reset(u.email);
+    const old = codeRow(u.id)[0]!;
+    must(`UPDATE app.reset_code SET attempts = 5, voided_at = now(), confirmed_session_id = gen_random_uuid() WHERE user_id = '${u.id}'`, db);
+    const second = await reset(u.email);
+    const rows = codeRow(u.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]![0]).not.toBe(old[0]);
+    expect(rows[0]!.slice(1)).toEqual([hashed(second, rows[0]![0]!), '1800', '0', '', 'true', 'true']);
+    expect(second).not.toBe(first);
+  });
+  it('R1 [red]: the plain code is in no row of any table in public or app (audit, notification and outbox included) [red if: the code is stored, audited or queued]', async () => {
+    const u = await enrolled();
+    const code = await reset(u.email);
+    expect(code).toMatch(/^\d{8}$/);
+    expect(rowsHolding(u.id), 'control: the scan sees the reset rows').toContain('app.reset_code');
+    expect(rowsHolding(code)).toEqual([]);
+  });
+});
+
+describe('POLY-169 R2: the reset stays pending until the first method is set', () => {
+  const pendingRows = (uid: string) => must(`SELECT count(*) FROM app.reset_code WHERE user_id = '${uid}'`, db).rows[0]![0];
+  /** The two codes entered in one session, then the first passkey, in the transaction `commit` says. */
+  async function enrolFirst(u: { id: string }, code: string, s: string) {
+    await f.committed('poly_auth', u.id, s, async (q) => {
+      expect((await q('SELECT app.confirm_reset_code($1)', [code])).rows[0].confirm_reset_code).toBe(true);
+    });
+    await f.committed('poly_auth', u.id, s, async (q) => {
+      const mailed = (await q('SELECT app.issue_email_challenge($1)', ['first_enrolment'])).rows[0].issue_email_challenge;
+      expect((await q('SELECT app.confirm_email_challenge($1)', [mailed])).rows[0].confirm_email_challenge).toBe(true);
+    });
+  }
+  const insertPasskey = (q: any, uid: string) => { const k = softAuthenticator(); return q(`INSERT INTO public.passkey (public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ($1, $2, $3, 0, 'singleDevice', false, 'internal')`, [k.publicKey, uid, k.credentialId]); };
+
+  it('R2 [red]: confirming both codes and using the grant do not end it; the first method does, in its own transaction (a rolled-back one leaves it pending), with no hold (R7) [red if: the row is deleted at a confirmation, or outside the transaction that sets second_step_at]', async () => {
+    const u = await enrolled();
+    const code = await reset(u.email);
+    const s = f.session(u.id);
+    await enrolFirst(u, code, s);
+    expect(pendingRows(u.id), 'after both codes').toBe('1');
+    await f.marked('poly_auth', u.id, s, async (q) => {
+      await insertPasskey(q, u.id);
+      expect((await q(`SELECT second_step_at IS NOT NULL AS s FROM public."user" WHERE id = $1`, [u.id])).rows[0].s).toBe(true);
+    });
+    expect(pendingRows(u.id), 'the enrolment rolled back').toBe('1');
+    await f.committed('poly_auth', u.id, s, (q) => insertPasskey(q, u.id));
+    expect(pendingRows(u.id), 'the enrolment committed').toBe('0');
+    expect(must(`SELECT count(*) FROM app.method_hold WHERE user_id = '${u.id}'`, db).rows[0]![0], 'R7: no 24-hour hold').toBe('0');
+  });
+  it('R2 [red]: an expired or voided code, and a used or revoked grant, never end it; with an expired code no first method is possible [red if: expiry, a purge or a used grant deletes the row]', async () => {
+    const u = await enrolled();
+    const code = await reset(u.email);
+    const s = f.session(u.id);
+    await enrolFirst(u, code, s);
+    must(`UPDATE app.enrolment_grant SET revoked_at = now() WHERE user_id = '${u.id}'; UPDATE app.reset_code SET voided_at = now(), created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE user_id = '${u.id}'`, db);
+    const x = await fails(f.committed('poly_auth', u.id, s, (q) => insertPasskey(q, u.id)));
+    expect(x, 'no method without a grant').not.toBeNull();
+    await f.committed('poly_worker', null, null, async (q) => { await q('SELECT app.purge_mail_outbox()'); await q('SELECT app.purge_tx_identity()'); await q('SELECT app.purge_sign_in_record()'); });
+    expect(pendingRows(u.id)).toBe('1');
+  });
+});
+
+describe('POLY-169 R10: a reset by hand-typed SQL', () => {
+  it('R10 pin: two resets of one user in one transaction roll back whole: 23505, and nothing of either stays [red if: a second reset in the transaction commits]', async () => {
+    const u = await enrolled();
+    const before = rowsOf(u.id);
+    const x = await fails(asOperator(async (q) => { await q('SELECT app.reset_second_step($1)', [u.email]); await q('SELECT app.reset_second_step($1)', [u.email]); }));
+    expect([codeOf(x), msgOf(x)]).toEqual(['23505', expect.stringMatching(/duplicate key value violates unique constraint "mail_outbox_/)]);
+    expect(rowsOf(u.id)).toEqual(before);
+    expect(must(`SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'`, db).rows[0]![0]).toBe('1');
+  });
+  it('R10 [red]: deleting the factors by hand as a superuser is not a reset: it leaves no pending row, while the definer does [red if: a factor delete writes app.reset_code]', async () => {
+    const byHand = await enrolled();
+    must(`BEGIN; DELETE FROM public.two_factor WHERE user_id = '${byHand.id}'; DELETE FROM public.passkey WHERE user_id = '${byHand.id}'; UPDATE public."user" SET two_factor_enabled = false WHERE id = '${byHand.id}'; COMMIT;`, db);
+    const byDefiner = await enrolled();
+    await reset(byDefiner.email);
+    expect(must(`SELECT user_id FROM app.reset_code WHERE user_id IN ('${byHand.id}', '${byDefiner.id}')`, db).rows).toEqual([[byDefiner.id]]);
+  });
+});
+
+describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege snapshot changes by exactly the ruled entries', () => {
+  const want = [...BASE_GRANTS, ...RESET_CODE_GRANTS].sort();
+  const diff = (now: string[]) => ({ added: now.filter((x) => !BASE_GRANTS.includes(x)).sort(), removed: BASE_GRANTS.filter((x) => !now.includes(x)) });
+  it('R9 [red]: poly_operator, poly_worker and poly_govern hold what they held, plus poly_govern on app.reset_code and app.confirm_reset_code (tables, columns, sequences, routines, schemas, memberships) [red if: the migration grants or revokes anything else]', () => {
     const now = grantSnapshot(cloneMigrated());
-    expect(diff(now)).toEqual({ added: [], removed: [] });
-    expect(now).toEqual([...BASE_GRANTS].sort());
+    expect(diff(now)).toEqual({ added: [...RESET_CODE_GRANTS].sort(), removed: [] });
+    expect(now).toEqual(want);
+  });
+  it('R9 [red]: no runtime login role holds any privilege on app.reset_code, at table or column level [red if: any role but poly_govern can reach the table]', () => {
+    for (const r of ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator']) {
+      const held = must(`SELECT p FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) p WHERE has_any_column_privilege('${r}', 'app.reset_code', p)
+        UNION ALL SELECT p FROM unnest(ARRAY['DELETE', 'TRUNCATE', 'TRIGGER']) p WHERE has_table_privilege('${r}', 'app.reset_code', p)`, db).rows;
+      expect(held, r).toEqual([]);
+    }
+  });
+  it('R9 [red]: a planted grant on app.reset_code to a second role is named by the snapshot [red if: the snapshot cannot see it]', () => {
+    const planted = cloneMigrated();
+    must('GRANT SELECT ON app.reset_code TO poly_operator', planted);
+    expect(diff(grantSnapshot(planted)).added).toEqual([...RESET_CODE_GRANTS, 'poly_operator table app.reset_code [SELECT]'].sort());
   });
   it('A8: the snapshot sees one planted privilege of each kind it can plant on a clone, and names it [red if: the snapshot cannot see a grant]', () => {
     const planted = cloneMigrated();

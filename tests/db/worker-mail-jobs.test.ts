@@ -157,7 +157,8 @@ describe('POLY-171 A4: the operator reset and the delivery of its notice', () =>
 
   it('A4: with a failing mailer the reset stays committed and the row unsent with attempts 1 and status 502; a later working drain sends `Your second step was reset` to the stored address and marks it sent [red if: the reset depends on the mail, or the worker cannot render or retry the notice]', async () => {
     const u = await enrolledWithSession();
-    expect(await operatorReset(e, u.email.toUpperCase())).toBe(true);
+    const readOut = await operatorReset(e, u.email.toUpperCase());
+    expect(readOut).toMatch(/^\d{8}$/);
     const bad = memMailer({ fail: true });
     expect(await drain(bad)).toEqual({ sent: 0, failed: 1 });
     resetStands(u.id, 'failed send');
@@ -168,11 +169,12 @@ describe('POLY-171 A4: the operator reset and the delivery of its notice', () =>
     expect(good.sent.map((m) => [m.to, m.subject])).toEqual([[u.email, 'Your second step was reset']]);
     expect(good.sent[0]!.text).toMatch(/at \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\./);
     expect(good.sent[0]!.text).not.toMatch(/http|\{/);
+    expect(good.sent[0]!.text, 'POLY-169 R1: the read-out code is never mailed').not.toContain(readOut);
     expect(state(u.id).map((r) => [r[0], r[1], r[2]])).toEqual([['second_step_reset', 'f', '2']]);
   });
   it('A4: a send that fails with no provider status (a missing key) and ten spent attempts leave the reset committed and the row unsent [red if: a mail failure undoes or blocks the reset]', async () => {
     const u = await enrolledWithSession();
-    expect(await operatorReset(e, u.email)).toBe(true);
+    expect(await operatorReset(e, u.email)).toMatch(/^\d{8}$/);
     const noKey = { send: async () => { throw new Error('no api key'); } };
     expect(await drain(noKey)).toEqual({ sent: 0, failed: 1 });
     expect(state(u.id)).toEqual([['second_step_reset', 't', '1', '']]);

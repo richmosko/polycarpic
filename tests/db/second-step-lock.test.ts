@@ -226,12 +226,12 @@ describe('a passkey sign-in passes during a lock; reset-mfa works on a locked us
     expect(hasSessionCookie(r)).toBe(true);
     expect(isLocked(e.db, f.u.id)).toBe(true);
   }, 300_000);
-  it('app.reset_second_step as poly_operator on a locked user: true, the factor row and the streak row are gone [red if: reset_second_step leaves the streak]', async () => {
+  it('app.reset_second_step as poly_operator on a locked user: the read-out code, the factor row and the streak row are gone [red if: reset_second_step leaves the streak]', async () => {
     const f = await factor(e, mails);
     await lockOnce(e, f, TOTP);
     expect(streakOf(e.db, f.u.id)).toBe(1);
     const c = new pgmod.Client({ connectionString: url('poly_operator', e.db) }); await c.connect();
-    try { await c.query('BEGIN'); const r = await c.query({ text: 'SELECT app.reset_second_step($1)', values: [f.u.email], queryMode: 'extended' }); await c.query('COMMIT'); expect(r.rows[0].reset_second_step).toBe(true); } finally { await c.end(); }
+    try { await c.query('BEGIN'); const r = await c.query({ text: 'SELECT app.reset_second_step($1)', values: [f.u.email], queryMode: 'extended' }); await c.query('COMMIT'); expect(r.rows[0].reset_second_step).toMatch(/^\d{8}$/); } finally { await c.end(); }
     expect(must(`SELECT count(*) FROM public.two_factor WHERE user_id = '${f.u.id}'`, e.db).rows[0]![0]).toBe('0');
     expect(streakOf(e.db, f.u.id), 'reset-mfa is the only path that clears the doubling').toBeNull();
   }, 300_000);

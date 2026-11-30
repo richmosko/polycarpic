@@ -53,10 +53,11 @@ describe('pinned options (criterion 2)', () => {
     expect(o.emailVerification?.autoSignInAfterVerification).toBeUndefined();
   });
 
-  it('session: freshAge 30 days, expiresIn 7 days, updateAge 1 day, cookieCache off  [red if: a window drifts or a revoked session survives in a cookie cache]', () => {
+  // POLY-169 I1, I2 (seceng conditions §5): a session lives a day from its last use; BetterAuth refreshes it at most hourly.
+  it('session: freshAge 30 days, expiresIn 1 day, updateAge 1 hour, cookieCache off  [red if: a window drifts or a revoked session survives in a cookie cache]', () => {
     expect(o.session.freshAge).toBe(30 * 86400);
-    expect(o.session.expiresIn).toBe(7 * 86400);
-    expect(o.session.updateAge).toBe(86400);
+    expect(o.session.expiresIn).toBe(86400);
+    expect(o.session.updateAge).toBe(3600);
     expect(o.session.cookieCache?.enabled ?? false).toBe(false);
   });
 
