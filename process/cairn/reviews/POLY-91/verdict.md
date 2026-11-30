@@ -1,9 +1,9 @@
 # POLY-91 — qa verdict on aa9acdf5
 
-2026-11-30. **Code and tests: PASS. Criterion 5: NOT MET (documents only).** Not ready to close until the three leftovers below
+2026-11-30. **Code and tests: PASS. Criterion 5: NOT MET (DESIGN only).** Not ready to close until the two DESIGN leftovers below
 are fixed or the Principal accepts them. Full CI (dispatch 46488459056) is not part of this verdict. The security review
 (ecde0764, approved) and the architecture look (940d0d01, no blocking finding) landed while it was written; neither covers the
-three document lines below.
+DESIGN lines below.
 
 ## Acceptance criteria
 
@@ -22,7 +22,7 @@ three document lines below.
 |---|---|---|
 | `docs/DESIGN/styled-screens/entities.html` 107, 184–185 | a member row "Waiting for multi-factor authentication" with Cancel raise, and the "Cancel raise" dialog (its thumbnail not checked) | ux-designer |
 | `docs/DESIGN/design-system-spec.md` 943 | the screen inventory lists that state and the "raise cancelled" notices | ux-designer |
-| `docs/SECURITY/index.html` 626 | "A raised owner still waiting for enrolment (§4.1) does not count until the role is effective" | seceng |
+| ~~`docs/SECURITY/index.html` 626~~ | **cleared at f245386b** (SECURITY 1.28.2, read in the diff): was "A raised owner still waiting for enrolment …" | seceng |
 
 Also seen, outside the criterion: ARCH §3.1c's section hint still quotes PRD §5 "a viewer promoted to manager or owner enrols
 before the new role takes effect". The quote does not say held; PM's and architect's call. A search of ARCH, SECURITY and DESIGN
