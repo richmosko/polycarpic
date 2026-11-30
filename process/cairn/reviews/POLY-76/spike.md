@@ -1,5 +1,7 @@
 # POLY-76 spike record (backend-lead)
 
+> The spike code this record points at was removed from the tree in POLY-172. It is readable in history at commit `52cce8f0` (e.g. `git show 52cce8f0:spikes/poly-76/bin/migrate`).
+
 ## Versions
 Node v26.12.0 · Postgres image `postgres:17` (17.10) · drizzle-orm 0.45.4 · drizzle-kit 0.31.11 · better-auth 1.7.18 · @better-auth/cli (npx, latest 1.4.21, used once to emit the schema) · pg 8.23.1 · kysely 0.29.8 (BetterAuth's own dependency path; pinned for the record) · tsx 4.23.15. npm lockfile committed.
 Line chosen: drizzle-kit/orm **stable** (`latest`). A `1.0.0-rc.5` line exists; not chased. The stable line is what the project would ship on today, and every result below is on it.

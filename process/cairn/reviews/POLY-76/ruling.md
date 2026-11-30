@@ -1,5 +1,7 @@
 # POLY-76 ruling (architect, POLY-76c, 2026-11-09)
 
+> The spike code this record points at was removed from the tree in POLY-172. It is readable in history at commit `52cce8f0` (e.g. `git show 52cce8f0:spikes/poly-76/bin/migrate`).
+
 **CONFIRM: Drizzle Kit is the migration tool.** No flip condition failed. ARCH v1.13 §6.2 is now a decision.
 
 Evidence base: `spike.md` (backend-lead, 50af326), qa-engineer's verdict on POLY-76a (e81f0b3, full `checks/run.mjs` exit 0), and my own read of `spikes/poly-76/` and of drizzle-orm 0.45.4's `pg-core/dialect.js` `migrate()` (read, not run). Each point says whether it is **measured** (the record), **read** (code inspection) or **proposed** (my inference, unmeasured).
