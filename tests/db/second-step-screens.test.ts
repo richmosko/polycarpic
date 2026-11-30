@@ -79,6 +79,55 @@ describe('R3 with a mailer: sent and suppressed answer the same 200 {status, sen
   });
 });
 
+// POLY-169 seceng A5.1 to A5.3, A5.5: only a failed send is 502 mail_send_failed.
+describe('POLY-169 A5: a failed code send', () => {
+  const lines: [string, Record<string, unknown>][] = [];
+  const failing = async (error: () => Error) => e.A.createAuth({ ...e.optionsOf('real-domain', { mailer: { send: async () => { throw error(); } }, log: (event: string, fields: Record<string, unknown>) => void lines.push([event, fields]) }), rateLimit: { enabled: false } });
+  const PROVIDER_TEXT = 'provider said: mailbox of qa169 refused';
+  const providerError = () => Object.assign(new Error(PROVIDER_TEXT), { name: 'MailError', status: 401 });
+  const challenges = (uid: string) => e.count(`SELECT 1 FROM app.email_challenge WHERE user_id = '${uid}'`);
+  async function send(auth: any) {
+    const u = e.seedUser();
+    const { cookie } = await e.signIn(u.email, auth);
+    lines.length = 0;
+    const r = await e.handle(post('/second-step/send-code', { password: PW }, cookie), auth);
+    return { u, r, text: await r.text() };
+  }
+  it('[red] A5.1: a sender that throws is 502 mail_send_failed with that exact body, no commit header and no challenge row [red if: it answers 500, or the challenge survives]', async () => {
+    const { u, r, text } = await send(await failing(providerError));
+    expect([r.status, text]).toEqual([502, JSON.stringify({ code: 'mail_send_failed', message: 'mail_send_failed' })]);
+    expect(r.headers.has('x-poly-commit')).toBe(false);
+    expect(challenges(u.id)).toBe(0);
+  });
+  it("[red] A5.2: the mail.failed line carries the provider's integer status and no address or provider message; with no provider answer there is no status field [red if: the line names who, quotes the provider, or invents a status]", async () => {
+    for (const [error, status] of [[providerError, 401], [() => new TypeError(`fetch failed: ${PROVIDER_TEXT}`), undefined]] as const) {
+      const { u } = await send(await failing(error));
+      const mine = lines.filter(([event]) => event === 'mail.failed');
+      expect(mine).toHaveLength(1);
+      const fields = mine[0]![1];
+      if (status === undefined) expect(fields).not.toHaveProperty('status'); else expect(fields.status).toBe(status);
+      expect(Object.keys(fields).filter((k) => k !== 'status')).toEqual(['err']);
+      const err = fields.err as Record<string, unknown> & Error;
+      const everything = JSON.stringify(lines) + String(err?.message ?? '') + String(err?.stack ?? '');
+      expect(everything).not.toContain(u.email);
+      expect(everything).not.toContain(PROVIDER_TEXT);
+    }
+  });
+  it('A5.3: a database fault in the same route is still 500, not mail_send_failed [red if: every fault is read as a mail outage]', async () => {
+    const auth = await failing(providerError);
+    must(`CREATE FUNCTION public.qa169_challenge() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'qa169 planted fault' USING ERRCODE = 'QA169'; END $f$;
+      CREATE TRIGGER qa169_challenge BEFORE INSERT ON app.email_challenge FOR EACH ROW EXECUTE FUNCTION public.qa169_challenge()`, e.db);
+    try {
+      const u = e.seedUser();
+      const { cookie } = await e.signIn(u.email, auth);
+      const got = await e.handle(post('/second-step/send-code', { password: PW }, cookie), auth).then(async (r) => ({ status: r.status, text: await r.text() }), (x) => ({ status: 500, text: `threw ${codeOf(x)}` }));
+      expect(got.status).toBe(500);
+      expect(got.text).not.toContain('mail_send_failed');
+      expect(challenges(u.id)).toBe(0);
+    } finally { must('DROP TRIGGER qa169_challenge ON app.email_challenge; DROP FUNCTION public.qa169_challenge()', e.db); }
+  });
+});
+
 describe('R2 app.my_second_step()', () => {
   let fx: ReturnType<typeof fixture>;
   beforeAll(() => { fx = fixture(e.db, 150); });
