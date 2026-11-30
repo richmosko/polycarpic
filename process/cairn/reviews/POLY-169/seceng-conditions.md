@@ -358,8 +358,8 @@ the build that makes it pass. Every refusal names its status, its `code` and its
     no line of its own, so the dialog never says which rule held a send back (§4.1).
   - 502 `mail_send_failed` gives `#email-not-sent`, with the password cleared.
   - 503 `mailer_unavailable` gives `#no-mail`.
-  - 503 `AUTH_BUSY` gives the server-busy note (DESIGN 5.15, `SERVER_BUSY`); the password is kept and the button held for 3 s.
-  - Any other 429 gives the existing `TOO_MANY` line ("Too many attempts. Wait a minute and try again."); the password is kept.
+  - 503 `AUTH_BUSY` gives the server-busy note (DESIGN 5.15, `SERVER_BUSY`); the password is cleared and the button held for 3 s.
+  - Any other 429 gives the existing `TOO_MANY` line ("Too many attempts. Wait a minute and try again."); the password is cleared.
   - 403 `invalid_password` and 403 `recent_sign_in_required` keep their states.
   - A 500 or any other answer gives the dialog's generic error. It says nothing was changed, with no detail.
 - A5.5 Tests:
