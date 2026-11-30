@@ -250,6 +250,38 @@ the build that makes it pass. Every refusal names its status, its `code` and its
 - A1.3 R4: a malformed entry (after spaces are dropped, not `^[0-9]{8}$`) answers the same 403 `invalid_code` and is **not** counted
   toward the five, since it can never be right. A test asserts that five malformed entries leave the code usable.
 
+## Addendum A2: a viewer invitation stays pending until the invitee has a second step
+
+- P1 `[red]` `app.accept_invitations` seats a viewer invitation at claim only for a user whose `second_step_at` is set. For anyone
+  else it sets `claimed_at` and `claimed_user_id`, leaves `accepted_at` null and writes no membership row, as it already does for a
+  manager or owner invitation.
+  - Test: a new viewer who signs up has no membership row and a claimed, unaccepted invitation.
+  - Test: an enrolled user who accepts is seated at once.
+- P2 `[red]` `app.seat_claimed_invitations` seats claimed `viewer` invitations as well as `manager` and `owner` ones. It runs in the
+  enrolling transaction, so the row and `second_step_at` commit together. Test: a first passkey and a first TOTP each seat the viewer.
+  A failed or rolled-back enrolment seats nothing.
+- P3 `[red]` The database backstop: the membership guard refuses an INSERT of any role, not only manager or owner, for a user without
+  `second_step_at`, with 42501 `second_step_required`. The one exception is unchanged: the owner row on their own Person while
+  `app.own_person_exempt` holds, and superuser fixtures. UPDATE keeps today's rule. Test: a viewer INSERT for an unenrolled user is
+  refused with that SQLSTATE and message, and an enrolled user's passes.
+- P4 `[red]` A pending invitee's session reads nothing of the entity. With the marker on that user's session, `poly_app` returns no
+  row from the entity, its accounts or its memberships. The user's own Person reads normally, and web does not gate them, because
+  V1's predicate counts membership rows only.
+- P5 The inviter's own-Person exemption stays ended while the invitation is claimed and pending (`own_person_exempt` already treats a
+  claimed, unaccepted invitation as live). A claimed invitation does not expire, and an owner can still revoke it. A revoked one is
+  never seated (P2 re-reads `revoked_at`, as 0023 does).
+- P6 **The 1 → 2 owner transition cancels a claimed, pending viewer invitation issued directly by the sole owner**, as it cancels a
+  pending manager or owner one. An invitation applied through `app.apply_change` stays. The code already does this: 0023's revoke
+  matches `issued_via = 'owner' AND accepted_at IS NULL` for any role. A pin test, not `[red]`: a pending viewer claim on an entity
+  that gains its second owner is revoked, with its `invitation.revoked` audit row, and the invitee is not seated on a later enrolment.
+- V1–V4 stay unchanged as the backstop for a viewer already seated who then has no second step: after an operator reset, or a row
+  seated before this build. The fixture for V1, V3 and V4 is that viewer: seated, then reset. A new invitee who is still pending is
+  not gated, and V3's walk also runs as one to show every route passes. **V5 narrows** to that window. Between an operator reset and the person's enrolment, RLS still returns a
+  seated viewer's rows to `poly_app`, and web's gate (with R6) is what stops them. A second reader must check
+  `app.second_step_required()` or the reset must un-seat them, which was not chosen.
+- Addendum A1 stands as pushed: R6 reads through `app.reset_pending()`, the exact R9 privileges, and a malformed read-out entry is not
+  counted.
+
 ## Measurements before the build
 
 - M1 (operator, with the Principal's go-ahead; read only): list staging's passkey rows as `user_id`, `device_type`, `backed_up`,
