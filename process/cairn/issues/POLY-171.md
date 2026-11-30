@@ -17,12 +17,12 @@ Stage 1 of POLY-169, merged as its own PR by the Principal's decision of 2026-11
 
 ## Acceptance criteria
 
-- [x] seceng's review of the identity-check procedure (in person, or a call the operator places to a number they already had) is recorded, and INFRA §7.5 carries the procedure as reviewed.
-- [x] `polycarpic-ops cli user reset-mfa <email>` runs the app's reset on the box as a pass-through verb, `--staging` included; the other four refused verbs stay refused, and a test pins each.
-- [x] The wrapper checks the email and the running images exactly as `user invite` does, and passes the app's exit code through (0 reset, 2 no such user, 1 otherwise).
-- [x] The account's owner is emailed when an operator resets their second step; the reset still completes when the mail cannot be sent, and a test shows both.
-- [x] No grant changes: a test shows `poly_operator`'s grants are the same before and after.
-- [x] SECURITY and INFRA say the same as the build.
+- [x] seceng's review of the identity-check procedure (in person, or a call the operator places to a number they already had) is recorded, and INFRA §7.5 carries the procedure as reviewed. — process/cairn/reviews/POLY-171/seceng-conditions.md: §1 (review) and §4 (the text INFRA §7.5 carries); no test, compared by reading (verdict.md, criterion 1)
+- [x] `polycarpic-ops cli user reset-mfa <email>` runs the app's reset on the box as a pass-through verb, `--staging` included; the other four refused verbs stay refused, and a test pins each. — tests/infra/ops/test_cli.py: test_reset_mfa_exact_argv_element_by_element_and_image_env, test_reset_mfa_with_staging_runs_in_polycarpic_staging, test_membership_remove_owner_stays_refused, test_entity_set_founder_stays_refused, test_secrets_rotate_stays_refused, test_secrets_init_stays_refused
+- [x] The wrapper checks the email and the running images exactly as `user invite` does, and passes the app's exit code through (0 reset, 2 no such user, 1 otherwise). — tests/infra/ops/test_cli.py: test_both_verbs_refuse_the_same_emails_with_the_same_line, test_both_verbs_refuse_a_stopped_service_the_same_way, test_both_verbs_refuse_an_unpinned_image_the_same_way, test_reset_mfa_passes_the_apps_exit_code_through
+- [x] The account's owner is emailed when an operator resets their second step; the reset still completes when the mail cannot be sent, and a test shows both. — tests/db/worker-mail-jobs.test.ts: "A4: with a failing mailer the reset stays committed and the row unsent with attempts 1 and status 502; a later working drain sends `Your second step was reset` to the stored address and marks it sent"
+- [x] No grant changes: a test shows `poly_operator`'s grants are the same before and after. — tests/db/second-step-reset.test.ts: "A8: poly_operator, poly_worker and poly_govern hold exactly what they held before this issue (tables, columns, sequences, routines, schemas, memberships)"
+- [x] SECURITY and INFRA say the same as the build. — process/cairn/reviews/POLY-171/verdict.md: criterion 6 (docs read against the code at 026a9611); no test
 
 ## Comments
 
