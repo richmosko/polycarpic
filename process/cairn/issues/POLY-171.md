@@ -17,12 +17,12 @@ Stage 1 of POLY-169, merged as its own PR by the Principal's decision of 2026-11
 
 ## Acceptance criteria
 
-- [ ] seceng's review of the identity-check procedure (in person, or a call the operator places to a number they already had) is recorded, and INFRA §7.5 carries the procedure as reviewed.
-- [ ] `polycarpic-ops cli user reset-mfa <email>` runs the app's reset on the box as a pass-through verb, `--staging` included; the other four refused verbs stay refused, and a test pins each.
-- [ ] The wrapper checks the email and the running images exactly as `user invite` does, and passes the app's exit code through (0 reset, 2 no such user, 1 otherwise).
-- [ ] The account's owner is emailed when an operator resets their second step; the reset still completes when the mail cannot be sent, and a test shows both.
-- [ ] No grant changes: a test shows `poly_operator`'s grants are the same before and after.
-- [ ] SECURITY and INFRA say the same as the build.
+- [x] seceng's review of the identity-check procedure (in person, or a call the operator places to a number they already had) is recorded, and INFRA §7.5 carries the procedure as reviewed.
+- [x] `polycarpic-ops cli user reset-mfa <email>` runs the app's reset on the box as a pass-through verb, `--staging` included; the other four refused verbs stay refused, and a test pins each.
+- [x] The wrapper checks the email and the running images exactly as `user invite` does, and passes the app's exit code through (0 reset, 2 no such user, 1 otherwise).
+- [x] The account's owner is emailed when an operator resets their second step; the reset still completes when the mail cannot be sent, and a test shows both.
+- [x] No grant changes: a test shows `poly_operator`'s grants are the same before and after.
+- [x] SECURITY and INFRA say the same as the build.
 
 ## Comments
 
