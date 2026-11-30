@@ -181,7 +181,7 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
     name an entity, and carries no entity id or name.
   - R1.1's gate stays as the backstop for a seated viewer after a reset.
 - **seceng's addendum A2** (P1–P6, the V1–V4 fixture, V5 narrowed; @ 6d0ed50e) binds as written. That includes P3, which belongs in
-  `0027`. `app.require_second_step_for_role()` (0013; trigger `membership_05_second_step`; owner `poly_authz`) is CREATE OR REPLACEd so
+  `0027`. `app.require_second_step_for_role()` (0013; trigger `membership_05_second_step`; owner `poly_govern`) is CREATE OR REPLACEd so
   that its role early-return applies to UPDATE only, and an INSERT of any role is checked. Its UPDATE rule, superuser pass and
   own-Person exemption stay unchanged. The test goes in `tests/db/second-step-gates.test.ts`, under qa's paths. No writer conflicts:
   - seat_creator and provisionPerson are covered as today;
@@ -214,6 +214,21 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
   - No entity name, owner or inviter is shown before seating. The set-up page and the offer say "an invitation is waiting" when
     `invitations_waiting > 0`.
   - R1.5's sentence says the shared books appear once a second step is set up.
+
+## Addendum A3: where a magic-link sign-in lands (R1.3)
+
+- **Today.** No web page starts a magic link. BetterAuth takes `callbackURL` from the `/sign-in/magic-link` body, checked only to be
+  same-origin (`route-policy.ts` 214), and lands on `/` when there is none.
+- **The fix (backend, `packages/auth/src/route-policy.ts`).** `/sign-in/magic-link` joins `FLOW_STARTS`:
+  - its body is closed to `['email']`;
+  - the service sets the targets `{ callbackURL: '/passkey-offer', errorCallbackURL: '/sign-in' }`;
+  - any other key, a client-sent `callbackURL` included, is refused as for `/sign-in/social`.
+  A held user still goes to `/sign-in/second-step`, which forwards to `/passkey-offer` (R1.3). The design words the error notice.
+  Frontend builds nothing.
+- **Pins (qa).**
+  - `packages/auth/src/route-policy-shape.test.ts` (unit): the two targets and the closed key list.
+  - `tests/db/auth-route-policy.test.ts` (db): the mailed link's `callbackURL` is `/passkey-offer`, and a client-sent `callbackURL` is
+    refused, with status and `code` asserted.
 
 ## R5: docs (current design only: no version runs, change notes or development status)
 
