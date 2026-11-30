@@ -306,6 +306,20 @@ Added after the screens were built, so shown red by plant. Without a plant: `vie
 `app.reset_second_step` is run as `poly_operator`; the user, their first passkey and their seat are superuser fixtures, and the password
 hash is copied from the seeded user's.
 
+### After a set-up, Done lands on `next` (`viewer-gate.spec`, ux-169's ruling; `93f57e4e`)
+
+| Guard | Red how | Result |
+|---|---|---|
+| "AC 1": Done lands on `next`, not the offer | on `9a22f820`, before the fix | red: rests on `/passkey-offer?next=%2Fentities` |
+| first set-up by authenticator app: the same | on `9a22f820` | red, the same |
+| the same case: a later sign-in in the same tab still gets the offer | plant on the fix: the sign-in page no longer clears the flag (Edit, then restored) | red: the sign-in lands on Entities, no offer |
+
+Two defects in these new cases, fixed before the last push. The first set-up case ran `openSetup` before the gate's own dialog had
+opened (passed alone, failed once in the full run): it now waits for the dialog, as `second-step.spec` does. And "AC 1" called the
+reset's database function by name, which `pnpm lint` refuses outside `operator-reset.ts` (POLY-87 R5); it now runs
+`polycarpic cli user reset-mfa` as `poly_operator` and reads the code from its output. The two gate plants above for "AC 1" were run
+before that change.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501
