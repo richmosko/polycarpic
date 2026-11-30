@@ -10,12 +10,12 @@ paths: [process/cairn/issues/POLY-169.md, process/cairn/issues/POLY-169h.md, pro
 stage: review
 estimate.cost_usd: "12.00"
 estimate.gate_cycles: 2
-actual.cost_usd: "3.4672"
-actual.tokens: 12592237
-actual.gate_cycles: 1
-actual.wall_clock: 52
-ratio: "0.29"
-labels: [auth, security]
+actual.cost_usd: "7.6856"
+actual.tokens: 29619298
+actual.gate_cycles: 3
+actual.wall_clock: 64
+ratio: "0.64"
+labels: [auth, security, bloat]
 priority: null
 pr: null
 created: 2026-11-29
