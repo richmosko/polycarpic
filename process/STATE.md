@@ -6,7 +6,7 @@
 
 ## Current Phase
 
-**Phase:** Implement — milestone `POLY-M1` Foundations (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; ARCH is now v1.22.0 (layer map and its enforcement; Drizzle Kit confirmed by the POLY-76 spike, §6.2; sign-up inside our own transaction, §3.1), SECURITY v1.14.1, INFRA v1.3.18, DESIGN v0.20.5 and PRD v1.5.0. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the throwaway prototype at `prototype/` is the look-and-feel reference until the first real screens ship.  
+**Phase:** Implement — milestone `POLY-M1` Foundations (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; ARCH is now v1.22.0 (layer map and its enforcement; Drizzle Kit confirmed by the POLY-76 spike, §6.2; sign-up inside our own transaction, §3.1), SECURITY v1.14.1, INFRA v1.3.18, DESIGN v0.20.5 and PRD v1.5.0. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
 **Started:** 2026-11-09  
 **Driver agent:** backend-lead (qa-engineer drives Validate)  
 **Gate criteria:** _see [`WORKFLOW.md`](WORKFLOW.md)_
@@ -15,9 +15,16 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-169 (Passkey sign-in, second step for all) merged 2026-11-30 via PR [#172](https://github.com/richmosko/polycarpic/pull/172) — ARCH 1.37.0, SECURITY 1.27.0 (C-03, T-107, R-37, R-7), PRD 1.6.0, INFRA 1.3.52, DESIGN (5.11, 5.15, 5.16); migration 0027. Every shared seat needs multi-factor authentication and a viewer invitation stays pending until the invitee enrols; a passkey is a whole sign-in; a session ends after one day without use; the first enrolment after an operator reset needs a read-out code; user-facing text says "multi-factor authentication". Not shown by any run: a real mail, a real hardware key or Face ID, any browser but Chromium, dark mode. Follow-ups on POLY-139, POLY-129, POLY-133, POLY-103, POLY-143, POLY-165 and POLY-172._
+- **Feature:** Remove spikes from the repo (and `prototype/`)
+- **Issue:** `POLY-172` (cairn)
+- **Milestone:** POLY-D
+- **Branch:** `feature/poly-172-remove-spikes-and-prototype`
+- **Started:** 2026-11-30
+- **Goal:** `spikes/` and `prototype/` leave the tree, the workflow says experiment code is never committed, and CI refuses a tracked experiment directory.
+- **Status:** In Progress
+- **Last merged:** POLY-169 (Passkey sign-in, second step for all), 2026-11-30, PR [#172](https://github.com/richmosko/polycarpic/pull/172); staging deployed it at 11:07 UTC (migration 0027 applied, healthy).
 
-- **Next:** POLY-172 (remove `spikes/` and `prototype/`; experiment code is never committed), then the rest of POLY-M1: POLY-91, POLY-129 (the invitation experience, design first), POLY-133, POLY-134, POLY-106. POLY-143 (CI and test time, with a redundancy audit) runs straight after POLY-M1 closes (`process/DECISIONS.md`, 2026-11-30). CI's browser step runs 8.8 min against a 10-minute cap.
+- **Next:** the rest of POLY-M1: POLY-91, POLY-129 (the invitation experience, design first), POLY-133, POLY-134, POLY-106. POLY-143 (CI and test time, with a redundancy audit) runs straight after POLY-M1 closes (`process/DECISIONS.md`, 2026-11-30). CI's browser step runs 8.8 min against a 10-minute cap.
 
 _Standing context. POLY-171 (Operator reset of a second step) merged 2026-11-30 via PR [#171](https://github.com/richmosko/polycarpic/pull/171) — ARCH 1.36.0, SECURITY 1.26.0 (T-107, R-37), INFRA 1.3.51 (§7.5); follow-ups on POLY-169 (the read-out enrolment code, which removes R-37) and POLY-165. `polycarpic-ops cli user reset-mfa` works and queues one notice to the account's stored address. Not shown by any run: the verb on a real box, and a real mail send._
 

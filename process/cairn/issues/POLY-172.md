@@ -1,11 +1,12 @@
 ---
 id: POLY-172
 title: Remove spikes from the repo
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
+paths: [spikes/**, prototype/**, .dockerignore, eslint.config.js, infra/ci/**, .github/workflows/ci.yml, tests/ci/**, process/**, docs/PRD/**]
 labels: [infra, process]
 priority: P1
 pr: null
@@ -33,3 +34,7 @@ Decided by the Principal on 2026-11-30: `main`'s history is not rewritten. `spik
 ### @team-lead — 2026-11-30
 
 Decided by the Principal on 2026-11-30: `prototype/` is removed in this same change, by its own deletion trigger (the real app's first screens have shipped). DESIGN keeps `docs/DESIGN/styled-screens/` and its thumbnails as the record. Told to the Principal and accepted: the ledger, reports, tax and allocation screens then exist only as DESIGN's static pages until they are built. Update with it: `eslint.config.js`, `infra/ci/changes.mjs` and `tests/ci/changes.test.ts`, DESIGN/index.html's prose mentions, STATE's Current Phase line and PRD's milestone table (current-state wording only; `docs/project_kickoff.md` is a dated record and stays). Local copies go too, including `prototype/node_modules`.
+
+### @team-lead — 2026-11-30
+
+Feature started. Branch: `feature/poly-172-remove-spikes-and-prototype`. Sub-issues: POLY-172a (qa: failing check test, verdict), POLY-172b (devops: removal, references, CI check, record pointers), POLY-172c (pm: PRD row). The lead writes the WORKFLOW rule and STATE. No seceng or architect stage: no security control or component boundary changes; the gitleaks scan of `spikes/` is already on record.
