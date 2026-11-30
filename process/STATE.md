@@ -15,7 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-170 (Auth memory: cap concurrent hashes) merged 2026-11-29 via PR [#169](https://github.com/richmosko/polycarpic/pull/169) — ARCH 1.35.0, SECURITY 1.25 (T-106, C-91, R-36), DESIGN 0.23.2, INFRA (§2.2, §6.5, §8.15); follow-ups on POLY-103 (the two auth alerts, before the first production deploy), POLY-139, POLY-143, POLY-155, POLY-165 and POLY-169._
+- **Feature:** Passkey sign-in, second step for all
+- **Issue:** `POLY-169` (cairn)
+- **Milestone:** `POLY-M1`
+- **Branch:** `feature/poly-169-passkey-sign-in-second-step`
+- **Started:** 2026-11-30
+- **Goal:** every account needs a second step, a passkey can be the whole sign-in, and a session ends after one day without use; the operator reset of a second step (`polycarpic-ops cli user reset-mfa`) is reviewed and enabled first.
+- **Status:** In Progress
+
+_Standing context. POLY-170 (Auth memory: cap concurrent hashes) merged 2026-11-29 via PR [#169](https://github.com/richmosko/polycarpic/pull/169) — ARCH 1.35.0, SECURITY 1.25 (T-106, C-91, R-36), DESIGN 0.23.2, INFRA (§2.2, §6.5, §8.15); follow-ups on POLY-103 (the two auth alerts, before the first production deploy), POLY-139, POLY-143, POLY-155, POLY-165 and POLY-169._
 
 _Staging, 2026-11-30: the Principal's session ran INFRA §8.14 and §8.15 in one pass. Staging runs release bc3dd2d7 (POLY-88, 90, 168 and 170) with auth at 256 MB; Google and GitHub sign-in are on and proven there; the deploy timer polls again. The session's findings are on POLY-155, POLY-103, POLY-165 and POLY-169._
 

@@ -1,7 +1,7 @@
 ---
 id: POLY-169
 title: Passkey sign-in, second step for all
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -36,3 +36,7 @@ From POLY-170: the Settings "Set up a second step" dialog says "Owners and manag
 ### @team-lead — 2026-11-29
 
 Prerequisite found on 2026-11-30: `polycarpic-ops cli user reset-mfa` is refused by the ops tool until it has its own security review (INFRA §7.5). So there is no working operator reset of a second step on a box today. A second step for every account (this issue) needs that reset reviewed and enabled first, or a person who loses their only method is locked out. Also carry POLY-155's dialog defect (password step on a password-less account) into this issue's design, since a viewer who signed up with a provider will meet it.
+
+### @team-lead — 2026-11-29
+
+Feature started. Branch: `feature/poly-169-passkey-sign-in-second-step`. Stage order agreed with the Principal on 2026-11-29: the security review and enabling of `polycarpic-ops cli user reset-mfa` (from POLY-155's comment of 2026-11-22) comes first, then the design, then the build.
