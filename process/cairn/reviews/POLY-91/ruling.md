@@ -130,7 +130,7 @@ No test runs as a superuser session (seceng).
 - **DESIGN (ux-designer):** the MFA flow chart near lines 591–618 (`raise --> held`, "a held raise or a waiting invitation") and
   the held-raise line in the members list, if any.
 
-**Decide (Principal):** the approval-path criterion cannot be built here; nothing it acts on exists. Recommendation: move it to
-POLY-112 with R2 as its ruling, and close POLY-91 on the direct path, N4, R4 and R5. seceng concurs (F1).
+**Decided (lead):** the approval path is not built here; nothing it acts on exists. Criterion 2 moves to POLY-112, carrying R2
+and seceng A1–A5 as requirements. POLY-91 closes on R1 and R3–R5. N4 is apply-as-raise, never lower, enrolled only (seceng N1–N3).
 **Note:** 0007, 0013 and 0027 carry comments that are wrong after this ("Viewers only", "manager or owner", "UPDATE only");
 applied migrations are not edited, so 0028's header states the current rule for each object it replaces.
