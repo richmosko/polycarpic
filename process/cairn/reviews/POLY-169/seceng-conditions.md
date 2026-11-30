@@ -308,6 +308,34 @@ the build that makes it pass. Every refusal names its status, its `code` and its
   - a provider-only account that completes a password reset (which creates its password) gives `true` in the next read;
   - a direct `UPDATE … SET has_password = true` as `poly_auth` is refused with 428C9.
 
+## Addendum A4: passkey answers in the build, the log field, and one RLS exemption
+
+- A4.1 A refused assertion may leave its challenge usable until it expires. The rolled-back consumption is acceptable: a passing
+  assertion needs the private key and user verification, and every retry stays under the sign-in limit. Pin, not `[red]`: a refused
+  `/passkey/verify-authentication` clears the WebAuthn challenge cookie, and the challenge row's `expires_at` is at most 300 s after its
+  creation.
+- A4.2 `/passkey/verify-registration` renames only the library's 400 `FAILED_TO_VERIFY_REGISTRATION` to 400 `passkey_not_accepted`.
+  A failed write (the library's 500, a database refusal or fault) stays a 5xx. Tests: K2's 400 as ruled; a planted failing passkey
+  INSERT answers 5xx, with no passkey row and the grant not consumed.
+- A4.3 `[red]` on a planted fault. `/passkey/verify-authentication` marks the request when any of its queries fails. When the mark is
+  set, the answer follows this list, matched on SQLSTATE and the exact message, never on the class alone:
+  - 42501 `method_on_hold` gives 403 `{"code":"method_on_hold","message":"method_on_hold"}` (B4);
+  - 42501 `a passkey belongs to its own user` (a signed-in user presses the button with another user's passkey) gives 401
+    `{"code":"passkey_not_accepted","message":"passkey_not_accepted"}` (B3);
+  - 42501 `a passkey's counter never goes down` (two concurrent sign-ins with one key, or a cloned authenticator; one answer for both)
+    gives B3's 401. The service also logs `passkey.counter_regressed` with `outcome: 'refused'` and `passkey_id`, and nothing else;
+  - any other failed query, including 42501 `permission denied` from a missing grant and `a passkey is written under a user`, gives a
+    500. Every case sets no session or handle cookie.
+  Tests drive each listed refusal to its answer, and the counter case shows the log line. A planted REVOKE of a needed grant answers 500,
+  and a planted failing write answers 500.
+- A4.4 The log field is `passkey_id` in `packages/config/log.schema.json`, with `user_id`'s uuid pattern. It holds the passkey row's id
+  only, never a credential id, public key or counter value. Tests: `log.test.ts`'s exact field list and `log-seceng.test.ts`'s
+  every-field fixture include it, and a non-uuid value (a base64url credential id) is dropped from it. SECURITY §9's Logged list gains
+  the passkey row UUID; Never logged is unchanged.
+- A4.5 pgTAP 02 exempts `app.reset_code:for_all_policy`, with the reason in the entry: the table's one policy names `poly_govern` alone,
+  and A1.2's grants limit each command. The exemption holds only while that policy's TO list is exactly `{poly_govern}`, pinned in the
+  same test, and while A1.2's snapshot test passes.
+
 ## Measurements before the build
 
 - M1 (operator, with the Principal's go-ahead; read only): list staging's passkey rows as `user_id`, `device_type`, `backed_up`,
