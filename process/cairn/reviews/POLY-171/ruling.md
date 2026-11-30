@@ -25,11 +25,12 @@ Every `[red]` item of seceng §2 (W1, W2, A1, A2, A4, A8) is committed and shown
 - `tests/db/second-step-reset.test.ts`: A1 to A3 and A5 to A8. A8 covers the three roles' table, column, routine, schema and membership privileges, as a literal captured on 6de0f7c0 and shown red by a planted grant. Refused resets (P0002, 21000) leave no outbox row. The `runUserResetMfa` case prints A7's line and no address.
 - `tests/db/worker-mail-jobs.test.ts`: A4. A failing fake mailer leaves the reset committed and the row unsent with `attempts = 1` and the status. A second drain with a working mailer sends seceng M1's subject to the stored address and marks the row sent.
 - `packages/mail/src/mail.test.ts`: M2 to M4. The exact body, no `http` and no `{`.
+- `tests/db/auth-method-hold.test.ts`: case R3.10.7 "one method_removed row per transaction" no longer goes through the operator reset, because R2.1 rewrites that row. It keeps the property it guards by removing two of the user's passkeys in one transaction, as `poly_auth` under the user's marker. The TOTP stays, so the last-method guard is not the subject. It expects one `method_removed` row with methods `passkey, passkey`. Its red-if is unchanged. The reset's own one-row rule is A1, in `second-step-reset.test.ts`.
 - `tests/db/gate-check.test.ts`: A9. The gate fails on a `reset_second_step` body without `mail_outbox` and passes on the built one.
 
 ## R4 — paths (paste into `cairn set <ID> paths=...`)
 
-- POLY-171c (qa-engineer): `process/cairn/issues/POLY-171c.md,tests/infra/ops/test_cli.py,tests/infra/ops/fixtures/**,tests/db/second-step-reset.test.ts,tests/db/worker-mail-jobs.test.ts,tests/db/gate-check.test.ts,tests/db/helpers/**,packages/mail/src/mail.test.ts`
+- POLY-171c (qa-engineer): `process/cairn/issues/POLY-171c.md,tests/infra/ops/test_cli.py,tests/infra/ops/fixtures/**,tests/db/second-step-reset.test.ts,tests/db/worker-mail-jobs.test.ts,tests/db/gate-check.test.ts,tests/db/auth-method-hold.test.ts,tests/db/helpers/**,packages/mail/src/mail.test.ts`
 - POLY-171d (devops-engineer): `process/cairn/issues/POLY-171d.md,infra/ops/commands/cli.py,docs/INFRA/**`
 - POLY-171e (backend-lead): `process/cairn/issues/POLY-171e.md,packages/db/migrations/0026_*.sql,packages/db/migrations/meta/**,packages/db/src/schema/second-step.ts,packages/mail/src/templates.ts,packages/mail/src/index.ts,apps/worker/src/jobs/mail.ts,apps/worker/src/cli/user-reset-mfa.ts,infra/postgres/gate-check.sql`
 
