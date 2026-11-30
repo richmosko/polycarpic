@@ -10,16 +10,16 @@ paths: [process/cairn/issues/POLY-169.md, process/cairn/reviews/POLY-169/**, pro
 stage: plan
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 3
-actual.cost_usd: "11.9826"
-actual.tokens: 32770841
-actual.gate_cycles: 5
-actual.wall_clock: 61
-ratio: "0.80"
+actual.cost_usd: "13.6718"
+actual.tokens: 38673383
+actual.gate_cycles: 6
+actual.wall_clock: 89
+ratio: "0.91"
 labels: [auth, security, bloat]
 priority: null
 pr: null
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 seceng's rulings and conditions for POLY-169, written before the design and the build: registration options, the proofs the set-up offer needs, what the passkey button may tell apart, the idle limit, the gate for viewers, and the read-out enrolment code after an operator reset.
