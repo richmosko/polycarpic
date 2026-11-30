@@ -1,6 +1,7 @@
 // POLY-169 (DECISIONS 2026-11-30; the architect's scope): the product says "multi-factor authentication", never "second step", in anything a
 // person reads. Code names (routes, files, identifiers, database objects) keep theirs. Read here: every .svelte file under apps/web/src with its
-// comments removed, and every string literal of packages/mail/src/templates.ts. Titles end [red if: ...].
+// comments removed, every string literal of packages/mail/src/templates.ts, and every string literal of the non-test .ts modules under
+// apps/web/src/lib. Titles end [red if: ...].
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,11 @@ describe('POLY-169: no page and no mail says "second step"', () => {
     const all = literals(readFileSync(TEMPLATES, 'utf8'));
     expect(all.length, 'the scan reads the strings').toBeGreaterThan(10);
     expect(all.filter((s) => OLD.test(s))).toEqual([]);
+  });
+  it('no string in a non-test .ts module under apps/web/src/lib says it (messages.ts, notice.ts hold display strings)  [red if: a line a page shows from a module keeps the old words]', () => {
+    const files = walk(join(SRC, 'lib')).filter((f) => f.endsWith('.ts') && !/\.(test|spec)\.ts$/.test(f));
+    expect(files.map((f) => relative(SRC, f)), 'the walk reads the display-string modules').toEqual(expect.arrayContaining(['lib/auth/messages.ts', 'lib/auth/notice.ts']));
+    expect(files.flatMap((f) => literals(readFileSync(f, 'utf8')).filter((s) => OLD.test(s)).map((s) => `${relative(SRC, f)}: ${s}`))).toEqual([]);
   });
   it('planted: markup, an attribute, a script string and a template literal are each seen; a comment and a code name are not  [red if: the scan passes anything]', () => {
     for (const planted of ['<p>Set up a second step</p>', '<input aria-label="Second step code">', "const t = 'A second\\n step';".replace('\\n', ' '), 'const t = `your second step was reset`;']) expect(hits(planted), planted).toHaveLength(1);

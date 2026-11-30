@@ -262,6 +262,30 @@ SIGKILLed the server's process group and `serve.ts`'s SIGTERM handler never ran;
 one container up after the run before the fix, none after each of the three runs since. Fixed with `gracefulShutdown: SIGTERM`, and in
 `serve.ts` a `process.on('exit', stop)` with signal handlers registered before the seed. The throw path is not separately exercised.
 
+### Security-bearing cases of this batch, each shown red by a planted fault (seceng F1 and the lead's list)
+
+Planted with Edit in the product source, run on the tree at `6566842e` (product code: `cd8c87dc`), then restored. `git status` after the
+last restore showed only the two test files this batch changes (`setup-dialog-states.spec.ts`, `vocabulary-source.test.ts`). The same
+cases passed without a plant just before (`setup-dialog-states`, 11 of 11).
+
+| Guard | Planted fault | Result under it |
+|---|---|---|
+| A5.4, F1 (a): `#email-not-sent` only on 502 `mail_send_failed` | every refused send goes to that state | 7 red: 429 `mail_capped`, 503 `mailer_unavailable`, 503 `AUTH_BUSY`, another 429, 403 `invalid_password`, 500, a 502 with another code. The 200 and the real 502 stay green |
+| A5.6, F1 (b), B3: the fault note never on 401 | 401 `passkey_not_accepted` reads as `fault` | B3/B4 case red: "Sign-in isn't working right now" where "wasn't accepted" belongs |
+| A5.6, B4: never on 403 | 403 `method_on_hold` reads as `fault` | B3/B4 case red at the held key |
+| R5, F1 (c): no method before the read-out code is confirmed | the `confirm-reset-code` call skipped | post-reset case red: the page sent `/second-step/confirm-code` with the read-out code unconfirmed. No radio appeared even so: the database's R3 grants nothing, so the assertion that catches the page is the one on what it sends |
+| R5: a refused read-out code stops the step | the refusal ignored | post-reset case red: `confirm-code` was sent after the refused read-out code |
+| O4: no password field on a password-less account | the offer page passes `hasPassword={true}` | O4 case red at step 1, one password input |
+| V3, P4: the set-up page's data names no shared entity | the page's load returns `qaPlant: 'Shared Co'`. A literal: no page reads entity rows yet | V3 walk red on the data |
+| A5.1, F1: a failed send is 502 | the `try` around `senders.sendCode` removed (db) | A5.1 red: `[500, '']`; A5.2 red: no `mail.failed` line. A5.3 (a database fault stays 500) stays green |
+
+One restore needed a second edit: the V3 plant's first restore did not match, so it stayed in the tree through the next browser run
+(none of whose three cases reads that field). It was restored before the later runs and before any commit.
+
+The O4 browser case is new here: the batch above had none. The post-reset case now also asserts what the page sends while the read-out
+code stands unconfirmed. `vocabulary-source` also reads the non-test `.ts` under `apps/web/src/lib` (architect F2); shown red with
+"second step" planted in `lib/auth/messages.ts`, restored.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501
