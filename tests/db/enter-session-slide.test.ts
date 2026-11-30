@@ -130,7 +130,7 @@ describe('I3: the database clamps expires_at, whoever writes it', () => {
     cpSync(REAL_MIGRATIONS, dir, { recursive: true });
     const jp = join(dir, 'meta', '_journal.json');
     const j = JSON.parse(readFileSync(jp, 'utf8'));
-    j.entries = j.entries.filter((e: { tag: string }) => !/^0027_/.test(e.tag));
+    j.entries = j.entries.filter((e: { tag: string }) => Number(e.tag.slice(0, 4)) < 27); // stop before 0027: a later one cannot be left in without it
     writeFileSync(jp, JSON.stringify(j));
     const old = freshDb();
     const first = migrateCli(old, dir);

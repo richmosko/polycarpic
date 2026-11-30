@@ -1,8 +1,21 @@
 # POLY-91 — qa verdict on aa9acdf5
 
 2026-11-30. **PASS: criteria 1, 3, 4, 5 and 6 met; 2 is deferred to POLY-112.** Documents re-searched at 94e1bfb2; no code changed since
-aa9acdf5, so the runs stand. Full CI (dispatch 46488459056) is not part of this verdict. The security review
-(ecde0764, approved) and the architecture look (940d0d01, no blocking finding) landed while it was written.
+aa9acdf5 but one test fixture (below), so the other runs stand. The security review (ecde0764, approved) and the
+architecture look (940d0d01, no blocking finding) landed while it was written. **Full CI on aa9acdf5 (run 46488459056) was
+red** (below); it is fixed here, and CI has not been re-run by qa.
+
+## Found by CI, not by qa
+
+CI's db job failed 1 of 71 files: `enter-session-slide` "I3: the migration clamps every existing row the same way", `refused
+(not-a-prefix) … #28 0027_passkey_sign_in`. Reproduced locally (1 red, 12 green). Cause: the fixture's "before 0027" journal
+removed 0027 alone, so with 0028 present the applied list was no longer a prefix. It is the K5 pattern. 0027 and its journal
+entry are unchanged and 0028's entry is a plain append: no fault in 0028. Fixed in the test: drop every entry from 0027 on.
+
+**qa's miss:** I left this file out of stage 2 as out of reach, by searching for the names 0028 changes. A fixture that edits
+the migration journal is reached by any new migration, whatever it names; after the K5 failure I should have searched for the
+pattern. A search of `tests/` for journal filters now finds `auth-service-grants` (cuts 0014 alone, passed in the 59) and
+`migration-0017` / `migration-0022` (cut by range, passed).
 
 ## Acceptance criteria
 
@@ -41,11 +54,11 @@ It is a phrase search, not a read of the three documents.
 | `tests/ci`, 29 files by path | 922 pass |
 | `packages/db/src/migrations-check.test.ts` | 44 pass; red states reproduced (`red-run.md`) |
 
-**The 12 db files not run:** `auth-client-ip`, `auth-refresh`, `auth-routing-pool`, `auth-service-main`, `enter-session-slide`,
-`ops-status`, `ops-hardening`, `session-handle-attach`, `session-handle-definers`, `session-handle-pins`, `web-server-start`,
-`web-server-limits`. None names membership, invitation, enrolment, a factor table or the second step (grep), none is in the
-`tenancy` or `migrate` area, so 0028's functions, policies and grants and the scanner are outside what they assert. They do
-apply the migration chain, which the 59 exercise. The full CI run covers them.
+**The other 12 db files, run after the CI failure** (with the fixture fix): `auth-client-ip`, `auth-refresh`,
+`auth-routing-pool`, `auth-service-main`, `enter-session-slide`, `ops-status`, `ops-hardening`, `session-handle-attach`,
+`session-handle-definers`, `session-handle-pins`, `web-server-start`, `web-server-limits`: 12 files pass, 216 tests, 1
+skipped (`web-server-limits`, "a client that reads one byte every 20 s …"; the file is untouched by this loop). So all 71
+db files have run under qa: 2000 pass, 1 skipped, in two selections, not one full-battery run.
 
 ## Existing tests changed, and why
 
@@ -56,6 +69,7 @@ apply the migration chain, which the 59 exercise. The full CI run covers them.
 | `tests/db/helpers/grants.ts` | `poly_govern` gains `membership` SELECT (`entity_id`, `user_id`, `role`), UPDATE (`role`), EXECUTE `app.founder_seat_open(uuid)` (R9 and A8 snapshots, three tests) | R4, AD1, AD3 |
 | `tests/db/second-step-gates.test.ts` P3 | both users now hold a claimed invitation accepted in the inserting transaction; both expectations unchanged | R4 |
 | `tests/db/auth-second-step.test.ts` K5 | the "before 0027" journal drops every entry from 0027 on, not 0027 alone | harness: a later migration cannot stay without 0027 |
+| `tests/db/enter-session-slide.test.ts` I3 | the same journal cut as K5; assertions unchanged (found by CI) | harness |
 | `tests/ci/db-areas.test.ts`, `infra/ci/changes.mjs` | `role-raise-refusal` listed in the `tenancy` area | ruling §3 |
 
 AD1 has no `pg_policies` effect on the INSERT counts: its read policy is SELECT, pinned by `AD(c)`.
