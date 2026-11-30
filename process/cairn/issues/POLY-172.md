@@ -18,11 +18,11 @@ The Principal, 2026-11-30: "it should be removed. and test experiments should ne
 
 ## Acceptance criteria
 
-- [ ] `spikes/` is deleted from the tree, and nothing tracked refers to it: `.dockerignore`, `eslint.config.js`, `infra/ci/changes.mjs` and its test fixture in `tests/ci/changes.test.ts`, and any workflow path filter.
-- [ ] Each review record that points at spike code says where in history to find it (the last commit that held it), so the evidence behind the two decisions is not lost.
-- [ ] `process/WORKFLOW.md` states the rule: experiment code is never committed; it lives in the main checkout's `temp/spikes/<ID>/`, is shared by absolute path, and `/sweep-temp` places its findings and discards it. A CI check refuses a tracked top-level `spikes/` directory.
-- [ ] The Principal's decision on `prototype/` (tracked, 46 files, described in STATE as a throwaway look-and-feel reference) is recorded, and carried out if it is to go.
-- [ ] The Principal's decision on git history is recorded: the files stay reachable in `main`'s history unless it is rewritten; a secret scan of `spikes/` found no leak (gitleaks, 2026-11-30).
+- [x] `spikes/` is deleted from the tree, and nothing tracked refers to it: `.dockerignore`, `eslint.config.js`, `infra/ci/changes.mjs` and its test fixture in `tests/ci/changes.test.ts`, and any workflow path filter. — tests/ci/check-experiments.test.ts: `this repository tracks no experiment directory`; `git ls-files spikes prototype` empty; tests/ci/changes.test.ts and tests/image/dockerfile.test.ts green
+- [x] Each review record that points at spike code says where in history to find it (the last commit that held it), so the evidence behind the two decisions is not lost. — pointer to `52cce8f0` atop reviews/POLY-76/ruling.md, POLY-76/spike.md and POLY-148/spike.md; `52cce8f0` is on origin/main and holds both example paths
+- [x] `process/WORKFLOW.md` states the rule: experiment code is never committed; it lives in the main checkout's `temp/spikes/<ID>/`, is shared by absolute path, and `/sweep-temp` places its findings and discards it. A CI check refuses a tracked top-level `spikes/` directory. — process/WORKFLOW.md: `Experiment code is never committed`; tests/ci/check-experiments.test.ts: `a repo tracking spikes/x exits 1 and names it`, `the always-on guard job runs it, unconditionally`
+- [x] The Principal's decision on `prototype/` (tracked, 46 files, described in STATE as a throwaway look-and-feel reference) is recorded, and carried out if it is to go. — the lead's second comment of 2026-11-30 and DECISIONS 2026-11-30 (`Also decided`); tests/ci/check-experiments.test.ts: `this repository tracks no experiment directory`
+- [x] The Principal's decision on git history is recorded: the files stay reachable in `main`'s history unless it is rewritten; a secret scan of `spikes/` found no leak (gitleaks, 2026-11-30). — the lead's first comment of 2026-11-30 and DECISIONS 2026-11-30 `Experiment code is never committed` (history not rewritten, no leak found; scan not re-run for this verdict)
 - [ ] Local copies are gone: the main checkout, and no teammate worktree holds one after the merge.
 
 ## Comments
