@@ -1,13 +1,14 @@
-"""cli: the one app-CLI verb the operator wrapper enables, `user invite` (R8). The link goes container -> terminal, never through us."""
+"""cli: the app-CLI verbs the operator wrapper enables, `user invite` (R8) and `user reset-mfa`. Output goes container -> terminal, never through us."""
 import argparse
 import re
 
 from lib import compose
 
-HELP = "app CLI pass-through: user invite <email> [--bootstrap] (--staging for staging)"
+HELP = "app CLI pass-through: user invite <email> [--bootstrap], user reset-mfa <email> (--staging for staging)"
 EMAIL = re.compile(r"[^\s@\-][^\s@]*@[^\s@]+\.[^\s@]+")
 DIGEST = re.compile(r"[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}")
-REFUSED = ("user reset-mfa", "membership remove-owner", "entity set-founder", "secrets rotate", "secrets init")
+VERBS = {"user invite": ("--bootstrap",), "user reset-mfa": ()}  # enabled verb -> the one optional flag it takes, if any
+REFUSED = ("membership remove-owner", "entity set-founder", "secrets rotate", "secrets init")
 
 
 def add_arguments(parser):
@@ -21,8 +22,9 @@ def run(args, ctx):
     if verb in REFUSED:
         ctx.err("refused: cli %s is not enabled in polycarpic-ops: it needs its own security review first" % verb)
         return 2
-    if verb != "user invite" or len(words) not in (3, 4) or (len(words) == 4 and words[3] != "--bootstrap"):
-        ctx.err("refused: unknown cli command; available: user invite")
+    flags = words[3:]
+    if verb not in VERBS or len(words) < 3 or len(flags) > 1 or any(f not in VERBS[verb] for f in flags):
+        ctx.err("refused: unknown cli command; available: %s" % ", ".join(VERBS))
         return 2
     email = words[2]
     if not (3 <= len(email) <= 254 and all(0x21 <= ord(c) <= 0x7E for c in email) and EMAIL.fullmatch(email)):
@@ -48,7 +50,5 @@ def run(args, ctx):
         ctx.err("cli: refused state (no saved render of current)")
         return 1
     argv = ["docker", "compose"] + compose.file_opts(ctx, cfile) + ["-f", cfile] + cenv + ["-p", name, "--profile", "operator",
-            "run", "--rm", "-T", "--pull", "never", "--no-deps", "operator", "user", "invite", email]
-    if len(words) == 4:
-        argv.append("--bootstrap")
+            "run", "--rm", "-T", "--pull", "never", "--no-deps", "operator"] + verb.split() + [email] + flags
     return ctx.run_inherit(argv, extra_env={"POLY_APP_IMAGE": images["web"], "POLY_POSTGRES_IMAGE": images["postgres"]})
