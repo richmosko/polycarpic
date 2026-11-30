@@ -5,8 +5,6 @@
 temp
 docs
 process
-prototype
-spikes
 scripts
 tests
 !tests/layers/tsc/package.json
