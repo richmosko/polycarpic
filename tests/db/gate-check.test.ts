@@ -140,6 +140,8 @@ const DEF137: [sig: string, owner: string, exec: string | null][] = [
   ['app.reset_second_step(text)', 'poly_govern', 'poly_operator'],
   // POLY-169 R9: the read-out code's check
   ['app.confirm_reset_code(text)', 'poly_govern', 'poly_auth'],
+  // seceng A1.1: R6's read
+  ['app.reset_pending()', 'poly_govern', 'poly_authz'],
 ];
 const TRIG137: [tbl: string, name: string, runs: string][] = [
   ['public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'], ['public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'],

@@ -117,8 +117,24 @@ O4's "an account with a password cannot leave it out"; AC 3's button sign-in; I5
 - The magic link's `callbackURL` is not pinned by the service (`auth-mail-flows` still lands on `/`): R1.3 sends magic-link sign-ins to the
   offer "through the pinned `callbackURL`", and no service test here asserts that for the magic link.
 
+## Slice 1, revised for the ruling at `90eaa8fe` (seceng A1, A3; ruling addenda A1, A2)
+
+Run on the same base product code, after the slice 2 commit (`ac7aee54`).
+
+| Change | Condition | Now red, and why |
+|---|---|---|
+| A malformed read-out entry is **not** counted. The `178bb4a1` case that counted it is replaced; the route case is split | seceng A1.3 | `app.confirm_reset_code` absent; the route 404 |
+| `RESET_CODE_GRANTS`: `poly_govern` DELETE INSERT SELECT on `app.reset_code`, UPDATE on three columns, EXECUTE on `confirm_reset_code` and `reset_pending`, SELECT on `account.has_password`. Replaces the table-level UPDATE | A1.2, A3.2 | the snapshot adds nothing yet |
+| Holders of the table and the two definers across every poly role, with the two planted grants | A1.2 | 42P01 / 42883 |
+| `app.reset_pending()` behaviour; its catalog row beside the other read definers; eight gate plants | A1.1 | 42883; the gate plants find no function |
+| `has_password` as a generated column: catalog, 428C9, true after a password reset | A3.1, A3.3, A3.4 | column absent (42703); the field absent |
+| A planted `SELECT (password)` for `poly_govern` is seen (pin) | A3.2 | green on the base by design |
+| `my_second_step()` has twelve columns, `invitations_waiting` third among the added | ruling A2 | columns absent |
+
+Ruling addendum A2's other tests (a viewer invitation waits for the second step) are **not written yet**: they belong with the held
+viewer-gate batch (`b2e0b7b1`).
+
 ### Choices a ruling did not spell out
 
-Settled by ruling addendum A1: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501 `no user in context`; the route
-strips spaces; the definer counts a malformed entry toward the five (`second-step-challenge` R4 tests it, added after the run above;
-it fails on the base as the other R4 cases do, `app.confirm_reset_code` absent). A null argument's count is not asserted.
+Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501
+`no user in context`; the route strips spaces; a malformed entry is not counted (see the revision above).

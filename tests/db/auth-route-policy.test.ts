@@ -597,10 +597,18 @@ describe('POLY-169: passkeys that can be the whole sign-in', () => {
       expect(await answer(r)).toEqual({ status: 200, body: JSON.stringify({ status: true }) });
       expect(row(u.id)).toEqual(['0', 'true', 'false']);
     });
-    it('R4 [red]: a wrong and a malformed entry are 403 invalid_code and each is counted (the refusal commits); the fifth voids, and the right code is then refused the same way [red if: the refusal rolls back its count]', async () => {
+    it('R4 [red]: a malformed entry is 403 invalid_code and not counted (seceng A1.3) [red if: a typo burns a try, or answers differently]', async () => {
+      const u = await afterReset();
+      for (const code of ['12ab', '123', '123456789', '', '1234-5678', 'abcdefgh']) {
+        expect(await answer(await send(code, u.cookie)), code).toEqual(refusal(403, 'invalid_code'));
+        expect(row(u.id), code).toEqual(['0', 'false', 'false']);
+      }
+      expect((await send(u.code, u.cookie)).status).toBe(200);
+    });
+    it('R4 [red]: a wrong entry is 403 invalid_code and counted (the refusal commits); the fifth voids, and the right code is then refused the same way [red if: the refusal rolls back its count]', async () => {
       const u = await afterReset();
       const wrong = u.code === '00000000' ? '00000001' : '00000000';
-      for (const [i, code] of [wrong, '12ab', '123', wrong, wrong].entries()) {
+      for (const [i, code] of [wrong, wrong, wrong, wrong, wrong].entries()) {
         const r = await send(code, u.cookie);
         expect(await answer(r), code).toEqual(refusal(403, 'invalid_code'));
         expect(r.headers.get('x-poly-commit'), 'the internal header never leaves').toBeNull();

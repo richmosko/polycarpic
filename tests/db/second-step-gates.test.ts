@@ -665,9 +665,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
       }
     });
   }
-  it('app.second_step_required() and app.enrolment_grant_live() are STABLE, take no arguments, return boolean and write nothing (the two exempt read definers) [red if: either is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
-    const rows = must(`SELECT proname, provolatile, pronargs, prorettype::regtype::text, prosrc ~* '(insert\\s+into|update\\s+[a-z_".]+\\s+set|delete\\s+from)' FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND proname IN ('second_step_required', 'enrolment_grant_live') ORDER BY 1`, db).rows;
-    expect(rows).toEqual([['enrolment_grant_live', 's', '0', 'boolean', 'f'], ['second_step_required', 's', '0', 'boolean', 'f']]);
+  it('app.second_step_required(), app.enrolment_grant_live() and app.reset_pending() are STABLE, take no arguments, return boolean and write nothing (the exempt read definers; POLY-169 A1.1 adds the third) [red if: one is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
+    const rows = must(`SELECT proname, provolatile, pronargs, prorettype::regtype::text, prosrc ~* '(insert\\s+into|update\\s+[a-z_".]+\\s+set|delete\\s+from)' FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND proname IN ('second_step_required', 'enrolment_grant_live', 'reset_pending') ORDER BY 1`, db).rows;
+    expect(rows).toEqual([['enrolment_grant_live', 's', '0', 'boolean', 'f'], ['reset_pending', 's', '0', 'boolean', 'f'], ['second_step_required', 's', '0', 'boolean', 'f']]);
   });
   it('N1 (green today BY DESIGN, a pin): the exact set of app functions poly_app may EXECUTE, so a new one fails until someone reviews it [red if: a function is granted to poly_app, or one of these loses its grant]', () => {
     const got = must(`SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('poly_app', p.oid, 'EXECUTE') ORDER BY 1`, db).rows.map((r) => r[0]);

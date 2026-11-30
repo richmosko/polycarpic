@@ -36,10 +36,19 @@ SELECT role || ' ' || kind || ' ' || object || ' [' || string_agg(DISTINCT priv,
 export const grantSnapshot = (db: string, roles: string[] = THREE): string[] => must(snapshotSql(roles), db).rows.map((r) => r[0]!).sort();
 
 /**
- * POLY-169 R9: what the migration 0027 may add to the three roles' privileges, and nothing else. `app.reset_code` is read, written, counted
- * and deleted by poly_govern's definers; confirm_reset_code is owned by poly_govern, so its owner executes it.
+ * POLY-169 R9, as seceng's A1.2 and A3.2 state it exactly: what the migration 0027 may add to the three roles' privileges, and nothing
+ * else. A later reset replaces the row by DELETE then INSERT, so only three columns are ever updated. Both definers are poly_govern's, so
+ * their owner executes them. has_password is the one column of public.account poly_govern gains beside the two it held.
  */
-export const RESET_CODE_GRANTS = ['poly_govern routine app.confirm_reset_code(text) [EXECUTE]', 'poly_govern table app.reset_code [DELETE INSERT SELECT UPDATE]'];
+export const RESET_CODE_GRANTS = [
+  'poly_govern column app.reset_code.attempts [UPDATE]',
+  'poly_govern column app.reset_code.confirmed_session_id [UPDATE]',
+  'poly_govern column app.reset_code.voided_at [UPDATE]',
+  'poly_govern column public.account.has_password [SELECT]',
+  'poly_govern routine app.confirm_reset_code(text) [EXECUTE]',
+  'poly_govern routine app.reset_pending() [EXECUTE]',
+  'poly_govern table app.reset_code [DELETE INSERT SELECT]',
+];
 /** POLY-169 R9: poly_auth gains exactly this. */
 export const AUTH_RESET_CODE_GRANTS = ['poly_auth routine app.confirm_reset_code(text) [EXECUTE]'];
 

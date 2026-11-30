@@ -7,7 +7,8 @@ import { cloneMigrated, dbEnv } from './helpers/api';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { ROOT, url } from './helpers/pg';
+import { ROOT, server, url } from './helpers/pg';
+import { ENTER_SESSION, sessionWithHandle } from './helpers/handle';
 import { codeOf, fixture, pgmod, fails, msgOf } from './helpers/second-step';
 import { BASE_GRANTS, RESET_CODE_GRANTS, grantSnapshot } from './helpers/grants';
 import { softAuthenticator } from './helpers/webauthn';
@@ -470,6 +471,49 @@ describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege s
     const planted = cloneMigrated();
     must('GRANT SELECT ON app.reset_code TO poly_operator', planted);
     expect(diff(grantSnapshot(planted)).added).toEqual([...RESET_CODE_GRANTS, 'poly_operator table app.reset_code [SELECT]'].sort());
+  });
+  it('A3.2: a planted SELECT (password) on public.account for poly_govern is named: it reads has_password and never the hash [red if: the snapshot cannot see a column grant]', () => {
+    const planted = cloneMigrated();
+    expect(must(`SELECT has_column_privilege('poly_govern', 'public.account', 'password', 'SELECT')`, planted).rows[0]![0]).toBe('f');
+    must('GRANT SELECT (password) ON public.account TO poly_govern', planted);
+    expect(diff(grantSnapshot(planted)).added).toContain('poly_govern column public.account.password [SELECT]');
+  });
+
+  // seceng A1.2: over every poly role, not only the snapshot's three. poly_backup reads the table through pg_read_all_data.
+  const holders = (d: string) => must(`SELECT r.rolname || ' ' || o FROM pg_roles r CROSS JOIN LATERAL (
+      SELECT 'table' AS o WHERE has_table_privilege(r.oid, 'app.reset_code', 'DELETE, TRUNCATE, TRIGGER') OR has_any_column_privilege(r.oid, 'app.reset_code', 'SELECT, INSERT, UPDATE, REFERENCES')
+      UNION ALL SELECT 'reset_pending' WHERE has_function_privilege(r.oid, 'app.reset_pending()', 'EXECUTE')
+      UNION ALL SELECT 'confirm_reset_code' WHERE has_function_privilege(r.oid, 'app.confirm_reset_code(text)', 'EXECUTE')) x
+    WHERE r.rolname LIKE 'poly\\_%' AND NOT r.rolsuper AND NOT pg_has_role(r.oid, 'pg_read_all_data', 'MEMBER') ORDER BY 1`, d).rows.map((r) => r[0]);
+  const HOLDERS = ['poly_auth confirm_reset_code', 'poly_authz reset_pending', 'poly_govern confirm_reset_code', 'poly_govern reset_pending', 'poly_govern table'];
+  it('A1.2 [red]: the table is poly_govern\'s alone, reset_pending() is executed by its owner and poly_authz, confirm_reset_code by its owner and poly_auth; the policies name poly_govern only [red if: any other role reaches one of the three]', () => {
+    expect(holders(db)).toEqual(HOLDERS);
+    expect(must(`SELECT DISTINCT unnest(roles)::text FROM pg_policies WHERE schemaname = 'app' AND tablename = 'reset_code'`, db).rows).toEqual([['poly_govern']]);
+  });
+  it.each([
+    ['SELECT on the table', 'GRANT SELECT ON app.reset_code TO poly_app', 'poly_app table'],
+    ['EXECUTE on app.reset_pending()', 'GRANT EXECUTE ON FUNCTION app.reset_pending() TO poly_app', 'poly_app reset_pending'],
+  ])('A1.2 [red]: a planted %s for poly_app is seen [red if: the holder check cannot see it]', (_label, sql, line) => {
+    const planted = cloneMigrated();
+    must(sql, planted);
+    expect(holders(planted)).toEqual([...HOLDERS, line].sort());
+  });
+  it("A1.1 [red]: app.reset_pending() is false with no marker, true for the marker's own user only [red if: it answers for another user, or true with none]", async () => {
+    const mine = await enrolled();
+    const bystander = await f.user();
+    await reset(mine.email);
+    expect(must('SELECT app.reset_pending()', db).rows[0]![0], 'no marker').toBe('f');
+    for (const [who, want] of [[mine, true], [bystander, false]] as const) {
+      const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
+      await c.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query('SET LOCAL ROLE poly_app');
+        await c.query({ text: ENTER_SESSION, values: [sessionWithHandle(db, who.id).handle], queryMode: 'extended' });
+        await c.query('RESET ROLE');
+        expect((await c.query('SELECT app.reset_pending() AS r')).rows[0].r, who.id).toBe(want);
+      } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
+    }
   });
   it('A8: the snapshot sees one planted privilege of each kind it can plant on a clone, and names it [red if: the snapshot cannot see a grant]', () => {
     const planted = cloneMigrated();

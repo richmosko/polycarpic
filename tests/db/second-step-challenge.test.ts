@@ -324,18 +324,17 @@ describe('POLY-169 R4: app.confirm_reset_code', () => {
     expect(await enter(u, f.session(u.id), u.code)).toBe(false);
     expect(resetRow(u.id)![1], 'nothing was confirmed').toBe('');
   });
-  // Ruling addendum A1: the definer checks ^[0-9]{8}$ and counts a malformed entry toward the five. Spaces are the route's to strip.
-  it('R4 [red]: each malformed entry is counted as a wrong one, and the fifth voids the code [red if: a malformed entry returns false without counting]', async () => {
+  // seceng A1.3: a malformed entry can never be right, so it is false and not counted. Spaces are the route's to strip.
+  it('R4 [red]: more than five malformed entries are each false, count nothing and leave the code usable [red if: a typo burns a try, or a malformed entry is accepted]', async () => {
     const u = await pending();
     const s = f.session(u.id);
-    const bad = ['', u.code.slice(0, 7), `${u.code}0`, `${u.code.slice(0, 4)} ${u.code.slice(4)}`, `${u.code}\n`];
-    for (const [i, text] of bad.entries()) {
+    for (const text of ['', u.code.slice(0, 7), `${u.code}0`, `${u.code.slice(0, 4)} ${u.code.slice(4)}`, `${u.code}\n`, 'abcdefgh']) {
       expect(await enter(u, s, text), JSON.stringify(text)).toBe(false);
-      expect(resetRow(u.id), JSON.stringify(text)).toEqual([String(i + 1), '', i === 4 ? 'true' : 'false']);
+      expect(resetRow(u.id), JSON.stringify(text)).toEqual(['0', '', 'false']);
     }
-    expect(await enter(u, s, u.code), 'voided').toBe(false);
+    expect(await enter(u, s, u.code)).toBe(true);
   });
-  it('R4 [red]: expired, no pending reset and a null or non-digit input are each false and confirm nothing [red if: any refusal is accepted or raises]', async () => {
+  it('R4 [red]: expired, no pending reset and a null input are each false and confirm nothing [red if: any refusal is accepted or raises]', async () => {
     const expired = await pending();
     const se = f.session(expired.id);
     must(`UPDATE app.reset_code SET created_at = now() - interval '31 minutes', expires_at = now() - interval '1 minute' WHERE user_id = '${expired.id}'`, db);
@@ -344,7 +343,6 @@ describe('POLY-169 R4: app.confirm_reset_code', () => {
     expect(await enter(none, f.session(none.id), '12345678'), 'no pending reset').toBe(false);
     const u = await pending();
     const s = f.session(u.id);
-    expect(await enter(u, s, 'abcdefgh'), 'non-digits').toBe(false);
     expect(await enter(u, s, null as never), 'null').toBe(false);
     expect(resetRow(u.id)![1]).toBe('');
   });
