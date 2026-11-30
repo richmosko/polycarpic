@@ -15,14 +15,7 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Remove spikes from the repo (and `prototype/`)
-- **Issue:** `POLY-172` (cairn)
-- **Milestone:** POLY-D
-- **Branch:** `feature/poly-172-remove-spikes-and-prototype`
-- **Started:** 2026-11-30
-- **Goal:** `spikes/` and `prototype/` leave the tree, the workflow says experiment code is never committed, and CI refuses a tracked experiment directory.
-- **Status:** In Review, PR [#173](https://github.com/richmosko/polycarpic/pull/173)
-- **Last merged:** POLY-169 (Passkey sign-in, second step for all), 2026-11-30, PR [#172](https://github.com/richmosko/polycarpic/pull/172); staging deployed it at 11:07 UTC (migration 0027 applied, healthy).
+_None. POLY-172 (Remove spikes from the repo) merged 2026-11-30 via PR [#173](https://github.com/richmosko/polycarpic/pull/173) — PRD 1.6.1. `spikes/` and `prototype/` are out of the tree (readable in history at `52cce8f0`; `main` was not rewritten), `process/WORKFLOW.md` says experiment code is never committed, and CI's `guard` job refuses a tracked `spikes/` or `prototype/`. Before it: POLY-169 (Passkey sign-in, second step for all) merged 2026-11-30 via PR [#172](https://github.com/richmosko/polycarpic/pull/172); staging deployed it at 11:07 UTC (migration 0027 applied, healthy)._
 
 - **Next:** the rest of POLY-M1: POLY-91, POLY-129 (the invitation experience, design first), POLY-133, POLY-134, POLY-106. POLY-143 (CI and test time, with a redundancy audit) runs straight after POLY-M1 closes (`process/DECISIONS.md`, 2026-11-30). CI's browser step runs 8.8 min against a 10-minute cap.
 

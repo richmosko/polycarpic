@@ -1,7 +1,7 @@
 ---
 id: POLY-172
 title: Remove spikes from the repo
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -23,7 +23,7 @@ The Principal, 2026-11-30: "it should be removed. and test experiments should ne
 - [x] `process/WORKFLOW.md` states the rule: experiment code is never committed; it lives in the main checkout's `temp/spikes/<ID>/`, is shared by absolute path, and `/sweep-temp` places its findings and discards it. A CI check refuses a tracked top-level `spikes/` directory. — process/WORKFLOW.md: `Experiment code is never committed`; tests/ci/check-experiments.test.ts: `a repo tracking spikes/x exits 1 and names it`, `the always-on guard job runs it, unconditionally`
 - [x] The Principal's decision on `prototype/` (tracked, 46 files, described in STATE as a throwaway look-and-feel reference) is recorded, and carried out if it is to go. — the lead's second comment of 2026-11-30 and DECISIONS 2026-11-30 (`Also decided`); tests/ci/check-experiments.test.ts: `this repository tracks no experiment directory`
 - [x] The Principal's decision on git history is recorded: the files stay reachable in `main`'s history unless it is rewritten; a secret scan of `spikes/` found no leak (gitleaks, 2026-11-30). — the lead's first comment of 2026-11-30 and DECISIONS 2026-11-30 `Experiment code is never committed` (history not rewritten, no leak found; scan not re-run for this verdict)
-- [ ] Local copies are gone: the main checkout, and no teammate worktree holds one after the merge.
+- [x] Local copies are gone: the main checkout, and no teammate worktree holds one after the merge. — lead, 2026-11-30: three teammate worktrees removed before the merge, `find` under the project root finds neither directory (comment below)
 
 ## Comments
 
@@ -42,3 +42,7 @@ Feature started. Branch: `feature/poly-172-remove-spikes-and-prototype`. Sub-iss
 ### @team-lead — 2026-11-30
 
 PR opened: https://github.com/richmosko/polycarpic/pull/173. QA verdict is a pass at 35a736ff; awaiting CI.
+
+### @team-lead — 2026-11-30
+
+Criterion 6 checked before the merge: the three teammate worktrees are removed (clean, nothing unmerged), the main checkout holds neither directory, `temp/spikes/` does not exist, and a search four levels deep under the project root finds no `spikes` or `prototype` directory. Full CI green on 35a736ff (dispatch 46460009812) and on the PR head 9900f9cd after one rerun of the db job for the known port flake (POLY-143). Validate passed; merging via PR #173. Closing.
