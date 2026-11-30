@@ -50,3 +50,7 @@ From POLY-88 (ux-designer-88, DESIGN flow 5.15; `process/DECISIONS.md`, 2026-11-
 ### @team-lead — 2026-11-29
 
 From POLY-169 (2026-11-30). (1) The Principal decided a viewer invitation stays claimed and pending until the invitee has a second step (`process/DECISIONS.md`, 2026-11-30); the invitee is seated in the enrolling transaction, and an enrolled user is seated at claim (seceng P1, `process/cairn/reviews/POLY-169/seceng-conditions.md` addendum A2). This screen's "once accepted" criterion and the owner's members list must show a pending invitation as pending, and the owner can revoke it. (2) No invitation email exists in the code. Its wording is in DESIGN 5.16 (ux-169); build it with this issue's invite. Whether the email may name the inviter and the entity, when no screen does before seating, is with seceng (ux-169's Q6). (3) The invite dialog's sentence about the second step is designed in `docs/DESIGN/styled-screens/entities.html`.
+
+### @team-lead — 2026-11-29
+
+From POLY-169 (seceng-169, 2026-11-30), conditions on the invitation email when it is built here: it may name the inviter and the entity (it goes only to the invited address). Fixed wording as in DESIGN 5.16; both names go in as plain text in the subject and the body, with line breaks and control characters stripped (so a name cannot add header lines), capped in length, never turned into a link; nothing from the inviter but their display name; no other detail of the entity; it says a second step will be asked for; it carries no link except the invitation link.
