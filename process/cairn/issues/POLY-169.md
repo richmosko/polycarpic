@@ -32,3 +32,7 @@ The Principal's decisions of 2026-11-29 (`process/DECISIONS.md`): every account 
 ### @team-lead — 2026-11-29
 
 From POLY-170: the Settings "Set up a second step" dialog says "Owners and managers of shared entities need one." That becomes untrue when this issue makes a second step required for every account; reword it here. Also: this issue's passkey sign-in route must be checked against POLY-170's ticket rule (routes that run a password hash are marked `hashes: true`; a passkey sign-in runs none).
+
+### @team-lead — 2026-11-29
+
+Prerequisite found on 2026-11-30: `polycarpic-ops cli user reset-mfa` is refused by the ops tool until it has its own security review (INFRA §7.5). So there is no working operator reset of a second step on a box today. A second step for every account (this issue) needs that reset reviewed and enabled first, or a person who loses their only method is locked out. Also carry POLY-155's dialog defect (password step on a password-less account) into this issue's design, since a viewer who signed up with a provider will meet it.

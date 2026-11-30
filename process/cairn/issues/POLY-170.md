@@ -45,3 +45,7 @@ The Principal decided on 2026-11-29: both alerts are deferred to POLY-103, which
 ### @team-lead — 2026-11-29
 
 Validate passed; merging via PR #169 once its CI run is green. Criterion 5 is deferred to POLY-103 by the Principal's decision. Closing.
+
+### @team-lead — 2026-11-29
+
+Staging, 2026-11-30 (the Principal's session, INFRA §8.15; the team-lead ran the box steps with the Principal's go-ahead and key). Installed bundle git-064e7429baa2 → git-bc3dd2d79821 after the review the refusal prints (11 infra files: the six provider files and the mem_limit pin). provision --stage host: 12 changes, all provider files written off, no env file changed. provision-check exit 3: no FAIL, six WAITs, all for prod. Timer started 00:53Z, poll at 00:55Z, web, auth and worker healthy by 00:56:55Z; status GREEN on bc3dd2d. The recovery step was not needed and stays untested. Auth container: memory.max 268435456, memory.swap on the host none, RestartCount 0, oom_kill 0, memory.peak 106 MiB at idle after start (no burst was run against staging; the under-load figure is CI's 197.2 MiB).
