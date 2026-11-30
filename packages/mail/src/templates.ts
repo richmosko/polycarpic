@@ -50,6 +50,12 @@ export const methodRemovedMail = (o: { methods: readonly Method[]; at: Date | st
   text: `${was(o.methods, 'removed')} from the second step for signing in to your polycarpic account on ${utc(o.at)}.\n\nIf you did not remove ${o.methods.length === 1 ? 'it' : 'them'}, someone else may be signed in as you: change your password and tell your operator.`,
 });
 
+/** The operator's reset of a second step. No link, name or address: the time is the only thing that varies. */
+export const secondStepResetMail = (o: { at: Date | string }): Body => ({
+  subject: 'Your second step was reset',
+  text: `The person who runs this polycarpic reset the second step on this account at ${utc(o.at)}. Every passkey, authenticator app and backup code on it was removed, and every device was signed out.\n\nIf you asked for this, sign in and set up a new second step.\n\nIf you did not ask for it, contact the person who runs polycarpic at once, by a phone number or in person, not by replying to this email.`,
+});
+
 export const backupCodesReplacedMail = (o: { at: Date | string }): Body => ({
   subject: 'New backup codes were made for your polycarpic account',
   text: `New backup codes were made for your polycarpic account on ${utc(o.at)}. Your old backup codes no longer work.\n\nIf you did not make them, someone else may be signed in as you: change your password and tell your operator.`,

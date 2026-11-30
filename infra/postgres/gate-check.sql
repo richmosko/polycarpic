@@ -42,13 +42,15 @@ WITH logins AS (
   -- Line 17 is a TRIPWIRE, not a proof: a comment in the body would satisfy it. The proof is behavioural (tests/db/auth-method-hold.test.ts,
   -- R3.10 tests 3, 7 and 8); this gate is read-only and cannot run them.
   VALUES ('app.sync_second_step()', 'app.method_hold'), ('app.sync_second_step()', 'app.mail_outbox'),
-         ('app.complete_step_up(text,uuid,bigint)', 'method_hold'), ('app.check_factor_removal(uuid,text,uuid)', 'method_hold')
+         ('app.complete_step_up(text,uuid,bigint)', 'method_hold'), ('app.check_factor_removal(uuid,text,uuid)', 'method_hold'),
+         ('app.reset_second_step(text)', 'mail_outbox')
 ), def137(sig, owner, exec) AS (
   VALUES ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
          ('app.claim_mail()', 'poly_govern', 'poly_worker'), ('app.arm_hold_cancel(uuid,bytea)', 'poly_govern', 'poly_worker'),
          ('app.mail_sent(uuid)', 'poly_govern', 'poly_worker'), ('app.mail_failed(uuid,integer)', 'poly_govern', 'poly_worker'),
          ('app.purge_mail_outbox()', 'poly_purge', 'poly_worker'),
-         ('app.note_codes_replaced()', 'poly_govern', NULL), ('app.note_password_changed()', 'poly_govern', NULL)
+         ('app.note_codes_replaced()', 'poly_govern', NULL), ('app.note_password_changed()', 'poly_govern', NULL),
+         ('app.reset_second_step(text)', 'poly_govern', 'poly_operator')
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.
@@ -233,7 +235,7 @@ WITH logins AS (
   SELECT 'FAIL function ' || sig || ': its body does not mention ' || needle
   FROM body_chk WHERE to_regprocedure(sig) IS NOT NULL
     AND position(needle IN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure(sig))) = 0
-  -- 18. the nine definers: owner, SECURITY DEFINER, executable by exactly the listed login role
+  -- 18. the listed definers: owner, SECURITY DEFINER, executable by exactly the listed login role
   UNION ALL
   SELECT 'FAIL function ' || sig || ': missing' FROM def137 WHERE to_regprocedure(sig) IS NULL
   UNION ALL

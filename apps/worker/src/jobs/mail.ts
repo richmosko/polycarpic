@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { armHoldCancel, claimMail, mailFailed, mailSent, type ClaimedMail } from '@poly/db/jobs';
 import {
   backupCodeUsedMail, backupCodesReplacedMail, methodAddedFirstMail, methodAddedHeldMail, methodRemovedMail, passwordChangedMail,
-  providerLinkedMail, providerUnlinkedMail, type LinkedProvider, type Mail, type Mailer, type Method,
+  providerLinkedMail, providerUnlinkedMail, secondStepResetMail, type LinkedProvider, type Mail, type Mailer, type Method,
 } from '@poly/mail';
 
 const LIMIT = 20;
@@ -28,6 +28,7 @@ async function render(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'sub
     case 'password_changed': return passwordChangedMail({ at, origin });
     case 'provider_linked': return providerLinkedMail({ providers, at });
     case 'provider_unlinked': return providerUnlinkedMail({ providers, at });
+    case 'second_step_reset': return secondStepResetMail({ at });
     default: throw new Error('unknown outbox kind');
   }
 }
