@@ -170,3 +170,66 @@ conditions come at the ruling. Each condition has a number (C1…); the ones the
   with its own link, and it raises only after set-up (C23).
 
 Updated table: D2 → recommended **yes, with A1.3's conditions**. D1, D3, D4, D5, D6 unchanged.
+
+## Addendum 2 (after the Principal's decisions of 2026-11-30, "More access is always an offer the person accepts")
+
+Decided: D1 no, D2 no, D3–D5 yes, D6 no; entity invitations expire after 7 days; a low, operator-set cap on new accounts per
+inviting user. A1.3 and A1.4's names branch are unused: C15 and C24 stand, and a wrong account sees no names.
+
+### A raise is an offer
+
+- **A2.1 An offer is an invitation.** It is sent to the member's own account address, carries its own link, needs that link and the
+  signed-in member to accept (C15–C18), and expires in 7 days. The owner picks the member and the role; they do not type an
+  address. The role list shows only roles above the member's current one; the server refuses an offer to the same or a lower role.
+- **A2.2 Accept only with the link.** Every claim needs its token (decision of 2026-11-28). An in-app notice on the member's own
+  dashboard may say "You have an offer of a new role on <entity>; open the link in your email", but carries no Accept button.
+  - Stronger (recommended): as above. Weaker: Accept in the app with no link, since the member is already signed in and seated.
+  - Attacker's reach with the weaker option: someone holding the member's signed-in session raises them to owner without access
+    to their mailbox. **Principal: D7** (only if ux wants Accept in the app; otherwise nothing to decide).
+- **A2.3 The member's page** (C23, now the normal case): "<Inviter> offered you the <role> role on <entity>. You're a <current
+  role> now.", what the new role allows, and for owner the duties as well: "An owner counts for approvals, and the last owner
+  can't leave the entity." Accept, Decline. The email may name both (the recipient already sees the entity). With multi-factor
+  authentication on, Accept takes effect at once; without it (a member whose methods were reset), set-up opens after Accept.
+- **A2.4 Removing or lowering withdraws the offer.** Removing a member, or lowering their role, withdraws every offer to them on
+  that entity in the same action, including one they accepted that waits for set-up. The owner is told "Their offer of <role> was
+  withdrawn." and the link then gets the C24 text.
+  - Stronger (recommended): as above. Weaker: the offer stays until the owner withdraws it.
+  - Attacker's reach with the weaker option: a person the owner just removed opens the old link and comes back in, at a higher
+    role than before. Not for the Principal unless ux proposes the weaker one: it is what removal means.
+- **A2.5 Two or more owners (until POLY-112).** The database refuses every direct invitation and offer while an entity has more
+  than one owner, and co-owner approval is not built. The screen shows Invite and Offer role as unavailable with the reason
+  ("With two owners, invitations need co-owner approval, which isn't available yet."), never as a control that fails on press.
+  Lowering and removing follow the same rule: if the database refuses it for a multi-owner entity, the control is unavailable with
+  its reason.
+- **A2.6 An owner offer and the move from one owner to two.** When a member accepts an owner offer, the entity has two owners and
+  every other outstanding invitation and offer sent by the owner is cancelled (this exists in the database). The send dialog for an
+  owner offer says so before Send: "If they accept, you'll share ownership: changes to owners will need both of you, and your other
+  pending invitations will be cancelled." Cancelled rows show *Cancelled: the entity now has two owners*, and their links get the
+  C24 text.
+- **A2.7 Limits.** One live offer per member per entity (a new one replaces the old, which is withdrawn). Offers count toward the
+  per-entity cap on live invitations and the per-owner daily send cap (C6), not toward the new-account cap.
+- **A2.8 What the owner sees.** On the member's row: the current role, then "Offered <role> · expires <date>" with Withdraw; once
+  accepted and waiting for set-up, "Accepted <role>, waiting for multi-factor authentication"; then *Declined*, *Expired* or
+  *Cancelled*. Nothing about the member's sign-in methods beyond that one status.
+
+### What this changes in C1–C26
+
+- **C3:** an address that is already a member answers "Already a member. To offer another role, use Offer role on their row."
+- **C4:** Revoke reads Withdraw for offers; same rule.
+- **C6:** covers offers (A2.7) and gains the new-account cap (A2.9).
+- **C7:** removed (there is no direct raise to refuse).
+- **C23:** replaced by A2.1–A2.3.
+- A1.6: the text may now say "Invitations expire after 7 days."
+
+### The new-account cap
+
+- **A2.9 It needs a design condition, because a refusal at send time would tell the owner the address has no account** (against
+  D1).
+  - Recommended: check the cap when the invitee creates the account, not when the owner sends. The send answers as C3 always does.
+    At the cap, Sign up refuses with one fixed line: "This invitation can't create a new account right now. Ask the person who
+    invited you." The owner's row then shows "Couldn't join: the new-account limit is reached", which tells the owner the person
+    had no account only after the person tried.
+  - Weaker: count every invitation to a non-member address against the cap at send time. It leaks nothing, but a cap of 0 would
+    then stop invitations to people who already have accounts, which is not what 0 is meant to do.
+  - Attacker's reach with a send-time refusal on accountless addresses only: any owner learns which addresses have accounts, one
+    send at a time. **Principal: D8** (recommended: check at account creation).
