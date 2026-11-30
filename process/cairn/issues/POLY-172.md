@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
-paths: [spikes/**, prototype/**, .dockerignore, eslint.config.js, infra/ci/**, .github/workflows/ci.yml, tests/ci/**, process/**, docs/PRD/**]
+paths: [spikes/**, prototype/**, .dockerignore, eslint.config.js, infra/ci/**, .github/workflows/ci.yml, tests/ci/**, tests/image/**, process/**, docs/PRD/**]
 labels: [infra, process]
 priority: P1
 pr: null

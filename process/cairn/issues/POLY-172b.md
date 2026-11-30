@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-172
 blocked_by: []
 assignee: devops-engineer
-paths: [spikes/**, prototype/**, .dockerignore, eslint.config.js, infra/ci/**, .github/workflows/ci.yml, tests/ci/**, process/cairn/reviews/POLY-76/**, process/cairn/reviews/POLY-148/**, process/cairn/issues/POLY-172.md, process/cairn/issues/POLY-172b.md]
+paths: [spikes/**, prototype/**, .dockerignore, eslint.config.js, infra/ci/**, .github/workflows/ci.yml, tests/ci/**, tests/image/dockerfile.test.ts, process/cairn/reviews/POLY-76/**, process/cairn/reviews/POLY-148/**, process/cairn/issues/POLY-172.md, process/cairn/issues/POLY-172b.md]
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 1
