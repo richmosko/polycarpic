@@ -3,6 +3,7 @@
 // unshared Person, and a new invitee whose claim is still pending, pass every one. The routes are read from the tree, so a new one is walked.
 // Titles end [red if: <mutation>].
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,9 +129,12 @@ test.describe('AC 1: a seated viewer whose second step the operator reset', () =
     must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('lost', 'k', '${uid}', '${email}', 0, 'singleDevice', false, 'internal')`, db);
     must(`UPDATE public."user" SET second_step_at = now() WHERE id = '${uid}'`, db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${shared.sharedEntityId}', '${uid}', 'viewer')`, db);
-    // The operator's reset itself, as the operator's role runs it; it answers the code to read out.
-    const readOut = must(`SELECT app.reset_second_step($1) \\bind '${email}' \\g\n`, db, { role: 'poly_operator' }).rows.at(-1)![0]!;
-    expect(readOut).toMatch(/^\d{8}$/);
+    // The operator's own command (`polycarpic cli user reset-mfa`), connected as the operator's role; the code to read out is what it prints.
+    const { dbEnv } = await import('../../../../tests/db/helpers/api.ts');
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+    const printed = execFileSync('sh', [join(root, 'bin', 'polycarpic'), 'cli', 'user', 'reset-mfa', email], { encoding: 'utf8', timeout: 60_000, env: { PATH: process.env.PATH!, ...dbEnv('poly_operator', db), APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: base } });
+    const readOut = /on the call: (\d{4}) (\d{4}) /.exec(printed)?.slice(1).join('') ?? '';
+    expect(readOut, 'the command printed the code').toMatch(/^\d{8}$/);
 
     await virtualAuthenticator(page);
     await signInUi(page, email, PASSWORD, '/entities');
@@ -181,6 +185,8 @@ test.describe('AC 1 and AC 6: a first set-up on the way from a sign-in', () => {
 
     await signInUi(page, email, PASSWORD, '/entities');
     await page.waitForURL((u) => u.pathname === SETUP && u.searchParams.get('setup') === '1');
+    // ?setup=1 opens the dialog once the page runs; the helper must not look before then, or it clicks the button the dialog covers.
+    await expect(page.getByRole('dialog')).toBeVisible();
     const { codes } = await enrolByAppToCodes(page, email);
     const dlg = page.getByRole('dialog');
     await dlg.getByRole('checkbox').check();
