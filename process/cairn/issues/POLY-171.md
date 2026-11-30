@@ -1,7 +1,7 @@
 ---
 id: POLY-171
 title: Operator reset of a second step
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -37,3 +37,7 @@ Plan gate cleared: seceng's conditions `process/cairn/reviews/POLY-171/seceng-co
 ### @team-lead — 2026-11-29
 
 PR opened: https://github.com/richmosko/polycarpic/pull/171. Gates: seceng conditions 06f9a7b3; ruling f21ecdcd + addendum cd5b61b1; tests red 2596ab46 (+7fbd8962); build d361f123 (devops) and 4e721f41 (backend); seceng build review a696408b, approved; docs head 026a9611; verdict d6d04bf3, pass. CI by dispatch on 4e721f41: run 46345130279, 10/10 green. Head-match PASS. Finish gate: the cairn Python suite failed 4 in `test_otel_receiver_watchdog_attribution.py` in parallel and passed serially, 2017 OK (POLY-143). Not shown by any run: the verb on a real box, a real mail send.
+
+### @team-lead — 2026-11-29
+
+Validate passed; merging via PR #171 on the Principal's go-ahead (2026-11-30). Closing. PR CI on b6618cdf: run 46348194690, 10/10 green. P2 (recording how identity was checked) left out by the Principal (`process/DECISIONS.md`, 2026-11-30).

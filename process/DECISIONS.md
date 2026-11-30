@@ -1224,3 +1224,11 @@ Add new decisions ABOVE this comment, newest first.
 - The procedure alone (no cost; relies on the only operator knowing every user personally).
 **Not costed:** the team-lead recommended POLY-169 on the grounds that the code shares that loop's review of the enrolment path; the architect confirms at POLY-169's ruling whether it is cheaper there. It needs one new EXECUTE for the sign-in role, which POLY-171 excludes by its "no grant changes" criterion.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The operator reset does not record how identity was checked
+**Decision:** `polycarpic-ops cli user reset-mfa` takes the address only. The system records that an operator reset a person's second step, not how the operator verified them; the operator's own note (INFRA §7.5 step 7) is the record.
+**Why:** there is one operator, so a stored word would repeat that operator's note. It gives an attacker nothing either way; it matters only after the fact, when telling a mistaken reset from a tricked one (seceng P2, `process/cairn/reviews/POLY-171/seceng-conditions.md` §3; the architect and the team-lead concur).
+**Alternatives considered:**
+- A required `--checked in-person|call` word stored in the audit payload (a new two-argument definer and its exact-call check; estimated $10–20, unmeasured).
+**Revisit when:** a second person can run resets.
+**Approved by:** Principal (2026-11-30).

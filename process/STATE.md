@@ -15,15 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Operator reset of a second step
-- **Issue:** `POLY-171` (cairn)
+- **Feature:** Passkey sign-in, second step for all
+- **Issue:** `POLY-169` (cairn)
 - **Milestone:** `POLY-M1`
-- **Branch:** `feature/poly-171-operator-second-step-reset`
+- **Branch:** `feature/poly-169-passkey-sign-in-second-step`
 - **Started:** 2026-11-30
-- **Goal:** `polycarpic-ops cli user reset-mfa` is reviewed by seceng and enabled, and the owner is emailed when it runs; it is stage 1 of POLY-169 with its own PR.
-- **Status:** In Review — PR [#171](https://github.com/richmosko/polycarpic/pull/171)
+- **Goal:** every account needs a second step, a passkey can be the whole sign-in, a session ends after one day without use, and the first enrolment after an operator reset needs a code the operator reads out.
+- **Status:** In Progress — rulings and design next; nothing built
 
-_Waiting behind it: POLY-169 (Passkey sign-in, second step for all), claimed 2026-11-30 on `feature/poly-169-passkey-sign-in-second-step` and blocked by POLY-171. Its rulings, design and build start when POLY-171 merges._
+_Standing context. POLY-171 (Operator reset of a second step) merged 2026-11-30 via PR [#171](https://github.com/richmosko/polycarpic/pull/171) — ARCH 1.36.0, SECURITY 1.26.0 (T-107, R-37), INFRA 1.3.51 (§7.5); follow-ups on POLY-169 (the read-out enrolment code, which removes R-37) and POLY-165. `polycarpic-ops cli user reset-mfa` works and queues one notice to the account's stored address. Not shown by any run: the verb on a real box, and a real mail send._
 
 _Standing context. POLY-170 (Auth memory: cap concurrent hashes) merged 2026-11-29 via PR [#169](https://github.com/richmosko/polycarpic/pull/169) — ARCH 1.35.0, SECURITY 1.25 (T-106, C-91, R-36), DESIGN 0.23.2, INFRA (§2.2, §6.5, §8.15); follow-ups on POLY-103 (the two auth alerts, before the first production deploy), POLY-139, POLY-143, POLY-155, POLY-165 and POLY-169._
 
