@@ -5,7 +5,7 @@
   import { Dialog } from 'bits-ui';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { onDestroy, onMount, tick } from 'svelte';
-  import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
+  import { BUSY_HOLD_MS, SERVER_BUSY, TOO_MANY } from '../auth/messages';
   import { rememberSetup } from '../auth/passkey-offer';
   import { providerNames, type LinkedAccount } from '../auth/provider-rows';
   import WaitDisc from './WaitDisc.svelte';
@@ -179,27 +179,36 @@
     return false;
   };
 
-  /** The service's answer when the code's email did not go out. Pending backend-169's word on its shape. */
-  const sendFailed = (r: { status: number; body: { code?: string } }) => r.status === 500;
+  /** A refusal or a fault with no state of its own: it says nothing was changed, with no detail. */
+  const FAILED = 'That didn’t work, and nothing was changed. Try again in a minute.';
 
   /** What a route that takes the password is sent: nothing at all on an account with none (O4). */
   const proof = () => (hasPassword ? { password } : {});
 
   const sendNow = async () => {
       const r = await api<{ sentTo?: string }>('POST', '/second-step/send-code', proof());
-      password = ''; // the dialog keeps no password past its own request (S5)
-      if (await turnedAway(r)) return;
-      if (r.status === 503 && r.body.code === 'mailer_unavailable') step = 'no-mail';
-      else if (r.ok) {
+      // Each answer's state is seceng A5.4's. Busy and the rate limit keep the typed password; every other answer drops it.
+      if (r.status === 503 && r.body.code === 'AUTH_BUSY') {
+        serverBusy = true;
+        return;
+      }
+      // The per-address cap reads as sent, so the dialog never says which rule held a send back.
+      const sent = r.ok || (r.status === 429 && r.body.code === 'mail_capped');
+      if (r.status === 429 && !sent) {
+        error = TOO_MANY;
+        return;
+      }
+      password = '';
+      if (sent) {
         sentTo = typeof r.body.sentTo === 'string' ? r.body.sentTo : '';
         code = '';
         step = 'email';
-      } else if (r.body.code === 'recent_sign_in_required') step = 'recent-sign-in';
+      } else if (r.status === 503 && r.body.code === 'mailer_unavailable') step = 'no-mail';
+      else if (r.status === 502 && r.body.code === 'mail_send_failed') step = 'email-not-sent';
+      else if (r.status === 403 && r.body.code === 'recent_sign_in_required') step = 'recent-sign-in';
       else if (r.body.code === 'email_not_verified') error = 'Verify your email address first, then come back.';
       else if (r.body.code === 'invalid_password') error = "That password isn't right.";
-      else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
-      else if (sendFailed(r)) step = 'email-not-sent';
-      else error = 'That did not work. Try again.';
+      else error = FAILED;
   };
   const sendCode = (e: SubmitEvent) => cleanly(e, sendNow);
 
@@ -210,9 +219,9 @@
       if (resetCodeNeeded) {
         const first = await api('POST', '/second-step/confirm-reset-code', { code: readout });
         if (!first.ok) {
-          if (first.status === 429) error = 'Too many attempts. Wait a minute and try again.';
+          if (first.status === 429) error = TOO_MANY;
           else if (first.status === 403 && first.body.code === 'invalid_code') readoutError = 'That code didn’t work. It may be mistyped, more than 30 minutes old, or tried too many times. Check it with the person on the call; if it still fails, ask them to reset your multi-factor authentication again.';
-          else error = 'That did not work. Try again.';
+          else error = FAILED;
           return;
         }
       }
@@ -231,7 +240,7 @@
     cleanly(e, async () => {
       const r = await api('POST', '/sign-out', {});
       if (!r.ok) {
-        error = r.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'That did not work. Try again.';
+        error = r.status === 429 ? TOO_MANY : FAILED;
         return;
       }
       rememberSetup();
@@ -251,8 +260,8 @@
         step = 'scan';
       } else if (lapsed(r)) return;
       else if (r.body.code === 'invalid_password') error = "That password isn't right.";
-      else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
-      else error = 'That did not work. Try again.';
+      else if (r.status === 429) error = TOO_MANY;
+      else error = FAILED;
     });
 
   const turnOn = (e: SubmitEvent) =>
@@ -294,8 +303,8 @@
         saved = false;
         step = 'codes';
       } else if (r.body.code === 'invalid_password') error = "That password isn't right.";
-      else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
-      else error = 'That did not work. Try again.';
+      else if (r.status === 429) error = TOO_MANY;
+      else error = FAILED;
     });
 
   const restart = (e: SubmitEvent) =>

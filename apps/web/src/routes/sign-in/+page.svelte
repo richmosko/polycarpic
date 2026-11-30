@@ -23,7 +23,7 @@
   /** The service was at its cap: a line under the button, not the field's error (DESIGN 5.15 #server-busy). */
   let serverBusy = $state(false);
   let opening = $state<Provider | null>(null);
-  type Notice = NonNullable<typeof data.notice> | { kind: 'passkey-none' | 'passkey-refused' | 'passkey-held' };
+  type Notice = NonNullable<typeof data.notice> | { kind: 'passkey-none' | 'passkey-refused' | 'passkey-held' | 'passkey-fault' };
   // svelte-ignore state_referenced_locally
   let notice = $state<Notice | null>(data.notice);
   let noteEl = $state<HTMLElement | null>(null);
@@ -139,7 +139,7 @@
     <p class="auth-subtitle">Sign in to your account</p>
 
     {#if notice}
-      {@const caution = notice.kind === 'timeout' || notice.kind === 'provider' || notice.kind === 'passkey-refused' || notice.kind === 'link'}
+      {@const caution = notice.kind === 'timeout' || notice.kind === 'provider' || notice.kind === 'passkey-refused' || notice.kind === 'passkey-fault' || notice.kind === 'link'}
       <div class={['auth-note', caution && 'auth-note--caution']} role={caution ? 'alert' : 'status'} tabindex="-1" bind:this={noteEl}>
         <Icon name={caution ? 'alert' : notice.kind === 'passkey-none' ? 'info' : 'clock'} class="size-3.5" />
         {#if notice.kind === 'timeout'}
@@ -150,6 +150,8 @@
           <span><strong>No passkey was used, so you’re not signed in.</strong> Try again, or sign in with your email and password.</span>
         {:else if notice.kind === 'passkey-refused'}
           <span><strong>That passkey wasn’t accepted.</strong> Try again, or sign in with your email and password. A passkey that was removed or replaced no longer works.</span>
+        {:else if notice.kind === 'passkey-fault'}
+          <span><strong>Sign-in isn’t working right now.</strong> The problem is on our side, not with your passkey. Nothing was changed. Try again in a few minutes.</span>
         {:else if notice.kind === 'passkey-held'}
           <span><strong>That passkey is too new to sign in with.</strong> A new passkey works for sign-in a day after it was added. Until then, sign in with your email and password.</span>
         {:else if notice.kind === 'link'}
