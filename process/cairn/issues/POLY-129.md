@@ -19,8 +19,8 @@ Gap filed at POLY-126's trace: POLY-M1's definition of done says a user "creates
 ## Acceptance criteria
 
 - [ ] An enrolled owner creates each entity type from the Entities screen through /api/v1 (Zod-validated); the creator holds owner and is the founder.
-- [ ] An owner invites an existing user as viewer; once accepted, that user sees exactly that entity and its members list, and nothing of the owner's other entities (POLY-84 battery row).
-- [ ] An invite to an email with no account issues the invitation POLY-87 accepts.
+- [ ] An owner invites an existing user as viewer; once accepted, that user sees exactly that entity and its members list, and nothing of the owner's other entities (POLY-84 battery row). — deferred to POLY-174 (Part 2, the Principal's split of 2026-11-30)
+- [ ] An invite to an email with no account issues the invitation POLY-87 accepts. — deferred to POLY-174 (Part 2, the Principal's split of 2026-11-30)
 - [ ] A viewer or manager sees no invite or create-for-entity control, and the API refuses the same calls (ARCH §3.1, SECURITY §4.2.1).
 - [ ] An unenrolled user attempting create or invite is sent to enrolment first (POLY-89).
 - [ ] The OpenAPI document regenerates with the new routes and CI's staleness check passes.
@@ -96,3 +96,7 @@ Still open with the Principal: A6 ("Invite as manager instead" on a refused rais
 ### @team-lead — 2026-11-30
 
 Design review, continued (Principal, 2026-11-30; `process/DECISIONS.md`, "More access is always an offer the person accepts"). A6 is replaced by a wider decision: every raise of a seated member is an offer the member accepts on the invitation page (option 1 of three). The owner's screen has no direct raise, so the refused-raise message and "Invite as manager instead" are both dropped; case E in the flow becomes the normal way a role goes up. Lowering and removing stay direct. Still open with the Principal: one PR or two.
+
+### @team-lead — 2026-11-30
+
+Split decided by the Principal, 2026-11-30: two PRs. POLY-129 is Part 1 (the Entities screen: create an entity, entity cards, the members list, lowering a role and removing a member, the top-bar switcher; no offer, email or new security path). POLY-174 is Part 2 (everything about offers). The design is drawn and reviewed once for both, here. Criteria 2 and 3 move to POLY-174; the invite halves of criteria 4 and 5 go with them, restated at the ruling. Also confirmed: the new-account cap is checked when the account is created (D8). Not confirmed: D7. The Principal wants Accept in the app, with the person retyping their password or using their passkey, instead of requiring the emailed link; with seceng.
