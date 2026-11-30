@@ -134,3 +134,12 @@ No test runs as a superuser session (seceng).
 and seceng A1–A5 as requirements. POLY-91 closes on R1 and R3–R5. N4 is apply-as-raise, never lower, enrolled only (seceng N1–N3).
 **Note:** 0007, 0013 and 0027 carry comments that are wrong after this ("Viewers only", "manager or owner", "UPDATE only");
 applied migrations are not edited, so 0028's header states the current rule for each object it replaces.
+
+## Addendum 1 — R5's form (lead's pick, seceng Addendum 1 @ 84779c74)
+
+R5 is built as seceng's AD1–AD3, not as the inline predicate above. `poly_govern` reads only the marker user's own membership rows
+(`GRANT SELECT (entity_id, user_id, role)`, policy `membership_govern_own_read USING (user_id = app.current_user_id())`), so the
+founder-and-no-members check is `app.founder_seat_open(p_entity uuid)`: a STABLE `poly_authz` definer, EXECUTE `poly_govern` alone,
+one new `definers.json` entry. `membership_seat` is `WITH CHECK (user_id = app.current_user_id() AND role = 'owner' AND
+app.founder_seat_open(entity_id))`. No new `entity` grant to `poly_govern`. The builder note under R5 (a column-exact SELECT grant
+or a definer, at the builder's choice) is replaced by AD1–AD3; seceng's tests (a)–(e) join §3's list.
