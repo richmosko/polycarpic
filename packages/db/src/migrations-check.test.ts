@@ -86,6 +86,22 @@ test.each([`UPDATE t ${S}"col" = 1;`, `SELECT pg_catalog.${CFG}('${USER_SETTING}
   expect(checks(sql)).toEqual([]);
 });
 
+// POLY-91 seceng AD7: the same call under its quoted and qualified names.
+test.each([
+  `SELECT "${CFG}"('role', 'poly_app', false);`,
+  `SELECT pg_catalog.${CFG}('role', 'poly_app', false);`,
+  `SELECT "pg_catalog"."${CFG}"('ROLE', 'poly_app', false);`,
+  `SELECT pg_catalog . "${CFG.toUpperCase()}" ('role', 'poly_app', false);`,
+  `SELECT "${CFG}"(v_name, 'poly_app', false);`,
+  `SELECT U&"set\\005fconfig"('role', 'poly_app', false);`,
+])('AD7: refused: %s', (sql) => {
+  expect(checks(sql)).not.toEqual([]);
+});
+
+test.each([`SELECT pg_catalog.${CFG}('${USER_SETTING}', $1, true);`, `SELECT ${CFG}('${USER_SETTING}', $1, true);`])('AD7: still passes: %s', (sql) => {
+  expect(checks(sql)).toEqual([]);
+});
+
 test('the migration folder has no problems', () => {
   expect(checkFolder(fileURLToPath(new URL('../migrations', import.meta.url)))).toEqual([]);
 });
