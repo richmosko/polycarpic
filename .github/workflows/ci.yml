@@ -221,6 +221,9 @@ jobs:
           node infra/ci/check-pins.mjs .github infra/ci
           node infra/ci/check-run-expr.mjs .github
 
+      - name: No tracked experiment code (POLY-172)
+        run: node infra/ci/check-experiments.mjs
+
       - name: gitleaks over the PR range (C-82)
         env:
           EVENT_NAME: ${{ github.event_name }}
