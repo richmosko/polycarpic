@@ -56,3 +56,7 @@ The Principal chose option B on 2026-11-30 (`process/DECISIONS.md`): a viewer in
 ### @team-lead — 2026-11-29
 
 Decided by the Principal on 2026-11-30 (`process/DECISIONS.md`): user-facing text says "multi-factor authentication", not "second step", everywhere (screens, dialogs, Settings, emails, DESIGN, PRD), spelled out, with the plain gloss at first meeting; internal names are unchanged. Also from the Principal's design review the same day: the passkey button stays at the top of Sign in; one signed-out message for both limits; Sign up was redesigned after their review (design @ 240644d0) and awaits their approval. Treat the vocabulary change as an acceptance criterion of this issue.
+
+### @team-lead — 2026-11-29
+
+Design gate: the Principal approved the design's layout on 2026-11-30 (screens @ 240644d0, Sign up as redesigned after their review). The wording changes once more with the vocabulary decision ("multi-factor authentication"); ux-169's pass and its string inventory are the last design commit. frontend-169 starts on structure now and takes strings from the inventory.
