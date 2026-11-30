@@ -53,9 +53,10 @@ below is green.
 
 ## What no run shows
 
-- **The real box:** nothing was run on staging. `0027` has not been applied to staging's data (the unique constraint on
-  `passkey.credential_id` fails the migration if duplicates exist), and seceng's M1 (which staging passkeys will not work with the
-  button, K7) has not been run.
+- **The real box:** no run touched staging, and **the deploy of `0027` itself is not shown**. Its data was checked read-only on
+  2026-11-30 (seceng's M1; the team-lead's comment in the issue, `2a6994e6`): 0 passkeys, so no duplicate `credential_id` and no key
+  for K7 to affect; one provider-only user with no multi-factor authentication, sole owner of their own Person; no pending invitation;
+  0 sessions; 27 migrations applied.
 - **A real mail:** every code and notice went to the delivery stand-in. Inbox rendering and the provider's real errors are unseen.
 - **A real hardware key, Face ID or fingerprint, and any browser but Chromium:** passkeys ran on Chromium's virtual authenticator and a
   software authenticator in the db tests. Safari and Firefox were not run.
@@ -82,6 +83,4 @@ next loops add.
 - After the reset flow's enrolment, "Done" follows `next` to the passkey offer, which then asks "Use a passkey on this device?" of
   someone who created one a moment earlier (seen in "AC 1", which passes it with Not now). It is what the offer's rule says for a
   password sign-in; for design to judge.
-- DESIGN `index.html` lines 734 and 766 quote the Sign up sentence without "multi-factor authentication:"; the build and
-  `sign-up.html` have it. (The other lag found in Validate, the no-provider Sign in note, was fixed in `108c7e88`.)
 - The shell's entity selector reads "No entity" on every ungated page: POLY-133.
