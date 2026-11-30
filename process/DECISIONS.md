@@ -1238,3 +1238,15 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** seceng's P1 (`process/cairn/reviews/POLY-169/seceng-conditions.md`, "For the Principal"; the architect concurs). Daily cost none: a reset gains one read-out of eight digits, and a missed 30 minutes means a second reset call.
 **Alternatives considered:** none at reasonable cost while there is one operator; a second channel (a code handed over in person) does not exist for remote family.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — A viewer invitation stays pending until the invitee has a second step
+**Decision:** in POLY-169, a viewer invitation is claimed at sign-up and not seated: the invitee holds no membership on the shared entity until they have a second step, and is seated in the transaction that enrols their first method, as manager and owner invitations already are. The gate ruled for viewers (every page sends a seated viewer with no second step to set-up) stays as the backstop for a viewer already seated whose methods an operator reset removes. POLY-169's first acceptance criterion is reworded to match.
+**Why:** the Principal asked why a viewer should be seated and then locked out, their own account included, and whether the fallback should be "acceptance pending". seceng and the architect each found it sound and stronger (`seceng-169` and `architect-169`, hand-offs of 2026-11-30, summarised here): an unenrolled invitee holds no row, so the database returns nothing shared to any reader, where the gate alone left that to web's redirect (SECURITY C-03's gate-only limit, which now covers only the reset window); a stolen password before enrolment reaches only the invitee's own account; a person who will not enrol keeps their own account and the invitation waits.
+**Opened, accepted:** a claimed viewer invitation does not expire (claimed manager and owner invitations already behave so; an owner can revoke it). The invitee is not shown the entity's name before they are seated.
+**Alternatives considered:**
+- As first ruled: seated at sign-up, gated on every page; a person who will not enrol is stuck until an owner removes them (no extra cost).
+- An Accept and Decline screen after enrolling (a further $30–50, unmeasured; signing up with the invitation's link is already the person's consent, and an owner's revoke covers "no").
+- A reset also returns a viewer's seat to pending (not costed; a reset would then silently remove access, and the gate already holds that window).
+**Cost:** the architect estimates +$15–30 for the whole loop, seceng +$25–45 in teammate cost; both unmeasured.
+**Supersedes:** the Principal's same-day acceptance that a gated viewer who will not enrol has no way out; that case no longer arises for a new invitee.
+**Approved by:** Principal (2026-11-30).

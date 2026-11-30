@@ -17,7 +17,7 @@ The Principal's decisions of 2026-11-29 (`process/DECISIONS.md`): every account 
 
 ## Acceptance criteria
 
-- [ ] A viewer on someone else's entity with no second step is sent to the set-up page from every page, and gets through after enrolling; a user with only their own unshared Person is not sent there. The same holds after a Google or GitHub sign-in.
+- [ ] An invitee to someone else's entity as viewer holds no membership on it until they have a second step: the invitation stays claimed and pending, they keep their own account with no forced set-up, and they are seated in the transaction that enrols their first method. A viewer already seated who has no second step (after an operator reset) is sent to the set-up page from every page, and gets through after enrolling; a user with only their own unshared Person is not sent there. The same holds after a Google or GitHub sign-up or sign-in.
 - [ ] A viewer cannot remove their last second-step method.
 - [ ] The sign-in page has a "Sign in with a passkey" button. A registered passkey of any type signs the person in with no password and no further step; the session counts as having passed the second step.
 - [ ] A hardware key registered through our set-up works with that button without typing an address first (seceng rules the registration options; existing keys that cannot are named in the ruling).
@@ -48,3 +48,7 @@ Added by the Principal's decision of 2026-11-30 (`process/DECISIONS.md`): this i
 ### @team-lead — 2026-11-29
 
 Rulings in: seceng's conditions `process/cairn/reviews/POLY-169/seceng-conditions.md` @ 5e8762c8, the architect's ruling `process/cairn/reviews/POLY-169/ruling.md` @ 5d5f90b3 (conditions folded in by id; no disagreement). Shape: one PR in three slices (database, sign-in service, screens), the lead's call on the architect's recommendation. The architect's estimate is $170–260 for the whole loop and confirms the read-out code is cheaper here by about $15–25. Design (POLY-169c) is in progress; the screens are not built before the Principal has seen it. Put to the Principal: seceng P1 (R-37's narrower residual) and the gated viewer with no way out (ruling, "For the Principal" 3). Sub-issues 169d to 169h filed with paths from ruling R4.
+
+### @team-lead — 2026-11-29
+
+The Principal chose option B on 2026-11-30 (`process/DECISIONS.md`): a viewer invitation stays claimed and pending until the invitee has a second step; they are seated in the enrolling transaction; the ruled gate stays as the backstop for a seated viewer after an operator reset. Criterion 1 is reworded to match. Also approved the same day: R-37's narrower residual (seceng P1). The architect and seceng each add an addendum; qa's held viewer-gate tests (b2e0b7b1) are revised from it.
