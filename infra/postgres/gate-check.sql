@@ -9,10 +9,10 @@ WITH logins AS (
 ), runtime AS (
   SELECT r FROM logins WHERE r <> 'poly_backup'
 ), tbls(t) AS (
-  VALUES ('app.second_step_streak'), ('app.sign_in_record'), ('app.method_hold'), ('app.mail_outbox')
+  VALUES ('app.second_step_streak'), ('app.sign_in_record'), ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code')
 ), tbls_read(t) AS (
-  -- POLY-137: the two new tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
-  VALUES ('app.method_hold'), ('app.mail_outbox')
+  -- POLY-137, POLY-169 R9: these tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
+  VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code')
 ), betterauth(t) AS (
   VALUES ('public."user"'), ('public.session'), ('public.account'), ('public.verification'),
          ('public.two_factor'), ('public.passkey')
@@ -43,14 +43,17 @@ WITH logins AS (
   -- R3.10 tests 3, 7 and 8); this gate is read-only and cannot run them.
   VALUES ('app.sync_second_step()', 'app.method_hold'), ('app.sync_second_step()', 'app.mail_outbox'),
          ('app.complete_step_up(text,uuid,bigint)', 'method_hold'), ('app.check_factor_removal(uuid,text,uuid)', 'method_hold'),
-         ('app.reset_second_step(text)', 'mail_outbox')
+         ('app.reset_second_step(text)', 'mail_outbox'),
+         -- POLY-169 R9: the reset draws the read-out code (proof: tests/db/second-step-reset.test.ts R1)
+         ('app.reset_second_step(text)', 'app.reset_code')
 ), def137(sig, owner, exec) AS (
   VALUES ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
          ('app.claim_mail()', 'poly_govern', 'poly_worker'), ('app.arm_hold_cancel(uuid,bytea)', 'poly_govern', 'poly_worker'),
          ('app.mail_sent(uuid)', 'poly_govern', 'poly_worker'), ('app.mail_failed(uuid,integer)', 'poly_govern', 'poly_worker'),
          ('app.purge_mail_outbox()', 'poly_purge', 'poly_worker'),
          ('app.note_codes_replaced()', 'poly_govern', NULL), ('app.note_password_changed()', 'poly_govern', NULL),
-         ('app.reset_second_step(text)', 'poly_govern', 'poly_operator')
+         ('app.reset_second_step(text)', 'poly_govern', 'poly_operator'),
+         ('app.confirm_reset_code(text)', 'poly_govern', 'poly_auth')
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.

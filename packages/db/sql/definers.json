@@ -32,6 +32,7 @@
   { "function": "app.require_enrolled_inviter()", "owner": "poly_govern", "execute": [] },
   { "function": "app.issue_email_challenge(p_purpose text)", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.confirm_email_challenge(p_code text)", "owner": "poly_govern", "execute": ["poly_auth"] },
+  { "function": "app.confirm_reset_code(p_code text)", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.signup_stamp_cleared()", "owner": "poly_govern", "execute": [] },
   { "function": "app.reset_second_step(p_email text)", "owner": "poly_govern", "execute": ["poly_operator"] },
   { "function": "app.enter_auth_session(text)", "owner": "poly_authz", "execute": ["poly_auth"] },
