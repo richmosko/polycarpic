@@ -2,9 +2,8 @@
 
 ## Slice 1 (migration 0027)
 
-Tests: `0b7d9d46` (everything but the viewer gate) and `a90234f8` (the viewer gate alone, **on hold**: a design question is open, so those
-cases may change). Pre-rebase shas. Run on the base's product code: ruling and review documents are the only other commits since `90943df5`.
-No build commit existed.
+Tests: `e05d0c3d` (everything but the viewer gate) and `b2e0b7b1` (the viewer gate alone, **on hold**: a design question is open, so those
+cases may change). Run on the base's product code: only documents and tracker files differ from `90943df5`. No build commit existed.
 
 ### Privilege snapshot (R9)
 
