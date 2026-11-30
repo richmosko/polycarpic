@@ -40,13 +40,15 @@ export async function mailAuth(e: Env, mailer: Mem | undefined, o: { limiter?: b
  * First set-up over the real handler with `mm` as the mailer: password, emailed code, enable, verify. Returns the secret, backup codes and cookie.
  * The code is read from the mail the service sent (R1.5), not from a stand-in argument.
  */
-export async function enrol(e: Env, auth: any, mm: Mem, u = e.seedUser()) {
+export async function enrol(e: Env, auth: any, mm: Mem, u = e.seedUser(), readOut?: string) {
   const { jar } = await import('./auth');
   let { cookie } = await e.signIn(u.email, auth);
   const n0 = mm.sent.length;
   const s = await e.handle(post('/second-step/send-code', { password: PW }, cookie), auth);
   expect(s.status, 'send-code').toBe(200);
   const code = codeIn(lastTo(mm, u.email) ?? mm.sent[n0]!);
+  // POLY-169 R1.6: after an operator reset the read-out code is sent before the mailed one.
+  if (readOut !== undefined) expect((await e.handle(post('/second-step/confirm-reset-code', { code: readOut }, cookie), auth)).status, 'confirm-reset-code').toBe(200);
   expect((await e.handle(post('/second-step/confirm-code', { code }, cookie), auth)).status).toBe(200);
   const en = await e.handle(post('/two-factor/enable', { password: PW }, cookie), auth);
   expect(en.status).toBe(200);

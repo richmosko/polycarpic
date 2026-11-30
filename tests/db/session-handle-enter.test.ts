@@ -180,30 +180,32 @@ describe('the exact-call set (seceng #18 as stage 1)', () => {
 
 describe('T1 / T2 the slide', () => {
   const row = (id: string) => must(`SELECT extract(epoch FROM expires_at), extract(epoch FROM created_at), coalesce(extract(epoch FROM recent_auth_at)::text, 'null'), extract(epoch FROM updated_at) FROM public.session WHERE id = '${id}'`, db).rows[0]!.map((x) => (x === 'null' ? null : Number(x)));
-  it('a session past updateAge slides to least(now + 7 d, created + 30 d); recent_auth_at is untouched and the 0013 trigger does not fire (T1) [red if: the slide writes recent_auth_at or ignores the cap]', async () => {
-    const { u, id, handle } = await live({ createdDaysAgo: 25, expiresInDays: 1, fresh: true }); // a stamped session: the 0013 trigger guards recent_auth_at
+  // POLY-169 I2 (seceng conditions §5): the slide is due with 23 hours or less left and goes to least(now + 24 h, created + 30 d).
+  it('a slide-due session slides to least(now + 24 h, created + 30 d); recent_auth_at is untouched and the 0013 trigger does not fire (T1) [red if: the slide writes recent_auth_at or ignores the cap]', async () => {
+    const { u, id, handle } = await live({ createdDaysAgo: 29.5, expiresInDays: 0.25, fresh: true }); // a stamped session: the 0013 trigger guards recent_auth_at; the cap is 12 h away
     const [, created, recent] = row(id) as number[];
     await tx(db, 'poly_app', async (q) => { const r = await q(ENTER_SESSION, [handle]); expect(r.rows[0].user_id).toBe(u.id); }, true);
     const [exp2, , recent2] = row(id) as number[];
     expect(recent2).toBe(recent);
     expect(exp2).toBeLessThanOrEqual(created! + 30 * 86400 + 1);
-    expect(exp2).toBeGreaterThan(Date.now() / 1000 + 4 * 86400); // slid out to the cap (about now + 5 d), from now + 1 d
+    expect(exp2).toBeGreaterThan(Date.now() / 1000 + 11 * 3600); // slid out to the cap (about now + 12 h), from now + 6 h
   });
-  it('an uncapped session slides to now + 7 days and returns the slid expires_at [red if: nothing slides on web activity]', async () => {
-    const { id, handle } = await live({ expiresInDays: 1 });
+  it('an uncapped session slides to now + 24 hours and returns the slid expires_at [red if: nothing slides on web activity, or it slides past a day]', async () => {
+    const { id, handle } = await live({ expiresInDays: 0.5 });
     const returned = await tx(db, 'poly_app', async (q) => (await q(ENTER_SESSION, [handle])).rows[0].expires_at, true);
     const exp = row(id)[0]!;
-    expect(exp).toBeGreaterThan(Date.now() / 1000 + 6.9 * 86400);
+    expect(exp).toBeGreaterThan(Date.now() / 1000 + 23.9 * 3600);
+    expect(exp).toBeLessThanOrEqual(Date.now() / 1000 + 24 * 3600 + 2);
     expect(Math.abs(new Date(returned).getTime() / 1000 - exp)).toBeLessThan(2);
   });
-  it('a session with more than 6 days left is not written (no slide inside the update window) [red if: every entry rewrites the row]', async () => {
-    const { id, handle } = await live({ expiresInDays: 7 });
+  it('a session with more than 23 hours left is not written (no slide inside the update window) [red if: every entry rewrites the row]', async () => {
+    const { id, handle } = await live({ expiresInDays: 1 });
     const before = must(`SELECT xmin FROM public.session WHERE id = '${id}'`, db).rows[0]![0];
     await tx(db, 'poly_app', async (q) => { await q(ENTER_SESSION, [handle]); }, true);
     expect(must(`SELECT xmin FROM public.session WHERE id = '${id}'`, db).rows[0]![0]).toBe(before);
   });
   it('the slide runs after the marker insert: the entry succeeds as the first write, and a rolled-back entry leaves expires_at unchanged (T2) [red if: slide before the marker or a partial write survives]', async () => {
-    const { id, handle } = await live({ expiresInDays: 1 });
+    const { id, handle } = await live({ expiresInDays: 0.5 });
     const before = row(id);
     const markersBefore = markers();
     await asApp(async (q) => { await q(ENTER_SESSION, [handle]); }); // asApp rolls back

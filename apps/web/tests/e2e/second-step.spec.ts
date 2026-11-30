@@ -19,7 +19,8 @@ test.describe('C1: a new user with only the own Person', () => {
     await page.goto(`${base}/dashboard`);
     await page.waitForLoadState('networkidle');
     expect(new URL(page.url()).pathname).toBe('/dashboard');
-    await expect(page.getByText(/second step|authenticator|enrol/i)).toHaveCount(0);
+    // POLY-169: the old and the new words, so the case cannot pass only because the product renamed the thing it must not show.
+    await expect(page.getByText(/second step|multi-factor|authentication app|authenticator|passkey|enrol/i)).toHaveCount(0);
   });
 });
 
@@ -150,7 +151,7 @@ test.describe('C5 spec 2: enrol by passkey from the Entities message (Pia)', () 
     const writes = watchWebWrites(page);
     await page.goto(`${base}/entities`);
     expect(new URL(page.url()).pathname, 'Pia is not held').toBe('/entities');
-    await expect(page.getByText(/second step/i).first()).toBeVisible(); // DESIGN's message
+    await expect(page.getByText(/multi-factor authentication/i).first()).toBeVisible(); // DESIGN's message
     const dlg = await openSetup(page);
     await dlg.getByLabel('Password', { exact: true }).fill(PASSWORD);
     const mark = outboxMark();

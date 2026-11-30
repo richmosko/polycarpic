@@ -121,10 +121,10 @@ describe('seceng @ 4f304ad6: a sign-in under five minutes old is step-up for lin
       expect(await body(await e.handle(post(path, payload, u.cookie), auth)), path).toEqual(STEP_UP);
     expect((await startLink('google', u.cookie)).res.status, 'control').toBe(200);
   });
-  it('6: BetterAuth\'s daily refresh moves expires_at and leaves created_at, so it cannot make an old session fresh  [red if: a refresh rewrites created_at]', async () => {
+  it('6: BetterAuth\'s refresh (POLY-169 I2: due with 23 hours or less left) moves expires_at and leaves created_at, so it cannot make an old session fresh  [red if: a refresh rewrites created_at]', async () => {
     const u = await plain('fs-ref', "- interval '2 days'");
     const row = () => must(`SELECT created_at, expires_at FROM public.session WHERE user_id = '${u.id}'`, e.db).rows[0]!;
-    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET expires_at = now() + interval '5 days', updated_at = now() - interval '2 days' WHERE user_id = '${u.id}'; COMMIT;`, e.db);
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET expires_at = now() + interval '12 hours', updated_at = now() - interval '2 days' WHERE user_id = '${u.id}'; COMMIT;`, e.db);
     const [created, expires] = row();
     expect((await e.handle(get('/list-accounts', u.cookie), auth)).status).toBe(200);
     expect(row()[1], 'precondition: the refresh happened').not.toBe(expires);
@@ -353,7 +353,7 @@ describe('O11, R5: a provider is no way round the second step', () => {
     const a = await e.mk();
     const u = e.seedUser({ email: mail('pk-ml'), secondStepAt: true });
     e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), a);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), a);
     const token = e.mails.find((x) => x.email === u.email)!.token;
     const n = sessions(u.id);
     const res = await e.handle(get(`/magic-link/verify?token=${token}&callbackURL=/`), a);

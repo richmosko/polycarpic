@@ -1232,3 +1232,63 @@ Add new decisions ABOVE this comment, newest first.
 - A required `--checked in-person|call` word stored in the audit payload (a new two-argument definer and its exact-call check; estimated $10–20, unmeasured).
 **Revisit when:** a second person can run resets.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — R-37's narrower residual approved, for once the read-out code exists
+**Decision:** when POLY-169 ships the read-out enrolment code, SECURITY R-37 reads: someone who passes the operator's identity check (a voice the operator mistakes, or a saved number that is no longer the person's) gets the code, and with the mailbox the account. The INFRA §7.5 check is the control for it. Someone who holds only the mailbox gets nothing after a reset.
+**Why:** seceng's P1 (`process/cairn/reviews/POLY-169/seceng-conditions.md`, "For the Principal"; the architect concurs). Daily cost none: a reset gains one read-out of eight digits, and a missed 30 minutes means a second reset call.
+**Alternatives considered:** none at reasonable cost while there is one operator; a second channel (a code handed over in person) does not exist for remote family.
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — A viewer invitation stays pending until the invitee has a second step
+**Decision:** in POLY-169, a viewer invitation is claimed at sign-up and not seated: the invitee holds no membership on the shared entity until they have a second step, and is seated in the transaction that enrols their first method, as manager and owner invitations already are. The gate ruled for viewers (every page sends a seated viewer with no second step to set-up) stays as the backstop for a viewer already seated whose methods an operator reset removes. POLY-169's first acceptance criterion is reworded to match.
+**Why:** the Principal asked why a viewer should be seated and then locked out, their own account included, and whether the fallback should be "acceptance pending". seceng and the architect each found it sound and stronger (`seceng-169` and `architect-169`, hand-offs of 2026-11-30, summarised here): an unenrolled invitee holds no row, so the database returns nothing shared to any reader, where the gate alone left that to web's redirect (SECURITY C-03's gate-only limit, which now covers only the reset window); a stolen password before enrolment reaches only the invitee's own account; a person who will not enrol keeps their own account and the invitation waits.
+**Opened, accepted:** a claimed viewer invitation does not expire (claimed manager and owner invitations already behave so; an owner can revoke it). The invitee is not shown the entity's name before they are seated.
+**Alternatives considered:**
+- As first ruled: seated at sign-up, gated on every page; a person who will not enrol is stuck until an owner removes them (no extra cost).
+- An Accept and Decline screen after enrolling (a further $30–50, unmeasured; signing up with the invitation's link is already the person's consent, and an owner's revoke covers "no").
+- A reset also returns a viewer's seat to pending (not costed; a reset would then silently remove access, and the gate already holds that window).
+**Cost:** the architect estimates +$15–30 for the whole loop, seceng +$25–45 in teammate cost; both unmeasured.
+**Supersedes:** the Principal's same-day acceptance that a gated viewer who will not enrol has no way out; that case no longer arises for a new invitee.
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The product says "multi-factor authentication", not "second step"
+**Decision:** every user-facing string names the feature "multi-factor authentication": screens, dialogs, buttons, Settings, emails, and the wording in DESIGN and PRD. Two rules: it is spelled out, and "MFA" never stands alone before a newcomer (a Settings label may read "Multi-factor authentication (MFA)"); wherever a person first meets it, the plain gloss stays beside it ("a quick check that it's really you, usually Face ID or your fingerprint"). Internal names do not change: routes such as `/settings/second-step`, database functions, test and file names. The change is made in POLY-169.
+**Why:** the Principal found "second step" wonky and asked whether the standard term is multi-factor authentication. It is the standards term (NIST; SECURITY C-03 and the operator's `reset-mfa` already use it), and it stays true for a passkey, which the 2026-11-29 decision made the whole sign-in: a passkey is two factors in one action, so for that person there is no second step. No earlier decision chose "second step"; it was a plain-language habit of the early design.
+**Alternatives considered:**
+- "Second authentication step" (the Principal's first suggestion; more illuminating than "second step", still untrue for a passkey).
+- "Two-factor authentication" or "two-step verification" (the consumer terms at Apple, Google and Microsoft).
+- The new term only where a person first meets it, the short form after; or on one button only.
+**Cost:** the team-lead's guess is $15–25 on top of POLY-169, unmeasured; the architect scopes the built strings.
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The signed-out note gives no reason
+**Decision:** the note on Sign in after a session has ended reads: "**You were signed out.** Sign in again to carry on. If your password no longer works, use Forgot your password, then tell the person who runs Polycarpic." It replaces the text approved earlier the same day, which gave the one-day and 30-day limits as the reason.
+**Why:** seceng's finding in the early read of POLY-169's screens: web cannot tell an expired session from a revoked one (a password change elsewhere, sign out everywhere, an operator reset), so the earlier note gave a false reason after a revoke and reassured someone whose password an attacker had just changed. The chosen text is true for every cause, tells the person what to do in the bad case, and stays calm for someone who sees it after any gap of more than a day (ux-169's draft (a)).
+**Alternatives considered:** one note naming every cause (true, long, and still reads as routine in the attack case); a note per cause (the sign-in service would have to tell web why a session ended).
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The invitation experience is designed in POLY-129 before any build
+**Decision:** POLY-169 builds only the mechanism for a pending viewer invitation. The whole experience (sending, the email, a new person, an existing user with and without multi-factor authentication, accept and decline, the owner's pending view) is drawn by the ux-designer and reviewed by the Principal in POLY-129 before anything is built there.
+**Why:** the Principal asked what accepting an invitation is and how it looks to a user who already has multi-factor authentication. Neither is designed: no route lets an existing account claim an invitation, signing up with the link is the only consent, and no screen names the entity before seating.
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The waiting page may name the entity and the inviter; built in POLY-129
+**Decision:** the "An invitation is waiting for you" page and the dashboard banner show the entity's name and the inviter's display name before the invitee is seated. It is built in POLY-129 with the rest of the invitation experience, not in POLY-169, whose page shows a count only.
+**Why:** the Principal found that the page asks a person to set up multi-factor authentication to open an invitation it will not describe. seceng agrees it "reads like phishing and stops the person checking with the inviter", and recommends allowing the names.
+**Risk accepted, in seceng's terms:** someone with a stolen password, before the person enrols, reads those two names. The same session already reads the person's own books; someone who holds the mailbox has both names from the invitation email; nothing else of the entity is reachable. The mechanism is a narrow definer returning only the two names for the user's own claimed, pending invitations (capped, plain text), recorded on POLY-129.
+**Why not now:** nobody can reach the page until POLY-129 lets an owner send an entity invitation, the page's wording is redesigned there under the design-first requirement, and POLY-169 is already large.
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The CI and test-time loop runs after POLY-M1 closes
+**Decision:** POLY-143 (CI and test-time follow-ups), widened to include a redundancy audit of the test suites and tiering of what runs per pull request, is worked as its own loop straight after POLY-M1 closes and before POLY-M2's features.
+**Why:** the Principal asked whether CI simply has too many tests and whether anyone had looked for redundancy, since the growth will become prohibitive. Nobody had. On 2026-11-30 the browser step timed out at its 8-minute limit (151 tests; 115 took 6.0 min) and was raised to 10, the most the `tests/ci` guard allows; three faults already listed on POLY-143 each cost a CI run or a clean-up that day.
+**Alternatives considered:** the loop straight after POLY-169, ahead of POLY-91 and POLY-129 (the team-lead's recommendation: the remaining POLY-M1 loops add browser tests and may reach the 10-minute cap first).
+**Consequence accepted:** if a POLY-M1 loop reaches the cap before then, the team-lead brings either a ruling on the guard or one narrow fix pulled forward (the rate-limit waits), not the whole loop.
+**Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — Experiment code is never committed; `spikes/` is removed without rewriting history
+**Decision:** spike and other experiment code is never committed or pushed. It lives in the main checkout's `temp/spikes/<ID>/`, is shared with teammates by absolute path, and `/sweep-temp` places its findings in a tracked record and discards the code. `spikes/` (POLY-76 and POLY-148) is deleted from the tree in POLY-172, straight after POLY-169 merges, and from every local copy. `main`'s history is not rewritten: the files stay reachable in old commits.
+**Why:** the Principal found `spikes/` on `main` of a public repository: "test experiments should never end up in github… Why isn't this under temp/ where the sweeps would have caught it?" Tracking spike code was the team-lead's choice, made so teammates in separate worktrees could share it and a checker could reproduce the run; it was never a recorded decision, and neither need required a commit. History stays because `main` is protected against force-pushes, a rewrite would invalidate the signed tags `edge-1` to `edge-3` and the build records the box verifies against, and a secret scan of the directory found no leak.
+**Alternatives considered:** rewriting `main` to erase the files (refused by the Principal); keeping the directory as the evidence behind two architecture decisions (their findings are already in DECISIONS, ARCH and `process/cairn/reviews/POLY-148/spike.md`).
+**Also decided:** `prototype/` is removed in the same change. It was deliberate (kickoff; 2026-09-27), and its own README says to delete it once the real app's first screens ship, which they have; DESIGN's styled screens and thumbnails are the durable record. Accepted: screens not yet built (ledger, reports, tax, allocation) are static DESIGN pages until they ship.
+**Approved by:** Principal (2026-11-30).

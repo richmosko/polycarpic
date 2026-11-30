@@ -88,10 +88,10 @@ $f$), 'ok', 'fixtures: sign-up stamps (mutation: signup_txid absent)');
 -- ---------------------------------------------------------------- C15: the membership write path
 SELECT is(has_any_column_privilege('poly_app', 'public.membership', 'INSERT'), false, 'C15: poly_app holds no INSERT on membership (POLY-62 R4)');
 SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f1', NULL,
-    $q$SELECT app.accept_invitations(sha256('t1'::bytea))::text$q$), '00000000-0000-4000-8000-0000000000e1',
-  'C15: accept_invitations seats the new user against their live viewer invitation and returns that entity (mutation: no accept definer)');
-SELECT is((SELECT role FROM public.membership WHERE entity_id = '00000000-0000-4000-8000-0000000000e1' AND user_id = '00000000-0000-4000-8000-0000000000f1'), 'viewer', 'C15: seated as viewer');
-SELECT isnt((SELECT accepted_at FROM public.invitation WHERE id = '00000000-0000-4000-8000-0000000000b1'), NULL, 'C15: accepted_at set on the seated row');
+    $q$SELECT app.accept_invitations(sha256('t1'::bytea))::text$q$), '',
+  'C15 (POLY-169 A2, seceng P1): a viewer invitation of a user with no second step is claimed and returns no entity (mutation: accept seats the viewer at claim)');
+SELECT is((SELECT count(*)::int FROM public.membership WHERE entity_id = '00000000-0000-4000-8000-0000000000e1' AND user_id = '00000000-0000-4000-8000-0000000000f1'), 0, 'C15 (P1): no membership row');
+SELECT is((SELECT accepted_at FROM public.invitation WHERE id = '00000000-0000-4000-8000-0000000000b1'), NULL, 'C15 (P1): and accepted_at stays null');
 SELECT is(pg_temp.q1($q$SELECT claimed_user_id::text FROM public.invitation WHERE id = '00000000-0000-4000-8000-0000000000b1'$q$), '00000000-0000-4000-8000-0000000000f1', 'C15: claimed_user_id bound to the new user');
 SELECT is(pg_temp.q1($q$SELECT (signup_txid IS NULL)::text FROM public."user" WHERE id = '00000000-0000-4000-8000-0000000000f1'$q$), 'true', 'S13: accept_invitations clears the sign-up stamp before it returns (mutation: the stamp stays)');
 SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f2', NULL,
@@ -120,8 +120,9 @@ SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f6', NU
   'POLY-88: a null token is refused for an unverified user (mutation: the $1 IS NULL branch restored)');
 SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f7', NULL, $q$SELECT app.accept_invitations(NULL)::text$q$), 'ERR:42501',
   'POLY-88: a null token is refused for a verified user too (mutation: the $1 IS NULL branch restored)');
-SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f7', NULL, $q$SELECT app.accept_invitations(sha256('t7'::bytea))::text$q$), '00000000-0000-4000-8000-0000000000e1',
-  'POLY-88 control: the same user is seated with the token');
+SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f7', NULL, $q$SELECT app.accept_invitations(sha256('t7'::bytea))::text$q$), '',
+  'POLY-88 control: the same user is not refused with the token (POLY-169 A2: no entity back until a second step)');
+SELECT is(pg_temp.q1($q$SELECT claimed_user_id::text FROM public.invitation WHERE id = '00000000-0000-4000-8000-0000000000b7'$q$), '00000000-0000-4000-8000-0000000000f7', 'POLY-88 control: and the row is claimed for them');
 
 -- ---------------------------------------------------------------- C16: no-entity invitations
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL, $q$SELECT count(*)::text FROM public.invitation WHERE entity_id IS NULL$q$), '0',
@@ -191,6 +192,8 @@ SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(
 SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(NULL, 'u1@qa.test')::text$q$), 'ERR:42501', 'POLY-88: a null token is refused by claim_invitations');
 
 -- ---------------------------------------------------------------- C31: set once
+-- POLY-169 A2: accept_invitations leaves b1 claimed and pending, so its accepted_at takes its first set here (what the seating does).
+SELECT is(pg_temp.sx($f$UPDATE public.invitation SET accepted_at = now() WHERE id = '00000000-0000-4000-8000-0000000000b1'$f$), 'ok', 'fixture: accept b1 (a first set is allowed)');
 SELECT is(pg_temp.sx($f$UPDATE public.invitation SET revoked_at = now() WHERE id = '00000000-0000-4000-8000-0000000000b6'$f$), 'ok', 'fixture: revoke b6 (a first set is allowed)');
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL,
     $q$WITH u AS (UPDATE public.invitation SET revoked_at = now() + interval '1 day' WHERE id = '00000000-0000-4000-8000-0000000000b6' RETURNING 1) SELECT count(*)::text FROM u$q$),

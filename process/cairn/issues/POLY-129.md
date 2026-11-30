@@ -11,7 +11,7 @@ labels: [story, tenancy]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-28
+updated: 2026-11-30
 ---
 
 Gap filed at POLY-126's trace: POLY-M1's definition of done says a user "creates an entity, and grants another user a viewer membership", and POLY-106 checks it end to end, but no issue built the screen or the API. The Entities screen per ARCH §2.4 (EntityList, MembershipList, the invite command → packages/tenancy) and DESIGN #flow-entity-membership: create a Person, Trust, Business, Household or Holding; list members with their role in force; invite a user as viewer, manager or owner. Creating an entity and granting access are forcing actions for the second step (POLY-89). The founder and multi-owner gate are POLY-90, held raises POLY-91, the cap table POLY-93; this issue only calls them.
@@ -46,3 +46,27 @@ Correction to condition (1) in the POLY-90 comment above: the Principal replaced
 ### @team-lead — 2026-11-28
 
 From POLY-88 (ux-designer-88, DESIGN flow 5.15; `process/DECISIONS.md`, 2026-11-28): the held-invitation line on Sign up shows no names until this issue. Here an invitation first names an entity, so this issue decides, with seceng at the ruling, whether a rate-limited endpoint turns a token into the inviter's name and the entity's name for that line.
+
+### @team-lead — 2026-11-29
+
+From POLY-169 (2026-11-30). (1) The Principal decided a viewer invitation stays claimed and pending until the invitee has a second step (`process/DECISIONS.md`, 2026-11-30); the invitee is seated in the enrolling transaction, and an enrolled user is seated at claim (seceng P1, `process/cairn/reviews/POLY-169/seceng-conditions.md` addendum A2). This screen's "once accepted" criterion and the owner's members list must show a pending invitation as pending, and the owner can revoke it. (2) No invitation email exists in the code. Its wording is in DESIGN 5.16 (ux-169); build it with this issue's invite. Whether the email may name the inviter and the entity, when no screen does before seating, is with seceng (ux-169's Q6). (3) The invite dialog's sentence about the second step is designed in `docs/DESIGN/styled-screens/entities.html`.
+
+### @team-lead — 2026-11-29
+
+From POLY-169 (seceng-169, 2026-11-30), conditions on the invitation email when it is built here: it may name the inviter and the entity (it goes only to the invited address). Fixed wording as in DESIGN 5.16; both names go in as plain text in the subject and the body, with line breaks and control characters stripped (so a name cannot add header lines), capped in length, never turned into a link; nothing from the inviter but their display name; no other detail of the entity; it says a second step will be asked for; it carries no link except the invitation link.
+
+### @team-lead — 2026-11-30
+
+Design-first requirement from the Principal (2026-11-30, during POLY-169): before any build on this issue, the ux-designer draws the whole invitation experience and the Principal reviews it. POLY-169 builds only the mechanism (a viewer invitation stays claimed and pending until the invitee has multi-factor authentication; they are seated in the enrolling transaction). What is not designed or built, and belongs here:
+1. Sending an entity invitation (today only the operator's instance invitation exists).
+2. The invitation email, which says who invited the person to what (wording in DESIGN 5.16; seceng's conditions are in the comment above).
+3. A new person: sign-up from the link, the "invitation is waiting" page, enrolment, seating.
+4. An existing user who already has multi-factor authentication: no route lets an existing account claim an invitation today (`app.claim_invitations` runs only with no user in context); the only rule is "seated at once at claim" (seceng P1, POLY-169). What they see and click is undesigned.
+5. An existing user without multi-factor authentication.
+6. Accept and decline as a deliberate choice. The Principal asked twice what "accepting" is; signing up with the link is the only consent today, and that does not cover an existing user. An owner's revoke is the only "no".
+7. What the owner sees while an invitation is pending, and revoking it.
+The Principal's words: "I'm still a bit confused on the concept of 'accepting' an invite to join an Entity. The banner on the invitation-waiting page implies that one needs to set up MFA to even see what the Invitation is. But what is the actual Invite-Accepted flow look like? And how does that look to a user who already has MFA set up?"
+
+### @team-lead — 2026-11-30
+
+Approved by the Principal on 2026-11-30, to be built here: the "An invitation is waiting for you" page and the dashboard banner name the entity and the inviter before the person is seated. Mechanism as seceng-169 ruled it (POLY-169, position of 2026-11-30): a definer `app.my_waiting_invitations()`, owner `poly_govern`, EXECUTE for `poly_app` only, returning `(entity_name, inviter_name)` for rows whose `claimed_user_id` is the marker user, unrevoked, unaccepted, with an entity; each name capped at 80 characters, at most 10 rows; no ids, role, members or amounts; rendered as plain text; grant snapshot and catalog pins; tests show another user's, a revoked and an accepted row return nothing. Attacker's reach, accepted: a stolen password before enrolment reads the two names; that session already reads the person's own books, and the invitation email carries both names. seceng's estimate: $10–20, unmeasured. Until this issue ships, POLY-169's page shows a count only; nobody can reach it, because no entity invitation can be sent yet.

@@ -3,7 +3,7 @@
 // share Tess; her wrong codes here are 1, well under the 5 a hold allows. Titles end [red if: <mutation>].
 import { expect, test } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { appendFlow, base, cookieNames, expectNoSecretsKept, seed, signInUi, slot, watchUrls } from './support.ts';
+import { appendFlow, base, cookieNames, expectNoSecretsKept, pastOffer, seed, signInUi, slot, watchUrls } from './support.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: 'serial' });
@@ -31,6 +31,7 @@ test('spec 3: Tess signs in, is held at /sign-in/second-step with no handle, a w
   await page.getByLabel('6-digit code').fill(totp(t.secret));
   await slot('/two-factor/verify-totp');
   await page.getByRole('button', { name: 'Continue' }).click();
+  await pastOffer(page); // POLY-169 R1.3: a code is not a passkey
   await page.waitForURL('**/dashboard');
   expect(await cookieNames(page)).toContain('__Host-poly_handle');
   await expectNoSecretsKept(page, urls, [t.secret, ...t.backupCodes, t.password], 'after the held sign-in');
@@ -46,6 +47,7 @@ test('spec 4: a backup code signs her in once; the same code in a fresh hold is 
   await page.getByLabel('Backup code').fill(code);
   await slot('/two-factor/verify-backup-code');
   await page.getByRole('button', { name: 'Continue' }).click();
+  await pastOffer(page);
   await page.waitForURL('**/dashboard');
   expect(await cookieNames(page)).toContain('__Host-poly_handle');
   const again = await browser.newContext({ storageState: { cookies: [], origins: [] } });

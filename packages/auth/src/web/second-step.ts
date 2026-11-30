@@ -10,6 +10,12 @@ export interface SecondStep {
   codesPaused: boolean;
   /** The caller's own address, for the provider rows (POLY-88). Only Settings' sign-in page data carries it. */
   email: string;
+  /** The account has a password of its own; without one the dialog asks for none (POLY-169 O4). */
+  hasPassword: boolean;
+  /** An operator reset is pending: the first method also needs the code the operator read out (POLY-169 R5). */
+  resetCodeNeeded: boolean;
+  /** Claimed invitations that seat once a second step is set up (POLY-169 A2). A count only: no entity is named before then. */
+  invitationsWaiting: number;
   /** The dialog's resume point: `factor` while a grant is live, `email_code` while a challenge is open, else `password`. */
   step: 'password' | 'email_code' | 'factor';
   /** Null once a second step is on. */
@@ -26,6 +32,9 @@ type Row = {
   needs_a_method: boolean;
   codes_paused: boolean;
   email: string;
+  has_password: boolean;
+  reset_code_needed: boolean;
+  invitations_waiting: number;
 };
 
 const iso = (v: Date | string | null): string | null => (v === null || v === undefined ? null : new Date(v).toISOString());
@@ -47,6 +56,9 @@ export async function readSecondStep(tx: Tx): Promise<{ secondStep: SecondStep; 
       needsAMethod: r.needs_a_method === true,
       codesPaused: r.codes_paused === true,
       email: r.email,
+      hasPassword: r.has_password === true,
+      resetCodeNeeded: r.reset_code_needed === true,
+      invitationsWaiting: r.invitations_waiting,
       step: grant ? 'factor' : challenge ? 'email_code' : 'password',
       enrolment: secondStepAt ? null : { challengeExpiresAt: challenge, resendAvailableAt: iso(r.resend_available_at), grantExpiresAt: grant },
     },

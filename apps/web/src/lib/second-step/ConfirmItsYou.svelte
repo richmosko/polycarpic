@@ -15,9 +15,12 @@
     action,
     hasApp,
     hasPasskey,
+    hasPassword = true,
     onconfirmed,
     onclose,
   }: {
+    /** Without a password of its own the account types none: a sign-in under 5 minutes old stands in for it (seceng O4). */
+    hasPassword?: boolean;
     /** The action's name as a phrase that starts a sentence: "Making new backup codes". */
     action: string;
     /** The user has an authenticator app (my_second_step's totp_added_at); without one the dialog is the passkey-only variant. */
@@ -85,10 +88,10 @@
     else if (r.status === 403 && r.body.code === 'challenge_expired') {
       error = 'Try again.';
       void renew();
-    } else if (r.status === 403 && r.body.code === 'password_required') {
+    } else if (r.status === 403 && r.body.code === 'recent_sign_in_required') {
       signInAgain = true;
       error = 'Sign in again to confirm it\'s you.';
-    } else if (r.status === 403 && r.body.code === 'step_up_failed') error = method === 'passkey' ? "That passkey didn't work. Try again." : "That password or code didn't work. Check both and try again.";
+    } else if (r.status === 403 && r.body.code === 'step_up_failed') error = method === 'passkey' ? "That passkey didn't work. Try again." : hasPassword ? "That password or code didn't work. Check both and try again." : "That code didn't work. Check it and try again.";
     else error = 'That did not work. Close this and try again.';
   }
   /** A new challenge for the method on screen, keeping the message that asked for it. */
@@ -105,7 +108,8 @@
     error = '';
     serverBusy = false;
     try {
-      const r = await api('POST', '/second-step/reauth',method === 'backup_code' ? { challengeId, password, backupCode } : { challengeId, password, code });
+      const proof = hasPassword ? { challengeId, password } : { challengeId };
+      const r = await api('POST', '/second-step/reauth', method === 'backup_code' ? { ...proof, backupCode } : { ...proof, code });
       if (r.ok) return await passed();
       password = ''; // a refusal clears both: the password does not outlive its request, and step_up_failed does not say which was wrong
       code = '';
@@ -118,6 +122,13 @@
       if (serverBusy) setTimeout(() => (busy = false), BUSY_HOLD_MS);
       else busy = false;
     }
+  }
+
+  /** This session ends first: a provider refuses a browser that already holds one. */
+  async function signOutAndSignIn() {
+    const r = await api('POST', '/sign-out', {});
+    if (r.ok) location.assign('/sign-in?next=%2Fsettings%2Fsecond-step');
+    else error = r.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'That did not work. Close this and try again.';
   }
 
   async function usePasskey() {
@@ -165,7 +176,7 @@
           </div>
         {:else if method === 'passkey'}
           <p>Your browser asks for Touch ID, Face ID or your security key.</p>
-          {#if error}<p role="alert" class="text-destructive text-sm">{error}{#if signInAgain} <a class="underline" href="/sign-in">Sign in again</a>{/if}</p>{/if}
+          {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
           {#if hasApp}<p class="text-xs"><button type="button" class={link} onclick={() => begin('totp')}>Use your authenticator app</button></p>{/if}
           <div class="flex justify-end gap-2">
             <button type="button" class={ghost} onclick={close}>Cancel</button>
@@ -174,10 +185,13 @@
         {:else if method === 'backup_code'}
           <form onsubmit={submit} class="flex flex-col gap-3">
             {#if error}<p id="ciy-msg" role="alert" class="text-destructive text-sm">{error}</p>{/if}
-            <div class="flex flex-col gap-1">
-              <label for="ciy-pw-b">Password</label>
-              <input id="ciy-pw-b" bind:this={pwEl} class={field} type="password" autocomplete="current-password" aria-describedby={error ? 'ciy-msg' : undefined} bind:value={password} required />
-            </div>
+            {#if signInAgain}<p><button type="button" class={link} onclick={signOutAndSignIn}>Sign in again</button></p>{/if}
+            {#if hasPassword}
+              <div class="flex flex-col gap-1">
+                <label for="ciy-pw-b">Password</label>
+                <input id="ciy-pw-b" bind:this={pwEl} class={field} type="password" autocomplete="current-password" aria-describedby={error ? 'ciy-msg' : undefined} bind:value={password} required />
+              </div>
+            {/if}
             <div class="flex flex-col gap-1">
               <label for="ciy-backup">Backup code</label>
               <input id="ciy-backup" class="{field} font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxxx-xxxxx" aria-describedby={error ? 'ciy-msg' : undefined} bind:value={backupCode} required />
@@ -191,10 +205,13 @@
         {:else}
           <form onsubmit={submit} class="flex flex-col gap-3">
             {#if error}<p id="ciy-msg" role="alert" class="text-destructive text-sm">{error}</p>{/if}
-            <div class="flex flex-col gap-1">
-              <label for="ciy-pw">Password</label>
-              <input id="ciy-pw" bind:this={pwEl} class={field} type="password" autocomplete="current-password" aria-describedby={error ? 'ciy-msg' : undefined} bind:value={password} required />
-            </div>
+            {#if signInAgain}<p><button type="button" class={link} onclick={signOutAndSignIn}>Sign in again</button></p>{/if}
+            {#if hasPassword}
+              <div class="flex flex-col gap-1">
+                <label for="ciy-pw">Password</label>
+                <input id="ciy-pw" bind:this={pwEl} class={field} type="password" autocomplete="current-password" aria-describedby={error ? 'ciy-msg' : undefined} bind:value={password} required />
+              </div>
+            {/if}
             <div class="flex flex-col gap-1">
               <label for="ciy-code">Code from your authenticator app</label>
               <input id="ciy-code" class="{field} font-mono text-xl tracking-[0.4em] text-center" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-describedby={error ? 'ciy-msg' : undefined} bind:value={code} required />

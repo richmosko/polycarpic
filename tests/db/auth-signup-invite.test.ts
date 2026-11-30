@@ -127,12 +127,12 @@ describe('condition 3: a claimed link cannot be replayed', () => {
     expect(second.status).toBe(403);
     expect(JSON.parse(await second.text()).code).toBe('invitation_required');
     expect(claimedBy(e.db, t)).toBe(owner);
-    expect(inviteRow(e.db, t)[2], 'viewer invitation is accepted once').not.toBe('');
+    expect(inviteRow(e.db, t)[2], 'POLY-169 A2: claimed once, and pending until the invitee has a second step').toBe('');
   });
 });
 
 describe('condition 4: two concurrent sign-ups on one token', () => {
-  it('end with exactly one user, Person and membership; the loser leaves no row and gets 403  [red if: the claim does not lock the row, so both commit or the loser 500s]', async () => {
+  it('end with exactly one user, Person and claim (no membership: POLY-169 A2); the loser leaves no row and gets 403 [red if: the claim does not lock the row, so both commit or the loser 500s]', async () => {
     const o = seedOwnerEntity(e.db);
     const email = `race-${stamp()}@qa.test`;
     const t = seedInvitation({ db: e.db, email, role: 'viewer', entityId: o.entityId, as: o.ownerId });
@@ -142,7 +142,8 @@ describe('condition 4: two concurrent sign-ups on one token', () => {
     expect(users(email)).toBe(1);
     const uid = must(`SELECT id FROM public."user" WHERE email = '${email}'`, e.db).rows[0]![0];
     expect(e.count(`SELECT 1 FROM public.entity WHERE self_user_id = '${uid}'`)).toBe(1);
-    expect(e.count(`SELECT 1 FROM public.membership WHERE user_id = '${uid}' AND entity_id = '${o.entityId}'`)).toBe(1);
+    expect(e.count(`SELECT 1 FROM public.membership WHERE user_id = '${uid}' AND entity_id = '${o.entityId}'`)).toBe(0);
+    expect(claimedBy(e.db, t)).toBe(uid);
     const loser = rs.find((r) => r.status === 403)!;
     expect(JSON.parse(await loser.text()).code).toBe('invitation_required');
   });
@@ -169,9 +170,10 @@ const routes: Record<string, (email: string, token: string) => Promise<Response>
   '/callback/:id': (email, token) => e.oauth(email, auth, true, { token }),
 };
 
-describe('condition 6: a viewer entity invitation seats a viewer on that entity, through each route', () => {
+// POLY-169 ruling addendum A2, seceng P1: a viewer invitation is claimed at sign-up and seats at the second step.
+describe('condition 6: a viewer entity invitation is claimed and left pending, through each route', () => {
   for (const [path, drive] of Object.entries(routes))
-    it(`${path}: a viewer membership on the invited entity, accepted_at set, landingEntity is that entity  [red if: the accept step is missing or seats on the wrong entity]`, async () => {
+    it(`[red] ${path}: claimed_user_id set, accepted_at null, no membership on the entity, the user sees and lands on their Person alone  [red if: a viewer is seated before the second step is set]`, async () => {
       const o = seedOwnerEntity(e.db);
       const email = `v6-${stamp()}@qa.test`;
       const t = seedInvitation({ db: e.db, email, role: 'viewer', entityId: o.entityId, as: o.ownerId });
@@ -179,11 +181,12 @@ describe('condition 6: a viewer entity invitation seats a viewer on that entity,
       expect(r.status, await r.clone().text()).toBeLessThan(400);
       expect(users(email), `${path} created the user`).toBe(1);
       const uid = uidOf(email);
-      expect(memberships(uid)).toEqual(expect.arrayContaining([[o.entityId, 'viewer']]));
+      expect(memberships(uid)).toEqual([[personOf(uid), 'owner']]);
       const [claimed, , accepted] = inviteRow(e.db, t);
       expect(claimed).toBe(uid);
-      expect(accepted).not.toBe('');
-      expect(await landing(uid)).toBe(o.entityId);
+      expect(accepted).toBe('');
+      expect(await visibleCount(uid)).toBe(1);
+      expect(await landing(uid)).toBe(personOf(uid));
       expect(must(`SELECT signup_txid IS NULL FROM public."user" WHERE id = '${uid}'`, e.db).rows[0]![0], 'C32: no committed row keeps its stamp').toBe('t');
     });
 });
@@ -365,8 +368,8 @@ describe('condition 24 (S1): the user hook picks the claim mode from the route, 
     const uid = uidOf(email);
     expect(inviteRow(e.db, a)[0]).toBe(uid);
     expect(inviteRow(e.db, b)).toEqual(['', '', '']);
-    expect(memberships(uid).map((m) => m[0])).toEqual(expect.arrayContaining([o.entityId]));
-    expect(memberships(uid).map((m) => m[0])).not.toContain(o2.entityId);
+    // POLY-169 A2: A is claimed and pending, so neither entity has a membership yet
+    expect(memberships(uid)).toEqual([[personOf(uid), 'owner']]);
   });
   it('a /sign-up/email that reaches the user hook with no token is refused and creates no user, even with a live invitation for that email  [red if: a missing body token falls through to the token-less (email) claim]', async () => {
     const o = seedOwnerEntity(e.db);
@@ -444,7 +447,7 @@ describe('condition 28 (S8): every refusal looks the same', () => {
     const o = seedOwnerEntity(e.db);
     const magic = async (email: string) => {
       e.mails.length = 0;
-      await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), auth);
+      await e.handle(post('/sign-in/magic-link', { email }), auth);
       const m = e.mails.find((x) => x.email === email)!;
       return e.handle(new Request(`https://app.qa.test/api/auth/magic-link/verify?token=${m.token}&callbackURL=/`, { headers: { origin: 'https://app.qa.test' } }), auth);
     };

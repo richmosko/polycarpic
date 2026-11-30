@@ -47,6 +47,7 @@ export const AUTH_ROUTES: Readonly<Record<string, Rule>> = {
   '/passkey/update-passkey': open(),
   '/second-step/send-code': { ...anchor, hashes: true },
   '/second-step/confirm-code': anchor,
+  '/second-step/confirm-reset-code': anchor, // POLY-169 R4
   '/second-step/cancel-hold': open(), // R3.7: the mailed cancel link's POST; no session, no marker (handler NO_MARKER)
   '/second-step/reauth/begin': reauth,
   '/second-step/reauth': { ...reauth, hashes: true },
@@ -140,12 +141,17 @@ export function ourOrigin(value: unknown, origin: string): boolean {
 }
 
 /**
- * The two routes that start a provider flow (POLY-88 R3; seceng O3). Each body is closed, and the service sets the redirect targets
- * itself: the library's own targets, client data in the state, extra authorize parameters and scopes are all unreachable.
+ * The routes that start a sign-in or link flow (POLY-88 R3; seceng O3; POLY-169 ruling A3). Each body is closed, and the service sets
+ * the redirect targets itself: the library's own targets, client data in the state, extra authorize parameters and scopes are all
+ * unreachable. `provider`: the flow goes to an identity provider.
  */
-const FLOW_STARTS: Readonly<Record<string, { keys: readonly string[]; targets: Record<string, string> }>> = {
-  '/sign-in/social': { keys: ['provider', 'invitationToken'], targets: { callbackURL: '/', newUserCallbackURL: '/settings/second-step?setup=1' } },
-  '/link-social': { keys: ['provider'], targets: { callbackURL: '/settings?link=ok' } },
+const FLOW_STARTS: Readonly<Record<string, { keys: readonly string[]; targets: Record<string, string>; provider?: true }>> = {
+  // POLY-169 R1.3, ruling A5: a provider sign-in used no passkey, so it lands on the offer, a new account's included. The offer is
+  // gated like every page, so a user who must set up a method still meets the set-up page.
+  '/sign-in/social': { keys: ['provider', 'invitationToken'], targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/passkey-offer' }, provider: true },
+  '/link-social': { keys: ['provider'], targets: { callbackURL: '/settings?link=ok' }, provider: true },
+  // The mailed link carries these (it is the library's own URL). It used no passkey either.
+  '/sign-in/magic-link': { keys: ['email'], targets: { callbackURL: '/passkey-offer', errorCallbackURL: '/sign-in' } },
 };
 
 /** The identifier BetterAuth 1.7.18 stores an OAuth state under (dist/state.mjs; stored hashed). */
@@ -210,6 +216,8 @@ export function routePolicyHook(tlsMode: TlsMode) {
     if (ctx.request && sent && !['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method) && sent !== origin) throw forbidden('invalid_origin');
     const start = FLOW_STARTS[ctx.path];
     if (start && Object.keys(body).some((k) => !start.keys.includes(k))) throw new APIError('BAD_REQUEST', { code: 'body_refused', message: 'body_refused' });
+    // POLY-169 K4: the service labels the credential; the library would take a caller's `name` (and a `context`). One key passes.
+    if (ctx.path === '/passkey/generate-register-options' && Object.keys(ctx.query ?? {}).some((k) => k !== 'authenticatorAttachment')) throw new APIError('BAD_REQUEST', { code: 'body_refused', message: 'body_refused' });
     for (const src of [body, (ctx.query ?? {}) as Record<string, unknown>])
       for (const key of REDIRECT_KEYS) if (src[key] !== undefined && !ourOrigin(src[key], origin)) throw forbidden('invalid_redirect');
     if (ctx.path === '/sign-up/email') {
@@ -241,7 +249,7 @@ export function routePolicyHook(tlsMode: TlsMode) {
     if (ctx.path === '/callback/:id') await checkCallback(raw, ctx);
     let provider: string | undefined;
     let invitation: string | undefined;
-    if (start) {
+    if (start?.provider) {
       // R3's order: a provider that is off is the 404 of an unlisted path, then the token's shape. No database is read here.
       const on = (ctx.context as { socialProviders: { id: string }[] }).socialProviders.map((p) => p.id);
       if (typeof body.provider !== 'string' || !on.includes(body.provider)) throw notFound();

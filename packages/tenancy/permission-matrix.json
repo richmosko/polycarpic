@@ -552,6 +552,10 @@
       "reason": "no login role holds any privilege; read and written only by the second-step definers; covered by tests/db/second-step-challenge.test.ts (POLY-89 ruling R2)"
     },
     {
+      "table": "app.reset_code",
+      "reason": "not role-scoped: no runtime login role holds any privilege on it; read and written only by the second-step definers (poly_govern); covered by tests/db/second-step-reset.test.ts (POLY-169 R9)"
+    },
+    {
       "table": "public.entity_type",
       "reason": "type metadata, label-only read; covered by its per-table cross-tenant test in tests/db/tenancy.test.ts (ARCH 3.1, POLY-62 ruling R7)"
     },

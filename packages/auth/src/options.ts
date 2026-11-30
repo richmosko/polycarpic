@@ -9,6 +9,7 @@ import type { Mailer } from '@poly/mail';
 import { secondStepAnchor } from './anchor.ts';
 import { buildSenders } from './mail.ts';
 import { passkeyOnlyHold } from './second-step.ts';
+import { passkeyAuthentication, passkeyRegistration } from './passkey-sign-in.ts';
 import { commonPasswordCheck, commonPasswordList } from './common-password.ts';
 import { processHashLimiter, type HashLimiter } from './hash-limit.ts';
 import { cookieLifetime } from './cookie-lifetime.ts';
@@ -18,7 +19,7 @@ import { accountDropTokens, sessionCreateBefore, userCreateAfter, userCreateBefo
 
 const DAY = 86400;
 /** C-04: five a minute per IP on the credential and verification paths (S19). */
-const LIMITED = ['/sign-in/email', '/sign-in/magic-link', '/sign-up/email', '/request-password-reset', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/passkey/verify-authentication', '/second-step/send-code', '/second-step/confirm-code', '/second-step/reauth/begin', '/second-step/reauth', '/second-step/reauth/passkey', '/callback/*', '/magic-link/verify', '/reset-password', '/second-step/cancel-hold', '/sign-in/social', '/link-social', '/unlink-account'];
+const LIMITED = ['/sign-in/email', '/sign-in/magic-link', '/sign-up/email', '/request-password-reset', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/passkey/generate-authenticate-options', '/passkey/verify-authentication', '/second-step/send-code', '/second-step/confirm-code', '/second-step/confirm-reset-code','/second-step/reauth/begin', '/second-step/reauth', '/second-step/reauth/passkey', '/callback/*', '/magic-link/verify', '/reset-password', '/second-step/cancel-hold', '/sign-in/social', '/link-social', '/unlink-account'];
 const customRules = Object.fromEntries(LIMITED.map((p) => [p, { window: 60, max: 5 }]));
 
 export interface Provider {
@@ -117,8 +118,10 @@ export function authOptions(input: AuthInput) {
       additionalFields: {
         recentAuthAt: { type: 'date', required: false, input: false, fieldName: f.session.fields.recentAuthAt },
       },
-      expiresIn: 7 * DAY,
-      updateAge: DAY,
+      // POLY-169 I1, I2: a session ends a day after its last use; a request with 23 hours or less left moves it. The database clamps
+      // expires_at to a day ahead and 30 days after sign-in (0027), whatever this file says. freshAge is not the idle bound.
+      expiresIn: DAY,
+      updateAge: DAY / 24,
       freshAge: 30 * DAY,
       cookieCache: { enabled: false },
     },
@@ -204,9 +207,14 @@ export function authOptions(input: AuthInput) {
         },
       }),
       magicLink({ sendMagicLink: senders.sendMagicLink, storeToken: 'hashed', disableSignUp: true }),
-      secondStepAnchor({ senders }),
+      secondStepAnchor({ senders, log: input.log ?? stderrLog }),
       passkey({
         rpName: 'polycarpic',
+        // POLY-169 K1, K6: a discoverable credential, so the sign-in button needs no address; user verification, so one passkey is two
+        // factors (the device and its PIN or biometric). The second makes both verify routes require it. Attestation stays none.
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        registration: passkeyRegistration,
+        authentication: passkeyAuthentication,
         schema: {
           passkey: {
             modelName: 'passkey',

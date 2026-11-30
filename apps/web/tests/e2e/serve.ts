@@ -24,7 +24,15 @@ const { server, stop: stopServer } = startServer();
 process.env.POLY_TEST_SERVER = JSON.stringify(server);
 // Outside vitest's globalSetup, so this entry point makes the bootstrap lock directory itself (the lock throws when it is unset).
 ensureBootstrapLockDir();
-const stop = () => { stopServer(); releaseBootstrapLockDir(); };
+let stopped = false;
+const stop = () => { if (stopped) return; stopped = true; stopServer(); releaseBootstrapLockDir(); };
+// The database container is this process's alone, so every way out stops it: a throw while seeding ('exit' runs after it; stop() is
+// synchronous), and Playwright's shutdown, which signals SIGTERM only because playwright.config.ts asks it to (it SIGKILLs by default,
+// which no handler sees). Until the previews are up, a signal exits; after that `done` below also stops the children.
+process.on('exit', stop);
+const early = () => process.exit(1);
+process.on('SIGTERM', early);
+process.on('SIGINT', early);
 setRolePasswords();
 const db = cloneMigrated();
 
@@ -151,6 +159,13 @@ for (const [key, minutes] of [['lock30', 30], ['lock120', 120], ['lock600', 600]
   lockUsers[key] = { email, secret: f.secret };
 }
 writeSecret('lock-users.json', lockUsers);
+// POLY-169 (passkey-fixtures.ts): one user per spec case, so no case shares a session, a passkey counter or a hold.
+const { seedPasskeyUsers } = await import('./passkey-fixtures.ts');
+seedPasskeyUsers({ db, origin, sharedEntityId: SHARED, ownerId: OWNER_ID, hash, outDir: join(here, '.auth'), must, softAuthenticator });
+for (const key of ['vera', 'pend', 'idle', 'idlev', 'dina', 'rita'] as const) writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
+// Hilda has an authenticator app and is signed in: the offer's "Add a passkey" for a user who already has a method (O3).
+addPlain('Hilda Held', 'hilda@e2e.test');
+writeSecret('hilda.json', state((await enrolTotp('hilda@e2e.test')).verified));
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));
 await close();
@@ -180,6 +195,8 @@ build.on('exit', (code) => {
   providerStacks.startWeb();
   const preview = run(['vite', 'preview', '--port', String(port), '--strictPort']);
   const done = () => { preview.kill(); service.kill(); providerStacks.stop(); stop(); process.exit(0); };
+  process.removeListener('SIGTERM', early);
+  process.removeListener('SIGINT', early);
   process.on('SIGTERM', done);
   process.on('SIGINT', done);
   preview.on('exit', () => { service.kill(); providerStacks.stop(); stop(); process.exit(0); });

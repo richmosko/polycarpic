@@ -2,8 +2,8 @@
 // ASSUMED markup (the ruling names the route, not the labels): fields labelled Name, Email, Password and a submit button
 // whose accessible name matches /sign up|create account/i; the page posts { invitationToken } to /api/auth/sign-up/email.
 import { expect, test } from '@playwright/test';
+import { base, PASSWORD, seed, slot } from './support.ts';
 
-const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 const TOKEN = 'A'.repeat(43);
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -36,3 +36,19 @@ test.describe('/sign-up with an invitation link', () => {
 
   // POLY-88: this server runs in private-CA mode, which offers no provider. The buttons are pinned on the real-domain stack in providers.spec.ts.
 });
+
+// POLY-169 ruling A5: every new account lands on /passkey-offer. serve.ts seeds one invitation to a shared entity and one from the operator.
+for (const [key, heading] of [['entity', 'An invitation is waiting for you'], ['operator', 'Sign in with one glance next time']] as const)
+  test(`A5: a password sign-up with ${key === 'entity' ? 'an entity invitation lands on the waiting state' : 'an operator invitation lands on the plain offer'}, after saying what follows  [red if: a new account lands elsewhere, or the sentence is missing]`, async ({ page }) => {
+    const token = seed<Record<string, string>>('signup-invitations.json')[key]!;
+    await page.goto(`${base}/sign-up?invitation=${token}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByText('Then you set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint. What’s been shared with you appears once it’s done.')).toBeVisible();
+    await page.getByLabel('Name', { exact: true }).fill('New Invitee');
+    await page.getByLabel('Email', { exact: true }).fill(`signup-${key}@e2e.test`);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await slot('/sign-up/email');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.waitForURL((u) => u.pathname === '/passkey-offer');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+  });

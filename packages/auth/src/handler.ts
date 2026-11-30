@@ -74,12 +74,26 @@ const PROVIDER_REQUESTS: ReadonlySet<string> = new Set(['/callback/:id', '/sign-
 /** The second-step paths also commit a refusal below 500: the wrong-code count and the lockout survive a refused code (R9). */
 const COMMITS_REFUSAL = new Set(['/two-factor/verify-totp', '/two-factor/verify-backup-code', '/second-step/reauth', '/second-step/reauth/passkey']);
 
+/** The two code entries whose wrong-code 403 commits, by its header: the database counted the attempt (POLY-89, POLY-169 R4). */
+const COMMITS_COUNTED = new Set(['/second-step/confirm-code', '/second-step/confirm-reset-code']);
+
+/**
+ * POLY-169 B3 (ruling A4): a rolled-back passkey sign-in keeps no cookie of the library's, and clears the WebAuthn challenge cookie
+ * (the plugin's default name, with the prefix and attributes the instance gives it). It adds no other cookie: no session, no handle.
+ */
+async function withClearedChallenge(res: Response, auth: AnyAuth): Promise<Response> {
+  const ctx = await auth.$context;
+  const headers = new Headers(res.headers);
+  headers.append('set-cookie', clearingCookie(ctx.createAuthCookie('better-auth-passkey')));
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 async function inTransaction(request: Request, auth: AnyAuth, run: <T>(fn: () => Promise<T>) => Promise<T>, contextFree = false): Promise<Response> {
-  // The header commits only the wrong-code answer of /second-step/confirm-code, a 403 (it records the attempt). Anywhere else it is
-  // ignored: a failure rolls back as before.
+  // The header commits only a counted wrong code, a 403 (it records the attempt). Anywhere else it is ignored: a failure rolls back
+  // as before.
   const template = matchAuthPath(new URL(request.url).pathname)?.template;
   const keeps = (res: Response): boolean =>
-    (res.headers.has(COMMIT_HEADER) && res.status === 403 && template === '/second-step/confirm-code') ||
+    (res.headers.has(COMMIT_HEADER) && res.status === 403 && template !== undefined && COMMITS_COUNTED.has(template)) ||
     (template !== undefined && COMMITS_REFUSAL.has(template) && res.status >= 400 && res.status < 500);
   try {
     const res = await run(async () => {
@@ -89,7 +103,10 @@ async function inTransaction(request: Request, auth: AnyAuth, run: <T>(fn: () =>
     });
     return withoutCommitHeader(res);
   } catch (e) {
-    if (e instanceof RollbackWith) return withoutCommitHeader(withoutCookies(e.response));
+    if (e instanceof RollbackWith) {
+      const bare = withoutCommitHeader(withoutCookies(e.response));
+      return template === '/passkey/verify-authentication' ? withClearedChallenge(bare, auth) : bare;
+    }
     // R5.2: a session that would commit without its handle is refused by the database at COMMIT. Nothing of the answer survives: a 5xx, no cookie.
     if ((e as { code?: string }).code === '23514') {
       console.error(JSON.stringify({ event: 'session_handle_missing', path: template }));

@@ -1,7 +1,8 @@
 // BetterAuth's four core tables, from `@better-auth/cli generate` (better-auth 1.7.18, drizzle/pg), edited: every id is a
 // uuid with a database default (SECURITY §4.3(l)), every timestamp is timestamptz (ARCH §6.2), columns stay snake_case
 // (§3.1c). Whether BetterAuth accepts uuid ids is measured on POLY-86. Grants live in the custom migration.
-import { bigint, boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { bigint, boolean, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 const id = () => uuid('id').primaryKey().defaultRandom();
@@ -52,6 +53,9 @@ export const account = pgTable(
     refreshTokenExpiresAt: tstz('refresh_token_expires_at'),
     scope: text('scope'),
     password: text('password'),
+    // POLY-169 O4, seceng A3 (0027): generated, so app.my_second_step() can answer "has a password" while its owner reads no hash.
+    // Nothing writes it (Postgres refuses, 428C9); BetterAuth names its own columns.
+    hasPassword: boolean('has_password').generatedAlwaysAs(sql`password IS NOT NULL`),
     createdAt: tstz('created_at').defaultNow().notNull(),
     updatedAt: tstz('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
   },
@@ -103,5 +107,6 @@ export const passkey = pgTable(
     createdAt: tstz('created_at').defaultNow(),
     aaguid: text('aaguid'),
   },
-  (t) => [index('passkey_user_id_idx').on(t.userId), index('passkey_credential_id_idx').on(t.credentialID)],
+  // POLY-169 K5 (0027): one row per credential id across all users; the constraint's index also serves the sign-in's lookup.
+  (t) => [index('passkey_user_id_idx').on(t.userId), unique('passkey_credential_id_unique').on(t.credentialID)],
 );

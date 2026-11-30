@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PW, boot, jar, post, teardown, type Env } from './helpers/auth';
 import { enrolTotp, heldSignIn, hasSessionCookie } from './helpers/auth-service';
 import { dbEnv } from './helpers/api';
+import { tx } from './helpers/auth-tx';
 import { codeOf, fails, fixture, totp } from './helpers/second-step';
 import { must } from './helpers/sql';
 
@@ -25,7 +26,8 @@ beforeAll(async () => {
 });
 afterAll(() => teardown(e));
 const json = async (r: Response) => (await r.clone().json().catch(() => ({}))) as any;
-const COLUMNS = ['second_step_at', 'totp_added_at', 'passkeys', 'challenge_expires_at', 'resend_available_at', 'grant_expires_at', 'needs_a_method', 'codes_paused', 'email']; // POLY-88: email, the caller's own (architect @ b407bb38)
+const NINE = ['second_step_at', 'totp_added_at', 'passkeys', 'challenge_expires_at', 'resend_available_at', 'grant_expires_at', 'needs_a_method', 'codes_paused', 'email']; // POLY-88: email, the caller's own (architect @ b407bb38)
+const ADDED = ['has_password', 'invitations_waiting', 'reset_code_needed']; // POLY-169 O4, ruling A2, R5; their order among themselves is not ruled
 
 describe('R3 no mailer: send-code answers 503 mailer_unavailable first', () => {
   const body = (b: unknown, cookie: string) => post('/second-step/send-code', b, cookie);
@@ -77,6 +79,55 @@ describe('R3 with a mailer: sent and suppressed answer the same 200 {status, sen
   });
 });
 
+// POLY-169 seceng A5.1 to A5.3, A5.5: only a failed send is 502 mail_send_failed.
+describe('POLY-169 A5: a failed code send', () => {
+  const lines: [string, Record<string, unknown>][] = [];
+  const failing = async (error: () => Error) => e.A.createAuth({ ...e.optionsOf('real-domain', { mailer: { send: async () => { throw error(); } }, log: (event: string, fields: Record<string, unknown>) => void lines.push([event, fields]) }), rateLimit: { enabled: false } });
+  const PROVIDER_TEXT = 'provider said: mailbox of qa169 refused';
+  const providerError = () => Object.assign(new Error(PROVIDER_TEXT), { name: 'MailError', status: 401 });
+  const challenges = (uid: string) => e.count(`SELECT 1 FROM app.email_challenge WHERE user_id = '${uid}'`);
+  async function send(auth: any) {
+    const u = e.seedUser();
+    const { cookie } = await e.signIn(u.email, auth);
+    lines.length = 0;
+    const r = await e.handle(post('/second-step/send-code', { password: PW }, cookie), auth);
+    return { u, r, text: await r.text() };
+  }
+  it('[red] A5.1: a sender that throws is 502 mail_send_failed with that exact body, no commit header and no challenge row [red if: it answers 500, or the challenge survives]', async () => {
+    const { u, r, text } = await send(await failing(providerError));
+    expect([r.status, text]).toEqual([502, JSON.stringify({ code: 'mail_send_failed', message: 'mail_send_failed' })]);
+    expect(r.headers.has('x-poly-commit')).toBe(false);
+    expect(challenges(u.id)).toBe(0);
+  });
+  it("[red] A5.2: the mail.failed line carries the provider's integer status and no address or provider message; with no provider answer there is no status field [red if: the line names who, quotes the provider, or invents a status]", async () => {
+    for (const [error, status] of [[providerError, 401], [() => new TypeError(`fetch failed: ${PROVIDER_TEXT}`), undefined]] as const) {
+      const { u } = await send(await failing(error));
+      const mine = lines.filter(([event]) => event === 'mail.failed');
+      expect(mine).toHaveLength(1);
+      const fields = mine[0]![1];
+      if (status === undefined) expect(fields).not.toHaveProperty('status'); else expect(fields.status).toBe(status);
+      expect(Object.keys(fields).filter((k) => k !== 'status')).toEqual(['err']);
+      const err = fields.err as Record<string, unknown> & Error;
+      const everything = JSON.stringify(lines) + String(err?.message ?? '') + String(err?.stack ?? '');
+      expect(everything).not.toContain(u.email);
+      expect(everything).not.toContain(PROVIDER_TEXT);
+    }
+  });
+  it('A5.3: a database fault in the same route is still 500, not mail_send_failed [red if: every fault is read as a mail outage]', async () => {
+    const auth = await failing(providerError);
+    must(`CREATE FUNCTION public.qa169_challenge() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'qa169 planted fault' USING ERRCODE = 'QA169'; END $f$;
+      CREATE TRIGGER qa169_challenge BEFORE INSERT ON app.email_challenge FOR EACH ROW EXECUTE FUNCTION public.qa169_challenge()`, e.db);
+    try {
+      const u = e.seedUser();
+      const { cookie } = await e.signIn(u.email, auth);
+      const got = await e.handle(post('/second-step/send-code', { password: PW }, cookie), auth).then(async (r) => ({ status: r.status, text: await r.text() }), (x) => ({ status: 500, text: `threw ${codeOf(x)}` }));
+      expect(got.status).toBe(500);
+      expect(got.text).not.toContain('mail_send_failed');
+      expect(challenges(u.id)).toBe(0);
+    } finally { must('DROP TRIGGER qa169_challenge ON app.email_challenge; DROP FUNCTION public.qa169_challenge()', e.db); }
+  });
+});
+
 describe('R2 app.my_second_step()', () => {
   let fx: ReturnType<typeof fixture>;
   beforeAll(() => { fx = fixture(e.db, 150); });
@@ -91,9 +142,66 @@ describe('R2 app.my_second_step()', () => {
     expect(r![2]).toMatch(/search_path=""/);
     expect(r![3]).toBe('poly_app');
   });
-  it('returns exactly nine columns: no secret, backup codes, public key, credential id, code hash or attempt count (S16; POLY-88 adds the caller\'s own email, seceng) [red if: a column is added or renamed]', () => {
+  it('[red] returns exactly twelve columns: the nine, then has_password, invitations_waiting and reset_code_needed; no secret, backup codes, public key, credential id, code hash or attempt count (S16; POLY-88 adds the caller\'s own email, seceng; POLY-169 O4, R5) [red if: a column is added or renamed]', () => {
     const cols = must(`SELECT unnest(proargnames) FROM pg_proc WHERE oid = to_regprocedure('app.my_second_step()')`, e.db).rows.map((x: any) => x[0]);
-    expect(cols).toEqual(COLUMNS);
+    expect(cols.slice(0, NINE.length)).toEqual(NINE);
+    expect(cols.slice(NINE.length).sort()).toEqual(ADDED);
+  });
+  it("[red] O4: has_password is the caller's own credential password: false for a provider-only account, for a credential row with none, and whatever another user holds [red if: it is any account row, or not bound to the caller]", async () => {
+    const u = await fresh();
+    const other = await fresh();
+    const account = (uid: string, provider: string, password: string | null) => must(`INSERT INTO public.account (account_id, provider_id, user_id, password, updated_at) VALUES ('${uid}', '${provider}', '${uid}', ${password === null ? 'NULL' : `'${password}'`}, now())`, e.db);
+    const has = async () => (await read(u.id, u.sid))[0].has_password;
+    account(other.id, 'credential', 'h');
+    expect(await has(), 'no account row').toBe(false);
+    account(u.id, 'google', null);
+    expect(await has(), 'provider only').toBe(false);
+    account(u.id, 'credential', null);
+    expect(await has(), 'a credential row with no password').toBe(false);
+    must(`UPDATE public.account SET password = 'h' WHERE user_id = '${u.id}' AND provider_id = 'credential'`, e.db);
+    expect(await has()).toBe(true);
+  });
+  // seceng A3 (A3.1, A3.3, A3.4): has_password reads a generated column, so poly_govern never reads the hash.
+  it('[red] A3.1: public.account.has_password is a stored generated column over password IS NOT NULL [red if: it is an ordinary column a writer can set out of step]', () => {
+    expect(must(`SELECT a.attgenerated, format_type(a.atttypid, a.atttypmod), pg_get_expr(d.adbin, d.adrelid) FROM pg_attribute a JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum WHERE a.attrelid = 'public.account'::regclass AND a.attname = 'has_password'`, e.db).rows)
+      .toEqual([['s', 'boolean', '(password IS NOT NULL)']]);
+  });
+  it('[red] A3.3: a direct UPDATE of has_password as poly_auth is refused 428C9, and the row is unchanged [red if: the service can set it]', async () => {
+    const u = e.seedUser({ password: false });
+    must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('${u.id}', 'credential', '${u.id}', now())`, e.db);
+    const x = await fails(tx(e.db, 'poly_auth', (q) => q('UPDATE public.account SET has_password = true WHERE user_id = $1', [u.id]), true));
+    expect([codeOf(x), String((x as Error | null)?.message)]).toEqual(['428C9', 'column "has_password" can only be updated to DEFAULT']);
+    expect(must(`SELECT has_password FROM public.account WHERE user_id = '${u.id}'`, e.db).rows).toEqual([['f']]);
+  });
+  it('[red] A3.4: a provider-only account that completes a password reset, which creates its password, reads true next [red if: the flag follows anything but the stored password]', async () => {
+    let token = '';
+    const auth = await e.mk('real-domain', (o) => ({ ...o, emailAndPassword: { ...o.emailAndPassword, sendResetPassword: async (d: any) => { token = d.token; } } }));
+    const u = e.seedUser({ password: false });
+    must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('g-${u.id}', 'google', '${u.id}', now())`, e.db);
+    const read1 = async () => (await read(u.id, fx.session(u.id, true)))[0].has_password;
+    expect(await read1()).toBe(false);
+    await e.handle(post('/request-password-reset', { email: u.email, redirectTo: '/reset' }), auth);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(token).not.toBe('');
+    const r = await e.handle(post('/reset-password', { newPassword: 'a brand new passphrase 99', token }), auth);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(await read1()).toBe(true);
+  });
+  it('[red] R5: reset_code_needed is true from the reset, whether the code is confirmed, expired or voided, until the pending row is gone; false for everyone else [red if: it follows the code\'s life instead of the pending reset]', async () => {
+    const u = await fresh({ enrolled: true });
+    const bystander = await fresh();
+    expect((await read(u.id, u.sid))[0].reset_code_needed).toBe(false);
+    await tx(e.db, 'poly_operator', async (q) => { await q('SELECT app.reset_second_step($1)', [u.email]); }, true);
+    const s = fx.session(u.id, true);
+    const needed = async () => (await read(u.id, s))[0].reset_code_needed;
+    expect(await needed()).toBe(true);
+    must(`UPDATE app.reset_code SET confirmed_session_id = '${s}' WHERE user_id = '${u.id}'`, e.db);
+    expect(await needed(), 'confirmed').toBe(true);
+    must(`UPDATE app.reset_code SET voided_at = now(), created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE user_id = '${u.id}'`, e.db);
+    expect(await needed(), 'expired and voided').toBe(true);
+    expect((await read(bystander.id, bystander.sid))[0].reset_code_needed).toBe(false);
+    must(`DELETE FROM app.reset_code WHERE user_id = '${u.id}'`, e.db);
+    expect(await needed()).toBe(false);
   });
   it('0018 adds two_factor.created_at timestamptz NOT NULL DEFAULT now(), and a row BetterAuth inserts without naming it gets a value [red if: the column or its default is missing]', () => {
     const r = must(`SELECT data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'two_factor' AND column_name = 'created_at'`, e.db).rows[0];
@@ -124,7 +232,9 @@ describe('R2 app.my_second_step()', () => {
     const rows = await read(u.id, u.sid);
     expect(rows.length).toBe(1);
     const r = rows[0];
-    expect(Object.keys(r)).toEqual(COLUMNS);
+    expect(Object.keys(r).slice(0, NINE.length)).toEqual(NINE);
+    expect(Object.keys(r).slice(NINE.length).sort()).toEqual(ADDED);
+    expect([r.has_password, r.invitations_waiting, r.reset_code_needed]).toEqual([false, 0, false]);
     expect(r.second_step_at).toBeNull();
     expect(r.totp_added_at).toBeNull();
     expect(r.passkeys).toEqual([]);
@@ -205,6 +315,14 @@ describe('R2 app.my_second_step()', () => {
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ent}', '${u.id}', 'manager')`, e.db);
     expect((await read(u.id, u.sid))[0].needs_a_method).toBe(true);
     expect(await fx.marked('poly_app', u.id, u.sid, async (q) => (await q('SELECT app.second_step_required() AS r')).rows[0].r)).toBe(false);
+  });
+  it('[red] V2: needs_a_method is true for a viewer on a shared entity [red if: the flag keeps the manager-or-owner rule]', async () => {
+    const v = await fresh({ enrolled: true });
+    const owner = await fresh({ enrolled: true });
+    const name = `Shared-169-${owner.id}`;
+    await fx.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [name]));
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ((SELECT id FROM public.entity WHERE name = '${name}'), '${v.id}', 'viewer')`, e.db);
+    expect((await read(v.id, v.sid))[0].needs_a_method).toBe(true);
   });
   it('codes_paused is a boolean while the verified factor\'s lock runs, and the time is not returned [red if: locked_until, or any time of the lock, is in the row]', async () => {
     const u = await fresh({ enrolled: true });

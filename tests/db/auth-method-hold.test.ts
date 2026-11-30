@@ -159,8 +159,8 @@ describe('R3.2, R3.3 a method added after the first is held, and its notice is w
     expect((await e.handle(post('/two-factor/disable', { password: PW }, c2), auth)).status).toBe(200);
     await enrol(e, auth, mm, y.u);
     expect(holds(e, y.u.id), 'rule 2: held after the user removed their own').toHaveLength(1);
-    await operatorReset(e, y.u.email);
-    await enrol(e, auth, mm, y.u);
+    const readOut = await operatorReset(e, y.u.email);
+    await enrol(e, auth, mm, y.u, readOut);
     expect(holds(e, y.u.id), 'after reset-mfa the add is a first set-up: no new hold').toHaveLength(1);
   });
   it('R3.10.7 two passkeys added in one transaction write ONE method_added row naming both methods, and two holds sharing its id [red if: a merged add writes two mails, or one hold]', async () => {
@@ -201,12 +201,13 @@ describe('R3.2, R3.3 a method added after the first is held, and its notice is w
 });
 
 describe('R3.4 a held method cannot sign in, and nothing it touched survives', () => {
-  it('R3.10.1 a held passkey on a counter-0 authenticator is refused at passkey sign-in over HTTP: AUTHENTICATION_FAILED, no session row, no cookie [red if: the hold is not enforced on the passkey path]', async () => {
+  // POLY-169 B4: the held key's verified assertion is told apart, 403 method_on_hold (it read as AUTHENTICATION_FAILED before).
+  it('R3.10.1 a held passkey on a counter-0 authenticator is refused at passkey sign-in over HTTP: 403 method_on_hold, no session row, no cookie [red if: the hold is not enforced on the passkey path]', async () => {
     const x = await enrol(e, auth, mm);
     const { k } = await addPasskey(x.u.id);
     const n = sessions(x.u.id);
     const { r, j } = await passkeySignIn(k);
-    expect([r.status, j.code]).toEqual([400, 'AUTHENTICATION_FAILED']);
+    expect([r.status, j.code]).toEqual([403, 'method_on_hold']);
     expect(hasSessionCookie(r)).toBe(false);
     expect(sessions(x.u.id), 'no session row was created').toBe(n);
   });
@@ -214,9 +215,9 @@ describe('R3.4 a held method cannot sign in, and nothing it touched survives', (
     const x = await enrol(e, auth, mm);
     const { k } = await addPasskey(x.u.id);
     must(`UPDATE app.method_hold SET usable_at = now() - interval '1 second' WHERE user_id = '${x.u.id}'`, e.db);
-    expect((await passkeySignIn(k)).j.code, 'notice unsent').toBe('AUTHENTICATION_FAILED');
+    expect((await passkeySignIn(k)).j.code, 'notice unsent').toBe('method_on_hold');
     must(`UPDATE app.method_hold SET notice_sent_at = now(), usable_at = now() + interval '1 second' WHERE user_id = '${x.u.id}'`, e.db);
-    expect((await passkeySignIn(k)).j.code, 'usable_at 1 s ahead').toBe('AUTHENTICATION_FAILED');
+    expect((await passkeySignIn(k)).j.code, 'usable_at 1 s ahead').toBe('method_on_hold');
     must(`UPDATE app.method_hold SET usable_at = now() - interval '1 second' WHERE user_id = '${x.u.id}'`, e.db);
     const ok = await passkeySignIn(k);
     expect(ok.r.status, JSON.stringify(ok.j)).toBe(200);
@@ -410,13 +411,13 @@ describe('R3.6, R3.7 the definers, and the cancel link', () => {
     const x = await enrol(e, auth, mm);
     const { k } = await addPasskey(x.u.id);
     must(`UPDATE app.method_hold SET usable_at = now() - interval '1 hour' WHERE user_id = '${x.u.id}'`, e.db); // the add was 25 h ago
-    expect((await passkeySignIn(k)).j.code, 'unsent at 25 h').toBe('AUTHENTICATION_FAILED');
+    expect((await passkeySignIn(k)).j.code, 'unsent at 25 h').toBe('method_on_hold');
     const { until } = await arm(x.u.id);
     const hrs = Number(must(`SELECT extract(epoch FROM (usable_at - clock_timestamp())) / 3600 FROM app.method_hold WHERE user_id = '${x.u.id}'`, e.db).rows[0]![0]);
     expect(hrs, 'arming moved usable_at to 24 h after the arming').toBeGreaterThan(23.9);
     expect(hrs).toBeLessThan(24.1);
     expect(new Date(until as Date).getTime() - Date.now()).toBeGreaterThan(23.9 * 3600_000);
-    expect((await passkeySignIn(k)).j.code, 'accepted but not yet usable').toBe('AUTHENTICATION_FAILED');
+    expect((await passkeySignIn(k)).j.code, 'accepted but not yet usable').toBe('method_on_hold');
   });
   it('arm_hold_cancel only moves usable_at later and a re-arm replaces the hash [red if: arming can shorten a hold, or two hashes stay live]', async () => {
     const x = await enrol(e, auth, mm);

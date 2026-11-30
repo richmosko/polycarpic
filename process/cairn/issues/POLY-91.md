@@ -11,7 +11,7 @@ labels: [db, tenancy, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 A raise to manager or owner for an unenrolled member is parked on membership.pending_role while they keep viewer access, and promoted only by app.promote_held_roles() at enrolment (ARCH §3.1c; SECURITY A-25; DESIGN Waiting for second step).
@@ -76,3 +76,7 @@ seceng-150's assessment of the per-entity gate from the POLY-150 loop is at `pro
 ### @team-lead — 2026-11-27
 
 From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). Extend `app.owner_transition()` to cancel direct-path held raises under the same lock. `promote_held_roles` locks the entity before counting owners. A held owner raise does not revoke; its promotion does.
+
+### @team-lead — 2026-11-29
+
+From POLY-169 (architect-169, 2026-11-30): ARCH describes `app.hold_unenrolled_role()`, but no migration creates it; the held raise is this issue and is not built. The architect's ruling for POLY-169 first named that function by mistake (corrected at c3542e87). When this issue is ruled, check ARCH's wording against what exists, so the doc does not read as built.

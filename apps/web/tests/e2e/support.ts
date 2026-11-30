@@ -88,7 +88,16 @@ export async function signInUi(page: Page, email: string, password: string, next
   await slot('/sign-in/email');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
-export const cookieNames = async (page: Page): Promise<string[]> => (await page.context().cookies()).map((c) => c.name);
+/**
+ * POLY-169 R1.3: a sign-in that used no passkey stops at the offer. This asserts it did, then declines, so the caller can assert where
+ * `next` really goes. A destination assertion made without this passes vacuously: the offer is already on our origin and off /sign-in.
+ */
+export async function pastOffer(page: Page, timeout = 30_000): Promise<void> {
+  await page.waitForURL((u) => u.pathname === '/passkey-offer', { timeout });
+  await page.getByRole('button', { name: 'Not now', exact: true }).or(page.getByRole('link', { name: 'Not now', exact: true })).click();
+  await page.waitForURL((u) => u.pathname !== '/passkey-offer', { timeout });
+}
+export const cookieNames =async (page: Page): Promise<string[]> => (await page.context().cookies()).map((c) => c.name);
 
 /** Every URL the page requests, so a spec can assert none carries a secret (R10). */
 export function watchUrls(page: Page): string[] {
@@ -117,7 +126,7 @@ export const flows = (name: string): any[] => (existsSync(join(AUTH_DIR, name)) 
 /** Opens the set-up dialog if it is not already open (the gate's `?setup=1` opens it on load; Settings has a button). */
 export async function openSetup(page: Page): Promise<Locator> {
   const dlg = page.getByRole('dialog');
-  if (!(await dlg.isVisible().catch(() => false))) await page.getByRole('button', { name: 'Set up second step' }).first().click();
+  if (!(await dlg.isVisible().catch(() => false))) await page.getByRole('button', { name: 'Set up multi-factor authentication' }).first().click();
   await expect(dlg).toBeVisible();
   return dlg;
 }
@@ -140,14 +149,14 @@ export async function enrolByAppToCodes(page: Page, email: string): Promise<{ ke
   await dlg.getByLabel('Code from the email').fill(code);
   await slot('/second-step/confirm-code');
   await dlg.getByRole('button', { name: 'Continue' }).click();
-  await dlg.getByRole('radio', { name: /authenticator app/i }).click(); // the default, chosen explicitly
+  await dlg.getByRole('radio', { name: /authenticator app/i }).click(); // Passkey leads since POLY-169, so the app is chosen
   await dlg.getByLabel('Your password, again').fill(PASSWORD); // step 3 asks it again for /two-factor/enable (R3.3), then shows the QR code
   await dlg.getByRole('button', { name: 'Show the QR code' }).click();
   const key = ((await dlg.getByTestId('totp-key').textContent()) ?? '').replace(/\s/g, '');
   expect(key, 'the typed-out key').toMatch(/^[A-Z2-7]{16,}$/);
   await dlg.getByLabel('Enter the 6-digit code it shows').fill(totp(key));
   await slot('/two-factor/verify-totp');
-  await dlg.getByRole('button', { name: 'Turn on second step' }).click();
+  await dlg.getByRole('button', { name: 'Turn on multi-factor authentication' }).click();
   await expect(dlg.getByTestId('backup-code')).toHaveCount(10);
   const codes = (await dlg.getByTestId('backup-code').allTextContents()).map((c) => c.trim());
   return { key, codes };

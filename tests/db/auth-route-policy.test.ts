@@ -6,7 +6,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuthEndpoint } from 'better-auth/api';
 import { BASE, boot, get, jar, post, teardown, url, PW, type Env, type Mode } from './helpers/auth';
 import { must } from './helpers/sql';
-import { withHandle } from './helpers/handle';
+import { sessionWithHandle, withHandle } from './helpers/handle';
+import { softAuthenticator } from './helpers/webauthn';
+import { tx } from './helpers/auth-tx';
+import { pgmod } from './helpers/second-step';
 
 vi.mock('../../packages/tenancy/src/index.ts', async (o) => (await import('./helpers/auth')).claimFactory(o as any));
 
@@ -69,6 +72,7 @@ const METHOD_PATHS = [
   'POST /revoke-sessions',
   'POST /second-step/cancel-hold',
   'POST /second-step/confirm-code',
+  'POST /second-step/confirm-reset-code',
   'POST /second-step/reauth',
   'POST /second-step/reauth/begin',
   'POST /second-step/reauth/passkey',
@@ -360,7 +364,7 @@ describe('POLY-146: reset and magic-link tokens are stored hashed', () => {
   it('magic link: the stored identifier is not the emailed token or its prefixed form  [red if: magicLink storeToken is plain]', async () => {
     must('DELETE FROM public.verification', e.db);
     const u = e.seedUser();
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), auth);
     const token = e.mails.at(-1)!.token;
     const ids = stored();
     expect(ids).toHaveLength(1);
@@ -372,7 +376,7 @@ describe('POLY-146: reset and magic-link tokens are stored hashed', () => {
   it('magic link: a value read from verification, whole or without its prefix, is refused at GET /magic-link/verify and starts no session  [red if: the stored value is accepted as the token]', async () => {
     must('DELETE FROM public.verification', e.db);
     const u = e.seedUser();
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), auth);
     const [id] = stored();
     const before = verRows();
     for (const v of parts(id!)) {
@@ -386,12 +390,392 @@ describe('POLY-146: reset and magic-link tokens are stored hashed', () => {
   it('magic link: the emailed token signs in once; a second use starts no session  [red if: the token no longer verifies, or is reusable]', async () => {
     must('DELETE FROM public.verification', e.db);
     const u = e.seedUser();
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), auth);
     const token = e.mails.at(-1)!.token;
     const r1 = await e.handle(get(`/magic-link/verify?token=${token}&callbackURL=/`), auth);
     expect(sessionCookie(r1)).toBe(true);
     const r2 = await e.handle(get(`/magic-link/verify?token=${token}&callbackURL=/`), auth);
     expect(sessionCookie(r2)).toBe(false);
+  });
+});
+
+// POLY-169 (ruling R1.2, R1.6; seceng conditions §1, §2, §6): passkey registration options, the passkey sign-in's answers, and the
+// read-out code's route.
+describe('POLY-169: passkeys that can be the whole sign-in', () => {
+  let auth: any;
+  beforeAll(async () => { auth = await e.mk('real-domain'); });
+  const count = (sql: string) => e.count(sql);
+  const setNames = (r: Response) => r.headers.getSetCookie().map((c) => c.split('=')[0]!).sort();
+  const live = (r: Response, name: RegExp) => r.headers.getSetCookie().some((c) => name.test(c.split('=')[0]!) && !/max-age=0/i.test(c));
+  const text = (code: string) => JSON.stringify({ code, message: code });
+  const answer = async (r: Response) => ({ status: r.status, body: await r.clone().text() });
+  const refusal = (status: number, code: string) => ({ status, body: text(code) });
+
+  /** A signed-in, unenrolled user holding a live enrolment grant for the session (superuser fixture: the proofs are second-step-flow's). */
+  async function enrolling(name = 'QA User') {
+    const u = e.seedUser({ name });
+    const { cookie } = await e.signIn(u.email, auth);
+    must(`INSERT INTO app.enrolment_grant (user_id, session_id, expires_at) SELECT '${u.id}', id, now() + interval '10 minutes' FROM public.session WHERE user_id = '${u.id}'`, e.db);
+    return { ...u, name, cookie };
+  }
+  const options = async (cookie: string, query = '') => {
+    const g = await e.handle(get(`/passkey/generate-register-options${query}`, cookie), auth);
+    return { g, j: (await g.clone().json().catch(() => ({}))) as any };
+  };
+  async function register(u: { cookie: string }, k: ReturnType<typeof softAuthenticator>, o: Parameters<ReturnType<typeof softAuthenticator>['register']>[1] = {}) {
+    const { g, j } = await options(u.cookie);
+    expect(g.status, JSON.stringify(j)).toBe(200);
+    return e.handle(post('/passkey/verify-registration', { response: k.register(j, o), name: 'qa' }, jar(u.cookie, g)), auth);
+  }
+  /** What a registration may write: the row, an audit event, a notice, and the grant it consumes. */
+  const written = (uid: string) => [
+    count(`SELECT 1 FROM public.passkey WHERE user_id = '${uid}'`), count(`SELECT 1 FROM public.audit_event WHERE subject_user_id = '${uid}'`),
+    count(`SELECT 1 FROM app.mail_outbox WHERE user_id = '${uid}'`), count(`SELECT 1 FROM app.enrolment_grant WHERE user_id = '${uid}' AND consumed_at IS NOT NULL`),
+  ];
+
+  it('K1 [red]: the registration options ask exactly for a discoverable credential with user verification, and no attestation [red if: either stays preferred]', async () => {
+    const u = await enrolling();
+    const { j } = await options(u.cookie);
+    expect(j.authenticatorSelection).toEqual({ residentKey: 'required', requireResidentKey: true, userVerification: 'required' });
+    expect(j.attestation).toBe('none');
+  });
+  it('K3 pin: the options request the credProps extension (1.7.18 already asks) [red if: the browser is never asked whether the credential is discoverable]', async () => {
+    const u = await enrolling();
+    expect((await options(u.cookie)).j.extensions?.credProps).toBe(true);
+  });
+  it("K4 [red]: the credential's user name is the account's email and its display name the user's name; a name query is 400 body_refused, authenticatorAttachment passes [red if: the caller chooses the label, or the name is the user name]", async () => {
+    const u = await enrolling('Ada Lovelace');
+    const { j } = await options(u.cookie);
+    expect([j.user.name, j.user.displayName]).toEqual([u.email, 'Ada Lovelace']);
+    const named = await options(u.cookie, '?name=someone-else%40qa.test');
+    expect(await answer(named.g)).toEqual(refusal(400, 'body_refused'));
+    expect(named.g.headers.getSetCookie(), 'no ceremony began').toEqual([]);
+    const attach = await options(u.cookie, '?authenticatorAttachment=cross-platform');
+    expect(attach.g.status).toBe(200);
+    expect(attach.j.authenticatorSelection.authenticatorAttachment).toBe('cross-platform');
+  });
+  it('K2 [red]: a registration whose authenticator did not verify the user is 400 passkey_not_accepted and writes nothing; the grant is not consumed, and a verified one then registers [red if: UV=0 is stored]', async () => {
+    const u = await enrolling();
+    const before = written(u.id);
+    expect(await answer(await register(u, softAuthenticator(), { uv: false }))).toEqual(refusal(400, 'passkey_not_accepted'));
+    expect(written(u.id)).toEqual(before);
+    expect((await register(u, softAuthenticator())).status, 'control: the same grant registers a verified one').toBe(200);
+    expect(count(`SELECT 1 FROM public.passkey WHERE user_id = '${u.id}'`)).toBe(1);
+  });
+  it('K2 (ruling A4): a bad attestation signature gets the same 400 passkey_not_accepted, writes nothing and leaves the grant live [red if: another verification failure answers with its own code]', async () => {
+    const u = await enrolling();
+    const before = written(u.id);
+    expect(await answer(await register(u, softAuthenticator(), { badAttestationSignature: true }))).toEqual(refusal(400, 'passkey_not_accepted'));
+    expect(written(u.id)).toEqual(before);
+    expect((await register(u, softAuthenticator())).status, 'the grant is still live').toBe(200);
+  });
+  it('K3: a response reporting credProps.rk false is 400 passkey_not_discoverable and writes nothing [red if: a non-discoverable key is stored]', async () => {
+    const u = await enrolling();
+    const before = written(u.id);
+    expect(await answer(await register(u, softAuthenticator(), { clientExtensionResults: { credProps: { rk: false } } }))).toEqual(refusal(400, 'passkey_not_discoverable'));
+    expect(written(u.id)).toEqual(before);
+  });
+  it.each([['rk true', { credProps: { rk: true } }], ['no credProps', {}], ['credProps without rk', { credProps: {} }]])('K3 control: a response with %s registers [red if: anything but rk false is refused]', async (_label, clientExtensionResults) => {
+    const u = await enrolling();
+    const r = await register(u, softAuthenticator(), { clientExtensionResults });
+    expect(r.status, await r.clone().text()).toBe(200);
+  });
+
+  /** A user with one passkey, seeded as superuser; `k` signs for it. */
+  function keyed(o: { twoFactor?: boolean } = {}) {
+    const u = e.seedUser(o.twoFactor ? { twoFactor: true } : { secondStepAt: true });
+    const k = softAuthenticator();
+    const id = must(`INSERT INTO public.passkey (public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('${k.publicKey}', '${u.id}', '${k.credentialId}', 0, 'singleDevice', false, 'internal') RETURNING id`, e.db).rows[0]![0]!;
+    return { ...u, k, passkeyId: id };
+  }
+  /** The button's two calls (B1): options with no body and no identifier, then the assertion. */
+  async function begin() {
+    const g = await e.handle(get('/passkey/generate-authenticate-options'), auth);
+    expect(g.status).toBe(200);
+    return { opt: (await g.clone().json()) as any, cookie: jar('', g) };
+  }
+  const verify = (response: unknown, cookie: string) => e.handle(post('/passkey/verify-authentication', { response }, cookie), auth);
+  async function signInWith(k: ReturnType<typeof softAuthenticator>, o: Parameters<ReturnType<typeof softAuthenticator>['assert']>[2] = {}) {
+    const b = await begin();
+    return verify(k.assert(b.opt, 1, o), b.cookie);
+  }
+  const sessionsOf = (uid: string) => count(`SELECT 1 FROM public.session WHERE user_id = '${uid}'`);
+  const counterOf = (id: string) => must(`SELECT counter FROM public.passkey WHERE id = '${id}'`, e.db).rows[0]![0];
+  const SESSION = /session_token$/;
+  const HANDLE = /^__Host-poly_handle$/;
+  const CHALLENGE = /better-auth-passkey$/;
+
+  it('B1, K6 [red]: the sign-in options need no body and no address, name no credential and require user verification [red if: userVerification stays preferred, or an allow list is sent]', async () => {
+    keyed();
+    const { opt } = await begin();
+    expect(opt.allowCredentials ?? []).toEqual([]);
+    expect(opt.userVerification).toBe('required');
+  });
+  it('AC 3: a verified assertion signs its owner in, with no password and no further step, an authenticator-app user included: 200, one session, the session and handle cookies [red if: the button needs a second step or an identifier]', async () => {
+    for (const u of [keyed(), keyed({ twoFactor: true })]) {
+      const r = await signInWith(u.k);
+      expect(r.status, await r.clone().text()).toBe(200);
+      expect([live(r, SESSION), live(r, HANDLE)]).toEqual([true, true]);
+      expect(sessionsOf(u.id)).toBe(1);
+    }
+  });
+  it("B6 [red]: the 200 body carries no session token anywhere [red if: page script can read what the HttpOnly cookie hides (A-38)]", async () => {
+    const u = keyed();
+    const r = await signInWith(u.k);
+    expect(r.status).toBe(200);
+    const body = await r.text();
+    const token = must(`SELECT token FROM public.session WHERE user_id = '${u.id}'`, e.db).rows[0]![0]!;
+    expect(body).not.toContain(token);
+    expect(body).not.toMatch(/"token"/);
+  });
+
+  /** Every cause B3 names. Each returns the refused response and the user whose rows must not move. */
+  const CAUSES: [string, () => Promise<{ res: Response; user: string }>][] = [
+    ['an unknown credential', async () => { const u = keyed(); return { res: await signInWith(softAuthenticator()), user: u.id }; }],
+    ['a removed passkey', async () => { const u = keyed(); must(`DELETE FROM public.passkey WHERE id = '${u.passkeyId}'`, e.db); return { res: await signInWith(u.k), user: u.id }; }],
+    ['a passkey the operator reset removed', async () => { const u = keyed(); await tx(e.db, 'poly_operator', async (q) => { await q('SELECT app.reset_second_step($1)', [u.email]); }, true); return { res: await signInWith(u.k), user: u.id }; }],
+    ['a deleted user', async () => { const u = keyed(); must(`BEGIN; SET LOCAL session_replication_role = replica; DELETE FROM public.passkey WHERE user_id = '${u.id}'; DELETE FROM public.account WHERE user_id = '${u.id}'; DELETE FROM public."user" WHERE id = '${u.id}'; COMMIT;`, e.db); return { res: await signInWith(u.k), user: u.id }; }],
+    ['a bad signature', async () => { const u = keyed(); return { res: await signInWith(u.k, { badSignature: true }), user: u.id }; }],
+    ['the wrong origin', async () => { const u = keyed(); return { res: await signInWith(u.k, { origin: 'https://evil.example' }), user: u.id }; }],
+    ['the wrong RP ID', async () => { const u = keyed(); return { res: await signInWith(u.k, { rpId: 'evil.example' }), user: u.id }; }],
+    ['user verification absent (K6)', async () => { const u = keyed(); return { res: await signInWith(u.k, { uv: false }), user: u.id }; }],
+    ['no challenge cookie', async () => { const u = keyed(); const b = await begin(); return { res: await verify(u.k.assert(b.opt), ''), user: u.id }; }],
+    ['an expired challenge', async () => { const u = keyed(); must('DELETE FROM public.verification', e.db); const b = await begin(); must(`UPDATE public.verification SET expires_at = now() - interval '1 minute'`, e.db); return { res: await verify(u.k.assert(b.opt), b.cookie), user: u.id }; }],
+    // Used by a sign-in. (A REFUSED attempt rolls its transaction back, the challenge's consumption with it: not asserted either way.)
+    ['a challenge a sign-in already used', async () => { const first = keyed(); const u = keyed(); const b = await begin(); expect((await verify(first.k.assert(b.opt), b.cookie)).status).toBe(200); return { res: await verify(u.k.assert(b.opt), b.cookie), user: u.id }; }],
+  ];
+  it.each(CAUSES)("B3 [red]: %s gets the one answer: 401 passkey_not_accepted, no session or handle cookie, the challenge cookie cleared, no session row [red if: the causes can be told apart]", async (_cause, drive) => {
+    const { res, user } = await drive();
+    expect(await answer(res)).toEqual(refusal(401, 'passkey_not_accepted'));
+    expect([live(res, SESSION), live(res, HANDLE)]).toEqual([false, false]);
+    expect(setNames(res), 'the cookie names of every refusal').toEqual([expect.stringMatching(CHALLENGE)]);
+    expect(live(res, CHALLENGE), 'cleared').toBe(false);
+    expect(sessionsOf(user)).toBe(0);
+  });
+
+  const hold = (u: { id: string; passkeyId: string }) => must(`INSERT INTO app.method_hold (user_id, method, passkey_id, usable_at, mail_id) VALUES ('${u.id}', 'passkey', '${u.passkeyId}', now() + interval '24 hours', gen_random_uuid())`, e.db);
+  it('B4 [red]: a held passkey with a verified assertion is 403 method_on_hold and nothing else: no session, no handle, no counter change, no time, method, address or id in the body; without the hold the same key signs in [red if: it reads as AUTHENTICATION_FAILED, or the counter moves]', async () => {
+    const u = keyed();
+    hold(u);
+    const r = await signInWith(u.k);
+    expect(await answer(r)).toEqual(refusal(403, 'method_on_hold'));
+    expect([live(r, SESSION), live(r, HANDLE)]).toEqual([false, false]);
+    expect(setNames(r), 'ruling A4: the cleared challenge cookie, and no other').toEqual([expect.stringMatching(CHALLENGE)]);
+    expect(live(r, CHALLENGE), 'cleared').toBe(false);
+    expect(sessionsOf(u.id)).toBe(0);
+    expect(counterOf(u.passkeyId)).toBe('0');
+    must(`DELETE FROM app.method_hold WHERE user_id = '${u.id}'`, e.db);
+    expect((await signInWith(u.k)).status, 'control').toBe(200);
+  });
+  it.each([['a bad signature', { badSignature: true }], ['no user verification', { uv: false }], ['the wrong origin', { origin: 'https://evil.example' }]])('B4 [red]: a held credential with %s gets the B3 answer, so "held" is told only to the holder of the key [red if: the hold is answered before the assertion verifies]', async (_label, o) => {
+    const u = keyed();
+    hold(u);
+    expect(await answer(await signInWith(u.k, o))).toEqual(refusal(401, 'passkey_not_accepted'));
+  });
+
+  // seceng's ruling on the reusable challenge: a refused attempt rolls its consumption back and that is accepted, because a passing
+  // assertion needs the private key and the user's check, the challenge lives 300 s, and it needs its signed cookie. These two bounds are pinned.
+  it('pin (seceng): the challenge row expires within 300 s, and a refusal clears the challenge cookie [red if: the challenge outlives 300 s, or a refused browser keeps it]', async () => {
+    must('DELETE FROM public.verification', e.db);
+    const u = keyed();
+    const b = await begin();
+    const life = Number(must('SELECT extract(epoch FROM (expires_at - now())) FROM public.verification', e.db).rows[0]![0]);
+    expect(life).toBeGreaterThan(0);
+    expect(life).toBeLessThanOrEqual(301);
+    const r = await verify(u.k.assert(b.opt, 1, { badSignature: true }), b.cookie);
+    expect([setNames(r), live(r, CHALLENGE)]).toEqual([[expect.stringMatching(CHALLENGE)], false]);
+  });
+
+  // seceng's sign-in fault list: a failed statement during the sign-in is answered by SQLSTATE and exact text, and anything else is a 500.
+  describe('the sign-in\'s fault list (seceng): only the listed database refusals are refusals', () => {
+    const lines: [string, unknown][] = [];
+    let logged: any;
+    beforeAll(async () => { logged = await e.A.createAuth({ ...e.optionsOf('real-domain', { log: (event: string, fields: unknown) => void lines.push([event, fields]) }), rateLimit: { enabled: false } }); });
+    /** A button sign-in on `logged`; `before` runs as superuser at the moment the service sends the passkey's counter UPDATE: after the assertion verified and the hold was read. */
+    async function signInRacing(k: ReturnType<typeof softAuthenticator>, before?: () => void, session = '') {
+      const g = await e.handle(get('/passkey/generate-authenticate-options', session), logged);
+      const opt = (await g.clone().json()) as any;
+      const original = pgmod.Client.prototype.query;
+      let fired = false;
+      if (before) pgmod.Client.prototype.query = function (this: unknown, ...a: any[]) {
+        const sql = typeof a[0] === 'string' ? a[0] : String(a[0]?.text);
+        if (!fired && /^\s*update "passkey"/i.test(sql)) { fired = true; before(); }
+        return original.apply(this, a);
+      };
+      lines.length = 0;
+      try {
+        const r = await e.handle(post('/passkey/verify-authentication', { response: k.assert(opt, 1) }, jar(session, g)), logged);
+        if (before) expect(fired, 'the fixture reached the counter UPDATE').toBe(true);
+        return r;
+      } finally { pgmod.Client.prototype.query = original; }
+    }
+    const nothingLeft = (r: Response, uid: string) => {
+      expect([live(r, SESSION), live(r, HANDLE)]).toEqual([false, false]);
+      expect(sessionsOf(uid)).toBe(0);
+    };
+    const regressions = () => lines.filter(([event]) => event === 'passkey.counter_regressed');
+    const FAILED = { status: 500, body: text('sign_in_failed') };
+    /** A fault planted on the passkey table for one sign-in, and removed. */
+    async function planted(create: string, drop: string, run: () => Promise<void>) {
+      must(create, e.db);
+      try { await run(); } finally { must(drop, e.db); }
+    }
+
+    it('[red] "method_on_hold" from the database, a hold that appeared after the check read it: B4\'s 403 [red if: the race reads as a fault or as B3]', async () => {
+      const u = keyed();
+      const r = await signInRacing(u.k, () => hold(u));
+      expect(await answer(r)).toEqual(refusal(403, 'method_on_hold'));
+      nothingLeft(r, u.id);
+    });
+    it('[red] "a passkey belongs to its own user", a signed-in user pressing the button with another user\'s passkey: B3\'s 401 [red if: it answers 500, or signs the other user in]', async () => {
+      const other = keyed();
+      const mine = e.seedUser();
+      const { cookie } = await e.signIn(mine.email, logged);
+      const r = await signInRacing(other.k, undefined, cookie);
+      expect(await answer(r)).toEqual(refusal(401, 'passkey_not_accepted'));
+      expect(sessionsOf(other.id)).toBe(0);
+      expect(regressions()).toEqual([]);
+    });
+    it('[red] "a passkey\'s counter never goes down", the counter moved past ours before the write: B3\'s 401, and one passkey.counter_regressed line with the row id and the outcome alone [red if: it answers 500, tells the caller, or logs more]', async () => {
+      const u = keyed();
+      const r = await signInRacing(u.k, () => must(`UPDATE public.passkey SET counter = 100 WHERE id = '${u.passkeyId}'`, e.db));
+      expect(await answer(r)).toEqual(refusal(401, 'passkey_not_accepted'));
+      nothingLeft(r, u.id);
+      expect(regressions()).toEqual([['passkey.counter_regressed', { passkey_id: u.passkeyId, outcome: 'refused' }]]);
+    });
+    it('control: with nothing moved the same sign-in is 200 and logs no regression', async () => {
+      const u = keyed();
+      expect((await signInRacing(u.k)).status).toBe(200);
+      expect(regressions()).toEqual([]);
+    });
+    it('[red] a planted failing write is 500 sign_in_failed with no session or handle cookie and no session row [red if: a server fault reads as a refused passkey]', async () => {
+      const u = keyed();
+      await planted(`CREATE FUNCTION public.qa169_fault() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'qa169 planted fault' USING ERRCODE = 'QA169'; END $f$;
+        CREATE TRIGGER passkey_00_qa169 BEFORE UPDATE ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.qa169_fault()`, 'DROP TRIGGER passkey_00_qa169 ON public.passkey; DROP FUNCTION public.qa169_fault()', async () => {
+        const r = await signInRacing(u.k);
+        expect(await answer(r)).toEqual(FAILED);
+        nothingLeft(r, u.id);
+      });
+    });
+    it('[red] a revoked grant, 42501 like the listed refusals, is 500 and not 401 [red if: the SQLSTATE alone decides]', async () => {
+      const u = keyed();
+      await planted('REVOKE UPDATE ON public.passkey FROM poly_auth', 'GRANT UPDATE ON public.passkey TO poly_auth', async () => {
+        const r = await signInRacing(u.k);
+        expect(await answer(r)).toEqual(FAILED);
+        nothingLeft(r, u.id);
+      });
+      expect((await signInRacing(u.k)).status, 'control: the grant is back').toBe(200);
+    });
+    it('[red] a planted name change on the sign-in\'s write ("a passkey is written under a user", unlisted) is 500 [red if: every guard text is treated as a refusal]', async () => {
+      const u = keyed();
+      await planted(`CREATE FUNCTION public.qa169_rename() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN NEW.name := 'qa169 renamed'; RETURN NEW; END $f$;
+        CREATE TRIGGER passkey_00_qa169n BEFORE UPDATE ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.qa169_rename()`, 'DROP TRIGGER passkey_00_qa169n ON public.passkey; DROP FUNCTION public.qa169_rename()', async () => {
+        const r = await signInRacing(u.k);
+        expect(await answer(r)).toEqual(FAILED);
+        nothingLeft(r, u.id);
+      });
+    });
+  });
+
+  it('K2 [red]: a failed passkey write on /passkey/verify-registration stays a 5xx, not passkey_not_accepted: no row, the grant still live [red if: every FAILED_TO_VERIFY_REGISTRATION is renamed, so a database fault reads as a refused key]', async () => {
+    const u = await enrolling();
+    const k = softAuthenticator();
+    const before = written(u.id);
+    must(`CREATE FUNCTION public.qa169_insert() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'qa169 planted fault' USING ERRCODE = 'QA169'; END $f$;
+      CREATE TRIGGER passkey_00_qa169i BEFORE INSERT ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.qa169_insert()`, e.db);
+    try {
+      const r = await register(u, k);
+      expect(r.status, await r.clone().text()).toBeGreaterThanOrEqual(500);
+      expect(await r.text()).not.toContain('passkey_not_accepted');
+    } finally { must('DROP TRIGGER passkey_00_qa169i ON public.passkey; DROP FUNCTION public.qa169_insert()', e.db); }
+    expect(written(u.id)).toEqual(before);
+    expect((await register(u, k)).status, 'control: without the fault the same grant registers').toBe(200);
+  });
+
+  it("B5 [red]: with the limiter on, the sixth /passkey/generate-authenticate-options in a minute from one address is the sign-in limit's 429, and writes no challenge [red if: the route is not limited]", async () => {
+    const limited = await e.A.createAuth(e.optionsOf('real-domain'));
+    const from = (ip: string, p: Request) => { p.headers.set('x-forwarded-for', ip); return e.handle(p, limited); };
+    const ask = (ip: string) => from(ip, get('/passkey/generate-authenticate-options'));
+    const seen: number[] = [];
+    for (let i = 0; i < 5; i++) seen.push((await ask('198.51.100.169')).status);
+    expect(seen).toEqual([200, 200, 200, 200, 200]);
+    const rows = count('SELECT 1 FROM public.verification');
+    const sixth = await ask('198.51.100.169');
+    expect(sixth.status).toBe(429);
+    expect(count('SELECT 1 FROM public.verification')).toBe(rows);
+    expect((await ask('198.51.100.170')).status, 'control: another address').toBe(200);
+    let signIn!: Response;
+    for (let i = 0; i < 6; i++) signIn = await from('198.51.100.171', post('/sign-in/email', { email: 'nobody@qa.test', password: PW }));
+    expect(await answer(sixth), "the existing sign-in limit's answer").toEqual(await answer(signIn));
+  });
+
+  describe('R4: POST /second-step/confirm-reset-code', () => {
+    const reset = (email: string) => tx(e.db, 'poly_operator', async (q) => String((await q('SELECT app.reset_second_step($1)', [email])).rows[0].reset_second_step), true);
+    async function afterReset() {
+      const u = e.seedUser();
+      const code = await reset(u.email);
+      const { cookie } = await e.signIn(u.email, auth);
+      return { ...u, code, cookie };
+    }
+    const send = (code: unknown, cookie: string) => e.handle(post('/second-step/confirm-reset-code', { code }, cookie), auth);
+    const row = (uid: string) => must(`SELECT attempts, (confirmed_session_id IS NOT NULL)::text, (voided_at IS NOT NULL)::text FROM app.reset_code WHERE user_id = '${uid}'`, e.db).rows[0];
+
+    it('R4 [red]: the right code, typed with spaces, is 200 {"status":true} and records the session [red if: the route is absent or keeps the spaces]', async () => {
+      const u = await afterReset();
+      const r = await send(` ${u.code.slice(0, 4)} ${u.code.slice(4)} `, u.cookie);
+      expect(await answer(r)).toEqual({ status: 200, body: JSON.stringify({ status: true }) });
+      expect(row(u.id)).toEqual(['0', 'true', 'false']);
+    });
+    it('R4 [red]: a malformed entry is 403 invalid_code and not counted (seceng A1.3) [red if: a typo burns a try, or answers differently]', async () => {
+      const u = await afterReset();
+      for (const code of ['12ab', '123', '123456789', '', '1234-5678', 'abcdefgh']) {
+        expect(await answer(await send(code, u.cookie)), code).toEqual(refusal(403, 'invalid_code'));
+        expect(row(u.id), code).toEqual(['0', 'false', 'false']);
+      }
+      expect((await send(u.code, u.cookie)).status).toBe(200);
+    });
+    it('R4 [red]: a wrong entry is 403 invalid_code and counted (the refusal commits); the fifth voids, and the right code is then refused the same way [red if: the refusal rolls back its count]', async () => {
+      const u = await afterReset();
+      const wrong = u.code === '00000000' ? '00000001' : '00000000';
+      for (const [i, code] of [wrong, wrong, wrong, wrong, wrong].entries()) {
+        const r = await send(code, u.cookie);
+        expect(await answer(r), code).toEqual(refusal(403, 'invalid_code'));
+        expect(r.headers.get('x-poly-commit'), 'the internal header never leaves').toBeNull();
+        expect(row(u.id)![0], code).toBe(String(i + 1));
+      }
+      expect(await answer(await send(u.code, u.cookie))).toEqual(refusal(403, 'invalid_code'));
+      expect(row(u.id)).toEqual(['5', 'false', 'true']);
+    });
+    it('R4 [red]: with no pending reset it is the same 403 invalid_code; with no session 401; for a user with a second step 403 second_step_already_set [red if: the route is open, or is not the anchor class]', async () => {
+      const plain = e.seedUser();
+      const { cookie } = await e.signIn(plain.email, auth);
+      expect(await answer(await send('12345678', cookie))).toEqual(refusal(403, 'invalid_code'));
+      expect((await send('12345678', '')).status).toBe(401);
+      const t = sessionWithHandle(e.db, e.seedUser({ secondStepAt: true }).id);
+      const enrolled = await send('12345678', await e.cookieForToken(t.token, auth));
+      expect([enrolled.status, ((await enrolled.json()) as any).code]).toEqual([403, 'second_step_already_set']);
+    });
+  });
+});
+
+// POLY-169 ruling addendum A3: a magic-link sign-in lands on the offer, and the caller chooses no target.
+describe('POLY-169 A3: /sign-in/magic-link takes an address and sets its own targets', () => {
+  let auth: any;
+  beforeAll(async () => { auth = await e.mk('real-domain'); });
+  it("A3: the mailed link's callbackURL is /passkey-offer and its errorCallbackURL /sign-in [red if: the link lands on / and the offer is never met]", async () => {
+    const u = e.seedUser();
+    e.mails.length = 0;
+    expect((await e.handle(post('/sign-in/magic-link', { email: u.email }), auth)).status).toBe(200);
+    const link = new URL(e.mails.find((m) => m.email === u.email)!.url);
+    expect([link.searchParams.get('callbackURL'), link.searchParams.get('errorCallbackURL')]).toEqual(['/passkey-offer', '/sign-in']);
+  });
+  it.each([['callbackURL', '/'], ['errorCallbackURL', '/sign-in'], ['newUserCallbackURL', '/'], ['name', 'x']])('A3: a body with %s is 400 body_refused, and nothing is mailed [red if: the caller chooses a target]', async (key, value) => {
+    const u = e.seedUser();
+    e.mails.length = 0;
+    const r = await e.handle(post('/sign-in/magic-link', { email: u.email, [key]: value }), auth);
+    expect([r.status, ((await r.json()) as any).code]).toEqual([400, 'body_refused']);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(e.mails).toEqual([]);
   });
 });
 

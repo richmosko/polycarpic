@@ -449,7 +449,10 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Web e2e (Chromium, affected only, or forced by the e2e key)
-        timeout-minutes: 8
+        # POLY-169g. Measured: 115 tests took 6.0 min here (run 46375598383, step 6m07s); 151 tests took 7.7 min locally
+        # (qa-169, 2 workers) and were cut off here at 8 min (run 46386237791). 115 -> 151 scales 6.0 to about 7.9 min (an
+        # estimate). 10 is the most tests/ci allows. Workers stay 2 (playwright.config.ts: a third password request gets AUTH_BUSY).
+        timeout-minutes: 10
         # E2E_FORCE: the db harness and apps/migrate are not workspace dependencies of @poly/web, so turbo cannot see them.
         env:
           E2E_FORCE: ${{ needs.changes.outputs.e2e }}
@@ -470,10 +473,12 @@ jobs:
               || echo "::warning::playwright install-deps failed or timed out"
             timeout -k 10 60 pnpm --filter @poly/web exec node -e "$probe" || { echo "::error::Chromium cannot launch"; exit 1; }
           fi
+          # Streamed, one line per test with its time: turbo's grouped log prints only when the task ends, so a step killed
+          # at its limit showed nothing, and a slow run looked like a hang.
           if [ -n "$TURBO_SCM_BASE" ] && [ "$E2E_FORCE" != "true" ]; then
-            pnpm exec turbo run e2e --affected
+            pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list
           else
-            pnpm exec turbo run e2e
+            pnpm exec turbo run e2e --log-order=stream -- --reporter=list
           fi
 
       - name: Cross-package suite (config, image, log)

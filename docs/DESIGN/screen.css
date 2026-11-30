@@ -1223,6 +1223,9 @@ html:has(.has-brand-bar) { scroll-padding-top: calc(var(--bar-h, 72px) + 16px); 
 
 .auth-oauth-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
 .auth-oauth-row .btn { width: 100%; justify-content: center; }
+/* The passkey button leads the row; its help line says what it uses,
+   so nobody needs to know the word "passkey" first. */
+.auth-oauth-row .auth-passkey-help { margin: -2px 0 6px; font-size: 12px; color: var(--muted-foreground); text-align: center; }
 
 /* Dark secondary button: a solid --foreground fill with --background ink
    (near-black in light mode, near-white in dark mode). It exists because
@@ -1319,6 +1322,32 @@ a.btn { text-decoration: none; }
   .auth-shell { grid-template-columns: 1fr; }
   .auth-visual-pane { display: none; }
   .landing-features { grid-template-columns: 1fr; }
+  .auth-form-pane { padding: 32px 20px; }
+}
+
+/* Phone width. The sidebar becomes sidebar-07's off-canvas sheet, opened
+   from the topbar; the mock does not draw the sheet, it only frees the
+   width. Dialogs take the screen's width less a small margin, and the
+   second-step method cards stack. */
+@media (max-width: 760px) {
+  .shell .sidebar { display: none; }
+  .shell .shell-main,
+  .shell:has(.sidebar.collapsed) .shell-main { margin-left: 0; }
+  .topbar { padding: 12px 16px; }
+  .shell .content { padding-left: 16px; padding-right: 16px; }
+  .modal-layer { padding: 12px; }
+  .modal-layer .je-modal { padding: 20px; max-height: calc(100vh - 24px); }
+  .factor-choice { grid-template-columns: 1fr; }
+  /* A settings row wraps: the label and its help take the full width,
+     and the actions sit under them, left-aligned, wrapping if needed.
+     A row holding only a select or switch keeps its single line. */
+  .kv-row:has(.btn) { flex-wrap: wrap; }
+  .kv-row:has(.btn) > .kv-label { flex: 1 1 100%; }
+  .kv-row:has(.btn) > .kv-value { flex-wrap: wrap; flex-shrink: 1; }
+  /* A banner's action drops under its text, aligned with the text. */
+  .content .second-step-banner { flex-wrap: wrap; }
+  .content .second-step-banner > span:not(.icon) { flex: 1 1 calc(100% - 32px); }
+  .content .second-step-banner .btn { margin-left: 26px; }
 }
 
 /* ---------- Skeleton ---------- */
@@ -2082,6 +2111,19 @@ table.data-table.cap-table tr.cap-former td:first-child { font-style: italic; }
 /* The busy note answers the submit, so it sits under it (DESIGN 5.15). */
 .auth-form-inner .auth-submit + .auth-note { margin: 12px 0 4px; }
 .auth-form-inner .auth-note strong { color: var(--foreground); font-weight: 600; }
+/* Sign up, two parts. The invitation panel is context, not a step: a
+   tinted box that holds the "ready" line (arrived by link) or the code
+   field (no link). Then one heading over the alternatives; the "or" is
+   the page's only rule, so Google, GitHub and email read as one choice.
+   The quiet line under the choices says what follows, with no box. */
+.invite-ready { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--primary) 7%, var(--card)); font-size: 13px; color: var(--muted-foreground); }
+.invite-ready > .icon { flex: none; margin-top: 1px; color: var(--primary); }
+.invite-ready strong { color: var(--foreground); font-weight: 600; }
+.invite-ready--field { display: block; }
+.invite-ready--field .auth-field { margin-bottom: 0; }
+.auth-form-inner .auth-choose { text-align: left; font-size: 14px; font-weight: 600; color: var(--foreground); margin: 24px 0 10px; }
+.auth-form-inner .auth-choose-help { text-align: left; font-size: 13px; color: var(--muted-foreground); margin: -4px 0 14px; }
+.auth-form-inner .auth-after { text-align: left; font-size: 12px; color: var(--muted-foreground); margin: 10px 0 16px; }
 /* A paused code step: the caution tier, with its icon and words, never
    colour alone. Same fill as the duplicate warning. */
 .auth-note--caution { border-color: transparent; background: color-mix(in srgb, var(--warning) 14%, var(--card)); color: var(--warning-foreground); }

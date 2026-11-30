@@ -4,50 +4,71 @@
   // Every secret (password, code, URI, key, QR, backup codes) lives only in this component's state and is cleared on every way out (R3.5).
   import { Dialog } from 'bits-ui';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
-  import { onDestroy, tick } from 'svelte';
-  import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { BUSY_HOLD_MS, SERVER_BUSY, TOO_MANY } from '../auth/messages';
+  import { markEnrolled, pastOffer, rememberSetup } from '../auth/passkey-offer';
   import { safeNext } from '../safe-next';
+  import { providerNames, type LinkedAccount } from '../auth/provider-rows';
+  import WaitDisc from './WaitDisc.svelte';
   import Icon from '../shell/Icon.svelte';
   import { api } from './auth-api';
   import { createCredential, type CreationOptionsJSON } from './webauthn';
   import { keyFromUri, qrPath } from './qr';
 
-  type Step = 'password' | 'no-mail' | 'email' | 'method' | 'scan' | 'wait' | 'restart' | 'codes' | 'done';
+  type Step = 'password' | 'recent-sign-in' | 'no-mail' | 'email-not-sent' | 'email' | 'method' | 'scan' | 'wait' | 'restart' | 'codes' | 'done';
   let {
     mode = 'setup',
     resume = 'password',
-    title = mode === 'newcodes' ? 'Make new backup codes' : 'Set up a second step',
-    subtitle = mode === 'newcodes' ? 'New codes replace the ones you have now.' : 'A second step keeps a stolen password from reaching your books. Owners and managers of shared entities need one.',
+    title = mode === 'newcodes' ? 'Make new backup codes' : mode === 'addapp' ? 'Add an authenticator app' : 'Set up multi-factor authentication',
+    subtitle = mode === 'newcodes'
+      ? 'New codes replace the ones you have now.'
+      : mode === 'addapp'
+        ? 'A 6-digit code from an app on your phone, for when your passkey isn’t at hand.'
+        : 'Multi-factor authentication is a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. It keeps someone who learns your password away from your books. Everyone who shares an entity with others needs it.',
     next,
-    offered = false,
+    hasPassword = true,
+    resetCodeNeeded = false,
     onclose,
   }: {
-    mode?: 'setup' | 'newcodes';
+    /** `addapp`: an authenticator app for a user who already has a method, after Confirm it's you. */
+    mode?: 'setup' | 'newcodes' | 'addapp';
     /** Where a reopened set-up resumes (my_second_step's `step`). */
     resume?: 'password' | 'email_code' | 'factor';
     title?: string;
     subtitle?: string;
     /** After Done, go here (through safeNext). Absent: stay on the page that opened the dialog. */
     next?: string | null;
-    /** A viewer just after Sign up: set-up is optional, so step 1 offers Skip for now. */
-    offered?: boolean;
+    /** The account has a password of its own. Without one the dialog shows no password field anywhere (seceng O4). */
+    hasPassword?: boolean;
+    /** An operator reset is pending: step 2 also asks for the code read out on the call (my_second_step's flag, R5). */
+    resetCodeNeeded?: boolean;
     onclose: () => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally
-  let step = $state<Step>(mode === 'setup' && resume === 'email_code' ? 'email' : mode === 'setup' && resume === 'factor' ? 'method' : 'password');
+  let step = $state<Step>(mode === 'addapp' ? 'method' : mode === 'setup' && resume === 'email_code' ? 'email' : mode === 'setup' && resume === 'factor' ? 'method' : 'password');
   let busy = $state(false);
   let error = $state('');
+  /** A refusal of the read-out code, on its own field. */
+  let readoutError = $state('');
   /** The service was at its cap: an info note above the fields, and the button held for a moment (DESIGN 5.15 #server-busy). */
   let serverBusy = $state(false);
-  let signInAgain = $state(false);
+  /** The providers a password-less account signs in with, for the lines that name them. */
+  let signsInWith = $state('Google or GitHub');
+  onMount(async () => {
+    if (hasPassword) return;
+    const r = await api<LinkedAccount[]>('GET', '/list-accounts');
+    if (r.ok && Array.isArray(r.body)) signsInWith = providerNames(r.body as unknown as LinkedAccount[]);
+  });
   /** The password field on screen: only one of the steps that has one is shown at a time. */
   let pwEl = $state<HTMLInputElement | null>(null);
   // Secrets: this component's own state, nowhere else.
   let password = $state('');
   let code = $state('');
   let sentTo = $state('');
-  let method = $state<'app' | 'passkey'>('app');
+  let readout = $state('');
+  // svelte-ignore state_referenced_locally
+  let method = $state<'app' | 'passkey'>(mode === 'addapp' ? 'app' : 'passkey');
   let passkeyName = $state('');
   let totpUri = $state('');
   let codes = $state<string[]>([]);
@@ -59,7 +80,19 @@
   const qr = $derived(totpUri ? qrPath(totpUri) : null);
   const key = $derived(totpUri ? keyFromUri(totpUri) : '');
   const stepLabel = $derived(
-    step === 'password' || step === 'restart' ? 'Step 1 of 3 · Your password' : step === 'email' ? 'Step 2 of 3 · Check your email' : step === 'scan' ? 'Step 3 of 3 · Add Polycarpic to your authenticator app' : step === 'method' || step === 'wait' ? 'Step 3 of 3 · Choose your second step' : step === 'codes' ? 'Last step · Save your backup codes' : '',
+    mode === 'addapp' && (step === 'method' || step === 'scan')
+      ? ''
+      : step === 'recent-sign-in' || (!hasPassword && (step === 'password' || step === 'restart' || step === 'email-not-sent' || step === 'no-mail'))
+        ? 'Step 1 of 3 · Confirm it’s you'
+        : step === 'password' || step === 'restart' || step === 'email-not-sent' || step === 'no-mail'
+          ? 'Step 1 of 3 · Your password'
+          : step === 'email'
+            ? resetCodeNeeded ? 'Step 2 of 3 · Two codes' : 'Step 2 of 3 · Check your email'
+            : step === 'scan'
+              ? 'Step 3 of 3 · Add Polycarpic to your authenticator app'
+              : step === 'method' || step === 'wait'
+                ? 'Step 3 of 3 · Choose your method'
+                : step === 'codes' ? 'Last step · Save your backup codes' : '',
   );
 
   function clearSecrets() {
@@ -69,6 +102,7 @@
     codes = [];
     saved = false;
     sentTo = '';
+    readout = '';
     passkeyName = '';
   }
   function close() {
@@ -112,7 +146,7 @@
     method = method === 'app' ? 'passkey' : 'app';
     error = '';
     const cards = (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]');
-    cards[method === 'app' ? 0 : 1]?.focus();
+    cards[method === 'passkey' ? 0 : 1]?.focus();
   }
 
   const cleanly = (e: SubmitEvent, run: () => Promise<void>) => {
@@ -120,6 +154,7 @@
     if (busy) return;
     busy = true;
     error = '';
+    readoutError = '';
     serverBusy = false;
     void run().finally(() => {
       if (serverBusy) setTimeout(() => (busy = false), BUSY_HOLD_MS);
@@ -144,40 +179,70 @@
     return false;
   };
 
+  /** A refusal or a fault with no state of its own: it says nothing was changed, with no detail. */
+  const FAILED = 'That didn’t work, and nothing was changed. Try again in a minute.';
+
+  /** What a route that takes the password is sent: nothing at all on an account with none (O4). */
+  const proof = () => (hasPassword ? { password } : {});
+
   const sendNow = async () => {
-      signInAgain = false;
-      const r = await api<{ sentTo?: string }>('POST', '/second-step/send-code', { password });
-      password = ''; // the dialog keeps no password past its own request (S5)
+      const r = await api<{ sentTo?: string }>('POST', '/second-step/send-code', proof());
+      password = ''; // the dialog keeps no password past its own request (S5, DESIGN 5.15)
       if (await turnedAway(r)) return;
-      if (r.status === 503) step = 'no-mail';
-      else if (r.ok) {
+      // Each answer's state is seceng A5.4's. The per-address cap reads as sent, so the dialog never says which rule held a send back.
+      if (r.ok || (r.status === 429 && r.body.code === 'mail_capped')) {
         sentTo = typeof r.body.sentTo === 'string' ? r.body.sentTo : '';
         code = '';
         step = 'email';
-      } else if (r.body.code === 'recent_sign_in_required') {
-        signInAgain = true;
-        error = 'For your safety, sign in again before setting up a second step.';
-      } else if (r.body.code === 'email_not_verified') error = 'Verify your email address first, then come back.';
+      } else if (r.status === 429) error = TOO_MANY;
+      else if (r.status === 503 && r.body.code === 'mailer_unavailable') step = 'no-mail';
+      else if (r.status === 502 && r.body.code === 'mail_send_failed') step = 'email-not-sent';
+      else if (r.status === 403 && r.body.code === 'recent_sign_in_required') step = 'recent-sign-in';
+      else if (r.body.code === 'email_not_verified') error = 'Verify your email address first, then come back.';
       else if (r.body.code === 'invalid_password') error = "That password isn't right.";
-      else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
-      else error = 'That did not work. Try again.';
+      else error = FAILED;
   };
   const sendCode = (e: SubmitEvent) => cleanly(e, sendNow);
 
   const confirmCode = (e: SubmitEvent) =>
     cleanly(e, async () => {
+      // After a reset the read-out code goes first: a mailed code confirmed before it is refused and counted (R1.6). A refused read-out
+      // code leaves the mailed one unsent and kept in its field.
+      if (resetCodeNeeded) {
+        const first = await api('POST', '/second-step/confirm-reset-code', { code: readout });
+        if (!first.ok) {
+          if (first.status === 429) error = TOO_MANY;
+          else if (first.status === 403 && first.body.code === 'invalid_code') readoutError = 'That code didn’t work. It may be mistyped, more than 30 minutes old, or tried too many times. Check it with the person on the call; if it still fails, ask them to reset your multi-factor authentication again.';
+          else error = FAILED;
+          return;
+        }
+      }
       const r = await api('POST', '/second-step/confirm-code', { code });
       if (r.ok) {
         code = '';
+        readout = '';
         step = 'method';
       } else if (lapsed(r)) return;
       else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
       else error = 'That code is wrong or has expired. Check the latest email, or send a new code. After 5 wrong tries a code stops working.';
     });
 
+  /** A password-less account past the 5 minutes: this session ends first (a provider refuses a browser that holds one), and the tab remembers the set-up. */
+  const signInAgain = (e: SubmitEvent) =>
+    cleanly(e, async () => {
+      const r = await api('POST', '/sign-out', {});
+      if (!r.ok) {
+        error = r.status === 429 ? TOO_MANY : FAILED;
+        return;
+      }
+      rememberSetup();
+      leaving = true;
+      location.assign(`/sign-in?${new URLSearchParams({ next: '/settings/second-step?setup=1' })}`);
+    });
+
   const showQr = (e: SubmitEvent) =>
     cleanly(e, async () => {
-      const r = await api<{ totpURI?: string; backupCodes?: string[] }>('POST', '/two-factor/enable', { password });
+      const r = await api<{ totpURI?: string; backupCodes?: string[] }>('POST', '/two-factor/enable', proof());
       password = '';
       if (await turnedAway(r)) return;
       if (r.ok && typeof r.body.totpURI === 'string') {
@@ -187,8 +252,8 @@
         step = 'scan';
       } else if (lapsed(r)) return;
       else if (r.body.code === 'invalid_password') error = "That password isn't right.";
-      else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
-      else error = 'That did not work. Try again.';
+      else if (r.status === 429) error = TOO_MANY;
+      else error = FAILED;
     });
 
   const turnOn = (e: SubmitEvent) =>
@@ -197,6 +262,7 @@
       if (r.ok) {
         code = '';
         totpUri = ''; // the URI, the key and the QR are dropped; no route returns them again (S7, S9)
+        markEnrolled(); // before the data reloads: from here the offer has nothing left to say in this tab
         step = 'codes';
         await invalidateAll(); // the session rotated: the host's data loads under the new handle (R3.6)
       } else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
@@ -216,13 +282,14 @@
       if (!response) return failed();
       const v = await api('POST', '/passkey/verify-registration', { response, name: passkeyName.trim() || 'Passkey' }); // never createSession (S19)
       if (!v.ok) return failed();
+      markEnrolled();
       step = 'done';
       await invalidateAll();
     });
 
   const newCodes = (e: SubmitEvent) =>
     cleanly(e, async () => {
-      const r = await api<{ backupCodes?: string[] }>('POST', '/two-factor/generate-backup-codes', { password });
+      const r = await api<{ backupCodes?: string[] }>('POST', '/two-factor/generate-backup-codes', proof());
       password = '';
       if (await turnedAway(r)) return;
       if (r.ok && Array.isArray(r.body.backupCodes)) {
@@ -230,8 +297,8 @@
         saved = false;
         step = 'codes';
       } else if (r.body.code === 'invalid_password') error = "That password isn't right.";
-      else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
-      else error = 'That did not work. Try again.';
+      else if (r.status === 429) error = TOO_MANY;
+      else error = FAILED;
     });
 
   const restart = (e: SubmitEvent) =>
@@ -254,7 +321,7 @@
     URL.revokeObjectURL(url); // the object URL is revoked once used
   }
   function finish() {
-    const go = mode === 'setup' && next ? safeNext(next) : null;
+    const go = mode === 'setup' && next ? pastOffer(safeNext(next)) : null;
     close();
     if (go) void goto(go);
   }
@@ -290,35 +357,66 @@
           {#if stepLabel}<p class="text-muted-foreground text-xs font-medium">{stepLabel}</p>{/if}
           {#if serverBusy}<div id="ssd-busy" role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="clock" class="mt-0.5 size-3.5 shrink-0" /><span>{SERVER_BUSY}</span></div>{/if}
 
-          {#if step === 'password'}
+          {#if step === 'password' || step === 'email-not-sent'}
             <form onsubmit={mode === 'newcodes' ? newCodes : sendCode} class="flex flex-col gap-3">
-              <div class="flex flex-col gap-1">
-                <label for="ssd-pw">Password</label>
-                <input id="ssd-pw" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
-              </div>
-              {#if offered}<p>You joined as a viewer, so this is optional for now. Owners and managers need one, and the first action that needs it asks again.</p>{/if}
-              {#if mode === 'setup'}<p class="text-muted-foreground text-xs">Next we email you a code, then you choose an authenticator app or a passkey.</p>{/if}
-              {#if error}<p role="alert" class="text-destructive text-sm">{error}{#if signInAgain} <a class="underline" href="/sign-in">Sign in again</a>{/if}</p>{/if}
+              {#if step === 'email-not-sent'}
+                <div role="alert" class="text-warning-foreground dark:text-warning flex items-start gap-2 rounded-md bg-[color-mix(in_srgb,var(--warning)_14%,var(--card))] px-3 py-2.5 text-[13px]"><Icon name="mail" class="mt-0.5 size-3.5 shrink-0" /><span><strong>The email with your code couldn’t be sent just now.</strong> {hasPassword ? 'Nothing was changed. Wait a minute, enter your password and try again.' : 'Nothing was changed. Wait a minute and try again.'}</span></div>
+              {/if}
+              {#if hasPassword}
+                <div class="flex flex-col gap-1">
+                  <label for="ssd-pw">Password</label>
+                  <input id="ssd-pw" bind:this={pwEl} class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                </div>
+              {:else if mode === 'setup' && step === 'password'}
+                <p>You sign in with {signsInWith}, so there is no password to type. You signed in a few minutes ago, and that counts as this check.</p>
+              {/if}
+              {#if mode === 'setup' && step === 'password'}<p class="text-muted-foreground text-xs">Next we email you a code, then you choose a passkey or an authenticator app.</p>{/if}
+              {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
               <div class="flex justify-end gap-2">
-                <button type="button" class={ghost} onclick={close}>{offered ? 'Skip for now' : 'Cancel'}</button>
-                <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>{mode === 'newcodes' ? 'Make new codes' : 'Continue'}</button>
+                <button type="button" class={ghost} onclick={close}>Cancel</button>
+                <button type="submit" class={primary} disabled={busy && !serverBusy} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ssd-busy' : undefined}>{mode === 'newcodes' ? 'Make new codes' : step === 'email-not-sent' ? 'Send the code' : 'Continue'}</button>
+              </div>
+            </form>
+          {:else if step === 'recent-sign-in'}
+            <form onsubmit={signInAgain} class="flex flex-col gap-3">
+              <div role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="clock" class="mt-0.5 size-3.5 shrink-0" /><span>You sign in with {signsInWith}, so this check needs a sign-in from the last 5 minutes. Sign in again, and this set-up opens straight after.</span></div>
+              {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
+              <div class="flex justify-end gap-2">
+                <button type="button" class={ghost} onclick={close}>Cancel</button>
+                <button type="submit" class={primary} disabled={busy}>Sign in again</button>
               </div>
             </form>
           {:else if step === 'no-mail'}
-            <div role="status" class="border-border bg-background rounded-md border p-3">Codes can't be sent from this server yet, so a second step can't be set up. Ask the person who runs Polycarpic.</div>
+            <div role="status" class="border-border bg-muted text-muted-foreground flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="info" class="mt-0.5 size-3.5 shrink-0" /><span>Codes can't be sent from this server yet, so multi-factor authentication can't be set up. Ask the person who runs Polycarpic.</span></div>
             <div class="flex justify-end"><button type="button" class={primary} onclick={close}>Close</button></div>
           {:else if step === 'email'}
             <form onsubmit={confirmCode} class="flex flex-col gap-3">
-              <p>We've asked for a code to be sent to <span class="font-mono">{sentTo || 'your account email'}</span>. It can take a few minutes. This confirms it's really you before your first second step is set up.</p>
+              {#if resetCodeNeeded}
+                <p>Your multi-factor authentication was reset by the person who runs Polycarpic, so this needs two codes: one we’ve asked to be emailed to <span class="font-mono">{sentTo || 'your account email'}</span>, and one they read to you on the phone call they make to you.</p>
+              {:else}
+                <p>We've asked for a code to be sent to <span class="font-mono">{sentTo || 'your account email'}</span>. It can take a few minutes. This confirms it's really you before multi-factor authentication is first set up.</p>
+              {/if}
               <div class="flex flex-col gap-1">
                 <label for="ssd-code">Code from the email</label>
-                <input id="ssd-code" class="{field} font-mono text-xl tracking-[0.4em] text-center" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" bind:value={code} aria-invalid={error ? 'true' : undefined} required />
-                {#if error}<p role="alert" class="text-destructive text-xs">{error}</p>{/if}
+                <input id="ssd-code" class="{field} font-mono text-xl tracking-[0.4em] text-center" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" bind:value={code} aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'ssd-code-error' : undefined} required />
+                {#if error}<p id="ssd-code-error" role="alert" class="text-destructive text-xs">{error}</p>{/if}
               </div>
-              <p class="text-muted-foreground text-xs">
-                This code works for 10 minutes, once, in this window. Didn't get it? Check spam, or
-                <button type="button" class="underline" onclick={() => { step = 'password'; error = ''; code = ''; }}>send a new code</button>, which asks for your password again.
-              </p>
+              {#if resetCodeNeeded}
+                <div class="flex flex-col gap-1">
+                  <label for="ssd-readout">8-digit code from the call</label>
+                  <input id="ssd-readout" class="{field} font-mono text-xl tracking-[0.4em] text-center" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="0000 0000" bind:value={readout} aria-invalid={readoutError ? 'true' : undefined} aria-describedby={readoutError ? 'ssd-readout-error' : 'ssd-readout-help'} required />
+                  {#if readoutError}<p id="ssd-readout-error" role="alert" class="text-destructive text-xs">{readoutError}</p>
+                  {:else}<p id="ssd-readout-help" class="text-muted-foreground text-xs">It works for 30 minutes. Only the person who reset your multi-factor authentication reads it to you, on a call they place. Never give it to anyone who asks for it.</p>{/if}
+                </div>
+              {/if}
+              <!-- An account with no password is never told a password is asked for (O4). -->
+              {#if !readoutError}
+                <p class="text-muted-foreground text-xs">
+                  {resetCodeNeeded ? 'Didn’t get the email? Check spam, or' : error ? "Didn't get it? Check spam, or" : "This code works for 10 minutes, once, in this window. Didn't get it? Check spam, or"}
+                  <button type="button" class="underline" onclick={() => { step = 'password'; error = ''; code = ''; readout = ''; }}>send a new code</button>{hasPassword ? ', which asks for your password again.' : '.'}
+                  {#if resetCodeNeeded}Not on the call any more? Ask them to call you back and reset your multi-factor authentication again; that gives a new phone code.{:else if error}A new code replaces the last one.{/if}
+                </p>
+              {/if}
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>Cancel</button>
                 <button type="submit" class={primary} disabled={busy}>Continue</button>
@@ -327,10 +425,12 @@
           {:else if step === 'restart'}
             <form onsubmit={restart} class="flex flex-col gap-3">
               <p>This set-up took longer than 10 minutes, so for your safety it starts again from your password. Nothing was turned on.</p>
-              <div class="flex flex-col gap-1">
-                <label for="ssd-restart">Password</label>
-                <input id="ssd-restart" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
-              </div>
+              {#if hasPassword}
+                <div class="flex flex-col gap-1">
+                  <label for="ssd-restart">Password</label>
+                  <input id="ssd-restart" bind:this={pwEl} class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                </div>
+              {/if}
               {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>Cancel</button>
@@ -338,8 +438,9 @@
               </div>
             </form>
           {:else if step === 'method'}
-            <div role="radiogroup" aria-label="Second step method" class="grid gap-2 sm:grid-cols-2" tabindex="-1" onkeydown={chooseByKey}>
-              {#each [{ id: 'app', name: 'Authenticator app', text: 'A 6-digit code from an app on your phone. Works on every device.' }, { id: 'passkey', name: 'Passkey', text: 'Touch ID, Face ID or a security key on this device.' }] as m (m.id)}
+            {#if mode !== 'addapp'}
+            <div role="radiogroup" aria-label="Multi-factor authentication method" class="grid gap-2 sm:grid-cols-2" tabindex="-1" onkeydown={chooseByKey}>
+              {#each [{ id: 'passkey', name: 'Passkey', text: 'Face ID, your fingerprint or your device PIN. Nothing to type, and it signs you in without a password.' }, { id: 'app', name: 'Authenticator app', text: 'A 6-digit code from an app on your phone, typed after your password.' }] as m (m.id)}
                 <button
                   type="button"
                   role="radio"
@@ -348,18 +449,21 @@
                   class="border-border rounded-md border p-3 text-left {method === m.id ? 'border-primary bg-accent' : 'bg-card'} focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
                   onclick={() => { method = m.id as 'app' | 'passkey'; error = ''; }}
                 >
-                  <span class="block font-medium">{m.name}</span>
+                  <span class="flex items-center gap-1.5 font-medium"><Icon name={m.id === 'passkey' ? 'key' : 'smartphone'} class="size-3.5 shrink-0" />{m.name}</span>
                   <span class="text-muted-foreground text-xs">{m.text}</span>
                 </button>
               {/each}
             </div>
+            {/if}
             {#if method === 'app'}
               <form onsubmit={showQr} class="flex flex-col gap-3">
-                <div class="flex flex-col gap-1">
-                  <label for="ssd-pw2">Your password, again</label>
-                  <input id="ssd-pw2" bind:this={pwEl} class={field} type="password"autocomplete="current-password" placeholder="Password" bind:value={password} required />
-                </div>
-                <p class="text-muted-foreground text-xs">Your password unlocks the QR code for your app. This window keeps none of it.</p>
+                {#if hasPassword}
+                  <div class="flex flex-col gap-1">
+                    <label for="ssd-pw2">Your password, again</label>
+                    <input id="ssd-pw2" bind:this={pwEl} class={field} type="password" autocomplete="current-password" placeholder="Password" bind:value={password} required />
+                  </div>
+                  <p class="text-muted-foreground text-xs">Your password unlocks the QR code for your app. This window keeps none of it.</p>
+                {/if}
                 {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
                 <div class="flex justify-end gap-2">
                   <button type="button" class={ghost} onclick={close}>Cancel</button>
@@ -373,7 +477,8 @@
                   <input id="ssd-pk" class={field} type="text" bind:value={passkeyName} />
                   <p class="text-muted-foreground text-xs">So you can tell your passkeys apart in Settings.</p>
                 </div>
-                <p class="text-muted-foreground text-xs">Your browser asks for Touch ID, Face ID or your security key next. A passkey comes with no backup codes; add an authenticator app in Settings to get them.</p>
+                <p class="text-muted-foreground text-xs">Your device asks for Face ID, your fingerprint or its PIN next. Using a security key instead? It needs a PIN of its own; if it has none, your browser helps you set one.</p>
+                <p class="text-muted-foreground text-xs">A passkey comes with no backup codes; add an authenticator app in Settings to get them.</p>
                 {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
                 <div class="flex justify-end gap-2">
                   <button type="button" class={ghost} onclick={close}>Cancel</button>
@@ -382,7 +487,7 @@
               </form>
             {/if}
           {:else if step === 'wait'}
-            <div role="status" class="border-border bg-background rounded-md border p-3">Follow your browser's prompt to create the passkey.</div>
+            <WaitDisc>Follow your browser's prompt to create the passkey.</WaitDisc>
             <div class="flex justify-end"><button type="button" class={ghost} onclick={close}>Cancel</button></div>
           {:else if step === 'scan'}
             <form onsubmit={turnOn} class="flex flex-col gap-3">
@@ -406,7 +511,8 @@
               <p class="text-muted-foreground text-xs">Next you get ten backup codes to keep somewhere safe.</p>
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>Cancel</button>
-                <button type="submit" class={primary} disabled={busy}>Turn on second step</button>
+                <!-- On Add authenticator app it is already on: the button says what it adds. -->
+                <button type="submit" class={primary} disabled={busy}>{mode === 'addapp' ? 'Add the app' : 'Turn on multi-factor authentication'}</button>
               </div>
             </form>
           {:else if step === 'codes'}
@@ -426,8 +532,14 @@
               <button type="button" class={primary} disabled={!saved} aria-disabled={!saved} onclick={() => (mode === 'newcodes' ? close() : (step = 'done'))}>Finish</button>
             </div>
           {:else if step === 'done'}
-            <div role="status" class="border-border bg-background rounded-md border p-3">Your second step is on. From now on every new sign-in asks for it after your password.</div>
-            {#if method === 'passkey' && mode === 'setup'}<p class="text-muted-foreground text-center text-xs">A passkey has no backup codes. To get them, add an authenticator app in Settings.</p>{/if}
+            {#if mode === 'addapp'}
+              <WaitDisc icon="shield-check">Your authenticator app is added. It works for sign-in a day after you added it. We’ve emailed you about it.</WaitDisc>
+            {:else if method === 'passkey'}
+              <WaitDisc icon="shield-check">Your passkey is set up. Next time, choose <strong class="text-foreground">Sign in with a passkey</strong> and use Face ID, your fingerprint or your device PIN. No password needed.</WaitDisc>
+              <p class="text-muted-foreground text-center text-xs">A passkey has no backup codes. To get them, add an authenticator app in Settings.</p>
+            {:else}
+              <WaitDisc icon="shield-check">Multi-factor authentication is on. From now on, every new sign-in asks for a code from your app.</WaitDisc>
+            {/if}
             <div class="flex justify-end"><button type="button" class={primary} onclick={finish}>Done</button></div>
           {/if}
         </div>

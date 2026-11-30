@@ -1,7 +1,7 @@
 // POLY-86 visual-leg defects 1-3 (lead @ f99b888): the real app, signed in and out. Titles end with [red if: <mutation>].
 // The seeded user is serve.ts's: Ada Lovelace, password below.
 import { expect, test } from '@playwright/test';
-import { slot, stampStepUp } from './support.ts';
+import { pastOffer, slot, stampStepUp } from './support.ts';
 
 const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 const EMAIL = 'ada@e2e.test';
@@ -23,6 +23,7 @@ test.describe('sign-in form', () => {
     const sent = page.waitForRequest((r) => r.url().endsWith('/api/auth/sign-in/email') && r.method() === 'POST');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await sent;
+    await pastOffer(page); // POLY-169 R1.3
     await page.waitForURL((u) => u.pathname === '/dashboard');
     // POLY-153 R8 (C4): after a REAL sign-in, the handle is __Host- at Path=/ and BetterAuth's cookies are __Secure- at Path=/api/auth.
     const jar = [...(await page.context().cookies(base)), ...(await page.context().cookies(`${base}/api/auth/`))];
@@ -88,6 +89,7 @@ test.describe('signed in', () => {
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await slot('/sign-in/email');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await pastOffer(page);
     await page.waitForURL((u) => u.pathname === '/dashboard');
     await page.waitForLoadState('networkidle');
     await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();

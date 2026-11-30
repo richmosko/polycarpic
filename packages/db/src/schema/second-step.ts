@@ -55,6 +55,20 @@ export const enrolmentGrant = appSchema.table(
   ],
 );
 
+// POLY-169 R1, R2 (0027): the code the operator reads out after a second-step reset. One row per user; the row existing means the
+// reset is pending, and only the first method after it deletes it. Row-level security, grants and the definers are in the migration.
+export const resetCode = appSchema.table('reset_code', {
+  userId: uuid('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  id: uuid('id').notNull().defaultRandom(),
+  codeHash: bytea('code_hash').notNull(),
+  createdAt: tstz('created_at').defaultNow().notNull(),
+  expiresAt: tstz('expires_at').notNull(),
+  attempts: integer('attempts').default(0).notNull(),
+  // No FK: it names the session that entered the code, and says nothing once that session is gone.
+  confirmedSessionId: uuid('confirmed_session_id'),
+  voidedAt: tstz('voided_at'),
+});
+
 // POLY-137 R3.1: the 24-hour hold on a method added after the first, and the outbox of notices the database writes. Both are
 // written by poly_govern definers only; row-level security, grants and triggers are in 0021. No login role holds a privilege on either.
 export const methodHold = appSchema.table(

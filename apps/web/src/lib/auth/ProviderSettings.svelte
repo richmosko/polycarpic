@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings, Sign-in and second step: the provider rows, link and unlink, and the notes a link attempt returns with (DESIGN 5.15). Every call is a
+  // Settings, Sign-in and multi-factor authentication: the provider rows, link and unlink, and the notes a link attempt returns with (DESIGN 5.15). Every call is a
   // browser fetch to the sign-in service; it decides, and mails the account about each link and unlink.
   import { Dialog } from 'bits-ui';
   import { onMount, tick } from 'svelte';
@@ -146,7 +146,7 @@
           {#if r.onlyWayIn}
             {onlyWayInHelp(r.provider, providers)}
           {:else if r.account}
-            {linkedLine(r.account.createdAt)}You can sign in with {providerName}{accounts && hasPassword(accounts) ? ' instead of your password' : ''}; the second step is still asked.
+            {linkedLine(r.account.createdAt)}You can sign in with {providerName}{accounts && hasPassword(accounts) ? ' instead of your password' : ''}; multi-factor authentication is still asked for.
           {:else}
             Not linked. Linking needs a {providerName} account whose confirmed email is {email}.
           {/if}

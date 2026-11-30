@@ -30,11 +30,24 @@ interface Waiter {
   grant: () => void;
   cancelled: boolean;
 }
-/** Per request: the savepoint depth and the one-lease-at-a-time queue. */
+/** What failed, as the database (or this pool) said it. For deciding an answer only: never logged or sent, since a message can quote a value. */
+export interface QueryFault {
+  code: string | undefined;
+  message: string;
+}
+
+/** Per request: the savepoint depth, the one-lease-at-a-time queue and the first failed statement. */
 class RequestState {
   depth = 0;
   held = false;
   waiters: Waiter[] = [];
+  fault: QueryFault | null = null;
+
+  /** The first failure is kept: after it an aborted transaction fails every later statement with its own code. */
+  note(e: unknown): void {
+    const x = e as { code?: unknown; message?: unknown } | null;
+    this.fault ??= { code: typeof x?.code === 'string' ? x.code : undefined, message: typeof x?.message === 'string' ? x.message : '' };
+  }
 
   acquire(): Promise<void> {
     if (!this.held) {
@@ -85,6 +98,16 @@ const stateOf = (c: AuthClient): RequestState => {
   return s;
 };
 
+/**
+ * POLY-169: the first statement of this request's transaction that failed through the pool, or null. The state is keyed on the
+ * transaction's own handle, the one its async scope holds, so no request sees another's. The passkey plugin turns a failed write into
+ * the same refusal as a bad assertion; this is how the answer tells them apart.
+ */
+export function requestQueryFault(): QueryFault | null {
+  const cur = currentClient();
+  return cur ? (states.get(cur.client)?.fault ?? null) : null;
+}
+
 /** R8: a query-config object is held to the same grammar as a string. Any control or savepoint text, or a text that is not a string, is refused. */
 function refuseObjectControl(q: unknown): void {
   const text = (q as { text?: unknown } | null)?.text;
@@ -103,6 +126,15 @@ class Lease {
   }
 
   async query(q: unknown, values?: unknown): Promise<unknown> {
+    try {
+      return await this.#send(q, values);
+    } catch (e) {
+      this.state.note(e);
+      throw e;
+    }
+  }
+
+  async #send(q: unknown, values?: unknown): Promise<unknown> {
     if (!this.#open) throw new Error('TransactionClosed: the lease was released');
     const run = this.client.query as (...a: unknown[]) => Promise<unknown>;
     if (typeof q !== 'string') {
@@ -141,7 +173,10 @@ export function createRoutingPool(): RoutingPool {
       if (!cur) return authPool().connect();
       if (cur.kind === 'withSystem') throw new AuthUnderSystemJob();
       const state = stateOf(cur.client);
-      await state.acquire();
+      await state.acquire().catch((e: unknown) => {
+        state.note(e); // a statement that never got the client failed too
+        throw e;
+      });
       return new Lease(cur.client, state);
     },
     async query(q, values) {

@@ -154,7 +154,7 @@ suite('T-real 1b: the running web container serves the real app', () => {
   it('B38: signed in, /settings/second-step is 200 with its own heading on the running image (the page that loads qrcode-generator from the production install)  [red if: the dependency is missing from the install and the page is a 500]', () => {
     const r = one({ path: '/settings/second-step', headers: { cookie: `__Host-poly_handle=${handle.value}` } });
     expect(r.status).toBe(200);
-    expect(r.body).toContain('Sign-in and second step');
+    expect(r.body).toContain('Sign-in and multi-factor authentication');
     expect(r.body).toContain(user.name);
     // and the data route that carries the page's load
     const d = one({ path: '/settings/second-step/__data.json', headers: { cookie: `__Host-poly_handle=${handle.value}` } });
@@ -167,7 +167,7 @@ suite('T-real 1b: the running web container serves the real app', () => {
       { path: '/dashboard', headers: { cookie: `__Host-poly_handle=${fake}` } },
       { path: '/dashboard', host: 'evil.example', headers: { cookie: `__Host-poly_handle=${handle.value}` } },
     ]);
-    expect([r!.status, r!.headers.location]).toEqual([303, '/sign-in?next=%2Fdashboard']);
+    expect([r!.status, r!.headers.location]).toEqual([303, '/sign-in?ended=1&next=%2Fdashboard']); // POLY-169, DESIGN 5.16: a dead handle says so
     expect(([] as string[]).concat(r!.headers['set-cookie'] ?? []), 'F1: exactly the one clearing line').toEqual(['__Host-poly_handle=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax']);
     expect(wrongHost!.status).toBe(421);
   });

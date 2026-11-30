@@ -48,7 +48,8 @@
     "claim_invitations": ["packages/tenancy/src/invitation.ts"],
     "accept_invitations": ["packages/tenancy/src/invitation.ts"],
     "issue_operator_invitation": ["packages/tenancy/src/operator-invitation.ts"],
-    "reset_second_step": ["packages/tenancy/src/operator-reset.ts"]
+    "reset_second_step": ["packages/tenancy/src/operator-reset.ts"],
+    "confirm_reset_code": ["packages/auth/src/anchor.ts"]
   },
   "confinedMembers": { "enterNewUser": ["packages/auth/src/user-hooks.ts", "packages/db/src/context.ts"] }
 }

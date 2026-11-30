@@ -3,8 +3,9 @@
 // One line per (role, kind, object). Extension-owned routines are skipped: no migration grants them.
 import { must } from './sql.ts';
 
-const SNAPSHOT = `
-WITH r(role) AS (VALUES ('poly_operator'), ('poly_worker'), ('poly_govern')),
+const THREE = ['poly_operator', 'poly_worker', 'poly_govern'];
+const snapshotSql = (roles: string[]) => `
+WITH r(role) AS (VALUES ${roles.map((x) => `('${x}')`).join(', ')}),
 ns AS (SELECT oid, nspname FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema') AND nspname !~ '^pg_(toast|temp)'),
 rel AS (SELECT c.oid, c.relkind, ns.nspname || '.' || c.relname AS name FROM pg_class c JOIN ns ON ns.oid = c.relnamespace),
 g(role, kind, object, priv) AS (
@@ -32,9 +33,83 @@ g(role, kind, object, priv) AS (
 SELECT role || ' ' || kind || ' ' || object || ' [' || string_agg(DISTINCT priv, ' ' ORDER BY priv) || ']' FROM g GROUP BY role, kind, object`;
 
 /** Sorted here, not by the server: the order must not depend on the database collation. */
-export const grantSnapshot = (db: string): string[] => must(SNAPSHOT, db).rows.map((r) => r[0]!).sort();
+export const grantSnapshot = (db: string, roles: string[] = THREE): string[] => must(snapshotSql(roles), db).rows.map((r) => r[0]!).sort();
 
-/** Captured on 73cc8ac7 (migrations through 0025, the same as 6de0f7c0). A migration that changes one of the three roles' privileges changes this list on purpose. */
+/**
+ * POLY-169 R9, as seceng's A1.2 and A3.2 state it exactly: what the migration 0027 may add to the three roles' privileges, and nothing
+ * else. A later reset replaces the row by DELETE then INSERT, so only three columns are ever updated. Both definers are poly_govern's, so
+ * their owner executes them. has_password is the one column of public.account poly_govern gains beside the two it held.
+ */
+export const RESET_CODE_GRANTS = [
+  'poly_govern column app.reset_code.attempts [UPDATE]',
+  'poly_govern column app.reset_code.confirmed_session_id [UPDATE]',
+  'poly_govern column app.reset_code.voided_at [UPDATE]',
+  'poly_govern column public.account.has_password [SELECT]',
+  'poly_govern routine app.confirm_reset_code(text) [EXECUTE]',
+  'poly_govern routine app.reset_pending() [EXECUTE]',
+  'poly_govern table app.reset_code [DELETE INSERT SELECT]',
+];
+/** POLY-169 R9: poly_auth gains exactly this. */
+export const AUTH_RESET_CODE_GRANTS = ['poly_auth routine app.confirm_reset_code(text) [EXECUTE]'];
+
+/** poly_auth's privileges, captured on 88e894bb (migrations through 0026; every product file is 90943df5's). */
+export const AUTH_BASE_GRANTS: string[] = `
+poly_auth column public.session.created_at [INSERT]
+poly_auth column public.session.expires_at [INSERT UPDATE]
+poly_auth column public.session.id [INSERT]
+poly_auth column public.session.ip_address [INSERT UPDATE]
+poly_auth column public.session.token [INSERT UPDATE]
+poly_auth column public.session.updated_at [INSERT UPDATE]
+poly_auth column public.session.user_agent [INSERT UPDATE]
+poly_auth column public.session.user_id [INSERT]
+poly_auth column public.user.created_at [INSERT]
+poly_auth column public.user.email [INSERT UPDATE]
+poly_auth column public.user.email_verified [INSERT UPDATE]
+poly_auth column public.user.id [INSERT]
+poly_auth column public.user.image [INSERT UPDATE]
+poly_auth column public.user.name [INSERT UPDATE]
+poly_auth column public.user.two_factor_enabled [INSERT]
+poly_auth column public.user.updated_at [INSERT UPDATE]
+poly_auth routine app.accept_invitations(bytea) [EXECUTE]
+poly_auth routine app.attach_session_handle(uuid,text) [EXECUTE]
+poly_auth routine app.begin_step_up(text,bytea) [EXECUTE]
+poly_auth routine app.cancel_method_hold(text) [EXECUTE]
+poly_auth routine app.check_factor_removal(uuid,text,uuid) [EXECUTE]
+poly_auth routine app.claim_invitations(bytea,text) [EXECUTE]
+poly_auth routine app.complete_step_up(text,uuid,bigint) [EXECUTE]
+poly_auth routine app.confirm_email_challenge(text) [EXECUTE]
+poly_auth routine app.consume_passkey_grant() [EXECUTE]
+poly_auth routine app.current_session_id() [EXECUTE]
+poly_auth routine app.current_user_id() [EXECUTE]
+poly_auth routine app.enrol_proof(text) [EXECUTE]
+poly_auth routine app.enrolment_grant_live() [EXECUTE]
+poly_auth routine app.enter_auth_session(text) [EXECUTE]
+poly_auth routine app.enter_new_user(uuid) [EXECUTE]
+poly_auth routine app.fresh_sign_in() [EXECUTE]
+poly_auth routine app.invitation_live(bytea) [EXECUTE]
+poly_auth routine app.issue_email_challenge(text) [EXECUTE]
+poly_auth routine app.method_held(text,uuid) [EXECUTE]
+poly_auth routine app.note_totp_step(uuid,bigint) [EXECUTE]
+poly_auth routine app.provision_person() [EXECUTE]
+poly_auth routine app.record_step_up_failure() [EXECUTE]
+poly_auth routine app.set_two_factor_enabled(boolean) [EXECUTE]
+poly_auth routine app.step_up_challenge_hash(uuid) [EXECUTE]
+poly_auth routine app.step_up_fresh() [EXECUTE]
+poly_auth routine app.take_recent_auth_stamp(uuid) [EXECUTE]
+poly_auth schema app [USAGE]
+poly_auth schema drizzle [USAGE]
+poly_auth schema public [USAGE]
+poly_auth table app.tx_identity [SELECT]
+poly_auth table drizzle.__drizzle_migrations [SELECT]
+poly_auth table public.account [DELETE INSERT SELECT UPDATE]
+poly_auth table public.passkey [DELETE INSERT SELECT UPDATE]
+poly_auth table public.session [DELETE SELECT]
+poly_auth table public.two_factor [DELETE INSERT SELECT UPDATE]
+poly_auth table public.user [SELECT]
+poly_auth table public.verification [DELETE INSERT SELECT UPDATE]
+`.trim().split('\n');
+
+/** Captured on 73cc8ac7 (migrations through 0025, the same as 6de0f7c0; unchanged at 88e894bb, re-measured by POLY-169d). A migration that changes one of the three roles' privileges changes this list on purpose. */
 export const BASE_GRANTS: string[] = `
 poly_govern column public.account.provider_id [SELECT]
 poly_govern column public.account.user_id [SELECT]

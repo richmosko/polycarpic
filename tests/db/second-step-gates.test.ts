@@ -9,6 +9,9 @@ import { cloneMigrated } from './helpers/api';
 import { DB_PKG, server, url } from './helpers/pg';
 import { enterAs } from './helpers/second-step';
 import { must } from './helpers/sql';
+import { tx } from './helpers/auth-tx';
+import { enrol } from './helpers/founder';
+import { seedInvitation, tokenHash } from './helpers/invitation';
 import { ENTER_SESSION, handleFor, sessionWithHandle, withHandle } from './helpers/handle';
 
 const pgmod = createRequire(join(DB_PKG, 'package.json'))('pg');
@@ -76,6 +79,23 @@ async function marked<T>(role: Role, user: string | null, session: string | null
 const mkEntity = (q: (t: string, v?: unknown[]) => Promise<any>, key: string) =>
   q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = $1), $2, $3)`,
     [key, `E${key}${++n}`, ({ person: 'individual', trust: 'trust_grantor', business: 'business_pass_through', household: 'parent_pass_through', holding: 'parent_pass_through' } as Record<string, string>)[key]]);
+/**
+ * One committed transaction in which `user` carries the marker and the statements run as `role`, a role that no test can log in as for
+ * these writes: superuser sets the sign-up stamp and the marker, then SET LOCAL ROLE, which the guards do not treat as a superuser.
+ */
+async function asDefinerCaller(user: string, role: 'poly_auth' | 'poly_govern', fn: (q: (t: string, v?: unknown[]) => Promise<any>) => Promise<unknown>): Promise<void> {
+  const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
+  await c.connect();
+  const q = (text: string, values?: unknown[]) => c.query({ text, values, queryMode: 'extended' });
+  try {
+    await q('BEGIN');
+    if (role === 'poly_auth') await q('UPDATE public."user" SET signup_txid = pg_current_xact_id()::text::bigint WHERE id = $1', [user]);
+    await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [user]);
+    await q(`SET LOCAL ROLE ${role}`);
+    await fn(q);
+    await q('COMMIT');
+  } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
+}
 const REFUSED = /second_step_required/;
 // POLY-152 R2: poly_auth holds no tenancy privilege, so a tenancy write as poly_auth is refused by permission (42501, nothing written) before any
 // guard runs; the guard's own message is asserted for poly_app, the role that reaches the guard.
@@ -125,13 +145,6 @@ describe('C1/C2 the own-Person exemption and the forcing actions (R3 #10, #11; R
       await q(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ($1, 'x@qa.test', 'viewer', $2, decode(repeat('ac', 32), 'hex'), now() + interval '1 day')`, [u.person, u.id]);
     });
   });
-  it('C2: viewing a shared entity never forces enrolment: second_step_required() is false for a viewer-only user [red if: the predicate counts viewer roles]', async () => {
-    const owner = await seed({ enrolled: true });
-    const v = await seed();
-    const ent = await shared(owner.id, `vw${v.id}`);
-    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ent}', '${owner.id}', 'owner'), ('${ent}', '${v.id}', 'viewer') ON CONFLICT DO NOTHING`, db);
-    await marked('poly_app', v.id, null, async (q) => expect((await q('SELECT app.second_step_required() AS r')).rows[0].r).toBe(false));
-  });
   it('C10: the own Person stops being exempt once another user holds a membership or a live invitation on it [red if: own_person_exempt ignores invitations or other members]', async () => {
     const u = await seed({ enrolled: true });
     const other = await seed({ ownPerson: false });
@@ -142,6 +155,191 @@ describe('C1/C2 the own-Person exemption and the forcing actions (R3 #10, #11; R
     const z = await seed();
     must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('${z.person}', 'inv@qa.test', 'manager', '${u.id}', decode(repeat('ad', 32), 'hex'), now() + interval '1 day')`, db);
     await marked('poly_app', z.id, null, async (q) => expect((await q('SELECT app.second_step_required() AS r')).rows[0].r).toBe(true));
+  });
+});
+
+// POLY-169 (ruling R1.1, R1.6; seceng V1, V2, R6): every account on someone else's entity needs a second step, viewers included, and
+// so does an account whose reset is pending. This replaces POLY-89's "viewing never forces enrolment".
+const required = (user: string) => marked('poly_app', user, null, async (q) => (await q('SELECT app.second_step_required() AS r')).rows[0].r as boolean);
+const seat = (entity: string, user: string, role: string) => must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${user}', '${role}')`, db);
+const invite = (entity: string, inviter: string, o: { role: string; claimedBy?: string; expiresIn?: string; hash: string }) =>
+  must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at${o.claimedBy ? ', claimed_user_id, claimed_at' : ''}) VALUES ('${entity}', 'v1-${o.hash}@qa.test', '${o.role}', '${inviter}', decode(repeat('${o.hash}', 32), 'hex'), now() + interval '${o.expiresIn ?? '1 day'}'${o.claimedBy ? `, '${o.claimedBy}', now() - interval '2 days'` : ''})`, db);
+
+describe('POLY-169 V1: any membership outside the exempt own Person needs a second step', () => {
+  async function viewer() {
+    const owner = await seed({ enrolled: true });
+    const v = await seed();
+    const ent = await shared(owner.id, `v169-${v.id}`);
+    seat(ent, v.id, 'viewer');
+    return { owner, v, ent };
+  }
+  it("V1 [red]: a viewer on another's entity is required to enrol [red if: second_step_needed() keeps its manager-or-owner role list]", async () => {
+    const { v } = await viewer();
+    expect(await required(v.id)).toBe(true);
+  });
+  it('V1: a user with only their own unshared Person is not required [red if: the predicate counts the exempt own Person]', async () => {
+    const u = await seed();
+    expect(await required(u.id)).toBe(false);
+  });
+  it('V1: that Person with a live invitation on it, or with a claimed one past its expiry, is required [red if: the exemption stops reading invitations]', async () => {
+    const other = await seed({ ownPerson: false });
+    const live = await seed();
+    invite(live.person!, live.id, { role: 'viewer', hash: 'c1' });
+    expect(await required(live.id), 'live invitation').toBe(true);
+    const claimed = await seed();
+    invite(claimed.person!, claimed.id, { role: 'viewer', hash: 'c2', claimedBy: other.id, expiresIn: '-1 day' });
+    expect(await required(claimed.id), 'claimed invitation').toBe(true);
+  });
+  it('V1 [red]: a viewer with a held raise (a claimed manager invitation that waits for enrolment) is required [red if: the held raise is the only thing counted, or viewers are not]', async () => {
+    const { owner, v, ent } = await viewer();
+    invite(ent, owner.id, { role: 'manager', hash: 'c3', claimedBy: v.id });
+    expect(must(`SELECT role FROM public.membership WHERE entity_id = '${ent}' AND user_id = '${v.id}'`, db).rows, 'still a viewer: the raise is held').toEqual([['viewer']]);
+    expect(await required(v.id)).toBe(true);
+  });
+  it('V1 [red]: the predicate has no role list, so a future role is covered [red if: second_step_needed() names a role or reads the role column]', () => {
+    const src = must(`SELECT prosrc FROM pg_proc WHERE oid = 'app.second_step_needed()'::regprocedure`, db).rows[0]![0]!;
+    expect(src).not.toMatch(/\brole\b|'(viewer|manager|owner)'/);
+  });
+  it("V1: once the viewer's last shared membership is removed they are not required again [red if: the answer is remembered]", async () => {
+    const { v, ent } = await viewer();
+    must(`DELETE FROM public.membership WHERE entity_id = '${ent}' AND user_id = '${v.id}'`, db);
+    expect(await required(v.id)).toBe(false);
+  });
+  it('an enrolled viewer is not asked again [red if: required() drops the second_step_at test]', async () => {
+    const { v } = await viewer();
+    must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${v.id}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${v.id}'; COMMIT;`, db);
+    expect(await required(v.id)).toBe(false);
+  });
+  it('V2: the three readers call the one predicate and none reads membership itself [red if: a reader carries its own copy]', () => {
+    for (const f of ['app.second_step_required()', 'app.check_factor_removal(uuid,text,uuid)', 'app.my_second_step()']) {
+      const src = must(`SELECT prosrc FROM pg_proc WHERE oid = '${f}'::regprocedure`, db).rows[0]![0]!;
+      expect(src, f).toMatch(/app\.second_step_needed\(\)/);
+      expect(src, f).not.toMatch(/public\.membership/);
+    }
+  });
+});
+
+describe('POLY-169 R6: a pending reset requires a second step, whatever the exemption says', () => {
+  it('R6 [red]: after a reset a user with only their own unshared Person is required, and is not once the pending row is gone [red if: second_step_required() ignores app.reset_code]', async () => {
+    const u = await seed({ enrolled: true });
+    await tx(db, 'poly_operator', async (q) => { await q('SELECT app.reset_second_step($1)', [u.email]); }, true);
+    expect(await required(u.id)).toBe(true);
+    must(`UPDATE app.reset_code SET voided_at = now(), expires_at = now() - interval '1 day' WHERE user_id = '${u.id}'`, db);
+    expect(await required(u.id), 'an expired and voided code leaves the reset pending (R2)').toBe(true);
+    must(`DELETE FROM app.reset_code WHERE user_id = '${u.id}'`, db);
+    expect(await required(u.id)).toBe(false);
+  });
+  it("R6: another user's pending reset requires nothing of this user [red if: the check is not bound to the marker user]", async () => {
+    const reset = await seed({ enrolled: true });
+    const bystander = await seed();
+    await tx(db, 'poly_operator', async (q) => { await q('SELECT app.reset_second_step($1)', [reset.email]); }, true);
+    expect(await required(bystander.id)).toBe(false);
+  });
+});
+
+// POLY-169 ruling addendum A2 (seceng P1 to P4): a viewer invitation stays claimed and pending until the invitee has a second step.
+describe('POLY-169 A2: a viewer invitation waits for the second step', () => {
+  /** An unenrolled user (own Person only) holding a claimed, unaccepted viewer invitation to a shared entity. */
+  async function pendingViewer(o: { revoked?: boolean } = {}) {
+    const owner = await seed({ enrolled: true });
+    const v = await seed();
+    const ent = await shared(owner.id, `a2-${v.id}`);
+    const hash = (++n % 200 + 16).toString(16);
+    invite(ent, owner.id, { role: 'viewer', hash, claimedBy: v.id });
+    if (o.revoked) must(`UPDATE public.invitation SET revoked_at = now() WHERE claimed_user_id = '${v.id}'`, db);
+    return { owner, v, ent };
+  }
+  const seatOf = (ent: string, user: string) => must(`SELECT role FROM public.membership WHERE entity_id = '${ent}' AND user_id = '${user}'`, db).rows;
+  const accepted = (user: string) => must(`SELECT (accepted_at IS NOT NULL)::text FROM public.invitation WHERE claimed_user_id = '${user}'`, db).rows;
+  /** First set-up with a passkey, as poly_auth: the emailed code for a session, then the row. */
+  async function firstPasskey(user: string, commit = true) {
+    const s = sessionWithHandle(db, user).id;
+    const token = must(`SELECT token FROM public.session WHERE id = '${s}'`, db).rows[0]![0]!;
+    await tx(db, 'poly_auth', async (q) => {
+      await q('SELECT app.enter_auth_session($1)', [token]);
+      const code = (await q('SELECT app.issue_email_challenge($1)', ['first_enrolment'])).rows[0].issue_email_challenge;
+      expect((await q('SELECT app.confirm_email_challenge($1)', [code])).rows[0].confirm_email_challenge).toBe(true);
+      await q(`INSERT INTO public.passkey (public_key, user_id, credential_id, counter, device_type, backed_up) VALUES ('k', $1, $2, 0, 'singleDevice', false)`, [user, `a2-${s}`]);
+    }, commit);
+  }
+
+  it('P2 [red]: a first passkey seats the viewer and accepts the invitation in the same transaction; a rolled-back enrolment seats nothing [red if: seat_claimed_invitations leaves viewers out]', async () => {
+    const { v, ent } = await pendingViewer();
+    await firstPasskey(v.id, false);
+    expect([seatOf(ent, v.id), accepted(v.id)], 'rolled back').toEqual([[], [['false']]]);
+    await firstPasskey(v.id);
+    expect([seatOf(ent, v.id), accepted(v.id)]).toEqual([[['viewer']], [['true']]]);
+  });
+  it('P2 [red]: a first authenticator app seats the viewer too [red if: only the passkey path seats]', async () => {
+    const { v, ent } = await pendingViewer();
+    await enrol(db, v.id);
+    expect([seatOf(ent, v.id), accepted(v.id)]).toEqual([[['viewer']], [['true']]]);
+  });
+  it('P2, P5: a revoked claim seats nothing at enrolment [red if: the seating does not re-read revoked_at]', async () => {
+    const { v, ent } = await pendingViewer({ revoked: true });
+    await enrol(db, v.id);
+    expect([seatOf(ent, v.id), accepted(v.id)]).toEqual([[], [['false']]]);
+  });
+  it('P4 [red]: the pending invitee\'s session reads nothing of the entity: no entity, membership, role or visible id; the own Person reads and no gate applies [red if: a claim alone gives any read]', async () => {
+    const owner = await seed({ enrolled: true });
+    const email = `p4-${++n}@qa.test`;
+    const v = await seed();
+    must(`UPDATE public."user" SET email = '${email}' WHERE id = '${v.id}'`, db);
+    const ent = await shared(owner.id, `p4-${v.id}`);
+    const token = seedInvitation({ db, email, role: 'viewer', entityId: ent, as: owner.id });
+    // the real claim: poly_auth's sign-up definer, on a user stamped as new by this transaction
+    await asDefinerCaller(v.id, 'poly_auth', async (q) => {
+      await q('SELECT app.accept_invitations($1::bytea)', [tokenHash(token)]);
+    });
+    await marked('poly_app', v.id, null, async (q) => {
+      const rows = async (sql: string) => (await q(sql, [ent])).rows.length;
+      expect(await rows('SELECT 1 FROM public.entity WHERE id = $1'), 'entity').toBe(0);
+      expect(await rows('SELECT 1 FROM public.membership WHERE entity_id = $1'), 'memberships').toBe(0);
+      expect((await q('SELECT app.has_role($1, $2) AS r', [ent, 'viewer'])).rows[0].r).toBe(false);
+      expect((await q('SELECT $1::uuid = ANY (app.visible_entities()) AS r', [ent])).rows[0].r).toBe(false);
+      expect((await q('SELECT id FROM public.entity')).rows.map((r: any) => r.id), 'their own Person reads').toEqual([v.person]);
+      expect((await q('SELECT app.second_step_required() AS r')).rows[0].r, 'not gated').toBe(false);
+    });
+  });
+  it('P1 pin: an enrolled user who accepts is seated at once, accepted_at set [red if: every viewer claim waits]', async () => {
+    const owner = await seed({ enrolled: true });
+    const v = await seed({ enrolled: true });
+    const ent = await shared(owner.id, `p1-${v.id}`);
+    const token = seedInvitation({ db, email: v.email, role: 'viewer', entityId: ent, as: owner.id });
+    await asDefinerCaller(v.id, 'poly_auth', async (q) => {
+      expect((await q('SELECT app.accept_invitations($1::bytea)::text AS e', [tokenHash(token)])).rows[0].e).toBe(ent);
+    });
+    expect([seatOf(ent, v.id), accepted(v.id)]).toEqual([[['viewer']], [['true']]]);
+  });
+  it('P3 [red]: the database refuses a viewer INSERT for a user with no second step, 42501 second_step_required, through a role that may insert; an enrolled user\'s passes [red if: the membership guard checks manager and owner only]', async () => {
+    const owner = await seed({ enrolled: true });
+    const ent = await shared(owner.id, `p3-${owner.id}`);
+    const insert = (user: string) => asDefinerCaller(user, 'poly_govern', async (q) => {
+      await q(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ($1, $2, 'viewer')`, [ent, user]);
+    });
+    const unenrolled = await seed();
+    const x = await fails(insert(unenrolled.id));
+    expect([codeOf(x), msgOf(x)]).toEqual(['42501', 'second_step_required']);
+    expect(seatOf(ent, unenrolled.id)).toEqual([]);
+    const ok = await seed({ enrolled: true });
+    await insert(ok.id);
+    expect(seatOf(ent, ok.id)).toEqual([['viewer']]);
+  });
+  it("A2 [red]: invitations_waiting counts the user's claimed, unrevoked, unaccepted rows that name an entity, and nothing else [red if: it counts revoked, accepted, entity-less or another user's rows]", async () => {
+    const { owner, v } = await pendingViewer();
+    const second = await shared(owner.id, `w2-${v.id}`);
+    invite(second, owner.id, { role: 'manager', hash: 'e1', claimedBy: v.id });
+    const third = await shared(owner.id, `w3-${v.id}`);
+    invite(third, owner.id, { role: 'viewer', hash: 'e2', claimedBy: v.id });
+    must(`UPDATE public.invitation SET revoked_at = now() WHERE entity_id = '${third}'`, db);
+    const fourth = await shared(owner.id, `w4-${v.id}`);
+    invite(fourth, owner.id, { role: 'viewer', hash: 'e3', claimedBy: v.id });
+    must(`UPDATE public.invitation SET accepted_at = now() WHERE entity_id = '${fourth}'`, db);
+    must(`INSERT INTO public.invitation (email, role, token_hash, expires_at, issued_via, claimed_user_id, claimed_at) VALUES ('op-${v.id}@qa.test', 'viewer', sha256(convert_to('${v.id}', 'UTF8')), now() + interval '1 day', 'operator', '${v.id}', now())`, db);
+    await pendingViewer(); // another user's pending row
+    const waiting = (user: string) => marked('poly_app', user, null, async (q) => (await q('SELECT * FROM app.my_second_step()')).rows[0].invitations_waiting);
+    expect(await waiting(v.id)).toBe(2);
+    expect(await waiting((await seed()).id)).toBe(0);
   });
 });
 
@@ -592,9 +790,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
       }
     });
   }
-  it('app.second_step_required() and app.enrolment_grant_live() are STABLE, take no arguments, return boolean and write nothing (the two exempt read definers) [red if: either is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
-    const rows = must(`SELECT proname, provolatile, pronargs, prorettype::regtype::text, prosrc ~* '(insert\\s+into|update\\s+[a-z_".]+\\s+set|delete\\s+from)' FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND proname IN ('second_step_required', 'enrolment_grant_live') ORDER BY 1`, db).rows;
-    expect(rows).toEqual([['enrolment_grant_live', 's', '0', 'boolean', 'f'], ['second_step_required', 's', '0', 'boolean', 'f']]);
+  it('app.second_step_required(), app.enrolment_grant_live() and app.reset_pending() are STABLE, take no arguments, return boolean and write nothing (the exempt read definers; POLY-169 A1.1 adds the third) [red if: one is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
+    const rows = must(`SELECT proname, provolatile, pronargs, prorettype::regtype::text, prosrc ~* '(insert\\s+into|update\\s+[a-z_".]+\\s+set|delete\\s+from)' FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND proname IN ('second_step_required', 'enrolment_grant_live', 'reset_pending') ORDER BY 1`, db).rows;
+    expect(rows).toEqual([['enrolment_grant_live', 's', '0', 'boolean', 'f'], ['reset_pending', 's', '0', 'boolean', 'f'], ['second_step_required', 's', '0', 'boolean', 'f']]);
   });
   it('N1 (green today BY DESIGN, a pin): the exact set of app functions poly_app may EXECUTE, so a new one fails until someone reviews it [red if: a function is granted to poly_app, or one of these loses its grant]', () => {
     const got = must(`SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('poly_app', p.oid, 'EXECUTE') ORDER BY 1`, db).rows.map((r) => r[0]);

@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
+import { signUpEntry, tx } from './helpers/auth-tx';
 import { codeOf, fixture, fails, msgOf } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { ENTER_SESSION, attach, sessionWithHandle } from './helpers/handle';
@@ -227,6 +228,158 @@ describe('C-b the race on the exemption (two connections)', () => {
     const factor = Number(must(`SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'`, db).rows[0]![0]);
     const ent = Number(must(`SELECT count(*) FROM public.entity WHERE name = 'race2-${u.id}'`, db).rows[0]![0]);
     expect(factor === 0 && ent === 0 ? 'a' : factor === 1 && ent === 1 ? 'b' : `both-or-neither:${factor}/${ent}`).toMatch(/^(a|b)$/);
+  });
+});
+
+// POLY-169 (ruling R1.6; seceng conditions §6, R3 and R4): while a reset is pending, the mailed code mints a grant only after the code the
+// operator read out was confirmed in the same session.
+const operatorReset = (email: string) => tx(db, 'poly_operator', async (q) => (await q('SELECT app.reset_second_step($1)', [email])).rows[0].reset_second_step as string, true);
+const confirmReset = (q: any, code: string) => q('SELECT app.confirm_reset_code($1)', [code]).then((r: any) => r.rows[0].confirm_reset_code as boolean);
+const wrong8 = (code: string) => (code === '00000000' ? '00000001' : '00000000');
+/** A user whose second step the operator just reset, with the code the operator saw. Sessions are made after the reset, which deletes them. */
+async function pending() {
+  const u = await f.user({ enrolled: true });
+  const code = String(await operatorReset(u.email)); // eight digits (second-step-reset.test.ts R1 pins that)
+  return { ...u, code };
+}
+const grants = (uid: string) => Number(f.one(`SELECT count(*) FROM app.enrolment_grant WHERE user_id = '${uid}'`));
+const resetRow = (uid: string) => must(`SELECT attempts, coalesce(confirmed_session_id::text, ''), (voided_at IS NOT NULL)::text FROM app.reset_code WHERE user_id = '${uid}'`, db).rows[0];
+
+describe('POLY-169 R3: no enrolment grant while a reset is pending without the read-out code', () => {
+  const both = (u: { id: string }, s: string) => f.committed('poly_auth', u.id, s, async (q) => confirm(q, (await issue(q))!));
+
+  it('R3 [red]: the mailed code alone answers false, mints no grant and counts as a wrong entry; the same mailed code gives a grant after the read-out code [red if: confirm_email_challenge does not read app.reset_code, or it spends the challenge]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    const mailed = (await f.committed('poly_auth', u.id, s, issue))!;
+    expect(await f.committed('poly_auth', u.id, s, (q) => confirm(q, mailed))).toBe(false);
+    expect(grants(u.id)).toBe(0);
+    expect(must(`SELECT attempts, (used_at IS NULL)::text FROM app.email_challenge WHERE user_id = '${u.id}'`, db).rows).toEqual([['1', 'true']]);
+    expect(await f.committed('poly_auth', u.id, s, (q) => confirmReset(q, u.code))).toBe(true);
+    expect(await f.committed('poly_auth', u.id, s, (q) => confirm(q, mailed))).toBe(true);
+    expect(grants(u.id)).toBe(1);
+  });
+  it('R3 [red]: the read-out code and then the mailed code in one session mint a grant for that session [red if: the confirmation is not recorded]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    expect(await f.committed('poly_auth', u.id, s, (q) => confirmReset(q, u.code))).toBe(true);
+    expect(await both(u, s)).toBe(true);
+    expect(must(`SELECT session_id FROM app.enrolment_grant WHERE user_id = '${u.id}'`, db).rows).toEqual([[s]]);
+  });
+  it('R3 [red]: the read-out code confirmed in session A and the mailed code entered in session B mint no grant [red if: any confirmation counts, whatever the session]', async () => {
+    const u = await pending();
+    const a = f.session(u.id);
+    const b = f.session(u.id);
+    expect(await f.committed('poly_auth', u.id, a, (q) => confirmReset(q, u.code))).toBe(true);
+    expect(await both(u, b)).toBe(false);
+    expect(grants(u.id)).toBe(0);
+  });
+  it('R3 [red]: a confirmed read-out code that has since expired mints no grant, and the row stays [red if: only the confirmation is read, or expiry deletes the row]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    await f.committed('poly_auth', u.id, s, (q) => confirmReset(q, u.code));
+    must(`UPDATE app.reset_code SET created_at = now() - interval '31 minutes', expires_at = now() - interval '1 minute' WHERE user_id = '${u.id}'`, db);
+    expect(await both(u, s)).toBe(false);
+    expect(grants(u.id)).toBe(0);
+    expect(resetRow(u.id), 'still pending').toEqual(['0', s, 'false']);
+  });
+  it('R3 [red]: a confirmed code that was then voided mints no grant [red if: voided_at is not read at the grant]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    await f.committed('poly_auth', u.id, s, (q) => confirmReset(q, u.code));
+    must(`UPDATE app.reset_code SET voided_at = now() WHERE user_id = '${u.id}'`, db);
+    expect(await both(u, s)).toBe(false);
+    expect(grants(u.id)).toBe(0);
+  });
+  it("R3: another user's pending reset changes nothing for a user with none [red if: the row is not matched to the marker user]", async () => {
+    await pending();
+    const u = await f.user();
+    expect(await both(u, f.session(u.id))).toBe(true);
+  });
+});
+
+describe('POLY-169 R4: app.confirm_reset_code', () => {
+  const enter = (u: { id: string }, s: string, code: string) => f.committed('poly_auth', u.id, s, (q) => confirmReset(q, code));
+
+  it('R4 [red]: owner poly_govern, SECURITY DEFINER, empty search_path, returns boolean, EXECUTE poly_auth alone [red if: any of these differs]', () => {
+    const r = must(`SELECT pg_get_userbyid(proowner), prosecdef, array_to_string(proconfig, ','), prorettype::regtype::text, (SELECT string_agg(grantee::regrole::text, ',' ORDER BY grantee::regrole::text) FROM aclexplode(coalesce(proacl, acldefault('f', proowner))) WHERE privilege_type = 'EXECUTE' AND grantee <> proowner) FROM pg_proc WHERE oid = to_regprocedure('app.confirm_reset_code(text)')`, db).rows[0];
+    expect(r).toEqual(['poly_govern', 't', 'search_path=""', 'boolean', 'poly_auth']);
+  });
+  it('R4 [red]: a wrong code is false and counted; the right one after four wrong is true and records the session [red if: wrong entries are not counted, or fewer than five void it]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    for (let i = 1; i <= 4; i++) {
+      expect(await enter(u, s, wrong8(u.code))).toBe(false);
+      expect(resetRow(u.id)).toEqual([String(i), '', 'false']);
+    }
+    expect(await enter(u, s, u.code)).toBe(true);
+    expect(resetRow(u.id)!.slice(1)).toEqual([s, 'false']);
+  });
+  it('R4 [red]: the 5th wrong entry voids the code: the right one is then false, in any session [red if: there is no attempt limit]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    for (let i = 0; i < 5; i++) expect(await enter(u, s, wrong8(u.code))).toBe(false);
+    expect(resetRow(u.id)).toEqual(['5', '', 'true']);
+    expect(await enter(u, s, u.code)).toBe(false);
+    expect(await enter(u, f.session(u.id), u.code)).toBe(false);
+    expect(resetRow(u.id)![1], 'nothing was confirmed').toBe('');
+  });
+  // seceng A1.3: a malformed entry can never be right, so it is false and not counted. Spaces are the route's to strip.
+  it('R4 [red]: more than five malformed entries are each false, count nothing and leave the code usable [red if: a typo burns a try, or a malformed entry is accepted]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    for (const text of ['', u.code.slice(0, 7), `${u.code}0`, `${u.code.slice(0, 4)} ${u.code.slice(4)}`, `${u.code}\n`, 'abcdefgh']) {
+      expect(await enter(u, s, text), JSON.stringify(text)).toBe(false);
+      expect(resetRow(u.id), JSON.stringify(text)).toEqual(['0', '', 'false']);
+    }
+    expect(await enter(u, s, u.code)).toBe(true);
+  });
+  it('R4 [red]: expired, no pending reset and a null input are each false and confirm nothing [red if: any refusal is accepted or raises]', async () => {
+    const expired = await pending();
+    const se = f.session(expired.id);
+    must(`UPDATE app.reset_code SET created_at = now() - interval '31 minutes', expires_at = now() - interval '1 minute' WHERE user_id = '${expired.id}'`, db);
+    expect(await enter(expired, se, expired.code), 'expired').toBe(false);
+    const none = await f.user();
+    expect(await enter(none, f.session(none.id), '12345678'), 'no pending reset').toBe(false);
+    const u = await pending();
+    const s = f.session(u.id);
+    expect(await enter(u, s, null as never), 'null').toBe(false);
+    expect(resetRow(u.id)![1]).toBe('');
+  });
+  it('R4 [red]: a right entry can be repeated in a later session while the code lives, and the newest session is the confirmed one [red if: the code is single-use]', async () => {
+    const u = await pending();
+    const a = f.session(u.id);
+    expect(await enter(u, a, u.code)).toBe(true);
+    const b = f.session(u.id);
+    expect(await enter(u, b, u.code)).toBe(true);
+    expect(resetRow(u.id)![1]).toBe(b);
+  });
+  it("R4 [red]: another user's code is false for this user and does not touch theirs [red if: the code is looked up by hash alone]", async () => {
+    const a = await pending();
+    const b = await pending();
+    expect(await enter(a, f.session(a.id), b.code)).toBe(false);
+    expect(resetRow(b.id)).toEqual(['0', '', 'false']);
+  });
+  it('R4 [red]: every text but the exact call is refused 42501 "a second-step definer must be called on its own" [red if: the exact-call check is missing]', async () => {
+    const u = await pending();
+    const s = f.session(u.id);
+    for (const text of ['SELECT app.confirm_reset_code($1) AS c', 'select app.confirm_reset_code($1)', '/* x */ SELECT app.confirm_reset_code($1)', 'SELECT app.confirm_reset_code($1), 1', 'SELECT app.confirm_reset_code($1) WHERE true', 'SELECT * FROM app.confirm_reset_code($1)']) {
+      const x = await f.marked('poly_auth', u.id, s, (q) => fails(q(text, [u.code])));
+      expect([codeOf(x), msgOf(x)], text).toEqual(['42501', 'a second-step definer must be called on its own']);
+    }
+    expect(resetRow(u.id)).toEqual(['0', '', 'false']);
+  });
+  it('R4 [red]: with no marker, and under a sign-up marker with no session, it is refused 42501 "no user in context" [red if: it runs without a user and a session]', async () => {
+    const bare = await fails(tx(db, 'poly_auth', (q) => q('SELECT app.confirm_reset_code($1)', ['12345678'])));
+    expect([codeOf(bare), msgOf(bare)]).toEqual(['42501', 'no user in context']);
+    const signup = await tx(db, 'poly_auth', async (q) => { await signUpEntry(q, crypto.randomUUID()); return fails(q('SELECT app.confirm_reset_code($1)', ['12345678'])); });
+    expect([codeOf(signup), msgOf(signup)]).toEqual(['42501', 'no user in context']);
+  });
+  it('R4 [red]: poly_app, poly_worker and poly_operator are refused 42501 by permission [red if: a second role may execute it]', async () => {
+    for (const role of ['poly_app', 'poly_worker', 'poly_operator']) {
+      const x = await fails(tx(db, role, (q) => q('SELECT app.confirm_reset_code($1)', ['12345678'])));
+      expect([codeOf(x), msgOf(x)], role).toEqual(['42501', 'permission denied for function confirm_reset_code']);
+    }
   });
 });
 

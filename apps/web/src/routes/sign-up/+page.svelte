@@ -11,6 +11,7 @@
   import { extractInvitationCode } from '../../lib/auth/invitation-code';
   import { BUSY_HOLD_MS, PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
+  import { forgetEnrolled, offerPath } from '../../lib/auth/passkey-offer';
   import { startProvider } from '../../lib/auth/start-provider';
   import Icon from '../../lib/shell/Icon.svelte';
 
@@ -49,6 +50,7 @@
   const needsCode = $derived(!held && typed === null && opening === null);
 
   onMount(() => {
+    forgetEnrolled(); // a new account's first landing is the offer, whatever this tab did before
     const url = new URL(location.href);
     if (held) heldToken = url.searchParams.get('invitation') ?? '';
     if (url.searchParams.has('invitation')) {
@@ -70,7 +72,8 @@
     codeEl?.focus();
   }
 
-  function useDifferentCode(e: MouseEvent) {
+  /** The refusal pages' way to the email form (a held code is never offered a swap: DESIGN 5.15). */
+  function useEmailInstead(e: MouseEvent) {
     e.preventDefault();
     if (!waiting) void manual(false);
   }
@@ -127,7 +130,7 @@
       if (turnedAway) {
         serverBusy = true;
         hold = BUSY_HOLD_MS;
-      } else if (res.ok) location.assign('/settings/second-step?setup=1'); // R1.1: the set-up dialog opens on Settings (a held manager is sent there anyway)
+      } else if (res.ok) location.assign(offerPath('/')); // DESIGN 5.11: every new invitee lands on the offer's page, waiting state first
       else if (res.status === 429) error = TOO_MANY;
       else if (res.status === 403 && body.code === 'invitation_required') await manual(true);
       else if (res.status === 400 && passwordRefusal(body.code)) await refusePassword(passwordRefusal(body.code)!);
@@ -163,12 +166,14 @@
       </div>
     {:else}
       <div class="auth-note" role="status">
-        <Icon name="info" class="size-3.5" />
+        <Icon name="mail" class="size-3.5" />
         <span><strong>Invited?</strong> Open the link in your invitation email, or paste its code below and continue with {providerName} again.</span>
       </div>
     {/if}
 
-    <CodeField bind:value={code} bind:input={codeEl} />
+    <div class="invite-ready invite-ready--field">
+      <CodeField bind:value={code} bind:input={codeEl} help={refusal.kind === 'address' ? undefined : 'It’s in your invitation email.'} />
+    </div>
     <button
       type="button"
       class="btn btn-dark auth-submit"
@@ -181,8 +186,9 @@
     </button>
     {#if needsCode}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
     {#if error}<p class="cap-error" role="alert">{error}</p>{/if}
+    <p class="auth-after">Then you set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint.</p>
 
-    <p class="auth-signup-line">Or <a href="/sign-up" onclick={useDifferentCode}>create your account with email and password</a></p>
+    <p class="auth-signup-line">Or <a href="/sign-up" onclick={useEmailInstead}>create your account with email and password</a></p>
     {#if refusal.kind === 'address'}
       <p class="auth-signup-line">Want to use a different address? Ask the person who invited you to send the invitation there.</p>
       <p class="auth-signup-line">Already have an account here? <a href="/sign-in">Sign in with your email and password</a>; you can link {providerName} in Settings afterwards.</p>
@@ -193,43 +199,37 @@
     {/if}
   {:else}
     <h1 class="auth-title">Create your account</h1>
-    <p class="auth-subtitle">Accounts on this instance are by invitation.</p>
+    <p class="auth-subtitle">{held ? 'You’ve been invited to Polycarpic.' : 'Accounts here are by invitation.'}</p>
 
     {#if notice}
       <div class="auth-note auth-note--caution" role="alert" tabindex="-1" bind:this={noteEl}>
         <Icon name="alert" class="size-3.5" />
-        <span><strong>{PROVIDER_NAME[notice.provider]} sign-in didn’t finish.</strong> Nothing was created. Paste your invitation code again and retry, or open the link in your invitation email.</span>
+        <span><strong>{PROVIDER_NAME[notice.provider]} sign-in didn’t finish.</strong> Nothing was created. Open the link in your invitation email again, or paste its code below and retry.</span>
       </div>
     {/if}
 
+    <!-- The invitation first: context, not a step. A held token is never shown, and nothing says it is valid before the account is made. -->
     {#if held}
-      <div class="auth-field">
-        <span class="auth-field-label" id="invitation-label">Invitation</span>
-        <div class="invite-held" role="group" aria-labelledby="invitation-label">
-          <span class="badge"><Icon name="link" class="size-3.5" />Invitation from your link</span>
-          <span>Checked when you create your account.</span>
-        </div>
-        <p class="field-help">
-          {#if opening}
-            <span class="link" aria-disabled="true">Use a different code</span>
-          {:else}
-            <a href="/sign-up" onclick={useDifferentCode}>Use a different code</a>
-          {/if}
-        </p>
+      <div class="invite-ready" role="note">
+        <Icon name="mail-check" class="size-4" />
+        <span><strong>Your invitation is ready.</strong> We took the code from your invitation email, so there’s nothing to type. It’s checked when your account is created.</span>
       </div>
     {:else}
-      <CodeField bind:value={code} bind:input={codeEl} invalid={codeError} />
-      <!-- With no provider buttons the line sits under the field; it is what the blocked submit reads. -->
-      {#if needsCode && !hasProviders}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
+      <div class="invite-ready invite-ready--field">
+        <CodeField bind:value={code} bind:input={codeEl} invalid={codeError} />
+      </div>
     {/if}
 
-    <div class="auth-section-break">{hasProviders ? 'Then create your account, with Google, GitHub or email' : 'Then create your account with email'}</div>
     {#if hasProviders}
+      <p class="auth-choose">Choose one way to create your account</p>
       <ProviderButtons providers={data.providers} {opening} blocked={(!usable && opening === null) || busy} describedby={needsCode ? 'need-code' : undefined} onchoose={choose} />
       {#if needsCode}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
       <div class="auth-divider" aria-hidden="true">or</div>
     {:else}
-      <NoProviders localHost={data.localHost} page="sign-up" />
+      <p class="auth-choose">Create your account with your email and a password</p>
+      <NoProviders localHost={data.localHost} />
+      <!-- With no provider buttons this is what the blocked submit reads. -->
+      {#if needsCode}<p class="auth-help" id="need-code">Enter your invitation code first.</p>{/if}
     {/if}
 
     <form method="post" action="/sign-up" onsubmit={submit}>
@@ -251,9 +251,11 @@
       <button type="submit" class="btn btn-default auth-submit" aria-disabled={!usable || waiting ? 'true' : undefined} aria-describedby={serverBusy ? 'sign-up-busy' : needsCode ? 'need-code' : undefined}>Create account</button>
       {#if serverBusy}<div class="auth-note" id="sign-up-busy" role="status"><Icon name="clock" class="size-3.5" /><span>{SERVER_BUSY}</span></div>{/if}
     </form>
+    <!-- What follows, said before any way is chosen is taken (R1.5). True for an operator invitation too, which shares nothing. -->
+    <p class="auth-after">{hasProviders ? 'Whichever you choose, you then set up' : 'Then you set up'} multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint. What’s been shared with you appears once it’s done.</p>
 
     <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in</a></p>
-    <p class="auth-signup-line">No invite? Set up your own instance</p>
+    {#if !held && !codeError && !notice}<p class="auth-signup-line">No invitation? Set up your own instance</p>{/if}
     <p class="auth-legal-footer">By creating an account you agree to our Terms of Service and Privacy Policy.</p>
   {/if}
 </AuthShell>

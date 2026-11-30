@@ -161,9 +161,12 @@ describe('B4: the guard\'s positive case, with a live handle', () => {
     expect(JSON.parse(r.body).type).toBe('data');
   });
 
-  it('a random handle is the 303 to sign-in and the cookie is cleared  [red if: a dead handle leaves the cookie, or is let in]', async () => {
+  it('a random handle is the 303 to sign-in, marked ended, and the cookie is cleared; no handle is the same 303 unmarked  [red if: a dead handle leaves the cookie, or is let in, or a visitor who never had a session is told they were signed out]', async () => {
     const r = await ask('/dashboard', { headers: { cookie: `${HANDLE_COOKIE}=${'a'.repeat(43)}` } });
-    expect([r.status, r.headers.location]).toEqual([303, '/sign-in?next=%2Fdashboard']);
+    // POLY-169, DESIGN 5.16: a dead or expired handle goes to /sign-in?ended=1, which says "You were signed out."
+    expect([r.status, r.headers.location]).toEqual([303, '/sign-in?ended=1&next=%2Fdashboard']);
+    const none = await ask('/dashboard');
+    expect([none.status, none.headers.location, none.headers['set-cookie']]).toEqual([303, '/sign-in?next=%2Fdashboard', undefined]);
     // F1: exactly one Set-Cookie, the clearing of web's own handle, every attribute
     expect(([] as string[]).concat(r.headers['set-cookie'] ?? [])).toEqual([`${HANDLE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`]);
   });

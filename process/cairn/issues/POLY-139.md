@@ -10,7 +10,7 @@ labels: [design]
 priority: null
 pr: null
 created: 2026-11-11
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 POLY-86 shipped placeholder pages for `/sign-in` and Settings → Sessions because DESIGN has no screen for either (ruling follow-up 1; verdict follow-up 14).
@@ -52,3 +52,19 @@ From POLY-168's design review (`process/cairn/reviews/POLY-168/design-review.md`
 ### @team-lead — 2026-11-29
 
 From POLY-170's design review (`process/cairn/reviews/POLY-170/design-review.md` @ c5beeb08), F4 (Low, older than POLY-170): on Sign up, the note shown on a home box running on a local network name says "Sign in with your email, password and second step", which is Sign in's line. Also F3 (optional): the dialog busy note's styling is copied in three files; one shared component would keep them in step.
+
+### @team-lead — 2026-11-30
+
+Design follow-ups from POLY-169 (ux-169's list of 2026-11-30, each below that loop's pre-merge bar: nothing untrue, nothing broken at desktop or 390 px, no seceng condition). Take them as one batch.
+From the comparison of the built screens:
+1. The forced set-up page (Settings with a required method not yet set up): "Set up multi-factor authentication" is built as an outlined button; DESIGN draws it as the primary (green) action. Seen by the lead in qa's final phone capture; ux-designer to confirm. Do this one first: it is the page a reset viewer is held on.
+2. Set-up dialog, two codes refused: the read-out field takes the invalid (destructive) border beside its error, as every other refused field does.
+3. Sign up, invite-only and address states: the usual gap between the invitation panel and "Continue with Google".
+4. Sign up, busy: hold only "Create account" for 3 seconds (DESIGN 5.15); Google and GitHub stay usable.
+5. Settings, method rows: dates as "Added Nov 29, 2026", not "2026-11-30".
+Design work not done in POLY-169:
+6. Passkey name: prefill "Name this passkey" from the device; an empty name shows as "Passkey", so two passkeys look alike.
+7. Dark mode: no POLY-169 screen was checked in dark mode (passkey notes, the invitation panel's tint, the waiting banner, the method cards); check contrast against DESIGN's accessibility section.
+8. The phone menu: DESIGN draws no sidebar sheet for phone width; the build has one. Also recorded on POLY-133.
+9. Sign in and Sign up account lines: DESIGN left-aligns them, the build centres them; pick one.
+Filed elsewhere: the invitation email and naming the entity and inviter on the waiting page (POLY-129); the entity selector reading "No entity" (POLY-133).

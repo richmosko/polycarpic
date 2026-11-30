@@ -53,10 +53,18 @@ describe('pinned options (criterion 2)', () => {
     expect(o.emailVerification?.autoSignInAfterVerification).toBeUndefined();
   });
 
-  it('session: freshAge 30 days, expiresIn 7 days, updateAge 1 day, cookieCache off  [red if: a window drifts or a revoked session survives in a cookie cache]', () => {
+  // POLY-169 K1 (seceng conditions §1): what lets the button work with no address, and what makes one passkey two factors.
+  it('passkey: residentKey and userVerification are required, and the attestation type is left at none  [red if: either is preferred, or an attestation is asked for]', () => {
+    const p = o.plugins.find((x: any) => x.id === 'passkey');
+    expect(p.options.authenticatorSelection).toStrictEqual({ residentKey: 'required', userVerification: 'required' });
+    expect(p.options.attestationType).toBeUndefined();
+  });
+
+  // POLY-169 I1, I2 (seceng conditions §5): a session lives a day from its last use; BetterAuth refreshes it at most hourly.
+  it('session: freshAge 30 days, expiresIn 1 day, updateAge 1 hour, cookieCache off  [red if: a window drifts or a revoked session survives in a cookie cache]', () => {
     expect(o.session.freshAge).toBe(30 * 86400);
-    expect(o.session.expiresIn).toBe(7 * 86400);
-    expect(o.session.updateAge).toBe(86400);
+    expect(o.session.expiresIn).toBe(86400);
+    expect(o.session.updateAge).toBe(3600);
     expect(o.session.cookieCache?.enabled ?? false).toBe(false);
   });
 

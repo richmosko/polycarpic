@@ -7,6 +7,12 @@ export type ProviderRow = { provider: Provider; account: LinkedAccount | null; o
 
 export const hasPassword = (accounts: readonly LinkedAccount[]): boolean => accounts.some((a) => a.providerId === 'credential');
 
+/** The providers an account signs in with, as the set-up dialog names them: "Google", or "Google or GitHub" for both (and when none is known). */
+export function providerNames(accounts: readonly LinkedAccount[]): string {
+  const linked = PROVIDER_ORDER.filter((p) => accounts.some((a) => a.providerId === p));
+  return (linked.length ? linked : PROVIDER_ORDER).map((p) => PROVIDER_NAME[p]).join(' or ');
+}
+
 export function providerRows(configured: readonly Provider[], accounts: readonly LinkedAccount[]): ProviderRow[] {
   return PROVIDER_ORDER.filter((p) => configured.includes(p)).map((provider) => {
     const account = accounts.find((a) => a.providerId === provider) ?? null;

@@ -2,7 +2,7 @@
 // D7 is decided (b) (Addendum 5): a backup code is a re-check, so the backup-code path (A3.3, T6) is tested here, and `method_refused` is gone.
 // Every refusal reads `recent_auth_at` back unchanged. Titles end [red if: ...]. Red today: the three routes are not in AUTH_ROUTES (404) and 0019 does not exist.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { PW, boot, post, teardown, type Env } from './helpers/auth';
+import { PW, boot, get, jar, post, teardown, type Env } from './helpers/auth';
 import { sessionWithHandle } from './helpers/handle';
 import { PATHS, factor, lapseLock, lockMinutes, recordCount, streakOf, wrongTotp, type Factor } from './helpers/lock';
 import { codeOf, fails, fixture, refusedUnchanged, totp } from './helpers/second-step';
@@ -446,6 +446,72 @@ describe('T8 the window, on the database clock', () => {
     expect(await probe(f, s), '299 s').toBe(200);
     age(301);
     expect(await probe(f, s), '301 s').toBe(403);
+  });
+});
+
+// POLY-169 O3, O4 (seceng conditions §3).
+describe("POLY-169 O3: a sign-in's own second step is not a re-check", () => {
+  it('a passkey sign-in stamps no recent_auth_at, and a step-up action on its session is 403 step_up_required [red if: the button stamps the session, so a first minute allows adding or removing a method unasked]', async () => {
+    const auth = await e.mk();
+    const u = e.seedUser({ secondStepAt: true });
+    const k = addPasskey(u.id);
+    const g = await e.handle(get('/passkey/generate-authenticate-options'), auth);
+    const opt = (await g.clone().json()) as any;
+    const r = await e.handle(post('/passkey/verify-authentication', { response: k.assert(opt, 1) }, jar('', g)), auth);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(must(`SELECT coalesce(recent_auth_at::text, 'NULL') FROM public.session WHERE user_id = '${u.id}'`, e.db).rows).toEqual([['NULL']]);
+    const step = await e.handle(post('/two-factor/generate-backup-codes', { password: PW }, jar('', r)), auth);
+    expect([step.status, (await json(step)).code]).toEqual([403, 'step_up_required']);
+  });
+});
+
+describe('POLY-169 O4: Confirm it\'s you by code on an account with no password', () => {
+  /** An enrolled authenticator-app user whose only sign-in is a provider, on a session created `ageSeconds` ago with no stamp. */
+  async function providerOnly(ageSeconds: number) {
+    const f = await factor(e, mails);
+    must(`DELETE FROM public.account WHERE user_id = '${f.u.id}'; INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('g-${f.u.id}', 'google', '${f.u.id}', now())`, e.db);
+    const s = await stale(f);
+    must(`UPDATE public.session SET created_at = now() - interval '${ageSeconds} seconds' WHERE id = '${s.id}'`, e.db);
+    return { f, s };
+  }
+  const without = (f: Factor, s: S, challengeId: string, o: Record<string, unknown>) => call(f, s, '/second-step/reauth', { challengeId, ...o });
+  const RECENT = { code: 'recent_sign_in_required', message: 'recent_sign_in_required' };
+
+  it('O4 [red]: a TOTP code with no password, on a session under 300 s old: 200 {status: true} and the stamp [red if: the route still demands a password of an account with none]', async () => {
+    const { f, s } = await providerOnly(240);
+    const b = await begin(f, s);
+    const r = await without(f, s, b.j.challengeId, { code: totp(f.secret, Date.now() + 30_000) });
+    expect([r.status, await json(r)]).toEqual([200, { status: true }]);
+    expect(stamp(s.id)).not.toBe('NULL');
+  });
+  it('O4 [red]: a backup code the same way [red if: only the TOTP path takes the fresh session]', async () => {
+    const { f, s } = await providerOnly(240);
+    const b = await call(f, s, '/second-step/reauth/begin', { method: 'backup_code' });
+    const r = await without(f, s, (await json(b)).challengeId, { backupCode: f.next() });
+    expect([r.status, await json(r)]).toEqual([200, { status: true }]);
+    expect(stamp(s.id)).not.toBe('NULL');
+  });
+  it('O4 [red]: the right code on a session 301 s old is 403 recent_sign_in_required, with no stamp [red if: the code alone confirms on any session]', async () => {
+    const { f, s } = await providerOnly(301);
+    const b = await begin(f, s);
+    const r = await without(f, s, b.j.challengeId, { code: totp(f.secret, Date.now() + 30_000) });
+    expect([r.status, await json(r)]).toEqual([403, RECENT]);
+    expect(stamp(s.id)).toBe('NULL');
+  });
+  it('O4 [red]: a wrong code on a fresh session is 403 step_up_failed and is counted against the factor [red if: a password-less re-check has no counter]', async () => {
+    const { f, s } = await providerOnly(240);
+    const b = await begin(f, s);
+    const r = await without(f, s, b.j.challengeId, { code: wrongTotp(f.secret) });
+    expect([r.status, (await json(r)).code]).toEqual([403, 'step_up_failed']);
+    expect(must(`SELECT failed_verification_count FROM public.two_factor WHERE user_id = '${f.u.id}'`, e.db).rows[0]![0]).toBe('1');
+    expect(stamp(s.id)).toBe('NULL');
+  });
+  it('O4 pin: an account WITH a password cannot leave it out, fresh session or not: 400 invalid_request, no stamp [red if: a fresh session replaces the password for every account]', async () => {
+    const { f, s } = await setup();
+    const b = await begin(f, s);
+    const r = await without(f, s, b.j.challengeId, { code: totp(f.secret, Date.now() + 30_000) });
+    expect([r.status, (await json(r)).code]).toEqual([400, 'invalid_request']);
+    expect(stamp(s.id)).toBe('NULL');
   });
 });
 

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Styled screen — Passkey offer after sign-in (/passkey-offer)</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../screen.css">
+<script>(function(){var set=function(){var s=location.hash.slice(1),all=document.querySelectorAll(".auth-state"),hit=null;all.forEach(function(e){if(e.dataset.state===s)hit=e;});hit=hit||all[0];all.forEach(function(e){e.classList.toggle("is-shown",e===hit);});};addEventListener("DOMContentLoaded",set);addEventListener("hashchange",set);})();</script>
+</head>
+<body>
+<!-- Passkey offer: /passkey-offer, a signed-in page in Login's split layout, one thing on it. The client sends a person here after any sign-in that used no passkey (a password, a code or backup code, Google, GitHub, a magic link), then on to `next`. A passkey sign-in goes straight to `next`. Gated like every page: a user the set-up page holds meets that page instead. The server knows nothing of the device, so the page follows every such sign-in unless this device chose Not now. Not now is remembered on this device only (local storage, never a credential, never sent to the server) and goes on to `next`; clearing the browser's data brings the offer back. Settings → Add passkey stays available. On an account with no password (Google or GitHub only), the line "your password, a code we email you, then your device’s prompt" in #invitation-waiting and #offer reads "a code we email you, then your device’s prompt". States by URL hash: #invitation-waiting (default; app.my_second_step() reports invitations_waiting > 0 and no multi-factor authentication: where every new invitee lands after Sign up, and again at each sign-in until they enrol. It names no entity, owner or inviter and gives no count when there is one; with more than one the title reads "2 invitations are waiting for you" and "open it" becomes "open them". Not now here is not remembered, and goes to the dashboard of their own Person, which carries the same message as a banner, dashboard.html#invitation-waiting. Set up multi-factor authentication opens the set-up dialog; finishing it seats them, and they go to the dashboard of the entity shared with them); #offer (no multi-factor authentication yet, own unshared Person only: Set up a passkey opens the set-up dialog over this page, second-step-dialog.html, at step 1, passkey card chosen at the method step); #offer-add (multi-factor authentication is on: Add a passkey opens Confirm it's you over this page, settings.html#step-up-states, then the device's prompt); #add-wait (the prompt is open); #add-error (no passkey created); #added-held (added; it signs in from a day after it was added, and a mail says so; Continue goes to `next`). -->
+<div class="auth-shell">
+  <main class="auth-form-pane">
+    <div class="auth-logo"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span>Polycarpic</span></div>
+    <div class="auth-form-inner">
+      <div class="auth-state" data-state="invitation-waiting">
+        <h1 class="auth-title">An invitation is waiting for you</h1>
+        <p class="auth-subtitle">Set up multi-factor authentication to open it. It’s a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint.</p>
+        <p class="auth-body">It takes about two minutes: your password, a code we email you, then your device’s prompt. As soon as it’s done, what’s been shared with you appears.</p>
+        <button class="btn btn-default auth-submit" type="button">Set up multi-factor authentication</button>
+        <div class="auth-actions"><a class="btn btn-outline" href="dashboard.html#invitation-waiting">Not now</a></div>
+        <p class="auth-signup-line">Until then you see only your own account. This page comes back each time you sign in while an invitation is waiting.</p>
+      </div>
+      <div class="auth-state" data-state="offer">
+        <h1 class="auth-title">Sign in with one glance next time</h1>
+        <p class="auth-subtitle">Set up a passkey and you won’t need your password here. Face ID, your fingerprint or your device PIN is enough.</p>
+        <p class="auth-body">It also turns on multi-factor authentication, the check that keeps someone who learns your password away from your books. It takes about two minutes: your password, a code we email you, then your device’s prompt.</p>
+        <button class="btn btn-default auth-submit" type="button">Set up a passkey</button>
+        <div class="auth-actions"><a class="btn btn-outline" href="dashboard.html">Not now</a></div>
+        <p class="auth-signup-line">Not now won’t ask again on this device. You can set up a passkey any time in Settings.</p>
+      </div>
+      <div class="auth-state" data-state="offer-add">
+        <h1 class="auth-title">Use a passkey on this device?</h1>
+        <p class="auth-subtitle">Next time, sign in with Face ID, your fingerprint or this device’s PIN, instead of your password and a code.</p>
+        <p class="auth-body">We’ll ask you to confirm it’s you first. A new passkey can sign you in from a day after you add it.</p>
+        <button class="btn btn-default auth-submit" type="button">Add a passkey</button>
+        <div class="auth-actions"><a class="btn btn-outline" href="dashboard.html">Not now</a></div>
+        <p class="auth-signup-line">Not now won’t ask again on this device. You can add a passkey any time in Settings.</p>
+      </div>
+      <div class="auth-state" data-state="add-wait">
+        <h1 class="auth-title">Use a passkey on this device?</h1>
+        <div class="auth-wait" role="status"><span class="auth-wait-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span>Follow your device’s prompt to create the passkey.</span></div>
+        <div class="auth-actions"><a class="btn btn-outline" href="#offer-add">Cancel</a></div>
+      </div>
+      <div class="auth-state" data-state="add-error">
+        <h1 class="auth-title">Use a passkey on this device?</h1>
+        <div class="cap-error" role="alert" style="margin:0 0 16px;">The passkey wasn’t created. The prompt may have been closed, or this device can’t make one. Try again, or carry on without one.</div>
+        <button class="btn btn-default auth-submit" type="button">Try again</button>
+        <div class="auth-actions"><a class="btn btn-outline" href="dashboard.html">Not now</a></div>
+      </div>
+      <div class="auth-state" data-state="added-held">
+        <h1 class="auth-title">Your passkey is added</h1>
+        <div class="auth-wait" role="status"><span class="auth-wait-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span>It can sign you in from tomorrow: a new passkey works for sign-in a day after it was added. Until then, sign in as you did today.</span></div>
+        <a class="btn btn-default auth-submit" href="dashboard.html">Continue</a>
+        <p class="auth-signup-line">We’ve emailed you about it. If you didn’t add it, the email lets you cancel it.</p>
+      </div>
+    </div>
+  </main>
+  <div class="auth-visual-pane">
+    <img class="visual-art"
+         src="../brand/polycarpic-bg-forest.jpeg"
+         srcset="../brand/polycarpic-bg-forest.jpeg 1024w,
+                 ../brand/polycarpic-bg-forest-2048.jpeg 2048w,
+                 ../brand/polycarpic-bg-forest-3072.jpeg 3072w"
+         sizes="(min-aspect-ratio: 2/1) calc(50vw - 24px), calc(100vh - 48px)"
+         alt="" aria-hidden="true">
+  </div>
+</div>
+</body>
+</html>

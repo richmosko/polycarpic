@@ -45,8 +45,8 @@ export async function createCredential(o: CreationOptionsJSON): Promise<Record<s
 }
 
 /** navigator.credentials.get for BetterAuth's options; resolves the `response` body of /passkey/verify-authentication, or null if cancelled. */
-export async function getCredential(o: RequestOptionsJSON): Promise<Record<string, unknown> | null> {
-  const cred = (await navigator.credentials.get({ publicKey: { ...o, challenge: unb64u(o.challenge), allowCredentials: descriptors(o.allowCredentials) } }).catch(() => null)) as PublicKeyCredential | null;
+export async function getCredential(o: RequestOptionsJSON, signal?: AbortSignal): Promise<Record<string, unknown> | null> {
+  const cred = (await navigator.credentials.get({ publicKey: { ...o, challenge: unb64u(o.challenge), allowCredentials: descriptors(o.allowCredentials) }, signal }).catch(() => null)) as PublicKeyCredential | null;
   if (!cred) return null;
   const r = cred.response as AuthenticatorAssertionResponse;
   return {

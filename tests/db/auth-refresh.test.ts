@@ -43,14 +43,16 @@ describe('C8 the cookie lives to the cap', () => {
 });
 
 describe('C8 the day tests (the row is the control)', () => {
-  it('a web request on day 6 (enter_session) slides expires_at to at least day 13, and a page on day 8 enters with no new cookie [red if: the web path does not slide, or re-issues a cookie]', async () => {
+  // POLY-169 I2: the idle bound is one day; a request with 23 h or less left moves it to now + 24 h.
+  it('a web request on day 6 (enter_session) with 12 h left slides expires_at to a day ahead, and a page on day 8 enters with no new cookie [red if: the web path does not slide to one day, or re-issues a cookie]', async () => {
     const u = e.seedUser();
     const { res } = await e.signIn(u.email);
     const h = handleOf(res)!;
-    age(e, u.id, { createdDaysAgo: 6, expiresInDays: 1, updatedDaysAgo: 5 });
+    age(e, u.id, { createdDaysAgo: 6, expiresInDays: 0.5, updatedDaysAgo: 1 });
     await e.dbm.withSession(h, async () => 1);
-    expect(expiresInDays(e, u.id)).toBeGreaterThan(6.9);
-    age(e, u.id, { createdDaysAgo: 8, updatedDaysAgo: 2 });
+    expect(expiresInDays(e, u.id)).toBeGreaterThan(0.99);
+    expect(expiresInDays(e, u.id)).toBeLessThanOrEqual(1);
+    age(e, u.id, { createdDaysAgo: 8, updatedDaysAgo: 1 });
     await e.dbm.withSession(h, async () => 1); // a page on day 8: still live, and web has no cookie to set
   });
   it('with no request after day 0, the day-8 page is refused by handle, and the next /api/auth request deletes the row [red if: the idle bound is not enforced through both doors]', async () => {
@@ -70,6 +72,37 @@ describe('C8 the day tests (the row is the control)', () => {
     const fresh = await e.signIn(u.email);
     const created = Number(must(`SELECT extract(epoch FROM (created_at + interval '30 days' - now())) FROM public.session WHERE user_id = '${u.id}' ORDER BY created_at DESC LIMIT 1`, e.db).rows[0]![0]);
     expect(Math.abs(maxAge(sessionCookie(fresh.res))! - created)).toBeLessThan(60);
+  });
+});
+
+// POLY-169 I2, I5(a) (seceng conditions §5): BetterAuth's side of the idle clock, through the real handler's session read.
+describe("POLY-169 I2: an /api/auth request slides the session once 23 hours or less remain", () => {
+  const row = (uid: string) => must(`SELECT xmin::text, expires_at::text, extract(epoch FROM (expires_at - now()))::float8::text FROM public.session WHERE user_id = '${uid}'`, e.db).rows[0]!;
+  /** A real sign-in, then the row as it would be with `left` of its day remaining. */
+  async function aged(left: string) {
+    const u = e.seedUser();
+    const { cookie } = await e.signIn(u.email);
+    must(`UPDATE public.session SET created_at = now() - interval '2 days', updated_at = now() - (interval '24 hours' - interval '${left}') WHERE user_id = '${u.id}'`, e.db);
+    must(`UPDATE public.session SET expires_at = now() + interval '${left}' WHERE user_id = '${u.id}'`, e.db);
+    return { ...u, cookie };
+  }
+  it('I2 [red]: with 23 h 30 m left (used 30 minutes ago) a request writes nothing [red if: updateAge is not one hour, or every request writes]', async () => {
+    const u = await aged('23 hours 30 minutes');
+    const before = row(u.id).slice(0, 2);
+    expect((await e.handle(get('/list-accounts', u.cookie))).status).toBe(200);
+    expect(row(u.id).slice(0, 2)).toEqual(before);
+  });
+  it('I2 [red]: with 22 h 59 m left a request moves expires_at to now + 24 h [red if: BetterAuth does not refresh after an hour, or writes another length]', async () => {
+    const u = await aged('22 hours 59 minutes');
+    expect((await e.handle(get('/list-accounts', u.cookie))).status).toBe(200);
+    const seconds = Number(row(u.id)[2]);
+    expect(seconds).toBeGreaterThan(86400 - 60);
+    expect(seconds).toBeLessThanOrEqual(86400 + 1);
+  });
+  it('I5(a) pin: a session whose expires_at has passed is 401 on /api/auth [red if: BetterAuth serves an expired row]', async () => {
+    const u = await aged('1 hour');
+    must(`UPDATE public.session SET expires_at = now() - interval '1 second' WHERE user_id = '${u.id}'`, e.db);
+    expect((await e.handle(get('/list-accounts', u.cookie))).status).toBe(401);
   });
 });
 

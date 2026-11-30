@@ -11,11 +11,13 @@ export const sessionCookieName = (res: Response) => res.headers.getSetCookie().m
 
 /** Set a session row's age through SQL (the idle bound and the cap are row facts, so no timer is faked). */
 export function age(e: Env, userId: string, o: { createdDaysAgo?: number; expiresInDays?: number; updatedDaysAgo?: number }): void {
+  // POLY-169 I3: expires_at is clamped against the row's created_at at the write of expires_at. It is written first and created_at after,
+  // alone, so a row past the cap can still hold an expiry that is ahead.
   const sets: string[] = [];
   if (o.createdDaysAgo !== undefined) sets.push(`created_at = now() - interval '${o.createdDaysAgo} days'`);
-  if (o.expiresInDays !== undefined) sets.push(`expires_at = now() + interval '${o.expiresInDays} days'`);
   if (o.updatedDaysAgo !== undefined) sets.push(`updated_at = now() - interval '${o.updatedDaysAgo} days'`);
-  must(`UPDATE public.session SET ${sets.join(', ')} WHERE user_id = '${userId}'`, e.db);
+  if (o.expiresInDays !== undefined) must(`UPDATE public.session SET expires_at = now() + interval '${o.expiresInDays} days' WHERE user_id = '${userId}'`, e.db);
+  if (sets.length) must(`UPDATE public.session SET ${sets.join(', ')} WHERE user_id = '${userId}'`, e.db);
 }
 export const expiresInDays = (e: Env, userId: string): number => Number(must(`SELECT extract(epoch FROM (expires_at - now()))/86400 FROM public.session WHERE user_id = '${userId}' ORDER BY created_at DESC LIMIT 1`, e.db).rows[0]![0]);
 export const sessionRows = (e: Env, userId: string) => e.count(`SELECT 1 FROM public.session WHERE user_id = '${userId}'`);

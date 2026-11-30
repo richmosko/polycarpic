@@ -183,7 +183,7 @@ test.describe('spec 6b: closing the dialog four ways leaves no state (Lou)', () 
       else if (how === 'escape') await page.keyboard.press('Escape');
       else await page.mouse.click(2, 2);
       await expect(dlg).toBeHidden();
-      await page.getByRole('button', { name: 'Set up second step' }).first().click(); // reopened in the same page: no reload to wipe the state for it
+      await page.getByRole('button', { name: 'Set up multi-factor authentication' }).first().click(); // reopened in the same page: no reload to wipe the state for it
       await expect(page.getByRole('dialog').getByLabel('Password', { exact: true })).toHaveValue('');
     }
   });

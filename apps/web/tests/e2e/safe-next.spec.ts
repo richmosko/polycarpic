@@ -4,7 +4,7 @@
 // Red on the module before R13 (the redirect goes to http://evil.example/). Titles end [red if: ...].
 import { expect, test, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, seed, signInUi, slot } from './support.ts';
+import { base, pastOffer, seed, signInUi, slot } from './support.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: 'serial' });
@@ -24,8 +24,8 @@ const ours = (page: Page) => new URL(page.url()).origin === base;
 test('a real sign-in from next=/<TAB>/evil.example ends on our origin, and the browser never asks evil.example  [red if: safeNext passes a control character and the page hands it to location.assign]', async ({ page }) => {
   const hits = await foreign(page);
   await signInUi(page, EMAIL, PASSWORD, CRAFTED);
-  await page.waitForURL((u) => u.origin === base && u.pathname !== '/sign-in', { timeout: 30_000 });
-  expect(hits, 'requests to the foreign host').toEqual([]);
+  await pastOffer(page);
+  expect(hits,'requests to the foreign host').toEqual([]);
   expect(ours(page)).toBe(true);
   expect(await page.context().cookies(base)).toEqual(expect.arrayContaining([expect.objectContaining({ name: '__Host-poly_handle' })]));
 });
@@ -35,7 +35,9 @@ test('the same with LF and CR, and with a backslash after the control  [red if: 
     const hits = await foreign(page);
     await page.context().clearCookies();
     await signInUi(page, EMAIL, PASSWORD, next);
-    await page.waitForURL((u) => u.origin === base && u.pathname !== '/sign-in', { timeout: 60_000 });
+    await pastOffer(page, 60_000);
+    // "Not now" is remembered on the device: forget it, so the next value meets the offer too.
+    await page.evaluate(() => localStorage.removeItem('poly-passkey-offer'));
     expect(hits, JSON.stringify(next)).toEqual([]);
     expect(ours(page), JSON.stringify(next)).toBe(true);
     await page.unroute(/^https?:\/\/evil\.example\//);
@@ -44,6 +46,7 @@ test('the same with LF and CR, and with a backslash after the control  [red if: 
 
 test('a plain next still lands where it says: next=/settings/sessions  [red if: the guard over-refuses and drops every next]', async ({ page }) => {
   await signInUi(page, EMAIL, PASSWORD, '/settings/sessions');
+  await pastOffer(page);
   await page.waitForURL((u) => u.origin === base && u.pathname === '/settings/sessions', { timeout: 30_000 });
 });
 
@@ -58,7 +61,7 @@ test('through /sign-in/second-step: a held user whose page is opened with next=/
   await page.getByLabel('6-digit code').fill(totp(s.secret));
   await slot('/two-factor/verify-totp');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.waitForURL((u) => u.origin === base && u.pathname !== '/sign-in/second-step', { timeout: 30_000 });
+  await pastOffer(page);
   expect(hits, 'requests to the foreign host').toEqual([]);
   expect(ours(page)).toBe(true);
   expect(await page.context().cookies(base)).toEqual(expect.arrayContaining([expect.objectContaining({ name: '__Host-poly_handle' })]));

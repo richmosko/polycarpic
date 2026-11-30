@@ -30,21 +30,24 @@ export function softAuthenticator(base: string = BASE) {
     /** What the passkey table stores in public_key (SimpleWebAuthn: the COSE key, base64url). */
     publicKey: b64u(cose),
     /** The body of /passkey/verify-registration's `response` for the options BetterAuth issued. */
-    register(opt: { challenge: string; rp?: { id?: string } }) {
+    register(opt: { challenge: string; rp?: { id?: string } }, o: { uv?: boolean; clientExtensionResults?: Record<string, unknown>; badAttestationSignature?: boolean } = {}) {
       const len = Buffer.alloc(2);
       len.writeUInt16BE(idBytes.length);
-      const authData = Buffer.concat([rpIdHash, Buffer.from([0x45]), Buffer.alloc(4), Buffer.alloc(16), len, idBytes, cose]);
-      const att = cbor(new Map<any, any>([['fmt', 'none'], ['attStmt', new Map()], ['authData', authData]]));
-      return { id: b64u(idBytes), rawId: b64u(idBytes), type: 'public-key', clientExtensionResults: {}, authenticatorAttachment: 'platform',
+      const authData = Buffer.concat([rpIdHash, Buffer.from([o.uv === false ? 0x41 : 0x45]), Buffer.alloc(4), Buffer.alloc(16), len, idBytes, cose]);
+      // a "packed" self-attestation whose signature is well formed and over other bytes
+      const stmt = o.badAttestationSignature ? new Map<any, any>([['alg', -7], ['sig', sign('sha256', Buffer.from('not these bytes'), privateKey)]]) : new Map();
+      const att = cbor(new Map<any, any>([['fmt', o.badAttestationSignature ? 'packed' : 'none'], ['attStmt', stmt], ['authData', authData]]));
+      return { id: b64u(idBytes), rawId: b64u(idBytes), type: 'public-key', clientExtensionResults: o.clientExtensionResults ?? {}, authenticatorAttachment: 'platform',
         response: { clientDataJSON: b64u(clientData('webauthn.create', opt.challenge)), attestationObject: b64u(att), transports: ['internal'] } };
     },
     /** The body of /passkey/verify-authentication's `response`: user present + verified, the given signature counter. */
-    assert(opt: { challenge: string }, counter = 1) {
+    assert(opt: { challenge: string }, counter = 1, o: { uv?: boolean; origin?: string; rpId?: string; badSignature?: boolean } = {}) {
       const c = Buffer.alloc(4);
       c.writeUInt32BE(counter);
-      const authData = Buffer.concat([rpIdHash, Buffer.from([0x05]), c]);
-      const cd = clientData('webauthn.get', opt.challenge);
-      const signature = sign('sha256', Buffer.concat([authData, sha256(cd)]), privateKey); // DER, as WebAuthn ES256 wants
+      const authData = Buffer.concat([o.rpId ? sha256(Buffer.from(o.rpId)) : rpIdHash, Buffer.from([o.uv === false ? 0x01 : 0x05]), c]);
+      const cd = o.origin ? Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: opt.challenge, origin: o.origin, crossOrigin: false })) : clientData('webauthn.get', opt.challenge);
+      // DER, as WebAuthn ES256 wants. A bad signature is a well-formed one over other bytes.
+      const signature = sign('sha256', o.badSignature ? Buffer.from('not these bytes') : Buffer.concat([authData, sha256(cd)]), privateKey);
       return { id: b64u(idBytes), rawId: b64u(idBytes), type: 'public-key', clientExtensionResults: {}, authenticatorAttachment: 'platform',
         response: { authenticatorData: b64u(authData), clientDataJSON: b64u(cd), signature: b64u(signature) } };
     },

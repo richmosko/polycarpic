@@ -54,3 +54,11 @@ Also noted there: the sign-in-failure alert in SECURITY (more than 20 in 10 minu
 ### @team-lead — 2026-11-29
 
 From the Principal's staging session, 2026-11-30: staging's Resend key had been revoked and every mail send failed with `MailError: provider answered 401` (auth log, 01:47Z). Nothing reported it; it was found only because a person hit the second-step set-up. Add an alert on failing mail sends (auth and worker), beside the two sign-in alerts from POLY-170. The key was replaced with one named for staging (Sending access, restricted to the mail domain); production gets its own.
+
+### @team-lead — 2026-11-29
+
+From POLY-169 (seceng-169, 2026-11-30): alert on the sign-in service's `auth.library_error` log line. The passkey library catches some database failures itself and answers as an ordinary refusal; POLY-169 makes a failed write during passkey sign-in and registration answer 5xx, but the log line is the only trace of any other library-caught fault, so it gets an alert here either way.
+
+### @team-lead — 2026-11-29
+
+From POLY-169 (seceng-169, 2026-11-30), a second alert candidate: the sign-in service logs `passkey.counter_regressed` (the passkey row id only) when a passkey sign-in presents a usage counter lower than the stored one. The caller gets the ordinary "not accepted" answer, because a lost race between two sign-ins and a cloned authenticator look the same; the log line is where a clone would show.

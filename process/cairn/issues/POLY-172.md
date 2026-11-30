@@ -1,0 +1,35 @@
+---
+id: POLY-172
+title: Remove spikes from the repo
+status: todo
+milestone: POLY-D
+parent: null
+blocked_by: []
+assignee: devops-engineer
+labels: [infra, process]
+priority: P1
+pr: null
+created: 2026-11-30
+updated: 2026-11-30
+---
+
+The Principal, 2026-11-30: "it should be removed. and test experiments should never end up in github. It should be removed locally too." `spikes/` (POLY-76 and POLY-148; 46 files, about 360 KB) is tracked on `main` of a public repository. Both spikes' findings are already recorded (`process/DECISIONS.md` 2026-11-09 and 2026-11-13 to 2026-11-15, ARCH §6.2 and §3.1, `process/cairn/reviews/POLY-148/spike.md`). It was the team-lead's choice to track spike code, never a recorded decision. Taken straight after POLY-169 merges.
+
+## Acceptance criteria
+
+- [ ] `spikes/` is deleted from the tree, and nothing tracked refers to it: `.dockerignore`, `eslint.config.js`, `infra/ci/changes.mjs` and its test fixture in `tests/ci/changes.test.ts`, and any workflow path filter.
+- [ ] Each review record that points at spike code says where in history to find it (the last commit that held it), so the evidence behind the two decisions is not lost.
+- [ ] `process/WORKFLOW.md` states the rule: experiment code is never committed; it lives in the main checkout's `temp/spikes/<ID>/`, is shared by absolute path, and `/sweep-temp` places its findings and discards it. A CI check refuses a tracked top-level `spikes/` directory.
+- [ ] The Principal's decision on `prototype/` (tracked, 46 files, described in STATE as a throwaway look-and-feel reference) is recorded, and carried out if it is to go.
+- [ ] The Principal's decision on git history is recorded: the files stay reachable in `main`'s history unless it is rewritten; a secret scan of `spikes/` found no leak (gitleaks, 2026-11-30).
+- [ ] Local copies are gone: the main checkout, and no teammate worktree holds one after the merge.
+
+## Comments
+
+### @team-lead — 2026-11-30
+
+Decided by the Principal on 2026-11-30: `main`'s history is not rewritten. `spikes/` is deleted from the tree and stays reachable in old commits; gitleaks over the directory found no leak that day. On `prototype/`, facts for the Principal's decision: it was deliberate, from the kickoff (`docs/project_kickoff.md` §2; `process/DECISIONS.md` 2026-09-27), and its own README sets the trigger: "Delete `prototype/` once the real app's first screens ship. DESIGN keeps the screenshots (`docs/DESIGN/styled-screens/thumbs/`) as the durable record." The real app's first screens have shipped. DESIGN does not link into it: the sample screens are `docs/DESIGN/styled-screens/` (the prototype imports DESIGN's `tokens.css` and `screen.css` and generates its routes from those pages, never the reverse); DESIGN/index.html mentions it in prose only. Other references to update if it goes: `eslint.config.js`, `tests/ci/changes.test.ts` and `infra/ci/changes.mjs`, STATE's Current Phase line, PRD's milestone table.
+
+### @team-lead — 2026-11-30
+
+Decided by the Principal on 2026-11-30: `prototype/` is removed in this same change, by its own deletion trigger (the real app's first screens have shipped). DESIGN keeps `docs/DESIGN/styled-screens/` and its thumbnails as the record. Told to the Principal and accepted: the ledger, reports, tax and allocation screens then exist only as DESIGN's static pages until they are built. Update with it: `eslint.config.js`, `infra/ci/changes.mjs` and `tests/ci/changes.test.ts`, DESIGN/index.html's prose mentions, STATE's Current Phase line and PRD's milestone table (current-state wording only; `docs/project_kickoff.md` is a dated record and stays). Local copies go too, including `prototype/node_modules`.
