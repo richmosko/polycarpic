@@ -166,8 +166,43 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
 - **`app.confirm_reset_code(text)`** returns boolean (false for every refusal, so the count commits).
   - With no marker it refuses 42501 `no user in context`.
   - The route strips spaces.
-  - The definer checks `^[0-9]{8}$` and counts a malformed entry as a wrong one toward the five. That is the stricter reading of R4,
-    and the definer tests it.
+  - A malformed entry is not counted toward the five, as seceng's addendum A1.3 rules. It can never be right, so counting it would
+    only let a typo burn a try.
+  - seceng's A1.1 (`app.reset_pending()`) and A1.2 (the exact privileges) bind as written. Backend's paths cover them in `0027` and
+    `gate-check.sql`.
+
+## Addendum A2: a viewer invitation waits for the second step (DECISIONS 2026-11-30, dfcebd55)
+
+- **`0027` replaces two bodies and adds one column.**
+  - `app.accept_invitations(bytea)`: an entity viewer row is claimed (`claimed_at`, `claimed_user_id`), with no membership row and
+    `accepted_at` null, as manager and owner rows are. An entity-less (operator or bootstrap) row is accepted at once, as today.
+  - `app.seat_claimed_invitations()`: its role filter covers `viewer`.
+  - `app.my_second_step()`: one more column, `invitations_waiting int`. It counts the user's claimed, unrevoked, unaccepted rows that
+    name an entity, and carries no entity id or name.
+  - R1.1's gate stays as the backstop for a seated viewer after a reset.
+- **Already-enrolled user.** The claim runs only in the sign-up transaction (`signup_txid`), where `second_step_at` is always null.
+  An enrolled user therefore never holds a pending claim, and no code is written for that case. Seating runs at each null-to-set
+  change, so re-enrolment after a reset also seats any claim still pending.
+- **The 1-to-2 owner transition** revokes a claimed, pending viewer invitation, with its audit row and its notice to the inviter. This
+  needs no code: the 0023 trigger already revokes every `owner` row with `accepted_at` null. A test pins it. A row revoked this way
+  seats nothing at enrolment.
+- **Tests (qa).**
+  - `[red]` in `auth-signup-invite`: viewer sign-up leaves the row claimed, with no membership.
+  - `[red]` in `provider-signup`: the same after Google and GitHub.
+  - `[red]` in `second-step-gates`: a first TOTP and a first passkey each seat; an unenrolled invitee's `has_role` and
+    `visible_entities` show nothing.
+  - In `second-step-gates`: a revoked row seats nothing; `invitations_waiting` counts.
+  - In `owner-transition`: the 1-to-2 revoke.
+  - `[red]` in e2e `viewer-gate`: sign up, see only one's own Person with no gate, enrol, then see the entity.
+  - Changed on purpose: the cases that assert a viewer seated at sign-up in `auth-provision-person`, `operator-invite`,
+    `auth-new-user-step`, `owner-transition`, pgTAP `05_invitation` and `13_provider_invitation`.
+  - V3 and V4 seat their viewer through a reset or a fixture.
+- **Paths (qa) gain** `tests/db/auth-signup-invite.test.ts,tests/db/provider-signup.test.ts,tests/db/auth-provision-person.test.ts,tests/db/operator-invite.test.ts,tests/db/auth-new-user-step.test.ts,tests/db/owner-transition.test.ts,tests/db/pgtap/05_invitation.sql,tests/db/pgtap/13_provider_invitation.sql`.
+  Backend's and frontend's paths are unchanged.
+- **Design (R6) gains two rules.**
+  - No entity name, owner or inviter is shown before seating. The set-up page and the offer say "an invitation is waiting" when
+    `invitations_waiting > 0`.
+  - R1.5's sentence says the shared books appear once a second step is set up.
 
 ## R5: docs (current design only: no version runs, change notes or development status)
 
