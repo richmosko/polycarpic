@@ -193,6 +193,19 @@ the base by the same code paths the slice 2 table shows red.
 refused as an extra key (`body_refused`), so for the magic link it no longer reaches the origin check; `/sign-in/social` is likewise
 closed. The origin check itself is still tested on `/sign-in/email` and `/request-password-reset` (`provider-routes`).
 
+## Late conditions on the slice 2 build: seceng's fault list, registration 5xx, the challenge pin, `passkey_id`, pgTAP 02
+
+| Case | Where | Shown red |
+|---|---|---|
+| a failed passkey write on `/passkey/verify-registration` stays 5xx and is not renamed | `auth-route-policy` K2 | by plant (the `statusCode === 400` test removed from `passkey-sign-in.ts`, then restored; `git diff` empty): the 500 carried `passkey_not_accepted`, as `c0b19b76` did |
+| fault list: a late hold 403; another user's key 401; a lower counter 401 and one `passkey.counter_regressed` line with `passkey_id` and `outcome` alone; a failing write, a revoked grant and a name change 500 | `auth-route-policy` fault list (6) | **not yet shown against the fault branch**: on `e287304a` all six answer 400 (the B3 status defect). To be shown by plant once that is fixed |
+| the challenge row expires within 300 s and a refusal clears the cookie | `auth-route-policy` pin | a pin (seceng accepts the reusable challenge) |
+| `passkey_id` declared; a base64url credential id is dropped from it | `config` `log.test`, `log-seceng.test` | written after `0dc8c5c2`; 52 of 52 |
+| `app.reset_code:for_all_policy` exempt, with its `TO` list pinned to `poly_govern` | `pgtap/02` (5 per-reason entries, was 4) | seceng's ruling; pgTAP 56 of 56 |
+
+The three counter, hold and ownership cases use the database's own refusals, with no stand-in text: a superuser statement runs at the
+moment the service sends the counter `UPDATE` (another user's key needs none). The write, grant and rename faults are planted.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501

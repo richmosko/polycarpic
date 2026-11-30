@@ -17,7 +17,10 @@ $f$;
 -- THE PER-REASON EXEMPTIONS (POLY-147, seceng review 4). 'rel:reason' pairs; a listed pair hides that one check on that one
 -- relation and nothing else. Adding an entry needs SecEng review of the diff, as for the table list above.
 CREATE FUNCTION pg_temp.reason_exemptions() RETURNS text[] LANGUAGE sql AS $f$
-  SELECT ARRAY['app.tx_identity:pk_not_uuid', 'app.sign_in_record:pk_not_uuid', 'app.second_step_streak:for_all_policy', 'app.step_up_pending:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
+  -- POLY-169 (seceng): app.reset_code's one FOR ALL policy names poly_govern only, and no login role reaches the table but through
+  -- poly_govern's definers; the per-command control is A1.2's grant snapshot (tests/db/second-step-reset.test.ts R9). The exemption
+  -- holds while the TO list is exactly poly_govern (asserted below) and that snapshot test is green.
+  SELECT ARRAY['app.reset_code:for_all_policy', 'app.tx_identity:pk_not_uuid', 'app.sign_in_record:pk_not_uuid', 'app.second_step_streak:for_all_policy', 'app.step_up_pending:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
 $f$;
 
 CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
@@ -73,7 +76,7 @@ $f$;
 -- per-reason list: each entry names a real relation, the list is the one entry, and each entry hides a gap that really fires
 -- (a listed-but-unneeded entry fails). The xid8 key of the identity marker is the one gap, by design.
 SELECT ok(to_regclass(split_part(e, ':', 1)) IS NOT NULL, 'reason exemption names a real relation: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
-SELECT is(cardinality(pg_temp.reason_exemptions()), 4, 'the per-reason list is exactly four entries (POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
+SELECT is(cardinality(pg_temp.reason_exemptions()), 5, 'the per-reason list is exactly five entries (POLY-169, seceng: the reset code''s FOR ALL policy; POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
 SELECT ok(EXISTS (SELECT 1 FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') g WHERE g.rel::text || ':' || g.reason = e), 'reason exemption is needed, it hides a gap that fires: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
 SELECT is((SELECT coalesce(array_agg(rel::text || ':' || reason), '{}') FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') WHERE rel::text = 'app.tx_identity'), ARRAY['app.tx_identity:pk_not_uuid'], 'the marker table fires exactly pk_not_uuid without the reason list (the TRUNCATE trigger exists, every other check passes)');
 
@@ -84,6 +87,8 @@ SELECT is(cardinality(pg_temp.exemptions()), 7, 'the exemption list is the seven
 -- the real chain: zero gaps (every M1 relation is exempt), and without the list the exempt tables do show up
 SELECT is((SELECT coalesce(array_agg(rel::text || ':' || reason), '{}') FROM pg_temp.battery_gaps(pg_temp.exemptions())), '{}'::text[],
   'C-13: the real chain has no RLS / FORCE / policy / TRUNCATE-trigger / view gap');
+SELECT is((SELECT array_agg(DISTINCT r::text) FROM pg_policies p, unnest(p.roles) r WHERE p.schemaname = 'app' AND p.tablename = 'reset_code'), ARRAY['poly_govern'],
+  'POLY-169: app.reset_code''s exemption holds only while its policies'' TO list is exactly poly_govern (mutation: a second role, or PUBLIC)');
 SELECT ok((SELECT count(DISTINCT rel) FROM pg_temp.battery_gaps('{}')) >= 5, 'without the list the probe reports the exempt tables: the list is what keeps the chain clean');
 
 -- canaries -------------------------------------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import { must } from './helpers/sql';
 import { sessionWithHandle, withHandle } from './helpers/handle';
 import { softAuthenticator } from './helpers/webauthn';
 import { tx } from './helpers/auth-tx';
+import { pgmod } from './helpers/second-step';
 
 vi.mock('../../packages/tenancy/src/index.ts', async (o) => (await import('./helpers/auth')).claimFactory(o as any));
 
@@ -570,6 +571,125 @@ describe('POLY-169: passkeys that can be the whole sign-in', () => {
     const u = keyed();
     hold(u);
     expect(await answer(await signInWith(u.k, o))).toEqual(refusal(401, 'passkey_not_accepted'));
+  });
+
+  // seceng's ruling on the reusable challenge: a refused attempt rolls its consumption back and that is accepted, because a passing
+  // assertion needs the private key and the user's check, the challenge lives 300 s, and it needs its signed cookie. These two bounds are pinned.
+  it('pin (seceng): the challenge row expires within 300 s, and a refusal clears the challenge cookie [red if: the challenge outlives 300 s, or a refused browser keeps it]', async () => {
+    must('DELETE FROM public.verification', e.db);
+    const u = keyed();
+    const b = await begin();
+    const life = Number(must('SELECT extract(epoch FROM (expires_at - now())) FROM public.verification', e.db).rows[0]![0]);
+    expect(life).toBeGreaterThan(0);
+    expect(life).toBeLessThanOrEqual(301);
+    const r = await verify(u.k.assert(b.opt, 1, { badSignature: true }), b.cookie);
+    expect([setNames(r), live(r, CHALLENGE)]).toEqual([[expect.stringMatching(CHALLENGE)], false]);
+  });
+
+  // seceng's sign-in fault list: a failed statement during the sign-in is answered by SQLSTATE and exact text, and anything else is a 500.
+  describe('the sign-in\'s fault list (seceng): only the listed database refusals are refusals', () => {
+    const lines: [string, unknown][] = [];
+    let logged: any;
+    beforeAll(async () => { logged = await e.A.createAuth({ ...e.optionsOf('real-domain', { log: (event: string, fields: unknown) => void lines.push([event, fields]) }), rateLimit: { enabled: false } }); });
+    /** A button sign-in on `logged`; `before` runs as superuser at the moment the service sends the passkey's counter UPDATE: after the assertion verified and the hold was read. */
+    async function signInRacing(k: ReturnType<typeof softAuthenticator>, before?: () => void, session = '') {
+      const g = await e.handle(get('/passkey/generate-authenticate-options', session), logged);
+      const opt = (await g.clone().json()) as any;
+      const original = pgmod.Client.prototype.query;
+      let fired = false;
+      if (before) pgmod.Client.prototype.query = function (this: unknown, ...a: any[]) {
+        const sql = typeof a[0] === 'string' ? a[0] : String(a[0]?.text);
+        if (!fired && /^\s*update "passkey"/i.test(sql)) { fired = true; before(); }
+        return original.apply(this, a);
+      };
+      lines.length = 0;
+      try {
+        const r = await e.handle(post('/passkey/verify-authentication', { response: k.assert(opt, 1) }, jar(session, g)), logged);
+        if (before) expect(fired, 'the fixture reached the counter UPDATE').toBe(true);
+        return r;
+      } finally { pgmod.Client.prototype.query = original; }
+    }
+    const nothingLeft = (r: Response, uid: string) => {
+      expect([live(r, SESSION), live(r, HANDLE)]).toEqual([false, false]);
+      expect(sessionsOf(uid)).toBe(0);
+    };
+    const regressions = () => lines.filter(([event]) => event === 'passkey.counter_regressed');
+    const FAILED = { status: 500, body: text('sign_in_failed') };
+    /** A fault planted on the passkey table for one sign-in, and removed. */
+    async function planted(create: string, drop: string, run: () => Promise<void>) {
+      must(create, e.db);
+      try { await run(); } finally { must(drop, e.db); }
+    }
+
+    it('[red] "method_on_hold" from the database, a hold that appeared after the check read it: B4\'s 403 [red if: the race reads as a fault or as B3]', async () => {
+      const u = keyed();
+      const r = await signInRacing(u.k, () => hold(u));
+      expect(await answer(r)).toEqual(refusal(403, 'method_on_hold'));
+      nothingLeft(r, u.id);
+    });
+    it('[red] "a passkey belongs to its own user", a signed-in user pressing the button with another user\'s passkey: B3\'s 401 [red if: it answers 500, or signs the other user in]', async () => {
+      const other = keyed();
+      const mine = e.seedUser();
+      const { cookie } = await e.signIn(mine.email, logged);
+      const r = await signInRacing(other.k, undefined, cookie);
+      expect(await answer(r)).toEqual(refusal(401, 'passkey_not_accepted'));
+      expect(sessionsOf(other.id)).toBe(0);
+      expect(regressions()).toEqual([]);
+    });
+    it('[red] "a passkey\'s counter never goes down", the counter moved past ours before the write: B3\'s 401, and one passkey.counter_regressed line with the row id and the outcome alone [red if: it answers 500, tells the caller, or logs more]', async () => {
+      const u = keyed();
+      const r = await signInRacing(u.k, () => must(`UPDATE public.passkey SET counter = 100 WHERE id = '${u.passkeyId}'`, e.db));
+      expect(await answer(r)).toEqual(refusal(401, 'passkey_not_accepted'));
+      nothingLeft(r, u.id);
+      expect(regressions()).toEqual([['passkey.counter_regressed', { passkey_id: u.passkeyId, outcome: 'refused' }]]);
+    });
+    it('control: with nothing moved the same sign-in is 200 and logs no regression', async () => {
+      const u = keyed();
+      expect((await signInRacing(u.k)).status).toBe(200);
+      expect(regressions()).toEqual([]);
+    });
+    it('[red] a planted failing write is 500 sign_in_failed with no session or handle cookie and no session row [red if: a server fault reads as a refused passkey]', async () => {
+      const u = keyed();
+      await planted(`CREATE FUNCTION public.qa169_fault() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'qa169 planted fault' USING ERRCODE = 'QA169'; END $f$;
+        CREATE TRIGGER passkey_00_qa169 BEFORE UPDATE ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.qa169_fault()`, 'DROP TRIGGER passkey_00_qa169 ON public.passkey; DROP FUNCTION public.qa169_fault()', async () => {
+        const r = await signInRacing(u.k);
+        expect(await answer(r)).toEqual(FAILED);
+        nothingLeft(r, u.id);
+      });
+    });
+    it('[red] a revoked grant, 42501 like the listed refusals, is 500 and not 401 [red if: the SQLSTATE alone decides]', async () => {
+      const u = keyed();
+      await planted('REVOKE UPDATE ON public.passkey FROM poly_auth', 'GRANT UPDATE ON public.passkey TO poly_auth', async () => {
+        const r = await signInRacing(u.k);
+        expect(await answer(r)).toEqual(FAILED);
+        nothingLeft(r, u.id);
+      });
+      expect((await signInRacing(u.k)).status, 'control: the grant is back').toBe(200);
+    });
+    it('[red] a planted name change on the sign-in\'s write ("a passkey is written under a user", unlisted) is 500 [red if: every guard text is treated as a refusal]', async () => {
+      const u = keyed();
+      await planted(`CREATE FUNCTION public.qa169_rename() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN NEW.name := 'qa169 renamed'; RETURN NEW; END $f$;
+        CREATE TRIGGER passkey_00_qa169n BEFORE UPDATE ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.qa169_rename()`, 'DROP TRIGGER passkey_00_qa169n ON public.passkey; DROP FUNCTION public.qa169_rename()', async () => {
+        const r = await signInRacing(u.k);
+        expect(await answer(r)).toEqual(FAILED);
+        nothingLeft(r, u.id);
+      });
+    });
+  });
+
+  it('K2 [red]: a failed passkey write on /passkey/verify-registration stays a 5xx, not passkey_not_accepted: no row, the grant still live [red if: every FAILED_TO_VERIFY_REGISTRATION is renamed, so a database fault reads as a refused key]', async () => {
+    const u = await enrolling();
+    const k = softAuthenticator();
+    const before = written(u.id);
+    must(`CREATE FUNCTION public.qa169_insert() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'qa169 planted fault' USING ERRCODE = 'QA169'; END $f$;
+      CREATE TRIGGER passkey_00_qa169i BEFORE INSERT ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.qa169_insert()`, e.db);
+    try {
+      const r = await register(u, k);
+      expect(r.status, await r.clone().text()).toBeGreaterThanOrEqual(500);
+      expect(await r.text()).not.toContain('passkey_not_accepted');
+    } finally { must('DROP TRIGGER passkey_00_qa169i ON public.passkey; DROP FUNCTION public.qa169_insert()', e.db); }
+    expect(written(u.id)).toEqual(before);
+    expect((await register(u, k)).status, 'control: without the fault the same grant registers').toBe(200);
   });
 
   it("B5 [red]: with the limiter on, the sixth /passkey/generate-authenticate-options in a minute from one address is the sign-in limit's 429, and writes no challenge [red if: the route is not limited]", async () => {
