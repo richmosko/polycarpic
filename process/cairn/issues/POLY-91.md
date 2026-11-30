@@ -1,29 +1,29 @@
 ---
 id: POLY-91
-title: Held role raise
-status: backlog
+title: Role raise without MFA
+status: in-progress
 milestone: POLY-M1
 parent: null
-blocked_by: [POLY-89, POLY-90]
+blocked_by: []
 assignee: backend-lead
-paths: [packages/db/migrations/**, packages/tenancy/**]
+paths: [packages/db/**, packages/tenancy/**, infra/postgres/**, tests/db/**, tests/ci/**, infra/ci/changes.mjs, docs/**, process/**]
 labels: [db, tenancy, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
-A raise to manager or owner for an unenrolled member is parked on membership.pending_role while they keep viewer access, and promoted only by app.promote_held_roles() at enrolment (ARCH §3.1c; SECURITY A-25; DESIGN Waiting for second step).
+A raise to manager or owner for a member with no multi-factor authentication is refused, cleanly, on both paths; nothing is parked. Since POLY-169 nobody is seated on a shared entity without it, so the only such member is one whose methods an operator has just reset. The two invitation defects left by POLY-89 are fixed here too. (Rescoped by the Principal on 2026-11-30, `process/DECISIONS.md`; the park-and-promote design in the comments below is superseded.)
 
 ## Acceptance criteria
 
-- [ ] A raise to manager or owner stays pending, with viewer access intact, until the member enrols; then it takes effect with no second invitation.
-- [ ] Four pending_* columns, null together; CHECK pending_role ⇒ role = viewer.
-- [ ] app.hold_unenrolled_role(): an UPDATE raise is held with the member's notice and a role.held audit; an unenrolled INSERT as manager or owner is refused (second_step_required).
-- [ ] app.promote_held_roles() (poly_govern) is the only upward write, in the enrolment transaction, one role.promoted audit per row; its write fires the 1 → 2 transition.
-- [ ] An owner's cancel needs no approval and notifies raiser and member; the 1 → 2 transition cancels direct-path held raises and keeps approved ones.
-- [ ] Tests: ARCH §3.1c held-role and held-raise items.
+- [ ] Direct path: an owner's raise of an unenrolled member to manager or owner is refused with 42501 `second_step_required`; the membership row is unchanged and no audit or notification row claims a raise.
+- [ ] Approval path: a `role_raise` change request whose member is unenrolled when it would apply is declined, not applied and not left pending; the raiser and the member each get one notification; one audit row records it.
+- [ ] An existing member who claims an invitation to a higher role gets that role or the claim is refused; the invitation is never marked accepted without its effect (POLY-89 N4).
+- [ ] The `membership_seat_claimed` policy admits an insert only for a claimed, unaccepted invitation matching that entity, user and role (POLY-89 architect finding 3).
+- [ ] No `pending_*` column, `app.hold_unenrolled_role()` or `app.promote_held_roles()` exists, and ARCH §3.1c, SECURITY A-25 and DESIGN's waiting flow describe the refusal, not a held raise.
+- [ ] Tests assert SQLSTATE and message for each refusal and carry a positive case for each guard (an enrolled member's raise applies; a matching claimed invitation seats).
 
 ## Comments
 
@@ -80,3 +80,7 @@ From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). 
 ### @team-lead — 2026-11-29
 
 From POLY-169 (architect-169, 2026-11-30): ARCH describes `app.hold_unenrolled_role()`, but no migration creates it; the held raise is this issue and is not built. The architect's ruling for POLY-169 first named that function by mistake (corrected at c3542e87). When this issue is ruled, check ARCH's wording against what exists, so the doc does not read as built.
+
+### @team-lead — 2026-11-30
+
+Feature started. Branch: `feature/poly-91-role-raise-without-mfa`. Rescoped by the Principal today (option 1: refuse, do not hold); description and criteria rewritten, the comments above about the held raise and the lock are history. Sub-issues POLY-91a to POLY-91f.
