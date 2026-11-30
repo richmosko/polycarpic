@@ -286,6 +286,12 @@ The O4 browser case is new here: the batch above had none. The post-reset case n
 code stands unconfirmed. `vocabulary-source` also reads the non-test `.ts` under `apps/web/src/lib` (architect F2); shown red with
 "second step" planted in `lib/auth/messages.ts`, restored.
 
+### The deploy gate's two new trigger pins (architect F3, ruled in by seceng; `91cce5c2`)
+
+`tests/db/gate-check`: `session_20_expiry_clamp` dropped, disabled, bound to another function, and re-created on INSERT only;
+`reset_code_no_truncate` dropped and disabled. 6 of 6 pass on `91cce5c2`'s gate. With its added rows taken out of `gate-check.sql` (Edit,
+then restored; `git status` clean for it), all 6 are red: the gate answers `gate: pass`.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501

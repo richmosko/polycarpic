@@ -42,6 +42,8 @@ const TRIGGERS: [string, string][] = [
   ['public.two_factor', 'two_factor_85_step_up_spent'], ['app.step_up_totp', 'step_up_totp_10_forward'],
   ['app.step_up_pending', 'step_up_pending_resolved'],
   ['public.two_factor', 'two_factor_no_truncate'], ['public.passkey', 'passkey_no_truncate'],
+  // POLY-169 (seceng, the architect's F3)
+  ['app.reset_code', 'reset_code_no_truncate'],
 ];
 const LOGINS = ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator'];
 const TABLES = ['app.sign_in_record', 'app.second_step_streak'];
@@ -147,6 +149,8 @@ const TRIG137: [tbl: string, name: string, runs: string][] = [
   ['public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'], ['public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'],
   ['public."user"', 'user_21_email_fixed', 'app.refuse_email_change()'], ['public.two_factor', 'two_factor_84_codes_replaced', 'app.note_codes_replaced()'],
   ['public.account', 'account_80_password_changed', 'app.note_password_changed()'],
+  // POLY-169 I3 (seceng, the architect's F3): the bound on a session's life
+  ['public.session', 'session_20_expiry_clamp', 'app.clamp_session_expiry()'],
 ];
 const plants137: Plant[] = [
   // 15. the two tables
@@ -169,6 +173,7 @@ const plants137: Plant[] = [
   ['two_factor_12_method_hold fired AFTER, not BEFORE UPDATE OF the two columns', 'DROP TRIGGER two_factor_12_method_hold ON public.two_factor; CREATE TRIGGER two_factor_12_method_hold AFTER UPDATE OF failed_verification_count, backup_codes ON public.two_factor FOR EACH ROW EXECUTE FUNCTION app.guard_method_hold()', 'trigger two_factor_12_method_hold on public.two_factor: not BEFORE UPDATE OF failed_verification_count, backup_codes'],
   ['two_factor_12_method_hold on every UPDATE (no column list)', 'DROP TRIGGER two_factor_12_method_hold ON public.two_factor; CREATE TRIGGER two_factor_12_method_hold BEFORE UPDATE ON public.two_factor FOR EACH ROW EXECUTE FUNCTION app.guard_method_hold()', 'trigger two_factor_12_method_hold on public.two_factor: not BEFORE UPDATE OF failed_verification_count, backup_codes'],
   ['passkey_12_method_hold fired AFTER, not BEFORE UPDATE OF counter', 'DROP TRIGGER passkey_12_method_hold ON public.passkey; CREATE TRIGGER passkey_12_method_hold AFTER UPDATE OF counter ON public.passkey FOR EACH ROW EXECUTE FUNCTION app.guard_method_hold()', 'trigger passkey_12_method_hold on public.passkey: not BEFORE UPDATE OF counter'],
+  ['session_20_expiry_clamp on INSERT only, so an update can lengthen a session', 'DROP TRIGGER session_20_expiry_clamp ON public.session; CREATE TRIGGER session_20_expiry_clamp BEFORE INSERT ON public.session FOR EACH ROW EXECUTE FUNCTION app.clamp_session_expiry()', 'trigger session_20_expiry_clamp on public.session: not BEFORE INSERT OR UPDATE OF expires_at'],
   // 17. the tripwire: bodies that name the hold and the outbox (the proof is behavioural, R3.10 tests 3, 7, 8)
   ['sync_second_step body no longer names app.method_hold', `UPDATE pg_proc SET prosrc = replace(prosrc, 'app.method_hold', 'app.x') WHERE oid = 'app.sync_second_step()'::regprocedure`, 'function app.sync_second_step(): its body does not mention app.method_hold'],
   ['sync_second_step body no longer names app.mail_outbox', `UPDATE pg_proc SET prosrc = replace(prosrc, 'app.mail_outbox', 'app.x') WHERE oid = 'app.sync_second_step()'::regprocedure`, 'function app.sync_second_step(): its body does not mention app.mail_outbox'],
