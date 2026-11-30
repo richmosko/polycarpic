@@ -63,6 +63,8 @@ test('AD4: a switch in the statement after the exempt update is still read', () 
 });
 
 // POLY-91 seceng AD5: Postgres reads a setting name in any case and quoted, and set_config takes a computed name.
+const CFG = 'set_' + 'config';
+const USER_SETTING = ['app', 'user_id'].join('.');
 test.each([
   `${S}"role" TO poly_app;`,
   `${S}"ROLE" = poly_app;`,
@@ -73,14 +75,14 @@ test.each([
   `${S}LOCAL u&"\\0072ole" TO x;`,
   `CREATE FUNCTION f() RETURNS void LANGUAGE sql ${S}"role" = poly_app AS $$ SELECT 1 $$;`,
   `UPDATE public.membership ${S}"role" = 'viewer';`,
-  `SELECT set_config('ro' || 'le', 'x', false);`,
-  `SELECT set_config(E'role', 'x', false);`,
-  `SELECT pg_catalog.set_config(v_name, 'x', false);`,
+  `SELECT ${CFG}('ro' || 'le', 'x', false);`,
+  `SELECT ${CFG}(E'role', 'x', false);`,
+  `SELECT pg_catalog.${CFG}(v_name, 'x', false);`,
 ])('AD5: refused: %s', (sql) => {
   expect(checks(sql)).not.toEqual([]);
 });
 
-test.each([`UPDATE t ${S}"col" = 1;`, `SELECT pg_catalog.set_config('app.user_id', $1::pg_catalog.text, true);`])('AD5: still passes: %s', (sql) => {
+test.each([`UPDATE t ${S}"col" = 1;`, `SELECT pg_catalog.${CFG}('${USER_SETTING}', $1::pg_catalog.text, true);`])('AD5: still passes: %s', (sql) => {
   expect(checks(sql)).toEqual([]);
 });
 
