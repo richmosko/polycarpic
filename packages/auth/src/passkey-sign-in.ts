@@ -14,9 +14,15 @@ import { createRoutingPool, requestQueryFault } from './routing-pool.ts';
 
 const pool = createRoutingPool();
 
-const refusal = (status: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR', code: string) => new APIError(status, { code, message: code });
-/** K2: a registration whose authenticator did not verify the user; B3: every refused assertion but a held one's. */
-const notAccepted = (status: 'BAD_REQUEST' | 'UNAUTHORIZED') => refusal(status, 'passkey_not_accepted');
+const refusal = (status: 'BAD_REQUEST' | 'FORBIDDEN', code: string) => new APIError(status, { code, message: code });
+/** K2: a registration whose authenticator did not verify the user (thrown inside the endpoint, so its status stands). */
+const notAccepted = (status: 'BAD_REQUEST') => refusal(status, 'passkey_not_accepted');
+
+/**
+ * An after-hook's answer in place of the library's. It must be a Response: measured on better-auth 1.7.18 (dist/api/dispatch.mjs),
+ * an APIError thrown by an after-hook replaces the body only, and the answer keeps the status of the endpoint's own error.
+ */
+const answer = (status: number, code: string): Response => new Response(JSON.stringify({ code, message: code }), { status, headers: { 'content-type': 'application/json' } });
 
 interface ClientData {
   id?: unknown;
@@ -69,7 +75,7 @@ const namedOptions = createAuthMiddleware(async (ctx) => {
  */
 const registrationAnswer = createAuthMiddleware(async (ctx) => {
   const returned = ctx.context.returned as { body?: { code?: string }; statusCode?: number } | undefined;
-  if (returned instanceof APIError && returned.statusCode === 400 && returned.body?.code === 'FAILED_TO_VERIFY_REGISTRATION') throw notAccepted('BAD_REQUEST');
+  if (returned instanceof APIError && returned.statusCode === 400 && returned.body?.code === 'FAILED_TO_VERIFY_REGISTRATION') return answer(400, 'passkey_not_accepted');
 });
 
 /**
@@ -100,15 +106,15 @@ const signInAnswer = (log: SignInLog) =>
     if (returned.body?.code === 'method_on_hold' || returned.statusCode >= 500) return;
     const fault = requestQueryFault();
     if (fault) {
-      if (fault.code !== REFUSAL_CODE || !LISTED.has(fault.message)) throw refusal('INTERNAL_SERVER_ERROR', 'sign_in_failed');
-      if (fault.message === REFUSALS.held) throw refusal('FORBIDDEN', 'method_on_hold');
+      if (fault.code !== REFUSAL_CODE || !LISTED.has(fault.message)) return answer(500, 'sign_in_failed');
+      if (fault.message === REFUSALS.held) return answer(403, 'method_on_hold');
       if (fault.message === REFUSALS.regressed) {
         // The passkey's row id and the outcome, and nothing else: no credential id, counter or user.
         const cur = currentClient();
         log('passkey.counter_regressed', { passkey_id: cur ? verifiedKey.get(cur.client) : undefined, outcome: 'refused' });
       }
     }
-    throw notAccepted('UNAUTHORIZED');
+    return answer(401, 'passkey_not_accepted');
   });
 
 const on = <H>(path: string, handler: H) => ({ matcher: (c: { path?: string }) => c.path === path, handler });
