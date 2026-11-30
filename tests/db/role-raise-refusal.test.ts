@@ -1,4 +1,5 @@
-// POLY-91 (ruling process/cairn/reviews/POLY-91/ruling.md @ da3492b3, §3 T1-T12; seceng conditions D, N, P @ b537231c): a raise into
+// POLY-91 (ruling process/cairn/reviews/POLY-91/ruling.md @ da3492b3, §3 T1-T12, and its Addendum 1; seceng conditions D, N, P @ b537231c
+// and Addendum 1 AD1-AD6 @ 2a173967): a raise into
 // manager or owner without MFA is refused, a claimed invitation applies as a raise and never lowers, and the seating policies are narrow.
 // The act under test never runs as a superuser. Superuser SQL builds fixtures only. Titles end [red if: <mutation>].
 // One exception, which the ruling (T10c, D5) asks for: a superuser session that has switched role must still be refused.
@@ -230,14 +231,16 @@ describe('T7 a raise by claim to owner runs the owner transition', () => {
  * One rolled-back transaction acting as poly_govern, the definers' owner. The session is poly_migrator, a login with no superuser right,
  * which reaches the definer owners only by SET ROLE: poly_authz writes the identity marker, then poly_govern acts.
  */
-async function govern<T>(marker: string, fn: (q: Q) => Promise<T>): Promise<T> {
+async function govern<T>(marker: string | null, fn: (q: Q) => Promise<T>): Promise<T> {
   const c = new pgmod.Client({ connectionString: url('poly_migrator', db) });
   await c.connect();
   const q: Q = (text, values) => c.query({ text, values, queryMode: 'extended' });
   try {
     await q('BEGIN');
-    await q('SET LOCAL ROLE poly_authz');
-    await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [marker]);
+    if (marker) {
+      await q('SET LOCAL ROLE poly_authz');
+      await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [marker]);
+    }
     await q('SET LOCAL ROLE poly_govern');
     const who = (await q('SELECT session_user::text AS s, current_user::text AS c')).rows[0];
     expect(who).toEqual({ s: 'poly_migrator', c: 'poly_govern' });
@@ -337,10 +340,11 @@ describe('T10 a definer writes only the marker user\'s seat', () => {
   });
 });
 
+/** Deletes seats past the deferred founder check (superuser fixture; no write path leaves an entity like this). */
+const strip = (entity: string, where = 'true') =>
+  must(`BEGIN; SET LOCAL session_replication_role = replica; DELETE FROM public.membership WHERE entity_id = '${entity}' AND ${where}; COMMIT;`, db);
+
 describe('T10b the creator\'s seat is the founder\'s, on an entity with no members (R5; P2)', () => {
-  /** Deletes seats past the deferred founder check (superuser fixture; no write path leaves an entity like this). */
-  const strip = (entity: string, where = 'true') =>
-    must(`BEGIN; SET LOCAL session_replication_role = replica; DELETE FROM public.membership WHERE entity_id = '${entity}' AND ${where}; COMMIT;`, db);
   it('T10b: owner INSERT on an entity with no members that the user did not found: refused [red if: membership_seat has no founder conjunct]', async () => {
     const b = business(db);
     strip(b.entity);
@@ -362,6 +366,88 @@ describe('T10b the creator\'s seat is the founder\'s, on an entity with no membe
   it('T10b+: creating an entity through poly_app seats its founder as owner [red if: the narrowed policy refuses seat_creator]', async () => {
     const b = business(db);
     expect(must(`SELECT user_id, role FROM public.membership WHERE entity_id = '${b.entity}'`, db).rows).toEqual([[b.owner, 'owner']]);
+  });
+});
+
+// ---------------------------------------------------------------------------- poly_govern's reads (seceng Addendum 1, AD1-AD3, AD6)
+describe('AD(a) poly_govern reads only the marker user\'s own membership rows', () => {
+  const READ = 'SELECT entity_id, user_id, role FROM public.membership WHERE entity_id = $1';
+  it('AD(a): with marker U, the entity\'s membership read returns U\'s row and none of the other member\'s [red if: the read policy is USING (true), or there is no read at all]', async () => {
+    const b = business(db);
+    const u = newUser(db).id;
+    seat(db, b.entity, u, 'viewer');
+    expect(await govern(u, async (q) => (await q(READ, [b.entity])).rows)).toEqual([{ entity_id: b.entity, user_id: u, role: 'viewer' }]);
+  });
+  it('AD(a): with no marker it returns no row [red if: the policy admits rows when app.current_user_id() is null]', async () => {
+    const b = business(db);
+    expect(await govern(null, async (q) => (await q(READ, [b.entity])).rows)).toEqual([]);
+  });
+});
+
+describe('AD(c) the catalog of poly_govern\'s reach on membership', () => {
+  it('AD(c): exactly one policy lets poly_govern read membership, bound to the marker user [red if: a second read policy exists, or its predicate is wider]', () => {
+    expect(must(`SELECT cmd, permissive, roles::text, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'membership'
+      AND cmd IN ('SELECT', 'ALL') AND ('poly_govern' = ANY (roles) OR 'public' = ANY (roles))`, db).rows)
+      .toEqual([['SELECT', 'PERMISSIVE', '{poly_govern}', '(user_id = app.current_user_id())']]);
+  });
+  it('AD(c): the column privileges are exactly SELECT (entity_id, user_id, role), UPDATE (role) and INSERT [red if: a grant is wider, table-wide or missing]', () => {
+    const held = (priv: string) => must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.membership'::regclass AND attnum > 0 AND NOT attisdropped
+      AND has_column_privilege('poly_govern', attrelid, attnum, '${priv}') ORDER BY attname COLLATE "C"`, db).rows.map((r) => r[0]);
+    const all = must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.membership'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attname COLLATE "C"`, db).rows.map((r) => r[0]);
+    expect({ select: held('SELECT'), update: held('UPDATE'), insert: held('INSERT'), references: held('REFERENCES') })
+      .toEqual({ select: ['entity_id', 'role', 'user_id'], update: ['role'], insert: all, references: [] });
+    expect(must(`SELECT p FROM unnest(ARRAY['SELECT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p WHERE has_table_privilege('poly_govern', 'public.membership', p)`, db).rows, 'no table-wide privilege but INSERT').toEqual([]);
+  });
+  it('AD(c), AD6: poly_govern cannot read entity.founding_owner_user_id [red if: the founder fact is granted to poly_govern]', () => {
+    expect(must(`SELECT has_column_privilege('poly_govern', 'public.entity', 'founding_owner_user_id', 'SELECT')`, db).rows).toEqual([['f']]);
+  });
+});
+
+describe('AD(e) app.founder_seat_open(p_entity uuid)', () => {
+  const CALL = 'SELECT app.founder_seat_open($1) AS open';
+  const ask = (marker: string | null, entity: string) => govern(marker, async (q) => (await q(CALL, [entity])).rows[0].open as boolean);
+  it('AD(e), AD6: boolean, LANGUAGE sql, STABLE, SECURITY DEFINER, empty search_path, owned by poly_authz [red if: any of these differs]', () => {
+    expect(must(`SELECT pg_get_function_identity_arguments(p.oid), p.prorettype::regtype::text, l.lanname, p.provolatile, p.prosecdef::text, p.proconfig::text, pg_get_userbyid(p.proowner)
+      FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace JOIN pg_language l ON l.oid = p.prolang WHERE s.nspname = 'app' AND p.proname = 'founder_seat_open'`, db).rows)
+      .toEqual([['p_entity uuid', 'boolean', 'sql', 's', 'true', '{"search_path=\\"\\""}', 'poly_authz']]);
+  });
+  it('AD(e): only poly_govern may execute it, besides its owner [red if: PUBLIC or a login role keeps EXECUTE]', () => {
+    expect(must(`SELECT CASE a.grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+      WHERE p.oid = to_regprocedure('app.founder_seat_open(uuid)') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner`, db).rows).toEqual([['poly_govern']]);
+  });
+  it('AD(e): poly_app is refused: 42501 permission denied [red if: poly_app can execute it]', async () => {
+    const b = business(db);
+    expectAt(await stage(db, app(b.owner), (q) => q(CALL, [b.entity])), 'statement', '42501', 'permission denied for function founder_seat_open');
+  });
+  it('AD(e)+: true for the founder of an entity with no members [red if: it never answers true]', async () => {
+    const b = business(db);
+    strip(b.entity);
+    expect(await ask(b.owner, b.entity)).toBe(true);
+  });
+  it('AD(e): false while any member holds a seat, another user\'s included [red if: the member test reads only the marker user\'s rows]', async () => {
+    const b = business(db);
+    expect(await ask(b.owner, b.entity), 'the founder is seated').toBe(false);
+    seat(db, b.entity, newUser(db).id, 'viewer');
+    strip(b.entity, `user_id = '${b.owner}'`);
+    expect(await ask(b.owner, b.entity), 'another user is seated').toBe(false);
+  });
+  it('AD(e): false for an entity another user founded [red if: the founder is not compared with the marker user]', async () => {
+    const b = business(db);
+    strip(b.entity);
+    expect(await ask(newUser(db).id, b.entity)).toBe(false);
+  });
+  // A tombstone keeps no founder (entity_founder_tombstone_check), so the founder test alone already answers false: this pins the answer,
+  // not the definer's purged_at conjunct, which no row can isolate.
+  it('AD(e): false for a purged entity with no members [red if: a tombstone can be claimed]', async () => {
+    const b = business(db);
+    strip(b.entity);
+    must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, self_user_id = NULL, founding_owner_user_id = NULL WHERE id = '${b.entity}'`, db);
+    expect(await ask(b.owner, b.entity)).toBe(false);
+  });
+  it('AD(e): false with no marker [red if: a null user answers true]', async () => {
+    const b = business(db);
+    strip(b.entity);
+    expect(await ask(null, b.entity)).toBe(false);
   });
 });
 

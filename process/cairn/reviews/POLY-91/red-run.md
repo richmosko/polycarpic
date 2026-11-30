@@ -43,6 +43,25 @@ UPDATE policy are absent, and they discriminate once 0028 adds them.
 | T10c `poly_app` viewer → manager, switched role and own Person | 2 | 0027 covers a raise out of viewer |
 | T11 no held-raise objects | 1 | never built |
 
+## Second run: seceng Addendum 1 (AD1–AD3, AD6)
+
+13 tests added after 157842ed. Tree: ec0d324c's documents, migration 0028 still absent. Same command.
+Result: **95 tests, 69 red, 26 green.** All 82 above kept their result; none was red or green against expectation.
+
+| AD test | Where | Red today because |
+|---|---|---|
+| (a) own rows only; no row with no marker | `AD(a)` (2) | `permission denied for table membership`: no read grant exists |
+| (b) founder refused while another user holds a seat; creation seats the founder | T10b "founder while another member holds a seat" (red above: the row is inserted), T10b+ creation (green) | already in the first run |
+| (c) one SELECT policy and its predicate; the exact column privileges | `AD(c)` (2) | no policy, no grant |
+| (c), AD6: no `entity.founding_owner_user_id` read | `AD(c), AD6` (1) | **green today, expected** (never granted) |
+| (d) an enrolled raise and a claimed invitation's raise still apply | T3 (green), T5 (red above, N4) | already in the first run |
+| (e), AD6: signature, EXECUTE list, `poly_app` refused, true once, false five ways | `AD(e)` (8) | the function does not exist |
+
+The "five ways" are: a member seated (own or another's), another user's entity, a purged entity, no marker. The purged case
+cannot isolate the definer's `purged_at` conjunct: `entity_founder_tombstone_check` (0022) gives a tombstone no founder.
+Pinned by predicate, not by name: the read policy (AD1 names it `membership_govern_own_read`).
+AD4–AD6 scanner tests are backend's; their red is reproduced from backend's first sha at stage 2.
+
 ## Notes
 
 - The act under test in T8–T10b runs as session `poly_migrator` (not a superuser) with `SET LOCAL ROLE poly_govern`; the helper
