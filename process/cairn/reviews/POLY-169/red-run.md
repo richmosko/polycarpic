@@ -63,6 +63,60 @@ Pins, green on the base by design: I5(a), (b), (c) at the database; AC 7's daily
 | `second-step-screens` columns | nine becomes nine in order, then the two new ones in either order | O4, R5 |
 | `second-step-gates` C2 "viewing never forces enrolment" (held) | **removed**; V1's cases replace it with the opposite answer | V1 |
 
+## Slice 2 (the sign-in service)
+
+Run on the same product code as slice 1 (`tests`, documents and tracker files are all that differ from `90943df5`). No build commit of
+slice 2 existed; the slice 1 build was not in the tree.
+
+### Red, and why
+
+| Condition | File | Red | Failing line |
+|---|---|---|---|
+| K1, K4 | `auth-route-policy` | 2 (+ `K1/B1` below) | `residentKey: 'preferred'`; the display name is not the user's name |
+| K2, K3 (refusal) | `auth-route-policy` | 2 | a UV=0 registration and an `rk: false` one answer 200. The `credProps` request itself passes on the base: the library already asks |
+| B1, K6 | `auth-route-policy` | 1 | `userVerification: 'preferred'` |
+| B3 | `auth-route-policy` | 11 | three different codes; UV=0 signs in (200) |
+| B4 | `auth-route-policy` | 4 | the hold reads as `AUTHENTICATION_FAILED` 400 |
+| B5 | `auth-route-policy` | 1 | the sixth call answers 200 |
+| **B6 (M2: present)** | `auth-route-policy` | 1 | the 200 body through `handleAuthRequest` contains the session token. Marked `[red]` |
+| R4 route | `auth-route-policy` 3, METHOD path list 2 | 5 | 404; the route is not in the list |
+| R3 at HTTP | `second-step-flow` | 1 | after a reset the mailed code alone answers 200 |
+| O4 | `step-up-reauth` | 4 | 400 `invalid_request` where a password-less account sends no password |
+| I2 | `auth-refresh` | 2 (+ the day-6 case of slice 1) | a request with 23 h 30 m left writes; with 22 h 59 m it writes 7 days |
+| R1.3 `callbackURL` | `provider-callback` 6, `provider-linking` 4 (both TLS runs), `route-policy-shape` 1 | 11 | lands on `/` |
+| R8 | `second-step-reset` | 3 (A7/R8, the printed code, the image dispatcher) | one line of output, no code |
+| K1, I1, I2 config | `options.test` (unit) | 2 | no `authenticatorSelection`; 7 days |
+| H1, B5, R4 class | `route-policy-shape.test` (unit) | 4 | 53 routes; no `confirm-reset-code`; the options route is not limited |
+
+Pins, green on the base: O2's four direct calls; O3's no stamp from a passkey sign-in; O4's first-method send inside and after 300 s;
+O4's "an account with a password cannot leave it out"; AC 3's button sign-in; I5(a) at `/api/auth`; K3's three accepted forms.
+
+- **H2 planted fault:** `hash-limit.test` "H2 planted fault" adds a `password.hash` before-hook on `/passkey/verify-authentication`: the spy
+  sees it and the answer is 503. Without the plant, 200, no call, no ticket. Both cases stay in the suite. The H2 cases run the real handler
+  and options over BetterAuth's memory adapter, with `@poly/db/auth`'s transaction wrappers replaced by stand-ins (unit, no Postgres).
+- **O2 planted fault:** with `hooks.before` removed, the same password-only session gets 200 registration options; the case stays.
+- **R8 box side:** `python3 tests/infra/ops/test_cli.py`, 26 of 26 green. Both new cases are pins (the logging driver is `none`; nothing the
+  wrapper writes carries the code). No fault was planted in the compose files, which are not qa's.
+- `packages/auth` lint (the three touched files), `scripts/layers/check.mjs` and `@poly/auth` typecheck: clean.
+
+### Further existing tests changed
+
+| File | Change | Condition |
+|---|---|---|
+| `helpers/providers` `LOGIN_TARGET` | `/` becomes `/passkey-offer` (`provider-callback`, `provider-linking` read it) | R1.3 |
+| `route-policy-shape` | 53 routes become 54; the anchor list gains `confirm-reset-code` | R4 |
+| `auth-route-policy` METHOD list | gains `POST /second-step/confirm-reset-code` | R4 |
+| `second-step-reset` A7 success line | one exact line becomes two exact lines; the image-dispatcher case gains the code checks | R8 |
+| `helpers/webauthn` | `register` and `assert` take options (UV off, `credProps`, origin, RP ID, bad signature); the defaults are unchanged | K2, K3, B3 |
+
+### Measured on the way, for seceng
+
+- A **refused** passkey assertion does not use up its challenge: the request's transaction rolls back, the consumption with it, so the same
+  challenge cookie can be tried again until it expires (`withSignInTx`, base code). B3's "already used" case is therefore written as a
+  challenge a successful sign-in used.
+- The magic link's `callbackURL` is not pinned by the service (`auth-mail-flows` still lands on `/`): R1.3 sends magic-link sign-ins to the
+  offer "through the pinned `callbackURL`", and no service test here asserts that for the magic link.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501 `no user in context`; the route

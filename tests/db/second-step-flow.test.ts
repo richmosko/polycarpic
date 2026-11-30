@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PW, boot, get, jar, post, teardown, type Env } from './helpers/auth';
 import { softAuthenticator } from './helpers/webauthn';
+import { sessionWithHandle } from './helpers/handle';
 import { pgmod, totp } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { seedInvitation } from './helpers/invitation';
@@ -237,6 +238,85 @@ describe('C3/C9 the enrolment class and the route policy (R3, R5)', () => {
     expect(r.status).toBe(403);
     expect(mails.length).toBe(0);
     expect(e.count(`SELECT 1 FROM app.email_challenge WHERE user_id = '${u.id}'`)).toBe(0);
+  });
+});
+
+// POLY-169 O2, O4, R3 (seceng conditions §3, §6): the proofs the set-up offer rests on, at the service.
+describe('POLY-169: a password alone never enrols a first method', () => {
+  const json = async (r: Response) => (await r.clone().json().catch(() => ({}))) as any;
+  const sent: { email: string; code: string }[] = [];
+  let auth: any;
+  beforeAll(async () => {
+    auth = await e.A.createAuth({ ...e.optionsOf('real-domain', { sendSecondStepCode: async (m: any) => { sent.push({ email: String(m.email ?? m.to ?? ''), code: Object.values(m).find((v) => typeof v === 'string' && /^\d{6}$/.test(v as string)) as string }); } }), rateLimit: { enabled: false } });
+  });
+  const REFUSED = { code: 'email_confirmation_required', message: 'email_confirmation_required' };
+  const nothingEnrolled = (uid: string) => {
+    expect(must(`SELECT (SELECT count(*) FROM public.two_factor WHERE user_id = '${uid}'), (SELECT count(*) FROM public.passkey WHERE user_id = '${uid}')`, e.db).rows[0]).toEqual(['0', '0']);
+    expect(must(`SELECT second_step_at IS NULL FROM public."user" WHERE id = '${uid}'`, e.db).rows[0]![0]).toBe('t');
+  };
+  const DIRECT: [string, (cookie: string) => Request][] = [
+    ['/passkey/generate-register-options', (c) => get('/passkey/generate-register-options', c)],
+    ['/passkey/verify-registration', (c) => post('/passkey/verify-registration', { response: {} }, c)],
+    ['/two-factor/enable', (c) => post('/two-factor/enable', { password: PW }, c)],
+    ['/two-factor/verify-totp', (c) => post('/two-factor/verify-totp', { code: '000000' }, c)],
+  ];
+
+  it('O2: a password-only session calling the four enrolment routes directly is refused 403 email_confirmation_required on each, with no factor and second_step_at null [red if: any route takes the sign-in as the proof (the planted case below)]', async () => {
+    const u = e.seedUser();
+    const { cookie } = await e.signIn(u.email, auth);
+    for (const [path, request] of DIRECT) {
+      const r = await e.handle(request(cookie), auth);
+      expect([r.status, await json(r)], path).toEqual([403, REFUSED]);
+    }
+    nothingEnrolled(u.id);
+  });
+  it('O2 planted fault: with the route class check removed, the same session reaches the ceremony, so the 403 above is that check [red if: the case above would pass with no check at all]', async () => {
+    const planted = await e.mk('real-domain', (o) => ({ ...o, hooks: { ...o.hooks, before: undefined } }));
+    const u = e.seedUser();
+    const { cookie } = await e.signIn(u.email, planted);
+    expect((await e.handle(get('/passkey/generate-register-options', cookie), planted)).status).toBe(200);
+  });
+
+  it('R3 [red]: after an operator reset the mailed code alone gives no grant (403 invalid_code, then 403 email_confirmation_required; nothing enrolled); with the read-out code sent first, the same mailed code does [red if: the mailbox alone gets the account after a reset]', async () => {
+    const u = e.seedUser();
+    const { tx } = await import('./helpers/auth-tx');
+    const readOut = await tx(e.db, 'poly_operator', async (q) => String((await q('SELECT app.reset_second_step($1)', [u.email])).rows[0].reset_second_step), true);
+    const { cookie } = await e.signIn(u.email, auth);
+    sent.length = 0;
+    expect((await e.handle(post('/second-step/send-code', { password: PW }, cookie), auth)).status).toBe(200);
+    const mailed = sent.find((m) => m.email.toLowerCase() === u.email.toLowerCase())!.code;
+    const alone = await e.handle(post('/second-step/confirm-code', { code: mailed }, cookie), auth);
+    expect([alone.status, await json(alone)]).toEqual([403, { code: 'invalid_code', message: 'invalid_code' }]);
+    const options = await e.handle(get('/passkey/generate-register-options', cookie), auth);
+    expect([options.status, await json(options)]).toEqual([403, REFUSED]);
+    nothingEnrolled(u.id);
+    expect((await e.handle(post('/second-step/confirm-reset-code', { code: readOut }, cookie), auth)).status).toBe(200);
+    expect((await e.handle(post('/second-step/confirm-code', { code: mailed }, cookie), auth)).status).toBe(200);
+    expect((await e.handle(get('/passkey/generate-register-options', cookie), auth)).status).toBe(200);
+  });
+
+  describe('O4: an account with no password, at its first method', () => {
+    async function providerOnly(ageSeconds: number) {
+      const u = e.seedUser({ password: false });
+      must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('g-${u.id}', 'google', '${u.id}', now())`, e.db);
+      const s = sessionWithHandle(e.db, u.id);
+      must(`UPDATE public.session SET created_at = now() - interval '${ageSeconds} seconds' WHERE id = '${s.id}'`, e.db);
+      return { ...u, cookie: await e.cookieForToken(s.token, auth) };
+    }
+    it('O4 pin: send-code with no password succeeds within 300 s of the sign-in and mails the code [red if: a password is demanded of an account with none]', async () => {
+      const u = await providerOnly(240);
+      sent.length = 0;
+      expect((await e.handle(post('/second-step/send-code', {}, u.cookie), auth)).status).toBe(200);
+      expect(sent.map((m) => m.email.toLowerCase())).toEqual([u.email.toLowerCase()]);
+    });
+    it('O4 pin: after 300 s it is 403 recent_sign_in_required, and no challenge is written [red if: any provider session enrols a first method]', async () => {
+      const u = await providerOnly(301);
+      sent.length = 0;
+      const r = await e.handle(post('/second-step/send-code', {}, u.cookie), auth);
+      expect([r.status, await json(r)]).toEqual([403, { code: 'recent_sign_in_required', message: 'recent_sign_in_required' }]);
+      expect(sent).toEqual([]);
+      expect(e.count(`SELECT 1 FROM app.email_challenge WHERE user_id = '${u.id}'`)).toBe(0);
+    });
   });
 });
 

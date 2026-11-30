@@ -145,6 +145,9 @@ describe('C6 the command (apps/worker/src/cli/user-reset-mfa.ts)', () => {
     expect(ok.code, ok.err).toBe(0);
     expect(must(`SELECT count(*) FROM public.two_factor WHERE user_id = '${u.id}'`, db).rows[0]![0]).toBe('0');
     expect(ok.out + ok.err).not.toMatch(/secret|backup|token|password/i);
+    // POLY-169 R8: through the image's own dispatcher too, the code is one line of stdout and nothing of stderr.
+    expect(ok.out.match(/\b\d{4} \d{4}\b/g), ok.out).toHaveLength(1);
+    expect(ok.err).not.toMatch(/\d{8}|\b\d{4} \d{4}\b/);
   });
   it('seceng (4): reset_second_step refuses every text that is not exactly "SELECT app.reset_second_step($1)" [red if: the exact-call check admits an alias or fails open on NULL]', async () => {
     const u = await enrolled();
@@ -304,13 +307,38 @@ describe("POLY-171 A7: the command's lines", () => {
     await close();
     return { code, out, err };
   };
-  it('A7: success prints exactly the queued line, and no address, user id, method or count, on either stream [red if: the line says the notice was sent, or names who or what was reset]', async () => {
+  // POLY-169 R8 replaces A7's "prints no code" for the read-out code alone.
+  const QUEUED = "second step reset; a notice is queued to the account's address; the user must enrol again";
+  const READ_OUT = /^read this code to them on the call: (\d{4}) (\d{4}) \(works for 30 minutes and 5 tries; if it runs out, reset again\)$/;
+  it('A7 / R8 [red]: success prints exactly the queued line and the read-out line, and no address, user id, method or count, on either stream [red if: the code is not printed, a line is added or reworded, or it names who or what was reset]', async () => {
     const u = await enrolled();
     const r = await cli(u.email.toUpperCase());
     expect(r.code, r.err).toBe(0);
-    expect(r.out).toBe("second step reset; a notice is queued to the account's address; the user must enrol again\n");
+    const lines = r.out.split('\n');
+    expect(lines).toEqual([QUEUED, expect.stringMatching(READ_OUT), '']);
     const both = (r.out + r.err).toLowerCase();
     for (const never of [u.email.toLowerCase(), u.id, 'passkey', 'totp', 'authenticator', 'backup']) expect(both, never).not.toContain(never);
+  });
+  it('R8 [red]: the printed code is the stored one; it is on stdout once, and on no log line, stderr or console in either form [red if: the code is logged, printed twice, or is not the code the database checks]', async () => {
+    const u = await enrolled();
+    // Everything the run writes outside the injected streams: the logger and any console call, in this process.
+    const logged: string[] = [];
+    const take = (...a: unknown[]) => { logged.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); return true; };
+    const saved = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug, out: process.stdout.write, err: process.stderr.write };
+    Object.assign(console, { log: take, info: take, warn: take, error: take, debug: take });
+    process.stdout.write = ((c: unknown) => take(String(c))) as typeof process.stdout.write;
+    process.stderr.write = ((c: unknown) => take(String(c))) as typeof process.stderr.write;
+    let r: Awaited<ReturnType<typeof cli>>;
+    try { r = await cli(u.email); }
+    finally { Object.assign(console, { log: saved.log, info: saved.info, warn: saved.warn, error: saved.error, debug: saved.debug }); process.stdout.write = saved.out; process.stderr.write = saved.err; }
+    const m = READ_OUT.exec(r.out.split('\n')[1] ?? '');
+    expect(m, r.out).not.toBeNull();
+    const code = m![1]! + m![2]!;
+    const row = codeRow(u.id)[0]!;
+    expect(row[1]).toBe(hashed(code, row[0]!));
+    expect([r.out.split(`${m![1]} ${m![2]}`).length - 1, r.out.includes(code)]).toEqual([1, false]);
+    const elsewhere = `${r.err}\n${logged.join('\n')}`;
+    expect(elsewhere, 'no run of 8 digits, spaced or not').not.toMatch(/\d{8}|\b\d{4} \d{4}\b/);
   });
   it("A7: an unknown email prints `refused: no such user`, exits 2 and prints no address [red if: the app's line is no longer distinct from the wrapper's refusals]", async () => {
     const r = await cli('nobody-here@qa.test');

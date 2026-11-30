@@ -21,7 +21,7 @@ export const providerAuth = (e: Env, patch: (o: any) => any = (o) => o, extra: R
 
 /** R3: the redirect targets the SERVER sets. The client sends none of them. */
 export const NEW_USER_TARGET = '/settings/second-step?setup=1';
-export const LOGIN_TARGET = '/';
+export const LOGIN_TARGET = '/passkey-offer'; // POLY-169 R1.3: a provider sign-in used no passkey, so it lands on the offer
 export const LINK_OK = '/settings?link=ok';
 export const LINK_REFUSED = '/settings?link=refused';
 /** R4's four answers. `<p>` is the route's provider id. */

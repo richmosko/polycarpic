@@ -75,6 +75,37 @@ describe('C8 the day tests (the row is the control)', () => {
   });
 });
 
+// POLY-169 I2, I5(a) (seceng conditions §5): BetterAuth's side of the idle clock, through the real handler's session read.
+describe("POLY-169 I2: an /api/auth request slides the session once 23 hours or less remain", () => {
+  const row = (uid: string) => must(`SELECT xmin::text, expires_at::text, extract(epoch FROM (expires_at - now()))::float8::text FROM public.session WHERE user_id = '${uid}'`, e.db).rows[0]!;
+  /** A real sign-in, then the row as it would be with `left` of its day remaining. */
+  async function aged(left: string) {
+    const u = e.seedUser();
+    const { cookie } = await e.signIn(u.email);
+    must(`UPDATE public.session SET created_at = now() - interval '2 days', updated_at = now() - (interval '24 hours' - interval '${left}') WHERE user_id = '${u.id}'`, e.db);
+    must(`UPDATE public.session SET expires_at = now() + interval '${left}' WHERE user_id = '${u.id}'`, e.db);
+    return { ...u, cookie };
+  }
+  it('I2 [red]: with 23 h 30 m left (used 30 minutes ago) a request writes nothing [red if: updateAge is not one hour, or every request writes]', async () => {
+    const u = await aged('23 hours 30 minutes');
+    const before = row(u.id).slice(0, 2);
+    expect((await e.handle(get('/list-accounts', u.cookie))).status).toBe(200);
+    expect(row(u.id).slice(0, 2)).toEqual(before);
+  });
+  it('I2 [red]: with 22 h 59 m left a request moves expires_at to now + 24 h [red if: BetterAuth does not refresh after an hour, or writes another length]', async () => {
+    const u = await aged('22 hours 59 minutes');
+    expect((await e.handle(get('/list-accounts', u.cookie))).status).toBe(200);
+    const seconds = Number(row(u.id)[2]);
+    expect(seconds).toBeGreaterThan(86400 - 60);
+    expect(seconds).toBeLessThanOrEqual(86400 + 1);
+  });
+  it('I5(a) pin: a session whose expires_at has passed is 401 on /api/auth [red if: BetterAuth serves an expired row]', async () => {
+    const u = await aged('1 hour');
+    must(`UPDATE public.session SET expires_at = now() - interval '1 second' WHERE user_id = '${u.id}'`, e.db);
+    expect((await e.handle(get('/list-accounts', u.cookie))).status).toBe(401);
+  });
+});
+
 describe('C7 the cap\'s clearing cookie', () => {
   it('carries the Path, Secure, SameSite and HttpOnly BetterAuth set it with, never a literal Path=/; the real authOptions set it at /api/auth [red if: handler.ts hardcodes Path=/ or authOptions leaves the default path]', async () => {
     const auth = await e.mk(); // R8: authOptions itself fixes the prefix and Path=/api/auth, nothing is patched in here

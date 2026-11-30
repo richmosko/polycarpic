@@ -1,5 +1,7 @@
 """POLY-98 R8, K3, K7: the cli pass-through, run --rm -T, deployed images only, inherited stdout. POLY-171 W1-W6: two verbs, `user invite` and `user reset-mfa`."""
+import re
 import unittest
+from pathlib import Path
 
 from base import APP_REF, BUNDLE, FIXED_ENV, OpsTest, PG_REF, Runner, load_dispatcher, stack
 
@@ -154,6 +156,29 @@ class Cli(OpsTest):
     def test_both_verbs_refuse_without_a_saved_render_the_same_way(self):
         self.host.write("/var/lib/polycarpic/state/deploy/prod/current", "not a pointer\n")
         self.assertBothRefuse(1, NO_RENDER, "unreadable current pointer")
+
+    # ---- POLY-169 R8: the read-out code goes to the operator's terminal and nowhere the box keeps ----
+    def test_the_operator_services_logging_driver_stays_none(self):
+        for name in ("prod", "staging"):
+            text = (Path(__file__).resolve().parents[3] / "infra" / "compose" / (name + ".yml")).read_text()
+            block = re.search(r"^  operator:\n((?:    .*\n|\s*\n)+)", text, re.M)
+            self.assertIsNotNone(block, name)
+            self.assertEqual(re.findall(r"^    logging:.*$", block.group(1), re.M), ['    logging: {driver: "none"}'], name)
+
+    def test_the_read_out_code_reaches_the_terminal_and_no_file_deploy_log_included(self):
+        line = "read this code to them on the call: 4920 1857 (works for 30 minutes and 5 tries; if it runs out, reset again)\n"
+        runner = Runner(None)
+        stack(runner)
+        runner.on(("run", "--rm"), term=line)
+        before = self.host.tree()
+        r = self.host.go("cli", "user", "reset-mfa", "owner@example.com", runner=runner)
+        self.assertEqual((r.rc, r.term.getvalue()), (0, line))
+        self.assertEqual([c["kind"] for c in r.runner.calls if "run" in c["argv"]], ["inherit"], "the wrapper never captures the child's output")
+        for text in (r.out, r.err):
+            self.assertNotRegex(text, r"4920 ?1857")
+        after = self.host.tree()
+        self.assertEqual([p for p, v in after.items() if isinstance(v, bytes) and re.search(rb"4920 ?1857", v)], [])
+        self.assertEqual([p for p in after if p.endswith("deploy.log") and after[p] != before.get(p)], [], "nothing reaches deploy.log")
 
     def test_emails_that_break_the_pattern_exit_2_and_run_nothing(self):  # R8, K3
         for e in BAD_EMAILS:

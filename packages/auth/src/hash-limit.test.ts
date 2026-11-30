@@ -63,6 +63,13 @@ function expectBusy(o: Outcome) {
   expect(new Headers(o.error.headers).get('x-poly-busy')).toBe('1');
 }
 
+// POLY-169 H2: only the sign-in cases below reach these. Every transaction wrapper runs its work with a stand-in client.
+vi.mock('@poly/db/auth', async (orig) => {
+  const client = { query: async () => ({ rows: [{ attach_session_handle: true }] }) };
+  const run = (...a: unknown[]) => (a.find((x) => typeof x === 'function') as () => Promise<unknown>)();
+  return { ...(await orig<Record<string, unknown>>()), currentClient: () => ({ kind: 'withSignInTx', client }), withSignInTx: run, withAuthSession: run, withContextFreeTx: run };
+});
+
 afterEach(() => vi.useRealTimers());
 
 describe('R3: the constants and the one busy answer', () => {
@@ -265,6 +272,62 @@ describe('R2: a run with no ticket is still bounded', () => {
     await s.drain();
     expectBusy(await out);
     expect(s.started).toEqual([]);
+  });
+});
+
+// POLY-169 H2 (seceng conditions §7): a passkey sign-in runs no password hash. The real handler and the real options, over BetterAuth's
+// memory adapter; the database's transaction wrappers are stand-ins (vi.mock below), which pass the work through. The same sign-in against
+// Postgres is tests/db/auth-route-policy.test.ts.
+describe('POLY-169 H2: a passkey sign-in takes no ticket and is never answered busy', () => {
+  const BASE = 'https://app.qa.test';
+  /** Every place taken: HASH_CAP running and HASH_QUEUE waiting, as far as step 1 counts them. */
+  const full = () => {
+    const lim = createHashLimiter({ log: () => {} });
+    for (let i = 0; i < HASH_CAP + HASH_QUEUE; i++) lim.admit(`10.1.0.${i}`)!;
+    expect(lim.admit('10.1.0.99'), 'the fixture: no place is left').toBeNull();
+    return lim;
+  };
+  /** A button sign-in against an instance whose every hash place is taken; `plant` changes the options first. */
+  async function buttonSignIn(plant: (options: any) => any = (o) => o) {
+    const [{ authOptions }, { createAuth }, { handleAuthRequest }, { memoryAdapter }, { softAuthenticator }] = await Promise.all([
+      import('./options.ts'), import('./index.ts'), import('./handler.ts'), import('better-auth/adapters/memory'), import('../../../tests/db/helpers/webauthn.ts'),
+    ]);
+    const lim = full();
+    const k = softAuthenticator(BASE);
+    const tables: Record<string, any[]> = { user: [], session: [], account: [], verification: [], two_factor: [], passkey: [], rateLimit: [] };
+    const options: any = authOptions({ secret: 'x'.repeat(48), baseURL: BASE, tlsMode: 'real-domain', requireClientIp: false, hashLimiter: lim });
+    options.database = memoryAdapter(tables);
+    options.rateLimit = { enabled: false };
+    const auth: any = await createAuth(plant(options));
+    const ctx = await auth.$context;
+    const user = await ctx.internalAdapter.createUser({ name: 'K', email: 'k@qa.test', emailVerified: true }).catch(() => null);
+    const userId = user?.id ?? '00000000-0000-4000-8000-000000001690';
+    if (!user) tables.user!.push({ id: userId, name: 'K', email: 'k@qa.test', emailVerified: true, createdAt: new Date(), updatedAt: new Date() });
+    await ctx.adapter.create({ model: 'passkey', data: { userId, credentialID: k.credentialId, publicKey: k.publicKey, counter: 0, deviceType: 'singleDevice', backedUp: false, transports: 'internal', createdAt: new Date() } });
+    const spies = [vi.spyOn(ctx.password, 'hash'), vi.spyOn(ctx.password, 'verify')];
+    const headers = { origin: BASE, 'content-type': 'application/json' };
+    const begun = await handleAuthRequest(new Request(`${BASE}/api/auth/passkey/generate-authenticate-options`, { headers: { origin: BASE } }), auth);
+    expect(begun.status).toBe(200);
+    const cookie = begun.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const res = await handleAuthRequest(new Request(`${BASE}/api/auth/passkey/verify-authentication`, { method: 'POST', headers: { ...headers, cookie }, body: JSON.stringify({ response: k.assert((await begun.json()) as any, 1) }) }), auth);
+    return { res, calls: spies.reduce((n, s) => n + s.mock.calls.length, 0), stats: lim.stats() };
+  }
+
+  it('H2: with every hash place taken the button sign-in answers 200, calls no password hash or verify, and takes no ticket  [red if: the route is marked hashes, or anything on it hashes]', async () => {
+    const { res, calls, stats } = await buttonSignIn();
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(res.headers.getSetCookie().some((c) => /session_token=[^;]/.test(c))).toBe(true);
+    expect(calls).toBe(0);
+    expect(stats).toEqual({ tickets: HASH_CAP + HASH_QUEUE, running: 0, waiting: 0 });
+  });
+  it('H2 planted fault: a password.hash call on the route is seen by the spy and the sign-in is refused busy  [red if: the case above cannot see a hash on the route]', async () => {
+    const { createAuthMiddleware } = await import('better-auth/api');
+    const { res, calls } = await buttonSignIn((o) => ({
+      ...o,
+      plugins: [...o.plugins, { id: 'qa-planted-hash', hooks: { before: [{ matcher: (c: { path?: string }) => c.path === '/passkey/verify-authentication', handler: createAuthMiddleware(async (c: any) => { await c.context.password.hash('planted'); }) }] } }],
+    }));
+    expect(calls).toBeGreaterThan(0);
+    expect(res.status).toBe(503);
   });
 });
 
