@@ -21,9 +21,10 @@ holds three other paths). So the session counts as second-step-passed by constru
 - `packages/auth/src/options.ts`: K1's `authenticatorSelection`, the `credProps` registration extension (K3), the user name and display
   name (K4), `updateAge`/`expiresIn` (I1, I2). `userVerification: 'required'` is what turns on `requireUserVerification` on both verify
   paths (code-read, @better-auth/passkey 1.7.18 `index.mjs` 434, 566), so K6 needs no code of ours beyond the option.
-- `packages/auth/src/passkey-sign-in.ts` (new): an after-hook on the passkey routes that enforces K2's UV=0 refusal and K3's
-  `rk === false` refusal at registration, and maps every refusal of `/passkey/verify-authentication` to B3, or to B4 for a verified
-  assertion on a held credential. B4 needs the assertion verified before the hold refuses. If the plugin's order (counter UPDATE, so
+- `packages/auth/src/passkey-sign-in.ts` (new) holds two things. First, the plugin's `registration.afterVerification`, which enforces
+  K2's UV=0 refusal and K3's `rk === false` refusal before the passkey row is written (code-read, `index.mjs` 450, ahead of the
+  `create` at 469). It throws or returns `undefined`, never a `userId` or `name`. Second, an after-hook that maps every refusal of
+  `/passkey/verify-authentication` to B3, or to B4 for a verified assertion on a held credential. B4 needs the assertion verified before the hold refuses. If the plugin's order (counter UPDATE, so
   the hold trigger, after verify) does not hold on 1.7.18, the builder stops and reports.
 - `packages/auth/src/route-policy.ts`: K4's refusal of a `name` query; `/passkey/generate-authenticate-options` into `LIMITED` (B5);
   the `/sign-in/social` `callbackURL` target `/` becomes `/passkey-offer` (R1.3); H1's pinned `hashes` set unchanged.
