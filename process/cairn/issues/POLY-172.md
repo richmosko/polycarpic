@@ -1,7 +1,7 @@
 ---
 id: POLY-172
 title: Remove spikes from the repo
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [spikes/**, prototype/**, .dockerignore, eslint.config.js, infra/ci/**, .github/workflows/ci.yml, tests/ci/**, tests/image/**, process/**, docs/PRD/**]
 labels: [infra, process]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/173
 created: 2026-11-30
 updated: 2026-11-30
 ---
@@ -38,3 +38,7 @@ Decided by the Principal on 2026-11-30: `prototype/` is removed in this same cha
 ### @team-lead — 2026-11-30
 
 Feature started. Branch: `feature/poly-172-remove-spikes-and-prototype`. Sub-issues: POLY-172a (qa: failing check test, verdict), POLY-172b (devops: removal, references, CI check, record pointers), POLY-172c (pm: PRD row). The lead writes the WORKFLOW rule and STATE. No seceng or architect stage: no security control or component boundary changes; the gitleaks scan of `spikes/` is already on record.
+
+### @team-lead — 2026-11-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/173. QA verdict is a pass at 35a736ff; awaiting CI.
