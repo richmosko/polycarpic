@@ -9,7 +9,7 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
 import type { Senders } from './mail.ts';
 import { lockBandHook } from './lock-band.ts';
-import { passkeyAnswerHooks } from './passkey-sign-in.ts';
+import { passkeyAnswerHooks, type SignInLog } from './passkey-sign-in.ts';
 import { noteTotpStepHook, reauthEndpoints } from './reauth.ts';
 import { createRoutingPool } from './routing-pool.ts';
 
@@ -42,11 +42,11 @@ const maskEmail = (email: string): string => {
 const refusal = (status: number, code: string): Response =>
   new Response(JSON.stringify({ code, message: code }), { status, headers: { 'content-type': 'application/json', [COMMIT_HEADER]: '1' } });
 
-export function secondStepAnchor(opts: { senders: Senders }): BetterAuthPlugin {
+export function secondStepAnchor(opts: { senders: Senders; log: SignInLog }): BetterAuthPlugin {
   const { senders } = opts;
   return {
     id: 'second-step-anchor',
-    hooks: { after: [lockBandHook, noteTotpStepHook, ...passkeyAnswerHooks] }, // POLY-150 D6 (b); POLY-169 B3, B6, K2, K4
+    hooks: { after: [lockBandHook, noteTotpStepHook, ...passkeyAnswerHooks(opts.log)] }, // POLY-150 D6 (b); POLY-169 B3, B6, K2, K4
     endpoints: {
       ...reauthEndpoints(),
       sendSecondStepCode: createAuthEndpoint('/second-step/send-code', { method: 'POST', use: [sessionMiddleware] }, async (ctx) => {

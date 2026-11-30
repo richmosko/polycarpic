@@ -207,7 +207,7 @@ export function authOptions(input: AuthInput) {
         },
       }),
       magicLink({ sendMagicLink: senders.sendMagicLink, storeToken: 'hashed', disableSignUp: true }),
-      secondStepAnchor({ senders }),
+      secondStepAnchor({ senders, log: input.log ?? stderrLog }),
       passkey({
         rpName: 'polycarpic',
         // POLY-169 K1, K6: a discoverable credential, so the sign-in button needs no address; user verification, so one passkey is two

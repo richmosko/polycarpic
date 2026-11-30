@@ -7,6 +7,7 @@
 //   authentication: challenge -> look-up by credential id -> verify -> authentication.afterVerification -> the counter UPDATE (where
 //                   the database's hold trigger fires) -> the session. A refusal after verify reaches the client as
 //                   AUTHENTICATION_FAILED, so "held" can only be told from inside, before the UPDATE.
+import { currentClient, type AuthClient } from '@poly/db/auth';
 import type { VerifiedRegistrationResponse } from '@simplewebauthn/server';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { createRoutingPool, requestQueryFault } from './routing-pool.ts';
@@ -34,6 +35,9 @@ export const passkeyRegistration = {
   },
 };
 
+/** The row id of the passkey whose assertion verified, per transaction: the answer's hook can no longer query after a failed write. */
+const verifiedKey = new WeakMap<AuthClient, string>();
+
 /**
  * B4: runs only for an assertion that has verified, so "held" is told only to whoever holds the private key. The answer carries no
  * time, method or user. The database's trigger on the counter stays the control: this only names its refusal.
@@ -43,6 +47,8 @@ export const passkeyAuthentication = {
     const adapter = (ctx as { context: { adapter: { findOne(q: unknown): Promise<unknown> } } }).context.adapter;
     const key = (await adapter.findOne({ model: 'passkey', where: [{ field: 'credentialID', value: (clientData as ClientData).id }] })) as { id: string } | null;
     if (!key) return;
+    const cur = currentClient();
+    if (cur) verifiedKey.set(cur.client, key.id);
     const res = (await pool.query('SELECT app.method_held($1, $2) AS held', ['passkey', key.id])) as unknown as { rows: { held?: boolean }[] };
     if (res.rows[0]?.held === true) throw refusal('FORBIDDEN', 'method_on_hold');
   },
@@ -68,11 +74,18 @@ const registrationAnswer = createAuthMiddleware(async (ctx) => {
 
 /**
  * The database's refusals on the sign-in's writes that are answers, not faults (seceng's ruling): matched on SQLSTATE and exact text,
- * never on the class, because a missing grant is 42501 too and has to be seen.
- *   the hold's trigger, when the hold appeared after our check read it           -> B4
- *   a signed-in user presses the button with another user's passkey (the guard)  -> B3
+ * never on the class, because a missing grant is 42501 too and has to be seen. The texts are app.guard_method_hold()'s and
+ * app.guard_passkey()'s (0021, 0019).
+ *   held        the hold's trigger, when the hold appeared after our check read it             -> B4
+ *   notTheirs   a signed-in user presses the button with another user's passkey               -> B3
+ *   regressed   the counter would go down: the loser of two sign-ins at once, or a clone.     -> B3, and logged
+ *               Neither caller is told which.
  */
-const REFUSALS = { code: '42501', held: 'method_on_hold', notTheirs: 'a passkey belongs to its own user' } as const;
+const REFUSAL_CODE = '42501';
+const REFUSALS = { held: 'method_on_hold', notTheirs: 'a passkey belongs to its own user', regressed: "a passkey's counter never goes down" } as const;
+const LISTED: ReadonlySet<string> = new Set(Object.values(REFUSALS));
+
+export type SignInLog = (event: string, fields: Record<string, unknown>) => void;
 
 /**
  * B3, B6. Every refusal of an assertion is one answer, whatever its cause; the hold's, which only a verified assertion reaches, is
@@ -80,23 +93,29 @@ const REFUSALS = { code: '42501', held: 'method_on_hold', notTheirs: 'a passkey 
  * plugin reports a failed write as a refused assertion, so any other failed statement of the request makes the answer a 500 (the
  * handler then rolls back, and no session or handle cookie leaves). The writes run only after the assertion verified.
  */
-const signInAnswer = createAuthMiddleware(async (ctx) => {
-  const returned = ctx.context.returned as { body?: { code?: string }; statusCode?: number; user?: unknown } | undefined;
-  if (!(returned instanceof APIError)) return ctx.json({ user: returned?.user });
-  if (returned.body?.code === 'method_on_hold' || returned.statusCode >= 500) return;
-  const fault = requestQueryFault();
-  if (fault) {
-    if (fault.code !== REFUSALS.code || (fault.message !== REFUSALS.held && fault.message !== REFUSALS.notTheirs)) throw refusal('INTERNAL_SERVER_ERROR', 'sign_in_failed');
-    if (fault.message === REFUSALS.held) throw refusal('FORBIDDEN', 'method_on_hold');
-  }
-  throw notAccepted('UNAUTHORIZED');
-});
+const signInAnswer = (log: SignInLog) =>
+  createAuthMiddleware(async (ctx) => {
+    const returned = ctx.context.returned as { body?: { code?: string }; statusCode?: number; user?: unknown } | undefined;
+    if (!(returned instanceof APIError)) return ctx.json({ user: returned?.user });
+    if (returned.body?.code === 'method_on_hold' || returned.statusCode >= 500) return;
+    const fault = requestQueryFault();
+    if (fault) {
+      if (fault.code !== REFUSAL_CODE || !LISTED.has(fault.message)) throw refusal('INTERNAL_SERVER_ERROR', 'sign_in_failed');
+      if (fault.message === REFUSALS.held) throw refusal('FORBIDDEN', 'method_on_hold');
+      if (fault.message === REFUSALS.regressed) {
+        // The passkey's row id and the outcome, and nothing else: no credential id, counter or user.
+        const cur = currentClient();
+        log('passkey.counter_regressed', { passkey_id: cur ? verifiedKey.get(cur.client) : undefined, outcome: 'refused' });
+      }
+    }
+    throw notAccepted('UNAUTHORIZED');
+  });
 
 const on = <H>(path: string, handler: H) => ({ matcher: (c: { path?: string }) => c.path === path, handler });
 
 /** Registered through the second-step anchor plugin (the plugin list is pinned, and cookieLifetime stays last). */
-export const passkeyAnswerHooks = [
+export const passkeyAnswerHooks = (log: SignInLog) => [
   on('/passkey/generate-register-options', namedOptions),
   on('/passkey/verify-registration', registrationAnswer),
-  on('/passkey/verify-authentication', signInAnswer),
+  on('/passkey/verify-authentication', signInAnswer(log)),
 ];
