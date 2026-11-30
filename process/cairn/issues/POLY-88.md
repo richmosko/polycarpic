@@ -1,7 +1,7 @@
 ---
 id: POLY-88
 title: Sign-in providers: Google, GitHub
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: [POLY-87]
@@ -11,14 +11,14 @@ labels: [auth]
 priority: null
 pr: https://github.com/richmosko/polycarpic/pull/165
 created: 2026-11-08
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 Login and Sign up offer Continue with Google and Continue with GitHub beside email and password. Sign in with Apple is deferred to the native iOS milestone (Principal, 2026-11-08) and has its own issue (POLY-122). Providers only authenticate an invited user; they never create an account without an invitation and never skip the second step. Each provider asserts a verified email as SECURITY C-05 pins it.
 
 ## Acceptance criteria
 
-- [ ] Each of the two buttons completes sign-in for an already-invited email on staging. — open: the Principal's staging run (INFRA §8.14); the issue stays in review until it is observed
+- [x] Each of the two buttons completes sign-in for an already-invited email on staging. — observed by the Principal on staging, 2026-11-30 (release bc3dd2d7): a bootstrap invitation claimed by Continue with Google (sign-up, then a later sign-in to the dashboard); GitHub linked from Settings to the same account (one address for both providers), the link notice arrived by mail, and Continue with GitHub then signed in. Before linking, Continue with GitHub answered `/sign-up?error=invite_only&provider=github`, as R4 rules. No automated test: INFRA §8.14.
 - [x] A provider sign-in for an email with no invitation creates nothing and shows the invite-only message. — tests/db/provider-callback.test.ts: "no token: an invited address, an unknown one, a password account, a verified account and an account linked only to the other provider get byte-identical answers" (per provider); apps/web/tests/e2e/providers.spec.ts: "a Google sign-in nobody invited lands on “Invitation needed”"
 - [x] A provider sign-in by an owner or manager still triggers the second-step prompt. — tests/db/provider-linking.test.ts: "a TOTP user gets a 302 to ?with=code with the two-factor cookie only" and "a passkey-only user gets a 302 to ?with=passkey" (per provider); tests/db/provider-callback.test.ts: "owners and managers are claimed, not seated" (each role lands on set-up, holds no membership, second step required)
 - [x] No OAuth access token, refresh token or ID token is persisted. — tests/db/provider-callback.test.ts: "with two live invitations for the address only the named one is claimed" (sign-up) and "a returning user with a linked account signs in with no token and lands on /; a second sign-in stores no provider token"; tests/db/provider-linking.test.ts: "adds the account with no provider token" (all per provider; the three account token columns are NULL)
@@ -151,3 +151,7 @@ Recorded for the loop. backend-lead-88 disclosed that after the worktree guard r
 ### @team-lead — 2026-11-28
 
 PR https://github.com/richmosko/polycarpic/pull/165: CI run 46200952005 green on 38386cee, the first run of the final tree (all ten jobs). Merging the code on qa's gate (dadaeaa3, tested 5ffb505f), seceng's clear security gate (10e5fb7e), the design review (d8f6df29) and the architect's verdict (770cda5f, 3dfe7077). The issue stays in review: criterion 1 is the Principal's staging run from INFRA §8.14, and a short follow-up PR ticks it and closes the issue. After this merge staging holds new releases until §8.14's box steps are run.
+
+### @team-lead — 2026-11-29
+
+Criterion 1 observed by the Principal on staging on 2026-11-30 (release bc3dd2d7), so the issue closes. The providers were registered as one Google project and one GitHub OAuth app for staging only, the four values set at hidden prompts, auth and web restarted healthy. One address serves both providers, so GitHub was proven by linking from Settings and then signing in. Found on the way and filed: POLY-155 (the set-up dialog asks a password-less account for a password; a failed code mail shows a catch-all message), POLY-103 (nothing alerts on a failing mail send), POLY-165 (runbook corrections).

@@ -67,3 +67,7 @@ From POLY-168: the Settings "Change password" dialog is not built (the Settings 
 ### @team-lead — 2026-11-29
 
 From POLY-170: (1) one client address may hold at most 2 of the 6 password-check places (H15), so a third password request at the same instant from one home address is answered "busy"; watch for real users meeting it. (2) Other auth routes still wait on the database pool with no deadline (older than POLY-170; seceng §I F1). (3) A busy answer at the hash still uses one of the caller's 5-a-minute rate-limit counts (seceng N1).
+
+### @team-lead — 2026-11-29
+
+From the Principal's staging session, 2026-11-30. (1) Build defect: the "Set up a second step" dialog always shows "Step 1 of 3 · Your password". An account created through Google or GitHub has no password; the server ignores the field for it and checks only that the sign-in is under five minutes old (`packages/auth/src/anchor.ts`), so nothing the person types is right. Skip the step for a password-less account and say what is checked instead. (2) When the code mail fails to send, the dialog shows its catch-all "That did not work. Try again." (`SecondStepSetup.svelte` sendNow); the cause on staging was the mail provider answering 401 to a revoked key. Give a failed send its own line. Both matter more once POLY-169 makes a second step mandatory.
