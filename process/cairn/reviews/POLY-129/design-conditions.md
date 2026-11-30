@@ -1,0 +1,134 @@
+# POLY-129 — seceng design conditions: the invitation experience
+
+What each screen, email and endpoint may show or accept. Written before the design, for ux-129 and the Principal. SQL-level
+conditions come at the ruling. Each condition has a number (C1…); the ones the Principal decides are marked **Principal: D1…**.
+
+## What exists today (the facts these rest on)
+
+- An invitation is bound to **both** its token and the address it was sent to: claiming needs the token and an account address
+  that matches (letter case ignored). Both are checked at sign-up today.
+- Claiming runs only during sign-up. No route lets a signed-in account claim an invitation yet; that route is new here.
+- A claimed invitation for someone without multi-factor authentication stays pending and seats them when they set it up
+  (POLY-169). A raise to manager or owner for a seated member without it is refused, not held (POLY-91).
+- An invitation expires after 7 days unless claimed; a claimed, pending one does not expire. An owner can revoke both.
+- The "An invitation is waiting" page and banner may name the entity and the inviter, and nothing else (approved 2026-11-30).
+
+## 1. The owner's invite dialog and members list
+
+- **C1. Only owners see pending invitations.** Managers and viewers see no pending row, no count, no address. The API refuses them
+  the same list.
+- **C2. What an owner sees per pending invitation:** the full address they typed, the role, the date sent, and a status:
+  *Sent* (expires on date), *Accepted, waiting for multi-factor authentication*, *Declined*, *Expired*. Never the token or link,
+  never the invitee's display name or anything about their account before they are seated.
+- **C3. Sending never says whether the address has an account.** The dialog answers every send with the same "Invitation sent to
+  <address>" and the email goes out either way; the status starts at *Sent* for everyone. The one exception is an address that is
+  already a member of this entity (the owner can see the members list anyway): "Already a member."
+  - Stronger (recommended): as above. Weaker: tell the owner "this person already has an account" so the dialog can say "they'll
+    see it next time they sign in".
+  - Attacker's reach with the weaker option: any owner, including someone who makes a throwaway entity, can test which addresses
+    have Polycarpic accounts, one address at a time. **Principal: D1.**
+- **C4. Revoke** is available to owners on *Sent* and *Accepted, waiting…* rows, with a confirm step. A revoked invitation's link
+  stops working at once; the invitee is not emailed about it.
+- **C5. Re-invite** makes a new link and kills the old one; the dialog says the earlier link no longer works. An expired or
+  declined row offers Re-invite; a live one offers Resend (same rule: new link, old one dead).
+- **C6. Limits, shown as a plain message, never silently dropped:** a cap on live invitations per entity and on emails one owner
+  can send per day (numbers set at the ruling). Message: "You've sent as many invitations as you can for now. Try again
+  tomorrow." This stops the app being used to send mail to strangers.
+- **C7. Refused raise.** When an owner raises a member who has no multi-factor authentication, the message is "<Name> needs to set
+  up multi-factor authentication before they can be made <role>." Nothing more about their account.
+
+## 2. The invitation email (binding, from POLY-169; DESIGN 5.16 wording)
+
+- **C8.** Goes only to the invited address. Fixed text; its only variable parts are the inviter's display name and the entity's
+  name, in subject and body, as plain text, line breaks and control characters stripped, length-capped, never made into links.
+  No other entity detail (no members, amounts, accounts). It says multi-factor authentication will be asked for.
+- **C9.** The email carries exactly one link, the invitation link. No decline link, no unsubscribe link with a token, no tracking
+  pixel.
+- **C10. One email for everyone.** The text must not depend on whether the address has an account (so that a shared or forwarded
+  mail tells nobody either). Wording such as "Open this link to accept. If you don't have an account yet, you'll create one."
+- **C11. Opening the link changes nothing.** Mail scanners open links on their own. Opening the link only shows a page; accepting,
+  declining and claiming are each a button the person presses.
+
+## 3. Arriving by the link with no account
+
+- **C12. The link page** reads the token once, removes it from the address bar, and sends no referrer. The token is never shown,
+  never put back into a URL, never kept in local storage. If the person goes to Sign in instead (they have an account after all),
+  the token survives only for that sign-in, in memory or a short-lived cookie the page's script cannot read.
+- **C13. Names on Sign up before the account exists.** Today Sign up shows no names ("Your invitation is ready").
+  - Stronger (recommended): keep it so. The person has just come from the email that names both; Sign up adds nothing to learn.
+  - Weaker: a rate-limited endpoint turns the token into the inviter's and entity's names for the held-invitation line.
+  - Attacker's reach with the weaker option: whoever finds a leaked link (a forwarded mail, a browser history, a log) reads both
+    names and learns the link is live without making an account or leaving a trace in the account tables. It is also a second
+    public door that answers for a token. **Principal: D2.**
+- **C14. After the account is created** the person meets the accept step (section 5) before multi-factor set-up, then set-up, then
+  seating. The waiting page and banner show the entity and inviter names only (approved), and the role (C16).
+
+## 4. Arriving by the link signed in, with multi-factor authentication
+
+- **C15. The accept page shows names only after both checks pass:** the token is live and the signed-in account's address is the
+  invited address. Until then it shows nothing about the invitation.
+- **C16. Before consent it may show:** the entity's name, the inviter's name, the role, and a fixed sentence of what the role
+  allows ("can see balances and activity, cannot change anything" for viewer; manager and owner likewise, from DESIGN 5.7). The
+  email already states the role. Never members, amounts, accounts, or other invitees.
+  - The approved waiting page shows names only. Adding the role and its fixed sentence there too: attacker's reach is that a
+    stolen password before set-up reads the role as well as the names, which the email already carries. Recommended: allow it.
+    **Principal: D3.**
+- **C17. Accept is a deliberate button press** (token plus explicit consent, SECURITY R-22), sent as a form post that cannot be
+  forged from another site. With multi-factor authentication already on, Accept seats them at once and lands on the entity.
+- **C18. Wrong account.** The invitation is bound to the address, not to whoever holds the link, and the accept route must keep it
+  so.
+  - Stronger (recommended, what exists for sign-up): token **and** matching address. Signed in as someone else, the page shows the
+    one "This invitation link doesn't work for this account" text (C24) and offers Sign out.
+  - Weaker: the token alone, for any signed-in account.
+  - Attacker's reach with the weaker option: anyone who is forwarded or finds the link joins the entity under their own account at
+    the invited role, owner included. **Principal: D4.**
+- **C19. Expired, revoked, declined or already-used link:** one text (C24), no names. Already accepted by this same account: it
+  may say "You've already joined" and link to the entity, because this person can already see it.
+
+## 5. Signed in without multi-factor authentication (and new accounts)
+
+- **C20. Consent comes before set-up** (POLY-169 decision B): the same accept page as C15–C16, Accept and Decline. Accept binds
+  the invitation to this account (pending) and then opens the set-up dialog; set-up seats them. Leaving set-up keeps the
+  invitation pending, shown on the waiting page and banner; the person may still decline from there.
+- **C21.** Before set-up the person sees only their own Person and the waiting page; nothing of the entity's books.
+- One accept page for new and existing people (recommended: one flow to design, test and explain). **Principal: D5** — whether a
+  new account, which already proved the link at sign-up, still presses Accept (recommended: yes, so "accepting" means the same
+  thing for everyone, as the Principal asked).
+
+## 6. Decline
+
+- **C22.** Decline is a button on the accept page or the waiting page, so it needs the signed-in invited account and the token or
+  an invitation already bound to that account. It is final; the owner sees *Declined* and may re-invite. No confirmation email.
+  - Stronger (recommended): no decline without an account; someone who does not want to join ignores the email and it expires.
+  - Weaker: a decline button on the link page that works without an account.
+  - Attacker's reach with the weaker option: whoever finds a leaked link can turn the invitation down on the invitee's behalf,
+    and it is one more public door that acts on a token. The harm is a nuisance (the owner re-invites). **Principal: D6.**
+
+## 7. A higher role for someone already seated
+
+- **C23.** The accept page says "You're a <current role> of <entity>. Accepting makes you <new role>." and what the new role
+  allows. With multi-factor authentication, Accept raises at once. Without it, Accept leaves the raise pending until set-up
+  (POLY-91 applies it as a raise at set-up). An invitation to the same or a lower role says "You already have this access or
+  more; nothing will change." It never lowers a role. The owner's list shows the pending raise as a pending invitation (C2).
+
+## 8. Messages that must not tell cases apart, and rate limits
+
+- **C24. One text** for unknown, malformed, expired, revoked, declined, already-used (by another account) and wrong-account links:
+  "This invitation link doesn't work. It may have expired or been withdrawn, or it was sent to a different address. Sign in with
+  the account for the address it was sent to, or ask the person who invited you for a new one." No names, no address, no role.
+  The page is the same in every case.
+- **C25.** The invite dialog's answer is the same for an address with or without an account (C3), and the send takes the same
+  time (mail goes from the background worker).
+- **C26. Rate limits** on opening an invitation (the token check), Accept, Decline and the owner's send, per network address and
+  per account; one message, "Too many attempts. Wait a minute and try again." (DESIGN 5.15), never saying which limit.
+
+## For the Principal
+
+| | Question | Recommended |
+|---|---|---|
+| D1 | Tell an owner whether an invited address already has an account? | No |
+| D2 | Show inviter and entity names on Sign up before the account exists? | No |
+| D3 | Show the role and what it allows on the accept and waiting pages before set-up? | Yes |
+| D4 | Bind an invitation to the invited address, not to whoever holds the link? | Yes (as today) |
+| D5 | A new account also presses Accept before set-up? | Yes |
+| D6 | Allow declining without an account? | No |
