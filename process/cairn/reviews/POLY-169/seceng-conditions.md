@@ -342,7 +342,9 @@ the build that makes it pass. Every refusal names its status, its `code` and its
   `senders.sendCode` throws. That point is reached only after the password or fresh-session check and the cap. The answer carries no
   commit header, so the challenge rolls back. Nothing else maps to this code.
 - A5.2 The body carries nothing else: no provider text, address or error message. The service logs one event with the error's type and
-  code only (C-33), never the address or the provider's message. It stays a 5xx so that alerting sees a mail outage.
+  code only (C-33), never the address or the provider's message. When the provider answered, the event also carries the provider's
+  HTTP status in the existing integer `status` field (100–599), as the other `mail.failed` lines do (SECURITY §9). It stays a 5xx so
+  that alerting sees a mail outage.
 - A5.3 Unchanged:
   - a send suppressed by the 3-in-15 rule or the 10-wrong rule answers the same 200 as a sent one;
   - the per-address cap answers 429 `mail_capped`;
