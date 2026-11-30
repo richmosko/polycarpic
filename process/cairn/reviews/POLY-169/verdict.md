@@ -4,7 +4,7 @@
 below is green.
 
 - **CI on `bf3fd58d`** (run 46393261364): _to be filled in from the team-lead's result_.
-- **ux-169 on the phone layouts:** _to be filled in when it arrives_.
+- **ux-169 on the phone layouts:** pass at `bf3fd58d`; nothing before merge from design (relayed by the team-lead).
 - **Reviews:** architect, no blocking finding (`arch-review.md` @ `593076e8`; F2 and F3 done in this loop). seceng, approved with
   nothing open (`security-review.md` @ `4a3436aa`).
 
@@ -19,7 +19,7 @@ below is green.
 | `tests/infra/ops/test_cli.py` | 26 of 26 | `bf3fd58d`. The full ops suite is CI's (the local hook refuses the directory run) |
 | db suite | 1899 passed, 1 skipped, 0 failed | `46e3b5a5` (note 2) |
 | `tests/db/gate-check` | 302 passed | `91cce5c2`'s gate with this loop's six new cases; neither file has changed since |
-| Red first | slices 1 and 2 seen red before their build. The browser cases written after the screens: the security-bearing ones, the gate pins, the 390 px check and the wording scan each shown red (plant, or the earlier commit) | `red-run.md` |
+| Red first | slices 1 and 2 seen red before their build. The browser cases written after the screens: the security-bearing ones, the gate pins, the 390 px check, the wording scan and "AC 1" each shown red (plant, or the earlier commit; "AC 1"'s seat assertions excepted, below) | `red-run.md` |
 | Existing tests changed | each listed with the condition that changes it; seceng read the tables: none loosened. Changes after seceng's reviewed sha only add cases or assertions | `red-run.md`, `security-review.md` |
 | `deploy-real` | not run locally | CI |
 
@@ -30,6 +30,9 @@ below is green.
    tests: `vocabulary-source.test.ts`, `settings-narrow.spec.ts`, `setup-dialog-states.spec.ts`; `infra/postgres/gate-check.sql` and
    `tests/db/gate-check.test.ts`. The db suite was not repeated: the gate and its test were rerun alone, and the web changes are markup,
    styling, an icon and a button label (the db tests that build web ran against the earlier markup).
+3. After `bf3fd58d` the only test change is the "AC 1" case in `viewer-gate.spec.ts`; no product file changes with it.
+   `viewer-gate.spec` ran with it, 7 of 7, and the web type check is clean. The whole browser suite (then 156 tests) was not rerun
+   locally: the PR's own CI run covers the new head. The head this verdict's table names stays `bf3fd58d`.
 
 ## Defects found in Validate
 
@@ -41,9 +44,10 @@ below is green.
 
 ## Limits on two ticks
 
-- **Criterion 1, "gets through after enrolling":** no browser case enrols a seated *viewer* and then walks on. It is proven in two
-  halves: the database predicate stops requiring an enrolled user (V1), and the browser shows a manager held by the same gate getting
-  through after enrolling (`second-step.spec` C6).
+- **Criterion 1, "gets through after enrolling":** proven by `viewer-gate.spec` "AC 1" (added on the lead's call, note 3): a seated
+  viewer, the operator's reset, every route held, both codes, a passkey, then `next`, every route open, and the shared entity read
+  through the browser's own session handle as `poly_app`. The limit that remains: no web page shows an entity yet, so that last read is
+  made in the database; and its two seat assertions have not been seen red (the database refuses the lost-seat plant).
 - **Criterion 8:** what is built and tested is the sentence on Sign up, which an invitee reads before creating the account. No
   invitation email, inviter's dialog or acceptance by an existing user exists yet; DESIGN draws their wording and POLY-129 builds them.
 
@@ -75,6 +79,9 @@ next loops add.
 
 ## Follow-ups
 
+- After the reset flow's enrolment, "Done" follows `next` to the passkey offer, which then asks "Use a passkey on this device?" of
+  someone who created one a moment earlier (seen in "AC 1", which passes it with Not now). It is what the offer's rule says for a
+  password sign-in; for design to judge.
 - DESIGN `index.html` lines 734 and 766 quote the Sign up sentence without "multi-factor authentication:"; the build and
   `sign-up.html` have it. (The other lag found in Validate, the no-provider Sign in note, was fixed in `108c7e88`.)
 - The shell's entity selector reads "No entity" on every ungated page: POLY-133.

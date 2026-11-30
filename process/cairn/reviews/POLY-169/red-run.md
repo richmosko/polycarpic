@@ -292,6 +292,20 @@ code stands unconfirmed. `vocabulary-source` also reads the non-test `.ts` under
 `reset_code_no_truncate` dropped and disabled. 6 of 6 pass on `91cce5c2`'s gate. With its added rows taken out of `gate-check.sql` (Edit,
 then restored; `git status` clean for it), all 6 are red: the gate answers `gate: pass`.
 
+### AC 1, a seated viewer after an operator reset, the whole way through (`viewer-gate.spec` "AC 1")
+
+Added after the screens were built, so shown red by plant. Without a plant: `viewer-gate.spec` 7 of 7. Each plant by Edit, then restored;
+`git status` after the last showed only the spec.
+
+| Planted fault | Result under it |
+|---|---|
+| `hooks.server.ts`: the gate switched off | red: the reset viewer is not sent to the set-up page (the sign-in rests on `/passkey-offer`) |
+| `hooks.server.ts`: the gate keeps holding `/entities` after the enrolment | red at "reaches next": `/settings/second-step?setup=1&next=%2Fentities` |
+| `0027`: the reset also deletes the viewer's membership (a lost seat) | the plant cannot run: the database refuses it, `42501 permission denied for table membership`. So the case's two seat assertions (the read as `poly_app`, the membership row) have not been seen red |
+
+`app.reset_second_step` is run as `poly_operator`; the user, their first passkey and their seat are superuser fixtures, and the password
+hash is copied from the seeded user's.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501

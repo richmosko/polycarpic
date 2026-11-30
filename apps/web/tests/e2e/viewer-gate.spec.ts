@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { accountIdFor, codeFor, type Identity } from '../../../../tests/db/helpers/idp.ts';
 import { PUBLIC_ROUTES } from '../../src/lib/public-routes.ts';
-import { base, seed, slot } from './support.ts';
+import { virtualAuthenticator } from './passkey-fixtures.ts';
+// support's codeFor reads the mailed code; idp's codeFor (above) is the provider stand-in's.
+import { base, codeFor as emailedCode, outboxMark, PASSWORD, pastOffer, seed, signInUi, slot } from './support.ts';
 
 // The provider cases' host rule; it names one made-up host, so the other cases are unaffected. launchOptions can only be set for a whole file.
 test.use({ launchOptions: { args: ['--host-resolver-rules=MAP app.polycarpic-e2e.dev 127.0.0.1'] } });
@@ -108,6 +110,59 @@ test.describe('a new invitee whose viewer claim is still pending', () => {
       expect(text, p).not.toContain(shared.sharedEntityName);
       expect(text, p).not.toContain(shared.sharedEntityId);
     }
+  });
+});
+
+// ---------------------------------------------------------------- the whole way through, after an operator reset
+test.describe('AC 1: a seated viewer whose second step the operator reset', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test('is held on every route, enrols a passkey with the mailed and the read-out codes, then reaches next, every route is open, and their session reads the shared entity again  [red if: the gate lets them through before enrolling, holds them after it, or the reset or the enrolment costs them the seat]', async ({ page }) => {
+    const { db, server } = seed<{ db: string; server: unknown }>('db.json');
+    const shared = seed<{ sharedEntityId: string; sharedEntityName: string }>('seeds.json');
+    process.env.POLY_TEST_SERVER = JSON.stringify(server);
+    const { must } = await import('../../../../tests/db/helpers/pg.ts');
+    // An enrolled viewer, seated on another's entity (superuser fixtures: the state before they lost their method).
+    const email = `reset-viewer-${randomBytes(4).toString('hex')}@e2e.test`;
+    const uid = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Remy Reset', '${email}', true) RETURNING id`, db).rows[0]![0]!;
+    must(`INSERT INTO public.account (account_id, provider_id, user_id, password) SELECT '${uid}', 'credential', '${uid}', a.password FROM public.account a JOIN public."user" u ON u.id = a.user_id WHERE u.email = 'ada@e2e.test' AND a.provider_id = 'credential'`, db);
+    must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('lost', 'k', '${uid}', '${email}', 0, 'singleDevice', false, 'internal')`, db);
+    must(`UPDATE public."user" SET second_step_at = now() WHERE id = '${uid}'`, db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${shared.sharedEntityId}', '${uid}', 'viewer')`, db);
+    // The operator's reset itself, as the operator's role runs it; it answers the code to read out.
+    const readOut = must(`SELECT app.reset_second_step($1) \\bind '${email}' \\g\n`, db, { role: 'poly_operator' }).rows.at(-1)![0]!;
+    expect(readOut).toMatch(/^\d{8}$/);
+
+    await virtualAuthenticator(page);
+    await signInUi(page, email, PASSWORD, '/entities');
+    await page.waitForURL((u) => u.pathname === SETUP && u.searchParams.get('setup') === '1');
+    const next = new URL(page.url()).searchParams.get('next')!;
+    expect(next, 'where they were going is kept').toBe(`/passkey-offer?${new URLSearchParams({ next: '/entities' })}`);
+    expectGated(await walk(page.request, base, {}));
+
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    const mark = outboxMark();
+    await slot('/second-step/send-code');
+    await dlg.getByRole('button', { name: 'Continue' }).click();
+    await dlg.getByLabel('Code from the email').fill(await emailedCode(email, mark));
+    await dlg.getByLabel('8-digit code from the call').fill(readOut);
+    await slot('/second-step/confirm-reset-code');
+    await slot('/second-step/confirm-code');
+    await dlg.getByRole('button', { name: 'Continue' }).click();
+    await dlg.getByRole('button', { name: 'Create passkey' }).click();
+    await expect(dlg).toContainText('Your passkey is set up.');
+    await dlg.getByRole('button', { name: 'Done' }).click();
+    // Done follows next: the offer they were on the way to, which carries on to where they asked to go.
+    await page.waitForURL((u) => u.pathname === '/passkey-offer');
+    await pastOffer(page);
+    await page.waitForURL((u) => u.pathname === '/entities');
+
+    expectOpen(await walk(page.request, base, {}));
+    // No page reads entity rows yet, so the seat is read as web would read it: poly_app, entered with this browser's own handle.
+    const handle = (await page.context().cookies(base)).find((c) => c.name === '__Host-poly_handle')!.value;
+    const seen = must(`BEGIN;\nSELECT * FROM app.enter_session($1) \\bind '${handle}' \\g /dev/null\nSELECT name FROM public.entity WHERE id = '${shared.sharedEntityId}';\nCOMMIT;`, db, { role: 'poly_app' }).rows;
+    expect(seen.flat(), 'the shared entity reads again').toContain(shared.sharedEntityName);
+    expect(must(`SELECT role::text FROM public.membership WHERE user_id = '${uid}' AND entity_id = '${shared.sharedEntityId}'`, db).rows).toEqual([['viewer']]);
   });
 });
 
