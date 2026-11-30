@@ -181,8 +181,13 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
     name an entity, and carries no entity id or name.
   - R1.1's gate stays as the backstop for a seated viewer after a reset.
 - **seceng's addendum A2** (P1–P6, the V1–V4 fixture, V5 narrowed; @ 6d0ed50e) binds as written. That includes P3, which belongs in
-  `0027`: the membership guard `app.hold_unenrolled_role()` refuses an INSERT of any role for an unenrolled user. P1 adds a branch for
-  an already-enrolled user, who is seated at claim.
+  `0027`. `app.require_second_step_for_role()` (0013; trigger `membership_05_second_step`; owner `poly_authz`) is CREATE OR REPLACEd so
+  that its role early-return applies to UPDATE only, and an INSERT of any role is checked. Its UPDATE rule, superuser pass and
+  own-Person exemption stay unchanged. The test goes in `tests/db/second-step-gates.test.ts`, under qa's paths. No writer conflicts:
+  - seat_creator and provisionPerson are covered as today;
+  - accept_invitations no longer inserts for an unenrolled user;
+  - seat_claimed_invitations runs after `second_step_at` is set (0021 line 252).
+  P1 adds a branch for an already-enrolled user, who is seated at claim.
 - **Already-enrolled user.** The claim runs only in the sign-up transaction (`signup_txid`), where `second_step_at` is null, so P1's
   enrolled branch is a fixture-only path that fails safe. Seating runs at every change of `second_step_at` from null to set, so
   enrolling again after a reset seats any claim still pending.
