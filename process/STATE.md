@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-171-operator-second-step-reset`
 - **Started:** 2026-11-30
 - **Goal:** `polycarpic-ops cli user reset-mfa` is reviewed by seceng and enabled, and the owner is emailed when it runs; it is stage 1 of POLY-169 with its own PR.
-- **Status:** In Progress
+- **Status:** In Review — PR [#171](https://github.com/richmosko/polycarpic/pull/171)
 
 _Waiting behind it: POLY-169 (Passkey sign-in, second step for all), claimed 2026-11-30 on `feature/poly-169-passkey-sign-in-second-step` and blocked by POLY-171. Its rulings, design and build start when POLY-171 merges._
 

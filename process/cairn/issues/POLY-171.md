@@ -1,14 +1,14 @@
 ---
 id: POLY-171
 title: Operator reset of a second step
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: [auth, security, infra]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/171
 created: 2026-11-29
 updated: 2026-11-29
 ---
@@ -33,3 +33,7 @@ Feature started. Branch: `feature/poly-171-operator-second-step-reset`, cut from
 ### @team-lead — 2026-11-29
 
 Plan gate cleared: seceng's conditions `process/cairn/reviews/POLY-171/seceng-conditions.md` @ 06f9a7b3, the architect's ruling `process/cairn/reviews/POLY-171/ruling.md` @ f21ecdcd (conditions folded in by reference; no disagreement). Builder paths set from ruling R4. seceng's P1 (an enrolment code read out on the call) and P2 (recording how identity was checked) are put to the Principal; this loop builds neither.
+
+### @team-lead — 2026-11-29
+
+PR opened: https://github.com/richmosko/polycarpic/pull/171. Gates: seceng conditions 06f9a7b3; ruling f21ecdcd + addendum cd5b61b1; tests red 2596ab46 (+7fbd8962); build d361f123 (devops) and 4e721f41 (backend); seceng build review a696408b, approved; docs head 026a9611; verdict d6d04bf3, pass. CI by dispatch on 4e721f41: run 46345130279, 10/10 green. Head-match PASS. Finish gate: the cairn Python suite failed 4 in `test_otel_receiver_watchdog_attribution.py` in parallel and passed serially, 2017 OK (POLY-143). Not shown by any run: the verb on a real box, a real mail send.
