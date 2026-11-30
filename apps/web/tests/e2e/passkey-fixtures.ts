@@ -1,0 +1,58 @@
+// POLY-169 fixtures: the users serve.ts seeds for the passkey, offer, viewer-gate and idle specs, and Chromium's virtual authenticator over
+// CDP. Plain node ESM (the e2e server runs under node). Everything is a superuser fixture; sign-ins in the specs are the real handler's.
+import { createHash, randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+
+export type PasskeyUser = { id: string; email: string; passkeyId: string; credentialId: string; privateKey: string; userHandle: string; rpId: string };
+
+type Seed = {
+  db: string; origin: string; sharedEntityId: string; ownerId: string; hash: string; outDir: string;
+  must: (sql: string, db?: string) => { rows: string[][] };
+  softAuthenticator: (origin: string) => { credentialId: string; publicKey: string; privateKeyPkcs8: string };
+};
+
+export function seedPasskeyUsers(o: Seed): void {
+  const user = (key: string, name: string): string => {
+    const id = o.must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name}', '${key}@e2e.test', true) RETURNING id`, o.db).rows[0]![0]!;
+    o.must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${id}', 'credential', '${id}', '${o.hash}')`, o.db);
+    return id;
+  };
+  const seat = (id: string) => o.must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${o.sharedEntityId}', '${id}', 'viewer')`, o.db);
+  // A viewer seated on someone else's entity with no second step: the state an operator reset leaves a seated viewer in (seceng A2).
+  seat(user('vera', 'Vera Viewer'));
+  // The same for the idle spec's set-up page, and a user with only their own Person for its dashboard.
+  seat(user('idlev', 'Ivy Idle'));
+  user('idle', 'Ian Idle');
+  // A new invitee: the viewer invitation is claimed and pending, with no membership row, so nothing gates them.
+  const pend = user('pend', 'Penny Pending');
+  o.must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, claimed_user_id, claimed_at) VALUES ('${o.sharedEntityId}', 'pend@e2e.test', 'viewer', '${o.ownerId}', decode('${createHash('sha256').update(randomBytes(32)).digest('hex')}', 'hex'), now() + interval '1 day', '${pend}', now())`, o.db);
+  // The offer: a password and no second step, own Person only.
+  user('olly', 'Olly Offer');
+  user('odile', 'Odile Offer');
+  // One passkey each: the button's two transports, the user-verification refusal, a held key, and a key the server does not know.
+  const keyed: Record<string, PasskeyUser> = {};
+  for (const key of ['pkint', 'pkusb', 'pkuv', 'pkheld', 'pkgone'] as const) {
+    const id = user(key, `${key} passkey`);
+    const k = o.softAuthenticator(o.origin);
+    const passkeyId = o.must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('${key}', '${k.publicKey}', '${id}', '${k.credentialId}', 0, 'singleDevice', false, '${key === 'pkusb' ? 'usb' : 'internal'}') RETURNING id`, o.db).rows[0]![0]!;
+    o.must(`UPDATE public."user" SET second_step_at = now() WHERE id = '${id}'`, o.db);
+    keyed[key] = { id, email: `${key}@e2e.test`, passkeyId, credentialId: k.credentialId, privateKey: k.privateKeyPkcs8, userHandle: Buffer.from(id).toString('base64'), rpId: new URL(o.origin).hostname };
+  }
+  o.must(`INSERT INTO app.method_hold (user_id, method, passkey_id, usable_at, mail_id) VALUES ('${keyed.pkheld!.id}', 'passkey', '${keyed.pkheld!.passkeyId}', now() + interval '24 hours', gen_random_uuid())`, o.db);
+  // pkgone's row is removed: the device still holds the credential, the server does not.
+  o.must(`BEGIN; SET LOCAL session_replication_role = replica; DELETE FROM public.passkey WHERE id = '${keyed.pkgone!.passkeyId}'; COMMIT;`, o.db);
+  writeFileSync(join(o.outDir, 'passkey-users.json'), JSON.stringify(keyed), { mode: 0o600 });
+}
+
+/** A ctap2 authenticator with resident keys in the page's Chromium, holding `credential` when one is given. */
+export async function virtualAuthenticator(page: Page, o: { transport?: 'internal' | 'usb'; userVerified?: boolean; credential?: PasskeyUser } = {}) {
+  const client = await page.context().newCDPSession(page);
+  await client.send('WebAuthn.enable');
+  const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: o.transport ?? 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: o.userVerified ?? true, automaticPresenceSimulation: true } });
+  const c = o.credential;
+  // CDP takes standard base64; the seed stores base64url.
+  if (c) await client.send('WebAuthn.addCredential', { authenticatorId, credential: { credentialId: Buffer.from(c.credentialId, 'base64url').toString('base64'), isResidentCredential: true, rpId: c.rpId, privateKey: c.privateKey, userHandle: c.userHandle, signCount: 0 } });
+  return { client, authenticatorId };
+}

@@ -1,0 +1,161 @@
+// POLY-169 AC 1, seceng V3: the route walk. A viewer seated on someone else's entity with no second step meets the set-up page from every
+// route under src/routes that is not public, after a password sign-in and after a Google and a GitHub sign-in. A user with only their own
+// unshared Person, and a new invitee whose claim is still pending, pass every one. The routes are read from the tree, so a new one is walked.
+// Titles end [red if: <mutation>].
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Page } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { accountIdFor, codeFor, type Identity } from '../../../../tests/db/helpers/idp.ts';
+import { PUBLIC_ROUTES } from '../../src/lib/public-routes.ts';
+import { base, seed } from './support.ts';
+
+// The provider cases' host rule; it names one made-up host, so the other cases are unaffected. launchOptions can only be set for a whole file.
+test.use({ launchOptions: { args: ['--host-resolver-rules=MAP app.polycarpic-e2e.dev 127.0.0.1'] } });
+
+const ROUTES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'routes');
+const SETUP = '/settings/second-step';
+const EXEMPT = [SETUP, `${SETUP}/__data.json`];
+
+/** Every URL the tree serves: a directory with a page or an endpoint. `(group)` segments are not in the URL; a `[param]` gets a sample value. */
+function routeFiles(): { path: string; page: boolean }[] {
+  const out = new Map<string, boolean>();
+  const walk = (dir: string) => {
+    for (const d of readdirSync(dir, { withFileTypes: true })) {
+      if (d.isDirectory()) walk(join(dir, d.name));
+      else if (/^\+(page(\.server)?\.(svelte|ts)|server\.ts)$/.test(d.name)) {
+        const parts = relative(ROUTES, dir).split(sep).filter((p) => p && !/^\(.*\)$/.test(p)).map((p) => p.replace(/^\[.*\]$/, 'sample'));
+        const path = `/${parts.join('/')}`;
+        out.set(path, (out.get(path) ?? false) || d.name.startsWith('+page'));
+      }
+    }
+  };
+  walk(ROUTES);
+  return [...out].map(([path, page]) => ({ path, page })).sort((a, b) => a.path.localeCompare(b.path));
+}
+/** What is walked: every route that is not public, plus two paths under /api/v1 that no file serves yet. */
+const walked = () => [...routeFiles().filter((r) => !PUBLIC_ROUTES.has(r.path)), { path: '/api/v1/entities', page: false }, { path: '/api/v1/entities/sample', page: false }];
+const dataOf = (path: string) => `${path === '/' ? '' : path}/__data.json`;
+
+type Answer = { request: string; asked: string; status: number; location: string | null };
+/** Each walked route as a GET, its data request when it is a page, and a form-action POST. A data request's redirect is Kit's JSON form of it. */
+async function walk(api: APIRequestContext, origin: string, headers: Record<string, string>): Promise<Answer[]> {
+  const out: Answer[] = [];
+  const read = async (method: 'get' | 'post', url: string, asked: string) => {
+    const r = await api[method](`${origin}${url}`, { maxRedirects: 0, headers: { ...headers, ...(method === 'post' ? { origin: headers['x-qa-origin'] ?? origin } : {}) }, ...(method === 'post' ? { form: { x: '1' } } : {}) });
+    let status = r.status();
+    let location = r.headers()['location'] ?? null;
+    if (url.includes('__data.json') && status === 200) {
+      const body = (await r.json().catch(() => null)) as { type?: string; location?: string } | null;
+      if (body?.type === 'redirect') { status = 303; location = body.location ?? null; }
+    }
+    out.push({ request: `${method.toUpperCase()} ${url}`, asked, status, location });
+  };
+  for (const r of walked()) {
+    await read('get', r.path, r.path);
+    if (r.page) await read('get', dataOf(r.path), dataOf(r.path));
+    await read('post', r.path, r.path);
+  }
+  return out;
+}
+// The gate's redirect, told apart from /settings' own redirect to the same page: the gate alone carries setup=1.
+const toSetup = (a: Answer) => { const u = a.location === null ? null : new URL(a.location, base); return u?.pathname === SETUP && u.searchParams.get('setup') === '1'; };
+function expectGated(answers: Answer[]) {
+  for (const a of answers.filter((x) => !EXEMPT.includes(x.asked))) {
+    const u = new URL(a.location ?? '', base);
+    expect([a.status, u.pathname, u.searchParams.get('setup'), u.searchParams.get('next') !== null], a.request).toEqual([303, SETUP, '1', true]);
+    if (!a.asked.includes('__data.json')) expect(u.searchParams.get('next'), a.request).toBe(a.asked);
+  }
+  for (const a of answers.filter((x) => EXEMPT.includes(x.asked) && x.request.startsWith('GET'))) expect([a.status, toSetup(a)], `exempt: ${a.request}`).toEqual([200, false]);
+}
+const expectOpen = (answers: Answer[]) => expect(answers.filter(toSetup).map((a) => a.request), 'no route sends this user to the set-up page').toEqual([]);
+
+test('the walk reads the tree: the pages, the exempt set-up page and /api/v1 are in it, no public route is  [red if: the walk is empty or a route is skipped]', () => {
+  const paths = walked().map((r) => r.path);
+  for (const p of ['/', '/dashboard', '/entities', '/settings', '/settings/sessions', SETUP, '/api/v1/entities']) expect(paths).toContain(p);
+  for (const p of PUBLIC_ROUTES) expect(paths).not.toContain(p);
+});
+
+test.describe('a viewer seated on a shared entity with no second step (password sign-in)', () => {
+  test.use({ storageState: 'tests/e2e/.auth/vera.json' });
+  test('V3 [red]: every route that is not public answers 303 to the set-up page, but for that page and its data; the page\'s data names no shared entity  [red if: a viewer reads any route but the set-up page]', async ({ page }) => {
+    expectGated(await walk(page.request, base, {}));
+    const shared = seed<{ sharedEntityId: string; sharedEntityName: string }>('seeds.json');
+    const data = await (await page.request.get(`${base}${SETUP}/__data.json`)).text();
+    const html = await (await page.request.get(`${base}${SETUP}`)).text();
+    for (const text of [data, html]) {
+      expect(text).not.toContain(shared.sharedEntityName);
+      expect(text).not.toContain(shared.sharedEntityId);
+    }
+  });
+});
+
+test.describe('a user with only their own unshared Person', () => {
+  // the default state is Ada's
+  test('V3: every route is open to them  [red if: the gate fires on the own-Person exemption]', async ({ page }) => {
+    expectOpen(await walk(page.request, base, {}));
+  });
+});
+
+test.describe('a new invitee whose viewer claim is still pending', () => {
+  test.use({ storageState: 'tests/e2e/.auth/pend.json' });
+  test('V3, A2 pin: every route is open to them, and no page names the entity that invited them  [red if: a pending claim gates, or seats]', async ({ page }) => {
+    expectOpen(await walk(page.request, base, {}));
+    const shared = seed<{ sharedEntityId: string; sharedEntityName: string }>('seeds.json');
+    for (const p of ['/dashboard', '/entities', '/entities/__data.json', '/dashboard/__data.json']) {
+      const text = await (await page.request.get(`${base}${p}`)).text();
+      expect(text, p).not.toContain(shared.sharedEntityName);
+      expect(text, p).not.toContain(shared.sharedEntityId);
+    }
+  });
+});
+
+// ---------------------------------------------------------------- after a provider sign-in (the real-domain stack, providers.ts)
+type Stack = { db: string; server: unknown; origins: { on: string; none: string } };
+test.describe('after a Google and a GitHub sign-in', () => {
+  test.use({ storageState: { cookies: [], origins: [] }, ignoreHTTPSErrors: true });
+  const stack = (): Stack => {
+    const s = seed<Stack & { error?: string }>('providers.json');
+    if (s.error) throw new Error(s.error);
+    return s;
+  };
+  /** A user linked to the provider, seated as viewer on an enrolled owner's shared entity (superuser fixtures). */
+  async function seatedViewer(provider: 'google' | 'github'): Promise<Identity> {
+    process.env.POLY_TEST_SERVER = JSON.stringify(stack().server);
+    const { must } = await import('../../../../tests/db/helpers/pg.ts');
+    const { seedOwnerEntity } = await import('../../../../tests/db/helpers/invitation.ts');
+    const email = `walk-${provider}-${randomBytes(4).toString('hex')}@e2e.test`;
+    const identity = { email, verified: true } as Identity;
+    const owner = seedOwnerEntity(stack().db);
+    const id = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Walk Viewer', '${email}', true) RETURNING id`, stack().db).rows[0]![0]!;
+    must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('${accountIdFor(provider, identity)}', '${provider}', '${id}', now())`, stack().db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${owner.entityId}', '${id}', 'viewer')`, stack().db);
+    return identity;
+  }
+  async function consent(page: Page, identity: Identity) {
+    await page.route(/^https:\/\/(accounts\.google\.com|github\.com)\//, async (route) => {
+      const u = new URL(route.request().url());
+      const back = `${u.searchParams.get('redirect_uri')}?${new URLSearchParams({ code: codeFor(identity), state: u.searchParams.get('state')! })}`;
+      await route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` });
+    });
+  }
+  for (const [provider, name] of [['google', 'Google'], ['github', 'GitHub']] as const)
+    test(`V3 [red]: after a ${name} sign-in a seated viewer lands on the set-up page and every other route sends them there  [red if: a provider sign-in passes the gate]`, async ({ page }) => {
+      const identity = await seatedViewer(provider);
+      await consent(page, identity);
+      const on = stack().origins.on;
+      await page.goto(`${on}/sign-in`, { waitUntil: 'load' });
+      await page.getByRole('button', { name: `Continue with ${name}`, exact: true }).click();
+      await page.waitForURL((u) => u.pathname === SETUP);
+      // The walk goes by node, which knows nothing of the browser's host rule: the proxy is dialled by address, with the browser's cookies.
+      const cookie = (await page.context().cookies(on)).map((c) => `${c.name}=${c.value}`).join('; ');
+      const api = await playwrightRequest.newContext({ ignoreHTTPSErrors: true });
+      try {
+        // The proxy (providers.ts) hands the preview `Host: localhost:<port + 1>`, so that is the origin Kit's own form check expects.
+        const formOrigin = `http://localhost:${Number(new URL(on).port) + 1}`;
+        const answers = await walk(api, `https://127.0.0.1:${new URL(on).port}`, { cookie, host: new URL(on).host, 'x-qa-origin': formOrigin });
+        expectGated(answers);
+      } finally { await api.dispose(); }
+    });
+});

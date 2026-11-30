@@ -151,6 +151,10 @@ for (const [key, minutes] of [['lock30', 30], ['lock120', 120], ['lock600', 600]
   lockUsers[key] = { email, secret: f.secret };
 }
 writeSecret('lock-users.json', lockUsers);
+// POLY-169 (passkey-fixtures.ts): one user per spec case, so no case shares a session, a passkey counter or a hold.
+const { seedPasskeyUsers } = await import('./passkey-fixtures.ts');
+seedPasskeyUsers({ db, origin, sharedEntityId: SHARED, ownerId: OWNER_ID, hash, outDir: join(here, '.auth'), must, softAuthenticator });
+for (const key of ['vera', 'pend', 'idle', 'idlev'] as const) writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));
 await close();

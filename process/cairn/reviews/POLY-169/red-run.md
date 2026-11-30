@@ -208,6 +208,28 @@ At `d0768bfe` (backend's status fix `d701f5f8` and the cases above), the full `t
 The three counter, hold and ownership cases use the database's own refusals, with no stand-in text: a superuser statement runs at the
 moment the service sends the counter `UPDATE` (another user's key needs none). The write, grant and rename faults are planted.
 
+## Slice 3, first batch: what does not depend on the wording
+
+Run on `03068ba6`: backend's slices 1 and 2 in the tree, none of frontend's slice 3. `pnpm --filter @poly/web exec playwright test
+viewer-gate sign-in-passkey passkey-offer keepalive --project=chromium`.
+
+| Spec or test | Result | Why |
+|---|---|---|
+| `sign-in-passkey` (5) | red | no "Sign in with a passkey" button |
+| `passkey-offer` (2 of 3) | red | no `/passkey-offer` page: the sign-in goes to the dashboard |
+| `passkey-offer`, a gated user | green | the gate answers for any path, a missing page included |
+| `viewer-gate` (6) | green | the gate is `hooks.server.ts` unchanged over `0027`'s predicate. **Shown red by plant** (the gate's redirect switched off in `hooks.server.ts`, then restored; `git status` clean for it): the password walk and both provider walks fail; the two open walks stay green. A run on the base schema is not possible: the service refuses a database behind its image |
+| `keepalive` (3) | green | pins. The planted `setInterval(() => fetch('/'))` case, which stays in the suite, shows the 25 hours see a keep-alive |
+| `src/keepalive-source.test` | green, 12 of 12 | I6's pin; each banned form is a planted case in the suite |
+| `src/vocabulary-source.test` | 2 red, 1 green | 24 lines in `.svelte` files and 8 strings in `templates.ts` say "second step"; the planted case passes |
+
+- **A data request's redirect** is Kit's JSON form (200, `{"type":"redirect"}`), not a 303 status; the walk reads it as the 303 V3 names.
+- `/settings` itself redirects to the set-up page without `setup=1`; the walk calls a redirect the gate's only when it carries it.
+- `second-step.spec` C1's negative matcher now covers the new words too.
+- Not written yet, waiting for the wording inventory: the offer's set-up dialog and O3's held passkey, `second-step.spec` O4 and the read-out
+  field, `sign-up.spec`'s sentence, the existing specs that wait for `next` after a password sign-in, and the string changes in `mail.test`,
+  `jobs.test`, `auth-pages-137.test`, `worker-mail-jobs` and `second-step-reset`.
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501
