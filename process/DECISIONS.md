@@ -1271,3 +1271,10 @@ Add new decisions ABOVE this comment, newest first.
 **Decision:** POLY-169 builds only the mechanism for a pending viewer invitation. The whole experience (sending, the email, a new person, an existing user with and without multi-factor authentication, accept and decline, the owner's pending view) is drawn by the ux-designer and reviewed by the Principal in POLY-129 before anything is built there.
 **Why:** the Principal asked what accepting an invitation is and how it looks to a user who already has multi-factor authentication. Neither is designed: no route lets an existing account claim an invitation, signing up with the link is the only consent, and no screen names the entity before seating.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — The waiting page may name the entity and the inviter; built in POLY-129
+**Decision:** the "An invitation is waiting for you" page and the dashboard banner show the entity's name and the inviter's display name before the invitee is seated. It is built in POLY-129 with the rest of the invitation experience, not in POLY-169, whose page shows a count only.
+**Why:** the Principal found that the page asks a person to set up multi-factor authentication to open an invitation it will not describe. seceng agrees it "reads like phishing and stops the person checking with the inviter", and recommends allowing the names.
+**Risk accepted, in seceng's terms:** someone with a stolen password, before the person enrols, reads those two names. The same session already reads the person's own books; someone who holds the mailbox has both names from the invitation email; nothing else of the entity is reachable. The mechanism is a narrow definer returning only the two names for the user's own claimed, pending invitations (capped, plain text), recorded on POLY-129.
+**Why not now:** nobody can reach the page until POLY-129 lets an owner send an entity invitation, the page's wording is redesigned there under the design-first requirement, and POLY-169 is already large.
+**Approved by:** Principal (2026-11-30).
