@@ -12,8 +12,8 @@ estimate.cost_usd: "15.00"
 estimate.gate_cycles: 3
 actual.cost_usd: "7.5797"
 actual.tokens: 16784358
-actual.gate_cycles: 6
-actual.wall_clock: 36
+actual.gate_cycles: 7
+actual.wall_clock: 37
 ratio: "0.51"
 labels: [auth, security, bloat]
 priority: null
