@@ -1,7 +1,7 @@
 ---
 id: POLY-169h
 title: Passkey: build review
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: POLY-169
 blocked_by: []
@@ -14,7 +14,7 @@ labels: [auth, security]
 priority: null
 pr: null
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 seceng's review of the build at the exact sha, and the SECURITY edit (C-03, 4.1, T-107, R-37).
