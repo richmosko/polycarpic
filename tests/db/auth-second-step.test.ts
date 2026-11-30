@@ -134,7 +134,7 @@ describe('K5: passkey.credential_id is unique across all users', () => {
     cpSync(REAL_MIGRATIONS, dir, { recursive: true });
     const jp = join(dir, 'meta', '_journal.json');
     const j = JSON.parse(readFileSync(jp, 'utf8'));
-    j.entries = j.entries.filter((x: { tag: string }) => !/^0027_/.test(x.tag));
+    j.entries = j.entries.filter((x: { tag: string }) => Number(x.tag.slice(0, 4)) < 27); // stop before 0027: a later one cannot be left in without it
     writeFileSync(jp, JSON.stringify(j));
     const db = freshDb();
     const first = migrateCli(db, dir);

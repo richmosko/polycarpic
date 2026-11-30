@@ -92,8 +92,8 @@ SELECT is((SELECT array_agg(t || ':' || p ORDER BY t COLLATE "C", p COLLATE "C")
 -- audit_event is inserted only by poly_govern's definer, outside the cascade
 SELECT is((SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = 'public.audit_event'::regclass AND p.polcmd = 'a'
     AND p.polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]), 1, 'audit_event: one INSERT policy, TO poly_govern');
-SELECT is((SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = 'public.membership'::regclass AND p.polcmd = 'a'
-    AND p.polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]), 3, 'membership: three INSERT policies TO poly_govern: the creator seat, the viewer accept (POLY-87 R2) and the claimed-invitation seat (POLY-89)');
+SELECT is((SELECT array_agg(p.polname::text ORDER BY p.polname::text COLLATE "C") FROM pg_policy p WHERE p.polrelid = 'public.membership'::regclass AND p.polcmd = 'a'
+    AND p.polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]), ARRAY['membership_seat', 'membership_seat_invited'], 'membership: two INSERT policies TO poly_govern: the founder''s seat and the seat by invitation (POLY-91 R4, R5)');
 
 SELECT * FROM finish();
 ROLLBACK;
