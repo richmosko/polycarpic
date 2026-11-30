@@ -26,7 +26,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.28.0</span>
+    <span><strong>Version:</strong> 1.28.1</span>
     <span><strong>Last updated:</strong> 2026-11-30</span>
   </div>
 </header>
@@ -778,7 +778,7 @@ flowchart TB
         <li>an OAuth-only user does a forced fresh round trip (<code>prompt=login</code>, <code>max_age=0</code>), plus their second factor (required for an owner);</li>
         <li><strong>a user with no second step</strong>: the password, or the fresh round trip, plus a code sent to the account's email, with the same lifetime, attempt cap, send limit and session binding as the first-enrolment code (§4.1). No factor is set up. A departing user gains nothing from a factor they would use once, and a password thief without the mailbox can neither delete nor enrol (T-84, T-82). The confirmation authorises this deletion run only, including the own Person's export it produces, and no other step-up action.</li>
       </ul>
-      An enrolled user's deletion is unchanged. An unenrolled user can hold no manager or owner role outside their unshared own Person, so their run is that Person's purge (with its export), and their viewer memberships ended. The plan, transfer-or-purge choices, exports and typed name are otherwise unchanged.
+      An enrolled user's deletion is unchanged. No user without a second step can be given a manager or owner role outside their unshared own Person. A member whose second step an operator has reset keeps every role they held and reaches only the set-up page until they enrol (§4.1, the gate-only limit). For an unenrolled user holding no such role, the run is the own Person's purge (with its export) and their viewer memberships ended. The plan, transfer-or-purge choices, exports and typed name are otherwise unchanged.
       Never a job, never another member, never the operator CLI. The user still holds owner when each purge runs, so the §4.5 sole-owner guard passes on its own terms, and no guard is relaxed for this flow.</li>
     <li><strong>The plan is bound to the session.</strong> The per-entity choices (transfer to whom, purge with which export) are held server-side, keyed to the session that made them.
       <ul>
