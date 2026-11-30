@@ -1,7 +1,7 @@
 ---
 id: POLY-169d
 title: Passkey: failing tests
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-169
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-169.md, process/cairn/issues/POLY-169d.md, pro
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 4
-labels: [auth, security]
+actual.cost_usd: "29.4979"
+actual.tokens: 178373935
+actual.gate_cycles: 13
+actual.wall_clock: 230
+ratio: "0.98"
+labels: [auth, security, bloat]
 priority: null
 pr: null
 created: 2026-11-29

@@ -1,7 +1,7 @@
 ---
 id: POLY-169f
 title: Passkey: screens
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-169
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-169f.md, apps/web/src/routes/sign-in/**, apps/
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 4
-labels: [auth, security]
+actual.cost_usd: "9.8244"
+actual.tokens: 61331085
+actual.gate_cycles: 8
+actual.wall_clock: 205
+ratio: "0.33"
+labels: [auth, security, bloat]
 priority: null
 pr: null
 created: 2026-11-29
