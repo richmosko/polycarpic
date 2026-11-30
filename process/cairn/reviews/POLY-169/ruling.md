@@ -187,7 +187,10 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
   - seat_creator and provisionPerson are covered as today;
   - accept_invitations no longer inserts for an unenrolled user;
   - seat_claimed_invitations runs after `second_step_at` is set (0021 line 252).
-  P1 adds a branch for an already-enrolled user, who is seated at claim.
+  P1 adds a branch for an already-enrolled user, who is seated at claim. P4's `poly_app` read test also goes in `second-step-gates`.
+  seceng's A3 (@ b78bc189) binds as written. Its generated `account.has_password` column goes in `0027` and
+  `packages/db/src/schema/auth.ts`, both already backend's. Its A3.4 tests go in `second-step-screens`, and its snapshot entry joins
+  R9's.
 - **Already-enrolled user.** The claim runs only in the sign-up transaction (`signup_txid`), where `second_step_at` is null, so P1's
   enrolled branch is a fixture-only path that fails safe. Seating runs at every change of `second_step_at` from null to set, so
   enrolling again after a reset seats any claim still pending.
