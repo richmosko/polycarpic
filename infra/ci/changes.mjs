@@ -28,7 +28,7 @@ export const DB_AREAS = {
       /^apps\/worker\/src\/jobs\//, /^packages\/mail\//],
   },
   tenancy: {
-    tests: T(['tenancy', 'founder', 'owner-transition', 'matrix', 'wrappers', 'battery', 'pgtap']),
+    tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap']),
     paths: [/^packages\/tenancy\//, /^tests\/db\/pgtap\//],
   },
   migrate: {
