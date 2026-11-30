@@ -143,3 +143,11 @@ founder-and-no-members check is `app.founder_seat_open(p_entity uuid)`: a STABLE
 one new `definers.json` entry. `membership_seat` is `WITH CHECK (user_id = app.current_user_id() AND role = 'owner' AND
 app.founder_seat_open(entity_id))`. No new `entity` grant to `poly_govern`. The builder note under R5 (a column-exact SELECT grant
 or a definer, at the builder's choice) is replaced by AD1–AD3; seceng's tests (a)–(e) join §3's list.
+
+**Addendum 1, continued — the migration scan (seceng AD4–AD6 @ 2a173967).** R3's `UPDATE public.membership … SET role = …` is a
+column write; the C-85 scan (`packages/db/src/migrations-check.ts`) read it as a role switch. The scan blanks exactly AD4's match
+(`UPDATE public.membership [[AS] alias] SET role =`, the expression after `=` still scanned) before every other check; no other table
+or form is exempt. In the same change it closes AD5: the role setting written double-quoted in any case is matched like bare `role`;
+any `SET [SESSION|LOCAL] U&"` is refused; a `set_config(` whose first argument is not a plain single-quoted literal is refused. AD6
+pins `app.founder_seat_open` exactly. Ownership: backend owns `migrations-check.ts` and `migrations-check.test.ts` (packages/db),
+with AD4's and AD5's pass and refuse cases, each refusal shown red on the current scan first.
