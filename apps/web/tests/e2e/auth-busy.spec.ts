@@ -128,7 +128,7 @@ test.describe('the second-step dialogs: the set-up (the seeded user with no seco
   const openDialog = async (page: Page) => {
     await go(page, '/settings/second-step');
     const dlg = page.getByRole('dialog');
-    if (!(await dlg.isVisible())) await page.getByRole('button', { name: 'Set up second step' }).click();
+    if (!(await dlg.isVisible())) await page.getByRole('button', { name: 'Set up multi-factor authentication' }).click();
     await expect(dlg).toBeVisible();
     return dlg;
   };

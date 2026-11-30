@@ -100,17 +100,18 @@ test.describe('Sign up', () => {
     page.on('request', (r) => urls.push(r.url()));
     const seen = await consent(page, () => ({ email, name: 'Provider Person' }));
     await open(page, on(`/sign-up?invitation=${token}`));
-    await expect(page.getByText('Invitation from your link')).toBeVisible();
-    await expect(page.getByText('Checked when you create your account.')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Use a different code' })).toBeVisible();
+    await expect(page.getByRole('note')).toHaveText('Your invitation is ready. We took the code from your invitation email, so there’s nothing to type. It’s checked when your account is created.');
+    await expect(page.getByText('Whichever you choose, you then set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint. What’s been shared with you appears once it’s done.')).toBeVisible();
+    await expect(page.getByLabel('Invitation code', { exact: true }), 'nothing to type').toHaveCount(0);
     await expect(button(page, 'Google')).not.toHaveAttribute('aria-disabled', 'true');
     expect(page.url()).toBe(on('/sign-up'));
     await slot('B/sign-in/social');
     const sent = socialBody(page);
     await button(page, 'Google').click();
     expect((await sent).postDataJSON()).toEqual({ provider: 'google', invitationToken: token });
-    await page.waitForURL(/\/settings\/second-step\?setup=1/);
-    await expect(page.getByRole('dialog')).toBeVisible();
+    // POLY-169 ruling A5: a new account lands on the offer; this invitation is the operator's, so it is the plain offer.
+    await page.waitForURL(on('/passkey-offer'));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in with one glance next time');
     expect(seen).toHaveLength(1);
     expect(seen[0]!.href).not.toContain(token);
     expect(urls.slice(1).filter((u) => u.includes(token)), 'only the first navigation carries it').toEqual([]);
@@ -287,7 +288,7 @@ test.describe('Sign up', () => {
 test.describe('no provider configured', () => {
   test('a real domain: no button, no divider, and DESIGN\'s note on both pages  [red if: a button shows for a `none` provider, or the .local line is used]', async ({ page }) => {
     for (const [path, text] of [
-      ['/sign-in', 'Google and GitHub sign-in aren’t turned on for this instance. Sign in with your email, password and second step.'],
+      ['/sign-in', 'Google and GitHub sign-in aren’t turned on for this instance. Sign in with a passkey, or with your email, password and multi-factor authentication.'],
       ['/sign-up', 'Google and GitHub sign-in aren’t turned on for this instance, so create your account with your email and a password.'],
     ] as const) {
       await open(page, `${stack().origins.none}${path}`);
