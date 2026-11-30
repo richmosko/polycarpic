@@ -1,7 +1,7 @@
 ---
 id: POLY-172a
 title: Experiments check: test and verdict
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-172
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/ci/**, process/cairn/issues/POLY-172.md, process/cairn/issues/POLY
 stage: execute
 estimate.cost_usd: "5.00"
 estimate.gate_cycles: 1
-labels: [infra, process]
+actual.cost_usd: "0.4933"
+actual.tokens: 959562
+actual.gate_cycles: 2
+actual.wall_clock: 6
+ratio: "0.10"
+labels: [infra, process, bloat]
 priority: null
 pr: null
 created: 2026-11-30

@@ -1,7 +1,7 @@
 ---
 id: POLY-172b
 title: Remove directories, build check
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-172
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [spikes/**, prototype/**, .dockerignore, eslint.config.js, infra/ci/**, .
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 1
+actual.cost_usd: "0.6109"
+actual.tokens: 1555244
+actual.gate_cycles: 1
+actual.wall_clock: 3
+ratio: "0.08"
 labels: [infra, process]
 priority: null
 pr: null
