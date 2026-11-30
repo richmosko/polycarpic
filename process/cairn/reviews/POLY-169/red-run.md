@@ -198,10 +198,12 @@ closed. The origin check itself is still tested on `/sign-in/email` and `/reques
 | Case | Where | Shown red |
 |---|---|---|
 | a failed passkey write on `/passkey/verify-registration` stays 5xx and is not renamed | `auth-route-policy` K2 | by plant (the `statusCode === 400` test removed from `passkey-sign-in.ts`, then restored; `git diff` empty): the 500 carried `passkey_not_accepted`, as `c0b19b76` did |
-| fault list: a late hold 403; another user's key 401; a lower counter 401 and one `passkey.counter_regressed` line with `passkey_id` and `outcome` alone; a failing write, a revoked grant and a name change 500 | `auth-route-policy` fault list (6) | **not yet shown against the fault branch**: on `e287304a` all six answer 400 (the B3 status defect). To be shown by plant once that is fixed |
+| fault list: a late hold 403; another user's key 401; a lower counter 401 and one `passkey.counter_regressed` line with `passkey_id` and `outcome` alone; a failing write, a revoked grant and a name change 500 | `auth-route-policy` fault list (6) | by plant on `d701f5f8` (the fault branch switched off, as at `c0b19b76`; restored, `git diff` empty): five red (late hold 401 not 403; no counter line; write, grant and rename 401 not 500). "Belongs to its own user" stays green there, as on `c0b19b76`, which answered 401 to everything: it pins the listed answer. On `e287304a`, before the status fix, all six answered 400 |
 | the challenge row expires within 300 s and a refusal clears the cookie | `auth-route-policy` pin | a pin (seceng accepts the reusable challenge) |
 | `passkey_id` declared; a base64url credential id is dropped from it | `config` `log.test`, `log-seceng.test` | written after `0dc8c5c2`; 52 of 52 |
 | `app.reset_code:for_all_policy` exempt, with its `TO` list pinned to `poly_govern` | `pgtap/02` (5 per-reason entries, was 4) | seceng's ruling; pgTAP 56 of 56 |
+
+At `d0768bfe` (backend's status fix `d701f5f8` and the cases above), the full `tests/db` run: 1897 tests, 0 failed, 1 skipped.
 
 The three counter, hold and ownership cases use the database's own refusals, with no stand-in text: a superuser statement runs at the
 moment the service sends the counter `UPDATE` (another user's key needs none). The write, grant and rename faults are planted.
