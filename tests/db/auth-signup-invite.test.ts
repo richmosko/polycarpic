@@ -447,7 +447,7 @@ describe('condition 28 (S8): every refusal looks the same', () => {
     const o = seedOwnerEntity(e.db);
     const magic = async (email: string) => {
       e.mails.length = 0;
-      await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), auth);
+      await e.handle(post('/sign-in/magic-link', { email }), auth);
       const m = e.mails.find((x) => x.email === email)!;
       return e.handle(new Request(`https://app.qa.test/api/auth/magic-link/verify?token=${m.token}&callbackURL=/`, { headers: { origin: 'https://app.qa.test' } }), auth);
     };

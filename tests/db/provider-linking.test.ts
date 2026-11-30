@@ -353,7 +353,7 @@ describe('O11, R5: a provider is no way round the second step', () => {
     const a = await e.mk();
     const u = e.seedUser({ email: mail('pk-ml'), secondStepAt: true });
     e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), a);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), a);
     const token = e.mails.find((x) => x.email === u.email)!.token;
     const n = sessions(u.id);
     const res = await e.handle(get(`/magic-link/verify?token=${token}&callbackURL=/`), a);

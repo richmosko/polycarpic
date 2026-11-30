@@ -363,7 +363,7 @@ describe('POLY-146: reset and magic-link tokens are stored hashed', () => {
   it('magic link: the stored identifier is not the emailed token or its prefixed form  [red if: magicLink storeToken is plain]', async () => {
     must('DELETE FROM public.verification', e.db);
     const u = e.seedUser();
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), auth);
     const token = e.mails.at(-1)!.token;
     const ids = stored();
     expect(ids).toHaveLength(1);
@@ -375,7 +375,7 @@ describe('POLY-146: reset and magic-link tokens are stored hashed', () => {
   it('magic link: a value read from verification, whole or without its prefix, is refused at GET /magic-link/verify and starts no session  [red if: the stored value is accepted as the token]', async () => {
     must('DELETE FROM public.verification', e.db);
     const u = e.seedUser();
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), auth);
     const [id] = stored();
     const before = verRows();
     for (const v of parts(id!)) {
@@ -389,7 +389,7 @@ describe('POLY-146: reset and magic-link tokens are stored hashed', () => {
   it('magic link: the emailed token signs in once; a second use starts no session  [red if: the token no longer verifies, or is reusable]', async () => {
     must('DELETE FROM public.verification', e.db);
     const u = e.seedUser();
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), auth);
     const token = e.mails.at(-1)!.token;
     const r1 = await e.handle(get(`/magic-link/verify?token=${token}&callbackURL=/`), auth);
     expect(sessionCookie(r1)).toBe(true);
@@ -460,6 +460,13 @@ describe('POLY-169: passkeys that can be the whole sign-in', () => {
     expect(written(u.id)).toEqual(before);
     expect((await register(u, softAuthenticator())).status, 'control: the same grant registers a verified one').toBe(200);
     expect(count(`SELECT 1 FROM public.passkey WHERE user_id = '${u.id}'`)).toBe(1);
+  });
+  it('K2 (ruling A4): a bad attestation signature gets the same 400 passkey_not_accepted, writes nothing and leaves the grant live [red if: another verification failure answers with its own code]', async () => {
+    const u = await enrolling();
+    const before = written(u.id);
+    expect(await answer(await register(u, softAuthenticator(), { badAttestationSignature: true }))).toEqual(refusal(400, 'passkey_not_accepted'));
+    expect(written(u.id)).toEqual(before);
+    expect((await register(u, softAuthenticator())).status, 'the grant is still live').toBe(200);
   });
   it('K3: a response reporting credProps.rk false is 400 passkey_not_discoverable and writes nothing [red if: a non-discoverable key is stored]', async () => {
     const u = await enrolling();
@@ -552,6 +559,8 @@ describe('POLY-169: passkeys that can be the whole sign-in', () => {
     const r = await signInWith(u.k);
     expect(await answer(r)).toEqual(refusal(403, 'method_on_hold'));
     expect([live(r, SESSION), live(r, HANDLE)]).toEqual([false, false]);
+    expect(setNames(r), 'ruling A4: the cleared challenge cookie, and no other').toEqual([expect.stringMatching(CHALLENGE)]);
+    expect(live(r, CHALLENGE), 'cleared').toBe(false);
     expect(sessionsOf(u.id)).toBe(0);
     expect(counterOf(u.passkeyId)).toBe('0');
     must(`DELETE FROM app.method_hold WHERE user_id = '${u.id}'`, e.db);
@@ -626,6 +635,27 @@ describe('POLY-169: passkeys that can be the whole sign-in', () => {
       const enrolled = await send('12345678', await e.cookieForToken(t.token, auth));
       expect([enrolled.status, ((await enrolled.json()) as any).code]).toEqual([403, 'second_step_already_set']);
     });
+  });
+});
+
+// POLY-169 ruling addendum A3: a magic-link sign-in lands on the offer, and the caller chooses no target.
+describe('POLY-169 A3: /sign-in/magic-link takes an address and sets its own targets', () => {
+  let auth: any;
+  beforeAll(async () => { auth = await e.mk('real-domain'); });
+  it("A3: the mailed link's callbackURL is /passkey-offer and its errorCallbackURL /sign-in [red if: the link lands on / and the offer is never met]", async () => {
+    const u = e.seedUser();
+    e.mails.length = 0;
+    expect((await e.handle(post('/sign-in/magic-link', { email: u.email }), auth)).status).toBe(200);
+    const link = new URL(e.mails.find((m) => m.email === u.email)!.url);
+    expect([link.searchParams.get('callbackURL'), link.searchParams.get('errorCallbackURL')]).toEqual(['/passkey-offer', '/sign-in']);
+  });
+  it.each([['callbackURL', '/'], ['errorCallbackURL', '/sign-in'], ['newUserCallbackURL', '/'], ['name', 'x']])('A3: a body with %s is 400 body_refused, and nothing is mailed [red if: the caller chooses a target]', async (key, value) => {
+    const u = e.seedUser();
+    e.mails.length = 0;
+    const r = await e.handle(post('/sign-in/magic-link', { email: u.email, [key]: value }), auth);
+    expect([r.status, ((await r.json()) as any).code]).toEqual([400, 'body_refused']);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(e.mails).toEqual([]);
   });
 });
 

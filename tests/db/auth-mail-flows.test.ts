@@ -311,7 +311,7 @@ describe('R7 a held magic-link sign-in answers 302 to the second-step page, with
     const r = await e.handle(new Request(magicUrlIn(lastTo(mm, u.email)!), { redirect: 'manual', headers: { origin: BASE } }), auth);
     expect(r.headers.get('location') ?? '').not.toContain('/sign-in/second-step');
     expect(r.status, 'the ordinary sign-in is BetterAuth\'s own redirect to the callback, left alone').toBe(302);
-    expect(new URL(r.headers.get('location')!, BASE).pathname).toBe('/');
+    expect(new URL(r.headers.get('location')!, BASE).pathname).toBe('/passkey-offer'); // POLY-169 ruling A3: the service sets the target
     expect(hasSessionCookie(r)).toBe(true);
   });
 });

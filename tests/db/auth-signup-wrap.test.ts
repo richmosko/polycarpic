@@ -49,7 +49,7 @@ const drivers: Record<string, (email: string, token?: string) => Promise<Respons
   '/sign-up/email': (email, token = newToken()) => e.handle(post('/sign-up/email', { email, password: PW, name: 'Signed Up', invitationToken: token }), auth),
   '/magic-link/verify': async (email) => {
     e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email }), auth);
     const m = e.mails.find((x) => x.email === email)!;
     return e.handle(get(`/magic-link/verify?token=${m.token}&callbackURL=/`), auth);
   },

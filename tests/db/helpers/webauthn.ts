@@ -30,11 +30,13 @@ export function softAuthenticator(base: string = BASE) {
     /** What the passkey table stores in public_key (SimpleWebAuthn: the COSE key, base64url). */
     publicKey: b64u(cose),
     /** The body of /passkey/verify-registration's `response` for the options BetterAuth issued. */
-    register(opt: { challenge: string; rp?: { id?: string } }, o: { uv?: boolean; clientExtensionResults?: Record<string, unknown> } = {}) {
+    register(opt: { challenge: string; rp?: { id?: string } }, o: { uv?: boolean; clientExtensionResults?: Record<string, unknown>; badAttestationSignature?: boolean } = {}) {
       const len = Buffer.alloc(2);
       len.writeUInt16BE(idBytes.length);
       const authData = Buffer.concat([rpIdHash, Buffer.from([o.uv === false ? 0x41 : 0x45]), Buffer.alloc(4), Buffer.alloc(16), len, idBytes, cose]);
-      const att = cbor(new Map<any, any>([['fmt', 'none'], ['attStmt', new Map()], ['authData', authData]]));
+      // a "packed" self-attestation whose signature is well formed and over other bytes
+      const stmt = o.badAttestationSignature ? new Map<any, any>([['alg', -7], ['sig', sign('sha256', Buffer.from('not these bytes'), privateKey)]]) : new Map();
+      const att = cbor(new Map<any, any>([['fmt', o.badAttestationSignature ? 'packed' : 'none'], ['attStmt', stmt], ['authData', authData]]));
       return { id: b64u(idBytes), rawId: b64u(idBytes), type: 'public-key', clientExtensionResults: o.clientExtensionResults ?? {}, authenticatorAttachment: 'platform',
         response: { clientDataJSON: b64u(clientData('webauthn.create', opt.challenge)), attestationObject: b64u(att), transports: ['internal'] } };
     },

@@ -27,7 +27,7 @@ const paths: Record<string, (email: string) => Promise<Response>> = {
   '/sign-in/email': (email) => e.handle(post('/sign-in/email', { email, password: PW }), auth),
   '/magic-link/verify': async (email) => {
     e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email }), auth);
     const m = e.mails.find((x) => x.email === email)!;
     return e.handle(get(`/magic-link/verify?token=${m.token}&callbackURL=/`), auth);
   },
@@ -86,7 +86,7 @@ describe('S10: the matcher patch finds its hook by behaviour', () => {
     const reordered = await e.mk('real-domain', (o) => ({ ...o, plugins: [...(o.plugins ?? [])].reverse() }));
     const u = e.seedUser({ twoFactor: true });
     e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email: u.email, callbackURL: '/' }), reordered);
+    await e.handle(post('/sign-in/magic-link', { email: u.email }), reordered);
     const res = await e.handle(get(`/magic-link/verify?token=${e.mails.at(-1)!.token}&callbackURL=/`), reordered);
     expect(sessions(u.id)).toBe(0);
     expect(hasSessionCookie(res)).toBe(false);

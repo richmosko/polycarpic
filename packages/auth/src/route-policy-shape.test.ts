@@ -77,6 +77,12 @@ describe('AUTH_ROUTES', () => {
     expect(line).toContain("targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/settings/second-step?setup=1' }");
   });
 
+  it('POLY-169 A3: the magic link\'s body is closed to the address, and the service sets both of its targets  [red if: a client chooses where the link lands]', async () => {
+    const { readFileSync } = await import('node:fs');
+    const line = readFileSync(new URL('./route-policy.ts', import.meta.url), 'utf8').split('\n').find((l) => l.trimStart().startsWith("'/sign-in/magic-link': { keys:"));
+    expect(line).toContain("{ keys: ['email'], targets: { callbackURL: '/passkey-offer', errorCallbackURL: '/sign-in' } }");
+  });
+
   it('POLY-170 H15 (seceng B1): the client address is read from x-forwarded-for alone, IPv6 by /64, with no trusted proxies; the hash limit\'s key in handler.ts assumes exactly this  [red if: the rate limiter\'s address options change and addressKey does not follow, so the two limits count different addresses (C-04)]', async () => {
     const { authOptions } = await import('./options.ts');
     for (const requireClientIp of [true, false]) {

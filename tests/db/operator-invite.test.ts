@@ -211,7 +211,7 @@ describe('C5: the bootstrap rule (claim_invitations / accept_invitations)', () =
     expect((await signUp(email, t)).status).toBe(403);
     expect(users(email)).toBe(0);
     e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), auth);
+    await e.handle(post('/sign-in/magic-link', { email }), auth);
     const m = e.mails.find((x) => x.email === email);
     if (m) await e.handle(new Request(`${BASE}/api/auth/magic-link/verify?token=${m.token}&callbackURL=/`, { headers: { origin: BASE } }), auth);
     expect(users(email), 'magic-link/verify').toBe(0);

@@ -457,7 +457,7 @@ describe('S8: magic-link verify claims nothing, whatever the instance allows', (
     const email = mail('ml');
     const { token } = invite(email);
     e.mails.length = 0;
-    await e.handle(post('/sign-in/magic-link', { email, callbackURL: '/' }), a);
+    await e.handle(post('/sign-in/magic-link', { email }), a);
     const m = e.mails.find((x) => x.email === email)!;
     expect(m, 'precondition: a link was sent').toBeDefined();
     const before = authCounts(e.db);

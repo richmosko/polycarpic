@@ -171,6 +171,28 @@ a reset or a fixture").
 `auth-provision-person`, `operator-invite`, `auth-new-user-step` and `pgtap/13_provider_invitation`, which A2 lists as changing, pass on
 the build unchanged: none of their cases seats an entity viewer at sign-up (read from the run, not case by case).
 
+## Rulings A3 and A4, and what the slice 2 build changes on purpose
+
+These cases were written after the build (`d00ef930`), so none has a red run on the base. A3's targets and A4's status codes differ from
+the base by the same code paths the slice 2 table shows red.
+
+| Case | Where | Condition |
+|---|---|---|
+| the mailed link's two targets; a client-sent target or extra key is 400 `body_refused` and mails nothing | `auth-route-policy` A3, `route-policy-shape.test` | ruling A3 |
+| a bad attestation signature gets K2's answer, writes nothing, leaves the grant live | `auth-route-policy` K2 | ruling A4 |
+| B4's answer sets only the cleared challenge cookie (B3 already compared the set) | `auth-route-policy` B4 | ruling A4 |
+| a wrong read-out entry is counted through the route; malformed ones are not | `auth-route-policy` R4. A4 names `second-step-challenge`; the route cases are in `auth-route-policy`, which boots the handler, and are not repeated | ruling A4 |
+
+| Existing test changed | Change | Condition |
+|---|---|---|
+| `auth-method-hold` R3.10.1 (two) and R3.10.5 | a held passkey's refusal was 400 `AUTHENTICATION_FAILED`, is 403 `method_on_hold`. Status, session and cookie assertions are kept | B4 |
+| `auth-second-step`, `auth-signup-wrap`, `auth-signup-invite`, `operator-invite`, `provider-callback`, `provider-linking`, `auth-route-policy` | `callbackURL` dropped from the `/sign-in/magic-link` body, which is now closed to the address | ruling A3 |
+| `auth-mail-flows` | the followed link lands on `/passkey-offer` | ruling A3 |
+
+**For seceng:** the S12 case still sends an off-origin `callbackURL` to `/sign-in/magic-link` and asks only for a refusal. Since A3 it is
+refused as an extra key (`body_refused`), so for the magic link it no longer reaches the origin check; `/sign-in/social` is likewise
+closed. The origin check itself is still tested on `/sign-in/email` and `/request-password-reset` (`provider-routes`).
+
 ### Choices a ruling did not spell out
 
 Settled by ruling addendum A1 as it now reads: `app.confirm_reset_code` returns boolean; with no marker it refuses 42501
