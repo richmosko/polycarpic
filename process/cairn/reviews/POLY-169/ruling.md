@@ -180,9 +180,12 @@ needs the eslint config, `package.json`, `infra/ci/changes.mjs` or `tests/ci/**`
   - `app.my_second_step()`: one more column, `invitations_waiting int`. It counts the user's claimed, unrevoked, unaccepted rows that
     name an entity, and carries no entity id or name.
   - R1.1's gate stays as the backstop for a seated viewer after a reset.
-- **Already-enrolled user.** The claim runs only in the sign-up transaction (`signup_txid`), where `second_step_at` is always null.
-  An enrolled user therefore never holds a pending claim, and no code is written for that case. Seating runs at each null-to-set
-  change, so re-enrolment after a reset also seats any claim still pending.
+- **seceng's addendum A2** (P1–P6, the V1–V4 fixture, V5 narrowed; @ 6d0ed50e) binds as written. That includes P3, which belongs in
+  `0027`: the membership guard `app.hold_unenrolled_role()` refuses an INSERT of any role for an unenrolled user. P1 adds a branch for
+  an already-enrolled user, who is seated at claim.
+- **Already-enrolled user.** The claim runs only in the sign-up transaction (`signup_txid`), where `second_step_at` is null, so P1's
+  enrolled branch is a fixture-only path that fails safe. Seating runs at every change of `second_step_at` from null to set, so
+  enrolling again after a reset seats any claim still pending.
 - **The 1-to-2 owner transition** revokes a claimed, pending viewer invitation, with its audit row and its notice to the inviter. This
   needs no code: the 0023 trigger already revokes every `owner` row with `accepted_at` null. A test pins it. A row revoked this way
   seats nothing at enrolment.
