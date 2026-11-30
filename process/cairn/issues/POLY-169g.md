@@ -1,12 +1,12 @@
 ---
 id: POLY-169g
 title: Passkey: runbook
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: POLY-169
 blocked_by: []
 assignee: devops-engineer
-paths: [process/cairn/issues/POLY-169g.md, docs/INFRA/**]
+paths: [process/cairn/issues/POLY-169g.md, docs/INFRA/**, infra/ci/image.sh, tests/infra/ci/**]
 stage: execute
 estimate.cost_usd: "5.00"
 estimate.gate_cycles: 2
