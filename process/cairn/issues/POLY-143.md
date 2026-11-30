@@ -122,3 +122,7 @@ Measured in POLY-169 (qa-169's verdict, `process/cairn/reviews/POLY-169/verdict.
 ### @team-lead — 2026-11-30
 
 Second sighting of the port flake, on POLY-169's PR (run 46400863838, db job, first attempt; green on a rerun of the job): `tests/db/auth-service-main.test.ts`, "the database lost under the auth service (POLY-160 R5)", `listen EADDRINUSE 0.0.0.0:41620`. The fix is on POLY-155 (comment of 2026-11-25): take a free port from the OS, or retry on EADDRINUSE; check the worker and web outage tests for the same scheme. It was to be the first commit of the next loop touching `tests/db`; three loops touched it and none did. First item of this loop.
+
+### @team-lead — 2026-11-30
+
+Second occurrence in two PRs: `tests/db/auth-service-main.test.ts` failed PR #173's db job with `listen EADDRINUSE 0.0.0.0:41368` (run 46461247455; PR #172 hit the same on port 41620). Passed on a rerun of the same commit both times. The test picks a port that something else in the parallel battery can hold; fix it in this loop (bind port 0 and read the assigned port).

@@ -10,7 +10,7 @@ export default [
   {
     ignores: ['**/.svelte-kit/**', 'apps/web/build/**', 'apps/web/playwright-report/**', 'apps/web/test-results/**'],
   },
-  { ignores: ['**/node_modules/**', '**/.turbo/**', 'prototype/**', 'spikes/**', 'temp/**', 'tests/layers/fixtures/**', 'docs/**'] },
+  { ignores: ['**/node_modules/**', '**/.turbo/**', 'temp/**', 'tests/layers/fixtures/**', 'docs/**'] },
   ...generateConfig(layers, { root: new URL('.', import.meta.url).pathname.replace(/\/$/, '') }),
   // POLY-85 S-7(c): app sources log through @poly/config/log; console is for the CLI and check-config output alone
   {

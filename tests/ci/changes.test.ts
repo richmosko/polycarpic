@@ -19,7 +19,7 @@ const run = (paths: string[]) => {
 
 // [paths, expected true keys, mutation that turns it red]
 const CASES: [string[], string[], string][] = [
-  [['docs/PRD/index.html', 'process/STATE.md', 'README.md', 'prototype/a.html', 'spikes/x/y.ts'], [], 'a docs/process/*.md/prototype/spikes path added to any key'],
+  [['docs/PRD/index.html', 'process/STATE.md', 'README.md'], [], 'a docs/process/*.md path added to any key'],
   [['layers.json'], ['layers'], 'layers.json dropped from `layers` (criterion 6)'],
   [['docs/ARCH/index.html'], ['layers'], 'docs/ARCH dropped from `layers`, or docs/** made to set `node`'],
   [['docs/ARCH/index.html', 'docs/PRD/index.html'], ['layers'], 'docs-only PR that touches ARCH must still run the layer checks'],
