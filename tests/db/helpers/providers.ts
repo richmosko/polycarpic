@@ -20,7 +20,7 @@ export const providerOptions = (e: Env, extra: Record<string, unknown> = {}): an
 export const providerAuth = (e: Env, patch: (o: any) => any = (o) => o, extra: Record<string, unknown> = {}) => e.mk('real-domain', () => patch(providerOptions(e, extra)));
 
 /** R3: the redirect targets the SERVER sets. The client sends none of them. */
-export const NEW_USER_TARGET = '/settings/second-step?setup=1';
+export const NEW_USER_TARGET = '/passkey-offer'; // POLY-169 ruling A5: a new account lands on the offer too
 export const LOGIN_TARGET = '/passkey-offer'; // POLY-169 R1.3: a provider sign-in used no passkey, so it lands on the offer
 export const LINK_OK = '/settings?link=ok';
 export const LINK_REFUSED = '/settings?link=refused';

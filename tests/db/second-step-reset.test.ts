@@ -309,7 +309,7 @@ describe("POLY-171 A7: the command's lines", () => {
     return { code, out, err };
   };
   // POLY-169 R8 replaces A7's "prints no code" for the read-out code alone.
-  const QUEUED = "second step reset; a notice is queued to the account's address; the user must enrol again";
+  const QUEUED = "multi-factor authentication reset; a notice is queued to the account's address; the user must enrol again";
   const READ_OUT = /^read this code to them on the call: (\d{4}) (\d{4}) \(works for 30 minutes and 5 tries; if it runs out, reset again\)$/;
   it('A7 / R8 [red]: success prints exactly the queued line and the read-out line, and no address, user id, method or count, on either stream [red if: the code is not printed, a line is added or reworded, or it names who or what was reset]', async () => {
     const u = await enrolled();

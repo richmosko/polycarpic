@@ -146,29 +146,29 @@ describe('R5.2 mail.drain: one row, one mail', () => {
     const m = mailer.sent[0];
     const token = /#([A-Za-z0-9_-]{43})/.exec(m.text)![1];
     expect(m.subject).toBe('A sign-in method was added to your polycarpic account');
-    expect(m.text).toBe(`A passkey was added as a second step for signing in to your polycarpic account on 2026-11-21 18:04 UTC.\n\nIt will not work until 2026-11-22 18:10 UTC, at least 24 hours from this email.\n\nIf you added it, you need do nothing.\n\nIf you did not add it, someone else may be signed in as you. Cancel it before 2026-11-22 18:10 UTC:\n\n${origin}/sign-in/cancel-method#${token}\n\nCancelling removes the new method and signs your account out on every device. Then change your password.`);
+    expect(m.text).toBe(`A passkey was added for multi-factor authentication on your polycarpic account on 2026-11-21 18:04 UTC.\n\nIt will not work until 2026-11-22 18:10 UTC, at least 24 hours from this email.\n\nIf you added it, you need do nothing.\n\nIf you did not add it, someone else may be signed in as you. Cancel it before 2026-11-22 18:10 UTC:\n\n${origin}/sign-in/cancel-method#${token}\n\nCancelling removes the new method and signs your account out on every device. Then change your password.`);
   });
   it('arming that returns NULL (after a cancel) sends the "not armed" form: no link at all  [red if: a dead link is mailed]', async () => {
     db.armHoldCancel.mockResolvedValue(null);
     const { mailer } = await drain([row('method_added', { methods: ['totp'], usable_at: '2026-11-22T18:04:30Z' })]);
     const t = mailer.sent[0].text;
     expect(t).not.toContain('cancel-method');
-    expect(t).toContain('If you did not add it, someone else may be signed in as you. Sign in, remove it under Settings, Sign-in and second step, change your password, and tell your operator.');
+    expect(t).toContain('If you did not add it, someone else may be signed in as you. Sign in, remove it under Settings, Sign-in and multi-factor authentication, change your password, and tell your operator.');
   });
   it('a first set-up (no usable_at): never armed, and the mail says it works now  [red if: a first set-up is armed or told to wait]', async () => {
     const { mailer } = await drain([row('method_added', { methods: ['totp'] })]);
     expect(db.armHoldCancel).not.toHaveBeenCalled();
-    expect(mailer.sent[0].text).toBe('An authenticator app was added as a second step for signing in to your polycarpic account on 2026-11-21 18:04 UTC. It is your first second step, so it works now.\n\nIf you did not add it, someone else may be signed in as you: change your password at once and ask your operator to reset your second step.');
+    expect(mailer.sent[0].text).toBe('An authenticator app was added for multi-factor authentication on your polycarpic account on 2026-11-21 18:04 UTC. It is your first method, so it works now.\n\nIf you did not add it, someone else may be signed in as you: change your password at once and ask your operator to reset your multi-factor authentication.');
   });
   it('two methods added in one transaction: "2 sign-in methods were", and one mail  [red if: a merged row names one method]', async () => {
     db.armHoldCancel.mockResolvedValue(new Date('2026-11-22T18:10:00Z'));
     const { mailer } = await drain([row('method_added', { methods: ['passkey', 'passkey'], usable_at: '2026-11-22T18:04:30Z' })]);
     expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0].text.startsWith('2 sign-in methods were added as a second step')).toBe(true);
+    expect(mailer.sent[0].text.startsWith('2 sign-in methods were added for multi-factor authentication on your polycarpic account')).toBe(true);
   });
   const notices: [string, Record<string, unknown>, string, string][] = [
-    ['method_removed', { methods: ['totp'] }, 'A sign-in method was removed from your polycarpic account', 'An authenticator app was removed from the second step for signing in to your polycarpic account on 2026-11-21 18:04 UTC.\n\nIf you did not remove it, someone else may be signed in as you: change your password and tell your operator.'],
-    ['method_removed', { methods: ['passkey', 'totp'] }, 'A sign-in method was removed from your polycarpic account', '2 sign-in methods were removed from the second step for signing in to your polycarpic account on 2026-11-21 18:04 UTC.\n\nIf you did not remove them, someone else may be signed in as you: change your password and tell your operator.'],
+    ['method_removed', { methods: ['totp'] }, 'A sign-in method was removed from your polycarpic account', 'An authenticator app was removed from multi-factor authentication on your polycarpic account on 2026-11-21 18:04 UTC.\n\nIf you did not remove it, someone else may be signed in as you: change your password and tell your operator.'],
+    ['method_removed', { methods: ['passkey', 'totp'] }, 'A sign-in method was removed from your polycarpic account', '2 sign-in methods were removed from multi-factor authentication on your polycarpic account on 2026-11-21 18:04 UTC.\n\nIf you did not remove them, someone else may be signed in as you: change your password and tell your operator.'],
     ['backup_codes_replaced', {}, 'New backup codes were made for your polycarpic account', 'New backup codes were made for your polycarpic account on 2026-11-21 18:04 UTC. Your old backup codes no longer work.\n\nIf you did not make them, someone else may be signed in as you: change your password and tell your operator.'],
     ['backup_code_used', {}, 'A backup code was used on your polycarpic account', 'A backup code was used to sign in to your polycarpic account on 2026-11-21 18:04 UTC.\n\nIf it was not you, someone has your password and one of your backup codes: change your password and make new codes.'],
     ['password_changed', {}, 'Your polycarpic password was changed', `The password for your polycarpic account was changed on 2026-11-21 18:04 UTC.\n\nIf you did not change it, someone else may be signed in as you: reset your password at ${origin}/sign-in/forgot and tell your operator.`],

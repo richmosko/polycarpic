@@ -155,7 +155,7 @@ describe('POLY-171 A4: the operator reset and the delivery of its notice', () =>
   };
   const state = (uid: string) => must(`SELECT kind, sent_at IS NULL, attempts, coalesce(last_status::text, '') FROM app.mail_outbox WHERE user_id = '${uid}'`, e.db).rows;
 
-  it('A4: with a failing mailer the reset stays committed and the row unsent with attempts 1 and status 502; a later working drain sends `Your second step was reset` to the stored address and marks it sent [red if: the reset depends on the mail, or the worker cannot render or retry the notice]', async () => {
+  it('A4: with a failing mailer the reset stays committed and the row unsent with attempts 1 and status 502; a later working drain sends `Your multi-factor authentication was reset` to the stored address and marks it sent [red if: the reset depends on the mail, or the worker cannot render or retry the notice]', async () => {
     const u = await enrolledWithSession();
     const readOut = await operatorReset(e, u.email.toUpperCase());
     expect(readOut).toMatch(/^\d{8}$/);
@@ -166,7 +166,7 @@ describe('POLY-171 A4: the operator reset and the delivery of its notice', () =>
     must(`UPDATE app.mail_outbox SET claimed_at = now() - interval '6 minutes' WHERE user_id = '${u.id}'`, e.db);
     const good = memMailer();
     expect(await drain(good)).toEqual({ sent: 1, failed: 0 });
-    expect(good.sent.map((m) => [m.to, m.subject])).toEqual([[u.email, 'Your second step was reset']]);
+    expect(good.sent.map((m) => [m.to, m.subject])).toEqual([[u.email, 'Your multi-factor authentication was reset']]);
     expect(good.sent[0]!.text).toMatch(/at \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\./);
     expect(good.sent[0]!.text).not.toMatch(/http|\{/);
     expect(good.sent[0]!.text, 'POLY-169 R1: the read-out code is never mailed').not.toContain(readOut);

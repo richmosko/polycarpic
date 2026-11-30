@@ -71,10 +71,10 @@ describe('AUTH_ROUTES', () => {
   });
 
   // The behaviour (where a provider sign-in lands) is tests/db/provider-callback.test.ts through LOGIN_TARGET; FLOW_STARTS is not exported.
-  it("POLY-169 R1.3: a provider sign-in's pinned callbackURL is /passkey-offer, and a new account's stays the set-up page  [red if: the target is / and a provider sign-in never meets the offer]", async () => {
+  it("POLY-169 R1.3, ruling A5: a provider sign-in and a provider sign-up both land on /passkey-offer [red if: the target is / and a provider sign-in never meets the offer]", async () => {
     const { readFileSync } = await import('node:fs');
     const line = readFileSync(new URL('./route-policy.ts', import.meta.url), 'utf8').split('\n').find((l) => l.trimStart().startsWith("'/sign-in/social': { keys:"));
-    expect(line).toContain("targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/settings/second-step?setup=1' }");
+    expect(line).toContain("targets: { callbackURL: '/passkey-offer', newUserCallbackURL: '/passkey-offer' }");
   });
 
   it('POLY-169 A3: the magic link\'s body is closed to the address, and the service sets both of its targets  [red if: a client chooses where the link lands]', async () => {
