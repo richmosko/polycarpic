@@ -1,7 +1,7 @@
 ---
 id: POLY-91
 title: Role raise without MFA
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: backend-lead
 paths: [packages/db/**, packages/tenancy/**, infra/postgres/**, tests/db/**, tests/ci/**, infra/ci/changes.mjs, docs/**, process/**]
 labels: [db, tenancy, security]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/174
 created: 2026-11-08
 updated: 2026-11-30
 ---
@@ -88,3 +88,7 @@ Feature started. Branch: `feature/poly-91-role-raise-without-mfa`. Rescoped by t
 ### @team-lead — 2026-11-30
 
 Plan gate: seceng conditions @ b537231c (19), ruling @ da3492b3 (R1–R5, migration `0028_role_raise_refusal.sql`), no disagreement. Criteria 1 and 4 reworded to the ruling. Criterion 2 is deferred to POLY-112: the approval path is not built, which the lead had assumed it was; the rule itself (decline at apply, refuse at request) is ruled here. N4 is applied as a raise, never lowering, enrolled only (seceng and architect agree). The ruling also closes a gap in 0027: an unenrolled manager could be raised to owner.
+
+### @team-lead — 2026-11-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/174. Verdict pass @ a9cc31d1 (verified code at fc97d2c4), security review approved @ ecde0764, architecture review @ 940d0d01. A dispatched CI run on aa9acdf5 failed one db test (enter-session-slide I3, a journal fixture); fixed in the test at fc97d2c4. Awaiting the PR's CI.

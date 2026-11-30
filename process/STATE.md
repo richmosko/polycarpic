@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-91-role-raise-without-mfa`
 - **Started:** 2026-11-30
 - **Goal:** a raise for a member with no multi-factor authentication is refused cleanly on both paths, and the two invitation defects from POLY-89 are fixed.
-- **Status:** In Progress
+- **Status:** In Review, PR [#174](https://github.com/richmosko/polycarpic/pull/174)
 - **Last merged:** POLY-172 (Remove spikes from the repo), 2026-11-30, PR [#173](https://github.com/richmosko/polycarpic/pull/173); before it POLY-169, PR [#172](https://github.com/richmosko/polycarpic/pull/172), deployed to staging 11:07 UTC.
 
 - **Next:** the rest of POLY-M1: POLY-129 (the invitation experience, design first), POLY-133, POLY-134, POLY-106. POLY-143 (CI and test time, with a redundancy audit) runs straight after POLY-M1 closes (`process/DECISIONS.md`, 2026-11-30). CI's browser step runs 8.8 min against a 10-minute cap.
