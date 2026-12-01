@@ -9,7 +9,7 @@ assignee: frontend-lead
 paths: [apps/web/**, apps/auth/**, apps/worker/**, packages/**, tests/**, infra/**, docs/**, process/**, layers.json, eslint.config.js, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .github/workflows/**, .gitignore, scripts/layers/**, .gitleaksignore]
 labels: [story, tenancy, security]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/176
 created: 2026-11-30
 updated: 2026-12-01
 ---
@@ -106,3 +106,7 @@ NOT decided, with the Principal before the merge: the rewording of SECURITY §4.
 ### @team-lead — 2026-12-01
 
 The Principal decided both held items (2026-12-01; DECISIONS, two entries of that date): (1) option A, the set-up code goes to the account's own address whether or not it is marked verified, as built in E1; (2) the mail-cap residual (per address and per instance) is accepted and recorded in SECURITY. Nothing is held for the Principal now. Follow-ups filed at the close: mark the address verified at first set-up (own security review); remove the dead `email_not_verified` branch and the unreachable role-offer-without-MFA code.
+
+### @team-lead — 2026-12-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/176. The lead's read-only look at staging (2026-12-01 19:54Z, the Principal's key and go-ahead): GREEN at adb01c3, 30 migrations, 1 user, 1 entity, 1 membership, 2 bootstrap invitations (one accepted, one revoked, none both, token_hash set). No test ran 0031's back-fill over existing rows, so qa added `tests/db/migration-0031.test.ts` (staging's shape and two harder cases; passes; shown red). ux's built-against-drawn table is placed at `reviews/POLY-174/design-review.md` (no must-fix left).
