@@ -53,6 +53,19 @@ Matrix gaps the SECURITY edit closes (seceng's doc, after the ruling): Withdraw 
   seats only rows with consent; today it seats **every** claimed row at the first enrolment (0028), which would seat a new account
   that never pressed Accept (contradicts D5). `accept_invitations` (sign-up) claims only: it must not set `accepted_at` or write a
   viewer `membership` (its `v_enrolled` branch goes; an entity-less operator invitation is still accepted at once).
+  What the change must keep and how the POLY-87/169 tests change:
+  - `consented_at` is set only by the accept definer (C3.2), set once, never by sign-up, a provider callback, a magic link or the
+    operator path. `poly_app` gets no write on it.
+  - Everything else `seat_claimed_invitations` does stays: same transaction as `second_step_at`, entity locks first, raise-never-lower,
+    the `no_change` audit row, skip revoked. Only the row filter gains "consented".
+  - Tests that assert "sign up with a token, enrol, seated" (files that call the claim/seat path, by grep at `f002f4cc`:
+    `auth-signup-invite`, `auth-signup-wrap`, `auth-new-user-step`, `second-step-gates`, `second-step-challenge`, `role-raise-refusal`,
+    `owner-transition`, `operator-invite`, `worker-mail-jobs`, and e2e `passkey-fixtures.ts`; which of them assert seating was not
+    checked line by line `(unmeasured)`) gain one Accept (consent) between sign-up and enrolment through the new definer. Each keeps
+    its assertion; none is deleted or loosened.
+  - Each such file also gains the negative twin where it applies: the same steps **without** Accept seat nothing (test 3 below).
+  - The `claimed_at` expiry exemption moves to `consented_at` (C2.3); tests that rely on a claimed row outliving 7 days consent first.
+  - qa lists every changed test in the red run with "was / now", so the review can see no assertion was weakened.
 - **C2.3 Expiry.** A claimed row without consent expires at `expires_at` like an unclaimed one (flow B6); only a consented row waiting
   for set-up does not. Today any claimed row is exempt from expiry (`invitation_live` and the live index key on `claimed_at`); that
   changes. `expires_at` is set by the database to `created_at + 7 days`; a caller-supplied value is refused or ignored.
@@ -60,9 +73,24 @@ Matrix gaps the SECURITY edit closes (seceng's doc, after the ruling): Withdraw 
   target kind), EXECUTE to `poly_app`, which checks every refusal in 1.1–1.4 inside the entity row lock, and **revoke `poly_app`'s
   INSERT on `invitation`**. The offer form takes a member's user id and resolves the address from `user.email` itself; the owner
   never sees or sends it. One live offer per member per entity: a new one revokes the old in the same transaction (A2.7).
-- **C2.5 The token never sits in a row or reaches web.** Recommended: the worker draws the 32 bytes at send time and stores only the
-  hash, as the cancel link does (C-03); a row is not live until its hash is set. If the ruling keeps web minting the token, the
-  plaintext still must not be written to `mail_outbox.payload`, a log or page data `(unmeasured: how the outbox would carry it)`.
+- **C2.5 The token is minted by the worker at send time and stored nowhere in clear: required.** This is the built cancel-link
+  pattern (`apps/worker/src/jobs/mail.ts` draws `randomBytes(32)` per send; `app.arm_hold_cancel(p_mail, p_hash)`, 0021, EXECUTE
+  `poly_worker` only, stores the hash). For invitations:
+  - The issuing definer writes the `invitation` row with **no** usable hash (a NULL `token_hash`, or a hash of nothing anyone holds)
+    and an outbox row whose payload carries the invitation id and the two stripped names only. A row without its hash is not live
+    and cannot be claimed or opened.
+  - The worker draws 32 bytes, calls one `poly_worker` definer (`app.arm_invitation(p_mail, p_hash)`, same exact-statement guard as
+    `arm_hold_cancel`) that sets `token_hash` for that outbox row's invitation, then sends the link. A retry after a failed send draws
+    a new token and replaces the hash; once the provider accepts the mail (`app.mail_sent`), the hash is frozen (set-once from then).
+  - The plaintext lives only in the worker's memory for one send attempt. Never in `mail_outbox.payload`, any other column, a log
+    line, `web`, or page data. Resend and Offer again make a new row and a new outbox entry (C1.3); they never re-read a token.
+  - **Attacker's reach, as required:** a read of the whole database (SQL injection in any role, a stolen backup, `poly_backup`)
+    yields only hashes: no link to sign up with or open. Only the mail provider and the invitee's mailbox hold the link.
+  - **Reach of the rejected option** (plaintext in `mail_outbox` until sent): that same read during the queue window, and any backup
+    taken then for its whole retention (backups keep every table), yields live links. For a new-account invitation that is T-95:
+    the reader signs up as the invitee with a password of their choosing, at the invited role, owner included. Not accepted.
+  - `[red]` test 17 below covers it; add: an outbox row and its invitation read as superuser before the worker runs contain no
+    43-character token and the invitation is not claimable; after the send the row holds only the hash.
 - **C2.6 Lower and Remove withdraw offers (A2.4, R7a).** AFTER UPDATE OF role / DELETE trigger on `membership`, `poly_govern`, revoking
   every unaccepted invitation on that entity whose address is the member's (`lower(email) = lower(user.email)`) or whose
   `claimed_user_id` is the member, consented-waiting included, with reason *withdrawn*.
