@@ -1,4 +1,4 @@
-// POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, three shards, one runner each.
+// POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, three legs, one runner each.
 import { describe, expect, it } from 'vitest';
 import { steps, wf } from './helpers.ts';
 
@@ -29,7 +29,7 @@ function exitViolations(run: string): string[] {
 }
 const runs = () => steps(w.jobs.e2e!).map((s) => `${s.run ?? ''}`).join('\n');
 
-describe('ci.yml: web e2e in the sharded e2e job (POLY-128 R9, POLY-133g)', () => {
+describe('ci.yml: web e2e in the e2e job in legs (POLY-128 R9, POLY-133g)', () => {
   it('job set is the pinned one  [red if: an e2e/playwright job is added or dropped at top level]', () => {
     expect(Object.keys(w.jobs).sort()).toEqual(['app', 'cairn', 'changes', 'db', 'deploy-real', 'e2e', 'guard', 'image', 'lint', 'provision', 'unit']);
   });
@@ -103,18 +103,23 @@ describe('ci.yml: web e2e in the sharded e2e job (POLY-128 R9, POLY-133g)', () =
 // POLY-133g: the suite is split so each shard leaves slack under the step cap; the shard count appears in three places and must agree.
 describe('ci.yml: the e2e shards (POLY-133g)', () => {
   const job = w.jobs.e2e!;
-  const strat = job.strategy as { 'fail-fast'?: boolean; matrix?: { shard?: number[] } };
+  const strat = job.strategy as { 'fail-fast'?: boolean; matrix?: { include?: { leg: string; args: string }[] } };
   const step = () => steps(job).find((s) => s.name?.startsWith('Web e2e'))!;
-  it('three shards, numbered 1..3, none cancelling the others  [red if: the matrix changes without the --shard count, or fail-fast hides a second failure]', () => {
-    expect(strat.matrix?.shard).toEqual([1, 2, 3]);
+  it('three legs, none cancelling the others  [red if: fail-fast hides a second failure, or a leg is dropped]', () => {
+    expect(strat.matrix?.include?.map((l) => l.leg)).toEqual(['chromium-1', 'chromium-2', 'rate-limit']);
     expect(strat['fail-fast']).toBe(false);
   });
-  it('the step passes --shard=$SHARD/<count> with the matrix count, from env and not from ${{ }} in run  [red if: a shard runs the whole suite]', () => {
+  it('the chromium shards cover 1..N of N, and rate-limit runs alone without its dependency  [red if: a shard is missing or duplicated, the shard count disagrees, or rate-limit runs with the whole chromium project (every shard of it would then run everything)]', () => {
+    const legs = strat.matrix!.include!;
+    const sh = legs.filter((l) => /--shard=/.test(l.args));
+    const n = sh.length;
+    expect(sh.map((l) => l.args)).toEqual(Array.from({ length: n }, (_, i) => `--project=chromium --shard=${i + 1}/${n}`));
+    expect(legs.filter((l) => !/--shard=/.test(l.args)).map((l) => l.args)).toEqual(['--project=rate-limit --no-deps']);
+  });
+  it('both turbo lines pass the leg arguments from env, not from ${{ }} in run  [red if: a leg runs the whole suite]', () => {
     const r = step().run ?? '';
-    const n = strat.matrix!.shard!.length;
-    expect(r.match(/turbo run e2e[^\n]*--shard="\$SHARD\/(\d+)"/g)?.length).toBe(2);
-    for (const m of r.matchAll(/--shard="\$SHARD\/(\d+)"/g)) expect(Number(m[1])).toBe(n);
-    expect(step().env?.SHARD).toBe('${{ matrix.shard }}');
+    expect(r.match(/turbo run e2e[^\n]*-- --reporter=list \$PW_ARGS/g)?.length).toBe(2);
+    expect(step().env?.PW_ARGS).toBe('${{ matrix.args }}');
     expect(r).not.toContain('${{');
   });
   it('the e2e step keeps a 10-minute cap and the job outlives it  [red if: the cap is raised to absorb growth instead of adding a shard]', () => {
@@ -122,7 +127,7 @@ describe('ci.yml: the e2e shards (POLY-133g)', () => {
   });
   it('each shard uploads its own timing artifact  [red if: legs share an artifact name]', () => {
     const up = steps(job).find((s) => s.uses?.startsWith('actions/upload-artifact@'))!;
-    expect(String(up.with?.name)).toContain('${{ matrix.shard }}');
+    expect(String(up.with?.name)).toContain('${{ matrix.leg }}');
   });
   it('the unit job no longer runs a browser  [red if: e2e returns to unit]', () => {
     const r = steps(w.jobs.unit!).map((s) => s.run ?? '').join('\n');
