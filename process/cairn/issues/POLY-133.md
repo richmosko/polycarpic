@@ -54,3 +54,8 @@ Lead decisions on the design's open points (ux-133's Q1–Q3, design @ f2d23137)
 3. **List rows show the caller's own role** ("Trust · Owner"): `EntitySummary.role` is already read, and it tells the user nothing new. seceng confirms at Addendum 2.
 4. **Cluster form: members** (the designer's pick within S13–S15).
 NOT decided: what the top row's "more" control opens on a phone; the designer states it and the architect walks it to a route in Addendum 2.
+
+### @team-lead — 2026-12-01
+
+CI finding and lead decision (run 46759908927 on a63689a5, workflow_dispatch). Two failures in `unit` → "Web e2e": (1) `shell.spec.ts` axe, light and dark, the label-in-name fault already ruled in Addendum 4; (2) the step hit its 10-minute cap with 172 of 203 tests run. The cap was nearly spent before this loop: the same step took 560–576 s on POLY-174's three green runs and 531 s on POLY-129's. This loop adds 35 tests.
+Decision: the e2e step is split so it fits, in this PR, by devops-engineer (POLY-133g). The 10-minute cap per step stays (POLY-169g); raising it would only move the wall. Workers stay at 2 per runner (a third password request gets AUTH_BUSY). The form (Playwright shards as parallel jobs, or another) is devops's to choose and measure; `tests/ci` pins change with it. NOT decided: any change to the sign-in limiter waits inside the specs (POLY-143).
