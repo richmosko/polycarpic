@@ -36,3 +36,20 @@ Built code at 33928b51 or earlier (the guards are unchanged since). While the bu
 | 11 | S10 | `createEntity`: the `second_step_required` mapping removed | 8 / 8 | the same eight |
 
 S1's `{role:'owner'}` answers 400 from the strict schema; the published schema is pinned in `openapi-contract.test.ts`.
+
+## 3. Criterion 7: the freshness step goes red on a stale openapi.json
+
+CI's command, `python3 scripts/cairn/check_dist_freshness.py --ci`, at 329334c0:
+
+| Tree | Result |
+|---|---|
+| clean | exit 0, `openapi: fresh` |
+| one summary string in `apps/web/openapi/openapi.json` changed, uncommitted | exit 1, `uncommitted-src-changes` (red for the dirty tree, so not the proof) |
+| the same change in a temporary local commit (dropped afterwards, never pushed) | exit 1, `openapi: stale: ... openapi.json (content differs)` |
+
+## 4. The one change to the db runner: `oxc: { tsconfig: false }`
+
+`tests/db/vitest.config.ts` now sets it, because `entities-api.test.ts` imports web's `hooks.server.ts` and routes. Their
+transform reads `apps/web/tsconfig.json`, which extends `$app/tsconfig`, a file only `svelte-kit sync` writes; without the
+setting every API test fails with `TSCONFIG_ERROR: Tsconfig not found`. `apps/web/vitest.config.ts` already sets the same. The
+effect on the other files is judged by the full `tests/db` run (the verdict).
