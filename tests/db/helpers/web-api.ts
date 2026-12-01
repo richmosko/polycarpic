@@ -20,6 +20,7 @@ const TABLE: Route[] = [
   route('/api/v1/entities', () => import('../../../apps/web/src/routes/api/v1/entities/+server.ts')),
   route('/api/v1/entities/[id]/members', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/+server.ts')),
   route('/api/v1/entities/[id]/members/[userId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/[userId]/+server.ts')),
+  route('/api/v1/entities/[id]/invitations', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/invitations/+server.ts')),
 ];
 
 export function connect(db: string): void {
@@ -40,10 +41,20 @@ export type Opts = {
 };
 export type Answer = { status: number; body: any; text: string; headers: Headers };
 
+const addresses = new Map<string, string>();
+const addressOf = (handle: string): string => {
+  let a = addresses.get(handle);
+  if (!a) { const k = addresses.size + 1; addresses.set(handle, (a = `10.${(k >> 16) & 255}.${(k >> 8) & 255}.${k & 255}`)); }
+  return a;
+};
+
 export async function api(method: Method, path: string, o: Opts = {}): Promise<Answer> {
   const url = new URL(path, ORIGIN);
   const sent = o.raw ?? (o.body === undefined ? undefined : JSON.stringify(o.body));
   const headers = new Headers();
+  // POLY-174 (ruling R3, seceng O6): the rate limits key on the client address, which Caddy sends as x-forwarded-for. Each session gets
+  // its own here, so one test file does not spend another caller's bucket; a test of the limit names its own.
+  headers.set('x-forwarded-for', addressOf(o.handle ?? ''));
   if (method !== 'GET') headers.set('origin', ORIGIN);
   if (sent !== undefined) headers.set('content-type', 'application/json');
   if (o.handle) headers.set('cookie', `${HANDLE_COOKIE}=${o.handle}`);
