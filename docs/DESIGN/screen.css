@@ -2238,3 +2238,11 @@ ol.backup-codes { margin-top: 0; }
 .factor-choice.type-choice { gap: 8px; }
 .factor-choice.type-choice .fork-card { gap: 2px; padding: 10px 14px; }
 .factor-choice.type-choice .fork-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* Other ways to confirm, in Confirm it's you and the set-up dialog: a matched
+   pair of quiet buttons, each with its icon, on one baseline; they stack
+   when the line is too narrow. No separator between them. */
+.alt-methods { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin: -4px 0 4px; }
+.alt-methods .btn { font-family: inherit; padding-left: 0; padding-right: 0; color: var(--foreground); font-weight: 500; }
+.alt-methods .btn:hover { background: transparent; text-decoration: underline; }
+@media (max-width: 760px) { .alt-methods { flex-direction: column; align-items: flex-start; gap: 0; } }
