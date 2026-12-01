@@ -1,6 +1,8 @@
 // The Entities screen's changes go through /api/v1 as JSON (ruling R4). An error body is a code and nothing else (seceng S7): the page
 // maps the code to the drawn words, and nothing the service sends is ever shown.
-export type Answer = { status: number; code: string | null };
+import type { Role } from './copy';
+
+export type Answer = { status: number; code: string | null; withdrawnOffer?: Role };
 
 export async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, fetcher: typeof fetch = fetch): Promise<Answer> {
   try {
@@ -8,7 +10,8 @@ export async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, bo
     const r = await fetcher(path, body === undefined ? { method } : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data: unknown = await r.json().catch(() => null);
     const code = data && typeof data === 'object' ? (data as { code?: unknown }).code : null;
-    return { status: r.status, code: typeof code === 'string' ? code : null };
+    const offer = data && typeof data === 'object' ? (data as { withdrawnOffer?: unknown }).withdrawnOffer : null;
+    return { status: r.status, code: typeof code === 'string' ? code : null, ...(offer === 'viewer' || offer === 'manager' || offer === 'owner' ? { withdrawnOffer: offer } : {}) };
   } catch {
     return { status: 0, code: null };
   }
@@ -30,7 +33,7 @@ export type Outcome = 'applied' | 'sign-in' | 'step-up' | 'failed';
  * the request sent after one: it is never asked for twice, so a second refusal is a failure.
  */
 export function outcomeOf(r: Answer, checked: boolean): Outcome {
-  if (r.status === 200 || r.status === 204) return 'applied';
+  if (r.status === 200 || r.status === 201 || r.status === 204) return 'applied';
   if (r.status === 401) return 'sign-in';
   if (r.status === 403 && r.code === 'step_up_required' && !checked) return 'step-up';
   return 'failed';

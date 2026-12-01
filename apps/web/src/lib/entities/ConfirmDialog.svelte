@@ -5,7 +5,7 @@
   import { invalidateAll } from '$app/navigation';
   import ConfirmItsYou from '../second-step/ConfirmItsYou.svelte';
   import { outcomeOf, sendChange } from './api';
-  import { FAILED, appliedLine, confirmCopy, stepUpCopy, type Change } from './copy';
+  import { FAILED, appliedLine, confirmCopy, returnLine, stepUpCopy, type Change } from './copy';
 
   let {
     change,
@@ -73,6 +73,7 @@
     action={check.action}
     confirmLabel={check.label}
     destructive={copy.destructive}
+    comeBack={returnLine(fixed)}
     returnTo={fixed.kind === 'lower'
       ? { key: 'entities', action: 'lower', entity: fixed.entity.id, member: fixed.member.userId, role: fixed.to }
       : { key: 'entities', action: 'remove', entity: fixed.entity.id, member: fixed.member.userId }}

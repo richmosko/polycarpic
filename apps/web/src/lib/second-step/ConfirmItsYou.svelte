@@ -26,11 +26,14 @@
     destructive = false,
     returnFocus,
     returnTo = { key: 'second-step' },
+    comeBack = 'You come back to Settings to finish',
     onconfirmed,
     onclose,
   }: {
     /** Where a provider-only account comes back to after "Sign in again", and the action still to press there (POLY-174, seceng C5). */
     returnTo?: PendingReturn;
+    /** The start of the provider variant's last sentence, naming where they come back to (wording.md §5). */
+    comeBack?: string;
     /** The submit button's words, and whether what it confirms takes something away (POLY-129). */
     confirmLabel?: string;
     destructive?: boolean;
@@ -50,12 +53,6 @@
   } = $props();
 
   type Method = 'totp' | 'backup_code' | 'passkey';
-  /** The provider variant's last sentence, by the page it comes back to (wording.md). */
-  const RETURN_LINE: Record<PendingReturn['key'], string> = {
-    invitation: 'You come back to this invitation to finish accepting; nothing changes until you do.',
-    entities: '',
-    'second-step': '',
-  };
   // svelte-ignore state_referenced_locally
   let method = $state<Method>(hasApp ? 'totp' : 'passkey');
   let challengeId = $state('');
@@ -217,7 +214,7 @@
             {#if hasPasskey}<button type="button" class={primary} disabled={busy} onclick={() => { paused = false; void usePasskey(); }}>Use a passkey</button>{/if}
           </div>
         {:else if signInAgain}
-          <p>You signed in with {providerList} more than 5 minutes ago. Sign in with {providerList} again to confirm. {RETURN_LINE[returnTo.key]}</p>
+          <p>You signed in with {providerList} more than 5 minutes ago. Sign in with {providerList} again to confirm. {comeBack}; nothing changes until you do.</p>
           {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
           {#if hasPasskey}<AltMethods onpasskey={usePasskey} />{/if}
           <div class="flex flex-wrap justify-end gap-2">
