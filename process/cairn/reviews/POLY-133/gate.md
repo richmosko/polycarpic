@@ -32,3 +32,9 @@ Earlier full run at 7ccd2c51: 189 of 197 passed. Seven failures were test-side a
 ## Red-first record (R11 security cases)
 
 Each shown red on its fault, then green: uppercase hint accepted (`shell-data` and `page.server`), raw cookie spliced into `Location` (`page.server`, 6 cases), unchecked `?entity=` (`layout.server`, foreign and hostile), held-user gate removed (`layout.server`), member rows added to the cluster (`layout.server`, S14), `aria-label="No entity"` removed (`entity-selector.ssr`). S8 at `/` needs no new test (seceng-133, `security-conditions.md` § S8 evidence).
+
+## Addendum: C1 and Addendum 4 rows (92a2862c)
+
+- **C1 (S3 cookie text):** `apps/web/src/lib/shell/entity-hint.test.ts`, 4 cases: the exact string on `http:` and on `https:` (`; Secure` on https only), no Domain, no HttpOnly, Max-Age at most 400 days, one cookie holding the id only. Shown red once by dropping `; Secure` (the https case failed), then restored.
+- **Addendum 4 rows**, in `entities.spec.ts` ("the owner of a 4-member entity", light and dark; seed is 4 members, so the chip is "+1" not "+2"): no `aria-label` on the trigger; an exact role-and-name match `Entity: Zulu Crowd. Switch entity`; no button name containing "+1"; the cluster's initials are text (`toHaveText`); `shell.spec.ts` axe with no rule disabled (passes).
+- **Open:** the exact-name row is red at 92a2862c. Chromium computes the name as "Entity: Zulu Crowd . Switch entity" (a space before the period, from the sr-only spans). frontend-133 has it; the gate is rerun on their next sha.
