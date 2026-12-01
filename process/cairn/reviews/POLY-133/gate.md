@@ -1,6 +1,6 @@
 # POLY-133 build gate (qa-engineer)
 
-Gated sha: `a7e978f9` (tip of `feature/poly-133-shell-entity-selector` when the run started). Merge base with `main`: `561b7f6c`. Machine quiet at start (`docker ps` empty); one run at a time.
+Gated sha: `f73c95dc` (tip when the final run started; the first pass, at `a7e978f9`, is kept below as the pre-fix reading). Merge base with `main`: `561b7f6c`. Machine quiet at start (`docker ps` empty); one run at a time.
 
 ## Commands run (the jobs this change touches; each exits 0)
 
@@ -38,3 +38,8 @@ Each shown red on its fault, then green: uppercase hint accepted (`shell-data` a
 - **C1 (S3 cookie text):** `apps/web/src/lib/shell/entity-hint.test.ts`, 4 cases: the exact string on `http:` and on `https:` (`; Secure` on https only), no Domain, no HttpOnly, Max-Age at most 400 days, one cookie holding the id only. Shown red once by dropping `; Secure` (the https case failed), then restored.
 - **Addendum 4 rows**, in `entities.spec.ts` ("the owner of a 4-member entity", light and dark; seed is 4 members, so the chip is "+1" not "+2"): no `aria-label` on the trigger; an exact role-and-name match `Entity: Zulu Crowd. Switch entity`; no button name containing "+1"; the cluster's initials are text (`toHaveText`); `shell.spec.ts` axe with no rule disabled (passes).
 - **Open:** the exact-name row is red at 92a2862c. Chromium computes the name as "Entity: Zulu Crowd . Switch entity" (a space before the period, from the sr-only spans). frontend-133 has it; the gate is rerun on their next sha.
+
+## Final pass at f73c95dc
+
+Machine quiet at start. The exact-name row is green (frontend-133's single sr-only sentence). Same commands as the table above, each exits 0:
+full web e2e **203 passed, 543 s** (main @ 561b7f6c: 181 tests, 536 s; +7 s); eslint, `node scripts/layers/check.mjs`, `tests/layers` 575, `tests/ci` 935, typecheck and the `@poly/web` and `@poly/auth` tests (4 turbo tasks) all clean. Pre-fix reading at a7e978f9: 203 passed, 544 s.
