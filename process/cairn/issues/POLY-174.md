@@ -74,3 +74,7 @@ Lead decision (DECISIONS 2026-12-01, "An ordinary sign-in does not count as Conf
 ### @team-lead — 2026-12-01
 
 On seceng's ruling review (`reviews/POLY-174/seceng-ruling-review.md` @ 485a1617): O1–O6 go to the architect's one amendment; the lead adds nothing. NOT decided, held for the Principal before the merge: the residual under O2 (an address flooded to its 3-a-day mail cap from throwaway entities makes a real first invitation that day show Sent while nothing is mailed). It is a risk acceptance and stays the Principal's; it does not block the build.
+
+### @team-lead — 2026-12-01
+
+Lead decision on the send return (ruling A2 @ bf23f4ff, wording.md §5 @ 746696be). Decided: after "sign in again" from a send action the owner lands on /entities and sees one status line, "You're signed in again. Nothing has been sent yet." The line is shown when a valid return item with key `entities` and no action was read; it needs nothing stored beyond A2's key, user id and time, so A2's stored item is unchanged and this is not a third addendum. No dialog reopens and nothing typed is kept. Passed over: no line at all (the owner lands on Entities with no sign of what happened to their send).
