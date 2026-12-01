@@ -55,8 +55,8 @@ export function secondStepAnchor(opts: { senders: Senders; log: SignInLog }): Be
           return new Response(JSON.stringify({ code: 'mailer_unavailable' }), { status: 503, headers: { 'content-type': 'application/json', [COMMIT_HEADER]: '1' } });
         }
         const { user, session } = ctx.context.session;
-        // ARCH §3.1c: the code goes to the current verified address only.
-        if (!user.emailVerified) throw new APIError('FORBIDDEN', { code: 'email_not_verified', message: 'email_not_verified' });
+        // POLY-174 E1: the code goes to the account's own address, which no login role can change, verified or not: a password
+        // sign-up leaves email_verified false, and this code is what proves the mailbox. Passing it does not set the flag.
         const password = (ctx.body as { password?: unknown } | undefined)?.password;
         const accounts = await ctx.context.internalAdapter.findAccounts(user.id);
         const credential = accounts.find((a) => a.providerId === 'credential' && a.password);
