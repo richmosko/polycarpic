@@ -54,28 +54,28 @@ export const RESET_CODE_GRANTS = [
  * definer alone. poly_govern writes invitations (INSERT, and the listed UPDATE columns), reads the entity's name and purge mark, the
  * caps table and its own notices, and owns the new functions (an owner executes its own; issue_row is issue_invitation's and
  * issue_offer's body). Its EXECUTE on app.recent_auth_ok() is what lets the step-up check sit inside the definers (R7.1).
- * The `removed` lines are the old column-level grants the snapshot now reports under a wider line: entity.name and notification gain
- * SELECT beside INSERT, and invitation gains a table-level INSERT beside the SELECT it held.
+ * INSERT on invitation stays column-exact (seceng on 0031): entity_id, inviter_user_id and offer_user_id join the five it held.
+ * The `removed` lines are old column grants the snapshot now reports on one line with a second privilege.
  */
 export const OFFER_GRANTS = {
   added: [
     'poly_govern column public.entity.name [INSERT SELECT]',
     'poly_govern column public.entity.purged_at [SELECT]',
-    ...['cap_refused_at', 'consented_at', 'declined_at', 'revoked_reason', 'signup_user_id', 'token_hash'].map((c) => `poly_govern column public.invitation.${c} [UPDATE]`),
+    ...['entity_id', 'inviter_user_id', 'offer_user_id'].map((c) => `poly_govern column public.invitation.${c} [INSERT]`),
+    ...['cap_refused_at', 'consented_at', 'declined_at', 'revoked_reason', 'signup_user_id'].map((c) => `poly_govern column public.invitation.${c} [UPDATE]`),
+    'poly_govern column public.invitation.token_hash [INSERT UPDATE]',
     ...['created_at', 'id', 'read_at'].map((c) => `poly_govern column public.notification.${c} [SELECT]`),
     ...['kind', 'payload', 'recipient_user_id'].map((c) => `poly_govern column public.notification.${c} [INSERT SELECT]`),
     ...['accept_offer(uuid)', 'arm_invitation(uuid,bytea)', 'decline_offer(uuid)', 'entity_invitations()', 'issue_invitation(uuid,text,text)', 'issue_offer(uuid,uuid,text)',
       'issue_row(uuid,text,text,uuid,text)', 'member_role(uuid,uuid)', 'my_notices()', 'my_offer_by_token(bytea)', 'my_offers()', 'note_new_account_cap(bytea,text)',
       'recent_auth_ok()', 'withdraw_invitation(uuid)', 'withdraw_offers_on_change()'].map((f) => `poly_govern routine app.${f} [EXECUTE]`),
     'poly_govern table app.instance_setting [SELECT]',
-    'poly_govern table public.invitation [INSERT SELECT]',
     'poly_worker routine app.arm_invitation(uuid,bytea) [EXECUTE]',
   ],
   removed: [
     'poly_govern column public.entity.name [INSERT]',
-    ...['email', 'expires_at', 'issued_via', 'role', 'token_hash'].map((c) => `poly_govern column public.invitation.${c} [INSERT]`),
+    'poly_govern column public.invitation.token_hash [INSERT]',
     ...['kind', 'payload', 'recipient_user_id'].map((c) => `poly_govern column public.notification.${c} [INSERT]`),
-    'poly_govern table public.invitation [SELECT]',
   ],
 };
 /** `base` as 0031 leaves it. */

@@ -694,6 +694,24 @@ describe('grants: every invitation write goes through a definer', () => {
     expect(await stage(db, as(), async (q) => expect((await q('SELECT email FROM public.invitation WHERE id = $1', [s.id])).rowCount, 'positive').toBe(1))).toEqual(PASSED);
   });
 
+  // seceng on 0031: poly_govern's INSERT is column-exact, so no definer of its can issue a row already claimed, accepted or counted.
+  it('poly_govern INSERT naming accepted_at, claimed_user_id, signup_user_id or cap_refused_at is 42501 permission denied; the eight issue columns insert, and are all it holds [red if: INSERT on invitation is granted table-wide]', async () => {
+    const h = household(db);
+    const EIGHT = ['entity_id', 'email', 'role', 'inviter_user_id', 'token_hash', 'expires_at', 'offer_user_id', 'issued_via'];
+    const VALUES = [`'${h.entity}'`, `'govern@qa.test'`, `'viewer'`, `'${h.owner}'`, `sha256(convert_to(gen_random_uuid()::text, 'UTF8'))`, `now() + interval '1 day'`, 'NULL', `'owner'`];
+    const asGovern = (columns: string[], values: string[]) => stage(db, { role: 'super', user: h.owner }, async (q) => {
+      await q('SET LOCAL ROLE poly_govern');
+      await q(`INSERT INTO public.invitation (${columns.join(', ')}) VALUES (${values.join(', ')})`);
+      await q('RESET ROLE');
+    });
+    for (const [column, value] of [['accepted_at', 'now()'], ['claimed_user_id', `'${h.viewer}'`], ['signup_user_id', `'${h.viewer}'`], ['cap_refused_at', 'now()']] as const) {
+      const got = await asGovern([...EIGHT, column], [...VALUES, value]);
+      expect([got.at, got.refusal?.code, got.refusal?.message], column).toEqual(['statement', '42501', 'permission denied for table invitation']);
+    }
+    expect(await asGovern(EIGHT, VALUES), 'positive: the eight').toEqual(PASSED);
+    expect(must(`SELECT string_agg(attname::text, ',' ORDER BY attname COLLATE "C") FROM pg_attribute WHERE attrelid = 'public.invitation'::regclass AND attnum > 0 AND NOT attisdropped AND has_column_privilege('poly_govern', attrelid, attnum, 'INSERT')`, db).rows[0]![0]).toBe([...EIGHT].sort().join(','));
+  });
+
   it('each new definer has its owner, an empty search_path, and EXECUTE for its one caller [red if: a definer is granted wider, to PUBLIC, or owned by another role]', () => {
     const got = must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, coalesce(p.proconfig @> ARRAY['search_path=""'], false),
         coalesce((SELECT string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',' ORDER BY 1) FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner), '')

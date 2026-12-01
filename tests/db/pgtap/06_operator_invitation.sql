@@ -107,9 +107,10 @@ SELECT is((SELECT count(*)::int FROM public.invitation WHERE email IN ('x3@qa.te
 
 -- ---------------------------------------------------------------- C13: grants and shape
 SELECT is((SELECT bool_or(CASE WHEN p = 'DELETE' THEN has_table_privilege('poly_worker', t, p) ELSE has_table_privilege('poly_worker', t, p) OR has_any_column_privilege('poly_worker', t, p) END) FROM unnest(ARRAY['public.invitation', 'public.audit_event']) t, unnest(ARRAY['INSERT', 'UPDATE', 'DELETE']) p), false, 'C13: poly_worker holds no INSERT/UPDATE/DELETE on invitation or audit_event, table or column (mutation: a direct grant)');
--- POLY-174 R1 ("poly_govern gains INSERT on invitation"): was exactly email, role, token_hash, expires_at, issued_via. The grant is now
--- table-wide; what poly_govern may write is held by its two INSERT policies (operator and owner issue) and the source scan below.
-SELECT is(has_table_privilege('poly_govern', 'public.invitation', 'INSERT'), true, 'C13 (POLY-174): poly_govern holds INSERT on invitation');
+-- POLY-174 (seceng on 0031): column-exact, never table-wide. Was email, role, token_hash, expires_at, issued_via; the owner issue adds
+-- entity_id, inviter_user_id and offer_user_id.
+SELECT is((SELECT string_agg(attname::text, ',' ORDER BY attname COLLATE "C") FROM pg_attribute WHERE attrelid = 'public.invitation'::regclass AND attnum > 0 AND NOT attisdropped AND has_column_privilege('poly_govern', attrelid, attnum, 'INSERT')),
+  'email,entity_id,expires_at,inviter_user_id,issued_via,offer_user_id,role,token_hash', 'C13 (POLY-174): poly_govern''s INSERT columns on invitation are exactly these eight');
 SELECT is((SELECT array_agg(polname::text ORDER BY polname COLLATE "C") FROM pg_policy WHERE polrelid = 'public.invitation'::regclass AND polcmd = 'a' AND polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]),
   ARRAY['invitation_govern_issue', 'invitation_operator_issue'], 'C13 (POLY-174): the two poly_govern INSERT policies are exactly the owner issue and the operator issue');
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000142f0',
