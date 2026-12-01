@@ -87,7 +87,7 @@ export const myOffer = z.strictObject({
   id: z.uuid(),
   entityId: z.uuid(),
   entityName: z.string(),
-  inviterName: z.string().nullable(),
+  inviterName: z.string(),
   role,
   currentRole: role.nullable(),
   expiresAt: time,

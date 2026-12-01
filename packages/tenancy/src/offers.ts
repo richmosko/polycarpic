@@ -36,7 +36,8 @@ export interface MyOffer {
   id: string;
   entityId: string;
   entityName: string;
-  inviterName: string | null;
+  /** May be empty once control characters are stripped. */
+  inviterName: string;
   role: Role;
   /** The caller's role on the entity now; null when they hold none. */
   currentRole: Role | null;
@@ -134,7 +135,7 @@ export async function myOffers(tx: Tx): Promise<MyOffer[]> {
     id: string;
     entity_id: string;
     entity_name: string;
-    inviter_name: string | null;
+    inviter_name: string;
     role: Role;
     current_role: Role | null;
     expires_at: Date | string;
