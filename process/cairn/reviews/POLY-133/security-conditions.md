@@ -59,3 +59,10 @@ Every action passes. If the cluster becomes a control (e.g. opens the members li
 ## Out of scope (POLY-134 umbrella)
 
 - `sidebar:state` and `poly-theme` are written without `Secure` on https; S3 applies the attribute to the new cookie only. The two existing cookies need the same change.
+
+## Check of the ruling (`ruling.md` @ a95e6065)
+
+R1–R11 meet S1–S15. R3's extension passes: the layout reads the hint under S4–S7, and `current` is always a list id. S8 holds by structure: the hooks gate sends a held user from `/` and every shell page to set-up before any load runs, and the layout returns early on the set-up page. One condition added:
+
+- **S16 Same-origin paths only.** `withEntity` accepts only a path that starts with exactly one `/`. A path starting with `//` or `/\` (an address like `https://<host>//evil.example` gives `page.url.pathname` = `//evil.example`, and an error page still draws the switcher) is replaced by `/dashboard`. Otherwise `goto(withEntity(page.url.pathname, id))` becomes a protocol-relative jump to another site. **Test:** `shell-data.test.ts`: `withEntity('//evil.example', id)` and `withEntity('/\\evil.example', id)` both start with `/dashboard?`.
+- Uppercase UUID in R11: S2's regex is lowercase, so `readEntityHint` returns `null` for it. The test expects `null`.
