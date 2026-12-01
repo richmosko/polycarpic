@@ -35,6 +35,10 @@ export function hashInvitationToken(token: string): Buffer {
 /** One refusal for every cause: no row, wrong state, or a database refusal (42501) or lock timeout (55P03). */
 const sqlstate = (e: unknown): string | undefined =>
   (e as { code?: string; cause?: { code?: string } }).code ?? (e as { cause?: { code?: string } }).cause?.code;
+const databaseMessage = (e: unknown): string | undefined => {
+  const x = e as { code?: string; message?: string; cause?: { message?: string } };
+  return x.code ? x.message : x.cause?.message;
+};
 function refused(e: unknown): boolean {
   const code = sqlstate(e);
   return code === '42501' || code === '55P03';
@@ -49,7 +53,8 @@ export async function claimInvitation(tx: Tx, args: { email: string; tokenHash: 
   try {
     await tx.execute(sql`SELECT app.claim_invitations(${args.tokenHash}::bytea, ${args.email}::text)`);
   } catch (e) {
-    if (sqlstate(e) === '53400') throw new NewAccountCap();
+    // SQLSTATE and message both (R2): 53400 is also what the database raises for its own configuration limits.
+    if (sqlstate(e) === '53400' && databaseMessage(e) === 'new_account_cap') throw new NewAccountCap();
     if (refused(e)) throw new InvitationRequired();
     throw e;
   }
