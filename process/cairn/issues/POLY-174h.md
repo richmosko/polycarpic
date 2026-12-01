@@ -1,7 +1,7 @@
 ---
 id: POLY-174h
 title: Offers: architecture review
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-174
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-174/**, process/cairn/reviews/POLY-129/**, pr
 stage: review
 estimate.cost_usd: "5.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "8.4938"
+actual.tokens: 22516929
+actual.gate_cycles: 7
+actual.wall_clock: 133
+ratio: "1.70"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
