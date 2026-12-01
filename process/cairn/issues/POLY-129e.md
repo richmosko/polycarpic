@@ -1,7 +1,7 @@
 ---
 id: POLY-129e
 title: Entities: database and API
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [packages/db/migrations/**, packages/db/sql/**, packages/tenancy/**, pack
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 1
-labels: [story, tenancy]
+actual.cost_usd: "4.7022"
+actual.tokens: 25148037
+actual.gate_cycles: 6
+actual.wall_clock: 534
+ratio: "0.19"
+labels: [story, tenancy, bloat]
 priority: null
 pr: null
 created: 2026-11-30

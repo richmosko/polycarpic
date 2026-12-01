@@ -1,7 +1,7 @@
 ---
 id: POLY-129d
 title: Entities: tests
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/db/**, tests/ci/**, infra/ci/changes.mjs, apps/web/tests/e2e/**, a
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 1
-labels: [story, tenancy]
+actual.cost_usd: "9.9991"
+actual.tokens: 63971241
+actual.gate_cycles: 8
+actual.wall_clock: 563
+ratio: "0.40"
+labels: [story, tenancy, bloat]
 priority: null
 pr: null
 created: 2026-11-30

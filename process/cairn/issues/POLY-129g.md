@@ -1,7 +1,7 @@
 ---
 id: POLY-129g
 title: Entities: security review
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-129g.md, process/cairn/reviews/POLY-129/**, do
 stage: review
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 1
-labels: [story, tenancy]
+actual.cost_usd: "7.3214"
+actual.tokens: 20278251
+actual.gate_cycles: 7
+actual.wall_clock: 59
+ratio: "0.92"
+labels: [story, tenancy, bloat]
 priority: null
 pr: null
 created: 2026-11-30
