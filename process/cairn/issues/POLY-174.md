@@ -102,3 +102,7 @@ seceng's condition on item 3 (no objection to items 2, 5–8 and 10), for the bu
 
 Lead decision on qa's gate blocker E1 (a password sign-up can never set up multi-factor authentication; `reviews/POLY-174/seceng-ruling-review.md` § E1 @ 5499d59a). Decided for the build: seceng's form exactly. `/second-step/send-code` drops the `emailVerified` precondition and nothing else changes; `email_verified` is NOT set by a passed first code (the architect's option (a) proposed setting it; not taken). The architect records E1 in the ruling as a gate-found product fault, authorised here past the addenda limit. Tests-first: qa's offers.spec walk is the red.
 NOT decided, with the Principal before the merge: the rewording of SECURITY §4.1's "only the current, verified address" (approved text), and the alternative of an email-verification step at password sign-up. The build proceeds on E1 meanwhile; the merge waits for the Principal's answer.
+
+### @team-lead — 2026-12-01
+
+The Principal decided both held items (2026-12-01; DECISIONS, two entries of that date): (1) option A, the set-up code goes to the account's own address whether or not it is marked verified, as built in E1; (2) the mail-cap residual (per address and per instance) is accepted and recorded in SECURITY. Nothing is held for the Principal now. Follow-ups filed at the close: mark the address verified at first set-up (own security review); remove the dead `email_not_verified` branch and the unreachable role-offer-without-MFA code.

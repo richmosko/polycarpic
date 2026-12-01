@@ -1338,3 +1338,17 @@ Add new decisions ABOVE this comment, newest first.
 **Cost accepted:** one more prompt for a person who has just signed in to accept.
 **Alternatives considered:** make a sign-in with the code or passkey count as the check. That changes the rule for every step-up action (export, purge, linking a provider) and needs its own security review; filed as a follow-up, not built here.
 **Approved by:** team-lead under the Principal's delegation for POLY-174 (2026-12-01); listed in the loop's closing summary for the Principal to reverse.
+
+### 2026-12-01 — The set-up code goes to the account's own address, verified or not (POLY-174)
+**Decision:** the first multi-factor authentication set-up code may be sent to an account whose email is not marked verified. SECURITY §4.1's "only the current, verified address" becomes "only the account's own address, fixed at creation; never a pending new address". Nothing else about the send changes: the password is still required, sends are capped at 3 per 15 minutes, and the code is bound to the session, single-use and valid for 10 minutes. A passed first code does not mark the address verified.
+**Why:** a password sign-up is never marked verified and no verification step exists, so under the old wording no password-created account could ever set up multi-factor authentication or join a shared entity (found by qa's browser walk; `process/cairn/reviews/POLY-174/seceng-ruling-review.md` § E1). The rule exists to keep a code from going to a pending new address, and an account without multi-factor authentication cannot change its address.
+**Cost accepted:** someone holding a leaked invitation link can create the account and make Polycarpic send up to 3 codes per 15 minutes to the real person's mailbox. They cannot finish set-up without that mailbox.
+**Alternatives considered:** a verification email at password sign-up, keeping the rule as written (more to build, proves the same mailbox one step earlier); marking the address verified at the first passed code (it would unlock provider linking for password accounts; filed for its own security review).
+**Approved by:** Principal (2026-12-01).
+
+### 2026-12-01 — The invitation mail caps can delay a real invitation by a day; accepted (POLY-174)
+**Decision:** accepted as a known residual and recorded in SECURITY. An address receives at most 3 invitation emails a day from all senders, and the instance sends at most 50 a day; past either cap a send still answers "Invitation sent" and mails nothing. Someone who uses up a cap makes a legitimate invitation that day show Sent while no email goes out; the owner can send again the next day.
+**Why:** the caps stop a person being flooded from our domain and protect the mail provider's daily allowance, and the same answer either way keeps a sender from learning who else invited an address. Using a cap up needs an account on the instance (registration is invite-only), multi-factor authentication, and a fresh check on every send; it grants no access.
+**Cost accepted:** a day's delay to an invitation, repeatable for as long as the insider keeps it up. The instance-wide case (five accounts sending 10 each) is the lead's reading and has not been tested.
+**Alternatives considered:** telling the owner the mail was not sent (reveals other senders); exempting a first invitation from the per-address cap (reopens the flood); queueing the mail for the next day (closes it, more to build; to be filed if it is ever seen in use).
+**Approved by:** Principal (2026-12-01).
