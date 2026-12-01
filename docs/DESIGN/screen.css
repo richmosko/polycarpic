@@ -219,7 +219,8 @@ h1, h2, h3, .heading {
   flex-shrink: 0;
 }
 .avatar-cluster .avatar:first-child { margin-left: 0; }
-.avatar-cluster .avatar.overflow { background: var(--muted); color: var(--muted-foreground); }
+/* The "+N" chip: a quiet outlined circle, so it reads as a count, not a member. */
+.avatar-cluster .avatar.overflow { background: var(--card); color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--input); font-size: 9px; letter-spacing: -0.02em; }
 
 /* ---------- Sidebar: a floating card (shadcn sidebar-07). It fills the
    viewport HEIGHT, not the page height: `position: fixed`, so its bottom
@@ -2246,3 +2247,166 @@ ol.backup-codes { margin-top: 0; }
 .alt-methods .btn { font-family: inherit; padding-left: 0; padding-right: 0; color: var(--foreground); font-weight: 500; }
 .alt-methods .btn:hover { background: transparent; text-decoration: underline; }
 @media (max-width: 760px) { .alt-methods { flex-direction: column; align-items: flex-start; gap: 0; } }
+
+/* ---------- Phone shell: the menu sheet and the phone top row ----------
+   At 760px and below the docked sidebar folds away (rule above) and the
+   same inverted card opens as a modal menu sheet from the top row's menu
+   button. The sheet is the sidebar itself, not a second component: same
+   surface, brand row, eight items and avatar trigger, always expanded
+   (the icon rail is a docked-sidebar state only). It floats with a 12px
+   gutter inside the safe areas and leaves a strip of scrim on the right
+   that closes it at a tap. design-system-spec.md § Phone shell. */
+.menu-trigger,
+.sheet-close,
+.menu-scrim,
+.entity-selector-chevron,
+.sidebar-user-email { display: none; }
+.sidebar-user-text { display: flex; flex-direction: column; min-width: 0; }
+.shell [hidden] { display: none !important; }
+.crumb-back { display: none; }
+
+@media (max-width: 760px) {
+  /* Top row, two tiers. Tier 1 (48px): menu button left; entity
+     selector and "more" right. Tier 2: the page title as a large title.
+     Both scroll away with the page, as the top row always does. */
+  .topbar {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 4px;
+  }
+  .topbar .menu-trigger { display: flex; order: 1; margin-left: -4px; }
+  .topbar .topbar-right { order: 2; gap: 2px; min-width: 0; }
+  .topbar .topbar-left { order: 3; flex: 1 1 100%; padding: 0 4px; flex-direction: column; align-items: flex-start; gap: 0; }
+  .topbar .topbar-separator { display: none; }
+  .topbar .breadcrumbs { font-family: var(--font-heading); font-size: 26px; line-height: 34px; letter-spacing: -0.015em; max-width: 100%; }
+  .topbar .breadcrumbs .crumb { overflow: hidden; text-overflow: ellipsis; }
+  /* A drill-down page keeps only its last crumb as the title; the crumb
+     above it becomes a back link (.crumb-back) over the title. */
+  .topbar .breadcrumbs .crumb:not(:last-child),
+  .topbar .breadcrumbs .crumb-sep { display: none; }
+  .topbar .crumb-back { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-left: -6px; font-size: 14px; font-weight: 500; color: var(--secondary-foreground); text-decoration: none; }
+  .topbar .crumb-back svg { width: 18px; height: 18px; }
+  .topbar .icon-btn { width: 44px; height: 44px; }
+  .topbar .icon-btn .icon,
+  .topbar .icon-btn .icon svg { width: 20px; height: 20px; }
+
+  /* Entity selector, phone: name (truncated at 136px), member cluster,
+     chevron; 44px tall. The open list is a full-width menu under it. */
+  .entity-selector { min-height: 44px; padding: 6px 8px 6px 10px; gap: 8px; min-width: 0; }
+  .entity-selector .entity-selector-name { max-width: 136px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entity-selector .avatar-cluster .avatar { border-color: var(--background); }
+  .entity-selector .entity-selector-chevron { display: flex; color: var(--muted-foreground); transition: transform 150ms ease; }
+  .entity-selector .entity-selector-chevron svg { width: 16px; height: 16px; }
+  .entity-selector[aria-expanded="true"] { background: var(--accent); }
+  .entity-selector[aria-expanded="true"] .avatar-cluster .avatar { border-color: var(--accent); }
+  .entity-selector[aria-expanded="true"] .entity-selector-chevron { transform: rotate(180deg); }
+
+  .shell .content { padding-top: 12px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
+
+  /* The sheet. */
+  .menu-scrim {
+    position: fixed; inset: 0; z-index: 40;
+    background: oklch(0.12 0.01 230 / 48%);
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+    animation: menu-scrim-in 180ms ease-out;
+  }
+  .shell.menu-open .menu-scrim { display: block; }
+  .shell.menu-open .sidebar {
+    display: flex;
+    z-index: 41;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    left: 12px;
+    width: min(304px, calc(100vw - 72px));
+    padding: 12px;
+    border-radius: var(--radius-xl);
+    box-shadow: 0 24px 48px -12px oklch(0 0 0 / 45%), 0 0 0 1px var(--sidebar-border);
+    animation: menu-sheet-in 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .shell.menu-open .sidebar .sidebar-collapse,
+  .shell.menu-open .sidebar .sidebar-expand { display: none; }
+  .shell.menu-open .sidebar .sheet-close {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; margin: -8px -6px -8px 0; flex-shrink: 0;
+    border: none; background: none; border-radius: var(--radius-md);
+    color: var(--sidebar-foreground); cursor: pointer;
+  }
+  .shell.menu-open .sidebar .sheet-close svg { width: 20px; height: 20px; stroke: currentColor; }
+  .shell.menu-open .sidebar .sheet-close:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+  .shell.menu-open .sidebar .sheet-close:focus-visible { outline: 2px solid var(--sidebar-ring); outline-offset: 2px; }
+  .shell.menu-open .sidebar-top { padding: 6px 4px 14px 10px; }
+  .shell.menu-open .sidebar-top .brand-lockup { font-size: 18px; gap: 10px; }
+  .shell.menu-open .sidebar-nav { gap: 2px; padding-top: 4px; }
+  .shell.menu-open .sidebar .nav-item { min-height: 46px; font-size: 15px; gap: 14px; padding: 0 12px; }
+  .shell.menu-open .sidebar .nav-item .nav-icon { width: 20px; height: 20px; }
+  .shell.menu-open .sidebar .nav-item.active { font-weight: 600; }
+  .shell.menu-open .sidebar-bottom { padding-top: 10px; }
+  .shell.menu-open .sidebar-avatar-trigger { min-height: 56px; padding: 8px 12px; }
+  .shell.menu-open .sidebar-avatar-trigger .avatar { width: 34px; height: 34px; font-size: 13px; }
+  .shell.menu-open .sidebar-avatar-trigger .sidebar-user-name { font-size: 15px; }
+  .shell.menu-open .sidebar-user-email { display: block; font-size: 12px; opacity: 0.72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell.menu-open .sidebar-avatar-trigger[aria-expanded="true"] { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+  /* The chevron points the way the menu opens: up, then down once open. */
+  .shell.menu-open .sidebar-user-chevron { transform: rotate(180deg); transition: transform 150ms ease; }
+  .shell.menu-open .sidebar-avatar-trigger[aria-expanded="true"] .sidebar-user-chevron { transform: none; }
+
+  /* The avatar menu inside the sheet opens UPWARD at the sheet's width,
+     not to the right: a phone has no room to the right. */
+  .shell.menu-open .avatar-popover { left: 0; right: 0; width: auto; bottom: calc(100% + 8px); border-radius: var(--radius-lg); }
+  .shell.menu-open .avatar-popover .popover-item { min-height: 44px; font-size: 14px; }
+  .shell.menu-open .avatar-popover .hide-on-phone { display: none; }
+
+  /* The entity list, phone: a full-width menu under the top row. */
+  .topbar .entity-menu {
+    position: fixed;
+    left: 12px; right: 12px; width: auto !important;
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    max-height: calc(100svh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 80px);
+    overflow-y: auto;
+    padding: 6px;
+    border-radius: var(--radius-lg);
+    z-index: 30;
+    box-shadow: 0 16px 40px -8px oklch(0 0 0 / 28%);
+  }
+}
+
+/* The avatar menu's Theme row: a three-way segmented control in the row. */
+.avatar-popover .popover-row { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; font-size: 13px; min-height: 44px; }
+.avatar-popover .popover-row .icon { color: var(--muted-foreground); }
+.avatar-popover .popover-row .tabs { margin-left: auto; }
+.avatar-popover .popover-row .tabs .tab { padding: 5px 10px; font-size: 12px; }
+
+/* Entity list rows (every width; the phone menu sizes them for touch).
+   Name over the entity type, the member cluster at the right, the
+   current entity checked. An included entity sits under its parent,
+   indented on a guide line; one the user holds no membership on carries
+   a lock instead of a cluster and opens the boundary panel. */
+.entity-menu .entity-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 10px; border-radius: var(--radius-sm); background: none; border: none; color: var(--popover-foreground); text-align: left; cursor: pointer; font: inherit; }
+.entity-menu .entity-row:hover,
+.entity-menu .entity-row[aria-checked="true"] { background: var(--accent); }
+.entity-menu .entity-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.entity-menu .entity-row-name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entity-menu .entity-row[aria-checked="true"] .entity-row-name { font-weight: 600; }
+.entity-menu .entity-row-type { font-size: 12px; color: var(--muted-foreground); }
+.entity-menu .entity-row .avatar-cluster .avatar { border-color: var(--popover); }
+.entity-menu .entity-row:hover .avatar-cluster .avatar,
+.entity-menu .entity-row[aria-checked="true"] .avatar-cluster .avatar { border-color: var(--accent); }
+.entity-menu .entity-row-check { width: 18px; height: 18px; flex-shrink: 0; color: var(--primary); display: flex; }
+.entity-menu .entity-row-check svg { width: 18px; height: 18px; }
+.entity-menu .entity-row-lock { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.entity-menu .entity-row-lock svg { width: 14px; height: 14px; }
+.entity-menu .entity-children { margin-left: 22px; padding-left: 6px; border-left: 1px solid var(--border); }
+.entity-menu .entity-children .entity-row { min-height: 48px; }
+.entity-menu .popover-item { min-height: 44px; }
+
+/* The disabled "No entity" trigger: dashed outline, muted, no cluster. */
+.entity-selector.is-empty { border: 1px dashed var(--input); cursor: not-allowed; }
+.entity-selector.is-empty .entity-selector-name { color: var(--muted-foreground); }
+.entity-selector.is-empty:hover { background: none; }
+.entity-selector.is-empty .entity-selector-chevron { display: none; }
+
+@keyframes menu-sheet-in { from { transform: translateX(calc(-100% - 12px)); } to { transform: none; } }
+@keyframes menu-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .shell.menu-open .sidebar { animation: menu-scrim-in 120ms ease-out; }
+}
