@@ -288,7 +288,8 @@ describe('PATCH /api/v1/entities/{id}/members/{userId}: lowering only', () => {
     const r = await patch(t.owner, t.entity, t.manager.id, { role: 'viewer' });
     expect(r.status, r.text).toBe(200);
     expect(r.headers.get('cache-control')).toBe('no-store');
-    expect(r.body).toEqual(m(t.manager, 'viewer'));
+    // POLY-174 R3: PATCH adds withdrawnOffer.
+    expect(r.body).toEqual({ ...m(t.manager, 'viewer'), withdrawnOffer: null });
     expect(roleIn(t.entity, t.manager.id)).toBe('viewer');
   });
 
@@ -357,13 +358,14 @@ describe('PATCH /api/v1/entities/{id}/members/{userId}: lowering only', () => {
 });
 
 describe('DELETE /api/v1/entities/{id}/members/{userId}', () => {
-  it.each(['manager', 'viewer'] as const)('an owner removes a %s: 204 with no body, no-store, the seat gone, their own Person kept, and the entity gone from their list [red if: the delete is not applied, or it reaches another entity]', async (role) => {
+  it.each(['manager', 'viewer'] as const)('an owner removes a %s: 200 {withdrawnOffer: null}, no-store, the seat gone, their own Person kept, and the entity gone from their list [red if: the delete is not applied, or it reaches another entity]', async (role) => {
     const t = await trio();
     const target = t[role];
     const own = await ownPersonOf(target);
     const r = await remove(t.owner, t.entity, target.id);
-    expect(r.status, r.text).toBe(204);
-    expect(r.text).toBe('');
+    // POLY-174 R3: DELETE answers 200 {withdrawnOffer} (was 204 with no body).
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toEqual({ withdrawnOffer: null });
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(roleIn(t.entity, target.id)).toBe('');
     expect(roleIn(own, target.id)).toBe('owner');
@@ -378,7 +380,7 @@ describe('DELETE /api/v1/entities/{id}/members/{userId}', () => {
     await raise(db, t.owner.id, t.entity, t.manager.id);
     expect(refusal(await remove(t.manager, t.entity, t.manager.id))).toEqual(refused(404, 'not_found'));
     expect([roleIn(t.entity, t.owner.id), roleIn(t.entity, t.manager.id)]).toEqual(['owner', 'owner']);
-    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(204);
+    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(200);
   });
 
   it('a manager or a viewer removes nobody, themself included: 404; the owner then removes [red if: a delete by a non-owner is applied]', async () => {
@@ -388,7 +390,7 @@ describe('DELETE /api/v1/entities/{id}/members/{userId}', () => {
       for (const user of [t.owner.id, t.manager.id, t.viewer.id]) expect(refusal(await remove(who, t.entity, user))).toEqual(refused(404, 'not_found'));
     }
     expect(roster(t.entity)).toEqual(before);
-    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(204);
+    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(200);
   });
 
   it('404 for a non-member caller, a nonexistent entity or member, a member of another entity and malformed ids; nothing changes [red if: the entity is not in the WHERE, or a malformed id is a 400 or 500]', async () => {
@@ -435,7 +437,7 @@ describe('a two-owner entity (criterion 4)', () => {
     expect(low.status, low.text).toBe(200);
     expect(roleIn(t.entity, t.keeper.id)).toBe('viewer');
     const gone = await remove(t.founder, t.entity, t.viewer.id);
-    expect(gone.status, gone.text).toBe(204);
+    expect(gone.status, gone.text).toBe(200);
     expect(roleIn(t.entity, t.viewer.id)).toBe('');
   });
 
@@ -449,7 +451,7 @@ describe('a two-owner entity (criterion 4)', () => {
     expect(roster(t.entity)).toEqual(before);
     // the positive case: with the founder back where the app keeps it, the same removal applies
     must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET founding_owner_user_id = '${t.owner.id}' WHERE id = '${t.entity}'; COMMIT;`, db);
-    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(204);
+    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(200);
   });
 });
 
@@ -504,7 +506,7 @@ describe('S7: a changing request needs this origin', () => {
     const t = await changing();
     const got = [];
     for (const [method, path, o] of t.calls) got.push((await api(method, path, { ...o, handle: t.owner.handle })).status);
-    expect(got).toEqual([201, 200, 204]);
+    expect(got).toEqual([201, 200, 200]);
   });
 
   it('a GET needs no Origin [red if: reads are refused without one]', async () => {
@@ -532,14 +534,14 @@ describe('S7: a changing request with a body is JSON', () => {
 });
 
 describe('S14: a DELETE that carries a body is held to the same rules', () => {
-  it('a same-origin DELETE with a text/plain body answers 415 and removes nothing; with no body and a fresh step-up it answers 204 [red if: DELETE skips the type check when it carries a body]', async () => {
+  it('a same-origin DELETE with a text/plain body answers 415 and removes nothing; with no body and a fresh step-up it answers 200 [red if: DELETE skips the type check when it carries a body]', async () => {
     const t = await trio();
     const before = roster(t.entity);
     const typed = await api('DELETE', memberPath(t.entity, t.viewer.id), { handle: t.owner.handle, raw: 'remove', headers: { 'content-type': 'text/plain' } });
     expect(refusal(typed)).toEqual(refused(415, UNSUPPORTED));
     expect(roster(t.entity)).toEqual(before);
     const bare = await api('DELETE', memberPath(t.entity, t.viewer.id), { handle: t.owner.handle });
-    expect(bare.status, bare.text).toBe(204);
+    expect(bare.status, bare.text).toBe(200);
     expect(roleIn(t.entity, t.viewer.id)).toBe('');
   });
 });
@@ -633,13 +635,13 @@ async function expectApplied(t: Awaited<ReturnType<typeof trio>>, who: Person) {
   expect(a.status, a.text).toBe(200);
   expect(audits(t.entity), 'one audit_event for the lower').toBe(n + 1);
   const b = await gone![1]();
-  expect(b.status, b.text).toBe(204);
+  expect(b.status, b.text).toBe(200);
   expect(audits(t.entity), 'one audit_event for the remove').toBe(n + 2);
   expect([roleIn(t.entity, t.manager.id), roleIn(t.entity, t.viewer.id)]).toEqual(['viewer', '']);
 }
 
 describe('S13: PATCH and DELETE pass a fresh step-up', () => {
-  it('with no stamp both answer 403 step_up_required, the rows unchanged and no audit_event; the same session, stamped, lowers (200) and removes (204), one audit_event each [red if: either route skips app.recent_auth_ok()]', async () => {
+  it('with no stamp both answer 403 step_up_required, the rows unchanged and no audit_event; the same session, stamped, lowers (200) and removes (200), one audit_event each [red if: either route skips app.recent_auth_ok()]', async () => {
     const t = await trio();
     const owner = unstamped(t.owner);
     await expectStepUp(t.entity, both(t, owner));
@@ -656,7 +658,7 @@ describe('S13: PATCH and DELETE pass a fresh step-up', () => {
     for (const [name, send] of both(t, owner)) {
       stamp(owner.handle, `now() - interval '299 seconds'`);
       const r = await send();
-      expect(r.status, `${name}: ${r.text}`).toBe(name === 'PATCH' ? 200 : 204);
+      expect(r.status, `${name}: ${r.text}`).toBe(200);
     }
     expect([roleIn(t.entity, t.manager.id), roleIn(t.entity, t.viewer.id)]).toEqual(['viewer', '']);
   });

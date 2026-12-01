@@ -7,6 +7,7 @@ import {
   FOUNDER_MSG, OWN_PERSON_MSG, RAISE, SET_ONCE_MSG, business, businessOf, committed, expectAt, founderOf, invite, invState,
   newUser, owners, personOf, raise, roleOf, seat, stage, twoOwners,
 } from './helpers/founder';
+import { WITHDRAW, appSession } from './helpers/offers';
 import { must } from './helpers/sql';
 
 let db: string;
@@ -221,7 +222,8 @@ describe('R5 issued_via is set once', () => {
     expectAt(got, 'statement', '42501', SET_ONCE_MSG);
     const same = await stage(db, SUPER, (q) => q(`UPDATE public.invitation SET issued_via = 'owner' WHERE id = $1`, [i.id]));
     expect(same.refusal, 'writing the same value is not a change').toBeNull();
-    await committed(db, app(b.owner), async (q) => expect((await q('UPDATE public.invitation SET revoked_at = now() WHERE id = $1', [i.id])).rowCount).toBe(1));
+    // POLY-174: poly_app holds no UPDATE; the owner revokes through the definer
+    await committed(db, appSession(db, b.owner, { fresh: false }), async (q) => expect((await q(WITHDRAW, [i.id])).rowCount).toBe(1));
     expect(invState(db, i.id).revoked).not.toBe('');
   });
 

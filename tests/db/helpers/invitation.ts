@@ -59,7 +59,7 @@ export function seedInvitation(a: SeedArgs): string {
   }
   const where = `token_hash = decode('${hex}', 'hex')`;
   if (a.state === 'expired') must(`UPDATE public.invitation SET expires_at = now() - interval '1 minute' WHERE ${where}`, a.db);
-  if (a.state === 'revoked') must(`UPDATE public.invitation SET revoked_at = now() WHERE ${where}`, a.db);
+  if (a.state === 'revoked') must(`UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE ${where}`, a.db);
   if (a.state === 'claimed') {
     const u = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Earlier', 'earlier-${hex.slice(0, 8)}@qa.test', true) RETURNING id`, a.db).rows[0]![0]!;
     must(`UPDATE public.invitation SET claimed_user_id = '${u}', claimed_at = now() WHERE ${where}`, a.db);

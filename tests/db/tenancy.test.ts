@@ -10,6 +10,7 @@ import { must, psql, url } from './helpers/pg';
 import { pgmod } from './helpers/second-step';
 import { ID, seedTenancy, type Seed } from './helpers/tenancy';
 import { tenantBy } from './helpers/handle';
+import { tryIssue, tryOffer, tryWithdraw, uncapInstanceMail } from './helpers/offers';
 
 const SID = '22222222-2222-4222-8222-222222222222';
 let db: string;
@@ -299,11 +300,16 @@ describe('membership writes and the owner gates (criterion 4, ruling O1/O2)', ()
   });
 
   // Mutation: have the gate refuse when owner_count = 1 (it must open at exactly one owner).
-  it('a sole owner may raise a member and invite (owner_count = 1 opens the gate)', async () => {
+  // POLY-174 (SC C2.1, C2.4): was "the sole owner's direct UPDATE raises and direct INSERT invites"; the same two things are now an
+  // offer and a send through the definers, and both direct writes are 42501.
+  it('a sole owner may offer a member a role and invite through the definers (owner_count = 1 opens the gate); the direct raise and insert are 42501', async () => {
     const e = await scratch(O, [[V, 'viewer']]);
-    expect(await sqlstate(tenant(O, (tx) => q(tx, `UPDATE public.membership SET role = 'manager' WHERE entity_id = $1 AND user_id = $2`, [e, V])))).toBe('no error');
+    expect(await sqlstate(tenant(O, (tx) => q(tx, `UPDATE public.membership SET role = 'manager' WHERE entity_id = $1 AND user_id = $2`, [e, V])))).toBe('42501');
     expect(await sqlstate(tenant(O, (tx) => q(tx, `INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at)
-      VALUES ($1, 'ok@qa.test', 'viewer', $2, decode(repeat('dd', 32), 'hex'), now() + interval '1 day')`, [e, O])))).toBe('no error');
+      VALUES ($1, 'ok@qa.test', 'viewer', $2, decode(repeat('dd', 32), 'hex'), now() + interval '1 day')`, [e, O])))).toBe('42501');
+    expect(await tryOffer(db, O, e, V, 'manager')).toEqual({ at: 'none', refusal: null });
+    expect(await tryIssue(db, O, e, 'ok@qa.test')).toEqual({ at: 'none', refusal: null });
+    expect(count(`SELECT count(*) FROM public.invitation WHERE entity_id = '${e}'`)).toBe(2);
   });
 
   // Mutation: drop the entity row lock (FOR UPDATE) from keep_an_owner / gate_owner_changes; O's statement then succeeds and only the
@@ -376,11 +382,16 @@ describe('append-only and insert-only tables (criterion 5)', () => {
   });
 
   // Mutation: GRANT UPDATE (accepted_at) to poly_app. Acceptance is a definer's job (POLY-87/90).
-  it('an invitation can be revoked by an owner but not accepted or changed by poly_app (42501)', async () => {
+  // POLY-174: was "revoked by an owner's direct UPDATE"; poly_app holds no UPDATE, and the owner revokes through app.withdraw_invitation.
+  it('an invitation can be withdrawn by an owner through the definer, but not accepted, changed or revoked by a poly_app UPDATE (42501)', async () => {
     expect(await sqlstate(tenant(O, (tx) => q(tx, `UPDATE public.invitation SET accepted_at = now() WHERE entity_id = $1`, [E])))).toBe('42501');
     expect(await sqlstate(tenant(O, (tx) => q(tx, `UPDATE public.invitation SET role = 'owner' WHERE entity_id = $1`, [E])))).toBe('42501');
-    expect(await tenant(M, async (tx) => (await q(tx, `UPDATE public.invitation SET revoked_at = now() WHERE entity_id = $1 RETURNING 1`, [E])).length), 'a manager').toBe(0);
-    expect(await tenant(O, async (tx) => (await q(tx, `UPDATE public.invitation SET revoked_at = now() WHERE entity_id = $1 RETURNING 1`, [E])).length)).toBe(1);
+    expect(await sqlstate(tenant(O, (tx) => q(tx, `UPDATE public.invitation SET revoked_at = now() WHERE entity_id = $1`, [E])))).toBe('42501');
+    const target = must(`SELECT id FROM public.invitation WHERE entity_id = '${E}' AND revoked_at IS NULL LIMIT 1`, db).rows[0]![0]!;
+    const byManager = await tryWithdraw(db, M, target);
+    expect([byManager.refusal?.code, byManager.refusal?.message], 'a manager').toEqual(['P0001', 'not_found']);
+    expect(await tryWithdraw(db, O, target)).toEqual({ at: 'none', refusal: null });
+    expect(count(`SELECT count(*) FROM public.invitation WHERE id = '${target}' AND revoked_reason = 'withdrawn'`)).toBe(1);
   });
 
   // Mutation: GRANT DELETE on entity to poly_app (the purge keeps the row as a tombstone).

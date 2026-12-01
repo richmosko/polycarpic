@@ -1,14 +1,17 @@
 // POLY-90 (ruling R5-R7 and addenda; seceng conditions I-3, V-1 to V-7): the revocation of direct invitations when an entity gets
 // its second owner, the lock order of the seating path, and revoked invitations at every acceptance step. A second owner is made
 // only by the real raise or the real enrolment, except in T-R6e, whose subject is the superuser write. Titles end [red if: <mutation>].
+// POLY-174 (SC C2.1, C2.4): the real raise is an offer the member accepts, so the raising transaction is the member's app.accept_offer,
+// and the actor of the revocation is the member who accepted; the direct revoke is app.withdraw_invitation.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, migrateCli } from './helpers/api';
 import { signUpEntry, tx } from './helpers/auth-tx';
 import {
-  RAISE, business, businessOf, caught, committed, enrol, enrolled, enrolment, invState, invite, newUser, open, owners, raise,
+  business, businessOf, caught, committed, enrol, enrolled, enrolment, invState, invite, newUser, open, owners, raise,
   pidOf, roleOf, seat, waitingOnLock, type Conn, type Inv, type Refusal,
 } from './helpers/founder';
 import { tokenHash } from './helpers/invitation';
+import { ACCEPT_OFFER, WITHDRAW, appSession, offered, uncapInstanceMail } from './helpers/offers';
 import { must } from './helpers/sql';
 import { psql } from './helpers/pg';
 
@@ -17,10 +20,16 @@ beforeAll(async () => {
   db = freshDb();
   const r = migrateCli(db, REAL_MIGRATIONS);
   expect(r.code, r.err + r.out).toBe(0);
+  uncapInstanceMail(db);
 });
 
 const app = (user: string) => ({ role: 'poly_app', user }) as const;
-const REVOKE = 'UPDATE public.invitation SET revoked_at = now() WHERE id = $1';
+const REVOKE = WITHDRAW;
+/** The sole owner's armed offer of owner to `user`, and the transaction that accepts it: the 1 -> 2 write, held open by the caller. */
+async function ownerOffer(entity: string, by: string, user: string) {
+  const s = await offered(db, by, entity, user, 'owner');
+  return { id: s.id, as: appSession(db, user, { fresh: true }), run: (q: Conn['q']) => q(ACCEPT_OFFER, [s.id]) };
+}
 const revokedAt = (id: string, t: string) => must(`SELECT (revoked_at = '${t}'::timestamptz)::text FROM public.invitation WHERE id = '${id}'`, db).rows[0]![0];
 const audits = (ids: string[]) => must(`SELECT payload->>'invitation_id', coalesce(entity_id::text, ''), actor, coalesce(actor_user_id::text, ''), payload::text
   FROM public.audit_event WHERE kind = 'invitation.revoked' AND payload->>'invitation_id' IN (${ids.map((i) => `'${i}'`).join(',')})`, db).rows;
@@ -69,7 +78,7 @@ describe("POLY-169 P6: the 1 -> 2 transition cancels a claimed, pending viewer i
       const at = second ? await raise(db, b.owner, b.entity, b.viewer) : '';
       if (second) {
         expect(revokedAt(i.id, at)).toBe('true');
-        expectRecords([i], b.entity, { actor: 'user', user: b.owner }, b.owner);
+        expectRecords([i], b.entity, { actor: 'user', user: b.viewer }, b.owner);
       }
       await enrol(db, u.id);
       expect(roleOf(db, b.entity, u.id), second ? 'revoked' : 'control').toBe(second ? '' : 'viewer');
@@ -96,16 +105,17 @@ describe('R6 the 1 -> 2 revocation, the raise path', () => {
     const accepted = invite(db, b.entity, b.owner, { claimedBy: claimant().id });
     must(`UPDATE public.invitation SET accepted_at = now() WHERE id = '${accepted.id}'`, db);
     const earlier = invite(db, b.entity, b.owner);
-    must(`UPDATE public.invitation SET revoked_at = now() - interval '1 day' WHERE id = '${earlier.id}'`, db);
+    must(`UPDATE public.invitation SET revoked_at = now() - interval '1 day', revoked_reason = 'withdrawn' WHERE id = '${earlier.id}'`, db);
     const before = invState(db, earlier.id).revoked;
     const operator = must(`INSERT INTO public.invitation (email, role, token_hash, expires_at, issued_via)
       VALUES ('op-r6a@qa.test', 'viewer', sha256('op-r6a'::bytea), now() + interval '1 day', 'operator') RETURNING id`, db).rows[0]![0]!;
+    const accepting = await ownerOffer(b.entity, b.owner, b.viewer);
     for (const i of outstanding) untouched(i);
 
-    const c = await open(db, app(b.owner));
+    const c = await open(db, accepting.as);
     let t: string;
     try {
-      expect((await c.q(RAISE, [b.entity, b.viewer, 'owner'])).rowCount).toBe(1);
+      expect((await accepting.run(c.q)).rows[0].result).toBe('raised');
       t = (await c.q('SELECT now()::text AS t')).rows[0].t;
       const inside = await c.q('SELECT count(*)::int AS n FROM public.invitation WHERE entity_id = $1 AND revoked_at = now()', [b.entity]);
       expect(inside.rows[0].n, 'revoked inside the raising transaction').toBe(outstanding.length);
@@ -113,7 +123,8 @@ describe('R6 the 1 -> 2 revocation, the raise path', () => {
     } finally { await c.end(); }
 
     for (const i of outstanding) expect(revokedAt(i.id, t!), i.email).toBe('true');
-    expectRecords(outstanding, b.entity, { actor: 'user', user: b.owner }, b.owner);
+    expectRecords(outstanding, b.entity, { actor: 'user', user: b.viewer }, b.owner);
+    expect(invState(db, accepting.id).revoked, 'POLY-174 R8.13: never the offer being accepted').toBe('');
     // seceng P2: the revocation's actor is computed as audit_membership computes it (0017's expression, not 0014's): the rows equal the
     // membership.role_changed row of the same transaction. [red if: a stale copy labels a session-marked request 'session']
     const role = must(`SELECT actor, actor_user_id::text FROM public.audit_event WHERE entity_id = '${b.entity}' AND kind = 'membership.role_changed' AND created_at = '${t!}'::timestamptz`, db).rows;
@@ -137,8 +148,9 @@ describe('R6 the 1 -> 2 revocation, the raise path', () => {
   it('T-R6a: a raising transaction that rolls back revokes nothing and records nothing  [red if: the revocation is not in the membership write\'s transaction]', async () => {
     const b = soleWithViewer();
     const i = invite(db, b.entity, b.owner, { role: 'owner' });
-    const c = await open(db, app(b.owner));
-    try { expect((await c.q(RAISE, [b.entity, b.viewer, 'owner'])).rowCount).toBe(1); } finally { await c.end(); }
+    const accepting = await ownerOffer(b.entity, b.owner, b.viewer);
+    const c = await open(db, accepting.as);
+    try { expect((await accepting.run(c.q)).rows[0].result).toBe('raised'); } finally { await c.end(); }
     untouched(i);
     expect([audits([i.id]), notices([i.id])]).toEqual([[], []]);
   });
@@ -164,7 +176,7 @@ describe('R6 the 1 -> 2 revocation, the raise path', () => {
     untouched(i);
     const t = await raise(db, b.owner, b.entity, w);
     expect(revokedAt(i.id, t)).toBe('true');
-    expectRecords([i], b.entity, { actor: 'user', user: b.owner }, b.owner);
+    expectRecords([i], b.entity, { actor: 'user', user: w }, b.owner);
   });
 
   it('T-R6e: a superuser with no user in context seating two owners in one INSERT revokes the direct invitation  [red if: R6 exempts a superuser, counts with app.owner_count (null skips), or tests n = 2]', async () => {
@@ -366,9 +378,11 @@ describe('R7 one lock order: a definer waiting for the entity row holds no invit
     expect(roleOf(db, b.entity, u.id)).toBe('owner');
   });
 
-  it('T-R7b positive: two sign-ups on one entity do not queue on each other  [red if: R7b locks the entity FOR UPDATE]', async () => {
+  // POLY-174 R1 (O5): the claim also locks the inviter's user row, so one inviter's sign-ups do queue (offers-signup pins the parallel
+  // cap). The entity lock is still shared, so the second row here names another inviter (a superuser fixture).
+  it('T-R7b positive: two sign-ups on one entity, from two inviters\' rows, do not queue on each other  [red if: R7b locks the entity FOR UPDATE]', async () => {
     const b = business(db);
-    const [i, j] = [invite(db, b.entity, b.owner), invite(db, b.entity, b.owner)];
+    const [i, j] = [invite(db, b.entity, b.owner), invite(db, b.entity, newUser(db).id)];
     const [a, c] = [await open(db, { role: 'signup' }), await open(db, { role: 'signup' })];
     try {
       await a.q(CLAIM, [tokenHash(i.token), i.email]);
@@ -390,12 +404,13 @@ describe('T-R7b a viewer sign-up against the sole owner\'s raise on the same ent
     const mine = invite(db, b.entity, b.owner);
     const open2 = invite(db, b.entity, b.owner, { role: 'owner' });
     const id = newSignupId();
+    const accepting = await ownerOffer(b.entity, b.owner, b.viewer);
     const signup = await open(db, { role: 'signup' });
-    const raising = await open(db, app(b.owner));
+    const raising = await open(db, accepting.as);
     try {
       await signup.q(CLAIM, [tokenHash(mine.token), mine.email]);
       const pid = await pidOf(raising);
-      const raised = (async () => (await caught(raising.q(RAISE, [b.entity, b.viewer, 'owner']))) ?? (await raising.commit()))();
+      const raised = (async () => (await caught(accepting.run(raising.q))) ?? (await raising.commit()))();
       await waitingOnLock(db, [pid]);
       const signed = (await caught((async () => { await signUpEntry(signup.q, id, mine.email); await signup.q(ACCEPT, [tokenHash(mine.token)]); })())) ?? (await signup.commit());
       expect(signed, 'the sign-up: no 40P01, no refusal').toBeNull();
@@ -410,10 +425,11 @@ describe('T-R7b a viewer sign-up against the sole owner\'s raise on the same ent
   it('T-R7b (ii): the raise holds, the sign-up waits at its claim and is refused invitation_required once the raise commits, no 40P01  [red if: the claim reads revoked_at before it waits]', async () => {
     const b = soleWithViewer();
     const mine = invite(db, b.entity, b.owner);
+    const accepting = await ownerOffer(b.entity, b.owner, b.viewer);
     const signup = await open(db, { role: 'signup' });
-    const raising = await open(db, app(b.owner));
+    const raising = await open(db, accepting.as);
     try {
-      expect((await raising.q(RAISE, [b.entity, b.viewer, 'owner'])).rowCount).toBe(1);
+      expect((await accepting.run(raising.q)).rows[0].result).toBe('raised');
       const pid = await pidOf(signup);
       const claim = caught(signup.q(CLAIM, [tokenHash(mine.token), mine.email]));
       await waitingOnLock(db, [pid]);

@@ -246,7 +246,7 @@ describe('POLY-169 A2: a viewer invitation waits for the second step', () => {
     const ent = await shared(owner.id, `a2-${v.id}`);
     const hash = (++n % 200 + 16).toString(16);
     invite(ent, owner.id, { role: 'viewer', hash, claimedBy: v.id });
-    if (o.revoked) must(`UPDATE public.invitation SET revoked_at = now() WHERE claimed_user_id = '${v.id}'`, db);
+    if (o.revoked) must(`UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE claimed_user_id = '${v.id}'`, db);
     return { owner, v, ent };
   }
   const seatOf = (ent: string, user: string) => must(`SELECT role FROM public.membership WHERE entity_id = '${ent}' AND user_id = '${user}'`, db).rows;
@@ -335,7 +335,7 @@ describe('POLY-169 A2: a viewer invitation waits for the second step', () => {
     invite(second, owner.id, { role: 'manager', hash: 'e1', claimedBy: v.id });
     const third = await shared(owner.id, `w3-${v.id}`);
     invite(third, owner.id, { role: 'viewer', hash: 'e2', claimedBy: v.id });
-    must(`UPDATE public.invitation SET revoked_at = now() WHERE entity_id = '${third}'`, db);
+    must(`UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE entity_id = '${third}'`, db);
     const fourth = await shared(owner.id, `w4-${v.id}`);
     invite(fourth, owner.id, { role: 'viewer', hash: 'e3', claimedBy: v.id });
     must(`UPDATE public.invitation SET accepted_at = now() WHERE entity_id = '${fourth}'`, db);

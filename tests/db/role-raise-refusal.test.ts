@@ -6,7 +6,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import {
-  RAISE, business, claimAsSuper, enrol, expectAt, invState, invite, newUser, personOf, raise, roleOf, seat, stage,
+  RAISE, business, claimAsSuper, committed, enrol, expectAt, invState, invite, newUser, personOf, raise, roleOf, seat, stage,
   type Inv,
 } from './helpers/founder';
 import type { Role } from './helpers/invitation';
@@ -19,6 +19,7 @@ let db: string;
 beforeAll(() => { db = cloneMigrated(); });
 
 const REFUSED = 'second_step_required';
+const NEEDS_OFFER = 'raise_needs_offer';
 const RLS = 'new row violates row-level security policy for table "membership"';
 const RANK: Record<string, number> = { viewer: 1, manager: 2, owner: 3 };
 const app = (user: string) => ({ role: 'poly_app', user }) as const;
@@ -52,13 +53,34 @@ function withUnenrolled(role: 'viewer' | 'manager') {
   return { ...b, member: u.id };
 }
 
+type Outcome = { code: string; message: string } | { rows: number };
+const outcome = (p: Promise<any>): Promise<Outcome> => p.then((r) => ({ rows: r.rowCount as number }), (x) => ({ code: x.code as string, message: String(x.message) }));
+/** The one superuser session in this file: it switches role before the act, which must therefore not get the superuser pass. */
+async function switched(role: 'poly_app' | 'poly_govern', marker: string, values: unknown[]): Promise<Outcome> {
+  const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
+  await c.connect();
+  const q: Q = (text, v) => c.query({ text, values: v, queryMode: 'extended' });
+  try {
+    await q('BEGIN');
+    await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [marker]);
+    await q(`SET LOCAL ROLE ${role}`);
+    return await outcome(q(RAISE, values));
+  } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
+}
+/** poly_app's own UPDATE, committed: a lowering or an equal-rank write (a rise is refused, S2). */
+const write = (by: string, entity: string, user: string, role: Role) =>
+  committed(db, app(by), async (q) => expect((await q(RAISE, [entity, user, role])).rowCount).toBe(1));
+
 // ---------------------------------------------------------------------------- the direct path (R1; D1-D5)
+// POLY-174 (SC C2.1, R8.19): was "poly_app's raise is 42501 second_step_required". poly_app's raise is now refused first, by
+// raise_needs_offer; the second-step guard stays as the backstop under the accept definer, so it is asserted as poly_govern.
 describe('T1 a raise of an unenrolled viewer is refused', () => {
   for (const to of ['manager', 'owner'] as const) {
     it(`T1: owner raises an unenrolled viewer to ${to}: 42501 second_step_required, row unchanged, no audit or notification row [red if: the guard passes an UPDATE out of viewer]`, async () => {
       const f = withUnenrolled('viewer');
       const before = totals();
-      expectAt(await stage(db, app(f.owner), (q) => q(RAISE, [f.entity, f.member, to])), 'statement', '42501', REFUSED);
+      expectAt(await stage(db, app(f.owner), (q) => q(RAISE, [f.entity, f.member, to])), 'statement', '42501', NEEDS_OFFER);
+      expect(await switched('poly_govern', f.member, [f.entity, f.member, to]), 'past S2, as poly_govern').toEqual({ code: '42501', message: REFUSED });
       expect(roleOf(db, f.entity, f.member)).toBe('viewer');
       expect(totals(), 'no audit_event and no notification row').toEqual(before);
     });
@@ -72,7 +94,8 @@ describe('T2 a raise of an unenrolled manager to owner is refused', () => {
     seat(db, b.entity, m.id, 'manager');
     await reset(m);
     const before = totals();
-    expectAt(await stage(db, app(b.owner), (q) => q(RAISE, [b.entity, m.id, 'owner'])), 'statement', '42501', REFUSED);
+    expectAt(await stage(db, app(b.owner), (q) => q(RAISE, [b.entity, m.id, 'owner'])), 'statement', '42501', NEEDS_OFFER);
+    expect(await switched('poly_govern', m.id, [b.entity, m.id, 'owner']), 'past S2, as poly_govern').toEqual({ code: '42501', message: REFUSED });
     expect(roleOf(db, b.entity, m.id)).toBe('manager');
     expect(totals(), 'no audit_event and no notification row').toEqual(before);
   });
@@ -103,15 +126,15 @@ describe('T4 lowering an unenrolled member stays allowed (D3)', () => {
     await raise(db, b.owner, b.entity, co.id);
     unenrol(co.id);
     // with two owners the gate lets an owner lower only their own owner row
-    await raise(db, co.id, b.entity, co.id, 'manager');
+    await write(co.id, b.entity, co.id, 'manager');
     expect(roleOf(db, b.entity, co.id)).toBe('manager');
-    await raise(db, b.owner, b.entity, co.id, 'viewer');
+    await write(b.owner, b.entity, co.id, 'viewer');
     expect(roleOf(db, b.entity, co.id)).toBe('viewer');
     expect(secondStep(co.id), 'still unenrolled').toBe('false');
   });
   it('T4: an unenrolled manager written as manager again passes: no rise [red if: the guard refuses an equal rank]', async () => {
     const f = withUnenrolled('manager');
-    await raise(db, f.owner, f.entity, f.member, 'manager');
+    await write(f.owner, f.entity, f.member, 'manager');
     expect(roleOf(db, f.entity, f.member)).toBe('manager');
   });
 });
@@ -247,8 +270,6 @@ async function govern<T>(marker: string | null, fn: (q: Q) => Promise<T>): Promi
     return await fn(q);
   } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
 }
-type Outcome = { code: string; message: string } | { rows: number };
-const outcome = (p: Promise<any>): Promise<Outcome> => p.then((r) => ({ rows: r.rowCount as number }), (x) => ({ code: x.code as string, message: String(x.message) }));
 const refusedByRls = { code: '42501', message: RLS };
 const ACCEPT = 'UPDATE public.invitation SET accepted_at = now() WHERE id = $1';
 const INSERT = 'INSERT INTO public.membership (entity_id, user_id, role) VALUES ($1, $2, $3)';
@@ -275,7 +296,7 @@ function almost(role: Role, how: Mismatch) {
     inv = invite(db, b.entity, b.owner, { role: how === 'role' ? otherRole : role, claimedBy: u });
   }
   if (how === 'accepted-earlier') must(`UPDATE public.invitation SET accepted_at = now() WHERE id = '${inv!.id}'`, db);
-  if (how === 'revoked') must(`UPDATE public.invitation SET revoked_at = now() WHERE id = '${inv!.id}'`, db);
+  if (how === 'revoked') must(`UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE id = '${inv!.id}'`, db);
   const acceptNow = how === 'role' || how === 'revoked' || how === 'other-entity' ? inv : undefined;
   return { ...b, user: u, acceptNow };
 }
@@ -452,34 +473,22 @@ describe('AD(e) app.founder_seat_open(p_entity uuid)', () => {
 });
 
 describe('T10c the switched-role and own-Person bypasses stay closed (D5)', () => {
-  /** The one superuser session in this file: it switches role before the act, which must therefore not get the superuser pass. */
-  async function switched(role: 'poly_app' | 'poly_govern', marker: string, values: unknown[]): Promise<Outcome> {
-    const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
-    await c.connect();
-    const q: Q = (text, v) => c.query({ text, values: v, queryMode: 'extended' });
-    try {
-      await q('BEGIN');
-      await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [marker]);
-      await q(`SET LOCAL ROLE ${role}`);
-      return await outcome(q(RAISE, values));
-    } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
-  }
   for (const [from, to] of [['viewer', 'manager'], ['manager', 'owner']] as const) {
-    it(`T10c: SET ROLE poly_app from a superuser session, ${from} to ${to} of an unenrolled member: second_step_required [red if: the guard passes on session_user alone, or the 0027 early return stands]`, async () => {
+    it(`T10c: SET ROLE poly_app from a superuser session, ${from} to ${to} of an unenrolled member: raise_needs_offer (POLY-174; was second_step_required) [red if: a guard passes on session_user alone]`, async () => {
       const f = withUnenrolled(from);
-      expect(await switched('poly_app', f.owner, [f.entity, f.member, to])).toEqual({ code: '42501', message: REFUSED });
+      expect(await switched('poly_app', f.owner, [f.entity, f.member, to])).toEqual({ code: '42501', message: NEEDS_OFFER });
     });
     it(`T10c: SET ROLE poly_govern from a superuser session, ${from} to ${to} of an unenrolled member: second_step_required [red if: the guard passes on session_user alone, or the 0027 early return stands]`, async () => {
       const f = withUnenrolled(from);
       // the marker is the member, whose row the poly_govern UPDATE policy reaches
       expect(await switched('poly_govern', f.member, [f.entity, f.member, to])).toEqual({ code: '42501', message: REFUSED });
     });
-    it(`T10c: an owner raising another unenrolled user on the owner's own Person, ${from} to ${to}: second_step_required [red if: the own-Person pass is not bound to NEW.user_id = the marker user]`, async () => {
+    it(`T10c: an owner raising another unenrolled user on the owner's own Person, ${from} to ${to}: raise_needs_offer (POLY-174; was second_step_required) [red if: the own Person lets a direct raise through]`, async () => {
       const owner = newUser(db).id;
       const person = await personOf(db, owner);
       const other = newUser(db, { enrolled: false }).id;
       seatAs(person, other, from);
-      expectAt(await stage(db, app(owner), (q) => q(RAISE, [person, other, to])), 'statement', '42501', REFUSED);
+      expectAt(await stage(db, app(owner), (q) => q(RAISE, [person, other, to])), 'statement', '42501', NEEDS_OFFER);
       expect(roleOf(db, person, other)).toBe(from);
     });
   }
