@@ -7,6 +7,7 @@ parent: null
 blocked_by: [POLY-62, POLY-86]
 assignee: frontend-lead
 paths: [apps/web/**, packages/auth/**, packages/tenancy/**, tests/**, docs/DESIGN/**, docs/ARCH/**, docs/SECURITY/**, process/cairn/issues/POLY-133*.md, process/cairn/reviews/POLY-133/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, scripts/layers/**, .github/workflows/**, infra/ci/**]
+estimate.cost_usd: "65.00"
 labels: [frontend, tenancy]
 priority: null
 pr: null
@@ -35,3 +36,12 @@ From POLY-169 (ux-169, 2026-11-30): DESIGN had no phone layout for the app shell
 ### @team-lead — 2026-12-01
 
 Feature started. Branch: `feature/poly-133-shell-entity-selector`. First step is the architect's inventory: the issue predates POLY-129 and POLY-174, which built a switcher (`+layout.server.ts` loads `switcher`, `EntitySelector.svelte` exists); each acceptance criterion is checked against the tree and the issue trimmed to what is missing. The phone sidebar menu sheet is drawn by ux-designer before any build (comment of 2026-11-29).
+
+### @team-lead — 2026-12-01
+
+Lead decisions after the inventory (`reviews/POLY-133/inventory.md` @ b9fe20fe), taken under the Principal's per-loop grant; each is reversible and is listed in the closing summary.
+1. **No migration in this loop.** The current entity is carried in the address (`?entity=`), and every in-shell link keeps it. A switch stays on the screen the user is on.
+2. **Last-viewed is a per-device hint**, written by the browser the way `sidebar:state` is, never by the server (the no-Set-Cookie guards stay as they are). Landing order at `/`: last-viewed if it is still one of the user's entities, else newest joined (POLY-87 R3 kept as the fallback), else own Person. The value is a hint and never an authority; row-level security decides.
+3. **Nested parents in the switcher are out of scope** (no inclusion data exists).
+4. Estimate after the inventory: $60–70, frontend-lead only.
+NOT decided here: what the avatar cluster shows (the entity's initial as drawn, or its members as the spec says) and whether a viewer may see a "+N" count. seceng states what a viewer may learn first (POLY-133c); ux-designer then picks the form; the architect rules names and storage form for the hint.
