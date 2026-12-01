@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
 assignee: backend-lead
-paths: [packages/db/migrations/**, packages/db/sql/**, packages/tenancy/**, packages/auth/src/web.ts, apps/web/src/routes/api/**, apps/web/src/lib/api/**, apps/web/scripts/**, apps/web/openapi.json, apps/web/src/hooks.server.ts, apps/web/package.json, pnpm-lock.yaml, infra/ci/generated.json, eslint.config.js, process/cairn/issues/POLY-129e.md, process/cairn/reviews/POLY-129/**]
+paths: [packages/db/migrations/**, packages/db/sql/**, packages/tenancy/**, packages/auth/src/web.ts, apps/web/src/routes/api/**, apps/web/src/lib/api/**, apps/web/scripts/**, apps/web/openapi.json, apps/web/src/hooks.server.ts, apps/web/package.json, pnpm-lock.yaml, infra/ci/generated.json, eslint.config.js, process/cairn/issues/POLY-129e.md, process/cairn/reviews/POLY-129/**, infra/postgres/gate-check.sql]
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 1
