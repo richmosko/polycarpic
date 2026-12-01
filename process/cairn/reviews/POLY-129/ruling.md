@@ -17,7 +17,7 @@ Basis: flow v4 (`flow-proposal.md`), seceng `design-conditions.md` and `design-r
 
 | Function | SQL (as poly_app with the session marker) | Refusals → error code |
 |---|---|---|
-| `CREATABLE_TYPES` | `['trust','business','household','holding']`, plus `'person'` when `PERSON_CREATABLE` is true. **This is the one switch. `PERSON_CREATABLE = false`, pending the Principal.** The Zod enum, the dialog's cards and the command all read it. | — |
+| `CREATABLE_TYPES` | `['person','trust','business','household','holding']` (DECISIONS 2026-12-01). The Zod enum, the dialog's cards and the command all read it. | — |
 | `TAX_BY_TYPE` | trust → trust_grantor \| trust_non_grantor; business → business_pass_through \| business_c_corp; household → parent_joint_filers \| parent_pass_through; holding → parent_pass_through; person → individual (the trigger enforces the same) | — |
 | `listMyEntities(tx)` | `entity ⋈ membership(me) ⋈ entity_type`: id, name, system_key, tax_classification, my role, `founding_owner_user_id = me`, `self_user_id = me`, `app.owner_count(id)`. Own Person first, then by name. | — |
 | `myEntityMembers(tx)` | `SELECT * FROM app.my_entity_members()` | — |
@@ -25,6 +25,7 @@ Basis: flow v4 (`flow-proposal.md`), seceng `design-conditions.md` and `design-r
 | `lowerMember(tx,{entity,user,role})` | `UPDATE membership SET role = $role WHERE entity_id = $e AND user_id = $u AND user_id <> app.current_user_id() AND rank(role) > rank($role)`. Zero rows → `not_found`, which also covers a non-owner (RLS), a raise, the same role and your own row. | gate message "governance path" (42501) → `multi_owner`; 23514 "founding owner must hold owner" → `founder`; 23514 "keeps at least one owner" → `last_owner` |
 | `removeMember(tx,{entity,user})` | `DELETE … WHERE entity_id = $e AND user_id = $u AND user_id <> app.current_user_id()`. Zero rows → `not_found`. | as lowerMember |
 
+- **Own Person vs. a created Person.** "My own Person" is `self_user_id = app.current_user_id()` and nothing else: never the type, never "a Person I own" or "a Person I founded". A created Person has `self_user_id` NULL. It is a shared entity: its creator's owner seat needs MFA, and it is never own-Person exempt (`own_person_exempt`, `keep_own_person_owner` and `landingEntity` already key on `self_user_id`). `ownPerson`, the "own Person first" order, the only-person state and the held label read `self_user_id` only. The create route never sets `self_user_id`. Handing a created Person over to the person it describes is POLY-175.
 - Refusals are mapped by SQLSTATE **and** message. Anything else is rethrown (a 500).
 - The name-taken check can race with a concurrent create. That is accepted: the harm is two entities with the same name and the same owner (unmeasured; no constraint).
 - Session wrappers go in `packages/auth/src/web.ts` (`withSession`), following the `myLandingEntity` pattern: `listMyEntities`, `myEntityMembers`, `createMyEntity`, `lowerMyMember`, `removeMyMember`.
@@ -53,7 +54,7 @@ Basis: flow v4 (`flow-proposal.md`), seceng `design-conditions.md` and `design-r
 
 ## R5. Acceptance criteria, restated for Part 1
 
-1. An enrolled user creates a Trust, Business, Household and Holding from the Entities screen through `POST /api/v1/entities` (Zod, strict). The creator holds owner and is the founder. The card and the switcher entry appear. A name the user already has answers 409 with the drawn text. Person follows `PERSON_CREATABLE` (pending).
+1. An enrolled user creates a Person, Trust, Business, Household and Holding from the Entities screen through `POST /api/v1/entities` (Zod, strict). The creator holds owner and is the founder. The card and the switcher entry appear. A name the user already has answers 409 with the drawn text. The same holds for a Person: it is created with `self_user_id` NULL, the creator's sign-up Person stays the only own Person (`ownPerson` true on that card alone), and an unenrolled creator is refused as for any shared entity.
 2. Entity cards list every membership. Owners and managers see every seated member with name, role and Founder; a viewer sees only their own row; a non-member gets 404 from the members route.
 3. An owner lowers or removes a viewer or manager after the drawn confirm. The API refuses a raise, the same role, your own row, and any change by a manager or viewer (404). Those users see no row menu (old criterion 4, the invite half to POLY-174).
 4. On a two-owner entity, the actions on another owner's row are unavailable with the drawn reason, and the API answers 409 `multi_owner`. Viewer and manager rows stay available.
@@ -68,7 +69,7 @@ Basis: flow v4 (`flow-proposal.md`), seceng `design-conditions.md` and `design-r
 |---|---|
 | backend | `packages/db/migrations/0029_entity_members.sql`, `packages/db/migrations/meta/**`; `packages/tenancy/src/{entities.ts,entities.test.ts,index.ts}`; `packages/auth/src/web.ts`; `apps/web/src/routes/api/v1/entities/**`; `apps/web/src/lib/api/{registry,schemas,respond}.ts` (+ tests); `apps/web/scripts/openapi.ts`; `apps/web/openapi.json`; `apps/web/src/hooks.server.ts`; `apps/web/package.json`, `pnpm-lock.yaml` (zod); `infra/ci/generated.json` |
 | frontend | `apps/web/src/routes/entities/+page.{server.ts,svelte}`; `apps/web/src/lib/entities/*.svelte` (EntityCard, MembersList, NewEntityDialog, RowMenu, ConfirmDialog); `apps/web/src/lib/shell/{TopBar,EntitySelector}.svelte`; `apps/web/src/routes/+layout.server.ts`; `apps/web/src/lib/second-step/SecondStepSetup.svelte` |
-| qa | `tests/db/entity-members.test.ts` (definer: a viewer gets their own row, a manager gets all, another user's entity, a purged entity and no marker each get nothing, a name is stripped and capped; catalog pin of owner, prosecdef, search_path and ACL); `tests/db/helpers/grants.ts` (snapshot line); `tests/db/gate-check.test.ts` (an RC row: revoke from poly_app → red); `tests/db/entities-api.test.ts` (R3 routes on a real DB, every refusal asserting its status **and** code, each with a positive case); `infra/ci/changes.mjs` (DB_AREAS entries for both new files); `apps/web/tests/e2e/entities.spec.ts` (create → card → switcher; lower; remove; viewer view) |
+| qa | `tests/db/entity-members.test.ts` (definer: a viewer gets their own row, a manager gets all, another user's entity, a purged entity and no marker each get nothing, a name is stripped and capped; catalog pin of owner, prosecdef, search_path and ACL); `tests/db/helpers/grants.ts` (snapshot line); `tests/db/gate-check.test.ts` (an RC row: revoke from poly_app → red); `tests/db/entities-api.test.ts` (R3 routes on a real DB, every refusal asserting its status **and** code, each with a positive case); `infra/ci/changes.mjs` (DB_AREAS entries for both new files); `apps/web/tests/e2e/entities.spec.ts` (create, including a Person → card → switcher; lower; remove; viewer view) |
 
 Tests go red first, on one thin slice (create + list) before the rest. Every new tests/db file needs its DB_AREAS entry. No container suite runs in parallel.
 
@@ -78,7 +79,7 @@ Tests go red first, on one thin slice (create + list) before the rest. Every new
 2. The /api/v1 posture: a cookie session, JSON only, the Origin refusal, 401/403 as JSON, no-store, and `{code}`-only errors. 404 for a non-member and a nonexistent entity alike.
 3. **The direct-raise backstop:** the database still admits an owner's direct raise of an enrolled member through poly_app's `membership_update`; Part 1 is lower-only at the API alone. Should the database refuse a raise by poly_app outright? It cannot land without rewriting POLY-91's tests that raise as poly_app. Recommendation: in POLY-174, together with the offers.
 4. The name-taken check reads only the caller's own memberships, so it is not an oracle.
-5. If `PERSON_CREATABLE` turns on: a created Person (`self_user_id` NULL) is a shared entity, needs MFA, and is never own-Person exempt.
+5. A created Person (`self_user_id` NULL) is a shared entity, needs MFA, and is never own-Person exempt. qa pins this: a created Person's owner seat is refused without MFA, a create body carrying `self_user_id` is refused by the strict schema (400), and the create leaves the user's sign-up Person as the only row with their `self_user_id` (`entity_self_user_id_unique` backs this).
 
 ## R7a. Not blocking POLY-174
 
