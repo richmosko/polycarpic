@@ -7,7 +7,7 @@
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
   import { send } from './api';
-  import { FAILED, TAX_INFO, TYPE_INFO, nameTaken, orderTax, type CreatableType, type TaxClassification } from './copy';
+  import { CHOOSE_TYPE, FAILED, TAX_INFO, TYPE_INFO, nameTaken, orderTax, type CreatableType, type TaxClassification } from './copy';
 
   let {
     types,
@@ -29,12 +29,12 @@
   } = $props();
 
   const taxOf = (t: CreatableType) => orderTax(types.find((x) => x.type === t)?.tax ?? []);
-  // Trust is the choice the screen is drawn with.
-  const first = (): CreatableType => (types.some((x) => x.type === 'trust') ? 'trust' : types[0]!.type);
 
   let name = $state('');
-  let type = $state<CreatableType>(first());
-  let tax = $state<TaxClassification>(taxOf(first())[0]!);
+  // No type is chosen at opening: a preselected one would steer people who came to make another (part1-wording.md).
+  let type = $state<CreatableType | null>(null);
+  let tax = $state<TaxClassification | null>(null);
+  const options = $derived(type ? taxOf(type) : []);
   let step = $state<'form' | 'setup'>('form');
   let busy = $state(false);
   let nameError = $state('');
@@ -51,12 +51,15 @@
     const move = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (!move) return;
     e.preventDefault();
-    const next = (types.findIndex((x) => x.type === type) + move + types.length) % types.length;
+    const cards = Array.from((e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]'));
+    // From the card that has the focus: with nothing chosen there is no checked card to move from.
+    const next = (cards.indexOf(e.target as HTMLElement) + move + cards.length) % cards.length;
     choose(types[next]!.type);
-    (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+    cards[next]?.focus();
   }
 
   async function create() {
+    if (!type || !tax) return;
     busy = true;
     nameError = '';
     error = '';
@@ -82,7 +85,7 @@
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !type) return;
     if (!name.trim()) {
       const form = e.target as HTMLFormElement;
       name = '';
@@ -141,13 +144,13 @@
           <div>
             <span class="mb-1.5 block text-[13px] font-medium" aria-hidden="true">Type</span>
             <div role="radiogroup" aria-label="Type" tabindex="-1" onkeydown={chooseByKey} class="grid grid-cols-1 gap-2 md:grid-cols-2">
-              {#each types as t (t.type)}
+              {#each types as t, i (t.type)}
                 {@const info = TYPE_INFO[t.type]}
                 <button
                   type="button"
                   role="radio"
                   aria-checked={type === t.type}
-                  tabindex={type === t.type ? 0 : -1}
+                  tabindex={type === t.type || (type === null && i === 0) ? 0 : -1}
                   onclick={() => choose(t.type)}
                   class="focus-visible:ring-ring flex flex-col gap-0.5 rounded-md border px-3.5 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none md:last:odd:col-span-2 {type === t.type ? 'border-ring ring-ring ring-1' : 'border-border'}"
                 >
@@ -157,18 +160,22 @@
               {/each}
             </div>
           </div>
-          <div class="flex flex-col gap-1">
-            <label for="ne-tax" class="text-[13px] font-medium">Tax classification</label>
-            <select id="ne-tax" bind:value={tax} class={field} aria-describedby="ne-tax-help">
-              {#each taxOf(type) as t (t)}<option value={t}>{TAX_INFO[t].label}</option>{/each}
-            </select>
-            <p id="ne-tax-help" class="text-muted-foreground mt-0.5 text-[13px]">{TAX_INFO[tax]?.help}</p>
-          </div>
+          {#if type}
+            <div class="flex flex-col gap-1">
+              <label for="ne-tax" class="text-[13px] font-medium">Tax classification</label>
+              <!-- A select has no read-only state of its own: with one classification there is nothing to change. -->
+              <select id="ne-tax" bind:value={tax} class="{field} aria-readonly:bg-muted aria-readonly:appearance-none" aria-readonly={options.length === 1 ? 'true' : undefined} aria-describedby="ne-tax-help">
+                {#each options as t (t)}<option value={t}>{TAX_INFO[t].label}</option>{/each}
+              </select>
+              <p id="ne-tax-help" class="text-muted-foreground mt-0.5 text-[13px]">{tax ? TAX_INFO[tax]?.help : ''}</p>
+            </div>
+          {/if}
           <p class="text-muted-foreground text-[13px]">You’ll be its owner and its founder.</p>
           {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
+          {#if !type}<p id="ne-why" class="text-muted-foreground -mb-2 text-right text-xs">{CHOOSE_TYPE}</p>{/if}
           <div class="mt-1 flex justify-end gap-2">
             <button type="button" class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none" onclick={onclose}>Cancel</button>
-            <button type="submit" aria-disabled={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50">Create entity</button>
+            <button type="submit" aria-disabled={busy || !type ? 'true' : undefined} aria-describedby={type ? undefined : 'ne-why'} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50">Create entity</button>
           </div>
         </form>
       </Dialog.Content>

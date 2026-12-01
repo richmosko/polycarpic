@@ -16,16 +16,15 @@ export const TYPE_INFO: Record<CreatableType, { label: string; icon: IconName; l
 /** The badge for a card's type; null for a user's own type, which has no system key. */
 export const typeInfo = (type: string | null) => (type && Object.hasOwn(TYPE_INFO, type) ? TYPE_INFO[type as CreatableType] : null);
 
-const TAXPAYER = 'A taxpayer: accrues its own tax at each period close.';
-const ALLOCATED = 'Income here is allocated to its owners, who accrue the tax.';
+/** One help line per classification (part1-wording.md, ux). */
 export const TAX_INFO: Record<TaxClassification, { label: string; help: string }> = {
-  individual: { label: 'Individual', help: TAXPAYER },
+  individual: { label: 'Individual', help: 'Taxed as an individual: this Person accrues its own tax at each period close.' },
   trust_non_grantor: { label: 'Trust, non-grantor', help: 'A non-grantor trust is a taxpayer of its own and accrues its own tax.' },
-  trust_grantor: { label: 'Trust, grantor', help: ALLOCATED },
-  business_pass_through: { label: 'Business, pass-through', help: ALLOCATED },
-  business_c_corp: { label: 'Business, C-corp', help: TAXPAYER },
-  parent_pass_through: { label: 'Pass-through to members', help: ALLOCATED },
-  parent_joint_filers: { label: 'Joint filers', help: TAXPAYER },
+  trust_grantor: { label: 'Trust, grantor', help: 'A grantor trust’s income is taxed to the person who set it up; the trust accrues no tax of its own.' },
+  business_pass_through: { label: 'Business, pass-through', help: 'Income passes through to the owners, who each accrue the tax; the business accrues none of its own.' },
+  business_c_corp: { label: 'Business, C-corp', help: 'A C corporation is a taxpayer of its own and accrues its own tax.' },
+  parent_pass_through: { label: 'Pass-through to members', help: 'Income here is allocated to its members, and each Person member accrues the tax.' },
+  parent_joint_filers: { label: 'Joint filers', help: 'The members file one joint return: this entity accrues the joint tax at each period close.' },
 };
 
 /** The order a type's classifications are listed in, the default first: a non-grantor trust, and pass-through for a parent (DESIGN spec). */
@@ -34,6 +33,7 @@ export const orderTax = (allowed: readonly TaxClassification[]): TaxClassificati
 
 export const ROLE_LABEL: Record<Role, string> = { viewer: 'Viewer', manager: 'Manager', owner: 'Owner' };
 
+export const CHOOSE_TYPE = 'Choose a type.';
 export const ONLY_YOU = 'Only you. Create a Person, Trust, Business, Household or Holding from New entity.';
 export const VIEWER_NOTE = 'Owners and managers see the full members list.';
 export const CO_OWNER_REASON = 'With two owners, changes to an owner need co-owner approval, which isn’t available yet.';

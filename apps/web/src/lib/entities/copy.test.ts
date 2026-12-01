@@ -1,6 +1,6 @@
 // POLY-129 R4, R5: what each viewer of the Entities screen is offered and told (DESIGN 5.17, part1-wording.md).
 import { describe, expect, it } from 'vitest';
-import { CO_OWNER_REASON, ONLY_YOU, TAX_INFO, VIEWER_NOTE, cardNote, confirmCopy, nameTaken, orderTax, rowActions, typeInfo, type EntityMember, type EntitySummary, type Role } from './copy';
+import { CHOOSE_TYPE, CO_OWNER_REASON, ONLY_YOU, TAX_INFO, VIEWER_NOTE, cardNote, confirmCopy, nameTaken, orderTax, rowActions, typeInfo, type EntityMember, type EntitySummary, type Role } from './copy';
 
 const entity = (over: Partial<EntitySummary> = {}): EntitySummary => ({ id: 'e1', name: 'Family Trust', type: 'trust', taxClassification: 'trust_non_grantor', role: 'owner', founder: true, ownPerson: false, ownerCount: 1, ...over });
 const member = (role: Role, over: Partial<EntityMember> = {}): EntityMember => ({ entityId: 'e1', userId: 'u2', name: 'Jo Lee', role, founder: false, me: false, ...over });
@@ -64,6 +64,21 @@ describe('words', () => {
     const all = Object.keys(TAX_INFO) as (keyof typeof TAX_INFO)[];
     expect(orderTax(all).sort()).toEqual([...all].sort());
     for (const t of all) expect(TAX_INFO[t].label && TAX_INFO[t].help).toBeTruthy();
+  });
+  it('gives each classification its own help line, as worded  [red if: two share a line or one drifts]', () => {
+    expect(Object.fromEntries(Object.entries(TAX_INFO).map(([k, v]) => [k, v.help]))).toEqual({
+      individual: 'Taxed as an individual: this Person accrues its own tax at each period close.',
+      trust_non_grantor: 'A non-grantor trust is a taxpayer of its own and accrues its own tax.',
+      trust_grantor: 'A grantor trust’s income is taxed to the person who set it up; the trust accrues no tax of its own.',
+      business_pass_through: 'Income passes through to the owners, who each accrue the tax; the business accrues none of its own.',
+      business_c_corp: 'A C corporation is a taxpayer of its own and accrues its own tax.',
+      parent_pass_through: 'Income here is allocated to its members, and each Person member accrues the tax.',
+      parent_joint_filers: 'The members file one joint return: this entity accrues the joint tax at each period close.',
+    });
+    expect(CHOOSE_TYPE).toBe('Choose a type.');
+  });
+  it('lists a business pass-through first', () => {
+    expect(orderTax(['business_c_corp', 'business_pass_through'])).toEqual(['business_pass_through', 'business_c_corp']);
   });
   it('gives no badge for a users own type, nor for an inherited property name', () => {
     expect(typeInfo('trust')?.label).toBe('Trust');
