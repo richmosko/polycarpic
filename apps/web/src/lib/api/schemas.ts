@@ -1,6 +1,16 @@
 // The /api/v1 request and response shapes (POLY-129 R3): the routes validate with them and openapi.ts publishes them. Server only:
 // it reads the creatable types from @poly/tenancy. Zod stays in apps/web. Imports carry .ts so scripts/openapi.ts runs under node.
-import { CREATABLE_TYPES, TAX_BY_TYPE, TAX_CLASSIFICATIONS, type CreatableType, type EntityMember, type EntitySummary } from '@poly/tenancy';
+import {
+  CREATABLE_TYPES,
+  TAX_BY_TYPE,
+  TAX_CLASSIFICATIONS,
+  type CreatableType,
+  type EntityMember,
+  type EntitySummary,
+  type MyOffer,
+  type Notice,
+  type PendingInvitation,
+} from '@poly/tenancy';
 import { z } from 'zod';
 
 const role = z.enum(['viewer', 'manager', 'owner']);
@@ -40,9 +50,63 @@ export const member = z.strictObject({
 }) satisfies z.ZodType<Omit<EntityMember, 'entityId'>>;
 
 export const created = z.strictObject({ id: z.uuid() });
+/** A lower's answer: the member, and the offered role the lower withdrew. */
+export const loweredMember = member.extend({ withdrawnOffer: role.nullable() });
+export const removedMember = z.strictObject({ withdrawnOffer: role.nullable() });
 export const entityParams = z.strictObject({ id: z.uuid() });
 export const memberParams = z.strictObject({ id: z.uuid(), userId: z.uuid() });
 export const health = z.strictObject({ ok: z.boolean() });
+
+// Offers (POLY-174 R3, A1). A time goes out as an ISO string.
+const time = z.iso.datetime();
+/** Trimmed and lowercased, then an address of at most 254 characters. */
+const invitedEmail = z.string().trim().toLowerCase().pipe(z.email().max(254));
+
+export const inviteBody = z.strictObject({ email: invitedEmail, role });
+/** An offer is a raise, so viewer is not a value here. */
+export const offerBody = z.strictObject({ userId: z.uuid(), role: z.enum(['manager', 'owner']) });
+/** A token's shape alone: whether it names anything is the database's answer. */
+export const lookupBody = z.strictObject({ token: z.string().length(43).regex(/^[A-Za-z0-9_-]+$/) });
+export const emptyBody = z.strictObject({});
+export const noticesReadBody = z.strictObject({ ids: z.array(z.uuid()).min(1).max(20) });
+export const idParams = z.strictObject({ id: z.uuid() });
+
+/** The owner's row as the route sends it: the entity is the one in the path. */
+export const pendingInvitation = z.strictObject({
+  id: z.uuid(),
+  email: z.string(),
+  role,
+  offerUserId: z.uuid().nullable(),
+  sentAt: time,
+  expiresAt: time,
+  status: z.enum(['sent', 'waiting_mfa', 'cap_reached', 'declined', 'expired', 'cancelled']),
+  statusAt: time,
+}) satisfies z.ZodType<Omit<PendingInvitation, 'entityId'>>;
+
+export const myOffer = z.strictObject({
+  id: z.uuid(),
+  entityId: z.uuid(),
+  entityName: z.string(),
+  inviterName: z.string().nullable(),
+  role,
+  currentRole: role.nullable(),
+  expiresAt: time,
+  waiting: z.boolean(),
+}) satisfies z.ZodType<MyOffer>;
+
+export const offerLookup = z.union([z.strictObject({ id: z.uuid() }), z.strictObject({ joinedEntity: z.uuid() })]);
+export const accepted = z.strictObject({ result: z.enum(['joined', 'raised', 'no_change', 'setup']), entityId: z.uuid() });
+
+export const notice = z.strictObject({
+  id: z.uuid(),
+  kind: z.enum(['joined', 'declined', 'cap_reached', 'cancelled']),
+  entityId: z.uuid(),
+  entityName: z.string(),
+  subject: z.string().nullable(),
+  role,
+  createdAt: time,
+  read: z.boolean(),
+}) satisfies z.ZodType<Notice>;
 
 export const ERROR_CODES = [
   'unauthenticated',
@@ -56,6 +120,10 @@ export const ERROR_CODES = [
   'multi_owner',
   'founder',
   'last_owner',
+  'already_member',
+  'not_higher',
+  'send_limit',
+  'too_many',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */

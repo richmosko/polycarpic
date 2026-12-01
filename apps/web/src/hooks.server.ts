@@ -3,7 +3,7 @@ import { NoLiveSession, sql, withSession } from '@poly/db';
 import { provisionPerson } from '@poly/tenancy';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { refuse } from './lib/api/respond';
-import { PUBLIC_ROUTES } from './lib/public-routes';
+import { OPTIONAL_SESSION_ROUTES, PUBLIC_ROUTES } from './lib/public-routes';
 import { safeNext } from './lib/safe-next';
 
 // POLY-153 R7.2: web enters a transaction only by the handle cookie. BetterAuth's cookies are scoped to /api/auth and never reach it.
@@ -52,6 +52,12 @@ const isAuthTree = (p: string) => p === '/api/auth' || p.startsWith('/api/auth/'
 const DATA = '/__data.json';
 const isPublic = (p: string) => PUBLIC_ROUTES.has(p) || (p.endsWith(DATA) && p !== '/api/v1/health' + DATA && PUBLIC_ROUTES.has(p.slice(0, -DATA.length)));
 
+/** The optional-session route a path names, its data request included; null for any other. */
+const optionalRoute = (p: string): string | null => {
+  const route = p.endsWith(DATA) ? p.slice(0, -DATA.length) : p;
+  return OPTIONAL_SESSION_ROUTES.has(route) ? route : null;
+};
+
 const SETUP_PATH = '/settings/second-step';
 const SETUP_PATHS = new Set([SETUP_PATH, `${SETUP_PATH}/__data.json`]);
 
@@ -93,7 +99,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   // The /api/auth tree belongs to the sign-in service; Caddy routes it there and web refuses it, listed or not (POLY-152 R1.6).
   if (isAuthTree(pathname)) return notFound();
-  if (isPublic(pathname)) return page();
+  const optional = optionalRoute(pathname);
+  // Every answer on an optional-session route sends no referrer and is never stored, signed in or out.
+  const guarded = (res: Response): Response => {
+    res.headers.set('referrer-policy', 'no-referrer');
+    res.headers.set('cache-control', 'no-store');
+    return res;
+  };
+  if (!optional && isPublic(pathname)) return page();
 
   // A __data.json path is a page's data request, never an API call: Kit runs no endpoint for one.
   const api = !pathname.endsWith(DATA) && (isApi(pathname) || isApi(event.route?.id ?? ''));
@@ -106,21 +119,24 @@ export const handle: Handle = async ({ event, resolve }) => {
   // `ended` is a dead or expired handle: Sign in then says the session ran out (DESIGN 5.16). A display hint, which grants nothing.
   const signIn = (ended: boolean) =>
     new Response(null, { status: 303, headers: { location: `/sign-in?${new URLSearchParams({ ...(ended ? { ended: '1' } : {}), next: safeNext(pathname + search) })}` } });
+  const clearDead = (res: Response): Response => {
+    res.headers.append('set-cookie', `${HANDLE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
+    return res;
+  };
   // An API caller gets a status and a code where a page gets a redirect; a dead handle's cookie is cleared on either.
   const unauthenticated = (ended = false) => {
     const res = api ? refuse(401, 'unauthenticated') : signIn(ended);
-    if (ended) res.headers.append('set-cookie', `${HANDLE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
-    return res;
+    return ended ? clearDead(res) : res;
   };
   const handleValue = event.cookies.get(HANDLE_COOKIE);
-  if (!handleValue) return unauthenticated();
+  if (!handleValue) return optional ? guarded(await page()) : unauthenticated();
   let entered;
   try {
     entered = await enter(handleValue);
   } catch (e) {
     if (e instanceof NoLiveSession) {
       // A dead handle: clear the cookie so the browser does not look signed in, and go to sign-in.
-      return unauthenticated(true);
+      return optional ? clearDead(guarded(await page())) : unauthenticated(true);
     }
     throw e;
   }
@@ -128,12 +144,14 @@ export const handle: Handle = async ({ event, resolve }) => {
   // (where the set-up dialog opens, and returns to `next` after Finish, P2) except exactly two paths: that page and its __data.json. Never a prefix: the rest of /settings stays gated.
   if (entered.secondStepRequired && api) return refuse(403, 'second_step_required');
   if (entered.secondStepRequired && !SETUP_PATHS.has(pathname)) {
-    return new Response(null, { status: 303, headers: { location: `${SETUP_PATH}?${new URLSearchParams({ setup: '1', next: safeNext(pathname + search) })}` } });
+    const next = optional ?? safeNext(pathname + search);
+    const res = new Response(null, { status: 303, headers: { location: `${SETUP_PATH}?${new URLSearchParams({ setup: '1', next })}` } });
+    return optional ? guarded(res) : res;
   }
   event.locals.session = entered.shell;
   event.locals.handle = handleValue;
   event.locals.secondStepRequired = entered.secondStepRequired;
-  return signedInPage();
+  return optional ? guarded(await signedInPage()) : signedInPage();
 };
 
 // A 500 logs the route id and the error's type and code, never a URL or a message; the browser gets Kit's fixed text (R5, C-33).

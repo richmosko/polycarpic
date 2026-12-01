@@ -1,7 +1,7 @@
 // handleAuthRequest (POLY-86 ruling R4; seceng S1, S14): runs BetterAuth for one /api/auth/* request inside the right
 // transaction of ours, and commits only when BetterAuth's answer is a success.
 import { isIP } from 'node:net';
-import { getIPFromHeader } from '@better-auth/core/utils/ip';
+import { clientAddressKey, type Ipv6Subnet } from './client-ip.ts';
 import { withAuthSession, withContextFreeTx, withSignInTx, type ClientMeta } from '@poly/db/auth';
 import { BUSY_HEADER, busyResponse, processHashLimiter, type HashLimiter } from './hash-limit.ts';
 import type { createAuth } from './index.ts';
@@ -129,8 +129,8 @@ const clientIpResolved = (request: Request): boolean => {
 };
 
 /** The key a request's place is counted under (H15): the rate limiter's own reading of the address, with one bucket for none. */
-function addressKey(request: Request, ipv6Subnet: 128 | 64 | 48 | 32 | undefined): string {
-  return getIPFromHeader(request.headers.get('x-forwarded-for') ?? '', { ipv6Subnet }) ?? 'unresolved';
+function addressKey(request: Request, ipv6Subnet: Ipv6Subnet | undefined): string {
+  return clientAddressKey(request.headers.get('x-forwarded-for'), ipv6Subnet);
 }
 
 /** The address (the single forwarded entry, when it is an address) and browser the sign-in service passes to the database (POLY-149 R3). */

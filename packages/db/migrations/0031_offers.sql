@@ -43,6 +43,8 @@ REVOKE SELECT (claimed_user_id, claimed_at) ON public.invitation FROM poly_app;-
 GRANT INSERT ON public.invitation TO poly_govern;--> statement-breakpoint
 GRANT UPDATE (token_hash, consented_at, declined_at, revoked_at, revoked_reason, signup_user_id, cap_refused_at) ON public.invitation TO poly_govern;--> statement-breakpoint
 GRANT SELECT (name, purged_at) ON public.entity TO poly_govern;--> statement-breakpoint
+GRANT SELECT (id, created_at, recipient_user_id, kind, payload, read_at) ON public.notification TO poly_govern;--> statement-breakpoint
+CREATE POLICY notification_govern_own_read ON public.notification FOR SELECT TO poly_govern USING (recipient_user_id = app.current_user_id());--> statement-breakpoint
 CREATE POLICY invitation_govern_issue ON public.invitation FOR INSERT TO poly_govern
   WITH CHECK (issued_via = 'owner' AND entity_id IS NOT NULL AND inviter_user_id = app.current_user_id() AND token_hash IS NULL
               AND claimed_at IS NULL AND consented_at IS NULL AND accepted_at IS NULL AND revoked_at IS NULL AND declined_at IS NULL);--> statement-breakpoint
@@ -519,6 +521,35 @@ CREATE FUNCTION app.note_new_account_cap(p_hash bytea, p_email text) RETURNS voi
   END
   $fn$;--> statement-breakpoint
 
+-- Addendum A1 (seceng N1, N2): the owner's notices. A row is returned only for a notice whose invitation the marker user sent, on
+-- the entity the notice names, while they still own it. Names come from the invitation, never from the payload.
+CREATE FUNCTION app.my_notices()
+  RETURNS TABLE (id uuid, kind text, entity_id uuid, entity_name text, subject text, role text, created_at timestamptz, read_at timestamptz)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = ''
+  AS $$
+    SELECT n.id,
+           CASE n.kind WHEN 'invitation.joined' THEN 'joined' WHEN 'invitation.declined' THEN 'declined'
+                       WHEN 'invitation.cap_reached' THEN 'cap_reached' ELSE 'cancelled' END,
+           e.id,
+           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+           pg_catalog.left(pg_catalog.regexp_replace(
+             CASE WHEN n.kind = 'invitation.joined' THEN (SELECT u.name FROM public."user" u WHERE u.id = i.claimed_user_id) ELSE i.email END,
+             '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+           i.role, n.created_at, n.read_at
+    FROM public.notification n
+    -- Compared as text: a payload that is not a uuid matches nothing and never raises.
+    JOIN public.invitation i ON i.id::text = n.payload ->> 'invitation_id'
+    JOIN public.entity e ON e.id = i.entity_id AND e.purged_at IS NULL
+    WHERE n.recipient_user_id = app.current_user_id()
+      AND (n.kind IN ('invitation.joined', 'invitation.declined', 'invitation.cap_reached')
+           OR (n.kind = 'invitation.revoked' AND n.payload ->> 'reason' = 'owner_transition'))
+      AND i.inviter_user_id = n.recipient_user_id AND i.entity_id::text = n.payload ->> 'entity_id'
+      AND app.member_role(i.entity_id, n.recipient_user_id) = 'owner'
+    ORDER BY n.created_at DESC, n.id DESC
+    LIMIT 20
+  $$;--> statement-breakpoint
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- (6) The replaced definers: the signatures, the owner and the grants are kept (CREATE OR REPLACE).
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -786,16 +817,19 @@ CREATE FUNCTION app.withdraw_offers_on_change() RETURNS trigger
 
 REVOKE EXECUTE ON FUNCTION app.issue_row(uuid, text, text, uuid, text), app.issue_invitation(uuid, text, text),
   app.issue_offer(uuid, uuid, text), app.withdraw_invitation(uuid), app.arm_invitation(uuid, bytea), app.accept_offer(uuid),
-  app.decline_offer(uuid), app.my_offers(), app.my_offer_by_token(bytea), app.entity_invitations(),
+  app.decline_offer(uuid), app.my_offers(), app.my_offer_by_token(bytea), app.entity_invitations(), app.my_notices(),
   app.note_new_account_cap(bytea, text), app.withdraw_offers_on_change() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.issue_invitation(uuid, text, text), app.issue_offer(uuid, uuid, text), app.withdraw_invitation(uuid),
-  app.accept_offer(uuid), app.decline_offer(uuid), app.my_offers(), app.my_offer_by_token(bytea), app.entity_invitations() TO poly_app;--> statement-breakpoint
+  app.accept_offer(uuid), app.decline_offer(uuid), app.my_offers(), app.my_offer_by_token(bytea), app.entity_invitations(),
+  app.my_notices() TO poly_app;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.note_new_account_cap(bytea, text) TO poly_auth;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.arm_invitation(uuid, bytea) TO poly_worker;--> statement-breakpoint
 -- CREATE TRIGGER needs EXECUTE for its creator; poly_owner holds it only for this file.
 GRANT EXECUTE ON FUNCTION app.withdraw_offers_on_change() TO poly_owner;--> statement-breakpoint
 
--- 0009's operator issuer with the reason on the one revocation it makes (invitation_revoked_pair_check).
+-- 0009's operator issuer with the reason on the one revocation it makes (invitation_revoked_pair_check). 0009 took EXECUTE from
+-- the owner, and the language validator asks for it: it is granted for the replacement and taken back (C12).
+GRANT EXECUTE ON FUNCTION app.issue_operator_invitation(text, bytea, boolean) TO poly_govern;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.issue_operator_invitation(p_email text, p_hash bytea, p_bootstrap boolean)
   RETURNS TABLE (o_invitation_id uuid, o_expires_at timestamptz)
   LANGUAGE plpgsql SECURITY DEFINER
@@ -839,6 +873,7 @@ CREATE OR REPLACE FUNCTION app.issue_operator_invitation(p_email text, p_hash by
     RETURN QUERY SELECT v_id, v_exp;
   END
   $$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.issue_operator_invitation(text, bytea, boolean) FROM poly_govern;--> statement-breakpoint
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- (7) The invoker functions and the triggers, on the tables' owner.

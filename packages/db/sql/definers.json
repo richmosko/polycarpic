@@ -41,7 +41,7 @@
   { "function": "app.attach_session_handle(p_session uuid, p_handle text)", "owner": "poly_authz", "execute": ["poly_auth"] },
   { "function": "app.enter_session(p_handle text)", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.session_needs_handle()", "owner": "poly_authz", "execute": [] },
-  { "function": "app.recent_auth_ok()", "owner": "poly_authz", "execute": ["poly_app"] },
+  { "function": "app.recent_auth_ok()", "owner": "poly_authz", "execute": ["poly_app", "poly_govern"] },
   { "function": "app.my_sessions()", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.begin_step_up(p_method text, p_webauthn_hash bytea)", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.complete_step_up(p_method text, p_challenge uuid, p_step bigint)", "owner": "poly_govern", "execute": ["poly_auth"] },
@@ -69,5 +69,18 @@
   { "function": "app.effective_owner_count(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
   { "function": "app.founder_seat_open(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
   { "function": "app.owner_transition()", "owner": "poly_govern", "execute": [] },
-  { "function": "app.my_entity_members()", "owner": "poly_authz", "execute": ["poly_app"] }
+  { "function": "app.my_entity_members()", "owner": "poly_authz", "execute": ["poly_app"] },
+  { "function": "app.member_role(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
+  { "function": "app.issue_invitation(p_entity uuid, p_email text, p_role text)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.issue_offer(p_entity uuid, p_user uuid, p_role text)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.withdraw_invitation(p_invitation uuid)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.arm_invitation(p_mail uuid, p_hash bytea)", "owner": "poly_govern", "execute": ["poly_worker"] },
+  { "function": "app.accept_offer(p_invitation uuid)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.decline_offer(p_invitation uuid)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.my_offers()", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.my_offer_by_token(p_hash bytea)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.entity_invitations()", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.my_notices()", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.note_new_account_cap(p_hash bytea, p_email text)", "owner": "poly_govern", "execute": ["poly_auth"] },
+  { "function": "app.withdraw_offers_on_change()", "owner": "poly_govern", "execute": [] }
 ]
