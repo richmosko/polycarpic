@@ -60,3 +60,7 @@ Lead decisions on seceng's conditions (`reviews/POLY-174/seceng-conditions.md` @
 1. C6.1 is accepted: a signed-out visitor sees "You've been invited to Polycarpic" and the two cards for every token, live or dead, and the page reads nothing from the database. The one dead-link text (F4) appears after sign-in, or as the sign-up refusal. This replaces F4's signed-out case; ux updates the drawing and wording. Passed over: showing the dead-link text signed out, which tells anyone holding a link whether it is still live.
 2. The cap values in §4 are accepted as recommended (10 sends a day per sender, 3 a day per address, 20 live per entity, 5 new accounts per user, 50 a day per instance), as instance settings.
 Not decided here: anything seceng marks as a risk acceptance.
+
+### @team-lead — 2026-12-01
+
+Lead decision (DECISIONS 2026-12-01, "An ordinary sign-in does not count as Confirm it's you at Accept"): after a sign-in, including a provider-only account's "sign in again" return, the press opens Confirm it's you once (code, backup code or passkey). seceng's recommendation, taken. Not decided: making a sign-in count as the check; that is a follow-up with its own security review. seceng's conditions for the tab-held pending action (page key, action name and ids only; used once; dropped after 10 minutes, on Cancel or on a different account; target re-read from the server) stand as its ruling.

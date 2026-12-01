@@ -1331,3 +1331,10 @@ Add new decisions ABOVE this comment, newest first.
 **Cost accepted:** a created Person belongs to its creator, and there is no hand-over when that person later signs up. Filed as POLY-175.
 **Alternatives considered:** Person stays one per account, made at sign-up.
 **Approved by:** Principal (2026-12-01).
+
+### 2026-12-01 — An ordinary sign-in does not count as "Confirm it's you" at Accept (POLY-174)
+**Decision:** someone who signs in and then presses Accept (or Lower, Remove, Send) is asked for Confirm it's you once: the code, a backup code or a passkey. Only a passed Confirm it's you or a first multi-factor authentication set-up in the last 5 minutes skips the prompt. This applies to a Google- or GitHub-only account returning from "sign in again" as well. It narrows the 2026-12-01 entry's "a check from the last 5 minutes counts", which the flow read as covering a sign-in a moment ago.
+**Why:** the database records a fresh check in two places only, a passed Confirm it's you and first set-up; a sign-in records nothing, even one that passed the code or passkey (seceng, read from the migrations, not run). The flow's wording assumed otherwise. Asking once more needs nothing built and is the stricter choice the Principal was offered with [P3].
+**Cost accepted:** one more prompt for a person who has just signed in to accept.
+**Alternatives considered:** make a sign-in with the code or passkey count as the check. That changes the rule for every step-up action (export, purge, linking a provider) and needs its own security review; filed as a follow-up, not built here.
+**Approved by:** team-lead under the Principal's delegation for POLY-174 (2026-12-01); listed in the loop's closing summary for the Principal to reverse.
