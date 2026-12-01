@@ -46,11 +46,11 @@ describe('root +layout.server load', () => {
     const out = await run({ locals: signedIn });
     expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'session', 'switcher']);
   });
-  it('the switcher carries only id, name and type per entity  [red if: a role, count or tax field leaks]', async () => {
+  it('the switcher carries only id, name, type and the callers own role per entity (A3.1)  [red if: a count, tax field or another member leaks]', async () => {
     const out = await run({ locals: signedIn });
     expect(out.switcher).toEqual([
-      { id: A, name: 'Ada (Person)', type: null },
-      { id: B, name: 'Trust B', type: 'trust' },
+      { id: A, name: 'Ada (Person)', type: null, role: 'owner' },
+      { id: B, name: 'Trust B', type: 'trust', role: 'owner' },
     ]);
   });
   it('reads once, through myShell  [red if: it reads the list and the members separately]', async () => {

@@ -383,6 +383,8 @@ test.describe('a viewer, the cluster', () => {
     await expect(cluster(page).getByTestId('cluster-more')).toHaveCount(0);
     const data = await (await page.request.get(`${base}/dashboard/__data.json?entity=${crowdTrust}`)).text();
     for (const other of ['Mona Owner', 'Jo Lee', 'Kai Mosko']) expect(data, other).not.toContain(other);
+    await switcher(page).click();
+    await expect(page.getByRole('menu').getByRole('menuitemradio', { name: /Crowd Trust/ }), 'A3.1: the own role in the row').toContainText('· Viewer');
   });
 });
 

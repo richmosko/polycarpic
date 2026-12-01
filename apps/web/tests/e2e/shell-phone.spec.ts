@@ -37,6 +37,7 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(page.getByTestId('sidebar')).toHaveCount(0);
       await expect(sheet(page)).toHaveCount(0);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await expect(page.getByRole('button', { name: 'More actions' }), 'A3.2: no page passes actions, so nothing renders').toHaveCount(0);
     });
 
     test('the selector trigger and its open list fit the width (several entities)  [red if: the trigger or the list runs past 390]', async ({ page }) => {
