@@ -9,7 +9,7 @@ import { sessionWithHandle } from './helpers/handle';
 import { newToken, tokenHash } from './helpers/invitation';
 import { must } from './helpers/sql';
 import {
-  ACCEPT_OFFER, MY_OFFERS, OPEN, accept, address, appSession, arm, byToken, emailOf, expire, household, issue, liveRow, myOffers, notices, offer, offered, ownerList, queuedTo,
+  ACCEPT_OFFER, DECLINE_OFFER, MY_OFFERS, OPEN, WITHDRAW, accept, address, appSession, arm, byToken, emailOf, expire, household, issue, liveRow, myOffers, notices, offer, offered, ownerList, queuedTo,
   sent, state, tryAccept, tryDecline, tryIssue, tryOffer, tryWithdraw, uncapInstanceMail, withSetting, writes,
 } from './helpers/offers';
 
@@ -317,6 +317,54 @@ describe('accept_offer', () => {
       expect(await c.commit()).toBeNull();
     } finally { await c.end(); await holder.end(); }
     expect(seated(h.entity, invitee.id)).toBe('viewer');
+  });
+
+  // The same shape for Decline and Withdraw (lead, after D1): no entity lock until the caller is the invitee, or for a withdraw an owner.
+  type Held = { holder: Awaited<ReturnType<typeof open>>; c: Awaited<ReturnType<typeof open>> };
+  const lockedEntity = async (entity: string, as: ReturnType<typeof appSession>): Promise<Held> => {
+    const holder = await open(db, { role: 'super' });
+    const c = await open(db, as);
+    await holder.q('SELECT 1 FROM public.entity WHERE id = $1 FOR UPDATE', [entity]);
+    return { holder, c };
+  };
+  const END = async ({ holder, c }: Held) => { await c.end(); await holder.end(); };
+
+  it.each([
+    // decline: a stranger and the owner (not the invitee); withdraw: a stranger and a manager (not an owner)
+    ['decline_offer', 'DECLINE_OFFER', (h: ReturnType<typeof household>) => [newUser(db).id, h.owner] as const],
+    ['withdraw_invitation', 'WITHDRAW', (h: ReturnType<typeof household>) => [newUser(db).id, h.manager] as const],
+  ] as const)('D1 shape, %s: an account that is not the invitee (decline) or an owner (withdraw), a stranger or a member included, takes no lock on the entity: under a held entity lock it answers not_found at once [red if: the entity is locked before the caller is known]', async (_fn, which, callers) => {
+    const h = household(db);
+    const invitee = newUser(db);
+    const s = await sent(db, h.owner, h.entity, invitee.email);
+    for (const user of callers(h)) {
+      const held = await lockedEntity(h.entity, appSession(db, user, { fresh: true }));
+      try {
+        await held.c.q("SET LOCAL lock_timeout = '1500ms'");
+        const refused = await caught(held.c.q(which === 'DECLINE_OFFER' ? DECLINE_OFFER : WITHDRAW, [s.id]));
+        expect([refused?.code, refused?.message], `${which} by ${user}`).toEqual(['P0001', 'not_found']);
+      } finally { await END(held); }
+    }
+    expect(state(db, s.id)).toEqual(OPEN);
+  });
+
+  it.each([
+    ['decline_offer', 'DECLINE_OFFER'],
+    ['withdraw_invitation', 'WITHDRAW'],
+  ] as const)('D1 shape positive, %s: the invitee (decline) or the owner (withdraw) still takes the entity lock: it waits for a holder, then succeeds [red if: the lock is dropped altogether]', async (_fn, which) => {
+    const h = household(db);
+    const invitee = newUser(db);
+    const s = await sent(db, h.owner, h.entity, invitee.email);
+    const held = await lockedEntity(h.entity, appSession(db, which === 'DECLINE_OFFER' ? invitee.id : h.owner, { fresh: true }));
+    try {
+      const pid = await pidOf(held.c);
+      const running = caught(held.c.q(which === 'DECLINE_OFFER' ? DECLINE_OFFER : WITHDRAW, [s.id]));
+      await waitingOnLock(db, [pid]);
+      expect(await held.holder.commit()).toBeNull();
+      expect(await running).toBeNull();
+      expect(await held.c.commit()).toBeNull();
+    } finally { await END(held); }
+    expect(state(db, s.id)).toEqual(which === 'DECLINE_OFFER' ? { ...OPEN, declined: true } : { ...OPEN, revoked: 'withdrawn' });
   });
 
   it('the address is compared without case [red if: an invitation to a lowercase address is dead for the account that spells it otherwise]', async () => {
