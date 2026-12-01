@@ -34,3 +34,16 @@ Kinds: **fix before merge** = untrue, broken, or unlike the drawing in a way a u
 ## Counts
 
 Fix before merge: 4 (avatar menu icons; avatar menu divider; "Home /" crumb; top-row border). Follow-up: 3 (current nav item colour in dark; avatar circle fill; Profile/Preferences drawn enabled).
+
+## Re-check at f73c95dc
+
+frontend-133's 12 re-shot screenshots (phone 390 and desktop 1280, light and dark: closed, selector open, avatar menu).
+
+| Fix before merge row | Result | Evidence |
+|---|---|---|
+| Avatar menu: icons | fixed | phone sheet avatar menu, light and dark: an icon on every item; desktop avatar menu likewise |
+| Avatar menu: divider | fixed | phone: no divider above Theme, one divider directly above Log out; desktop: one divider above Log out |
+| Desktop top row: "Home /" crumb | fixed | desktop closed and selector open, light and dark: "Dashboard" only |
+| Desktop top row: border | fixed | desktop closed and selector open, light and dark: no bottom border |
+
+4 of 4 fixed. One further desktop-only difference, which predates this loop: the wide avatar menu shows "Shortcuts" with no icon (drawn "Keyboard shortcuts" with one) and Theme as a three-item radio list (drawn as one Theme row). Kind: follow-up.
