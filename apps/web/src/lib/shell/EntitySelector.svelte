@@ -42,18 +42,17 @@
 {:else}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger
-      aria-label="Entity: {label}. Switch entity"
       class="hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring group flex min-w-0 shrink items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium [--surface:var(--background)] hover:[--surface:var(--accent)] focus-visible:ring-2 focus-visible:outline-none data-[state=open]:[--surface:var(--accent)] max-md:min-h-11 max-md:gap-2 max-md:py-1.5 max-md:pr-2 max-md:pl-2.5"
     >
-      <span class="truncate max-md:max-w-[136px]">{label}</span>
+      <!-- One flex item, so the name reads "Entity: <name>. Switch entity" with no break at the seams. -->
+      <span class="truncate max-md:max-w-[136px]"><span class="sr-only">Entity: </span>{label}<span class="sr-only">. Switch entity</span></span>
       {#if cluster}
         <span aria-hidden="true" data-testid="entity-cluster" class="flex shrink-0 items-center">
           {#each cluster.initials as initial, i (i)}
-            <!-- The initial is drawn from an attribute, not text: the trigger's name is its aria-label, and visible text it does not contain fails label-in-name (WCAG 2.5.3). -->
-            <span data-testid="cluster-avatar" data-initial={initial} class="bg-secondary text-secondary-foreground flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-(--surface) text-[10px] font-semibold before:content-[attr(data-initial)] {i > 0 ? '-ml-2' : ''}"></span>
+            <span data-testid="cluster-avatar" class="bg-secondary text-secondary-foreground flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-(--surface) text-[10px] font-semibold {i > 0 ? '-ml-2' : ''}">{initial}</span>
           {/each}
           {#if cluster.count > 3}
-            <span data-testid="cluster-more" data-count="+{cluster.count - 3}" class="bg-card text-muted-foreground -ml-2 flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold tracking-tighter shadow-[inset_0_0_0_1px_var(--input)] before:content-[attr(data-count)]"></span>
+            <span data-testid="cluster-more" class="bg-card text-muted-foreground -ml-2 flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold tracking-tighter shadow-[inset_0_0_0_1px_var(--input)]">+{cluster.count - 3}</span>
           {/if}
         </span>
       {/if}
