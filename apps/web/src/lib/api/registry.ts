@@ -1,4 +1,4 @@
-// Every /api/v1 route (POLY-129 R3): scripts/openapi.ts builds apps/web/openapi.json from this list, and registry.test.ts fails when
+// Every /api/v1 route (POLY-129 R3): scripts/openapi.ts builds apps/web/openapi/openapi.json from this list, and registry.test.ts fails when
 // a +server.ts under routes/api/v1 has a method that is not here.
 import type { z } from 'zod';
 import { createEntityBody, created, entityParams, entitySummary, errorBody, health, lowerMemberBody, member, memberParams } from './schemas.ts';

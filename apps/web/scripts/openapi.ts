@@ -1,12 +1,13 @@
-// Builds apps/web/openapi.json from the /api/v1 registry (POLY-129 R3): `node scripts/openapi.ts` in apps/web. Deterministic (object
+// Builds apps/web/openapi/openapi.json from the /api/v1 registry (POLY-129 R3): `node scripts/openapi.ts` in apps/web. Deterministic (object
 // keys sorted, no time or host), so CI's generated-output freshness step (infra/ci/generated.json) can compare it byte for byte.
+// It has a directory to itself: the freshness check compares directory trees, and reads a single file as always fresh (POLY-143).
 // Zod's own z.toJSONSchema writes every schema; no other library.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { ROUTES, type ApiRoute } from '../src/lib/api/registry.ts';
 
-const OUT = fileURLToPath(new URL('../openapi.json', import.meta.url));
+const OUT_DIR = fileURLToPath(new URL('../openapi/', import.meta.url));
 const SESSION = 'session';
 
 function jsonSchema(schema: z.ZodType, io: 'input' | 'output'): Record<string, unknown> {
@@ -54,4 +55,5 @@ const document = {
   paths,
 };
 
-writeFileSync(OUT, `${JSON.stringify(sorted(document), null, 2)}\n`);
+mkdirSync(OUT_DIR, { recursive: true });
+writeFileSync(`${OUT_DIR}openapi.json`, `${JSON.stringify(sorted(document), null, 2)}\n`);

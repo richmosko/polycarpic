@@ -28,7 +28,7 @@ describe('the /api/v1 registry', () => {
   });
 
   it('openapi.json has exactly the registered operations  [red if: a route was added without regenerating]', () => {
-    const doc = JSON.parse(readFileSync(join(here, '..', '..', '..', 'openapi.json'), 'utf8')) as { openapi: string; paths: Record<string, Record<string, unknown>> };
+    const doc = JSON.parse(readFileSync(join(here, '..', '..', '..', 'openapi', 'openapi.json'), 'utf8')) as { openapi: string; paths: Record<string, Record<string, unknown>> };
     expect(doc.openapi).toBe('3.1.0');
     const documented = Object.entries(doc.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`)).sort();
     expect(documented).toEqual(registered);

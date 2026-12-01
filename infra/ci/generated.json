@@ -15,7 +15,7 @@
       "name": "openapi",
       "mode": "regenerate",
       "root": "apps/web",
-      "output": "openapi.json",
+      "output": "openapi",
       "link": ["node_modules"],
       "skip": [".svelte-kit", ".turbo", "build", "playwright-report", "test-results"],
       "command": ["node", "scripts/openapi.ts"],
