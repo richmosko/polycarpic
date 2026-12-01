@@ -20,7 +20,7 @@ export const load: LayoutServerLoad = ({ locals, url, cookies }) => {
   // layout's, and /entities has an `entities` of its own). Nothing else of the member rows leaves the server (S14).
   return myShell(locals.handle).then(({ entities, members }) => {
     const current = resolveEntity(entities, url.searchParams.get('entity'), readEntityHint(cookies.get(ENTITY_HINT), entities));
-    const switcher: SwitcherEntry[] = entities.map((e) => ({ id: e.id, name: entityLabel(e), type: e.type }));
+    const switcher: SwitcherEntry[] = entities.map((e) => ({ id: e.id, name: entityLabel(e), type: e.type, role: e.role }));
     return { ...shell, switcher, current, cluster: clusterOf(members, current) };
   });
 };

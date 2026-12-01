@@ -1,10 +1,10 @@
 // The one place that decides the current entity, the avatar cluster and the entity carrier (POLY-133 R1). Pure: no I/O.
-import type { EntityMember } from '@poly/auth/web';
+import type { EntityMember, Role } from '@poly/auth/web';
 import { initialOf } from './entity-switcher';
 
 export const ENTITY_HINT = 'poly-entity';
 
-export type SwitcherEntry = { id: string; name: string; type: string | null };
+export type SwitcherEntry = { id: string; name: string; type: string | null; role: Role };
 export type Cluster = { initials: string[]; count: number };
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

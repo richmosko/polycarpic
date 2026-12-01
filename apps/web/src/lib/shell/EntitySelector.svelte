@@ -15,7 +15,9 @@
 
   const label = $derived(entities.find((e) => e.id === current)?.name ?? 'Entity');
   /** "trust" reads "Trust"; an entity of the user's own type has none to name. */
-  const typeWord = (type: string | null): string => (type ? type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ') : '');
+  const word = (key: string): string => key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
+  /** "Trust · Owner": the entity's type, then the caller's own role on it. */
+  const line = (e: SwitcherEntry): string => [e.type, e.role].filter((k): k is string => !!k).map(word).join(' · ');
   const item = 'data-highlighted:bg-accent flex cursor-pointer items-center gap-2.5 rounded-sm outline-none';
 </script>
 
@@ -45,12 +47,12 @@
     >
       <span class="truncate max-md:max-w-[136px]">{label}</span>
       {#if cluster}
-        <span aria-hidden="true" data-testid="avatar-cluster" class="flex shrink-0 items-center">
+        <span aria-hidden="true" data-testid="entity-cluster" class="flex shrink-0 items-center">
           {#each cluster.initials as initial, i (i)}
-            <span class="bg-secondary text-secondary-foreground flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-(--surface) text-[10px] font-semibold {i > 0 ? '-ml-2' : ''}">{initial}</span>
+            <span data-testid="cluster-avatar" class="bg-secondary text-secondary-foreground flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-(--surface) text-[10px] font-semibold {i > 0 ? '-ml-2' : ''}">{initial}</span>
           {/each}
           {#if cluster.count > 3}
-            <span data-testid="avatar-overflow" class="bg-card text-muted-foreground -ml-2 flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold tracking-tighter shadow-[inset_0_0_0_1px_var(--input)]">+{cluster.count - 3}</span>
+            <span data-testid="cluster-more" class="bg-card text-muted-foreground -ml-2 flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold tracking-tighter shadow-[inset_0_0_0_1px_var(--input)]">+{cluster.count - 3}</span>
           {/if}
         </span>
       {/if}
@@ -75,7 +77,7 @@
                 <span aria-hidden="true" class="bg-secondary text-secondary-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold">{initialOf(entity.name)}</span>
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="truncate text-sm {checked ? 'font-semibold' : 'font-medium'}">{entity.name}</span>
-                  {#if entity.type}<span class="text-muted-foreground text-xs">{typeWord(entity.type)}</span>{/if}
+                  <span class="text-muted-foreground text-xs">{line(entity)}</span>
                 </span>
                 {#if checked}<Icon name="check" class="text-primary size-[18px] shrink-0" stroke={2.25} />{/if}
               {/snippet}
