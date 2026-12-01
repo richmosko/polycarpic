@@ -6,6 +6,10 @@ FROM caddy:2.11.9-builder@sha256:f9beaa5ddbe7df6f26ebbcf9cbf44e05a1917b9bba464f0
 RUN XCADDY_SETCAP=0 xcaddy build v2.11.9 --replace golang.org/x/net=golang.org/x/net@v0.62.0 --output /usr/bin/caddy
 
 FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+# CVE-2026-124709 (HIGH): the pinned base ships OpenSSL 3.5.9-r0, and the 2.11.9 tag on the registry is this same digest. A floor, not `=`:
+# Alpine's index keeps one version per branch (3.5.10-r0 had already replaced the fixing 3.5.9-r2 on 2026-12-01), so an exact pin stops
+# resolving at the next release. From the base's own signed repositories only. Drop the line when the pinned base carries 3.5.9-r2 or later.
+RUN apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 # A locked placeholder account (random password nobody holds) so the Caddyfile adapts without the secret. Compose
