@@ -95,6 +95,17 @@ const shownName = (s: string): string =>
     .slice(0, 80)
     .join('');
 
+/**
+ * M1 (C8, C9: exactly one link): a name a mail client could turn into a link is left out, whole. A scheme, "www.", an "@", or a
+ * dot (or an ideographic full stop) followed by two or more letters. No look-alike defanging; the app's pages keep the real name.
+ */
+const LINK_SHAPED = /:\/\/|www\.|@|[\p{L}\p{N}\p{M}_-][.\u3002\uFF0E\uFF61][\p{L}\p{M}]{2,}/iu;
+const mailedName = (s: string, fallback: 'Someone' | 'an entity'): { name: string; left: boolean } => {
+  const name = shownName(s);
+  return LINK_SHAPED.test(name) ? { name: fallback, left: true } : { name, left: false };
+};
+const leftOut = (what: 'invitation' | 'offer'): string => `A name was left out of this email to keep it safe. You\u2019ll see the full ${what} after you sign in.`;
+
 const INVITED_TO: Record<OfferedRole, readonly [verb: string, article: string]> = {
   viewer: ['see', 'a viewer'],
   manager: ['help manage', 'a manager'],
@@ -108,13 +119,15 @@ const ROLE_SENTENCE: Record<OfferedRole, string> = {
 
 /** The one email an invitation sends: the same for every address, with one link (C8-C10). */
 export const invitationMail = (o: { inviterName: string; entityName: string; role: OfferedRole; link: string }): Body => {
-  const inviter = shownName(o.inviterName);
-  const entity = shownName(o.entityName);
+  const from = mailedName(o.inviterName, 'Someone');
+  const to = mailedName(o.entityName, 'an entity');
+  const [inviter, entity] = [from.name, to.name];
   const [verb, article] = INVITED_TO[o.role];
   return {
     subject: `${inviter} invited you to ${entity} on Polycarpic`,
     text: [
       `${inviter} invited you to ${verb} ${entity} on Polycarpic as ${article}. ${ROLE_SENTENCE[o.role]}`,
+      ...(from.left || to.left ? [leftOut('invitation')] : []),
       'Open this link to accept. If you don’t have an account yet, you’ll create one.',
       `Open the invitation:\n${o.link}`,
       'Before you can open what’s shared with you, Polycarpic asks you to set up multi-factor authentication: a quick check each time you sign in that it’s really you, usually Face ID or your fingerprint on your phone. It takes about two minutes.',
@@ -125,13 +138,15 @@ export const invitationMail = (o: { inviterName: string; entityName: string; rol
 
 /** The email a role offer sends a seated member, with one link. */
 export const roleOfferMail = (o: { inviterName: string; entityName: string; role: OfferedRole; currentRole: OfferedRole; link: string }): Body => {
-  const inviter = shownName(o.inviterName);
-  const entity = shownName(o.entityName);
+  const from = mailedName(o.inviterName, 'Someone');
+  const to = mailedName(o.entityName, 'an entity');
+  const [inviter, entity] = [from.name, to.name];
   const now = INVITED_TO[o.currentRole][1];
   return {
     subject: `${inviter} offered you the ${o.role} role on ${entity}`,
     text: [
       `${inviter} offered you the ${o.role} role on ${entity}, where you’re ${now} now. ${ROLE_SENTENCE[o.role]}`,
+      ...(from.left || to.left ? [leftOut('offer')] : []),
       'Open this link to see the offer and accept or decline it. You’ll also find it in Polycarpic, under Notifications.',
       `Open the offer:\n${o.link}`,
       'Accepting asks you to confirm it’s you: your password and code, or a passkey.',

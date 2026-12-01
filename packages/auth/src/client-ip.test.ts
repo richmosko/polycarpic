@@ -3,7 +3,7 @@
 import { getIPFromHeader } from '@better-auth/core/utils/ip';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clientAddressKey } from './client-ip.ts';
+import { clientAddressKey } from './web/client-ip.ts';
 
 const theirs = (v: string | null): string => getIPFromHeader(v ?? '', { ipv6Subnet: 64 }) ?? 'unresolved';
 
@@ -44,7 +44,7 @@ describe('clientAddressKey', () => {
   });
 
   it('imports node:net and nothing else  [red if: web is given BetterAuth code again]', () => {
-    const src = readFileSync(new URL('./client-ip.ts', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('./web/client-ip.ts', import.meta.url), 'utf8');
     expect([...src.matchAll(/^import .*? from '([^']+)';$/gm)].map((m) => m[1])).toEqual(['node:net']);
   });
 });

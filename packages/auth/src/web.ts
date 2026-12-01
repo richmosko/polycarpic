@@ -43,7 +43,7 @@ import { readSecondStep, type SecondStep } from './web/second-step.ts';
 import { HttpError, listSessions, revokeSession, type SessionRow } from './web/sessions.ts';
 
 export { HttpError, listSessions, revokeSession, type SessionRow, type SecondStep };
-export { clientAddressKey } from './client-ip.ts';
+export { clientAddressKey, UNRESOLVED } from './web/client-ip.ts';
 export type { AcceptResult, MyOffer, Notice, NoticeKind, OfferLookup, OfferStatus, PendingInvitation };
 export { CREATABLE_TYPES, TAX_BY_TYPE, type CreatableType, type EntityMember, type EntitySummary, type LowerRole, type Role, type TaxClassification };
 

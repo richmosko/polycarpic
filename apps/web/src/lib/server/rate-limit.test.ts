@@ -23,10 +23,17 @@ describe('the offer rate limiter', () => {
     expect(limiter.take('lookup', 'fresh2', '10.0.0.10')).toBe(true);
   });
 
-  it('two spoofed leading x-forwarded-for values from one client share one bucket [red if: the header is parsed here and its leftmost value keys the bucket]', () => {
+  it('a spoofed leading x-forwarded-for value makes no bucket: the named address keeps its own, and the account limit holds [red if: the leftmost value keys a bucket]', () => {
     const { limiter } = clock();
-    for (let i = 0; i < PER_ADDRESS; i++) expect(limiter.take('lookup', `u${i}`, `198.51.100.${i}, 10.0.0.9`)).toBe(true);
-    expect(limiter.take('lookup', 'fresh', '203.0.113.200, 10.0.0.9')).toBe(false);
+    for (let i = 0; i < PER_ADDRESS + 5; i++) expect(limiter.take('lookup', `u${i}`, '198.51.100.9, 10.0.0.9')).toBe(true);
+    for (let i = 0; i < PER_ADDRESS; i++) expect(limiter.take('lookup', `v${i}`, '198.51.100.9'), String(i)).toBe(true);
+    for (let i = 0; i < PER_ACCOUNT; i++) limiter.take('lookup', 'one', `198.51.100.${i}, 10.0.0.9`);
+    expect(limiter.take('lookup', 'one', '203.0.113.200, 10.0.0.9')).toBe(false);
+  });
+
+  it('clients whose addresses do not resolve never share a bucket [red if: unresolved is a key]', () => {
+    const { limiter } = clock();
+    for (let i = 0; i < PER_ADDRESS * 2; i++) expect(limiter.take('send', `u${i}`, i % 2 ? null : 'garbage'), String(i)).toBe(true);
   });
 
   it('counts IPv6 by its /64 [red if: each IPv6 address has its own bucket]', () => {

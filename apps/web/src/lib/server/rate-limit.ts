@@ -1,6 +1,7 @@
 // The offer routes' rate limits (POLY-174 R3, C26): in memory, fixed one-minute windows, one web process (a restart resets them).
-// Each action counts per account and per client address; the address is the sign-in service's own reading (seceng O6).
-import { clientAddressKey, HttpError } from '@poly/auth/web';
+// Each action counts per account and per client address; the address is the reading the sign-in service shares (seceng O6). A
+// request whose address does not resolve counts per account only: unresolved requests never share a bucket.
+import { clientAddressKey, HttpError, UNRESOLVED } from '@poly/auth/web';
 
 export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup';
 
@@ -25,7 +26,8 @@ export function createRateLimiter(now: () => number = Date.now) {
         counts.clear();
       }
       const account = count(`${action} account ${userId}`);
-      const address = count(`${action} address ${clientAddressKey(forwardedFor)}`);
+      const key = clientAddressKey(forwardedFor);
+      const address = key === UNRESOLVED ? 0 : count(`${action} address ${key}`);
       return account <= PER_ACCOUNT && address <= PER_ADDRESS;
     },
   };

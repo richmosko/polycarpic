@@ -1,7 +1,7 @@
 // handleAuthRequest (POLY-86 ruling R4; seceng S1, S14): runs BetterAuth for one /api/auth/* request inside the right
 // transaction of ours, and commits only when BetterAuth's answer is a success.
 import { isIP } from 'node:net';
-import { clientAddressKey, type Ipv6Subnet } from './client-ip.ts';
+import { clientAddressKey, type Ipv6Subnet } from './web/client-ip.ts';
 import { withAuthSession, withContextFreeTx, withSignInTx, type ClientMeta } from '@poly/db/auth';
 import { BUSY_HEADER, busyResponse, processHashLimiter, type HashLimiter } from './hash-limit.ts';
 import type { createAuth } from './index.ts';
