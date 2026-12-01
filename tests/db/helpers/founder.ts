@@ -6,6 +6,7 @@ import { server, url } from './pg';
 import { must } from './sql';
 import { seedInvitation, seedOwnerEntity, tokenHash, type Role } from './invitation';
 import { withHandle } from './handle';
+import { ACCEPT_OFFER, appSession, offered } from './offers';
 
 export const FOUNDER_MSG = 'the founding owner must hold owner';
 export const OWN_PERSON_MSG = 'a user keeps owner on their own Person';
@@ -107,13 +108,19 @@ export const seat = (db: string, entity: string, user: string, role: 'viewer' | 
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${user}', '${role}')`, db);
 };
 export const RAISE = `UPDATE public.membership SET role = $3 WHERE entity_id = $1 AND user_id = $2`;
-/** The sole owner's direct raise, through poly_app: the 1 -> 2 write of ruling R6. */
-export const raise = (db: string, by: string, entity: string, user: string, role: Role = 'owner') =>
-  committed(db, { role: 'poly_app', user: by }, async (q) => {
-    const r = await q(RAISE, [entity, user, role]);
-    expect(r.rowCount, 'the raise changed one row').toBe(1);
+/**
+ * POLY-174 (SC C2.1): a raise is an offer the member accepts; poly_app's direct UPDATE is 42501 raise_needs_offer (offers.test.ts).
+ * The sole owner offers, the offer is armed, the member accepts: for a role of owner this is the 1 -> 2 write of POLY-90 R6, made by
+ * the accept. Both must be enrolled. Returns that transaction's now(). RAISE above stays for the tests of the refused statement.
+ */
+export async function raise(db: string, by: string, entity: string, user: string, role: Role = 'owner'): Promise<string> {
+  const s = await offered(db, by, entity, user, role);
+  return committed(db, appSession(db, user, { fresh: true }), async (q) => {
+    const r = await q(ACCEPT_OFFER, [s.id]);
+    expect(r.rows[0].result, 'the accepted offer raised the member').toBe('raised');
     return (await q('SELECT now()::text AS t')).rows[0].t as string;
   });
+}
 /** A Business of `founder` with a second owner `co`, made by the real raise. */
 export async function twoOwners(db: string): Promise<{ founder: string; co: string; entity: string }> {
   const b = business(db);
@@ -134,7 +141,9 @@ export function invite(db: string, entity: string, by: string, o: { role?: Role;
   const email = o.email ?? `inv-${tag()}@qa.test`;
   const token = seedInvitation({ db, email, role: o.role ?? 'viewer', entityId: entity, as: by });
   const id = must(`SELECT id FROM public.invitation WHERE token_hash = decode('${tokenHash(token).toString('hex')}', 'hex')`, db).rows[0]![0]!;
-  if (o.claimedBy) claimAsSuper(db, id, o.claimedBy);
+  // POLY-174 (SC C2.2): only a consented row is seated at enrolment and outlives its expiry, so a fixture "claimed and pending" row is
+  // claimed AND consented, what Accept writes. claimAsSuper alone is a claim without Accept (sign-up's), which seats nothing.
+  if (o.claimedBy) { claimAsSuper(db, id, o.claimedBy); must(`UPDATE public.invitation SET consented_at = now() WHERE id = '${id}'`, db); }
   if (o.expired) must(`UPDATE public.invitation SET expires_at = now() - interval '1 minute' WHERE id = '${id}'`, db);
   return { id, token, email };
 }

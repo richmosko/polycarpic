@@ -1,11 +1,14 @@
 // POLY-174 (ruling process/cairn/reviews/POLY-174/ruling.md R3, R8): the offer routes on a real database, through the real hooks
 // (helpers/web-api.ts). Every refusal asserts its status AND its code, and has a positive case. Titles end [red if: <mutation>].
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { sessionWithHandle } from './helpers/handle';
+import { claimAsSuper, raise } from './helpers/founder';
+import { HANDLE_COOKIE, sessionWithHandle } from './helpers/handle';
+import { newToken } from './helpers/invitation';
+import { pgmod } from './helpers/second-step';
 import { must } from './helpers/sql';
-import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
-import { address, queuedTo, writes } from './helpers/offers';
+import { ORIGIN, api, connect, disconnect, refusal, refused, signedIn, type Answer, type Opts } from './helpers/web-api';
+import { address, arm, emailOf, expire, queuedTo, withSetting, writes } from './helpers/offers';
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
@@ -93,5 +96,455 @@ describe('thin slice: POST and GET /api/v1/entities/{id}/invitations', () => {
     expect(writes(db)).toEqual(before);
     const r = await send(t.owner, t.entity, { email, role: 'viewer' });
     expect(r.status, r.text).toBe(201);
+  });
+});
+
+// ============================================================================ the rest of R3
+type Trio = Awaited<ReturnType<typeof trio>>;
+const offerPath = (entity: string) => `/api/v1/entities/${entity}/offers`;
+const offerTo = (who: { handle: string }, entity: string, body: unknown) => api('POST', offerPath(entity), { handle: who.handle, body });
+const withdraw = (who: { handle: string }, id: string) => api('DELETE', `/api/v1/invitations/${id}`, { handle: who.handle });
+const mine = (who: { handle: string }) => api('GET', '/api/v1/me/offers', { handle: who.handle });
+const lookup = (who: { handle: string }, token: unknown, o: Opts = {}) => api('POST', '/api/v1/me/offers/lookup', { handle: who.handle, body: { token }, ...o });
+const acceptIt = (who: { handle: string }, id: string, o: Opts = {}) => api('POST', `/api/v1/me/offers/${id}/accept`, { handle: who.handle, body: {}, ...o });
+const declineIt = (who: { handle: string }, id: string, o: Opts = {}) => api('POST', `/api/v1/me/offers/${id}/decline`, { handle: who.handle, body: {}, ...o });
+/** A session of the same account with no step-up stamp. */
+const stale = (who: Person): { handle: string } => sessionWithHandle(db, who.id);
+const emailFor = (who: Person) => emailOf(db, who.id);
+const roleIn = (entity: string, user: string): string => must(`SELECT role FROM public.membership WHERE entity_id = '${entity}' AND user_id = '${user}'`, db).rows[0]?.[0] ?? '';
+
+/** A send through the API, then armed as the worker would arm it. */
+async function sentByApi(t: Trio, to: string, role = 'viewer'): Promise<{ id: string; token: string }> {
+  const r = await send(t.owner, t.entity, { email: to, role });
+  expect(r.status, r.text).toBe(201);
+  return { id: r.body.id, token: arm(db, r.body.id) };
+}
+async function invitedUser(name = 'Ivy Invitee'): Promise<Person> {
+  const u = signedIn(db, { name });
+  expect((await api('GET', '/api/v1/entities', { handle: u.handle })).status).toBe(200);
+  return u;
+}
+
+describe('POST /api/v1/entities/{id}/invitations: the other answers', () => {
+  const bad: [string, unknown][] = [
+    ['no email', { role: 'viewer' }],
+    ['not an address', { email: 'ana', role: 'viewer' }],
+    ['255 characters', { email: `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(59)}.t`, role: 'viewer' }],
+    ['no role', { email: 'ana@qa.test' }],
+    ['an unknown role', { email: 'ana@qa.test', role: 'admin' }],
+    ['an extra key', { email: 'ana@qa.test', role: 'viewer', expiresAt: '2099-01-01T00:00:00Z' }],
+    ['null', null],
+  ];
+  it.each(bad)('400 invalid with nothing written: %s [red if: the schema is not strict]', async (_what, body) => {
+    const t = await trio();
+    const before = writes(db);
+    expect(refusal(await send(t.owner, t.entity, body))).toEqual(refused(400, 'invalid'));
+    expect(writes(db)).toEqual(before);
+    expect((await send(t.owner, t.entity, { email: address(), role: 'viewer' })).status).toBe(201);
+  });
+
+  it('SC C6.4, R8.4: an address with an account and one without answer byte for byte alike but for the id, each with one queued mail; at the address cap both answer the same and queue nothing [red if: the answer or the mail differs by account]', async () => {
+    const t = await trio();
+    const known = await invitedUser();
+    const addresses = [emailFor(known), address()];
+    const answers = [];
+    for (const to of addresses) {
+      const r = await send(t.owner, t.entity, { email: to, role: 'viewer' });
+      answers.push({ status: r.status, body: r.text.replace(r.body.id, 'ID'), mails: queuedTo(db, to).length });
+    }
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]).toMatchObject({ status: 201, mails: 1 });
+    await withSetting(db, 'invite_mails_per_address_day', 1, async () => {
+      const capped = [];
+      for (const to of addresses) {
+        const r = await send(t.owner, t.entity, { email: to, role: 'viewer' });
+        capped.push({ status: r.status, body: r.text.replace(r.body.id, 'ID'), mails: queuedTo(db, to).length });
+      }
+      expect(capped[0]).toEqual(capped[1]);
+      expect(capped[0]).toEqual(answers[0]);
+    });
+  });
+
+  it('409 already_member for a seated member\'s address; 409 send_limit at the sender cap; each writes nothing [red if: either database refusal is unmapped]', async () => {
+    const t = await trio();
+    let before = writes(db);
+    expect(refusal(await send(t.owner, t.entity, { email: emailFor(t.viewer).toUpperCase(), role: 'manager' }))).toEqual(refused(409, 'already_member'));
+    expect(writes(db)).toEqual(before);
+    await withSetting(db, 'invite_sends_per_user_day', 0, async () => {
+      before = writes(db);
+      expect(refusal(await send(t.owner, t.entity, { email: address(), role: 'viewer' }))).toEqual(refused(409, 'send_limit'));
+      expect(writes(db)).toEqual(before);
+    });
+    expect((await send(t.owner, t.entity, { email: address(), role: 'viewer' })).status).toBe(201);
+  });
+
+  it('a manager, a viewer, a non-member, an unknown entity and a malformed id are 404 not_found with nothing written [red if: one of them can send]', async () => {
+    const t = await trio();
+    const outsider = await invitedUser('Otto Out');
+    const before = writes(db);
+    for (const [who, entity] of [[t.manager, t.entity], [t.viewer, t.entity], [outsider, t.entity], [t.owner, NOWHERE], [t.owner, 'not-a-uuid']] as const) {
+      expect(refusal(await send(who, entity, { email: address(), role: 'viewer' }))).toEqual(refused(404, 'not_found'));
+    }
+    expect(writes(db)).toEqual(before);
+  });
+
+  it('O1: on a two-owner entity an invite and an offer are 409 multi_owner with no row and no mail [red if: the definers rely on the gate trigger]', async () => {
+    const t = await trio();
+    await raise(db, t.owner.id, t.entity, t.manager.id);
+    const fresh = sessionWithHandle(db, t.owner.id, { fresh: true });
+    const before = writes(db);
+    expect(refusal(await send(fresh, t.entity, { email: address(), role: 'viewer' }))).toEqual(refused(409, 'multi_owner'));
+    expect(refusal(await offerTo(fresh, t.entity, { userId: t.viewer.id, role: 'manager' }))).toEqual(refused(409, 'multi_owner'));
+    expect(writes(db)).toEqual(before);
+    const single = await trio();
+    expect((await send(single.owner, single.entity, { email: address(), role: 'viewer' })).status).toBe(201);
+  });
+});
+
+describe('POST /api/v1/entities/{id}/offers', () => {
+  it('201 {id}, listed with offerUserId; the same or a lower role is 409 not_higher; the owner\'s own row and a non-member are 404 [red if: the refusals are unmapped or live only in the page]', async () => {
+    const t = await trio();
+    const outsider = await invitedUser('Otto Out');
+    const before = writes(db);
+    expect(refusal(await offerTo(t.owner, t.entity, { userId: t.manager.id, role: 'manager' }))).toEqual(refused(409, 'not_higher'));
+    for (const userId of [t.owner.id, outsider.id]) expect(refusal(await offerTo(t.owner, t.entity, { userId, role: 'owner' }))).toEqual(refused(404, 'not_found'));
+    expect(refusal(await offerTo(t.manager, t.entity, { userId: t.viewer.id, role: 'manager' }))).toEqual(refused(404, 'not_found'));
+    expect(writes(db)).toEqual(before);
+    const r = await offerTo(t.owner, t.entity, { userId: t.viewer.id, role: 'manager' });
+    expect(r.status, r.text).toBe(201);
+    expect(Object.keys(r.body)).toEqual(['id']);
+    expect((await listed(t.owner, t.entity)).body.map((x: any) => [x.id, x.offerUserId, x.status])).toEqual([[r.body.id, t.viewer.id, 'sent']]);
+  });
+
+  it('400 invalid for viewer, a user id that is not a uuid and an extra key; 403 step_up_required with no stamp; nothing written [red if: viewer can be offered, or the stamp is not asked]', async () => {
+    const t = await trio();
+    const before = writes(db);
+    for (const body of [{ userId: t.viewer.id, role: 'viewer' }, { userId: 'x', role: 'manager' }, { userId: t.viewer.id, role: 'manager', email: 'a@qa.test' }]) {
+      expect(refusal(await offerTo(t.owner, t.entity, body)), JSON.stringify(body)).toEqual(refused(400, 'invalid'));
+    }
+    expect(refusal(await offerTo(stale(t.owner), t.entity, { userId: t.viewer.id, role: 'manager' }))).toEqual(refused(403, 'step_up_required'));
+    expect(writes(db)).toEqual(before);
+    expect((await offerTo(t.owner, t.entity, { userId: t.viewer.id, role: 'manager' })).status).toBe(201);
+  });
+});
+
+describe('DELETE /api/v1/invitations/{id}', () => {
+  it('a manager, another owner and a malformed id are 404; the owner withdraws with no stamp: 204; again: 404 [red if: withdraw asks a stamp or any member may do it]', async () => {
+    const t = await trio();
+    const other = await trio();
+    const s = await sentByApi(t, address());
+    const before = writes(db);
+    for (const [who, id] of [[t.manager, s.id], [other.owner, s.id], [t.owner, NOWHERE], [t.owner, 'not-a-uuid']] as const) expect(refusal(await withdraw(who, id))).toEqual(refused(404, 'not_found'));
+    expect(writes(db)).toEqual(before);
+    const r = await withdraw(stale(t.owner), s.id);
+    expect([r.status, r.text], r.text).toEqual([204, '']);
+    expect(refusal(await withdraw(t.owner, s.id))).toEqual(refused(404, 'not_found'));
+    expect((await listed(t.owner, t.entity)).body).toEqual([]);
+  });
+});
+
+describe('GET /api/v1/me/offers', () => {
+  it('SC C6.5: the invitee gets exactly the MyOffer fields; the owner and a stranger get []; no address and no token in the body [red if: a field is added or missing, or another account sees the row]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const s = await sentByApi(t, emailFor(u), 'manager');
+    const r = await mine(u);
+    expect(r.status, r.text).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(r.body).toHaveLength(1);
+    expect(Object.keys(r.body[0]).sort()).toEqual(['currentRole', 'entityId', 'entityName', 'expiresAt', 'id', 'inviterName', 'role', 'waiting']);
+    expect(r.body[0]).toMatchObject({ id: s.id, entityId: t.entity, entityName: 'The Trio Trust', inviterName: 'Olive Owner', role: 'manager', currentRole: null, waiting: false });
+    expect(r.text).not.toContain('@');
+    expect(r.text).not.toContain(s.token);
+    for (const who of [t.owner, await invitedUser('Sam Stranger')]) expect((await mine(who)).body).toEqual([]);
+  });
+});
+
+describe('POST /api/v1/me/offers/lookup', () => {
+  it('the invited account: {id}; after Accept: {joinedEntity}; no-store; the token is not echoed [red if: a field is added]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const s = await sentByApi(t, emailFor(u));
+    const r = await lookup(u, s.token);
+    expect([r.status, r.body], r.text).toEqual([200, { id: s.id }]);
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect((await acceptIt(u, s.id)).status).toBe(200);
+    expect((await lookup(u, s.token)).body).toEqual({ joinedEntity: t.entity });
+  });
+
+  it('SC 7.14, R8.10: wrong account, expired, withdrawn, replaced, declined, cancelled at 1 -> 2, used by another account and unknown all answer one 404 body, byte for byte [red if: one dead case has its own status or text]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const dead: [string, () => Promise<string>][] = [
+      ['wrong account', async () => (await sentByApi(t, address())).token],
+      ['expired', async () => { const s = await sentByApi(t, emailFor(u)); expire(db, s.id); return s.token; }],
+      ['withdrawn', async () => { const s = await sentByApi(t, emailFor(u)); expect((await withdraw(t.owner, s.id)).status).toBe(204); return s.token; }],
+      ['replaced', async () => { const s = await sentByApi(t, emailFor(u)); await sentByApi(t, emailFor(u)); return s.token; }],
+      ['declined', async () => { const s = await sentByApi(t, emailFor(u)); expect((await declineIt(u, s.id)).status).toBe(204); return s.token; }],
+      ['used by another account', async () => { const s = await sentByApi(t, emailFor(u)); claimAsSuper(db, s.id, signedIn(db).id); return s.token; }],
+      ['cancelled', async () => {
+        const other = await trio();
+        const s = await sentByApi(other, emailFor(u));
+        await raise(db, other.owner.id, other.entity, other.manager.id);
+        return s.token;
+      }],
+      ['unknown', async () => newToken()],
+    ];
+    const seen = new Set<string>();
+    for (const [what, make] of dead) {
+      const token = await make();
+      // each from its own session address, so this test does not meet the per-account limit
+      const r = await lookup(sessionWithHandle(db, u.id, { fresh: true }), token);
+      expect(refusal(r), what).toEqual(refused(404, 'not_found'));
+      seen.add(JSON.stringify([r.status, r.text, [...r.headers]]));
+    }
+    expect(seen.size, [...seen].join('\n')).toBe(1);
+  });
+
+  it('400 invalid for a token that is not 43 base64url characters, and for an extra key [red if: the shape is unchecked]', async () => {
+    const u = await invitedUser();
+    for (const token of ['', 'short', 'a'.repeat(44), `${'a'.repeat(42)}!`, 7]) expect(refusal(await lookup(u, token)), String(token)).toEqual(refused(400, 'invalid'));
+    expect(refusal(await api('POST', '/api/v1/me/offers/lookup', { handle: u.handle, body: { token: newToken(), id: NOWHERE } }))).toEqual(refused(400, 'invalid'));
+  });
+});
+
+describe('POST /api/v1/me/offers/{id}/accept and /decline', () => {
+  it('an enrolled invitee with a stamp: 200 {result: joined, entityId}; an offer: raised [red if: the result or the entity is wrong]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const s = await sentByApi(t, emailFor(u), 'manager');
+    const r = await acceptIt(u, s.id);
+    expect([r.status, r.body], r.text).toEqual([200, { result: 'joined', entityId: t.entity }]);
+    expect(roleIn(t.entity, u.id)).toBe('manager');
+    const o = await offerTo(t.owner, t.entity, { userId: t.viewer.id, role: 'manager' });
+    arm(db, o.body.id);
+    expect((await acceptIt(t.viewer, o.body.id)).body).toEqual({ result: 'raised', entityId: t.entity });
+  });
+
+  it('SC 7.4, R8.2: with no stamp, 403 step_up_required and nothing written; with one, 200 [red if: Accept does not ask]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const s = await sentByApi(t, emailFor(u));
+    const before = writes(db);
+    expect(refusal(await acceptIt(stale(u), s.id))).toEqual(refused(403, 'step_up_required'));
+    expect(writes(db)).toEqual(before);
+    expect((await acceptIt(u, s.id)).status).toBe(200);
+  });
+
+  it('an unenrolled invitee: 200 setup, consent recorded, no membership [red if: an unenrolled account is seated or refused]', async () => {
+    const t = await trio();
+    const u = signedIn(db, { enrolled: false });
+    expect((await api('GET', '/api/v1/entities', { handle: u.handle })).status).toBe(200);
+    const s = await sentByApi(t, emailFor(u));
+    const r = await acceptIt(stale(u), s.id);
+    expect([r.status, r.body], r.text).toEqual([200, { result: 'setup', entityId: t.entity }]);
+    expect(roleIn(t.entity, u.id)).toBe('');
+    expect((await mine(u)).body.map((x: any) => x.waiting)).toEqual([true]);
+  });
+
+  it('SC 7.5, C6.3, R8.7: another account with the right id, a withdrawn id, an unknown and a malformed id answer one 404 body, with nothing written, for Accept and for Decline [red if: the id alone binds, or a stale press says why]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const thief = await invitedUser('Theo Thief');
+    await sentByApi(t, emailFor(thief));
+    const s = await sentByApi(t, emailFor(u));
+    const gone = await sentByApi(t, address());
+    expect((await withdraw(t.owner, gone.id)).status).toBe(204);
+    const before = writes(db);
+    const seen = new Set<string>();
+    for (const [who, id] of [[thief, s.id], [t.owner, s.id], [u, gone.id], [u, NOWHERE], [u, 'not-a-uuid']] as const) {
+      for (const act of [acceptIt, declineIt]) {
+        const r = await act(who, id);
+        expect(refusal(r), `${act.name} ${id}`).toEqual(refused(404, 'not_found'));
+        seen.add(r.text);
+      }
+    }
+    expect(writes(db)).toEqual(before);
+    expect(seen.size).toBe(1);
+    expect((await acceptIt(u, s.id)).status).toBe(200);
+  });
+
+  it('SC 7.18, C22: Decline asks no stamp: 204, and the row cannot then be accepted [red if: Decline asks a step-up]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const s = await sentByApi(t, emailFor(u));
+    const r = await declineIt(stale(u), s.id);
+    expect([r.status, r.text], r.text).toEqual([204, '']);
+    expect(refusal(await acceptIt(u, s.id))).toEqual(refused(404, 'not_found'));
+    expect((await listed(t.owner, t.entity)).body.map((x: any) => x.status)).toEqual(['declined']);
+  });
+
+  it('400 invalid for a body that is not {} [red if: the body is not strict]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const s = await sentByApi(t, emailFor(u));
+    const before = writes(db);
+    for (const act of [acceptIt, declineIt]) expect(refusal(await act(u, s.id, { body: { role: 'owner' } }))).toEqual(refused(400, 'invalid'));
+    expect(writes(db)).toEqual(before);
+  });
+});
+
+describe('PATCH and DELETE members: the offer they withdraw (R3, SC C2.6)', () => {
+  const member = (t: Trio, user: string) => `/api/v1/entities/${t.entity}/members/${user}`;
+  it('PATCH answers withdrawnOffer: the open offer\'s role, or null; the offer is gone [red if: the role is read after the trigger withdrew it]', async () => {
+    const t = await trio();
+    expect((await offerTo(t.owner, t.entity, { userId: t.manager.id, role: 'owner' })).status).toBe(201);
+    const r = await api('PATCH', member(t, t.manager.id), { handle: t.owner.handle, body: { role: 'viewer' } });
+    expect([r.status, r.body.withdrawnOffer, r.body.role], r.text).toEqual([200, 'owner', 'viewer']);
+    expect((await listed(t.owner, t.entity)).body).toEqual([]);
+    seatAgain(t.entity, t.manager.id);
+    const again = await api('PATCH', member(t, t.manager.id), { handle: t.owner.handle, body: { role: 'viewer' } });
+    expect([again.status, again.body.withdrawnOffer], again.text).toEqual([200, null]);
+  });
+  const seatAgain = (entity: string, user: string) => {
+    // superuser: poly_app cannot raise; this puts the manager back so a second lowering has something to lower
+    must(`UPDATE public.membership SET role = 'manager' WHERE entity_id = '${entity}' AND user_id = '${user}'`, db);
+  };
+
+  it('DELETE answers 200 {withdrawnOffer}: the waiting offer\'s role, or null [red if: DELETE stays 204, or misses a consented offer]', async () => {
+    const t = await trio();
+    expect((await offerTo(t.owner, t.entity, { userId: t.viewer.id, role: 'manager' })).status).toBe(201);
+    const r = await api('DELETE', member(t, t.viewer.id), { handle: t.owner.handle });
+    expect([r.status, r.body], r.text).toEqual([200, { withdrawnOffer: 'manager' }]);
+    const n = await api('DELETE', member(t, t.manager.id), { handle: t.owner.handle });
+    expect([n.status, n.body], n.text).toEqual([200, { withdrawnOffer: null }]);
+  });
+});
+
+describe('rate limits (R3, C26, O6)', () => {
+  // Fixed one-minute windows: the clock is held at the start of a minute so a burst cannot straddle two. Only Date is faked; the database keeps its own clock.
+  const atWindowStart = () => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime((Math.floor(Date.now() / 60_000) + 2) * 60_000 + 1000); };
+  afterEach(() => { vi.useRealTimers(); });
+  const from = (address_: string): Opts => ({ headers: { 'x-forwarded-for': address_ } });
+  const TOO_MANY = refused(429, 'too_many');
+  const lookups = async (who: Person[], n: number, address_: (i: number) => string): Promise<number[]> => {
+    const got: number[] = [];
+    for (let i = 0; i < n; i++) got.push((await lookup(who[i % who.length]!, newToken(), from(address_(i)))).status);
+    return got;
+  };
+
+  type Act = (who: { handle: string }, t: Trio) => Promise<Answer>;
+  const acts: [string, Act][] = [
+    ['send', (who, t) => send(who, t.entity, { email: 'x@qa.test', role: 'viewer' })],
+    ['Accept', (who) => acceptIt(who, NOWHERE)],
+    ['Decline', (who) => declineIt(who, NOWHERE)],
+    ['lookup', (who) => lookup(who, newToken())],
+  ];
+  it.each(acts)('%s: ten a minute per account, then 429 too_many before any step-up or target answer, on another session of the account too; the next minute passes [red if: this route has no per-account limit]', async (_what, act) => {
+    atWindowStart();
+    const t = await trio();
+    const sessions = [stale(t.owner), stale(t.owner)];
+    const before = writes(db);
+    for (let i = 0; i < 10; i++) expect((await act(sessions[i % 2]!, t)).status, `request ${i + 1}`).not.toBe(429);
+    expect(refusal(await act(sessions[0]!, t))).toEqual(TOO_MANY);
+    expect(refusal(await act(stale(t.owner), t))).toEqual(TOO_MANY);
+    expect(writes(db)).toEqual(before);
+    vi.setSystemTime(Date.now() + 61_000);
+    expect((await act(sessions[0]!, t)).status).not.toBe(429);
+  });
+
+  it('a bad body is 400 before the limit is asked [red if: the order is not body, then limit]', async () => {
+    atWindowStart();
+    const u = await invitedUser();
+    for (let i = 0; i < 10; i++) await lookup(u, newToken());
+    expect(refusal(await lookup(u, newToken()))).toEqual(TOO_MANY);
+    expect(refusal(await lookup(u, 'short'))).toEqual(refused(400, 'invalid'));
+  });
+
+  it('thirty a minute per client address across accounts, then 429; another address passes [red if: there is no per-address limit]', async () => {
+    atWindowStart();
+    const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
+    expect((await lookups(people, 30, () => '203.0.113.50')).filter((s) => s === 429)).toEqual([]);
+    expect(refusal(await lookup(people[2]!, newToken(), from('203.0.113.50')))).toEqual(TOO_MANY);
+    expect((await lookup(people[2]!, newToken(), from('203.0.113.51'))).status).toBe(404);
+  });
+
+  it('O6: different spoofed leading x-forwarded-for values from one client share one bucket [red if: the limiter reads the leftmost value itself]', async () => {
+    atWindowStart();
+    const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
+    const got = await lookups(people, 31, (i) => `198.18.${i}.1, 203.0.113.77`);
+    expect(got.slice(0, 30).filter((s) => s === 429)).toEqual([]);
+    expect(got[30]).toBe(429);
+  });
+
+  it('O6: addresses in one IPv6 /64 share one bucket; another /64 does not [red if: the address is not passed through the auth service\'s resolver]', async () => {
+    atWindowStart();
+    const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
+    const got = await lookups(people, 31, (i) => `2001:db8:aaaa:1::${(i + 1).toString(16)}`);
+    expect(got[30]).toBe(429);
+    expect((await lookup(people[0]!, newToken(), from('2001:db8:aaaa:2::1'))).status).toBe(404);
+  });
+});
+
+describe('/invitation: the page load reads no token (SC 7.13, O3, R8.15)', () => {
+  /** The real hooks, then the page's own load, with every SQL statement sent by any pg client counted. */
+  async function page(token: string | null, handle?: string): Promise<{ data: unknown; headers: Headers; status: number; queries: string[] }> {
+    const queries: string[] = [];
+    const real = pgmod.Client.prototype.query;
+    const spy = vi.spyOn(pgmod.Client.prototype, 'query').mockImplementation(function (this: unknown, ...a: any[]) {
+      queries.push(String(a[0]?.text ?? a[0]));
+      return (real as any).apply(this, a);
+    } as never);
+    let data: unknown;
+    const url = new URL(`/invitation${token === null ? '' : `?token=${token}`}`, ORIGIN);
+    const set: Record<string, string> = {};
+    const event: any = {
+      url, request: new Request(url, { headers: handle ? { cookie: `${HANDLE_COOKIE}=${handle}` } : {} }), params: {}, route: { id: '/invitation' }, locals: {},
+      cookies: { get: (n: string) => (n === HANDLE_COOKIE ? handle : undefined), set: () => {}, delete: () => {} },
+      getClientAddress: () => '127.0.0.1', isDataRequest: false, setHeaders: (h: Record<string, string>) => Object.assign(set, h),
+      depends: () => {}, parent: async () => ({}), untrack: <T>(fn: () => T) => fn(),
+    };
+    try {
+      const { handle: hook } = await import('../../apps/web/src/hooks.server.ts');
+      const res: Response = await (hook as any)({ event, resolve: async () => {
+        const mod: any = await import('../../apps/web/src/routes/invitation/+page.server.ts');
+        data = await mod.load(event);
+        return new Response('<html></html>', { headers: { 'content-type': 'text/html', ...set } });
+      } });
+      return { data, headers: res.headers, status: res.status, queries };
+    } finally { spy.mockRestore(); }
+  }
+
+  it('signed out, a live, a dead and a garbled token give the same data and headers, send no SQL at all, and the token is nowhere in them; no-store and no-referrer [red if: the page resolves the token signed out]', async () => {
+    const t = await trio();
+    const live = await sentByApi(t, address());
+    const dead = await sentByApi(t, address());
+    expect((await withdraw(t.owner, dead.id)).status).toBe(204);
+    const seen = [];
+    for (const token of [live.token, dead.token, 'garbled', null]) {
+      const r = await page(token);
+      expect(r.status).toBe(200);
+      expect(r.queries, String(token)).toEqual([]);
+      expect([r.headers.get('cache-control'), r.headers.get('referrer-policy')]).toEqual(['no-store', 'no-referrer']);
+      if (token) expect(JSON.stringify(r.data)).not.toContain(token);
+      seen.push(JSON.stringify([r.data, [...r.headers]]));
+    }
+    expect(new Set(seen).size, seen.join('\n')).toBe(1);
+  });
+
+  it('signed out with a dead handle cookie it renders signed out and clears the cookie [red if: /invitation redirects to sign-in]', async () => {
+    const r = await page(newToken(), 'a'.repeat(43));
+    expect(r.status).toBe(200);
+    expect(r.headers.get('set-cookie') ?? '').toMatch(new RegExp(`${HANDLE_COOKIE}=;`));
+  });
+
+  it('O3: signed in, ?token=<live> answers exactly as ?token=<garbled> and as no token: the load names only the newest open offer [red if: the load looks the token up]', async () => {
+    const t = await trio();
+    const u = await invitedUser();
+    const older = await sentByApi(t, emailFor(u));
+    const other = await trio();
+    const newest = await sentByApi(other, emailFor(u));
+    const got = [];
+    for (const token of [older.token, 'garbled', null]) {
+      const r = await page(token, u.handle);
+      expect(r.status).toBe(200);
+      got.push(r.data);
+      if (token) expect(JSON.stringify(r.data)).not.toContain(token);
+      expect(r.queries.filter((q) => q.includes('my_offer_by_token'))).toEqual([]);
+    }
+    expect(got[1]).toEqual(got[0]);
+    expect(got[2]).toEqual(got[0]);
+    expect(JSON.stringify(got[0])).toContain(newest.id);
+    expect(JSON.stringify(got[0])).not.toContain(older.id);
   });
 });

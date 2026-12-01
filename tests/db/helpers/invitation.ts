@@ -1,6 +1,5 @@
 // POLY-87 ruling R7: how A's tests create invitations. Test code only; A adds no way to write one.
-//  - entity rows: INSERTed as poly_app with the identity marker of the entity's owner (the production owner policy and
-//    gate_owner_changes, a sole owner is allowed), so the fixture is itself a test of the production grant;
+//  - entity rows: superuser (POLY-174: no login role inserts an invitation; the definers are pinned in offers.test.ts);
 //  - no-entity rows: superuser, because A has no path that writes them (that is the point, condition 23);
 //  - expired / revoked / claimed rows are set up afterwards as superuser.
 // The token hash is computed here from the DECODED bytes with node:crypto, not with @poly/tenancy's hashInvitationToken: an
@@ -50,13 +49,11 @@ export function seedInvitation(a: SeedArgs): string {
   const role = a.role ?? 'viewer';
   if (a.entityId) {
     if (!a.as) throw new Error('seedInvitation: an entity invitation needs `as` (the owner)');
-    must(
-      `BEGIN; ${asUserSql(a.as, a.db)}
-       INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at)
-       VALUES ('${a.entityId}', '${a.email}', '${role}', '${a.as}', decode('${hex}', 'hex'), ${exp}); COMMIT;`,
-      a.db,
-      { role: 'poly_app' },
-    );
+    // POLY-174 (SC C2.4): poly_app no longer inserts an invitation; the production write is app.issue_invitation, pinned in offers.test.ts
+    // with the refusal of the old grant. This fixture is a superuser's armed row, which also keeps the 7-day and cap rules out of suites
+    // that are not about them. invitation_05_second_step (an enrolled inviter) still fires.
+    must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at)
+       VALUES ('${a.entityId}', '${a.email}', '${role}', '${a.as}', decode('${hex}', 'hex'), ${exp})`, a.db);
   } else {
     must(`INSERT INTO public.invitation (email, role, token_hash, expires_at) VALUES ('${a.email}', '${role}', decode('${hex}', 'hex'), ${exp})`, a.db);
   }
