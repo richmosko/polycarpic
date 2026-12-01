@@ -11,7 +11,7 @@ import {
   pidOf, roleOf, seat, waitingOnLock, type Conn, type Inv, type Refusal,
 } from './helpers/founder';
 import { tokenHash } from './helpers/invitation';
-import { ACCEPT_OFFER, WITHDRAW, appSession, offered, uncapInstanceMail } from './helpers/offers';
+import { ACCEPT_OFFER, WITHDRAW, appSession, offered, tryAccept, uncapInstanceMail } from './helpers/offers';
 import { must } from './helpers/sql';
 import { psql } from './helpers/pg';
 
@@ -21,6 +21,8 @@ beforeAll(async () => {
   const r = migrateCli(db, REAL_MIGRATIONS);
   expect(r.code, r.err + r.out).toBe(0);
   uncapInstanceMail(db);
+  // the superuser fixture rows count toward the sender's daily cap; the caps are offers.test.ts's subject
+  must(`UPDATE app.instance_setting SET value = 100000 WHERE key = 'invite_sends_per_user_day'`, db);
 });
 
 const app = (user: string) => ({ role: 'poly_app', user }) as const;
@@ -476,6 +478,8 @@ describe('R5 a revoked invitation is refused at every acceptance step', () => {
       const ok = signUp(live.email, live.token, claim);
       expect(await ok.done).toBeNull();
       expectPendingClaim(b.entity, live.id, ok.id);
+      // POLY-174 (SC C2.2): the unrevoked twin is accepted between sign-up and set-up; without Accept it would seat nothing
+      expect(await tryAccept(db, ok.id, live.id, { fresh: false })).toEqual({ at: 'none', refusal: null });
       await enrol(db, ok.id);
       expect(roleOf(db, b.entity, ok.id), 'POLY-169 A2: the unrevoked twin seats at the second step').toBe('viewer');
     });

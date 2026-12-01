@@ -297,11 +297,19 @@ function almost(role: Role, how: Mismatch) {
   }
   if (how === 'accepted-earlier') must(`UPDATE public.invitation SET accepted_at = now() WHERE id = '${inv!.id}'`, db);
   if (how === 'revoked') must(`UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE id = '${inv!.id}'`, db);
-  const acceptNow = how === 'role' || how === 'revoked' || how === 'other-entity' ? inv : undefined;
+  // POLY-174: a revoked row can no longer be accepted at all (CHECK invitation_one_end, pinned below), so its case writes the seat alone
+  const acceptNow = how === 'role' || how === 'other-entity' ? inv : undefined;
   return { ...b, user: u, acceptNow };
 }
 
 describe('T8 a seat by claim needs a matching invitation accepted in this transaction (P1, P3)', () => {
+  it('POLY-174: poly_govern cannot accept a revoked invitation: 23514 invitation_one_end [red if: a row can be both revoked and accepted]', async () => {
+    const b = business(db);
+    const u = newUser(db).id;
+    const inv = invite(db, b.entity, b.owner, { role: 'viewer', claimedBy: u });
+    must(`UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE id = '${inv.id}'`, db);
+    expect(await govern(u, (q) => outcome(q(ACCEPT, [inv.id])))).toEqual({ code: '23514', message: 'new row for relation "invitation" violates check constraint "invitation_one_end"' });
+  });
   for (const role of ['viewer', 'manager', 'owner'] as const) {
     for (const how of MISMATCH) {
       it(`T8: poly_govern INSERT ${role}, invitation: ${how}: refused by row-level security [red if: an INSERT policy admits the seat without this conjunct]`, async () => {

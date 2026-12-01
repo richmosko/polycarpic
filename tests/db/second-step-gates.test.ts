@@ -680,7 +680,8 @@ describe('C10 last method and the races (R3 #7, R1.6, C-b)', () => {
   it('race 1 (C-b): a last-factor delete racing a first invitation on the own Person: exactly one commits [red if: refuse_last_method does not lock the user row or reads before its lock]', async () => {
     const u = await seed({ enrolled: true });
     const s = must(withHandle(`INSERT INTO public.session (user_id, token, expires_at, recent_auth_at) VALUES ('${u.id}', 'tkx${n}${Math.random()}', now() + interval '1 day', now()) RETURNING id`), db).rows[0]![0]!;
-    const open = async () => { const c = new pgmod.Client({ connectionString: url('poly_app', db) }); await c.connect(); const q = (t: string, v?: unknown[]) => c.query({ text: t, values: v, queryMode: 'extended' }); await q('BEGIN'); await q(ENTER_SESSION, [sessionWithHandle(db, u.id, { fresh: true }).handle]); return { c, q }; }; // one session each: a shared one would serialise the two entries on the slide's row lock
+    // POLY-174: the stamp is made before BEGIN; made after, it is in the future of this transaction's now() and recent_auth_ok refuses it
+    const open = async () => { const { handle } = sessionWithHandle(db, u.id, { fresh: true }); const c = new pgmod.Client({ connectionString: url('poly_app', db) }); await c.connect(); const q = (t: string, v?: unknown[]) => c.query({ text: t, values: v, queryMode: 'extended' }); await q('BEGIN'); await q(ENTER_SESSION, [handle]); return { c, q }; }; // one session each: a shared one would serialise the two entries on the slide's row lock
     const a = await open();
     const b = await open();
     const outcomes: string[] = [];
