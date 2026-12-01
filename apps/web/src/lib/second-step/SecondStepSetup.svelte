@@ -210,6 +210,7 @@
       else if (r.status === 503 && r.body.code === 'mailer_unavailable') step = 'no-mail';
       else if (r.status === 502 && r.body.code === 'mail_send_failed') step = 'email-not-sent';
       else if (r.status === 403 && r.body.code === 'recent_sign_in_required') step = 'recent-sign-in';
+      else if (r.body.code === 'email_not_verified') error = 'Verify your email address first, then come back.';
       else if (r.body.code === 'invalid_password') error = "That password isn't right.";
       else error = FAILED;
   };
