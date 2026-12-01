@@ -14,7 +14,7 @@ flowchart TD
   known -- "a day without use,\nor 30 days" --> ended([Signed out:\nSign in says why])
   ask -- "10 wrong codes" --> paused[Codes paused 15 min,\ndoubling up to 24 h;\na passkey still works]
   paused -- "pause ends" --> ask
-  risky([Export, purge, grant access,\nlink a bank, answer a request]) --> fresh{Checked in the\nlast 5 minutes?}
+  risky([Export, purge, grant access,\nchange a role, remove a member,\nlink a bank, answer a request]) --> fresh{Checked in the\nlast 5 minutes?}
   fresh -- yes --> go([Action runs])
   fresh -- no --> stepup[Confirm it's you:\npassword and code, or a passkey]
   stepup --> go
