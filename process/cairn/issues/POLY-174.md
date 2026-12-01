@@ -70,3 +70,7 @@ Not decided here: anything seceng marks as a risk acceptance.
 ### @team-lead — 2026-12-01
 
 Lead decision (DECISIONS 2026-12-01, "An ordinary sign-in does not count as Confirm it's you at Accept"): after a sign-in, including a provider-only account's "sign in again" return, the press opens Confirm it's you once (code, backup code or passkey). seceng's recommendation, taken. Not decided: making a sign-in count as the check; that is a follow-up with its own security review. seceng's conditions for the tab-held pending action (page key, action name and ids only; used once; dropped after 10 minutes, on Cancel or on a different account; target re-read from the server) stand as its ruling.
+
+### @team-lead — 2026-12-01
+
+On seceng's ruling review (`reviews/POLY-174/seceng-ruling-review.md` @ 485a1617): O1–O6 go to the architect's one amendment; the lead adds nothing. NOT decided, held for the Principal before the merge: the residual under O2 (an address flooded to its 3-a-day mail cap from throwaway entities makes a real first invitation that day show Sent while nothing is mailed). It is a risk acceptance and stays the Principal's; it does not block the build.
