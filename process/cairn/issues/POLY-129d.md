@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
 assignee: qa-engineer
-paths: [tests/db/**, infra/ci/changes.mjs, apps/web/tests/e2e/**, apps/web/src/**/*.test.ts, packages/tenancy/src/*.test.ts, process/cairn/issues/POLY-129d.md, process/cairn/issues/POLY-129.md, process/cairn/reviews/POLY-129/**]
+paths: [tests/db/**, tests/ci/**, infra/ci/changes.mjs, apps/web/tests/e2e/**, apps/web/src/**/*.test.ts, packages/tenancy/src/*.test.ts, process/cairn/issues/POLY-129d.md, process/cairn/issues/POLY-129.md, process/cairn/reviews/POLY-129/**]
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 1
