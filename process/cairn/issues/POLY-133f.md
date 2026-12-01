@@ -1,7 +1,7 @@
 ---
 id: POLY-133f
 title: Selector: verdict
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-133/**, process/cairn/issues/POLY-133.md, pro
 stage: review
 estimate.cost_usd: "4.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "1.6241"
+actual.tokens: 5362195
+actual.gate_cycles: 3
+actual.wall_clock: 67
+ratio: "0.41"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

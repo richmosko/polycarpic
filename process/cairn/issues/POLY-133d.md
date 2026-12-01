@@ -1,7 +1,7 @@
 ---
 id: POLY-133d
 title: Selector: tests
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/src/lib/shell/*.test.ts, apps/web/src/routes/*.test.ts, apps/we
 stage: execute
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "3.5189"
+actual.tokens: 19656031
+actual.gate_cycles: 11
+actual.wall_clock: 76
+ratio: "0.23"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

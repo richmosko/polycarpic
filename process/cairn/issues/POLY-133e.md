@@ -1,7 +1,7 @@
 ---
 id: POLY-133e
 title: Selector: build
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/src/lib/shell/**, apps/web/src/routes/+layout.server.ts, apps/w
 stage: execute
 estimate.cost_usd: "22.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "2.6887"
+actual.tokens: 13673701
+actual.gate_cycles: 8
+actual.wall_clock: 64
+ratio: "0.12"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
