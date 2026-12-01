@@ -1311,3 +1311,16 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** raises to owner need acceptance and raises to manager are automatic; raises stay automatic with a notice (as built), with "Invite as manager instead" on a refused raise.
 **Approved by:** Principal (2026-11-30).
 
+
+### 2026-12-01 — Accept happens in the app behind "Confirm it's you"; POLY-129 split in two (POLY-129 design review, continued)
+**Decision:** a signed-in person accepts an invitation or a role offer with an Accept button in the app, and Accept opens "Confirm it's you" (password, or a fresh sign-in, plus a code or backup code; or a passkey alone). The emailed link needs the same check and only opens the invitation page. This replaces seceng's proposal (D7) that Accept work only from the emailed link. Seceng's conditions for it are Addendum 4 of `process/cairn/reviews/POLY-129/design-conditions.md` (@ be64959a); the flow is `flow-proposal.md` v4 (@ 8578e20d).
+**Accepted with it:**
+- The token rule now reads: a new account claims an invitation only with its token. An existing account accepts an invitation sent to its own address only by passing Confirm it's you, or, without multi-factor authentication, by completing its first set-up, which emails a code to that address.
+- "Email me the link again" is dropped: a signed-in person sees their own unaccepted invitations and offers in the app, with Accept and Decline.
+- A Confirm it's you check passed within the last five minutes counts.
+**Also decided:**
+- The cap on new accounts is checked when the account is created (D8). The invitee sees "This invitation can't create a new account right now. Ask the person who invited you."; the owner's row says "Couldn't join".
+- The work ships as two PRs: POLY-129 (create entities, entity cards, members list, lowering a role and removing a member, the top-bar switcher) and POLY-174 (invite, accept, role offers). The design is drawn once for both and the Principal reviews the drawn screens before any build.
+**Why:** the Principal on D7: "Someone holding the member's signed in session probably also has gmail opened in the next tab over!" A mailbox link does not prove more than the session does on a shared or stolen machine; a password or passkey check does.
+**Alternatives considered:** Accept only from the emailed link (seceng's D7); one PR for the whole issue.
+**Approved by:** Principal (2026-11-30, 2026-12-01).

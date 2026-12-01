@@ -29,3 +29,6 @@ Sources, all under `process/cairn/reviews/POLY-129/`: `flow-proposal.md` (the ap
 
 ## Comments
 
+### @team-lead — 2026-11-30
+
+Follow-up noted by the Principal (2026-11-30): the expiry is 7 days for now; ideally the inviter chooses it. Not in this issue's scope; revisit later.

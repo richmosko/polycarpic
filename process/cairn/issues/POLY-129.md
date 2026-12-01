@@ -100,3 +100,7 @@ Design review, continued (Principal, 2026-11-30; `process/DECISIONS.md`, "More a
 ### @team-lead — 2026-11-30
 
 Split decided by the Principal, 2026-11-30: two PRs. POLY-129 is Part 1 (the Entities screen: create an entity, entity cards, the members list, lowering a role and removing a member, the top-bar switcher; no offer, email or new security path). POLY-174 is Part 2 (everything about offers). The design is drawn and reviewed once for both, here. Criteria 2 and 3 move to POLY-174; the invite halves of criteria 4 and 5 go with them, restated at the ruling. Also confirmed: the new-account cap is checked when the account is created (D8). Not confirmed: D7. The Principal wants Accept in the app, with the person retyping their password or using their passkey, instead of requiring the emailed link; with seceng.
+
+### @team-lead — 2026-11-30
+
+Design review, written flow: closed. The Principal accepted the three consequences of in-app Accept (new token-rule wording, "Email me the link again" dropped, five-minute window). Flow v4 @ 8578e20d and seceng conditions @ be64959a are the approved basis; recorded in DECISIONS 2026-12-01. Next: ux draws the styled screens for both parts; the Principal reviews them before any build.
