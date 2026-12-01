@@ -58,13 +58,14 @@ test.describe('O1: what the offer opens, for a user with no method', () => {
 
 test.describe('a new invitee whose claim waits', () => {
   test.use({ storageState: 'tests/e2e/.auth/pend.json' });
-  test('the offer says an invitation is waiting and names nothing; Not now is not remembered  [red if: it names the entity or inviter, or can be dismissed for good]', async ({ page }) => {
+  // POLY-174 R4: was "names nothing". The invitee accepted, so the waiting state names the inviter, the entity and the role.
+  test('the offer names the accepted invitation: inviter, entity and role, with Set up and Decline it; Not now is not remembered  [red if: the waiting state names nothing, offers no Decline, or can be dismissed for good]', async ({ page }) => {
     for (let visit = 1; visit <= 2; visit++) {
       await page.goto(`${base}/passkey-offer?next=%2Fentities`, { waitUntil: 'networkidle' });
-      await expect(page.getByRole('heading', { level: 1 }), `visit ${visit}`).toHaveText('An invitation is waiting for you');
+      await expect(page.getByRole('heading', { level: 1 }), `visit ${visit}`).toHaveText('You accepted Grace Owner’s invitation to Shared Co');
       await expect(page.getByRole('button', { name: 'Set up multi-factor authentication', exact: true })).toBeVisible();
-      await expect(page.locator('body')).not.toContainText('Shared Co');
-      await expect(page.locator('body')).not.toContainText('Grace Owner');
+      await expect(page.getByRole('link', { name: 'Decline it', exact: true })).toBeVisible();
+      await expect(page.locator('body')).toContainText('Set up multi-factor authentication to open it as a viewer.');
       await notNow(page).click();
       await page.waitForURL('**/entities');
     }

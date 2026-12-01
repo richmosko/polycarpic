@@ -38,7 +38,7 @@ async function open(page: Page): Promise<void> {
   await page.goto(`${base}/entities`);
   await page.waitForLoadState('networkidle');
 }
-/** Part 1 draws no invitation and no offer anywhere. */
+/** Someone who owns nothing is offered no invitation and no offer control. */
 async function expectNoPart2(page: Page, where: string): Promise<void> {
   await expect(page.getByRole('button', { name: /invite|offer/i }), where).toHaveCount(0);
   await expect(page.getByRole('link', { name: /invite|offer/i }), where).toHaveCount(0);
@@ -62,7 +62,8 @@ async function createInDialog(page: Page, name: string, type: string): Promise<L
 test.describe('the owner', () => {
   test.use(state('mona'));
 
-  test('a card per membership, every member with name, role and Founder; no invitation or offer control (criterion 2)  [red if: a card or a member is missing, Founder is wrong, or a Part 2 control is drawn]', async ({ page }) => {
+  // POLY-174: was "no invitation or offer control" (Part 1). The owner now has Invite member on a card they own; a viewer still has none.
+  test('a card per membership, every member with name, role and Founder; Invite member on an owned card (criterion 2)  [red if: a card or a member is missing, Founder is wrong, or the owner has no Invite member]', async ({ page }) => {
     await open(page);
     for (const name of ['Mona Owner (Person)', 'Family Trust', 'The Moskos', 'Ledger Trust']) await expect(card(page, name), name).toHaveCount(1);
     await expect(page.getByTestId('entity-card').first(), 'the own Person is first').toContainText('Mona Owner (Person)');
@@ -73,18 +74,19 @@ test.describe('the owner', () => {
     await expect(memberRow(trust, 'Jo Lee')).toContainText('Manager');
     await expect(memberRow(trust, 'Alex Rivera')).toContainText('Viewer');
     await expect(memberRow(trust, 'Jo Lee')).not.toContainText('Founder');
-    await expectNoPart2(page, '/entities');
+    await expect(trust.getByRole('button', { name: 'Invite member', exact: true })).toBeVisible();
     await expect(page.locator('main'), 'no address is shown').not.toContainText('@e2e.test');
   });
 
-  test('the row menu lists only what is below the member, and none on your own row (criterion 3)  [red if: your own row has a menu, or a menu offers a raise]', async ({ page }) => {
+  // POLY-174: the menu gains the offer of a higher role; it lowers and removes as before.
+  test('the row menu lists the offer, then only roles below the member, and none on your own row (criterion 3)  [red if: your own row has a menu, or a menu lowers to a role that is not below]', async ({ page }) => {
     await open(page);
     await expect(memberRow(card(page, 'Family Trust'), 'You').getByRole('button')).toHaveCount(0);
     await actions(page, 'Jo Lee').click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Lower to viewer', 'Remove from Family Trust']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Offer owner role', 'Lower to viewer', 'Remove from Family Trust']);
     await page.keyboard.press('Escape');
     await actions(page, 'Alex Rivera').click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Remove from Family Trust']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Offer a role', 'Remove from Family Trust']);
   });
 
   test('on a two-owner entity the other owner\'s actions are unavailable with the reason; the viewer row stays available (criterion 4)  [red if: the owner actions are live or unexplained, or the viewer row is disabled too]', async ({ page }) => {
@@ -103,8 +105,10 @@ test.describe('the owner', () => {
     await expect(page.getByRole('dialog'), 'an unavailable action opens no confirmation').toHaveCount(0);
     await page.keyboard.press('Escape');
     await actions(page, 'Kai Mosko').click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Remove from The Moskos']);
-    await expect(page.getByRole('menuitem')).not.toHaveAttribute('aria-disabled', 'true');
+    // POLY-174: on two owners the offer is unavailable too (offers.spec pins its reason); Remove stays available.
+    await expect(page.getByRole('menuitem')).toHaveText(['Offer a role', 'Remove from The Moskos']);
+    await expect(page.getByRole('menuitem', { name: 'Offer a role' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menuitem', { name: 'Remove from The Moskos' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('lower: the drawn confirmation; Cancel changes nothing, confirming lowers the member (criterion 3)  [red if: the change applies without the confirmation or after Cancel, or the text is not the Part 1 text]', async ({ page }) => {
@@ -178,7 +182,7 @@ test.describe('the owner', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: 'Remy Remove was removed from Ledger Trust.' })).toBeVisible();
-    expect(answers).toEqual(['DELETE 403', 'DELETE 403', 'DELETE 204']);
+    expect(answers).toEqual(['DELETE 403', 'DELETE 403', 'DELETE 200']); // POLY-174 R3: was 204
     await page.reload();
     await expect(memberRow(card(page, 'Ledger Trust'), 'Remy Remove')).toHaveCount(0);
   });
