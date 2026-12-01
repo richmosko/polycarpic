@@ -30,7 +30,7 @@ const FILES = readdirSync(join(ROOT, 'tests/db')).filter((f) => f.endsWith('.tes
 // The ruling's table, pinned: which file belongs to which area.
 const TABLE: Record<(typeof AREAS)[number], string[]> = {
   auth: ['auth-client-ip', 'auth-fields', 'auth-route-policy', 'auth-routing-pool', 'auth-second-step', 'auth-session', 'second-step-flow', 'second-step-gates', 'second-step-challenge', 'second-step-reset', 'auth-signup-wrap', 'auth-signup-invite', 'auth-new-user-step', 'operator-invite', 'identity-marker', 'auth-enter-session', 'auth-provision-person', 'auth-service-grants', 'auth-signin-tx', 'auth-refresh', 'auth-service-main', 'session-handle-enter', 'session-handle-attach', 'session-handle-definers', 'session-handle-signin', 'session-handle-paths', 'session-handle-pins', 'second-step-lock', 'sign-in-record', 'auth-hash-busy', 'revocation', 'enter-session-slide', 'sign-in-controls-pins', 'gate-check', 'second-step-screens', 'second-step-lock-band', 'step-up-reauth', 'method-audit', 'last-method-guard', 'auth-method-hold', 'auth-mail-flows', 'auth-notice-triggers', 'worker-mail-jobs', 'provider-signup', 'provider-callback', 'provider-deadline', 'provider-linking', 'provider-routes'],
-  tenancy: ['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap'], // POLY-90: the founder and 1 -> 2 files; POLY-91: the raise refusal
+  tenancy: ['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api'], // POLY-90: the founder and 1 -> 2 files; POLY-91: the raise refusal; POLY-129: the members definer and the /api/v1 entity routes
   migrate: ['checks', 'connection', 'migrate-run-helper', 'pgtap-membership', 'gate-check-membership', 'gate-check-role-setting', 'migration-0017', 'migration-0022', 'runner', 'template-clone'],
   ops: ['ops-status', 'ops-hardening', 'web-server', 'web-server-start', 'web-server-limits'],
 };
@@ -74,6 +74,10 @@ describe('C8 classify', () => {
     [['packages/tenancy/src/index.ts'], ['auth', 'tenancy'], 'packages/tenancy dropped from auth or tenancy'],
     [['packages/tenancy/permission-matrix.json'], ['auth', 'tenancy'], 'the matrix json dropped'],
     [['tests/db/pgtap/02_rls_catalog.sql'], ['tenancy'], 'tests/db/pgtap dropped from tenancy'],
+    // POLY-129: entities-api runs web's hooks, the /api/v1 routes and @poly/auth/web
+    [['apps/web/src/routes/api/v1/entities/+server.ts'], ['tenancy', 'ops'], 'the API routes dropped from tenancy'],
+    [['apps/web/src/hooks.server.ts'], ['tenancy', 'ops'], 'the hooks (the API posture) dropped from tenancy'],
+    [['packages/auth/src/web.ts'], ['auth', 'tenancy'], 'the web session wrappers dropped from tenancy'],
     [['apps/web/src/ops/status.ts'], ['ops'], 'apps/web/src/ops dropped from ops'],
     [['apps/web/src/main.ts'], ['ops'], 'main.ts dropped from ops'],
     // POLY-161: the built app is what the web-server suites serve
