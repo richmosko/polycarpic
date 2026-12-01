@@ -21,3 +21,33 @@ Unchanged between the parts: `#setup-first` (104), `#entities` (105) apart from 
 In Part 1 there is no way to give anyone a higher role, so the lower-role confirmation says nothing about raising them again.
 
 DESIGN text: § 5.17 and the spec describe the finished screen (Part 2). Nothing there is wrong for Part 1 as an end state, so no doc change is needed. The build needs only the Part 1 strings above until POLY-174 lands.
+
+## New entity: tax classification help lines, labels and order
+
+Each classification gets its own help line; the two shared lines (T and A) are replaced. Labels are unchanged. The help line sits under the select and changes with it.
+
+| Classification | Label | Help line |
+|---|---|---|
+| `individual` | Individual | Taxed as an individual: this Person accrues its own tax at each period close. |
+| `trust_non_grantor` | Trust, non-grantor | A non-grantor trust is a taxpayer of its own and accrues its own tax. |
+| `trust_grantor` | Trust, grantor | A grantor trust’s income is taxed to the person who set it up; the trust accrues no tax of its own. |
+| `business_pass_through` | Business, pass-through | Income passes through to the owners, who each accrue the tax; the business accrues none of its own. |
+| `business_c_corp` | Business, C-corp | A C corporation is a taxpayer of its own and accrues its own tax. |
+| `parent_pass_through` | Pass-through to members | Income here is allocated to its members, and each Person member accrues the tax. |
+| `parent_joint_filers` | Joint filers | The members file one joint return: this entity accrues the joint tax at each period close. |
+
+### Options and order per type (first = default)
+
+| Type | Options, in order |
+|---|---|
+| Person | Individual (the only option; the select shows it read-only) |
+| Trust | Trust, non-grantor · Trust, grantor |
+| Business | Business, pass-through · Business, C-corp |
+| Household | Pass-through to members · Joint filers |
+| Holding | Pass-through to members |
+
+`TAX_ORDER` in copy.ts already yields these orders. The list per type is whatever the database's `entity_check` allows; if it allows a classification this table omits, list it after these, and tell ux for a help line.
+
+### The dialog's default type
+
+The mock shows Trust selected only because its example is "Family Trust". The built dialog opens with **no type selected**. The Tax classification field appears once a type is chosen, and Create entity stays `aria-disabled` until then, described by "Choose a type." A preselected Trust would steer people who came to make a Household or a Person.
