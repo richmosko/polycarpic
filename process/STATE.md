@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-133-shell-entity-selector`
 - **Started:** 2026-12-01
 - **Goal:** finish the top-bar entity switcher against its acceptance criteria (trimmed to what POLY-129 and POLY-174 left unbuilt) and give the app shell a phone sidebar menu.
-- **Status:** In Progress
+- **Status:** In Review — PR https://github.com/richmosko/polycarpic/pull/178
 - **Next:** the rest of POLY-M1: POLY-134, POLY-177, then POLY-106. POLY-143 after POLY-M1 closes.
 
 ## Releases

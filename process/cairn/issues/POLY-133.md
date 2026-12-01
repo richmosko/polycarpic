@@ -1,7 +1,7 @@
 ---
 id: POLY-133
 title: Shell entity selector
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: [POLY-62, POLY-86]
@@ -10,7 +10,7 @@ paths: [apps/web/**, packages/auth/**, packages/tenancy/**, tests/**, docs/DESIG
 estimate.cost_usd: "65.00"
 labels: [frontend, tenancy]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/178
 created: 2026-11-10
 updated: 2026-12-01
 ---
@@ -59,3 +59,7 @@ NOT decided: what the top row's "more" control opens on a phone; the designer st
 
 CI finding and lead decision (run 46759908927 on a63689a5, workflow_dispatch). Two failures in `unit` → "Web e2e": (1) `shell.spec.ts` axe, light and dark, the label-in-name fault already ruled in Addendum 4; (2) the step hit its 10-minute cap with 172 of 203 tests run. The cap was nearly spent before this loop: the same step took 560–576 s on POLY-174's three green runs and 531 s on POLY-129's. This loop adds 35 tests.
 Decision: the e2e step is split so it fits, in this PR, by devops-engineer (POLY-133g). The 10-minute cap per step stays (POLY-169g); raising it would only move the wall. Workers stay at 2 per runner (a third password request gets AUTH_BUSY). The form (Playwright shards as parallel jobs, or another) is devops's to choose and measure; `tests/ci` pins change with it. NOT decided: any change to the sign-in limiter waits inside the specs (POLY-143).
+
+### @team-lead — 2026-12-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/178. Verdict pass at f73c95dc (verdict.md @ e9ce9947); security pass holds on fc20e86c; full CI green on fc20e86c (run 46770738848); head-match PASS. Awaiting the PR's own CI run.
