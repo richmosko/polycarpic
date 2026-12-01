@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const LANDING = '00000000-0000-4000-8000-0000000000e1';
 const OWN = '11111111-1111-4111-8111-111111111111';
+const HEX = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
 const TRUST = '22222222-2222-4222-8222-222222222222';
 const FOREIGN = '33333333-3333-4333-8333-333333333333';
 const seen: { handles: string[] } = { handles: [] };
 vi.mock('@poly/auth/web', async (orig) => ({
   ...((await orig()) as object),
   myLandingEntity: async (h: string) => { seen.handles.push(`landing:${h}`); return LANDING; },
-  listMyEntities: async (h: string) => { seen.handles.push(`list:${h}`); return [{ id: OWN }, { id: TRUST }]; },
+  listMyEntities: async (h: string) => { seen.handles.push(`list:${h}`); return [{ id: OWN }, { id: TRUST }, { id: HEX }]; },
 }));
 
 const handle = 'p'.repeat(43);
@@ -56,7 +57,7 @@ describe('root +page.server load', () => {
     ['a script payload', '<script>alert(1)</script>'],
     ['a quote payload', `"><x onerror='1'>`],
     ['a well-formed id the user holds no role on, or a purged one', FOREIGN],
-    ['an uppercase id of the users own entity', OWN.toUpperCase()],
+    ['an uppercase id of the users own entity', HEX.toUpperCase()],
   ])('%s is ignored: the fallback lands, no byte of it is in the Location, nothing is logged (S4–S7)  [red if: it is used, echoed or logged]', async (_n, hint) => {
     const r = await land({ handle }, hint);
     expect(r.status).toBe(307);
