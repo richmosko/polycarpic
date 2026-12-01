@@ -18,7 +18,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>architect</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.41.0</span>
+    <span><strong>Version:</strong> 1.42.0</span>
     <span><strong>Last updated:</strong> 2026-12-01</span>
   </div>
 </header>
@@ -160,7 +160,7 @@ block-beta
   <h3 id="screen-dtos">2.4 Screen → DTO ownership</h3>
   <p>The sidebar has eight items (DESIGN §5.10): <strong>Dashboard</strong>, <strong>Transactions</strong>, <strong>General Ledger</strong>, <strong>Custodial Accounts</strong>, <strong>Allocation</strong>, <strong>Tax</strong>, <strong>Reports</strong>, <strong>Entities</strong>.</p>
   <ul>
-    <li><strong>No persistent header</strong> (DESIGN). The top of the scroll area is one row: page title and breadcrumbs, the entity selector, and a per-page "more" menu holding that page's global actions. The sidebar's collapse control sits in its brand row; the top row carries a sidebar toggle only on narrow screens, where the sidebar is off-canvas. Settings, Search and Notifications remain surfaces with <em>proposed</em> entry points (rows below). The AI/agent placeholder has no v1 affordance.</li>
+    <li><strong>No persistent header</strong> (DESIGN). The top of the scroll area is one row: page title and breadcrumbs, the entity selector, and a per-page "more" menu holding that page's global actions. The sidebar's collapse control sits in its brand row; at 760px and below (Tailwind <code>md</code> is set to 761px, the product's single fold point) the docked sidebar is hidden, the top row's <strong>Open menu</strong> button opens the same <code>Sidebar</code> as a modal sheet (a bits-ui <code>Dialog</code>, always expanded, never writing <code>sidebar:state</code>), and the page title takes its own line. Settings, Search and Notifications remain surfaces with <em>proposed</em> entry points (rows below). The AI/agent placeholder has no v1 affordance.</li>
     <li><strong>Sidebar foot:</strong> the avatar opens the user popover (profile, MFA, Log out; proposed: Settings and Notifications).</li>
     <li><strong>Gone:</strong> the earlier Securities and Import screens. Lots now live inside Custodial Accounts, and import setup lives on the provider item.</li>
   </ul>
