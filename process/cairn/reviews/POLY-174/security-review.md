@@ -102,3 +102,14 @@ gains one in `offers*.test.ts`. The two I checked hardest:
 code's address bullet (E1). §4.2.1: the invite/offer row rewritten (definers, limits, token), new rows Withdraw and View/accept/
 decline, the remove row's withdrawn offers. The C-15 note on `poly_govern`'s INSERT policies and `poly_app`'s invitation
 privileges. C-80: the Caddy `apk` minimum.
+
+## Conditions discharged (read at 23228c7f)
+
+| Condition | Discharged by | Evidence |
+|---|---|---|
+| B1 SC 7.17 shown red on its fault | yes | `red-run.md` §2 rows "7.17, B1 payload" (a token-shaped string queued in the payload) and "7.17, B1 log" (the worker logs the token): each red, then restored |
+| B2 SC 7.14 shown red on its fault | yes | `red-run.md` §2 row "7.14, 8.10, B2": a declined link still found by the lookup turns the one-answer case red (`declined: 200 … 404`). It plants a status difference rather than a body difference; the case compares status and body byte for byte, so either is caught |
+| B3 dashboard data for an unseated invitee | yes | `viewer-gate.spec.ts` "B3: /dashboard?entity=<shared> and its __data.json …", with and without `joined=1`: no joined line, the switcher lists only their Person, and the page and its data hold neither the entity's name nor its id. Red on "the dashboard treats an offer as a membership" (`red-run.md` §2, B3) |
+| D1 (architect's verdict) Accept, Decline and Withdraw take no entity lock for a row that is not the caller's | yes | `0031_offers.sql` @ 01c81394: `accept_offer` and `decline_offer` look the row up by id **and** the caller's address before locking; `withdraw_invitation` checks owner before the lock and again under it. Red before the fix (`55P03` instead of `not_found`, `red-run.md` §2 D1). Reach closed: an id from someone else's entity can no longer hold that entity's row lock (stalling its writes) or answer differently from an unknown id |
+
+**Verdict: unconditional pass.** Follow-ups F1–F6 above stand as recorded; none blocks.
