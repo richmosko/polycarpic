@@ -12,8 +12,8 @@ estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2
 actual.cost_usd: "2.2332"
 actual.tokens: 3099640
-actual.gate_cycles: 1
-actual.wall_clock: 6
+actual.gate_cycles: 2
+actual.wall_clock: 7
 ratio: "0.37"
 labels: []
 priority: null
