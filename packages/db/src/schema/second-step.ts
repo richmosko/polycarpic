@@ -73,7 +73,9 @@ export const resetCode = appSchema.table('reset_code', {
 export const instanceSetting = appSchema.table(
   'instance_setting',
   {
-    key: text('key').primaryKey(),
+    // Every key is a uuid (SECURITY C-13, C-18); the setting's name is its own unique column.
+    id: uuid('id').primaryKey().defaultRandom(),
+    key: text('key').notNull().unique(),
     value: integer('value').notNull(),
   },
   (t) => [

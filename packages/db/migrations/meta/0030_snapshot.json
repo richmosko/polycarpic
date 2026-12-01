@@ -1,5 +1,5 @@
 {
-  "id": "fe75cff2-c256-49a8-a8ee-d0fd4396098d",
+  "id": "2a44196e-c11d-4eef-ae4b-ca4ce11a8279",
   "prevId": "62f9e9af-6ab1-411b-8df6-52f6a8823fd2",
   "version": "7",
   "dialect": "postgresql",
@@ -897,10 +897,17 @@
       "name": "instance_setting",
       "schema": "app",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
         "key": {
           "name": "key",
           "type": "text",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "value": {
@@ -913,7 +920,15 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "instance_setting_key_unique": {
+          "name": "instance_setting_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "instance_setting_key_check": {

@@ -1,6 +1,8 @@
 CREATE TABLE "app"."instance_setting" (
-	"key" text PRIMARY KEY NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"key" text NOT NULL,
 	"value" integer NOT NULL,
+	CONSTRAINT "instance_setting_key_unique" UNIQUE("key"),
 	CONSTRAINT "instance_setting_key_check" CHECK ("app"."instance_setting"."key" IN ('invite_sends_per_user_day','invite_live_per_entity','invite_mails_per_address_day','invite_mails_per_instance_day','new_accounts_per_inviter')),
 	CONSTRAINT "instance_setting_value_check" CHECK ("app"."instance_setting"."value" >= 0)
 );
