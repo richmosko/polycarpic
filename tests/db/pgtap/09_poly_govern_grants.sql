@@ -33,8 +33,9 @@ SELECT is((SELECT count(*)::int FROM pg_policies WHERE tablename = '"user"' OR t
 -- public.entity: INSERT (type_id, name, self_user_id), SELECT (id, self_user_id) (0014:54-63) and, POLY-90 R6, UPDATE (founding_owner_user_id):
 -- the privilege a row lock needs, bound by a policy whose WITH CHECK is false.
 CREATE TEMP TABLE want_entity (col text, priv text);
-INSERT INTO want_entity VALUES ('type_id','INSERT'), ('name','INSERT'), ('self_user_id','INSERT'), ('id','SELECT'), ('self_user_id','SELECT'), ('founding_owner_user_id','UPDATE');
-SELECT is(pg_temp.col_gaps('public.entity', 'want_entity'), '{}'::text[], 'poly_govern on entity: exactly INSERT (type_id, name, self_user_id), SELECT (id, self_user_id) and UPDATE (founding_owner_user_id)');
+INSERT INTO want_entity VALUES ('type_id','INSERT'), ('name','INSERT'), ('self_user_id','INSERT'), ('id','SELECT'), ('self_user_id','SELECT'), ('founding_owner_user_id','UPDATE'),
+  ('name','SELECT'), ('purged_at','SELECT'); -- POLY-174 R1: the offer definers name the entity and skip a purged one
+SELECT is(pg_temp.col_gaps('public.entity', 'want_entity'), '{}'::text[], 'poly_govern on entity: exactly INSERT (type_id, name, self_user_id), SELECT (id, self_user_id, name, purged_at) and UPDATE (founding_owner_user_id)');
 SELECT ok(NOT has_table_privilege('poly_govern', 'public.entity', 'SELECT') AND NOT has_table_privilege('poly_govern', 'public.entity', 'UPDATE')
   AND NOT has_table_privilege('poly_govern', 'public.entity', 'INSERT') AND NOT has_table_privilege('poly_govern', 'public.entity', 'DELETE'), 'poly_govern holds no table-level privilege on entity');
 

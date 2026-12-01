@@ -12,7 +12,7 @@
 
   const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
   const entities = $derived<{ id: string; name: string }[]>(page.data.switcher ?? []);
-  const title = $derived(NAV.find((n) => n.href === page.url.pathname)?.label ?? 'polycarpic');
+  const title = $derived(NAV.find((n) => n.href === page.url.pathname)?.label ?? 'Polycarpic');
 </script>
 
 <header
@@ -29,7 +29,7 @@
       <path d="M4 6h16M4 12h16M4 18h16" />
     </svg>
   </button>
-  <nav aria-label="Breadcrumb" class="min-w-0 flex-1">
+  <nav aria-label="Breadcrumb" class="flex-auto shrink-0">
     <ol class="flex items-center gap-2 text-sm">
       <li class="text-muted-foreground"><a href="/dashboard" class="hover:underline">Home</a></li>
       <li aria-hidden="true" class="text-muted-foreground">/</li>

@@ -49,6 +49,17 @@
     "accept_invitations": ["packages/tenancy/src/invitation.ts"],
     "issue_operator_invitation": ["packages/tenancy/src/operator-invitation.ts"],
     "reset_second_step": ["packages/tenancy/src/operator-reset.ts"],
+    "issue_invitation": ["packages/tenancy/src/offers.ts"],
+    "issue_offer": ["packages/tenancy/src/offers.ts"],
+    "withdraw_invitation": ["packages/tenancy/src/offers.ts"],
+    "accept_offer": ["packages/tenancy/src/offers.ts"],
+    "decline_offer": ["packages/tenancy/src/offers.ts"],
+    "my_offers": ["packages/tenancy/src/offers.ts"],
+    "my_offer_by_token": ["packages/tenancy/src/offers.ts"],
+    "entity_invitations": ["packages/tenancy/src/offers.ts"],
+    "my_notices": ["packages/tenancy/src/offers.ts"],
+    "note_new_account_cap": ["packages/tenancy/src/invitation.ts"],
+    "arm_invitation": ["packages/db/src/jobs.ts"],
     "confirm_reset_code": ["packages/auth/src/anchor.ts"]
   },
   "confinedMembers": { "enterNewUser": ["packages/auth/src/user-hooks.ts", "packages/db/src/context.ts"] }

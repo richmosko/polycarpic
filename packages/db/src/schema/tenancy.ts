@@ -80,7 +80,8 @@ export const invitation = pgTable(
     email: text('email').notNull(),
     role: text('role').notNull(),
     inviterUserId: uuid('inviter_user_id').references(() => user.id),
-    tokenHash: bytea('token_hash').notNull().unique(),
+    // NULL until the worker arms the row at send time (POLY-174 R1): such a row is never live, claimable or shown to the invitee.
+    tokenHash: bytea('token_hash').unique(),
     expiresAt: tstz('expires_at').notNull(),
     acceptedAt: tstz('accepted_at'),
     revokedAt: tstz('revoked_at'),
@@ -89,6 +90,16 @@ export const invitation = pgTable(
     claimedAt: tstz('claimed_at'),
     // POLY-142 (R1): who issued the row. poly_app's INSERT grant omits it, so an owner-issued row is always 'owner'.
     issuedVia: text('issued_via').notNull().default('owner'),
+    // POLY-174 (R1): consent is not the claim; each end of a row, and each reason for one, is recorded and set once (0031).
+    consentedAt: tstz('consented_at'),
+    declinedAt: tstz('declined_at'),
+    revokedReason: text('revoked_reason'),
+    // The seated member an offer is for.
+    offerUserId: uuid('offer_user_id').references(() => user.id),
+    // The account this row's token created: what the new-account cap counts.
+    signupUserId: uuid('signup_user_id').references(() => user.id),
+    // The first sign-up refused at the new-account cap ("Couldn't join").
+    capRefusedAt: tstz('cap_refused_at'),
   },
   (t) => [
     check('invitation_issued_via_check', sql`${t.issuedVia} IN ('owner','operator','bootstrap')`),
@@ -100,6 +111,9 @@ export const invitation = pgTable(
     check('invitation_token_hash_len_check', sql`octet_length(${t.tokenHash}) = 32`),
     check('invitation_claim_pair_check', sql`(${t.claimedUserId} IS NULL) = (${t.claimedAt} IS NULL)`),
     check('invitation_accepted_claimed_check', sql`${t.acceptedAt} IS NULL OR ${t.claimedAt} IS NOT NULL`),
+    check('invitation_consented_claimed_check', sql`${t.consentedAt} IS NULL OR ${t.claimedAt} IS NOT NULL`),
+    check('invitation_revoked_reason_check', sql`${t.revokedReason} IN ('withdrawn','replaced','owner_transition')`),
+    check('invitation_one_end', sql`pg_catalog.num_nonnulls(${t.acceptedAt}, ${t.revokedAt}, ${t.declinedAt}) <= 1`),
     index('invitation_live_email_idx').on(sql`lower(${t.email})`).where(sql`${t.claimedAt} IS NULL AND ${t.revokedAt} IS NULL`),
   ],
 ).enableRLS();

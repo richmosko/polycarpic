@@ -6,6 +6,8 @@ const mine = { id: 'e1', name: 'Mosko', ownPerson: true };
 vi.mock('@poly/auth/web', () => ({
   listMyEntities: async () => [mine],
   myEntityMembers: async () => [],
+  myEntityInvitations: async () => [],
+  listMyOffers: async () => [],
   mySecondStep: async () => ({ secondStep: { secondStepAt: null, step: 'password', hasPassword: true, resetCodeNeeded: false, totpAddedAt: null, passkeys: [] }, recentAuthOk: false }),
   CREATABLE_TYPES: ['person'],
   TAX_BY_TYPE: { person: ['individual'] },

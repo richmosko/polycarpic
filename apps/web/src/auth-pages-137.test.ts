@@ -108,7 +108,8 @@ describe('wording review: the reset page shows our text by code, never the libra
 });
 
 describe('wording review: a <title> on each of the three pages (WCAG 2.4.2), static text', () => {
-  for (const [dir, title] of [['sign-in/forgot', 'Reset your password · polycarpic'], ['sign-in/reset', 'Choose a new password · polycarpic'], ['sign-in/cancel-method', 'Cancel the new sign-in method · polycarpic']] as const) {
+  // POLY-174 (lead decision): tab titles end "· Polycarpic" (was lower case).
+  for (const [dir, title] of [['sign-in/forgot', 'Reset your password · Polycarpic'], ['sign-in/reset', 'Choose a new password · Polycarpic'], ['sign-in/cancel-method', 'Cancel the new sign-in method · Polycarpic']] as const) {
     it(`${dir}: <svelte:head><title>${title}</title>  [red if: the tab shows the URL]`, () => {
       const src = read(`${dir}/+page.svelte`);
       expect(src).not.toBeNull();

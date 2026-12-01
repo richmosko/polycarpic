@@ -340,7 +340,7 @@
     },
     {
       "id": "membership-invite-raise",
-      "action": "Invite a member, raise a role, add an owner",
+      "action": "Invite a member (send, resend, re-invite); offer a member a higher role",
       "tables": [
         "public.membership",
         "public.invitation"
@@ -352,19 +352,24 @@
       },
       "probe": [
         {
+          "op": "select",
+          "table": "public.invitation",
+          "sql": "select id from public.invitation where entity_id = :entity"
+        },
+        {
           "op": "insert",
           "table": "public.invitation",
-          "sql": "insert into public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) values (:entity, 'probe@qa.test', 'viewer', :actor, sha256(random()::text::bytea), now() + interval '1 day')"
+          "sql": "insert into public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) values (:entity, 'probe@qa.test', 'viewer', :actor, sha256(random()::text::bytea), now() + interval '1 day')",
+          "actors": [
+            "viewer",
+            "manager",
+            "outsider"
+          ]
         },
         {
           "op": "update",
           "table": "public.invitation",
-          "sql": "update public.invitation set revoked_at = coalesce(revoked_at, now()) where entity_id = :entity"
-        },
-        {
-          "op": "update",
-          "table": "public.membership",
-          "sql": "update public.membership set role = 'manager' where entity_id = :entity and user_id = :viewer",
+          "sql": "update public.invitation set revoked_at = coalesce(revoked_at, now()) where entity_id = :entity",
           "actors": [
             "viewer",
             "manager",
@@ -376,14 +381,39 @@
           "table": "public.membership",
           "sql": "update public.membership set role = 'manager' where entity_id = :entity and user_id = :viewer",
           "actors": [
-            "owner"
-          ],
-          "requires": [
-            "app.hold_unenrolled_role"
+            "viewer",
+            "manager",
+            "outsider"
           ]
         }
       ],
-      "note": "owner: ✓ step-up; co-owner approval if more than one owner; enforced by: INSERT and UPDATE policies on membership (and invitation): sole owner only. Otherwise the change goes through §4.2.2. The invite email is sent only once the change applies (C-20, C-28)."
+      "note": "owner: sole owner, enrolled, step-up; never on their own row. A role goes up only by an offer the member accepts. enforced by: app.issue_invitation and app.issue_offer (step-up, sole owner, higher role only and the caps inside the definer). No login role writes invitation, the owner included, and the trigger membership_03_raise_needs_offer refuses a direct raise (42501 raise_needs_offer), so no direct write is probed for the owner; those refusals are tested in tests/db/offers.test.ts. With more than one owner both definers refuse (§4.2.2, C-28). The owner reads open rows through app.entity_invitations."
+    },
+    {
+      "id": "invitation-withdraw",
+      "action": "Withdraw an open invitation or offer",
+      "tables": [],
+      "cells": {
+        "viewer": "deny",
+        "manager": "deny",
+        "owner": "allow"
+      },
+      "probe": null,
+      "db": false,
+      "note": "owner: any owner, multi-owner included; no step-up (it removes access and grants none). enforced by: app.withdraw_invitation, which refuses a non-owner and an accepted, declined or already-withdrawn row."
+    },
+    {
+      "id": "offer-answer",
+      "action": "View, accept or decline an invitation or offer sent to one’s own address",
+      "tables": [],
+      "cells": {
+        "viewer": "own",
+        "manager": "own",
+        "owner": "own"
+      },
+      "probe": null,
+      "db": false,
+      "note": "invitee only, whatever role they hold: the account whose address the row was sent to. Accept: step-up with multi-factor authentication; without it, consent only, and the first enrolment seats. Decline and viewing: no step-up. enforced by: app.my_offers, app.my_offer_by_token, app.accept_offer and app.decline_offer match the address of the signed-in user."
     },
     {
       "id": "co-owner-remove-demote",
@@ -471,7 +501,7 @@
           "sql": "update public.membership set role = 'viewer' where entity_id = :entity and user_id = :manager"
         }
       ],
-      "note": "owner: ✓ step-up (own role: self, any role); enforced by: A single-owner action (Principal, P5b). DELETE and UPDATE policies on membership, plus the last-owner trigger (C-20)."
+      "note": "owner: ✓ step-up (own role: self, any role); enforced by: A single-owner action (Principal, P5b). DELETE and UPDATE policies on membership, plus the last-owner trigger (C-20). Removing or lowering a member withdraws every open offer to them on that entity, one waiting for set-up included (trigger membership_85_withdraw_offers)."
     },
     {
       "id": "export-books",
@@ -590,6 +620,10 @@
     {
       "table": "app.mail_outbox",
       "reason": "not role-scoped: no login role holds any privilege on it; written by the notice triggers and the worker's mail definers (poly_govern), purged by purge_mail_outbox (poly_purge); covered by tests/db/worker-mail-jobs.test.ts (POLY-137 ruling R3.1)"
+    },
+    {
+      "table": "app.instance_setting",
+      "reason": "not role-scoped: the instance's limits; no login role holds any privilege on it, and the invitation definers (poly_govern) read it; covered by tests/db/offers.test.ts (POLY-174 ruling R1.1)"
     }
   ]
 }

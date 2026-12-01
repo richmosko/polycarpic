@@ -25,10 +25,9 @@ $f$;
 
 CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
   SELECT ARRAY['update:public.entity.name', 'update:public.entity.tax_classification', 'update:public.membership.role',
-    'update:public.invitation.revoked_at', 'update:public.notification.read_at',
+    'update:public.notification.read_at',
     'insert:public.entity.type_id', 'insert:public.entity.name', 'insert:public.entity.tax_classification', 'insert:public.entity.self_user_id',
-    'insert:public.invitation.entity_id', 'insert:public.invitation.email', 'insert:public.invitation.role', 'insert:public.invitation.inviter_user_id',
-    'insert:public.invitation.token_hash', 'insert:public.invitation.expires_at',
+    -- POLY-174: no column of invitation is writable (SC C2.4); the allowances are removed so a re-grant fails here too
     'insert:public.entity_type.name', 'insert:public.entity_type.kind', 'insert:public.entity_type.owner_user_id']
 $f$;
 

@@ -6,6 +6,7 @@ import { server, url } from './pg';
 import { must } from './sql';
 import { seedInvitation, seedOwnerEntity, tokenHash, type Role } from './invitation';
 import { withHandle } from './handle';
+import { ACCEPT_OFFER, appSession, offered, uncapInstanceMail } from './offers';
 
 export const FOUNDER_MSG = 'the founding owner must hold owner';
 export const OWN_PERSON_MSG = 'a user keeps owner on their own Person';
@@ -20,7 +21,8 @@ export const caught = async (p: Promise<unknown>): Promise<Refusal | null> => p.
 // `super` with a `user` writes that user's identity marker: app.keep_an_owner counts through app.owner_count, which is null with no
 // member in context, so a superuser with no marker cannot touch any owner row, and the rule under test is never reached.
 // `signup` is poly_auth with no marker, as a sign-up begins.
-export type As = { role: 'poly_app'; user: string } | { role: 'poly_auth'; user: string; session: string } | { role: 'super'; user?: string } | { role: 'signup' };
+// POLY-174: `session` names the poly_app session to enter by (one with or without a fresh step-up stamp); omitted, one without a stamp is made.
+export type As = { role: 'poly_app'; user: string; session?: string } |{ role: 'poly_auth'; user: string; session: string } | { role: 'super'; user?: string } | { role: 'signup' };
 export type Conn = { q: Q; commit: () => Promise<Refusal | null>; end: () => Promise<void> };
 export const pidOf = async (c: Conn): Promise<number> => (await c.q('SELECT pg_backend_pid() AS p')).rows[0].p as number;
 
@@ -31,7 +33,7 @@ export async function open(db: string, as: As): Promise<Conn> {
   await c.connect();
   const q: Q = (text, values) => c.query({ text, values, queryMode: 'extended' });
   await q('BEGIN');
-  if (as.role === 'poly_app' || as.role === 'poly_auth') await enterAs(q, db, as.role, as.user, as.role === 'poly_auth' ? as.session : null);
+  if (as.role === 'poly_app' || as.role === 'poly_auth') await enterAs(q, db, as.role, as.user, as.session ?? null);
   else if (as.role === 'super' && as.user) await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [as.user]);
   return {
     q,
@@ -106,13 +108,20 @@ export const seat = (db: string, entity: string, user: string, role: 'viewer' | 
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${user}', '${role}')`, db);
 };
 export const RAISE = `UPDATE public.membership SET role = $3 WHERE entity_id = $1 AND user_id = $2`;
-/** The sole owner's direct raise, through poly_app: the 1 -> 2 write of ruling R6. */
-export const raise = (db: string, by: string, entity: string, user: string, role: Role = 'owner') =>
-  committed(db, { role: 'poly_app', user: by }, async (q) => {
-    const r = await q(RAISE, [entity, user, role]);
-    expect(r.rowCount, 'the raise changed one row').toBe(1);
+/**
+ * POLY-174 (SC C2.1): a raise is an offer the member accepts; poly_app's direct UPDATE is 42501 raise_needs_offer (offers.test.ts).
+ * The sole owner offers, the offer is armed, the member accepts: for a role of owner this is the 1 -> 2 write of POLY-90 R6, made by
+ * the accept. Both must be enrolled. Returns that transaction's now(). RAISE above stays for the tests of the refused statement.
+ */
+export async function raise(db: string, by: string, entity: string, user: string, role: Role = 'owner'): Promise<string> {
+  uncapInstanceMail(db); // a fixture raise is not a test of the mail limit
+  const s = await offered(db, by, entity, user, role);
+  return committed(db, appSession(db, user, { fresh: true }), async (q) => {
+    const r = await q(ACCEPT_OFFER, [s.id]);
+    expect(r.rows[0].result, 'the accepted offer raised the member').toBe('raised');
     return (await q('SELECT now()::text AS t')).rows[0].t as string;
   });
+}
 /** A Business of `founder` with a second owner `co`, made by the real raise. */
 export async function twoOwners(db: string): Promise<{ founder: string; co: string; entity: string }> {
   const b = business(db);
@@ -133,7 +142,9 @@ export function invite(db: string, entity: string, by: string, o: { role?: Role;
   const email = o.email ?? `inv-${tag()}@qa.test`;
   const token = seedInvitation({ db, email, role: o.role ?? 'viewer', entityId: entity, as: by });
   const id = must(`SELECT id FROM public.invitation WHERE token_hash = decode('${tokenHash(token).toString('hex')}', 'hex')`, db).rows[0]![0]!;
-  if (o.claimedBy) claimAsSuper(db, id, o.claimedBy);
+  // POLY-174 (SC C2.2): only a consented row is seated at enrolment and outlives its expiry, so a fixture "claimed and pending" row is
+  // claimed AND consented, what Accept writes. claimAsSuper alone is a claim without Accept (sign-up's), which seats nothing.
+  if (o.claimedBy) { claimAsSuper(db, id, o.claimedBy); must(`UPDATE public.invitation SET consented_at = now() WHERE id = '${id}'`, db); }
   if (o.expired) must(`UPDATE public.invitation SET expires_at = now() - interval '1 minute' WHERE id = '${id}'`, db);
   return { id, token, email };
 }

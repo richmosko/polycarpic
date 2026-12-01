@@ -7,7 +7,7 @@ const member = (role: Role, over: Partial<EntityMember> = {}): EntityMember => (
 const labels = (e: EntitySummary, m: EntityMember) => rowActions(e, m).map((a) => `${a.label}${a.unavailable ? ' (unavailable)' : ''}`);
 
 describe('rowActions', () => {
-  it('offers an owner Lower to viewer and Remove on a manager  [red if: an action is missing, or Part 2s Offer is drawn]', () => {
+  it('offers an owner Lower to viewer and Remove on a manager  [red if: an action is missing; the offer item is offers.ts’s]', () => {
     expect(labels(entity(), member('manager'))).toEqual(['Lower to viewer', 'Remove from Family Trust']);
   });
   it('offers an owner only Remove on a viewer', () => {
@@ -32,7 +32,7 @@ describe('cardNote', () => {
   const me = member('owner', { me: true });
   it('says Only you while your own Person is your only entity and only yours', () => {
     expect(cardNote(entity({ ownPerson: true }), [me], 1)).toBe(ONLY_YOU);
-    expect(ONLY_YOU).toBe('Only you. Create a Person, Trust, Business, Household or Holding from New entity.');
+    expect(ONLY_YOU).toBe('Only you. Invite someone, or create a Person, Trust, Business, Household or Holding to share.');
   });
   it('says nothing once there is another entity, another member, or it is not your own Person', () => {
     expect(cardNote(entity({ ownPerson: true }), [me], 2)).toBeNull();
@@ -54,13 +54,13 @@ describe('showsFounder', () => {
 });
 
 describe('words', () => {
-  it('lowers with the Part 1 text, which says nothing about offers', () => {
+  it('lowers, saying open offers go with it', () => {
     const c = confirmCopy({ kind: 'lower', to: 'viewer', entity: entity(), member: member('manager') });
-    expect(c).toEqual({ title: 'Lower Jo Lee to viewer?', body: 'Jo Lee will no longer be able to record or edit transactions on Family Trust. They keep read access.', note: 'This applies at once.', action: 'Lower to viewer', destructive: false });
+    expect(c).toEqual({ title: 'Lower Jo Lee to viewer?', body: 'Jo Lee will no longer be able to record or edit transactions on Family Trust. They keep read access. Any open offer to them on Family Trust is withdrawn.', note: 'This applies at once. To give the role back later, offer it to them; they accept it themselves.', action: 'Lower to viewer', destructive: false });
   });
-  it('removes with the Part 1 text', () => {
+  it('removes, saying open offers go with it', () => {
     const c = confirmCopy({ kind: 'remove', entity: entity(), member: member('viewer') });
-    expect(c).toEqual({ title: 'Remove Jo Lee from Family Trust?', body: 'Jo Lee loses access to Family Trust at once. Their own entities are not affected.', note: null, action: 'Remove', destructive: true });
+    expect(c).toEqual({ title: 'Remove Jo Lee from Family Trust?', body: 'Jo Lee loses access to Family Trust at once. Their own entities are not affected. Any open offer to them on Family Trust is withdrawn.', note: null, action: 'Remove', destructive: true });
   });
   it('words Confirm it is you and the status line per action', () => {
     const lower = { kind: 'lower', to: 'viewer', entity: entity(), member: member('manager') } as const;
@@ -69,6 +69,7 @@ describe('words', () => {
     expect(stepUpCopy(remove)).toEqual({ action: 'Removing Jo Lee from Family Trust', label: 'Confirm and remove' });
     expect(appliedLine(lower)).toBe('Jo Lee is now a viewer of Family Trust.');
     expect(appliedLine(remove)).toBe('Jo Lee was removed from Family Trust.');
+    expect(appliedLine(lower, 'owner')).toBe('Jo Lee is now a viewer of Family Trust. Their offer of owner was withdrawn.');
   });
   it('names the taken name', () => {
     expect(nameTaken('Family Trust')).toBe('You already have an entity named Family Trust. Choose another name.');

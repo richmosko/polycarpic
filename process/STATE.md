@@ -6,7 +6,7 @@
 
 ## Current Phase
 
-**Phase:** Implement — milestone `POLY-M1` Foundations (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; ARCH is now v1.22.0 (layer map and its enforcement; Drizzle Kit confirmed by the POLY-76 spike, §6.2; sign-up inside our own transaction, §3.1), SECURITY v1.14.1, INFRA v1.3.18, DESIGN v0.20.5 and PRD v1.5.0. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
+**Phase:** Implement — milestone `POLY-M1` Foundations (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
 **Started:** 2026-11-09  
 **Driver agent:** backend-lead (qa-engineer drives Validate)  
 **Gate criteria:** _see [`WORKFLOW.md`](WORKFLOW.md)_
@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-129 (Entities screen: create, members, lower/remove, switcher; Part 1) merged 2026-12-01 via PR [#175](https://github.com/richmosko/polycarpic/pull/175) — ARCH 1.39.1, SECURITY 1.29.0, DESIGN 0.25.0; follow-ups on POLY-174, POLY-175, POLY-134, POLY-143, POLY-122._
+_None. POLY-174 (Offers: invite, accept, role changes; Part 2 of the Entities design) merged 2026-12-01 via PR [#176](https://github.com/richmosko/polycarpic/pull/176) — ARCH 1.40.0, SECURITY 1.31.0, DESIGN 0.31.0, INFRA 1.3.53; follow-ups are listed in the PR body and filed on a docs branch after the merge._
 
-- **Next:** POLY-174 (offers: invite, accept, role changes; Part 2 of the approved design), then the rest of POLY-M1: POLY-133, POLY-134, POLY-106. POLY-143 after POLY-M1 closes.
+- **Next:** the rest of POLY-M1: POLY-133, POLY-134, POLY-106. POLY-143 after POLY-M1 closes.
 
 ## Releases
 

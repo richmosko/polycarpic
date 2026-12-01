@@ -101,7 +101,8 @@ test.describe('Sign up', () => {
     const seen = await consent(page, () => ({ email, name: 'Provider Person' }));
     await open(page, on(`/sign-up?invitation=${token}`));
     await expect(page.getByRole('note')).toHaveText('Your invitation is ready. We took the code from your invitation email, so there’s nothing to type. It’s checked when your account is created.');
-    await expect(page.getByText('Whichever you choose, you then set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint. What’s been shared with you appears once it’s done.')).toBeVisible();
+    // POLY-174 (sign-up.html): one sentence with or without providers; accepting now comes before set-up
+    await expect(page.getByText('Next you’ll see what you were invited to and choose whether to accept. Anything shared with you opens once you’ve set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint.')).toBeVisible();
     await expect(page.getByLabel('Invitation code', { exact: true }), 'nothing to type').toHaveCount(0);
     await expect(button(page, 'Google')).not.toHaveAttribute('aria-disabled', 'true');
     expect(page.url()).toBe(on('/sign-up'));
@@ -376,7 +377,8 @@ test.describe('Settings: linking and unlinking', () => {
     const signedOut = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-out') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Sign in again' }).click();
     expect((await signedOut).status()).toBe(200);
-    await page.waitForURL(on('/sign-in?next=%2Fsettings%2Fsecond-step'));
+    // POLY-174 R4 (SC C5): Sign in again goes to plain /sign-in; the tab carries where to come back to (was ?next=%2Fsettings%2Fsecond-step).
+    await page.waitForURL(on('/sign-in'));
     expect(await sql(`SELECT count(*) FROM public.session WHERE id = '${u.sessionId}'`), 'the old session is gone').toEqual([['0']]);
     await slot('B/sign-in/social');
     await button(page, 'Google').click();

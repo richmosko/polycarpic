@@ -76,7 +76,7 @@ SELECT is(pg_temp.sx($f$
     ('live@qa.test', 'viewer', sha256('live'::bytea), now() + interval '1 day'),
     ('expired@qa.test', 'viewer', sha256('expired'::bytea), now() - interval '1 minute'),
     ('revoked@qa.test', 'viewer', sha256('revoked'::bytea), now() + interval '1 day');
-  UPDATE public.invitation SET revoked_at = now() WHERE token_hash = sha256('revoked'::bytea);
+  UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE token_hash = sha256('revoked'::bytea);
 $f$), 'ok', 'fixtures: a live, an expired and a revoked invitation');
 CREATE FUNCTION pg_temp.live(role text, arg text) RETURNS text LANGUAGE sql AS
   $$SELECT pg_temp.run_as(role, '', 'SELECT app.invitation_live(' || arg || ')::text')$$;

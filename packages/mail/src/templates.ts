@@ -1,4 +1,5 @@
-// R1.7: fixed strings with placeholders. No user-supplied string appears in any mail.
+// R1.7: fixed strings with placeholders. No user-supplied string appears in any mail, with one exception (POLY-174 R1.2, seceng C8):
+// the invitation and the role offer name the inviter and the entity, as plain text, stripped and capped.
 import type { Mail } from './index.ts';
 
 export type Method = 'totp' | 'passkey';
@@ -85,3 +86,71 @@ export const providerUnlinkedMail = (o: { providers: readonly LinkedProvider[]; 
   subject: 'A way to sign in was removed from your polycarpic account',
   text: `Sign-in with ${named(o.providers)} was removed from your polycarpic account on ${utc(o.at)}.\n\nIf you did not remove it, someone else may be signed in as you: change your password and tell your operator.`,
 });
+
+export type OfferedRole = 'viewer' | 'manager' | 'owner';
+
+/** A name as an offer mail shows it: no control or bidirectional control character (so no line break), at most 80 characters. */
+const shownName = (s: string): string =>
+  Array.from(s.replace(/[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu, ''))
+    .slice(0, 80)
+    .join('');
+
+/**
+ * M1 (C8, C9: exactly one link): a name a mail client could turn into a link is left out, whole. A scheme, "www.", an "@", or a
+ * dot (or an ideographic full stop) followed by two or more letters. No look-alike defanging; the app's pages keep the real name.
+ */
+const LINK_SHAPED = /:\/\/|www\.|@|[\p{L}\p{N}\p{M}_-][.\u3002\uFF0E\uFF61][\p{L}\p{M}]{2,}/iu;
+const mailedName = (s: string, fallback: 'Someone' | 'an entity'): { name: string; left: boolean } => {
+  const name = shownName(s);
+  return LINK_SHAPED.test(name) ? { name: fallback, left: true } : { name, left: false };
+};
+const leftOut = (what: 'invitation' | 'offer'): string => `A name was left out of this email to keep it safe. You\u2019ll see the full ${what} after you sign in.`;
+
+const INVITED_TO: Record<OfferedRole, readonly [verb: string, article: string]> = {
+  viewer: ['see', 'a viewer'],
+  manager: ['help manage', 'a manager'],
+  owner: ['own', 'an owner'],
+};
+const ROLE_SENTENCE: Record<OfferedRole, string> = {
+  viewer: 'Viewers see balances, activity and reports, and cannot change anything.',
+  manager: 'Managers record and edit transactions and accounts, and cannot change who has access.',
+  owner: 'Owners do everything a manager does, plus inviting and removing members and closing the entity.',
+};
+
+/** The one email an invitation sends: the same for every address, with one link (C8-C10). */
+export const invitationMail = (o: { inviterName: string; entityName: string; role: OfferedRole; link: string }): Body => {
+  const from = mailedName(o.inviterName, 'Someone');
+  const to = mailedName(o.entityName, 'an entity');
+  const [inviter, entity] = [from.name, to.name];
+  const [verb, article] = INVITED_TO[o.role];
+  return {
+    subject: `${inviter} invited you to ${entity} on Polycarpic`,
+    text: [
+      `${inviter} invited you to ${verb} ${entity} on Polycarpic as ${article}. ${ROLE_SENTENCE[o.role]}`,
+      ...(from.left || to.left ? [leftOut('invitation')] : []),
+      'Open this link to accept. If you don’t have an account yet, you’ll create one.',
+      `Open the invitation:\n${o.link}`,
+      'Before you can open what’s shared with you, Polycarpic asks you to set up multi-factor authentication: a quick check each time you sign in that it’s really you, usually Face ID or your fingerprint on your phone. It takes about two minutes.',
+      'The invitation expires after 7 days. If you weren’t expecting this, you can ignore this email.',
+    ].join('\n\n'),
+  };
+};
+
+/** The email a role offer sends a seated member, with one link. */
+export const roleOfferMail = (o: { inviterName: string; entityName: string; role: OfferedRole; currentRole: OfferedRole; link: string }): Body => {
+  const from = mailedName(o.inviterName, 'Someone');
+  const to = mailedName(o.entityName, 'an entity');
+  const [inviter, entity] = [from.name, to.name];
+  const now = INVITED_TO[o.currentRole][1];
+  return {
+    subject: `${inviter} offered you the ${o.role} role on ${entity}`,
+    text: [
+      `${inviter} offered you the ${o.role} role on ${entity}, where you’re ${now} now. ${ROLE_SENTENCE[o.role]}`,
+      ...(from.left || to.left ? [leftOut('offer')] : []),
+      'Open this link to see the offer and accept or decline it. You’ll also find it in Polycarpic, under Notifications.',
+      `Open the offer:\n${o.link}`,
+      'Accepting asks you to confirm it’s you: your password and code, or a passkey.',
+      `The offer expires after 7 days. If you weren’t expecting this, you can ignore this email; you stay ${now}.`,
+    ].join('\n\n'),
+  };
+};

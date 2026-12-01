@@ -1,15 +1,40 @@
 // mail.drain (POLY-137 R5.2, R3.6, R3.7): claims up to `limit` outbox rows, one mail per row. A held method_added row mints a 32-byte token,
 // arms its sha256 with the database, then mails the cancel link in the URL fragment. The worker has no recipient cap: notices are never counted.
+// An invitation or role offer (POLY-174 R1.2) works the same way: the token is drawn per attempt, only its sha256 goes to the database,
+// and the token lives in this process for that one attempt. A row whose invitation has ended sends nothing and is closed.
 import { createHash, randomBytes } from 'node:crypto';
-import { armHoldCancel, claimMail, mailFailed, mailSent, type ClaimedMail } from '@poly/db/jobs';
+import { armHoldCancel, armInvitation, claimMail, mailFailed, mailSent, type ClaimedMail } from '@poly/db/jobs';
 import {
   backupCodeUsedMail, backupCodesReplacedMail, methodAddedFirstMail, methodAddedHeldMail, methodRemovedMail, passwordChangedMail,
-  providerLinkedMail, providerUnlinkedMail, secondStepResetMail, type LinkedProvider, type Mail, type Mailer, type Method,
+  providerLinkedMail, providerUnlinkedMail, secondStepResetMail, invitationMail, roleOfferMail,
+  type LinkedProvider, type Mail, type Mailer, type Method, type OfferedRole,
 } from '@poly/mail';
+import { invitationPageLink } from '@poly/tenancy';
 
 const LIMIT = 20;
 
-async function render(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'subject' | 'text'>> {
+const ROLES: readonly OfferedRole[] = ['viewer', 'manager', 'owner'];
+const roleOf = (v: unknown): OfferedRole => {
+  const role = ROLES.find((r) => r === v);
+  if (!role) throw new Error('an offer mail names no role');
+  return role;
+};
+
+/** The invitation or offer mail, armed before it is rendered; null when the invitation has ended. */
+async function offerMail(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'subject' | 'text'> | null> {
+  const p = row.payload as { inviter_name?: unknown; entity_name?: unknown; role?: unknown; current_role?: unknown };
+  const token = randomBytes(32);
+  if (!(await armInvitation(row.id, createHash('sha256').update(token).digest()))) return null;
+  const common = {
+    inviterName: String(p.inviter_name ?? ''),
+    entityName: String(p.entity_name ?? ''),
+    role: roleOf(p.role),
+    link: invitationPageLink(origin, token.toString('base64url')),
+  };
+  return row.kind === 'role_offer' ? roleOfferMail({ ...common, currentRole: roleOf(p.current_role) }) : invitationMail(common);
+}
+
+async function render(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'subject' | 'text'> | null> {
   const p = row.payload as { methods?: unknown; providers?: unknown; at?: unknown; usable_at?: unknown };
   const at = typeof p.at === 'string' ? p.at : new Date();
   const providers = (Array.isArray(p.providers) ? p.providers : []).filter((x): x is LinkedProvider => x === 'google' || x === 'github');
@@ -29,6 +54,8 @@ async function render(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'sub
     case 'provider_linked': return providerLinkedMail({ providers, at });
     case 'provider_unlinked': return providerUnlinkedMail({ providers, at });
     case 'second_step_reset': return secondStepResetMail({ at });
+    case 'invitation':
+    case 'role_offer': return offerMail(row, origin);
     default: throw new Error('unknown outbox kind');
   }
 }
@@ -41,9 +68,9 @@ export async function drainMail(o: { mailer: Mailer; origin: string; limit?: num
     if (!row) break;
     try {
       const body = await render(row, o.origin);
-      await o.mailer.send({ to: row.toAddress, ...body, idempotencyKey: `mail-${row.id}-${row.attempts}` });
+      if (body) await o.mailer.send({ to: row.toAddress, ...body, idempotencyKey: `mail-${row.id}-${row.attempts}` });
       await mailSent(row.id);
-      sent++;
+      if (body) sent++;
     } catch (e) {
       const status = (e as { status?: unknown } | null)?.status;
       failed++;

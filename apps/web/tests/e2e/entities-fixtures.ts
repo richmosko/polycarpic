@@ -1,5 +1,5 @@
 // POLY-129: the users and entities entities.spec.ts drives. Superuser fixtures, but each entity is its owner's insert as poly_app
-// under the identity marker, and the second owner is the sole owner's own raise through poly_app.
+// under the identity marker.
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 export type EntityUsers = Record<'mona' | 'jolee' | 'alexr' | 'sam' | 'kai' | 'lee' | 'remy' | 'nora', string>;
 
@@ -33,7 +33,9 @@ export function seedEntities(o: { db: string; must: Must; asUserSql: (uid: strin
   must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${u.sam}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${u.sam}'; COMMIT;`, db);
   seat(moskos, u.sam, 'viewer');
   seat(moskos, u.kai, 'viewer');
-  asApp(`UPDATE public.membership SET role = 'owner' WHERE entity_id = '${moskos}' AND user_id = '${u.sam}'`);
+  // POLY-174 (SC C2.1): poly_app can no longer raise (raise_needs_offer). The second owner is a superuser statement here: this seed is
+  // about the two-owner screen; the offer that makes a second owner is pinned in tests/db and offers.spec.ts.
+  must(`UPDATE public.membership SET role = 'owner' WHERE entity_id = '${moskos}' AND user_id = '${u.sam}'`, db);
   // its own entity, so the lowering and the removal change nothing another case reads
   const ledgerTrust = create('Ledger Trust', 'trust', 'trust_grantor');
   seat(ledgerTrust, u.lee, 'manager');

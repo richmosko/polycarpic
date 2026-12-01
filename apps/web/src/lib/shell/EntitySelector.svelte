@@ -35,7 +35,7 @@
   </button>
 {:else}
   <DropdownMenu.Root>
-    <DropdownMenu.Trigger class="hover:bg-accent focus-visible:ring-ring flex max-w-[50vw] items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none">
+    <DropdownMenu.Trigger class="hover:bg-accent focus-visible:ring-ring flex max-w-[50vw] min-w-0 shrink items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none">
       <span class="truncate">{label}</span>
       <span aria-hidden="true" class={avatar}>{initialOf(label)}</span>
     </DropdownMenu.Trigger>

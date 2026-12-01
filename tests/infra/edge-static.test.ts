@@ -57,6 +57,44 @@ describe('Addendum 2: the Caddy FROM lines take the re-pushed 2.11.9 digests', (
   });
 });
 
+describe('POLY-174i: the Caddy runtime stage raises OpenSSL to the fixed Alpine release (CVE-2026-124709)', () => {
+  // A floor, not an exact pin: Alpine's index keeps one version per branch, so `=` stops resolving at the next release.
+  const WANT = "RUN apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'";
+  const finalStage = (text: string) => {
+    const code = text.split('\n').filter((l) => !l.trim().startsWith('#'));
+    return code.slice(code.reduce((at, l, i) => (l.startsWith('FROM ') ? i : at), 0));
+  };
+  const apk = (text: string) => finalStage(text).filter((l) => /\bapk\b/.test(l));
+  const real = () => read('infra/caddy/Dockerfile');
+  it('the shipped stage has exactly that one apk line', () => {
+    expect(apk(real())).toEqual([WANT]);
+  });
+  // The floor was added for this base. A new base goes red here, so whoever bumps it decides whether the line stays.
+  const FLOOR_BASE = 'FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b';
+  const AGAIN = 'new base: drop the floor if it has OpenSSL >=3.5.9-r2';
+  const floorBase = (text: string) => expect(finalStage(text)[0], AGAIN).toBe(FLOOR_BASE);
+  it('the floor is tied to the runtime base it was added for', () => {
+    floorBase(real());
+  });
+  it('red: another runtime base digest, with the message', () => {
+    const out = real().replace('@sha256:4851e54a', '@sha256:00000000');
+    expect(out, 'the mutation changed nothing').not.toEqual(real());
+    expect(() => floorBase(out)).toThrow(AGAIN);
+  });
+  it.each<[string, (t: string) => string]>([
+    ['the line removed', (t) => t.replace(`${WANT}\n`, '')],
+    ['the line moved to the build stage, which does not ship', (t) => t.replace(`${WANT}\n`, '').replace(' AS build\n', ` AS build\n${WANT}\n`)],
+    ['a lower floor', (t) => t.replace('libssl3>=3.5.9-r2', 'libssl3>=3.5.9-r0')],
+    ['an unauthenticated install', (t) => t.replace('--no-cache', '--no-cache --allow-untrusted')],
+    ['an added repository', (t) => t.replace('--no-cache', '--no-cache -X https://example.invalid/alpine/edge/main')],
+    ['a swallowed failure', (t) => t.replace(WANT, `${WANT} || true`)],
+  ])('red: %s', (_name, edit) => {
+    const out = edit(real());
+    expect(out, 'the mutation changed nothing').not.toEqual(real());
+    expect(apk(out)).not.toEqual([WANT]);
+  });
+});
+
 describe('R8: renovate.json', () => {
   const WANT = {
     $schema: 'https://docs.renovatebot.com/renovate-schema.json',

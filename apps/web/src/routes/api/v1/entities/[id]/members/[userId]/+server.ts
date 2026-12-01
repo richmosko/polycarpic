@@ -13,14 +13,14 @@ export const PATCH: RequestHandler = ({ locals, params, request }) =>
     const entity = params.id ?? '';
     const after = await lowerMyMember(handle, { entity, user: params.userId ?? '', role });
     log.info('membership.lowered', { outcome: 'ok', entity_id: after.entityId });
-    const { userId, name, founder, me } = after;
-    return reply(200, { userId, name, role: after.role, founder, me });
+    const { userId, name, founder, me, withdrawnOffer } = after;
+    return reply(200, { userId, name, role: after.role, founder, me, withdrawnOffer });
   });
 
 export const DELETE: RequestHandler = ({ locals, params }) =>
   withHandle(locals, async (handle) => {
     const entity = params.id ?? '';
-    await removeMyMember(handle, { entity, user: params.userId ?? '' });
+    const removed = await removeMyMember(handle, { entity, user: params.userId ?? '' });
     log.info('membership.removed', { outcome: 'ok', entity_id: entity.toLowerCase() });
-    return reply(204);
+    return reply(200, removed);
   });

@@ -133,3 +133,19 @@
   .auth-shell .auth-visual-pane { display: none; }
   .auth-shell .auth-form-pane { padding: 24px 16px; }
 }
+
+/* The invitation page (invitation.html; screen.css): the signed-out choice is two cards side by side, a choice and not a sequence, so the pane
+   is wider than Sign in's. One column on a phone. */
+.auth-shell .auth-form-inner--wide { max-width: 520px; }
+.auth-shell .invite-fork { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; text-align: left; }
+.auth-shell .fork-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.auth-shell .fork-title { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
+.auth-shell .fork-card p { flex: 1; font-size: 13px; color: var(--muted-foreground); }
+.auth-shell .fork-card .btn { margin-top: auto; }
+.auth-shell .offer-terms { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); text-align: left; overflow-wrap: anywhere; }
+.auth-shell .offer-terms dt { font-size: 12px; color: var(--muted-foreground); }
+.auth-shell .offer-terms dd { margin: 0 0 8px; }
+.auth-shell .offer-terms dd:last-child { margin-bottom: 0; }
+@media (max-width: 760px) {
+  .auth-shell .invite-fork { grid-template-columns: 1fr; }
+}

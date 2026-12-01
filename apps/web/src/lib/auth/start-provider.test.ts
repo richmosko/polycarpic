@@ -27,6 +27,10 @@ describe('startProvider', () => {
     answer(429, {});
     expect(await startProvider('google')).toEqual({ kind: 'limited' });
   });
+  it('tells the new-account cap apart [red if: the cap reads as a fault or a wrong code]', async () => {
+    answer(403, { code: 'new_account_cap' });
+    expect(await startProvider('google', CODE)).toEqual({ kind: 'cap' });
+  });
   it('tells a refused code from every other refusal', async () => {
     answer(403, { code: 'invitation_required' });
     expect(await startProvider('google', CODE)).toEqual({ kind: 'wrong-code' });

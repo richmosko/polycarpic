@@ -58,7 +58,10 @@ export async function provisionOwnPerson(tx: Tx): Promise<string> {
   return id;
 }
 
-export { InvitationRequired, claimInvitation, acceptInvitations, invitationLive, landingEntity, hashInvitationToken, decodeInvitationToken, newInvitationToken, invitationLink, validOperatorEmail } from './invitation.ts';
+export { InvitationRequired, claimInvitation, acceptInvitations, invitationLive, landingEntity, hashInvitationToken, decodeInvitationToken, newInvitationToken, invitationLink, validOperatorEmail, NewAccountCap, noteNewAccountCap, invitationPageLink } from './invitation.ts';
 
 export { CREATABLE_TYPES, TAX_BY_TYPE, EntityRefused, listMyEntities, myEntityMembers, createEntity, lowerMember, removeMember } from './entities.ts';
 export type { CreatableType, Role, LowerRole, EntitySummary, EntityMember, EntityRefusal } from './entities.ts';
+
+export { OfferRefused, issueInvitation, issueOffer, withdrawInvitation, acceptOffer, declineOffer, myOffers, myOfferByToken, entityInvitations, myNotices, markNoticesRead } from './offers.ts';
+export type { OfferRefusal, OfferStatus, PendingInvitation, MyOffer, AcceptResult, OfferLookup, NoticeKind, Notice } from './offers.ts';

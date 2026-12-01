@@ -59,7 +59,9 @@ WITH logins AS (
          ('app.reset_second_step(text)', 'poly_govern', 'poly_operator'),
          ('app.confirm_reset_code(text)', 'poly_govern', 'poly_auth'),
          -- POLY-169 seceng A1.1: no login role calls it; line 25 pins its one caller
-         ('app.reset_pending()', 'poly_govern', NULL)
+         ('app.reset_pending()', 'poly_govern', NULL),
+         -- POLY-174: the sign-in service's cap record and the worker's arming
+         ('app.note_new_account_cap(bytea,text)', 'poly_govern', 'poly_auth'), ('app.arm_invitation(uuid,bytea)', 'poly_govern', 'poly_worker')
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.
@@ -84,7 +86,11 @@ WITH logins AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
          ('app.enter_session(text)'), ('app.my_sessions()'), ('app.recent_auth_ok()'),
-         ('app.revoke_my_session(uuid)'), ('app.my_second_step()'), ('app.my_entity_members()')
+         ('app.revoke_my_session(uuid)'), ('app.my_second_step()'), ('app.my_entity_members()'),
+         -- POLY-174: the offers' definers (an invitation is written through these alone)
+         ('app.issue_invitation(uuid,text,text)'), ('app.issue_offer(uuid,uuid,text)'), ('app.withdraw_invitation(uuid)'),
+         ('app.accept_offer(uuid)'), ('app.decline_offer(uuid)'), ('app.my_offers()'), ('app.my_offer_by_token(bytea)'),
+         ('app.entity_invitations()'), ('app.my_notices()')
 ), member_want(m, r, inh, st, adm) AS (
   -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the seven definer-owner roles
   -- (inherit false, set true, admin false); poly_backup holds pg_read_all_data (its inherit and set are not compared).

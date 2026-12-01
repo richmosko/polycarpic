@@ -22,7 +22,8 @@ const OURS = `https://${ORIGIN_HOST}`;
 const REFUSED_BODY = '{"code":"unauthenticated"}';
 
 // R6's exact set, written here on purpose: a test that reads the product's own set agrees with it by construction.
-const PUBLIC = ['/api/v1/health', '/sign-in', '/sign-in/cancel-method', '/sign-in/forgot', '/sign-in/reset', '/sign-in/second-step', '/sign-up'];
+// POLY-174 R4: and /invitation, where every emailed link opens (signed out it reads nothing: offers-api SC 7.13). /invitation/[id] stays guarded.
+const PUBLIC = ['/api/v1/health', '/invitation', '/sign-in', '/sign-in/cancel-method', '/sign-in/forgot', '/sign-in/reset', '/sign-in/second-step', '/sign-up'];
 
 let web: Web;
 let handle: string;

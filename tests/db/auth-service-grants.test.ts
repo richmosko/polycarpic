@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated, freshDb, migrateCli, REAL_MIGRATIONS } from './helpers/api';
 import { signUpEntry, snapshot, tx } from './helpers/auth-tx';
 import { loadAllow } from './helpers/definers';
-import { AUTH_BASE_GRANTS, AUTH_RESET_CODE_GRANTS, grantSnapshot } from './helpers/grants';
+import { AUTH_BASE_GRANTS, AUTH_OFFER_GRANTS, AUTH_RESET_CODE_GRANTS, grantSnapshot } from './helpers/grants';
 import { codeOf, fails } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { withHandle } from './helpers/handle';
@@ -88,7 +88,8 @@ describe('POLY-169 R9: poly_auth gains exactly app.confirm_reset_code', () => {
   const diff = (now: string[]) => ({ added: now.filter((x) => !AUTH_BASE_GRANTS.includes(x)).sort(), removed: AUTH_BASE_GRANTS.filter((x) => !now.includes(x)) });
   it('R9 [red]: the snapshot of 88e894bb plus EXECUTE on app.confirm_reset_code(text), nothing else added or removed [red if: the migration moves any other poly_auth privilege]', () => {
     const now = grantSnapshot(cloneMigrated(), ['poly_auth']);
-    expect(diff(now)).toEqual({ added: AUTH_RESET_CODE_GRANTS, removed: [] });
+    // POLY-174 O4: and app.note_new_account_cap.
+    expect(diff(now)).toEqual({ added: [...AUTH_RESET_CODE_GRANTS, ...AUTH_OFFER_GRANTS].sort(), removed: [] });
   });
   it('R9: a planted grant to poly_auth is named by the snapshot [red if: the snapshot cannot see it]', () => {
     const planted = cloneMigrated();

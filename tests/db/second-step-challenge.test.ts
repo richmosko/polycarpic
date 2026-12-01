@@ -184,7 +184,8 @@ describe('C2 an owner or manager invitation seats only at enrolment (R3 #8, #12;
     await f.committed('poly_app', owner.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_pass_through')`, [`inv${owner.id}`]));
     const ent = must(`SELECT id FROM public.entity WHERE name = 'inv${owner.id}'`, db).rows[0]![0]!;
     const u = await f.user();
-    must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, claimed_user_id, claimed_at) VALUES ('${ent}', '${u.email}', 'manager', '${owner.id}', decode(repeat('af', 32), 'hex'), now() + interval '1 day', '${u.id}', now())`, db);
+    // POLY-174 (SC C2.2): the pending row is one its invitee accepted (consented_at); a claim alone seats nothing (offers.test.ts SC 7.3)
+    must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, claimed_user_id, claimed_at, consented_at) VALUES ('${ent}', '${u.email}', 'manager', '${owner.id}', decode(repeat('af', 32), 'hex'), now() + interval '1 day', '${u.id}', now(), now())`, db);
     expect(f.one(`SELECT count(*) FROM public.membership WHERE entity_id = '${ent}' AND user_id = '${u.id}'`)).toBe('0');
     const s = f.session(u.id);
     await f.committed('poly_auth', u.id, s, async (q) => {

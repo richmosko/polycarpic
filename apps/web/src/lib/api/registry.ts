@@ -1,7 +1,30 @@
 // Every /api/v1 route (POLY-129 R3): scripts/openapi.ts builds apps/web/openapi/openapi.json from this list, and registry.test.ts fails when
 // a +server.ts under routes/api/v1 has a method that is not here.
 import type { z } from 'zod';
-import { createEntityBody, created, entityParams, entitySummary, errorBody, health, lowerMemberBody, member, memberParams } from './schemas.ts';
+import {
+  accepted,
+  createEntityBody,
+  created,
+  emptyBody,
+  entityParams,
+  entitySummary,
+  errorBody,
+  health,
+  idParams,
+  inviteBody,
+  lookupBody,
+  loweredMember,
+  lowerMemberBody,
+  member,
+  memberParams,
+  myOffer,
+  notice,
+  noticesReadBody,
+  offerBody,
+  offerLookup,
+  pendingInvitation,
+  removedMember,
+} from './schemas.ts';
 
 export interface ApiResponse {
   description: string;
@@ -30,6 +53,22 @@ const changing = {
   403: refusal('cross_origin (a missing or foreign Origin) or second_step_required'),
 };
 const notJson = refusal('unsupported_media_type: the body is not application/json');
+/** The offer routes (POLY-174 R3). In order: the body, the rate limit, the step-up, the target. */
+const sendRefusals = {
+  400: refusal('invalid'),
+  ...changing,
+  403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)'),
+  404: refusal('not_found: no such entity, or the caller does not own it'),
+  415: notJson,
+  429: refusal('too_many'),
+};
+const myRefusals = {
+  400: refusal('invalid'),
+  ...changing,
+  404: refusal("not_found: no open offer to the caller's address has this id"),
+  415: notJson,
+  429: refusal('too_many'),
+};
 const memberRefusals = {
   ...changing,
   403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)'),
@@ -75,13 +114,94 @@ export const ROUTES: readonly ApiRoute[] = [
     path: '/api/v1/entities/{id}/members/{userId}',
     summary: "Lower another member's role (owners only)",
     request: { params: memberParams, body: lowerMemberBody },
-    responses: { 200: ok('The member with the new role', member), 400: refusal('invalid'), ...memberRefusals, 415: notJson },
+    responses: { 200: ok('The member with the new role, and the offered role the lower withdrew', loweredMember), 400: refusal('invalid'), ...memberRefusals, 415: notJson },
   },
   {
     method: 'DELETE',
     path: '/api/v1/entities/{id}/members/{userId}',
     summary: 'Remove another member (owners only)',
     request: { params: memberParams },
-    responses: { 204: ok('Removed'), ...memberRefusals, 415: notJson },
+    responses: { 200: ok('Removed, with the offered role the removal withdrew', removedMember), ...memberRefusals, 415: notJson },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/invitations',
+    summary: 'The open and recently ended invitations and offers of an entity (owners only)',
+    request: { params: entityParams },
+    responses: {
+      200: ok('The rows, newest first', pendingInvitation.array()),
+      401: unauthenticated,
+      403: gated,
+      404: refusal('not_found: the caller does not own it, or there is no such entity'),
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/invitations',
+    summary: 'Invite an address (the sole owner, with a fresh confirmation)',
+    request: { params: entityParams, body: inviteBody },
+    responses: {
+      201: ok('Sent: the same answer with or without an account at the address', created),
+      ...sendRefusals,
+      409: refusal('already_member, multi_owner or send_limit'),
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/offers',
+    summary: 'Offer a seated member a higher role (the sole owner, with a fresh confirmation)',
+    request: { params: entityParams, body: offerBody },
+    responses: { 201: ok('Sent', created), ...sendRefusals, 409: refusal('already_member, not_higher, multi_owner or send_limit') },
+  },
+  {
+    method: 'DELETE',
+    path: '/api/v1/invitations/{id}',
+    summary: 'Withdraw an open invitation or offer (owners only)',
+    request: { params: idParams },
+    responses: { 204: ok('Withdrawn'), ...changing, 404: refusal('not_found: no such open row on an entity the caller owns'), 415: notJson },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/me/offers',
+    summary: "The offers to the caller's own address",
+    responses: { 200: ok('At most ten, newest first', myOffer.array()), 401: unauthenticated, 403: gated },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/me/offers/lookup',
+    summary: "What an emailed link's token names for the caller",
+    request: { body: lookupBody },
+    responses: { 200: ok("The caller's offer, or the entity they joined through the link", offerLookup), ...myRefusals },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/me/offers/{id}/accept',
+    summary: "Accept an offer (with multi-factor authentication, a fresh confirmation; without, consent until it is set up)",
+    request: { params: idParams, body: emptyBody },
+    responses: {
+      200: ok('Joined, raised, no change, or waiting for set-up', accepted),
+      ...myRefusals,
+      403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)'),
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/me/offers/{id}/decline',
+    summary: 'Decline an offer',
+    request: { params: idParams, body: emptyBody },
+    responses: { 204: ok('Declined'), ...myRefusals },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/me/notices',
+    summary: "The caller's notices about the invitations and offers they sent",
+    responses: { 200: ok('The twenty newest', notice.array()), 401: unauthenticated, 403: gated },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/me/notices/read',
+    summary: "Mark the caller's own notices read",
+    request: { body: noticesReadBody },
+    responses: { 204: ok('Marked'), 400: refusal('invalid'), ...changing, 415: notJson },
   },
 ];

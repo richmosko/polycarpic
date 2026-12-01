@@ -36,11 +36,13 @@ export async function seedTenancy({ db, tenant, q, provisionPerson }: Ctx): Prom
     await q(tx, `INSERT INTO public.entity (type_id, name, tax_classification)
       VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-fixture-E', 'business_pass_through')`);
     const id = (await q(tx, `SELECT id FROM public.entity WHERE name = 'qa-fixture-E'`))[0].id as string;
-    await q(tx, `INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at)
-      VALUES ($1, 'new@qa.test', 'viewer', $2, decode(repeat('aa', 32), 'hex'), now() + interval '1 day')`, [id, u.owner]);
     await q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('Club', 'base', $1)`, [u.owner]);
     return id;
   });
+  // POLY-174: poly_app no longer inserts an invitation; the two seed rows are superuser statements.
+  const invitationOn = (entity: string, email: string, by: string, byte: string) => must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at)
+    VALUES ('${entity}', '${email}', 'viewer', '${by}', decode(repeat('${byte}', 32), 'hex'), now() + interval '1 day')`, db);
+  invitationOn(e, 'new@qa.test', u.owner, 'aa');
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${u.manager}', 'manager'), ('${e}', '${u.viewer}', 'viewer')`, db);
   const seated = must(`SELECT subject_user_id, actor, coalesce(actor_user_id::text, '') FROM public.audit_event WHERE entity_id = '${e}' AND kind = 'membership.created' ORDER BY subject_user_id`, db).rows;
   const want = [[u.owner, 'user', u.owner], [u.manager, 'none', ''], [u.viewer, 'none', '']].sort((a, b) => (a[0] < b[0] ? -1 : 1));
@@ -48,11 +50,10 @@ export async function seedTenancy({ db, tenant, q, provisionPerson }: Ctx): Prom
   // X gets its own Person F, an invitation on it and a custom type of its own
   const f = await tenant(u.outsider, async (tx) => {
     const p = await provisionPerson(tx);
-    await q(tx, `INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at)
-      VALUES ($1, 'x-new@qa.test', 'viewer', $2, decode(repeat('bb', 32), 'hex'), now() + interval '1 day')`, [p.personId, u.outsider]);
     await q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('Lodge', 'base', $1)`, [u.outsider]);
     return p.personId;
   });
+  invitationOn(f, 'x-new@qa.test', u.outsider, 'bb');
   must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind) VALUES
     ('${e}', '${u.owner}', 'qa.seed'), ('${e}', '${u.manager}', 'qa.seed'), ('${e}', '${u.viewer}', 'qa.seed'), ('${f}', '${u.outsider}', 'qa.seed')`, db);
   const tid = (name: string) => must(`SELECT id FROM public.entity_type WHERE name = '${name}'`, db).rows[0][0];

@@ -3,6 +3,8 @@
   // browser fetch to the sign-in service; it decides, and mails the account about each link and unlink.
   import { Dialog } from 'bits-ui';
   import { onMount, tick } from 'svelte';
+  import { page } from '$app/state';
+  import { forgetReturn, rememberReturn } from './reauth-return';
   import { api } from '../second-step/auth-api';
   import Icon from '../shell/Icon.svelte';
   import ProviderMark from './ProviderMark.svelte';
@@ -16,7 +18,10 @@
     notice,
     hasSecondStep,
     stepUp,
+    returnKey = 'second-step',
   }: {
+    /** The page "Sign in again" comes back to (POLY-174). Only the page: the person presses Link or Unlink again. */
+    returnKey?: 'second-step';
     providers: readonly Provider[];
     /** The account's own address; a provider's address is never shown. */
     email: string;
@@ -58,8 +63,11 @@
     if (busy) return;
     busy = true;
     signInAgainFailed = '';
+    const userId = page.data.session?.user.id;
+    if (userId) rememberReturn({ key: returnKey }, userId);
     const r = await api('POST', '/sign-out', {});
-    if (r.ok) return location.assign('/sign-in?next=%2Fsettings%2Fsecond-step');
+    if (r.ok) return location.assign('/sign-in');
+    forgetReturn();
     busy = false;
     signInAgainFailed = failure(r.status);
   }

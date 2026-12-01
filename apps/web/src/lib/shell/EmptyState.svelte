@@ -2,7 +2,7 @@
   let { title }: { title: string } = $props();
 </script>
 
-<svelte:head><title>{title} · polycarpic</title></svelte:head>
+<svelte:head><title>{title} · Polycarpic</title></svelte:head>
 
 <section class="border-border bg-card text-card-foreground rounded-xl border p-10 text-center">
   <h2 class="font-heading text-lg font-semibold">Nothing here yet</h2>

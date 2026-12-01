@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { DropdownMenu } from 'bits-ui';
+  import NotificationsPanel from '../notifications/NotificationsPanel.svelte';
   import Icon from './Icon.svelte';
   import type { ShellSession } from './session';
   import { applyTheme, readTheme, type Theme } from './theme';
@@ -12,7 +13,11 @@
   const initial = $derived(name.slice(0, 1).toUpperCase());
 
   const before = ['Profile'];
-  const after = ['Notifications', 'Preferences'];
+  const after = ['Preferences'];
+
+  let notifications = $state(false);
+  /** The panel takes the focus; the menu must not take it back to its trigger as it closes. */
+  let opening = false;
 
   async function logOut() {
     await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
@@ -39,6 +44,10 @@
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
     <DropdownMenu.Content
+      onCloseAutoFocus={(e) => {
+        if (opening) e.preventDefault();
+        opening = false;
+      }}
       side="right"
       align="end"
       sideOffset={12}
@@ -50,6 +59,14 @@
         </DropdownMenu.Item>
       {/each}
       <DropdownMenu.Item onSelect={() => goto('/settings/sessions')} class="rounded px-3 py-1.5 text-sm">Settings</DropdownMenu.Item>
+      {#if session}
+        <DropdownMenu.Item
+          onSelect={() => {
+            opening = true;
+            notifications = true;
+          }}
+          class="data-highlighted:bg-accent rounded px-3 py-1.5 text-sm">Notifications</DropdownMenu.Item>
+      {/if}
       {#each after as item (item)}
         <DropdownMenu.Item disabled aria-disabled="true" class="text-muted-foreground rounded px-3 py-1.5 text-sm">
           {item}
@@ -89,3 +106,7 @@
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
 </DropdownMenu.Root>
+
+{#if notifications}
+  <NotificationsPanel onclose={() => (notifications = false)} />
+{/if}

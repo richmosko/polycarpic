@@ -30,7 +30,8 @@ export function seedPasskeyUsers(o: Seed): void {
   user('idle', 'Ian Idle');
   // A new invitee: the viewer invitation is claimed and pending, with no membership row, so nothing gates them.
   const pend = user('pend', 'Penny Pending');
-  o.must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, claimed_user_id, claimed_at) VALUES ('${o.sharedEntityId}', 'pend@e2e.test', 'viewer', '${o.ownerId}', decode('${createHash('sha256').update(randomBytes(32)).digest('hex')}', 'hex'), now() + interval '1 day', '${pend}', now())`, o.db);
+  // POLY-174 (SC C2.2): "pending" is a row they accepted (consented_at): a claim alone is neither seated at set-up nor shown as waiting.
+  o.must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, claimed_user_id, claimed_at, consented_at) VALUES ('${o.sharedEntityId}', 'pend@e2e.test', 'viewer', '${o.ownerId}', decode('${createHash('sha256').update(randomBytes(32)).digest('hex')}', 'hex'), now() + interval '1 day', '${pend}', now(), now())`, o.db);
   // The offer: a password and no second step, own Person only.
   user('olly', 'Olly Offer');
   user('odile', 'Odile Offer');

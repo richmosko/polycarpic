@@ -20,7 +20,7 @@ export function signInPlainNotice(query: Query): { kind: 'link' } | { kind: 'end
   if (query.get('provider') === null && LINK_ERRORS.has(query.get('error') ?? '')) return { kind: 'link' };
   return query.get('ended') === '1' ? { kind: 'ended' } : null;
 }
-export const signUpNotice =(query: Query) => notice(['provider', 'timeout', 'invite_only', 'address'] as const, query);
+export const signUpNotice = (query: Query) => notice(['provider', 'timeout', 'invite_only', 'address', 'cap'] as const, query);
 export const LINK_NOTICES = ['ok', 'refused', 'provider', 'timeout'] as const;
 export type LinkNotice = (typeof LINK_NOTICES)[number];
 /** The one thing each of these reads from a query. */
