@@ -71,3 +71,22 @@ is amended. Everything not named here: no objection.
 - Everything else in A1 is agreed. Names come from the invitation, user and entity rows, never the payload. The strip-and-cap, the
   recipient-only `read_at` update under the existing RLS, and the 1–20 id bound all stand. Both N1 and N2 tests are `[red]`
   (shown red by removing the predicate).
+
+## Answers to backend-174 (client address; link-shaped names in mail)
+
+- **O6, form (B) agreed.** One shared `client-ip.ts` on `node:net` only. `web` gains no `@better-auth/*` and the two guards stay as
+  they are. A corpus test pins it equal to `getIPFromHeader` (with `ipv6Subnet: 64`) on: one IPv4, one IPv6 (two addresses in one
+  /64 give one key), IPv4-mapped IPv6, a multi-value `x-forwarded-for` with a spoofed leading value, whitespace, an empty header,
+  garbage. Any disagreement fails the test. The O6 behaviour test stands: two spoofed leading values from one client share one bucket.
+- **M1 A name shaped like a link never reaches the mail as text a client can turn into a link (C8, C9: exactly one link).** Plain
+  text is auto-linked by most mail clients, and both names are chosen by the inviter: the entity name and their own display name,
+  which may come from Google or GitHub. Left alone, an owner could put a second, clickable link of their choosing into mail sent
+  from our domain. Required, in `packages/mail/src/templates.ts` only:
+  - A name that contains `://`, `www.`, an `@`, or a dot-separated token ending in two or more letters (`evil.example`,
+    `a.b.co`) is replaced in the mail by a fixed fallback. The subject and body then read "Someone invited you to an entity on
+    Polycarpic" / "… offered you the <role> role on an entity". Wording to ux, kept in `wording.md`.
+  - No defanging by look-alike characters, and no refusal at naming. The in-app pages render names as escaped text, so they keep
+    the real name.
+  - `[red]`: render each mail over a corpus of link-shaped names (including the scheme, `www.`, address and bare-domain cases, and
+    the same after the control strip). Each rendered mail holds exactly one `http`, no `@`, and no domain-shaped token except our
+    own origin. Shown red against today's template.
