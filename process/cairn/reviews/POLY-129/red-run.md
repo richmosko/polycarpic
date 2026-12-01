@@ -60,7 +60,7 @@ step-up". Green at the tip is in the verdict's full run.
 
 At e86eb2a2, before the fix, without a container: a scratch parse of `createEntityBody` (not committed) admitted a name carrying
 each of U+202A–U+202E and U+2066–U+2069, 9 of 9. The database cases are in `entities-api.test.ts` (nine code points, and the
-positive with non-ASCII names); their run against the fault is in the verdict's last section.
+positive with non-ASCII names). Run at b1c38acc with the fix's pattern put back to the old one: 10 ran, 9 red; restored, 10 of 10.
 
 ## 3. Criterion 7: the freshness step goes red on a stale openapi.json
 
