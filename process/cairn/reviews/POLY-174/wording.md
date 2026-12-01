@@ -82,6 +82,9 @@ Unchanged from Part 1: the Lower/Remove titles, buttons, Confirm it's you subtit
 - kim@example.com declined your invitation to Family Trust. — meta: Declined · Nov 29 — **Re-invite**
 - ron@example.com couldn’t join Family Trust: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite. — meta: Couldn’t join · Nov 28 — **Re-invite**
 - Alex Rivera declined the manager role on Family Trust. They’re still a viewer. — meta: Declined · Nov 27
+- Invitation or offer cancelled by an owner offer accepted elsewhere (one notice per cancelled row, to its sender): Your invitation to ana@example.com for Family Trust was cancelled: Family Trust now has two owners. — meta: Cancelled · Dec 2. For an offer: Your offer of manager to Alex Rivera on Family Trust was cancelled: Family Trust now has two owners. No button.
+- A decline the notice cannot tell apart (the record carries the address only, ruling A1): use one line for both kinds: ana@example.com declined your invitation to Family Trust. — meta: Declined · Nov 29 — **Re-invite**. Where the build can tell a declined offer, prefer the offer line above (“Alex Rivera declined the manager role…”), with no button.
+- Notifications, empty (any user): No notifications. (one muted line in the panel, no icon, no button)
 
 ## 2. The person offered access, in the app
 
@@ -96,6 +99,7 @@ Unchanged from Part 1: the Lower/Remove titles, buttons, Confirm it's you subtit
   - `#offer-waiting`: **You accepted the manager role on Family Trust.** Set up multi-factor authentication to start; until then you stay a viewer. It’s a quick check that it’s really you, usually Face ID or your fingerprint. — Set up multi-factor authentication · Decline
   - `#joined`: You’ve joined Family Trust as a viewer. Viewers see balances, activity and reports. — Dismiss
   - `#role-now`: You’re now a manager of Family Trust. You can record and edit transactions and accounts. — Dismiss
+  - `#role-now`, owner: You’re now an owner of Family Trust. You can invite and remove members and close the entity. — Dismiss. (viewer never applies: an offer is always a higher role.)
 
 ## 3. The invitation page (`invitation.html`, `/invitation`)
 
@@ -134,6 +138,7 @@ Unchanged from Part 1: the Lower/Remove titles, buttons, Confirm it's you subtit
 - Sign up, the held invitation is dead when the account would be created (`sign-up.html#link-dead`, `role="alert"`, nothing created): This invitation link doesn’t work. It may have expired or been withdrawn, or it was sent to a different address. Sign in with the account for the address it was sent to, or ask the person who invited you for a new one.
 - Waiting page, invitation (`passkey-offer.html#invitation-waiting`): title **You accepted Rich Mosko’s invitation to Family Trust**; subtitle: Set up multi-factor authentication to open it as a viewer. It’s a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. Body: It takes about two minutes: your password, a code we email you, then your device’s prompt. As soon as it’s done, Family Trust appears. Buttons: **Set up multi-factor authentication** · Not now. Foot: Until then you see only your own account. This page comes back each time you sign in while the invitation waits. Changed your mind? **Decline it**. More than one: title "You accepted 2 invitations", subtitle "Set up multi-factor authentication to open them". No password on the account: "a code we email you, then your device’s prompt".
 - Waiting page, role offer (`passkey-offer.html#offer-waiting`): title **You accepted the manager role on Family Trust**; subtitle: Set up multi-factor authentication to start as a manager. You stay a viewer until it’s done. It’s a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. Body ends: As soon as it’s done, you’re a manager of Family Trust. Foot: This page comes back each time you sign in while the offer waits. Changed your mind? **Decline it**
+- Waiting page, two or more accepted (invitations and offers together): title **You accepted 2 invitations** (any mix counts as invitations); subtitle: Set up multi-factor authentication to open them. It’s a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. Body ends: As soon as it’s done, they all take effect. Foot: This page comes back each time you sign in while they wait. Changed your mind? **Decline one** (opens Notifications, where each has Decline). With only invitations, the foot starts: Until then you see only your own account.
 
 ## 5. Signing in again for Confirm it's you, and coming back
 
