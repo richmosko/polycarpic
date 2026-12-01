@@ -37,6 +37,25 @@ Built code at 33928b51 or earlier (the guards are unchanged since). While the bu
 
 S1's `{role:'owner'}` answers 400 from the strict schema; the published schema is pinned in `openapi-contract.test.ts`.
 
+### 2a. S13, step-up on lower and remove
+
+The backend's fix (12224fe3) landed before the tests (e853717f), so the red run is at e853717f with the check taken out in a
+scratch edit that was then discarded: both `await requireStepUp(tx);` lines removed from `packages/auth/src/web.ts`
+(`lowerMyMember`, `removeMyMember`). `entities-api.test.ts -t "S13|S14"`: 10 ran, 7 red.
+
+| Red without the check |
+|---|
+| no stamp: 403 `step_up_required`, rows unchanged, no `audit_event` |
+| 301 s refused, 299 s passes |
+| another session's fresh stamp does not count |
+| a future stamp is refused |
+| order: before 409 `multi_owner` |
+| order: before 409 `founder` |
+| order: before 404 (non-member, nonexistent, own row, raise, manager) |
+
+The three that stayed green are not about the check's presence: S14, "the body is judged first" and "creating and reading need no
+step-up". Green at the tip is in the verdict's full run.
+
 ## 3. Criterion 7: the freshness step goes red on a stale openapi.json
 
 CI's command, `python3 scripts/cairn/check_dist_freshness.py --ci`, at 329334c0:

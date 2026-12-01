@@ -19,6 +19,7 @@ const CANARY_BODY = mark('body');
 const CANARY_INVITE = mark('invite');
 const FORM = { 'content-type': 'application/x-www-form-urlencoded' };
 const OURS = `https://${ORIGIN_HOST}`;
+const REFUSED_BODY = '{"code":"unauthenticated"}';
 
 // R6's exact set, written here on purpose: a test that reads the product's own set agrees with it by construction.
 const PUBLIC = ['/api/v1/health', '/sign-in', '/sign-in/cancel-method', '/sign-in/forgot', '/sign-in/reset', '/sign-in/second-step', '/sign-up'];
@@ -59,10 +60,34 @@ describe('the route crawl on the built server (S2; B1 to B3, B34)', () => {
     for (const p of PUBLIC) expect(ids, p).toContain(p);
   });
 
-  it('every route id, in every method and as __data.json: public ids are served, every other is the sign-in guard  [red if: a route is unguarded, or a prefix makes a new one public]', async () => {
+  // POLY-129 R3: an /api/v1 route that is not public is guarded with a status and a code, never a redirect.
+  const isApiId = (id: string) => id.startsWith('/api/v1/') && !PUBLIC.includes(id);
+
+  it('every /api/v1 route but health, signed out: 401 unauthenticated in every method and as __data.json, never a redirect; a form is refused 415 before the session is read (S7)  [red if: an API route is unguarded, answers a redirect or data, or the router answers before the guard]', async () => {
+    const ids = routeIds().filter(isApiId);
+    expect(ids, 'the crawl sees the entity routes').toEqual(expect.arrayContaining(['/api/v1/entities', '/api/v1/entities/[id]/members', '/api/v1/entities/[id]/members/[userId]']));
+    const bad: string[] = [];
+    for (const id of ids) {
+      const path = concrete(id);
+      const expectAnswer = async (label: string, p: string, init: Parameters<typeof ask>[1], status: number, body: string | null) => {
+        const r = await ask(p, init);
+        if (r.status !== status || r.headers.location || r.headers['set-cookie'] || (body !== null && r.body !== body) || String(r.headers['cache-control']) !== 'no-store') bad.push(`${label} ${p}: ${r.status} ${r.headers.location ?? ''} ${r.body.slice(0, 80)} [${r.headers['cache-control']}]`);
+      };
+      for (const method of ['GET', 'OPTIONS', 'DELETE']) await expectAnswer(method, path, { method, headers: { origin: OURS } }, 401, REFUSED_BODY);
+      await expectAnswer('HEAD', path, { method: 'HEAD', headers: { origin: OURS } }, 401, '');
+      for (const method of ['POST', 'PUT', 'PATCH']) {
+        await expectAnswer(`${method} json`, path, { method, headers: { origin: OURS, 'content-type': 'application/json' }, body: '{}' }, 401, REFUSED_BODY);
+        await expectAnswer(`${method} form`, path, { method, headers: { origin: OURS, ...FORM }, body: 'a=b' }, 415, '{"code":"unsupported_media_type"}');
+      }
+      await expectAnswer('__data', dataOf(path), {}, 401, REFUSED_BODY);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('every other route id, in every method and as __data.json: public ids are served, every other is the sign-in guard  [red if: a route is unguarded, or a prefix makes a new one public]', async () => {
     const methods = ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'];
     const bad: string[] = [];
-    for (const id of routeIds()) {
+    for (const id of routeIds().filter((i) => !isApiId(i))) {
       const path = concrete(id);
       const isPublic = PUBLIC.includes(id);
       const next = `/sign-in?next=${encodeURIComponent(path)}`;
@@ -94,10 +119,15 @@ describe('the route crawl on the built server (S2; B1 to B3, B34)', () => {
   });
 
   it('unknown paths, near misses and traversal forms are the guard too  [red if: a prefix or a decode bug opens a path]', async () => {
-    for (const p of ['/sign-in/anything', '/sign-in/reset/x', '/healthz', '/api/v1/health/x', '/robots.txt', '/service-worker.js', '/%2e%2e/dashboard', '/dashboard%2f', '/DASHBOARD', '/sign-in%2fx']) {
+    for (const p of ['/sign-in/anything', '/sign-in/reset/x', '/healthz', '/robots.txt', '/service-worker.js', '/%2e%2e/dashboard', '/dashboard%2f', '/DASHBOARD', '/sign-in%2fx']) {
       const r = await ask(p);
       expect(r.status, p).toBe(303);
       expect(String(r.headers.location), p).toMatch(/^\/sign-in\?next=%2F/);
+    }
+    // under /api/v1 an unknown path, health's near misses included, is the API's guard (POLY-129 R3)
+    for (const p of ['/api/v1/health/x', '/api/v1/healthz', '/api/v1/nope']) {
+      const r = await ask(p);
+      expect([r.status, r.headers.location, r.body], p).toEqual([401, undefined, REFUSED_BODY]);
     }
     expect((await ask('/sign-in/__data.json')).status).toBe(200);
     expect(JSON.parse((await ask('/dashboard/__data.json')).body).type).toBe('redirect');

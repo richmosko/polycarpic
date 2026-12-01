@@ -64,8 +64,8 @@ test.describe('the owner', () => {
 
   test('a card per membership, every member with name, role and Founder; no invitation or offer control (criterion 2)  [red if: a card or a member is missing, Founder is wrong, or a Part 2 control is drawn]', async ({ page }) => {
     await open(page);
-    for (const name of ['Mona Owner', 'Family Trust', 'The Moskos', 'Ledger Trust']) await expect(card(page, name), name).toHaveCount(1);
-    await expect(page.getByTestId('entity-card').first(), 'the own Person is first').toContainText('Mona Owner');
+    for (const name of ['Mona Owner (Person)', 'Family Trust', 'The Moskos', 'Ledger Trust']) await expect(card(page, name), name).toHaveCount(1);
+    await expect(page.getByTestId('entity-card').first(), 'the own Person is first').toContainText('Mona Owner (Person)');
     const trust = card(page, 'Family Trust');
     await expect(trust.getByTestId('member-row')).toHaveCount(3);
     await expect(memberRow(trust, 'You')).toContainText('Owner');
@@ -207,8 +207,10 @@ test.describe('the owner', () => {
     const listed = await apiList(page);
     expect(listed.filter((e) => e.ownPerson).map((e) => e.name), 'the sign-up Person stays the only own Person').toEqual(['Mona Owner']);
     expect(listed.find((e) => e.name === 'Grandma Ada')?.type).toBe('person');
+    await expect(card(page, 'Grandma Ada'), 'a created Person keeps its plain name').not.toContainText('(Person)');
     await switcher(page).click();
     for (const name of ['E2E Books', 'Grandma Ada']) await expect(page.getByRole('menuitemradio', { name }), name).toHaveCount(1);
+    await expect(page.getByRole('menuitemradio', { name: /\(Person\)/ }), 'only the own Person is marked').toHaveText([/Mona Owner \(Person\)/]);
   });
 
   test('a name the user already has shows the drawn text and keeps the dialog (criterion 1)  [red if: the 409 closes the dialog, shows another text or creates a second entity]', async ({ page }) => {
@@ -301,8 +303,9 @@ test.describe('a user with no multi-factor authentication', () => {
     page.on('response', (r) => { if (r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/entities') posts.push(r.status()); });
     await open(page);
     await expect(page.getByTestId('entity-card')).toHaveCount(1);
-    await expect(card(page, 'Nora New')).toContainText(ONLY_YOU);
+    await expect(card(page, 'Nora New (Person)')).toContainText(ONLY_YOU);
     await expect(page.locator('main')).not.toContainText('Invite someone');
+    await expect(page.getByRole('note').filter({ hasText: 'multi-factor authentication' })).toContainText('Shared entities need multi-factor authentication. Set it up to create a Person, Trust, Business, Household or Holding.');
     await createInDialog(page, 'Nora Trust', 'Trust');
     const setup = page.getByRole('dialog', { name: 'Set up multi-factor authentication first' });
     await expect(setup).toBeVisible();
