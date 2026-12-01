@@ -34,7 +34,7 @@
 <svelte:head><title>Reset your password · polycarpic</title></svelte:head>
 
 <div class="mx-auto flex max-w-sm flex-col gap-3 py-12">
-  <div class="font-heading mb-2 text-lg font-semibold">polycarpic</div>
+  <div class="font-heading mb-2 text-lg font-semibold">Polycarpic</div>
   {#if sent}
     <p role="status" class="text-sm">If that address has an account, we have sent it a link. The link works for 15 minutes.</p>
     <a href="/sign-in" class={link}>Back to sign in</a>

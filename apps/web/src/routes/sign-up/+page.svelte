@@ -9,7 +9,7 @@
   import ProviderButtons from '../../lib/auth/ProviderButtons.svelte';
   import ProviderMark from '../../lib/auth/ProviderMark.svelte';
   import { extractInvitationCode } from '../../lib/auth/invitation-code';
-  import { BUSY_HOLD_MS, PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, SERVER_BUSY, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
+  import { BUSY_HOLD_MS, PASSWORD_HELP, PASSWORD_PLACEHOLDER, PASSWORD_TOO_COMMON, passwordRefusal, LINK_DEAD, NEW_ACCOUNT_CAP, SERVER_BUSY, SIGN_UP_FAILED, TOO_MANY } from '../../lib/auth/messages';
   import { PROVIDER_NAME, type Provider } from '../../lib/auth/notice';
   import { forgetEnrolled, offerPath } from '../../lib/auth/passkey-offer';
   import { startProvider } from '../../lib/auth/start-provider';
@@ -30,6 +30,8 @@
   let email = $state('');
   let password = $state('');
   let error = $state('');
+  /** Why the invitation the page holds made no account (wording.md §4): it stays held, and the person can try another way. */
+  let invitationNote = $state('');
   /** A refusal of the password itself: it takes the help line's place under the field. */
   let passwordError = $state('');
   let busy = $state(false);
@@ -61,6 +63,12 @@
     void (notice?.kind === 'invite_only' ? titleEl?.focus() : noteEl?.focus());
   });
 
+  async function refuseInvitation(line: string) {
+    invitationNote = line;
+    await tick();
+    noteEl?.focus();
+  }
+
   /** To the form with the code field, empty and focused. */
   async function manual(wrongCode: boolean) {
     notice = null;
@@ -83,12 +91,14 @@
     if (!ready || waiting || !token) return;
     opening = provider;
     error = '';
+    invitationNote = '';
     codeError = false;
     const r = await startProvider(provider, token);
     if (!held) code = '';
     if (r.kind === 'go') return location.assign(r.url);
     opening = null;
-    if (r.kind === 'wrong-code') return manual(true);
+    if (r.kind === 'cap') return refuseInvitation(NEW_ACCOUNT_CAP);
+    if (r.kind === 'wrong-code') return held ? refuseInvitation(LINK_DEAD) : manual(true);
     if (r.kind === 'limited') {
       error = TOO_MANY;
       return;
@@ -114,6 +124,7 @@
     busy = true;
     error = '';
     passwordError = '';
+    invitationNote = '';
     codeError = false;
     serverBusy = false;
     let hold = 0;
@@ -132,7 +143,8 @@
         hold = BUSY_HOLD_MS;
       } else if (res.ok) location.assign(offerPath('/')); // DESIGN 5.11: every new invitee lands on the offer's page, waiting state first
       else if (res.status === 429) error = TOO_MANY;
-      else if (res.status === 403 && body.code === 'invitation_required') await manual(true);
+      else if (res.status === 403 && body.code === 'new_account_cap') await refuseInvitation(NEW_ACCOUNT_CAP);
+      else if (res.status === 403 && body.code === 'invitation_required') await (held ? refuseInvitation(LINK_DEAD) : manual(true));
       else if (res.status === 400 && passwordRefusal(body.code)) await refusePassword(passwordRefusal(body.code)!);
       else error = SIGN_UP_FAILED;
     } catch {
@@ -220,6 +232,10 @@
       </div>
     {/if}
 
+    {#if invitationNote}
+      <div class="auth-note auth-note--caution" role="alert" tabindex="-1" bind:this={noteEl}><Icon name="alert" class="size-3.5" /><span>{invitationNote}</span></div>
+    {/if}
+
     {#if hasProviders}
       <p class="auth-choose">Choose one way to create your account</p>
       <ProviderButtons providers={data.providers} {opening} blocked={(!usable && opening === null) || busy} describedby={needsCode ? 'need-code' : undefined} onchoose={choose} />
@@ -252,7 +268,7 @@
       {#if serverBusy}<div class="auth-note" id="sign-up-busy" role="status"><Icon name="clock" class="size-3.5" /><span>{SERVER_BUSY}</span></div>{/if}
     </form>
     <!-- What follows, said before any way is chosen is taken (R1.5). True for an operator invitation too, which shares nothing. -->
-    <p class="auth-after">{hasProviders ? 'Whichever you choose, you then set up' : 'Then you set up'} multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint. What’s been shared with you appears once it’s done.</p>
+    <p class="auth-after">Next you’ll see what you were invited to and choose whether to accept. Anything shared with you opens once you’ve set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint.</p>
 
     <p class="auth-signup-line">Already have an account? <a href="/sign-in">Sign in</a></p>
     {#if !held && !codeError && !notice}<p class="auth-signup-line">No invitation? Set up your own instance</p>{/if}

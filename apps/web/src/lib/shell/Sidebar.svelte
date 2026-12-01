@@ -52,7 +52,7 @@
         >Expand sidebar</span
       >
       <span class="sr-only">{collapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>
-      <span aria-hidden="true" class="font-heading flex-1 truncate text-lg font-semibold rail:hidden">polycarpic</span>
+      <span aria-hidden="true" class="font-heading flex-1 truncate text-lg font-semibold rail:hidden">Polycarpic</span>
       <Icon name="panelClose" class="size-5 shrink-0 rail:hidden" />
     </button>
   </div>

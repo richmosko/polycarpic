@@ -73,6 +73,9 @@
     action={check.action}
     confirmLabel={check.label}
     destructive={copy.destructive}
+    returnTo={fixed.kind === 'lower'
+      ? { key: 'entities', action: 'lower', entity: fixed.entity.id, member: fixed.member.userId, role: fixed.to }
+      : { key: 'entities', action: 'remove', entity: fixed.entity.id, member: fixed.member.userId }}
     {hasApp}
     {hasPasskey}
     {hasPassword}

@@ -1,10 +1,22 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { onMount } from 'svelte';
+  import { holdReturn, returnPath, takeReturn } from '../../lib/auth/reauth-return';
   import EmptyState from '../../lib/shell/EmptyState.svelte';
   import Icon from '../../lib/shell/Icon.svelte';
   import SecondStepSetup from '../../lib/second-step/SecondStepSetup.svelte';
 
   let { data } = $props();
   let open = $state(false);
+
+  // "Sign in again" from Confirm it's you lands here when the sign-in carried no `next` (seceng C5).
+  onMount(() => {
+    const back = takeReturn(page.data.session?.user.id ?? '');
+    if (!back) return;
+    holdReturn(back);
+    void goto(returnPath(back), { replaceState: true });
+  });
 </script>
 
 <!-- The dialog stays mounted while its own set-up turns the banner off: its last step is still on screen. -->

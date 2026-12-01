@@ -79,7 +79,7 @@
 <svelte:head><title>Choose a new password · polycarpic</title></svelte:head>
 
 <div class="mx-auto flex max-w-sm flex-col gap-3 py-12">
-  <div class="font-heading mb-2 text-lg font-semibold">polycarpic</div>
+  <div class="font-heading mb-2 text-lg font-semibold">Polycarpic</div>
   {#if view === 'done'}
     <p role="status" class="text-sm">Your password is changed and every device is signed out.</p>
     <a href="/sign-in" class={link}>Sign in</a>

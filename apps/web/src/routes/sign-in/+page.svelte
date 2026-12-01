@@ -10,6 +10,7 @@
   import { startProvider } from '../../lib/auth/start-provider';
   import { BUSY_HOLD_MS, SERVER_BUSY, SIGN_IN_REFUSED, TOO_MANY } from '../../lib/auth/messages';
   import { forgetEnrolled, offerPath } from '../../lib/auth/passkey-offer';
+  import { returnWaiting } from '../../lib/auth/reauth-return';
   import { passkeySignIn } from '../../lib/auth/passkey-sign-in';
   import { safeNext } from '../../lib/safe-next';
   import Icon from '../../lib/shell/Icon.svelte';
@@ -27,12 +28,16 @@
   // svelte-ignore state_referenced_locally
   let notice = $state<Notice | null>(data.notice);
   let noteEl = $state<HTMLElement | null>(null);
+  /** Two notes the address and the tab ask for (wording.md §4). Display hints: neither grants nor does anything. */
+  let hint = $state<'invitation' | 'again' | null>(null);
   /** The passkey attempt on screen: while it is set, the form gives way to the wait line (DESIGN 5.16). */
   let passkey = $state<AbortController | null>(null);
 
   onMount(() => {
     forgetEnrolled(); // a sign-in starts here, and the offer follows a sign-in
-    noteEl?.focus();
+    if (returnWaiting()) hint = 'again';
+    else if (new URLSearchParams(location.search).get('next') === '/invitation') hint = 'invitation';
+    void tick().then(() => noteEl?.focus());
   });
 
   async function show(next: Notice) {
@@ -140,6 +145,12 @@
     <p class="auth-signup-line">Using a security key? Plug it in or hold it to your phone, then enter its PIN.</p>
   {:else}
     <p class="auth-subtitle">Sign in to your account</p>
+
+    {#if hint === 'invitation'}
+      <div class="invite-ready mb-4" role="note"><Icon name="mail-check" class="size-4" /><span><strong>Sign in to open your invitation.</strong> Use the account for the address it was sent to. After you sign in, you see the invitation and choose whether to accept.</span></div>
+    {:else if hint === 'again' && !notice}
+      <div class="auth-note" role="status" tabindex="-1" bind:this={noteEl}><Icon name="info" class="size-3.5" /><span><strong>Sign in again to finish.</strong> Use the same account. Nothing has changed yet: after you sign in, you go back to finish what you started.</span></div>
+    {/if}
 
     {#if notice}
       {@const caution = notice.kind === 'timeout' || notice.kind === 'provider' || notice.kind === 'passkey-refused' || notice.kind === 'passkey-fault' || notice.kind === 'link'}

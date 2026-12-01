@@ -11,7 +11,7 @@
   import sunrise2048 from './assets/polycarpic-bg-sunrise-tall-2048.jpeg';
   import sunrise3072 from './assets/polycarpic-bg-sunrise-tall-3072.jpeg';
 
-  let { art, children }: { art: 'forest' | 'sunrise'; children: Snippet } = $props();
+  let { art, wide = false, children }: { art: 'forest' | 'sunrise'; wide?: boolean; children: Snippet } = $props();
 
   const ART = {
     forest: { src: forest, srcset: `${forest} 1024w, ${forest2048} 2048w, ${forest3072} 3072w`, sizes: '(min-aspect-ratio: 2/1) calc(50vw - 24px), calc(100vh - 48px)' },
@@ -22,7 +22,7 @@
 <div class="auth-shell -m-6">
   <div class="auth-form-pane">
     <div class="auth-logo"><Icon name="mark" class="size-6" stroke={1.5} /><span>Polycarpic</span></div>
-    <div class="auth-form-inner">
+    <div class={["auth-form-inner", wide && "auth-form-inner--wide"]}>
       {@render children()}
     </div>
   </div>

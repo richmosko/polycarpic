@@ -2,7 +2,10 @@
   // The passkey offer (DESIGN 5.16, passkey-offer.html). One thing on the page. The server cannot know what this device holds, so the page
   // follows every sign-in that used no passkey, unless this device chose Not now. While an invitation waits it says so instead, and that
   // Not now is not remembered (5.11). Set-up and the extra check run in the existing dialogs, on the existing endpoints (seceng O1).
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
+  import { holdReturn, returnPath, takeReturn } from '../../lib/auth/reauth-return';
   import AuthShell from '../../lib/auth/AuthShell.svelte';
   import { afterOffer, dismissOffer, enrolledHere, offerDismissed, takeSetup } from '../../lib/auth/passkey-offer';
   import { api } from '../../lib/second-step/auth-api';
@@ -27,6 +30,12 @@
   let attempt = 0;
 
   onMount(() => {
+    // "Sign in again" from Confirm it's you comes back through here (seceng C5): the tab's item is taken once, and its page goes first.
+    const back = takeReturn(page.data.session?.user.id ?? '');
+    if (back) {
+      holdReturn(back);
+      return void goto(returnPath(back), { replaceState: true });
+    }
     next = afterOffer(new URLSearchParams(location.search).get('next'));
     // A set-up that had to sign in again opens straight after, whatever this device chose.
     if (takeSetup() && !opened.on) open = 'setup';

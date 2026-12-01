@@ -5,8 +5,13 @@
   // as the set-up dialog: the password and code live only here and go on every way out. A backup code is the lost-phone path (D7 b).
   import { Dialog } from 'bits-ui';
   import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
   import { onDestroy, onMount, tick } from 'svelte';
   import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
+  import { PROVIDER_NAME, PROVIDER_ORDER, type Provider } from '../auth/notice';
+  import ProviderMark from '../auth/ProviderMark.svelte';
+  import { providerNames, type LinkedAccount } from '../auth/provider-rows';
+  import { forgetReturn, rememberReturn, type PendingReturn } from '../auth/reauth-return';
   import Icon from '../shell/Icon.svelte';
   import AltMethods from './AltMethods.svelte';
   import { api } from './auth-api';
@@ -20,9 +25,12 @@
     confirmLabel = 'Confirm',
     destructive = false,
     returnFocus,
+    returnTo = { key: 'second-step' },
     onconfirmed,
     onclose,
   }: {
+    /** Where a provider-only account comes back to after "Sign in again", and the action still to press there (POLY-174, seceng C5). */
+    returnTo?: PendingReturn;
     /** The submit button's words, and whether what it confirms takes something away (POLY-129). */
     confirmLabel?: string;
     destructive?: boolean;
@@ -42,6 +50,12 @@
   } = $props();
 
   type Method = 'totp' | 'backup_code' | 'passkey';
+  /** The provider variant's last sentence, by the page it comes back to (wording.md). */
+  const RETURN_LINE: Record<PendingReturn['key'], string> = {
+    invitation: 'You come back to this invitation to finish accepting; nothing changes until you do.',
+    entities: '',
+    'second-step': '',
+  };
   // svelte-ignore state_referenced_locally
   let method = $state<Method>(hasApp ? 'totp' : 'passkey');
   let challengeId = $state('');
@@ -82,6 +96,16 @@
   }
   onMount(() => void begin(method));
 
+  /** For the provider variant: the providers this account signs in with, read only when it is shown. */
+  let accounts = $state<LinkedAccount[]>([]);
+  const providerList = $derived(providerNames(accounts));
+  const glyph = $derived<Provider>(PROVIDER_ORDER.find((p) => accounts.some((a) => a.providerId === p)) ?? 'google');
+  async function askToSignInAgain() {
+    const r = await api<LinkedAccount[]>('GET', '/list-accounts');
+    if (r.ok && Array.isArray(r.body)) accounts = r.body as unknown as LinkedAccount[];
+    signInAgain = true;
+  }
+
   async function passed() {
     clear();
     await invalidateAll();
@@ -97,10 +121,8 @@
     else if (r.status === 403 && r.body.code === 'challenge_expired') {
       error = 'Try again.';
       void renew();
-    } else if (r.status === 403 && r.body.code === 'recent_sign_in_required') {
-      signInAgain = true;
-      error = 'Sign in again to confirm it\'s you.';
-    } else if (r.status === 403 && r.body.code === 'step_up_failed') error = method === 'passkey' ? "That passkey didn't work. Try again." : hasPassword ? "That password or code didn't work. Check both and try again." : "That code didn't work. Check it and try again.";
+    } else if (r.status === 403 && r.body.code === 'recent_sign_in_required') void askToSignInAgain();
+    else if (r.status === 403 && r.body.code === 'step_up_failed') error = method === 'passkey' ? "That passkey didn't work. Try again." : hasPassword ? "That password or code didn't work. Check both and try again." : "That code didn't work. Check it and try again.";
     else error = 'That did not work. Close this and try again.';
   }
   /** A new challenge for the method on screen, keeping the message that asked for it. */
@@ -135,9 +157,12 @@
 
   /** This session ends first: a provider refuses a browser that already holds one. */
   async function signOutAndSignIn() {
+    const userId = page.data.session?.user.id;
+    if (userId) rememberReturn(returnTo, userId);
     const r = await api('POST', '/sign-out', {});
-    if (r.ok) location.assign('/sign-in?next=%2Fsettings%2Fsecond-step');
-    else error = r.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'That did not work. Close this and try again.';
+    if (r.ok) return location.assign('/sign-in');
+    forgetReturn();
+    error = r.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'That did not work. Close this and try again.';
   }
 
   async function usePasskey() {
@@ -191,6 +216,14 @@
             <button type="button" class={ghost} onclick={close}>Cancel</button>
             {#if hasPasskey}<button type="button" class={primary} disabled={busy} onclick={() => { paused = false; void usePasskey(); }}>Use a passkey</button>{/if}
           </div>
+        {:else if signInAgain}
+          <p>You signed in with {providerList} more than 5 minutes ago. Sign in with {providerList} again to confirm. {RETURN_LINE[returnTo.key]}</p>
+          {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
+          {#if hasPasskey}<AltMethods onpasskey={usePasskey} />{/if}
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class={ghost} onclick={close}>Cancel</button>
+            <button type="button" class="bg-foreground text-background focus-visible:ring-ring inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none" onclick={signOutAndSignIn}><span class="inline-flex size-4" aria-hidden="true"><ProviderMark provider={glyph} /></span>Sign in again to confirm</button>
+          </div>
         {:else if method === 'passkey'}
           <p>Your browser asks for Touch ID, Face ID or your security key.</p>
           {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
@@ -202,7 +235,6 @@
         {:else if method === 'backup_code'}
           <form onsubmit={submit} class="flex flex-col gap-3">
             {#if error}<p id="ciy-msg" role="alert" class="text-destructive text-sm">{error}</p>{/if}
-            {#if signInAgain}<p><button type="button" class={link} onclick={signOutAndSignIn}>Sign in again</button></p>{/if}
             {#if hasPassword}
               <div class="flex flex-col gap-1">
                 <label for="ciy-pw-b">Password</label>
@@ -222,7 +254,6 @@
         {:else}
           <form onsubmit={submit} class="flex flex-col gap-3">
             {#if error}<p id="ciy-msg" role="alert" class="text-destructive text-sm">{error}</p>{/if}
-            {#if signInAgain}<p><button type="button" class={link} onclick={signOutAndSignIn}>Sign in again</button></p>{/if}
             {#if hasPassword}
               <div class="flex flex-col gap-1">
                 <label for="ciy-pw">Password</label>

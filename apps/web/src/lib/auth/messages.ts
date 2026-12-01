@@ -21,3 +21,7 @@ const PASSWORD_REFUSALS: Readonly<Record<string, string>> = {
 /** The line for a refused new password, or undefined for any other code. */
 export const passwordRefusal = (code: unknown): string | undefined =>
   typeof code === 'string' && Object.hasOwn(PASSWORD_REFUSALS, code) ? PASSWORD_REFUSALS[code] : undefined;
+
+// POLY-174 (wording.md §3, §4). One text for every dead invitation link, said only to someone signed in, or as Sign up's refusal.
+export const LINK_DEAD = 'This invitation link doesn’t work. It may have expired or been withdrawn, or it was sent to a different address. Sign in with the account for the address it was sent to, or ask the person who invited you for a new one.';
+export const NEW_ACCOUNT_CAP = 'This invitation can’t create a new account right now. Ask the person who invited you.';

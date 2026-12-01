@@ -42,7 +42,7 @@
 <svelte:head><title>Cancel the new sign-in method · polycarpic</title></svelte:head>
 
 <div class="mx-auto flex max-w-sm flex-col gap-3 py-12">
-  <div class="font-heading mb-2 text-lg font-semibold">polycarpic</div>
+  <div class="font-heading mb-2 text-lg font-semibold">Polycarpic</div>
   {#if view === 'done'}
     <p role="status" class="text-sm">Cancelled. The new method is removed and every device is signed out. Sign in and change your password now.</p>
     <a href="/sign-in" class={link}>Sign in</a>

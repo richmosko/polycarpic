@@ -8,8 +8,8 @@
 
   let { children, data } = $props();
 
-  // The passkey offer is a signed-in page in Sign in's split layout, with one thing on it: no app shell (DESIGN 5.16).
-  const bare = $derived(page.url.pathname === '/passkey-offer');
+  // The passkey offer and the invitation page are pages in Sign in's split layout, with one thing on them: no app shell (DESIGN 5.16, 5.17).
+  const bare = $derived(page.url.pathname === '/passkey-offer' || page.url.pathname === '/invitation' || page.url.pathname.startsWith('/invitation/'));
 
   // The look follows <html data-sidebar> (set by the server from the cookie); this state only drives labels.
   let collapsed = $state(false);
