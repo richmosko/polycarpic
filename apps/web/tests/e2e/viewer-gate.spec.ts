@@ -110,14 +110,19 @@ test.describe('a user with only their own unshared Person', () => {
 
 test.describe('a new invitee whose viewer claim is still pending', () => {
   test.use({ storageState: 'tests/e2e/.auth/pend.json' });
-  test('V3, A2 pin: every route is open to them, and no page names the entity that invited them  [red if: a pending claim gates, or seats]', async ({ page }) => {
+  // POLY-174: was "no page names the entity that invited them". The invitee's own pages now show their offer (the dashboard banner,
+  // SC C6.5). What must not change is access: a pending row is no membership, so the entity is not theirs to list or read.
+  test('V3, A2 pin: every route is open to them, and the pending invitation gives no access to the entity  [red if: a pending claim gates, or seats]', async ({ page }) => {
     expectOpen(await walk(page.request, base, {}));
     const shared = seed<{ sharedEntityId: string; sharedEntityName: string }>('seeds.json');
-    for (const p of ['/dashboard', '/entities', '/entities/__data.json', '/dashboard/__data.json']) {
-      const text = await (await page.request.get(`${base}${p}`)).text();
-      expect(text, p).not.toContain(shared.sharedEntityName);
-      expect(text, p).not.toContain(shared.sharedEntityId);
-    }
+    const listed = await page.request.get(`${base}/api/v1/entities`);
+    expect(listed.status()).toBe(200);
+    expect((await listed.json()).map((e: { id: string }) => e.id)).not.toContain(shared.sharedEntityId);
+    const members = await page.request.get(`${base}/api/v1/entities/${shared.sharedEntityId}/members`);
+    expect(members.status()).toBe(404);
+    await page.goto(`${base}/entities`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('entity-card').filter({ has: page.getByText(shared.sharedEntityName, { exact: true }) })).toHaveCount(0);
   });
 });
 

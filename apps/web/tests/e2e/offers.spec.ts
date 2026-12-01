@@ -179,7 +179,8 @@ test('the owner offers a viewer the manager role; the viewer accepts from their 
   // a dead link, signed in: the one text, and the token goes to the server in a request body only (O3)
   const urls = watchUrls(page);
   const dead = randomBytes(32).toString('base64url');
-  await open(page, `/invitation?token=${dead}`);
+  // the page strips the token with replaceState; Playwright's networkidle did not come back after it, so the heading is what is waited for
+  await page.goto(`${base}/invitation?token=${dead}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This invitation link doesn’t work');
   await expect(page.getByText(`You’re signed in as ${MEMBER}.`, { exact: false })).toBeVisible();
   expect(urls.filter((u) => u.includes(dead)).map((u) => new URL(u).pathname)).toEqual(['/invitation']);

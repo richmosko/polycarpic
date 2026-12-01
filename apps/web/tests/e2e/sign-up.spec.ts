@@ -43,7 +43,8 @@ for (const [key, heading] of [['entity', 'Grace Owner invited you to Shared Co']
     const token = seed<Record<string, string>>('signup-invitations.json')[key]!;
     await page.goto(`${base}/sign-up?invitation=${token}`);
     await page.waitForLoadState('networkidle');
-    await expect(page.getByText('Then you set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint. What’s been shared with you appears once it’s done.')).toBeVisible();
+    // POLY-174 (sign-up.html, ux 3e051d21): accepting now comes before set-up
+    await expect(page.getByText('Next you’ll see what you were invited to and choose whether to accept. Anything shared with you opens once you’ve set up multi-factor authentication: a quick check that it’s really you, usually Face ID or your fingerprint.')).toBeVisible();
     await page.getByLabel('Name', { exact: true }).fill('New Invitee');
     await page.getByLabel('Email', { exact: true }).fill(`signup-${key}@e2e.test`);
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);

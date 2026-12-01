@@ -27,7 +27,8 @@ function watchMemberWrites(page: Page): string[] {
 const state = (who: string) => ({ storageState: `tests/e2e/.auth/ent-${who}.json` });
 const MULTI_REASON = 'With two owners, changes to an owner need co-owner approval, which isn’t available yet.';
 const VIEWER_NOTE = 'Owners and managers see the full members list.';
-const ONLY_YOU = 'Only you. Create a Person, Trust, Business, Household or Holding from New entity.';
+// POLY-174 (wording.md §1): "Invite someone, or" is back now that Invite member exists.
+const ONLY_YOU = 'Only you. Invite someone, or create a Person, Trust, Business, Household or Holding to share.';
 
 /** The card whose entity has exactly this name. */
 const card = (page: Page, name: string): Locator => page.getByTestId('entity-card').filter({ has: page.getByText(name, { exact: true }) });
@@ -39,10 +40,10 @@ async function open(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 /** Someone who owns nothing is offered no invitation and no offer control. */
-async function expectNoPart2(page: Page, where: string): Promise<void> {
-  await expect(page.getByRole('button', { name: /invite|offer/i }), where).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /invite|offer/i }), where).toHaveCount(0);
-  await expect(page.getByRole('menuitem', { name: /invite|offer/i }), where).toHaveCount(0);
+async function expectNoPart2(scope: Locator, where: string): Promise<void> {
+  await expect(scope.getByRole('button', { name: /invite|offer/i }), where).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: /invite|offer/i }), where).toHaveCount(0);
+  await expect(scope.getByRole('menuitem', { name: /invite|offer/i }), where).toHaveCount(0);
 }
 const apiList = async (page: Page): Promise<{ id: string; name: string; type: string; ownPerson: boolean }[]> => {
   const r = await page.request.get(`${base}/api/v1/entities`);
@@ -128,7 +129,7 @@ test.describe('the owner', () => {
     const first = await ask();
     await expect(first).toContainText('Lee Lower will no longer be able to record or edit transactions on Ledger Trust. They keep read access.');
     await expect(first).toContainText('This applies at once.');
-    await expect(first).not.toContainText(/offer|withdrawn/i);
+    await expect(first).toContainText('Any open offer to them on Ledger Trust is withdrawn.'); // POLY-174 wording.md §1: was no mention of offers
     await first.getByRole('button', { name: 'Cancel' }).click();
     await expect(first).toBeHidden();
     expect(writes).toEqual([]);
@@ -153,7 +154,7 @@ test.describe('the owner', () => {
       await page.getByRole('menuitem', { name: 'Remove from Ledger Trust' }).click();
       const dlg = page.getByRole('dialog', { name: 'Remove Remy Remove from Ledger Trust?' });
       await expect(dlg).toContainText('Remy Remove loses access to Ledger Trust at once. Their own entities are not affected.');
-      await expect(dlg).not.toContainText(/offer|withdrawn/i);
+      await expect(dlg).toContainText('Any open offer to them on Ledger Trust is withdrawn.');
       await slot('/second-step/reauth/begin');
       await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
       const check = page.getByRole('dialog', { name: /confirm it's you/i });
@@ -293,7 +294,9 @@ test.describe('a viewer', () => {
     await expect(memberRow(trust, 'You')).toContainText('Viewer');
     await expect(trust).toContainText(VIEWER_NOTE);
     await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
-    await expectNoPart2(page, 'viewer');
+    // POLY-174: scoped to the card they only view. On their own Person they are the owner and Invite member is right.
+    await expectNoPart2(trust, 'viewer');
+    await expect(card(page, 'Alex Rivera (Person)').getByRole('button', { name: 'Invite member', exact: true })).toBeVisible();
     const data = await (await page.request.get(`${base}/entities/__data.json`)).text();
     for (const other of ['Mona Owner', 'Jo Lee']) {
       expect(data, other).not.toContain(other);
@@ -310,7 +313,6 @@ test.describe('a user with no multi-factor authentication', () => {
     await open(page);
     await expect(page.getByTestId('entity-card')).toHaveCount(1);
     await expect(card(page, 'Nora New (Person)')).toContainText(ONLY_YOU);
-    await expect(page.locator('main')).not.toContainText('Invite someone');
     await expect(page.getByRole('note').filter({ hasText: 'multi-factor authentication' })).toContainText('Shared entities need multi-factor authentication. Set it up to create a Person, Trust, Business, Household or Holding.');
     await createInDialog(page, 'Nora Trust', 'Trust');
     const setup = page.getByRole('dialog', { name: 'Set up multi-factor authentication first' });
