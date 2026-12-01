@@ -1,7 +1,7 @@
 ---
 id: POLY-129d
 title: Entities: tests
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
