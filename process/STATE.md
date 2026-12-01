@@ -15,9 +15,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-174 (Offers: invite, accept, role changes; Part 2 of the Entities design) merged 2026-12-01 via PR [#176](https://github.com/richmosko/polycarpic/pull/176) — ARCH 1.40.0, SECURITY 1.31.0, DESIGN 0.31.0, INFRA 1.3.53; follow-ups are listed in the PR body and filed on a docs branch after the merge._
-
-- **Next:** the rest of POLY-M1: POLY-133, POLY-134, POLY-106. POLY-143 after POLY-M1 closes.
+- **Feature:** Shell entity selector
+- **Issue:** `POLY-133` (cairn)
+- **Milestone:** `POLY-M1`
+- **Branch:** `feature/poly-133-shell-entity-selector`
+- **Started:** 2026-12-01
+- **Goal:** finish the top-bar entity switcher against its acceptance criteria (trimmed to what POLY-129 and POLY-174 left unbuilt) and give the app shell a phone sidebar menu.
+- **Status:** In Progress
+- **Next:** the rest of POLY-M1: POLY-134, POLY-177, then POLY-106. POLY-143 after POLY-M1 closes.
 
 ## Releases
 
