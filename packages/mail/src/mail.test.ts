@@ -193,3 +193,56 @@ describe('POLY-174: the invitation and role-offer templates (wording.md section 
     expect(m.text).not.toMatch(/[\r\u2028\u202E\u2066]|E{81}/);
   });
 });
+
+describe('POLY-174 M1: a link-shaped name never reaches the mail (R8.20)', () => {
+  const ORIGIN = 'app.qa.test';
+  const link = `https://${ORIGIN}/invitation?token=abc`;
+  // scheme, www., address, bare domain, and each again once the control strip has joined it up
+  const SHAPED = [
+    'http://evil.example', 'HTTPS://EVIL.EXAMPLE/x', 'ftp://files', 'javascript://x', 'www.evil', 'WWW.EVIL.EXAMPLE', 'pay@evil', 'a@b.co',
+    'evil.example', 'a.b.co', 'Go to evil.com now', 'bank.xn--p1ai', 'пример.рф', 'evil\u3002com', 'evil\uFF0Ecom', 'evil\uFF61com',
+    'ht\u0000tp://evil', 'ht\ntp://evil', 'www\u202E.evil', 'evil.\u2066com', 'evil\r.com', 'a\u200B@b',
+  ];
+  const PLAIN = ['Rich Mosko', 'Family Trust', 'St. John Holdings', 'J. R. Smith', 'Acme, Inc.', 'Plan 2.0', 'Smith & Co.'];
+
+  /** What a mail client could turn into a link, once our own one link is set aside. */
+  const check = (m: { subject: string; text: string }, why: string) => {
+    const all = `${m.subject}\n${m.text}`;
+    expect(all.match(/http/gi), why).toHaveLength(1);
+    expect(m.text, why).toContain(link);
+    const rest = all.replace(link, '');
+    expect(rest, why).not.toMatch(/:\/\/|www\.|@/i);
+    expect(rest, why).not.toMatch(/[\p{L}\p{N}][.\u3002\uFF0E\uFF61]\p{L}{2,}/u);
+  };
+
+  it.each(SHAPED)('neither mail carries %j, as the inviter or the entity  [red if: a link-shaped name is mailed]', async (shaped) => {
+    const { invitationMail, roleOfferMail } = await mod();
+    for (const names of [{ inviterName: shaped, entityName: 'Family Trust' }, { inviterName: 'Rich Mosko', entityName: shaped }, { inviterName: shaped, entityName: shaped }]) {
+      check(invitationMail({ ...names, role: 'viewer', link }), `invitation ${JSON.stringify(names)}`);
+      check(roleOfferMail({ ...names, role: 'manager', currentRole: 'viewer', link }), `offer ${JSON.stringify(names)}`);
+    }
+  });
+
+  it('each name falls back on its own, with the one added line under the first (wording.md section 6)  [red if: the other name is dropped too, or the line is missing]', async () => {
+    const { invitationMail, roleOfferMail } = await mod();
+    const inv = invitationMail({ inviterName: 'evil.example', entityName: 'Family Trust', role: 'viewer', link });
+    expect(inv.subject).toBe('Someone invited you to Family Trust on Polycarpic');
+    expect(inv.text.split('\n\n').slice(0, 2)).toEqual([
+      'Someone invited you to see Family Trust on Polycarpic as a viewer. Viewers see balances, activity and reports, and cannot change anything.',
+      'A name was left out of this email to keep it safe. You’ll see the full invitation after you sign in.',
+    ]);
+    const offer = roleOfferMail({ inviterName: 'Rich Mosko', entityName: 'www.evil', role: 'manager', currentRole: 'viewer', link });
+    expect(offer.subject).toBe('Rich Mosko offered you the manager role on an entity');
+    expect(offer.text.split('\n\n').slice(0, 2)).toEqual([
+      'Rich Mosko offered you the manager role on an entity, where you’re a viewer now. Managers record and edit transactions and accounts, and cannot change who has access.',
+      'A name was left out of this email to keep it safe. You’ll see the full offer after you sign in.',
+    ]);
+  });
+
+  it.each(PLAIN)('an ordinary name %j stays, with no added line  [red if: every name is replaced]', async (name) => {
+    const { invitationMail } = await mod();
+    const m = invitationMail({ inviterName: name, entityName: name, role: 'viewer', link });
+    expect(m.subject).toBe(`${name} invited you to ${name} on Polycarpic`);
+    expect(m.text).not.toContain('left out');
+  });
+});
