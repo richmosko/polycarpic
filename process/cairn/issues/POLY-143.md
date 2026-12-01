@@ -134,3 +134,7 @@ From POLY-91: two db tests rebuild the migration journal by cutting a fixed migr
 ### @team-lead — 2026-11-30
 
 From POLY-129 (backend-129, 2026-12-01; read from the code, not yet shown by a run): `scripts/cairn/check_dist_freshness.py` compares directory trees, so a generated pair whose output is a single file always reads fresh. POLY-129 works around it by writing `apps/web/openapi/openapi.json` into its own directory. Fix here: handle a file output (about five lines plus a test).
+
+### @team-lead — 2026-11-30
+
+From POLY-129's security review (`process/cairn/reviews/POLY-129/security-review.md` @ 7e587dd9), three tidy-ups: (1) remove the `cross-spawn` override in `pnpm-workspace.yaml` at the next eslint bump, once eslint's own range resolves to 7.1 or later (seceng X4). (2) `apps/web/src/hooks.server.ts`: the `__data.json` branches never match, because SvelteKit strips the suffix first; they fail safe; replace with `event.isDataRequest`. (3) `GET /api/v1/entities/{id}/members` reads every member of all the caller's entities and filters in JS; a cost only, not an exposure; narrow the read when it matters.
