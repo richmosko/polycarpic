@@ -337,9 +337,10 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 - 24px diameter, `-8px` overlap (each circle's `margin-left`), a 2px border in whatever surface color it sits on to cut a visible ring between overlapping circles.
 - **Fallback is always initials** on a `--secondary` fill — no avatar-image asset exists for this product, so this isn't a "fallback for the rare case," it's the only case.
 - **Max 3 shown**; a 4th+ member folds into a "+N" chip in the same slot, continuing the overlap: N is the members not drawn, so 5 members draw 3 circles and "+2". The chip is a quiet outlined circle (`--card` fill, 1px `--input` ring, `--muted-foreground` text), so it reads as a count, not a member.
-- **Whose circles.** The members the signed-in user can see on that entity in Entities, the user first, then by name: an owner or manager sees every seated member; a viewer sees only themselves, so a viewer's cluster is their own circle and nothing else. The cluster never reveals a member the members list would hide.
-- **Accessible name.** The cluster is `aria-hidden`; the trigger carries it in words: "Entity: <name>, <count> members. Switch entity" (count as in the cluster rule above).
-- Drawn in `styled-screens/phone-shell.html` (`#closed` three members, `#several` "+2", `#switcher-open` a cluster per row).
+- **Whose circles.** The current entity's members as the signed-in user can see them on Entities, the user first: an owner or manager sees every seated member; a viewer sees only themselves, so a viewer's cluster is their own circle, never "+N". The cluster never reveals a member, or a count, that the members list would hide; pending invitations and offers are never counted.
+- **Only in the trigger.** The cluster belongs to the current entity; the switcher's list rows carry each entity's initial instead (§ Phone shell, Entity list rows).
+- **Accessible name.** The cluster is `aria-hidden` and the trigger states no count: "Entity: <name>. Switch entity".
+- Drawn in `styled-screens/phone-shell.html` (`#closed` three members, `#several` "+2").
 
 ### Sidebar
 
@@ -417,7 +418,7 @@ Thumb reach: Open menu sits top-left, where a phone's nav button is expected; on
 | Several entities | The current entity's name and its cluster (3 members: three circles; 5 members: three and "+2") | `#closed`, `#several` |
 | Open | The list below | `#switcher-open` |
 
-**Entity list rows** (every width): a `menuitemradio` row, 52px tall: the name over a muted line of entity type and the user's role (a parent adds "N included"), the row's avatar cluster at the right, then a `--primary` check on the current entity, whose row also takes the `--accent` fill. Order: the user's own Person first, then every other entity by name, ignoring case. A parent's included entities sit under it, indented on a 1px `--border` guide line, to any depth; an entity in two parents appears under both. An included entity the user holds no membership on shows a lock and "No access" in place of its cluster, and selecting it opens the boundary panel (§ Entities & membership). **Manage entities** closes the list after a divider. Selecting an entity closes the list and re-renders the current screen for it (flow 5.7).
+**Entity list rows** (every width): a `menuitemradio` row, 52px tall: the entity's initial in a 32px `--secondary` circle, the name over a muted line with the entity type (a parent adds "N included"), then a `--primary` check on the current entity, whose row also takes the `--accent` fill. A row carries no member cluster: members are loaded for the current entity only. Order: the user's own Person first, then every other entity by name, ignoring case. A parent's included entities sit under it, indented on a 1px `--border` guide line, to any depth; an entity in two parents appears under both. An included entity the user holds no membership on shows a lock and "No access" at the row's end, and selecting it opens the boundary panel (§ Entities & membership). **Manage entities** closes the list after a divider. Selecting an entity closes the list and re-renders the current screen for it (flow 5.7).
 
 ### Sidebar information architecture
 

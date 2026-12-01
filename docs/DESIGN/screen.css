@@ -2377,20 +2377,20 @@ ol.backup-codes { margin-top: 0; }
 .avatar-popover .popover-row .tabs .tab { padding: 5px 10px; font-size: 12px; }
 
 /* Entity list rows (every width; the phone menu sizes them for touch).
-   Name over the entity type, the member cluster at the right, the
-   current entity checked. An included entity sits under its parent,
+   The entity's initial, its name over its type, the current entity
+   checked. No member cluster in a row: members load for the current
+   entity only. An included entity sits under its parent,
    indented on a guide line; one the user holds no membership on carries
-   a lock instead of a cluster and opens the boundary panel. */
+   a lock and opens the boundary panel. */
 .entity-menu .entity-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 10px; border-radius: var(--radius-sm); background: none; border: none; color: var(--popover-foreground); text-align: left; cursor: pointer; font: inherit; }
 .entity-menu .entity-row:hover,
 .entity-menu .entity-row[aria-checked="true"] { background: var(--accent); }
+.entity-menu .entity-avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--secondary); color: var(--secondary-foreground); font-size: 13px; font-weight: 600; }
+.entity-menu .entity-children .entity-avatar { width: 28px; height: 28px; font-size: 12px; }
 .entity-menu .entity-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .entity-menu .entity-row-name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entity-menu .entity-row[aria-checked="true"] .entity-row-name { font-weight: 600; }
 .entity-menu .entity-row-type { font-size: 12px; color: var(--muted-foreground); }
-.entity-menu .entity-row .avatar-cluster .avatar { border-color: var(--popover); }
-.entity-menu .entity-row:hover .avatar-cluster .avatar,
-.entity-menu .entity-row[aria-checked="true"] .avatar-cluster .avatar { border-color: var(--accent); }
 .entity-menu .entity-row-check { width: 18px; height: 18px; flex-shrink: 0; color: var(--primary); display: flex; }
 .entity-menu .entity-row-check svg { width: 18px; height: 18px; }
 .entity-menu .entity-row-lock { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
