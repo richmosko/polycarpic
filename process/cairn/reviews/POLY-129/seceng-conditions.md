@@ -85,3 +85,64 @@ exists, and `auditConfig.ignoreGhsas` is pinned by `tests/ci/audit-exemption.tes
   - **X3** `pnpm audit --audit-level high` passes with `ignoreGhsas` unchanged, and the lint step still runs green.
   - **X4** The override goes once eslint's own dependency range resolves to 7.1 or later; whoever next bumps eslint removes it.
     The lead puts that line on the next dependency-update issue.
+
+## Addendum 2: step-up on lower and remove (S13), the other Part 1 actions, and DELETE bodies (S14)
+
+### S13 Lower and remove need a fresh step-up
+
+SECURITY §4.2's matrix row "Remove a viewer or manager; lower or give up one's own role" requires step-up. Part 1 builds it.
+
+- **Where:** server side, in the `PATCH` and `DELETE /api/v1/entities/{id}/members/{userId}` routes, through the R2 wrappers
+  (`lowerMyMember`, `removeMyMember`). Inside the same `withSession` transaction as the write, the first statement after the
+  marker is `SELECT app.recent_auth_ok()`; false refuses before anything else runs. Nothing on the page decides it.
+- **The check is the database's:** `app.recent_auth_ok()` (0015) exists, is EXECUTE to `poly_app`, needs a `session` marker, and
+  is true only when this session's own `recent_auth_at` is within the last 300 seconds by the database's clock (no future
+  stamp). That is the 5-minute window every step-up action uses, so a Confirm it's you from the last 5 minutes counts.
+- **No database refusal in the membership triggers.** SECURITY §4.2 places step-up recency at the route ("checked by the route"),
+  as for every other step-up action except purge. A trigger would stop only code running inside `web`, which R-2 already accepts
+  as acting for each user it serves, and it would change the lower and remove fixtures across the `tests/db` suite. The route
+  check suffices because it reads the database's own stamp in the same transaction as the write, so the window cannot lapse
+  between check and write.
+- **Order:** the hooks' Origin and content-type refusals, then the session (401/403 `second_step_required`), then body validation
+  (400 `invalid`), then the step-up check, then any read of the target and the write. A non-member without a fresh stamp therefore
+  gets the step-up refusal, not 404; that tells them nothing.
+- **The refusal:** 403 `{"code":"step_up_required"}`, the same code the sign-in service uses (`packages/auth/src/recent-auth.ts`).
+  It is added to `ErrorCode` and both routes' OpenAPI responses. Nobody renames it.
+- **The page:** on 403 `step_up_required`, the confirm dialog opens the existing Confirm it's you, titled with the action, and on
+  success sends the same request once more. Cancel changes nothing.
+- **Tests, `tests/db/entities-api.test.ts`:**
+  - `[red]` PATCH (lower) and DELETE with no stamp answer 403 `step_up_required`; the row is unchanged and no `audit_event` is written.
+  - `[red]` A stamp 301 seconds old is refused; one 299 seconds old passes (set `recent_auth_at` by fixture).
+  - `[red]` A fresh stamp on another session of the same user is refused on this one.
+  - `[red]` A stamp in the future is refused.
+  - `[red]` Order: with no stamp, a lower that the database would refuse (another owner's row on a two-owner entity, or the founder)
+    answers 403 `step_up_required`, not 409, and a non-member's request answers 403, not 404.
+  - Positive: with a fresh stamp, a lower answers 200 and a remove 204, each with one `audit_event`.
+  - e2e (`entities.spec.ts`): Remove → confirm → Confirm it's you → the member is gone; Cancel in Confirm it's you leaves them.
+
+### The other Part 1 actions against the §4.2.1 matrix
+
+| Action | Matrix | Built | Result |
+|---|---|---|---|
+| Read the entity's membership list | viewer own row; manager, owner all | `app.my_entity_members()`, same predicate as `membership_select` | pass |
+| Read my entities (cards, switcher) | read rows: viewer and up | `listMyEntities`, own memberships under RLS | pass |
+| Lower or remove a viewer or manager | owner, step-up | owner by RLS; no step-up | **S13** |
+| Lower or give up one's own role | owner, self | own row refused (404) | not built; no gap, only a missing action |
+| Remove or demote a co-owner | §4.2.2 only | the gate trigger refuses on two owners (409 `multi_owner`) | pass |
+| Raise a role | owner, step-up, through an offer | the API offers none | pass (database refusal: S2, POLY-174) |
+| Create an entity | **no row** | any enrolled user; `entity_insert`, `seat_creator`, the second-step trigger; no step-up | pass for the build; the matrix lacks the row |
+
+- **Create an entity needs no step-up.** It grants nobody else anything, and it is not on T-08's list (purge, export, provider link,
+  membership grant). The enrolment gate is its control (OQ-34). The matrix gains a row in the SECURITY edit: "Create an entity, any
+  type: any enrolled user; the creator is owner and founder; `entity_insert` policy, `seat_creator`, the second-step trigger."
+
+### S14 A DELETE with a body
+
+- **Ruling: the built behaviour is right; pin it.** Read at 329334c0: `refuseChange` runs the Origin check for every method other than
+  GET, HEAD and OPTIONS, DELETE included, before anything else. `BODY_METHODS` decides only whether a request with **no** body may skip
+  the content-type check: a DELETE with no body passes on; a DELETE that carries a body falls through to the same check and is refused
+  415 unless it is `application/json`. The DELETE route reads no body, so a JSON one is ignored.
+- **S14 `[red]`** (`tests/db/entities-api.test.ts`): a same-origin DELETE with a `text/plain` body answers 415
+  `unsupported_media_type` and removes nothing; a same-origin DELETE with no body and a fresh stamp answers 204; a DELETE with a
+  foreign or missing Origin answers 403 `cross_origin` (already in S7's table; keep DELETE in it). `[red if: DELETE skips the type check
+  when it carries a body]`.
