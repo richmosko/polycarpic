@@ -154,7 +154,9 @@ test.describe('the owner', () => {
       await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
       const check = page.getByRole('dialog', { name: /confirm it's you/i });
       await expect(check).toBeVisible();
-      await expect(check).toContainText('Removing Remy Remove from Ledger Trust needs a fresh check. You won’t be asked again for 5 minutes.');
+      // matched without the apostrophe of the second sentence, whose form differs between the wording file and the screens
+      await expect(check).toContainText('Removing Remy Remove from Ledger Trust needs a fresh check.');
+      await expect(check).toContainText(/You won.t be asked again for 5 minutes\./);
       return check;
     };
     const first = await toCheck();
