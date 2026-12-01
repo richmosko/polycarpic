@@ -42,6 +42,8 @@ Read at exactly e81d1f31, where qa's gate is green (`red-run.md` @ e81d1f31). I 
 
 - **K1.** `app.own_person_exempt` still counts a declined row, or a claimed but unconsented row past its expiry, on one's own Person as "about to be shared". It fails closed: second-step set-up stays required, and nothing is reachable that should not be. Reaching it needs an invitation on one's own Person, which only an enrolled owner can send. Aligning it with R1.1's live definition is a follow-up for seceng's review.
 
+- **K2 (lead decision, 2026-12-01).** The role-offer-without-MFA states of ruling R4 and §UX (`invitation.html#offer-no-mfa`, `passkey-offer.html#offer-waiting`, `dashboard.html#offer-waiting`, the role-offer set-up subtitle) are not built as reachable. A member seated on the offer's entity without a second step holds a seat where `app.own_person_exempt` is false. So `app.second_step_needed()` (0027:478) is true, the sign-in gate holds them at Settings, and every /api/v1 call answers 403 `second_step_required`. `accept_offer`'s `setup` result still occurs for an **invitation** (the caller has no seat on that entity, e.g. a new account holding only its own Person). For an **offer** it cannot occur through web. The dead branch for the follow-up list is `accept_offer`'s not-enrolled path when the caller already holds a seat on the row's entity (`0031_offers.sql`, the `v_enrolled` false branch, reached only by SQL fixtures), and the screens' `offer-no-mfa` rendering. ux retires the drawings.
+
 ## Acceptance criteria (ticked in `POLY-174.md` with this evidence)
 
 | # | Criterion (short) | Evidence |
