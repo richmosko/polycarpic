@@ -40,7 +40,8 @@ CREATE TRIGGER instance_setting_no_truncate BEFORE TRUNCATE ON app.instance_sett
 -- ---------------------------------------------------------------------------------------------------------------------
 REVOKE INSERT, UPDATE ON public.invitation FROM poly_app;--> statement-breakpoint
 REVOKE SELECT (claimed_user_id, claimed_at) ON public.invitation FROM poly_app;--> statement-breakpoint
-GRANT INSERT ON public.invitation TO poly_govern;--> statement-breakpoint
+-- Column-exact: INSERT policies OR, so a table-wide grant would let any of them admit a row already claimed, accepted or counted.
+GRANT INSERT (entity_id, email, role, inviter_user_id, token_hash, expires_at, offer_user_id, issued_via) ON public.invitation TO poly_govern;--> statement-breakpoint
 GRANT UPDATE (token_hash, consented_at, declined_at, revoked_at, revoked_reason, signup_user_id, cap_refused_at) ON public.invitation TO poly_govern;--> statement-breakpoint
 GRANT SELECT (name, purged_at) ON public.entity TO poly_govern;--> statement-breakpoint
 GRANT SELECT (id, created_at, recipient_user_id, kind, payload, read_at) ON public.notification TO poly_govern;--> statement-breakpoint
