@@ -66,7 +66,7 @@
       else view = 'unavailable';
       return;
     }
-    const intent = claimIntent(data.id);
+    const intent = claimIntent(offer);
     if (!offer) return;
     if (intent === 'accept') void press();
     else if (intent === 'decline') dialog = 'decline';

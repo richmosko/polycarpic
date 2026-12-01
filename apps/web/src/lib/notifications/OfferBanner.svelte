@@ -4,7 +4,7 @@
   import { day } from '../entities/offers';
   import Icon from '../shell/Icon.svelte';
   import { a, joinedCopy, type Banner } from './banner';
-  import { holdIntent, inviter, wasRaised } from './offer';
+  import { holdOnClick, inviter, wasRaised } from './offer';
 
   let { banner, onsetup, ondismiss }: { banner: Banner; onsetup: () => void; ondismiss: () => void } = $props();
 
@@ -33,11 +33,11 @@
     </span>
     {#if o.waiting}
       <button type="button" aria-haspopup="dialog" class={solid} onclick={onsetup}>Set up multi-factor authentication</button>
-      <a class={quiet} href="/invitation/{o.id}" onclick={() => holdIntent(o.id, 'decline')}>Decline</a>
+      <a class={quiet} href="/invitation/{o.id}" onclick={(e) => holdOnClick(e, o.id, 'decline')}>Decline</a>
     {:else}
       <a class={quiet} href="/invitation/{o.id}">{banner.kind === 'offer-open' ? 'View offer' : 'View'}</a>
-      <a class={solid} href="/invitation/{o.id}" onclick={() => o.role !== 'owner' && holdIntent(o.id, 'accept')}>Accept</a>
-      <a class={quiet} href="/invitation/{o.id}" onclick={() => holdIntent(o.id, 'decline')}>Decline</a>
+      <a class={solid} href="/invitation/{o.id}" onclick={(e) => o.role !== 'owner' && holdOnClick(e, o.id, 'accept')}>Accept</a>
+      <a class={quiet} href="/invitation/{o.id}" onclick={(e) => holdOnClick(e, o.id, 'decline')}>Decline</a>
     {/if}
   {/if}
 </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Every name is plain text (seceng S4, S5): Svelte escapes it, and nothing here renders HTML.
-  import { holdIntent, inviter, type MyOffer } from '../notifications/offer';
+  import { holdOnClick, inviter, type MyOffer } from '../notifications/offer';
   import { initialOf } from '../shell/entity-switcher';
   import LineButtons from './LineButtons.svelte';
   import RowMenu from './RowMenu.svelte';
@@ -62,8 +62,8 @@
         {#if mine && !mine.waiting}
           <!-- An owner offer is read before it is accepted: its Accept goes to View offer (wording.md §2). -->
           <a class={quiet} href="/invitation/{mine.id}">View offer</a>
-          <a class={solid} href="/invitation/{mine.id}" onclick={() => mine.role !== 'owner' && holdIntent(mine.id, 'accept')}>Accept</a>
-          <a class={quiet} href="/invitation/{mine.id}" onclick={() => holdIntent(mine.id, 'decline')}>Decline</a>
+          <a class={solid} href="/invitation/{mine.id}" onclick={(e) => mine.role !== 'owner' && holdOnClick(e, mine.id, 'accept')}>Accept</a>
+          <a class={quiet} href="/invitation/{mine.id}" onclick={(e) => holdOnClick(e, mine.id, 'decline')}>Decline</a>
         {/if}
       </span>
       <span class="flex min-h-7 items-center">

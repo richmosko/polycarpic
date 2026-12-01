@@ -20,16 +20,28 @@ export const wasRaised = (entityId: string): boolean => raisedIn === entityId;
 
 export type Intent = 'accept' | 'decline';
 
-// Memory alone, for one in-app navigation after a press: it is in no address and no storage, so a link or a reload carries nothing.
+// A press made elsewhere in the app, held for the one navigation it starts (seceng's condition on the architect's item 3). Memory alone: it
+// is in no address and no storage, so a crafted link or a reload carries nothing. Any other navigation drops it, back and forward included.
 let held: { id: string; intent: Intent } | null = null;
 
 export function holdIntent(id: string, intent: Intent): void {
   held = { id, intent };
 }
 
-/** The held press, once, and only for the offer it was made on. */
-export function claimIntent(id: string): Intent | null {
-  const taken = held?.id === id ? held.intent : null;
+/** For a link: only a plain click navigates this tab, so only a plain click holds anything. */
+export function holdOnClick(e: MouseEvent, id: string, intent: Intent): void {
+  const plain = !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+  held = plain ? { id, intent } : null;
+}
+
+/** The app is navigating: what is held survives only the navigation to its own offer's page. */
+export function onNavigation(type: string, to: string | null): void {
+  if (type === 'popstate' || to !== `/invitation/${held?.id}`) held = null;
+}
+
+/** The held press, once, for the loaded row. An owner offer is never accepted on arrival: the page waits for a press. */
+export function claimIntent(row: Pick<MyOffer, 'id' | 'role'> | null): Intent | null {
+  const taken = held && row && held.id === row.id ? held.intent : null;
   held = null;
-  return taken;
+  return taken === 'accept' && row?.role === 'owner' ? null : taken;
 }

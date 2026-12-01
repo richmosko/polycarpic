@@ -7,7 +7,7 @@
   import { onMount, untrack } from 'svelte';
   import { holdReturn, returnPath, takeReturn } from '../../lib/auth/reauth-return';
   import NotificationsPanel from '../../lib/notifications/NotificationsPanel.svelte';
-  import { holdIntent } from '../../lib/notifications/offer';
+  import { holdOnClick } from '../../lib/notifications/offer';
   import { severalCopy, waitingCopy } from '../../lib/notifications/waiting';
   import AuthShell from '../../lib/auth/AuthShell.svelte';
   import { afterOffer, dismissOffer, enrolledHere, offerDismissed, takeSetup } from '../../lib/auth/passkey-offer';
@@ -105,7 +105,7 @@
       <div class="auth-actions"><a class="btn btn-outline" href={next} data-sveltekit-reload>Not now</a></div>
       <p class="auth-signup-line">
         {words.foot} Changed your mind?
-        {#if only}<a href="/invitation/{only.id}" onclick={() => holdIntent(only.id, 'decline')}>Decline it</a>
+        {#if only}<a href="/invitation/{only.id}" onclick={(e) => holdOnClick(e, only.id, 'decline')}>Decline it</a>
         {:else}<button type="button" class="link auth-linkbutton" aria-haspopup="dialog" onclick={() => (notifications = true)}>Decline one</button>{/if}
       </p>
     {:else if view === 'added'}
