@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DropdownMenu } from 'bits-ui';
   import Icon from '../shell/Icon.svelte';
+  import MenuAction from './MenuAction.svelte';
   import { CO_OWNER_REASON, type RowAction } from './copy';
 
   let {
@@ -41,8 +42,12 @@
     >
       <!-- An unavailable action stays reachable by keyboard, so its reason is read (aria-disabled, not disabled). -->
       {#each lowers as a (a.label)}
-        <DropdownMenu.Item aria-disabled={a.unavailable ? 'true' : undefined} aria-describedby={a.unavailable ? reasonId : undefined} closeOnSelect={!a.unavailable} onSelect={() => pick(a)} class={item}>
-          <Icon name="arrow-down" class="text-muted-foreground size-4 shrink-0" />{a.label}
+        <DropdownMenu.Item closeOnSelect={!a.unavailable} onSelect={() => pick(a)} class={item}>
+          {#snippet child({ props })}
+            <MenuAction item={props} unavailable={a.unavailable} {reasonId}>
+              <Icon name="arrow-down" class="text-muted-foreground size-4 shrink-0" />{a.label}
+            </MenuAction>
+          {/snippet}
         </DropdownMenu.Item>
       {/each}
       {#if lowers.length || blocked}
@@ -52,8 +57,12 @@
         <p id={reasonId} class="text-muted-foreground px-2 pt-1 pb-0.5 text-xs">{CO_OWNER_REASON}</p>
       {/if}
       {#if removal}
-        <DropdownMenu.Item aria-disabled={removal.unavailable ? 'true' : undefined} aria-describedby={removal.unavailable ? reasonId : undefined} closeOnSelect={!removal.unavailable} onSelect={() => pick(removal)} class="{item} text-destructive">
-          <Icon name="user-x" class="size-4 shrink-0" />{removal.label}
+        <DropdownMenu.Item closeOnSelect={!removal.unavailable} onSelect={() => pick(removal)} class="{item} text-destructive">
+          {#snippet child({ props })}
+            <MenuAction item={props} unavailable={removal.unavailable} {reasonId}>
+              <Icon name="user-x" class="size-4 shrink-0" />{removal.label}
+            </MenuAction>
+          {/snippet}
         </DropdownMenu.Item>
       {/if}
     </DropdownMenu.Content>
