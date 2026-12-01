@@ -2741,10 +2741,7 @@
                         "type": "string"
                       },
                       "inviterName": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": "string"
                       },
                       "role": {
                         "enum": [
