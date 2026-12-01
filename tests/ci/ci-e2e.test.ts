@@ -1,4 +1,4 @@
-// POLY-128 ruling R9 -- Playwright joins the existing `unit` job; no new top-level job.
+// POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, three shards, one runner each.
 import { describe, expect, it } from 'vitest';
 import { steps, wf } from './helpers.ts';
 
@@ -27,16 +27,16 @@ function exitViolations(run: string): string[] {
   if (lastFi >= 0 && lines.slice(lastFi + 1).some((l) => l.trim() !== '')) out.push('commands after the last fi');
   return out;
 }
-const runs = () => steps(w.jobs.unit!).map((s) => `${s.run ?? ''}`).join('\n');
+const runs = () => steps(w.jobs.e2e!).map((s) => `${s.run ?? ''}`).join('\n');
 
-describe('ci.yml: web e2e in the unit job (POLY-128 R9)', () => {
-  it('job set is unchanged  [red if: an e2e/playwright job is added at top level]', () => {
-    expect(Object.keys(w.jobs).sort()).toEqual(['app', 'cairn', 'changes', 'db', 'deploy-real', 'guard', 'image', 'lint', 'provision', 'unit']);
+describe('ci.yml: web e2e in the sharded e2e job (POLY-128 R9, POLY-133g)', () => {
+  it('job set is the pinned one  [red if: an e2e/playwright job is added or dropped at top level]', () => {
+    expect(Object.keys(w.jobs).sort()).toEqual(['app', 'cairn', 'changes', 'db', 'deploy-real', 'e2e', 'guard', 'image', 'lint', 'provision', 'unit']);
   });
-  it('unit runs `turbo run e2e` with --affected  [red if: the e2e step is missing or runs unaffected]', () => {
+  it('e2e runs `turbo run e2e` with --affected  [red if: the e2e step is missing or runs unaffected]', () => {
     expect(runs()).toMatch(/turbo run e2e[^\n]*--affected/);
   });
-  it('unit installs Chromium for Playwright  [red if: no `playwright install ... chromium` step]', () => {
+  it('e2e installs Chromium for Playwright  [red if: no `playwright install ... chromium` step]', () => {
     expect(runs()).toMatch(/playwright install[^\n]*chromium/);
   });
   it('the Chromium install happens before the e2e run  [red if: order swapped]', () => {
@@ -44,11 +44,11 @@ describe('ci.yml: web e2e in the unit job (POLY-128 R9)', () => {
     expect(r.search(/playwright install/)).toBeGreaterThanOrEqual(0);
     expect(r.search(/playwright install/)).toBeLessThan(r.search(/turbo run e2e/));
   });
-  it('unit keeps its 15-minute timeout  [red if: raised to absorb e2e]', () => {
-    expect(w.jobs.unit!['timeout-minutes']).toBe(15);
+  it('e2e keeps its 15-minute job timeout  [red if: raised to absorb e2e]', () => {
+    expect(w.jobs.e2e!['timeout-minutes']).toBe(15);
   });
   // POLY-86: a live apt download must not be a precondition of the required check.
-  const e2e = () => steps(w.jobs.unit!).find((s) => s.name?.startsWith('Web e2e'))!;
+  const e2e = () => steps(w.jobs.e2e!).find((s) => s.name?.startsWith('Web e2e'))!;
   it('Chromium install is split from system deps, both bounded, deps non-fatal  [red if: `install --with-deps` returns, or the deps line loses `timeout` or `|| ...`, or install-deps runs without the launch probe, or a plain `timeout` loses `-k`]', () => {
     const r = e2e().run ?? '';
     expect(r).not.toMatch(/--with-deps/);
@@ -94,8 +94,38 @@ describe('ci.yml: web e2e in the unit job (POLY-128 R9)', () => {
     expect(e2e().run).not.toMatch(/--grep|--skip|test\.skip/);
   });
   it('the Playwright browser cache step precedes the e2e step  [red if: cache step removed or moved after]', () => {
-    const names = steps(w.jobs.unit!).map((s) => s.name ?? '');
+    const names = steps(w.jobs.e2e!).map((s) => s.name ?? '');
     expect(names.indexOf('Cache Playwright browsers')).toBeGreaterThanOrEqual(0);
     expect(names.indexOf('Cache Playwright browsers')).toBeLessThan(names.findIndex((n) => n.startsWith('Web e2e')));
+  });
+});
+
+// POLY-133g: the suite is split so each shard leaves slack under the step cap; the shard count appears in three places and must agree.
+describe('ci.yml: the e2e shards (POLY-133g)', () => {
+  const job = w.jobs.e2e!;
+  const strat = job.strategy as { 'fail-fast'?: boolean; matrix?: { shard?: number[] } };
+  const step = () => steps(job).find((s) => s.name?.startsWith('Web e2e'))!;
+  it('three shards, numbered 1..3, none cancelling the others  [red if: the matrix changes without the --shard count, or fail-fast hides a second failure]', () => {
+    expect(strat.matrix?.shard).toEqual([1, 2, 3]);
+    expect(strat['fail-fast']).toBe(false);
+  });
+  it('the step passes --shard=$SHARD/<count> with the matrix count, from env and not from ${{ }} in run  [red if: a shard runs the whole suite]', () => {
+    const r = step().run ?? '';
+    const n = strat.matrix!.shard!.length;
+    expect(r.match(/turbo run e2e[^\n]*--shard="\$SHARD\/(\d+)"/g)?.length).toBe(2);
+    for (const m of r.matchAll(/--shard="\$SHARD\/(\d+)"/g)) expect(Number(m[1])).toBe(n);
+    expect(step().env?.SHARD).toBe('${{ matrix.shard }}');
+    expect(r).not.toContain('${{');
+  });
+  it('the e2e step keeps a 10-minute cap and the job outlives it  [red if: the cap is raised to absorb growth instead of adding a shard]', () => {
+    expect(step()['timeout-minutes']).toBe(10);
+  });
+  it('each shard uploads its own timing artifact  [red if: legs share an artifact name]', () => {
+    const up = steps(job).find((s) => s.uses?.startsWith('actions/upload-artifact@'))!;
+    expect(String(up.with?.name)).toContain('${{ matrix.shard }}');
+  });
+  it('the unit job no longer runs a browser  [red if: e2e returns to unit]', () => {
+    const r = steps(w.jobs.unit!).map((s) => s.run ?? '').join('\n');
+    expect(r).not.toMatch(/playwright|turbo run e2e/);
   });
 });
