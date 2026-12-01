@@ -251,8 +251,12 @@ CREATE FUNCTION app.withdraw_invitation(p_invitation uuid) RETURNS void
     v_entity uuid;
   BEGIN
     SELECT i.entity_id INTO v_entity FROM public.invitation i WHERE i.id = p_invitation;
-    PERFORM 1 FROM public.entity e WHERE e.id = v_entity FOR UPDATE;
+    -- The entity is locked only once the caller is an owner of it: anyone else's id takes no lock. Asked again under the lock.
     IF v_uid IS NULL OR v_entity IS NULL OR app.member_role(v_entity, v_uid) IS DISTINCT FROM 'owner' THEN
+      RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
+    END IF;
+    PERFORM 1 FROM public.entity e WHERE e.id = v_entity FOR UPDATE;
+    IF app.member_role(v_entity, v_uid) IS DISTINCT FROM 'owner' THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
     END IF;
     UPDATE public.invitation SET revoked_at = pg_catalog.now(), revoked_reason = 'withdrawn'
@@ -320,7 +324,11 @@ CREATE FUNCTION app.accept_offer(p_invitation uuid) RETURNS text
     -- so never records a consent after the seating has run.
     PERFORM 1 FROM public."user" u WHERE u.id = v_uid FOR SHARE;
     SELECT pg_catalog.lower(u.email), u.second_step_at IS NOT NULL INTO v_email, v_enrolled FROM public."user" u WHERE u.id = v_uid;
-    SELECT i.entity_id INTO v_entity FROM public.invitation i WHERE i.id = p_invitation;
+    -- D1: only a row addressed to the caller is looked up, and only then is its entity locked: another account's id takes no lock.
+    SELECT i.entity_id INTO v_entity FROM public.invitation i WHERE i.id = p_invitation AND pg_catalog.lower(i.email) = v_email;
+    IF v_entity IS NULL THEN
+      RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
+    END IF;
     PERFORM 1 FROM public.entity e WHERE e.id = v_entity FOR UPDATE;
     SELECT i.role, i.inviter_user_id INTO v_role, v_inviter FROM public.invitation i
       JOIN public.entity e ON e.id = i.entity_id AND e.purged_at IS NULL
@@ -382,7 +390,11 @@ CREATE FUNCTION app.decline_offer(p_invitation uuid) RETURNS void
       RAISE EXCEPTION 'a web session is required' USING ERRCODE = '42501';
     END IF;
     SELECT pg_catalog.lower(u.email) INTO v_email FROM public."user" u WHERE u.id = v_uid;
-    SELECT i.entity_id INTO v_entity FROM public.invitation i WHERE i.id = p_invitation;
+    -- D1: only a row addressed to the caller is looked up, and only then is its entity locked: another account's id takes no lock.
+    SELECT i.entity_id INTO v_entity FROM public.invitation i WHERE i.id = p_invitation AND pg_catalog.lower(i.email) = v_email;
+    IF v_entity IS NULL THEN
+      RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
+    END IF;
     PERFORM 1 FROM public.entity e WHERE e.id = v_entity FOR UPDATE;
     SELECT i.inviter_user_id INTO v_inviter FROM public.invitation i
       JOIN public.entity e ON e.id = i.entity_id AND e.purged_at IS NULL
