@@ -18,7 +18,7 @@ CREATE FUNCTION app.my_entity_members()
   SET search_path = ''
   AS $$
     SELECT m.entity_id, m.user_id,
-           pg_catalog.left(pg_catalog.regexp_replace(u.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+           pg_catalog.left(pg_catalog.regexp_replace(u.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            m.role,
            coalesce(m.user_id = e.founding_owner_user_id, false)
     FROM public.membership m
