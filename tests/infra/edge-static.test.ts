@@ -69,6 +69,18 @@ describe('POLY-174i: the Caddy runtime stage raises OpenSSL to the fixed Alpine 
   it('the shipped stage has exactly that one apk line', () => {
     expect(apk(real())).toEqual([WANT]);
   });
+  // The floor was added for this base. A new base goes red here, so whoever bumps it decides whether the line stays.
+  const FLOOR_BASE = 'FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b';
+  const AGAIN = 'new base: drop the floor if it has OpenSSL >=3.5.9-r2';
+  const floorBase = (text: string) => expect(finalStage(text)[0], AGAIN).toBe(FLOOR_BASE);
+  it('the floor is tied to the runtime base it was added for', () => {
+    floorBase(real());
+  });
+  it('red: another runtime base digest, with the message', () => {
+    const out = real().replace('@sha256:4851e54a', '@sha256:00000000');
+    expect(out, 'the mutation changed nothing').not.toEqual(real());
+    expect(() => floorBase(out)).toThrow(AGAIN);
+  });
   it.each<[string, (t: string) => string]>([
     ['the line removed', (t) => t.replace(`${WANT}\n`, '')],
     ['the line moved to the build stage, which does not ship', (t) => t.replace(`${WANT}\n`, '').replace(' AS build\n', ` AS build\n${WANT}\n`)],
