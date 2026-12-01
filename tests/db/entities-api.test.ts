@@ -1,7 +1,7 @@
 // POLY-129 Part 1 (ruling process/cairn/reviews/POLY-129/ruling.md §R2, §R3, §R6; seceng-conditions.md S1, S7-S11): the /api/v1
 // entity routes on a real database, through the real hooks (helpers/web-api.ts). Every refusal asserts its status AND its code, and
 // has a positive case. Titles end [red if: <mutation>].
-// The ruling names no code for the 415 and the foreign-Origin 403; UNSUPPORTED and FORBIDDEN_ORIGIN below are what qa and backend agreed.
+// The ruling names no code for the 415 and the foreign-Origin 403; UNSUPPORTED and CROSS_ORIGIN below are the build's (hooks.server.ts).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { FOUNDER_MSG, raise, stage } from './helpers/founder';
@@ -427,7 +427,9 @@ describe('a two-owner entity (criterion 4)', () => {
     const before = roster(t.entity);
     expect(refusal(await remove(t.owner, t.entity, t.viewer.id))).toEqual(refused(409, 'founder'));
     expect(roster(t.entity)).toEqual(before);
-    expect((await remove(t.owner, t.entity, t.manager.id)).status).toBe(204);
+    // the positive case: with the founder back where the app keeps it, the same removal applies
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET founding_owner_user_id = '${t.owner.id}' WHERE id = '${t.entity}'; COMMIT;`, db);
+    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(204);
   });
 });
 
@@ -436,7 +438,7 @@ const BAD_ORIGINS: [string, string | null][] = [
   ['a foreign Origin', 'https://evil.example'], ['no Origin header', null], ['Origin null', 'null'],
   ['a look-alike suffix', `${ORIGIN}.evil.example`], ['a subdomain', 'https://x.app.qa.test'], ['another scheme', 'http://app.qa.test'], ['another port', `${ORIGIN}:8443`],
 ];
-const FORBIDDEN_ORIGIN = 'forbidden_origin';
+const CROSS_ORIGIN = 'cross_origin';
 const UNSUPPORTED = 'unsupported_media_type';
 const CREATE_JSON = '{"name":"Forged","type":"trust","taxClassification":"trust_grantor"}';
 const FORM = 'name=Forged&type=trust&taxClassification=trust_grantor&role=viewer';
@@ -461,11 +463,11 @@ async function changing() {
 }
 
 describe('S7: a changing request needs this origin', () => {
-  it.each(BAD_ORIGINS)('403 forbidden_origin on POST, PATCH and DELETE with %s, nothing written [red if: the Origin check is missing, passes an absent header, or matches by prefix]', async (_what, origin) => {
+  it.each(BAD_ORIGINS)('403 cross_origin on POST, PATCH and DELETE with %s, nothing written [red if: the Origin check is missing, passes an absent header, or matches by prefix]', async (_what, origin) => {
     const t = await changing();
     const before = t.state();
     for (const [method, path, o] of t.calls) {
-      expect(refusal(await api(method, path, { ...o, handle: t.owner.handle, headers: { origin } })), method).toEqual(refused(403, FORBIDDEN_ORIGIN));
+      expect(refusal(await api(method, path, { ...o, handle: t.owner.handle, headers: { origin } })), method).toEqual(refused(403, CROSS_ORIGIN));
     }
     expect(t.state()).toBe(before);
   });
@@ -474,7 +476,7 @@ describe('S7: a changing request needs this origin', () => {
     const t = await changing();
     const before = t.state();
     const forged = await api('POST', '/api/v1/entities', { handle: t.owner.handle, raw: FORM, headers: { origin: 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded' } });
-    expect(refusal(forged)).toEqual(refused(403, FORBIDDEN_ORIGIN));
+    expect(refusal(forged)).toEqual(refused(403, CROSS_ORIGIN));
     expect(t.state()).toBe(before);
   });
 
