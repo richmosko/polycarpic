@@ -168,10 +168,24 @@ describe('no package-level indirection (condition 16)', () => {
     expect(realPkgs().length).toBe(names.length);
     expect(violations(realPkgs(), realRoot(), realWs())).toEqual([]);
   });
-  it('the real pnpm-workspace.yaml overrides are all "-" (removal), as the checker expects', () => {
-    const o = realWs().overrides ?? {};
-    expect(Object.keys(o).length).toBeGreaterThan(0);
-    expect(Object.values(o).every((v) => v === '-')).toBe(true);
+  // POLY-129 (arch-review.md, "Amendment: the layer pin test on overrides"): a removal or one exact version, never a range or a tag.
+  const removalsOrExactVersions = (ws: Record<string, any>): boolean => {
+    const values = Object.values(ws.overrides ?? {});
+    return values.length > 0 && values.every((v) => typeof v === 'string' && (v === '-' || /^\d+\.\d+\.\d+$/.test(v)));
+  };
+  it('every real pnpm-workspace.yaml override is "-" (removal) or an exact version, and there is at least one', () => {
+    expect(removalsOrExactVersions(realWs())).toBe(true);
+  });
+  for (const spec of ['^7.1.2', 'latest']) {
+    it(`red on: one override set to "${spec}"  [red if: a range or a tag passes as a pinned override]`, () => {
+      const ws = structuredClone(realWs());
+      const first = Object.keys(ws.overrides)[0]!;
+      ws.overrides[first] = spec;
+      expect(removalsOrExactVersions(ws)).toBe(false);
+    });
+  }
+  it('red on: no override at all  [red if: an emptied overrides block passes]', () => {
+    expect(removalsOrExactVersions({ ...realWs(), overrides: {} })).toBe(false);
   });
   const mutate = (f: (pkgs: Pkg[], root: Record<string, any>, ws: Record<string, any>) => void) => {
     const pkgs = structuredClone(realPkgs());

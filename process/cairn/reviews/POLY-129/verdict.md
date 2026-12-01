@@ -25,6 +25,11 @@ New db files: `entities-api.test.ts` 110/110 (5.3 s), `entity-members.test.ts` 2
 the held-viewer walk expecting a 303 on `/api/v1`), updated to the ruling; my founder case's positive case; and one apostrophe in
 the Confirm it's you subtitle (5e459776: the wording file has the curly form, the screens and the dialog the straight one).
 
+**CI's first full run** failed one test the gate above did not run, `tests/layers/relative-structure.test.ts` (the cross-spawn
+version override against "overrides are all '-'"). It is changed as the architect ruled at e935733f. At that commit plus the test:
+`layers/check.mjs` clean, `tests/layers` 571/571, and the lint job's other steps pass (see the pushed commit). The gate above
+omitted `tests/layers`.
+
 ## Faults re-run on the final text (the rest are in `red-run.md` §2)
 
 | Condition | Fault | Ran / red |
