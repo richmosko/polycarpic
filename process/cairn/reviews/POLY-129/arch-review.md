@@ -29,3 +29,18 @@
 ## ARCH
 
 ARCH 1.39.1 in this push describes S13 as built: §2.4 Entities (step-up on lower/remove, the order, the retry) and the `apps/web` posture (403 `step_up_required`, body before step-up).
+
+## Re-check: e86eb2a2..232d48e2
+
+**Verdict: PASS.** The four commits keep to the ruling. ARCH is unchanged: nothing it states changed (it names neither the layout's data key nor the create name pattern; the definer's stripping it describes is the same set).
+
+| Commit | Result | Evidence |
+|---|---|---|
+| f330ec3d name schema | pass | `entityName` refuses Cc and U+202A–202E, U+2066–2069, the set the definer strips. The schema test covers all nine controls and five non-Latin positive cases. `openapi.json` carries the same pattern on all five create bodies (lines 175–286). |
+| eef87102 0029 `\u` escapes | pass | In an ARE, `\` stays special inside a bracket expression and `\uwxyz` is a character-entry escape. With `standard_conforming_strings` on, the literal hands the backslash to the regex engine, so `[[:cntrl:]‪-‮⁦-⁩]` is the same set as the old literal characters. Shown against the database by `entity-members.test.ts` "S5: the bidi control U+%s is removed" (it.each over the nine) and the API-level S5 case. Nothing pins the old text: no prosrc or hash pin of the function in `tests/db`, and no literal U+202A in tests, `packages/db/src` or `infra`. |
+| b1c38acc switcher key | pass | The layout returns `switcher`, so the page's own `entities` on `/entities` no longer replaces it. `switcher-data.test.ts` merges both loads and expects "Mosko (Person)". |
+| 232d48e2 ConfirmItsYou alternatives | pass | UI only (`AltMethods.svelte`, its test, one icon). No route, schema or step-up change. |
+
+Two notes, neither gating:
+- **0029 edited before merge.** The migrator lists applied rows by `created_at`, so a database that already ran the earlier 0029 keeps the earlier body and is not re-run. That affects only local or test databases built from this branch, which are rebuilt. Unverified that no shared environment applied it; it has not been merged or deployed.
+- **The OpenAPI pattern needs Unicode mode.** `\p{Cc}` means "a Cc character" only with ECMAScript's `u` flag, and JSON Schema's `pattern` does not promise it. A client generator that compiles it without `u` would read `\p` as a literal "p". The server's own check is unaffected. The older `^\P{Cc}*$` had the same property. Recorded for native clients (POLY-122) rather than fixed here.
