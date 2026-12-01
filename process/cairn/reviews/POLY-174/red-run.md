@@ -148,3 +148,16 @@ No test is deleted. Where the old assertion can no longer be reached by the same
 | e2e `passkey-offer` pending invitee | the waiting state names nothing | it names inviter, entity and role, with Decline it |
 | e2e `sign-up` entity invitation | lands on the waiting state | lands on `/invitation/<id>` (flow B4) |
 | e2e `providers` sign in again | `/sign-in?next=…second-step` | `/sign-in` (the tab carries the return) |
+
+## 4. Not run, or not clean, on the author's machine (e81d1f31)
+
+CI run 46718364060 on e81d1f31 passed all 10 jobs and covers them.
+
+| Check | Why it was not run or not clean here |
+|---|---|
+| `tests/infra/image/postgres.test.ts`, two secret-file permission cases ("web is refused a file in postgres's directory…", "a 0440 file in a service directory is refused to an unrelated uid") | Failed on Docker for Mac, where bind-mounted file ownership is not enforced; the file and the secret layout are untouched by this branch |
+| the two Python suites (`tests/infra/operator`, `tests/infra/ops`) | The run guard refused the unittest command; not worked around |
+| Trivy scans (app, Postgres, Caddy, tools images) | Not installed on the machine |
+| actionlint | Not installed on the machine |
+| backup, uploader, restore and drill container tests (`vitest.backup.config.ts`) | Not run; `infra/backup` is unchanged on this branch |
+| deploy-real (T-real, first deploy and rollback on one box) | Changes the host; CI only |
