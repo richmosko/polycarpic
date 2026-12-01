@@ -98,7 +98,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -129,7 +129,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -340,7 +340,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -371,7 +371,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -402,7 +402,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -421,7 +421,7 @@
                 }
               }
             },
-            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+            "description": "forbidden_origin (a missing or foreign Origin) or second_step_required"
           },
           "409": {
             "content": {
@@ -433,7 +433,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -464,7 +464,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -564,7 +564,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -595,7 +595,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -626,7 +626,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -694,7 +694,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -725,7 +725,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -744,7 +744,7 @@
                 }
               }
             },
-            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+            "description": "forbidden_origin (a missing or foreign Origin) or second_step_required"
           },
           "404": {
             "content": {
@@ -756,7 +756,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -787,7 +787,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -818,7 +818,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -946,7 +946,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -977,7 +977,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -1008,7 +1008,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -1027,7 +1027,7 @@
                 }
               }
             },
-            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+            "description": "forbidden_origin (a missing or foreign Origin) or second_step_required"
           },
           "404": {
             "content": {
@@ -1039,7 +1039,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -1070,7 +1070,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",
@@ -1101,7 +1101,7 @@
                       "enum": [
                         "unauthenticated",
                         "second_step_required",
-                        "cross_origin",
+                        "forbidden_origin",
                         "unsupported_media_type",
                         "invalid",
                         "not_found",

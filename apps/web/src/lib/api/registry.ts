@@ -27,7 +27,7 @@ const gated = refusal('second_step_required');
 /** A changing route also refuses a missing or foreign Origin, and a body that is not JSON. */
 const changing = {
   401: unauthenticated,
-  403: refusal('cross_origin (a missing or foreign Origin) or second_step_required'),
+  403: refusal('forbidden_origin (a missing or foreign Origin) or second_step_required'),
 };
 const notJson = refusal('unsupported_media_type: the body is not application/json');
 const memberRefusals = {
@@ -36,7 +36,7 @@ const memberRefusals = {
   409: refusal('multi_owner, founder or last_owner'),
 };
 
-export const ROUTES: readonly ApiRoute[] = [
+export const registry: readonly ApiRoute[] = [
   {
     method: 'GET',
     path: '/api/v1/health',

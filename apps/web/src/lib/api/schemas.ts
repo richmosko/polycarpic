@@ -44,7 +44,7 @@ export const health = z.strictObject({ ok: z.boolean() });
 export const ERROR_CODES = [
   'unauthenticated',
   'second_step_required',
-  'cross_origin',
+  'forbidden_origin',
   'unsupported_media_type',
   'invalid',
   'not_found',

@@ -65,7 +65,7 @@ const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
 function refuseChange(request: Request, origin: string): Response | null {
   if (SAFE_METHODS.has(request.method)) return null;
   // No API token exists, so every legitimate caller is a browser, which sends Origin: a missing one is refused like a foreign one.
-  if (request.headers.get('origin') !== origin) return refuse(403, 'cross_origin');
+  if (request.headers.get('origin') !== origin) return refuse(403, 'forbidden_origin');
   if (!BODY_METHODS.has(request.method) && request.body === null) return null;
   const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
   return type === 'application/json' ? null : refuse(415, 'unsupported_media_type');
