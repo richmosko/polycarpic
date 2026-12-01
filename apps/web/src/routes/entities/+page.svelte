@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { claimReturn } from '../../lib/auth/reauth-return';
   import ConfirmDialog from '../../lib/entities/ConfirmDialog.svelte';
   import EntityCard from '../../lib/entities/EntityCard.svelte';
@@ -8,7 +8,8 @@
   import SendDialog from '../../lib/entities/SendDialog.svelte';
   import WithdrawDialog from '../../lib/entities/WithdrawDialog.svelte';
   import { CHANGED_UNNAMED, changedMeanwhile, rowActions, type Change, type EntityMember, type EntitySummary, type RowAction } from '../../lib/entities/copy';
-  import type { PendingInvitation, RowButton } from '../../lib/entities/offers';
+  import { invitationLine, type PendingInvitation, type RowButton } from '../../lib/entities/offers';
+  import { reinvite } from '../../lib/notifications/notices';
   import SecondStepSetup from '../../lib/second-step/SecondStepSetup.svelte';
   import Icon from '../../lib/shell/Icon.svelte';
 
@@ -51,6 +52,20 @@
   }
   /** The control that opened the flow; the card's name when it is gone. */
   const focusAfter = (triggerId: string, entityId: string) => () => document.getElementById(triggerId) ?? document.getElementById(`entity-${entityId}`) ?? newButton;
+
+  // A notice's Re-invite: the closed row for that address is sent again, as its own button does. With no such row, or with the button
+  // unavailable on a two-owner entity, nothing is sent and the list is what the owner sees.
+  $effect(() => {
+    const want = $reinvite;
+    if (!want) return;
+    reinvite.set(null);
+    untrack(() => {
+      const entity = data.entities.find((e) => e.id === want.entityId);
+      const row = data.pending.find((r) => r.entityId === want.entityId && r.email === want.email && r.role === want.role && invitationLine(r).buttons.some((b) => b.kind === 'again'));
+      const member = data.members.find((m) => m.entityId === want.entityId && m.userId === row?.offerUserId) ?? null;
+      if (entity && row && entity.ownerCount < 2) pressRow(entity, 'again', row, member, `entity-${entity.id}`);
+    });
+  });
 
   // After "Sign in again" (seceng C5): the target is read again from this session's own list. The same confirmation reopens and applies
   // nothing; a target that changed meanwhile opens nothing and says so. A send comes back to the page alone, with one line (ruling A2).

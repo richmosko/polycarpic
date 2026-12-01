@@ -6,6 +6,8 @@
   import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
   import { holdReturn, returnPath, takeReturn } from '../../lib/auth/reauth-return';
+  import { holdIntent } from '../../lib/notifications/offer';
+  import { waitingCopy } from '../../lib/notifications/waiting';
   import AuthShell from '../../lib/auth/AuthShell.svelte';
   import { afterOffer, dismissOffer, enrolledHere, offerDismissed, takeSetup } from '../../lib/auth/passkey-offer';
   import { api } from '../../lib/second-step/auth-api';
@@ -18,7 +20,9 @@
 
   const s = $derived(data.secondStep);
   // What the page offers is fixed as it opens: finishing the dialog reloads the data under it, and the page must not change behind it.
-  const opened = untrack(() => ({ waiting: data.secondStep.secondStepAt === null ? data.secondStep.invitationsWaiting : 0, on: data.secondStep.secondStepAt !== null }));
+  const opened = untrack(() => ({ waiting: data.secondStep.secondStepAt === null ? data.waiting : [], on: data.secondStep.secondStepAt !== null }));
+  /** The one accepted offer the page names; with several it counts them. */
+  const only = opened.waiting.length === 1 ? opened.waiting[0]! : null;
 
   type View = 'offer' | 'add-wait' | 'add-error' | 'added';
   let view = $state<View>('offer');
@@ -40,14 +44,13 @@
     // A set-up that had to sign in again opens straight after, whatever this device chose.
     if (takeSetup() && !opened.on) open = 'setup';
     // Nothing is offered after a set-up in this tab: the offer only follows a sign-in.
-    else if (!opened.waiting && (enrolledHere() || offerDismissed())) return location.replace(next);
+    else if (!opened.waiting.length && (enrolledHere() || offerDismissed())) return location.replace(next);
     ready = true;
   });
 
-  const title = opened.waiting > 1 ? `${opened.waiting} invitations are waiting for you` : 'An invitation is waiting for you';
 
   function notNow() {
-    if (!opened.waiting) dismissOffer();
+    if (!opened.waiting.length) dismissOffer();
   }
 
   /** A passkey for a user who already has a method: the device's prompt, after Confirm it's you. It is held for a day (O3). */
@@ -91,13 +94,16 @@
 
 <AuthShell art="forest">
   {#if ready}
-    {#if opened.waiting}
-      <h1 class="auth-title">{title}</h1>
-      <p class="auth-subtitle">Set up multi-factor authentication to open {opened.waiting > 1 ? 'them' : 'it'}. It’s a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint.</p>
-      <p class="auth-body">It takes about two minutes: {s.hasPassword ? 'your password, ' : ''}a code we email you, then your device’s prompt. As soon as it’s done, what’s been shared with you appears.</p>
+    {#if opened.waiting.length}
+      {@const words = only ? waitingCopy(only) : null}
+      <h1 class="auth-title break-words">{words?.title ?? `You accepted ${opened.waiting.length} invitations`}</h1>
+      <p class="auth-subtitle break-words">{words?.subtitle ?? 'Set up multi-factor authentication to open them'}</p>
+      <p class="auth-body break-words">It takes about two minutes: {s.hasPassword ? 'your password, ' : ''}a code we email you, then your device’s prompt.{words ? ` ${words.after}` : ''}</p>
       <button type="button" class="btn btn-default auth-submit" aria-haspopup="dialog" onclick={start}>Set up multi-factor authentication</button>
       <div class="auth-actions"><a class="btn btn-outline" href={next} data-sveltekit-reload>Not now</a></div>
-      <p class="auth-signup-line">Until then you see only your own account. This page comes back each time you sign in while an invitation is waiting.</p>
+      {#if words && only}
+        <p class="auth-signup-line">{words.foot} Changed your mind? <a href="/invitation/{only.id}" onclick={() => holdIntent(only.id, 'decline')}>Decline it</a></p>
+      {/if}
     {:else if view === 'added'}
       <h1 class="auth-title">Your passkey is added</h1>
       <div class="auth-wait" role="status">
@@ -137,10 +143,10 @@
 </AuthShell>
 
 {#if open === 'setup'}
-  <!-- After a waiting invitation, "/" takes the newly seated person to the entity shared with them. -->
+  <!-- After one accepted offer, the entity's dashboard says what was gained; after several, "/" picks the landing entity. -->
   <SecondStepSetup
     resume={s.step}
-    next={opened.waiting ? '/' : next}
+    next={only ? `/dashboard?entity=${only.entityId}&joined=1` : opened.waiting.length ? '/' : next}
     hasPassword={s.hasPassword}
     resetCodeNeeded={s.resetCodeNeeded}
     onclose={() => (open = null)}

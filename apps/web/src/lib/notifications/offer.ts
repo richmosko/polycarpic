@@ -1,11 +1,19 @@
 // POLY-174: an offer as the person it was sent to sees it (GET /api/v1/me/offers), and the one way a press elsewhere in the app reaches the
 // invitation page, where accepting and declining are done.
-import type { Role } from '../entities/copy';
+// Types only from the server packages: this module ships to the browser.
+import type { MyOffer } from '@poly/auth/web';
 
-export type MyOffer = { id: string; entityId: string; entityName: string; inviterName: string; role: Role; currentRole: Role | null; expiresAt: string; waiting: boolean };
+export type { MyOffer };
 
 /** A role offer to a seated member; otherwise an invitation. */
 export const isRoleOffer = (o: MyOffer): boolean => o.currentRole !== null;
+
+/** Said once on the dashboard after an accept that raised a role, so its line says so. A display hint in memory. */
+let raisedIn: string | null = null;
+export function holdRaised(entityId: string): void {
+  raisedIn = entityId;
+}
+export const wasRaised = (entityId: string): boolean => raisedIn === entityId;
 
 export type Intent = 'accept' | 'decline';
 

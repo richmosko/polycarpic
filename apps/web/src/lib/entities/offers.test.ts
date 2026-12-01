@@ -6,7 +6,7 @@ import { INVITES_BLOCKED, OFFERS_BLOCKED, day, dialogRefusal, invitationLine, me
 const entity = (over: Partial<EntitySummary> = {}): EntitySummary => ({ id: 'e1', name: 'Family Trust', type: 'trust', taxClassification: 'trust_non_grantor', role: 'owner', founder: true, ownPerson: false, ownerCount: 1, ...over });
 const member = (role: Role, over: Partial<EntityMember> = {}): EntityMember => ({ entityId: 'e1', userId: 'u2', name: 'Alex Rivera', role, founder: false, me: false, ...over });
 const row = (status: PendingStatus, over: Partial<PendingInvitation> = {}): PendingInvitation => ({
-  id: 'i1', email: 'ana@example.com', role: 'manager', offerUserId: null, sentAt: '2026-11-30T12:00:00.000Z', expiresAt: '2026-12-07T12:00:00.000Z', status, statusAt: '2026-11-29T12:00:00.000Z', ...over,
+  id: 'i1', entityId: 'e1', email: 'ana@example.com', role: 'manager', offerUserId: null, sentAt: '2026-11-30T12:00:00.000Z', expiresAt: '2026-12-07T12:00:00.000Z', status, statusAt: '2026-11-29T12:00:00.000Z', ...over,
 });
 
 describe('an invitation row', () => {

@@ -9,7 +9,7 @@
   import { FAILED, ROLE_LABEL } from '../../../lib/entities/copy';
   import Modal from '../../../lib/entities/Modal.svelte';
   import { ROLE_LINE, day } from '../../../lib/entities/offers';
-  import { claimIntent, isRoleOffer } from '../../../lib/notifications/offer';
+  import { claimIntent, holdRaised, isRoleOffer } from '../../../lib/notifications/offer';
   import ConfirmItsYou from '../../../lib/second-step/ConfirmItsYou.svelte';
   import SecondStepSetup from '../../../lib/second-step/SecondStepSetup.svelte';
   import Icon from '../../../lib/shell/Icon.svelte';
@@ -38,9 +38,11 @@
     else if (r.kind === 'setup') {
       await invalidateAll(); // consent is recorded: the set-up dialog starts from the account as it is now
       dialog = 'setup';
-    } else if (r.kind === 'joined' || r.kind === 'raised') await goto(`/dashboard?entity=${r.entityId}&joined=1`, { invalidateAll: true });
-    else if (r.kind === 'failed') error = FAILED;
-    else view = r.kind;
+    } else if (r.kind === 'joined' || r.kind === 'raised') {
+      if (r.kind === 'raised') holdRaised(r.entityId);
+      await goto(`/dashboard?entity=${r.entityId}&joined=1`, { invalidateAll: true });
+    } else if (r.kind === 'failed') error = FAILED;
+    else view = r.kind === 'no_change' ? 'no-change' : r.kind;
   }
 
   async function confirmDecline(e: SubmitEvent) {
@@ -154,7 +156,10 @@
       next="/dashboard?entity={offer.entityId}&joined=1"
       hasPassword={data.hasPassword}
       resetCodeNeeded={data.resetCodeNeeded}
-      onfinish={() => (dialog = null)}
+      onfinish={() => {
+        if (isRoleOffer(offer)) holdRaised(offer.entityId);
+        dialog = null;
+      }}
       onclose={() => void goto('/passkey-offer')}
     />
   {:else if dialog === 'decline'}

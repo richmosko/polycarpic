@@ -1,11 +1,12 @@
 // POLY-174: the Entities screen's words and rules for invitations and role offers (wording.md §1; ruling R3, R4). Pure, so it is unit-tested
 // alone; the server decides every one of them again.
+import type { OfferStatus, PendingInvitation } from '@poly/auth/web';
 import { TOO_MANY } from '../auth/messages';
 import { FAILED, type EntityMember, type EntitySummary, type Role } from './copy';
 
-export type PendingStatus = 'sent' | 'waiting_mfa' | 'declined' | 'expired' | 'cancelled' | 'cap_reached';
-/** One row of GET /api/v1/entities/{id}/invitations (ruling R3): only an owner is given any. */
-export type PendingInvitation = { id: string; email: string; role: Role; offerUserId: string | null; sentAt: string; expiresAt: string; status: PendingStatus; statusAt: string };
+/** One row of an owner's list (ruling R3, R1.3): only an owner is given any. */
+export type { PendingInvitation };
+export type PendingStatus = OfferStatus;
 
 const RANK: Record<Role, number> = { viewer: 1, manager: 2, owner: 3 };
 export const ROLES: readonly Role[] = ['viewer', 'manager', 'owner'];
