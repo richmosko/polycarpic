@@ -113,6 +113,26 @@ describe('POST /api/v1/entities', () => {
     expect((await create(u.handle, 'Positive case')).status).toBe(201);
   });
 
+  // seceng security-review L1: a stored name is shown to other members, so it may carry no bidirectional control.
+  const BIDI_CONTROLS = [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069].map((n) => [n.toString(16).toUpperCase(), String.fromCodePoint(n)]);
+  it.each(BIDI_CONTROLS)('L1: a name containing U+%s answers 400 invalid and writes nothing [red if: the name schema refuses only the control characters of [[:cntrl:]]]', async (_hex, mark) => {
+    const u = signedIn(db);
+    await list(u.handle);
+    const before = totals();
+    for (const name of [`Family ${mark}tsurT`, `${mark}Family`, `Family${mark}`]) expect(refusal(await create(u.handle, name)), JSON.stringify(name)).toEqual(refused(400, 'invalid'));
+    expect(totals()).toEqual(before);
+  });
+
+  it('L1 positive: plain non-ASCII names are created and stored as typed [red if: the bidi refusal also refuses ordinary letters, right-to-left script included]', async () => {
+    const u = signedIn(db);
+    await list(u.handle);
+    for (const name of ['Família Müller', 'משפחה', '東京 Trust']) {
+      const r = await create(u.handle, name);
+      expect(r.status, `${name}: ${r.text}`).toBe(201);
+      expect(entityRow(r.body.id).name).toBe(name);
+    }
+  });
+
   it('malformed JSON answers 400 invalid, not a 500 [red if: the parse error is not caught]', async () => {
     const u = signedIn(db);
     await list(u.handle);

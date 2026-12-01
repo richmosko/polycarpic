@@ -56,6 +56,12 @@ scratch edit that was then discarded: both `await requireStepUp(tx);` lines remo
 The three that stayed green are not about the check's presence: S14, "the body is judged first" and "creating and reading need no
 step-up". Green at the tip is in the verdict's full run.
 
+### 2b. L1 (seceng security review @ 7e587dd9): bidi controls in an entity name
+
+At e86eb2a2, before the fix, without a container: a scratch parse of `createEntityBody` (not committed) admitted a name carrying
+each of U+202A–U+202E and U+2066–U+2069, 9 of 9. The database cases are in `entities-api.test.ts` (nine code points, and the
+positive with non-ASCII names); their run against the fault is in the verdict's last section.
+
 ## 3. Criterion 7: the freshness step goes red on a stale openapi.json
 
 CI's command, `python3 scripts/cairn/check_dist_freshness.py --ci`, at 329334c0:
