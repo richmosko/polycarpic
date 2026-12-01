@@ -1,7 +1,7 @@
 ---
 id: POLY-174a
 title: Offers: build ruling
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-174
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/reviews/POLY-174/**, process/cairn/reviews/POLY-129/**, pr
 stage: plan
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "6.1200"
+actual.tokens: 12033143
+actual.gate_cycles: 2
+actual.wall_clock: 18
+ratio: "0.77"
 labels: []
 priority: null
 pr: null
