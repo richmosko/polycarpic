@@ -24,7 +24,7 @@ Two files with journal entries: `packages/db/migrations/0030_offer_columns.sql`,
 | `invitation.signup_user_id` | uuid NULL, FK `user(id)`: the account this row's token created (the new-account cap's count) |
 | `invitation.cap_refused_at` | timestamptz NULL: the first sign-up refused at the new-account cap (*Couldn't join*) |
 | CHECK `invitation_one_end` | `num_nonnulls(accepted_at, revoked_at, declined_at) <= 1` |
-| `app.instance_setting` | `key text PRIMARY KEY` CHECK IN (the five keys of R1.1), `value integer NOT NULL CHECK (value >= 0)` |
+| `app.instance_setting` | `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` (SECURITY C-13: every primary key is a uuid), `key text NOT NULL UNIQUE` CHECK IN (the five keys of R1.1), `value integer NOT NULL CHECK (value >= 0)` |
 
 **0031: grants, policies, definers, triggers, seed.** It back-fills `revoked_reason` (`owner_transition` where `audit_event` says so, else `withdrawn`), then adds CHECK `(revoked_at IS NULL) = (revoked_reason IS NULL)`. Every function is `SECURITY DEFINER SET search_path = ''` unless marked invoker, with REVOKE FROM PUBLIC. Every writing definer locks the entity row `FOR UPDATE` first, then invitation rows in id order (POLY-90 R7). Every refusal a route maps is raised with the fixed SQLSTATE **and** message of R2.
 
