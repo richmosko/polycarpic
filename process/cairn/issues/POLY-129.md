@@ -114,3 +114,7 @@ Design review, written flow: closed. The Principal accepted the three consequenc
 ### @team-lead — 2026-11-30
 
 Design review, drawn screens: approved by the Principal (2026-12-01) @ 9a704190. seceng's check of the screens: design-review.md, two wording fails fixed, re-check all pass @ 30391572. Plan sub-issues POLY-129b and POLY-129c closed. Open with the Principal: whether New entity may create another Person. Architect is writing the Part 1 build ruling.
+
+### @team-lead — 2026-11-30
+
+Lead decision (2026-12-01), amending ruling.md §R3 and criterion 7: the OpenAPI file is `apps/web/openapi/openapi.json`, in its own directory, because `check_dist_freshness.py` compares trees and a single-file output always reads fresh (shown by backend-129's probe). The checker fix is on POLY-143. Error codes the ruling left unnamed: 415 `unsupported_media_type`; a foreign or missing Origin answers 403 `forbidden_origin`. The deploy gate's pinned EXECUTE set for poly_app (`infra/postgres/gate-check.sql`) gains `app.my_entity_members()`.
