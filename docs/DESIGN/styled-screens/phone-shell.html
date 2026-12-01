@@ -6,7 +6,7 @@
 <title>Styled screen — Phone shell: menu sheet and entity switcher</title>
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../screen.css">
-<!-- Phone shell (760px and below), drawn at 390px wide: the top row's menu button, the menu sheet, the avatar menu inside it, and the entity switcher's states. Open at 390px wide (or any width up to 760px); above 760px the same markup is the docked sidebar and the one-line top row. Rules: design-system-spec.md § Phone shell; DESIGN 5.10.
+<!-- Phone shell (below 768px), drawn at 390px wide: the top row's menu button, the menu sheet, the avatar menu inside it, and the entity switcher's states. Open at 390px wide (or any width below 768px); from 768px the same markup is the docked sidebar and the one-line top row. Rules: design-system-spec.md § Phone shell; DESIGN 5.10.
 States by URL hash, in flow order:
 #closed: Dashboard, menu closed, the current entity has exactly 3 members (cluster of 3, no chip).
 #menu-open: the menu sheet open over the dimmed page, Dashboard current. The strip of scrim on the right closes it at a tap.
@@ -41,8 +41,8 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
 </head>
 <body>
 <div class="shell">
-  <!-- The sidebar. Above 760px: the docked floating card (dashboard.html).
-       At 760px and below: hidden until the menu button opens it, then a
+  <!-- The sidebar. From 768px: the docked floating card (dashboard.html).
+       Below 768px: hidden until the menu button opens it, then a
        modal sheet (role="dialog", aria-modal="true", aria-label="Menu"),
        always expanded, with a Close menu button in the brand row in place
        of the collapse control. -->

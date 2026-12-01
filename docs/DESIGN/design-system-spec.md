@@ -377,7 +377,7 @@ Why here rather than in the top row: the control sits on the thing it controls, 
 | 3 | **Notifications** | **proposed** — same caveat |
 | 4 | Preferences | decided |
 | 5 | Theme | decided |
-| 6 | Keyboard shortcuts (not offered at 760px and below) | decided |
+| 6 | Keyboard shortcuts (not offered below 768px) | decided |
 | — | divider | |
 | 7 | **Log out** (last, `--destructive`-styled) | decided |
 
@@ -385,7 +385,7 @@ Settings/Notifications carry a `.proposed-tag` badge in the styled screens — v
 
 ### Phone shell
 
-At **760px and below** the docked sidebar folds away and the app shell becomes a phone layout. 760px is the single fold point for the whole product (every phone rule in `screen.css` uses `max-width: 760px`); at 761px the docked sidebar and the one-line top row return. The design is drawn at 390px wide, an iPhone's width, in `styled-screens/phone-shell.html`. The page's viewport meta carries `viewport-fit=cover`, and every edge that meets the screen edge is inset by `env(safe-area-inset-*)`.
+**Below 768px** the docked sidebar folds away and the app shell becomes a phone layout; from 768px the docked sidebar and the one-line top row return. 768px is Tailwind's `md`, the app's shell breakpoint (`max-width: 767.98px` in `screen.css`). Content rules inside a page (dialogs, the login split, landing) fold at 760px; they are not the shell. The design is drawn at 390px wide, an iPhone's width, in `styled-screens/phone-shell.html`. The page's viewport meta carries `viewport-fit=cover`, and every edge that meets the screen edge is inset by `env(safe-area-inset-*)`.
 
 **Top row, two tiers.** Both tiers scroll away with the page, as the top row always does; nothing is sticky.
 
@@ -402,10 +402,10 @@ Room at 390px: menu button 44 + entity selector at most 252 (name capped at 136p
 - **Always expanded.** The icon rail is a docked-sidebar state only; opening the sheet never changes the remembered expanded or collapsed choice, and the sheet is closed on every page load.
 - **Brand row:** mark + wordmark (18px) and a **Close menu** button (Lucide `x`, 44×44) in place of the collapse control.
 - **Nav items:** 46px tall, 15px labels, 20px icons; the current item carries the `--sidebar-accent` fill and semibold weight, as on the docked sidebar.
-- **Avatar trigger:** 56px tall, a 34px avatar, the name over the account email. Its menu opens **upward**, the sheet's width, overlaying the lower nav items, with 44px items; Theme is a Light / Dark / Auto segmented control in its row; Keyboard shortcuts is not offered on a phone. The chevron points up while closed and down while open.
+- **Avatar trigger:** 56px tall, a 34px avatar, the name over the account email. Its menu opens **upward**, the sheet's width, overlaying the lower nav items, with 44px items; Theme is a Light / Dark / Auto segmented control in its row; Keyboard shortcuts is not offered below 768px. The chevron points up while closed and down while open.
 - **Motion:** the sheet slides in from the left in 240ms (`cubic-bezier(0.32, 0.72, 0, 1)`) as the scrim fades in over 180ms; with reduced motion it fades in over 120ms and does not slide.
 
-**Opening and closing.** The Open menu button carries `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls` naming the sheet. The sheet is `role="dialog"`, `aria-modal="true"`, `aria-label="Menu"`; the page behind is inert and does not scroll. On open, focus goes to the current page's nav item and stays inside the sheet. It closes on Close menu, Esc, a tap on the scrim, or a swipe to the left on the sheet; focus then returns to Open menu. Choosing a nav item navigates and closes the sheet, and focus goes to the new page's title. A left-edge swipe never opens it, since iOS Safari reserves that gesture for Back. Widening the window past 760px while it is open closes it and shows the docked sidebar in its remembered state.
+**Opening and closing.** The Open menu button carries `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls` naming the sheet. The sheet is `role="dialog"`, `aria-modal="true"`, `aria-label="Menu"`; the page behind is inert and does not scroll. On open, focus goes to the current page's nav item and stays inside the sheet. It closes on Close menu, Esc, a tap on the scrim, or a swipe to the left on the sheet; focus then returns to Open menu. Choosing a nav item navigates and closes the sheet, and focus goes to the new page's title. A left-edge swipe never opens it, since iOS Safari reserves that gesture for Back. Widening the window to 768px or more while it is open closes it and shows the docked sidebar in its remembered state.
 
 Thumb reach: Open menu sits top-left, where a phone's nav button is expected; once the sheet is open, closing it never needs the top of the screen (the scrim strip runs the full height and a swipe works anywhere on the sheet), and the avatar trigger sits at the bottom, in the thumb's natural zone.
 
@@ -418,7 +418,7 @@ Thumb reach: Open menu sits top-left, where a phone's nav button is expected; on
 | Several entities | The current entity's name and its cluster (3 members: three circles; 5 members: three and "+2") | `#closed`, `#several` |
 | Open | The list below | `#switcher-open` |
 
-**Entity list rows** (every width): a `menuitemradio` row, 52px tall: the entity's initial in a 32px `--secondary` circle, the name over a muted line with the entity type (a parent adds "N included"), then a `--primary` check on the current entity, whose row also takes the `--accent` fill. A row carries no member cluster: members are loaded for the current entity only. Order: the user's own Person first, then every other entity by name, ignoring case. A parent's included entities sit under it, indented on a 1px `--border` guide line, to any depth; an entity in two parents appears under both. An included entity the user holds no membership on shows a lock and "No access" at the row's end, and selecting it opens the boundary panel (§ Entities & membership). **Manage entities** closes the list after a divider. Selecting an entity closes the list and re-renders the current screen for it (flow 5.7).
+**Entity list rows** (every width): a `menuitemradio` row, 52px tall: the entity's initial in a 32px `--secondary` circle, the name over the entity type as a muted word (omitted when the entity has no type; a parent adds "N included"), then a `--primary` check on the current entity, whose row also takes the `--accent` fill. A row carries no member cluster: members are loaded for the current entity only. Order: the user's own Person first, then every other entity by name, ignoring case. A parent's included entities sit under it, indented on a 1px `--border` guide line, to any depth; an entity in two parents appears under both. An included entity the user holds no membership on shows a lock and "No access" at the row's end, and selecting it opens the boundary panel (§ Entities & membership). **Manage entities** closes the list after a divider. Selecting an entity closes the list and re-renders the current screen for it (flow 5.7).
 
 ### Sidebar information architecture
 
@@ -984,11 +984,11 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 
 ## Screen list
 
-**One fidelity tier.** Every page is a styled screen in `styled-screens/`, on `tokens.css` + `screen.css` and the sidebar-07 shell. Each screen supports light and dark (`.dark` on `<html>`) and must render with no console errors and no overflow at 960px and 1280px; `phone-shell.html` is checked at 390px and 760px instead. That is the review check, run headless in both modes.
+**One fidelity tier.** Every page is a styled screen in `styled-screens/`, on `tokens.css` + `screen.css` and the sidebar-07 shell. Each screen supports light and dark (`.dark` on `<html>`) and must render with no console errors and no overflow at 960px and 1280px; `phone-shell.html` is checked at 390px, 767px and 768px instead. That is the review check, run headless in both modes.
 
 | Screen | File | Shell | Shown open as reference |
 |---|---|---|---|
-| Phone shell (760px and below) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#drill-down` |
+| Phone shell (below 768px) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#drill-down` |
 | Dashboard | `dashboard.html` | sidebar | "more" menu, avatar popover; banner states `#invitation-open`, `#offer-open`, `#invitation-waiting`, `#joined`, `#role-now` |
 | Transactions | `transactions.html` | sidebar | "more" menu, tabs with count badges, expanded Pending row, cross-entity transfer draft, unmapped and mapped trade drafts, split grid, bulk bar, journal-entry modal |
 | General Ledger | `general-ledger.html` | sidebar | three tabs, expanded Journal entries row, date range popover |

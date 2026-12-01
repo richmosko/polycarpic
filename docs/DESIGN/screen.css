@@ -1326,16 +1326,19 @@ a.btn { text-decoration: none; }
   .auth-form-pane { padding: 32px 20px; }
 }
 
-/* Phone width. The sidebar becomes sidebar-07's off-canvas sheet, opened
-   from the topbar; the mock does not draw the sheet, it only frees the
-   width. Dialogs take the screen's width less a small margin, and the
-   second-step method cards stack. */
-@media (max-width: 760px) {
+/* The app shell's phone rule: below 768px (Tailwind md, the app's shell
+   breakpoint) the docked sidebar folds away and becomes the menu sheet
+   (§ Phone shell, at the end of this file). */
+@media (max-width: 767.98px) {
   .shell .sidebar { display: none; }
   .shell .shell-main,
   .shell:has(.sidebar.collapsed) .shell-main { margin-left: 0; }
-  .topbar { padding: 12px 16px; }
   .shell .content { padding-left: 16px; padding-right: 16px; }
+}
+
+/* Phone width, content: dialogs take the screen's width less a small
+   margin, and the second-step method cards stack. */
+@media (max-width: 760px) {
   .modal-layer { padding: 12px; }
   .modal-layer .je-modal { padding: 20px; max-height: calc(100vh - 24px); }
   .factor-choice { grid-template-columns: 1fr; }
@@ -2249,7 +2252,7 @@ ol.backup-codes { margin-top: 0; }
 @media (max-width: 760px) { .alt-methods { flex-direction: column; align-items: flex-start; gap: 0; } }
 
 /* ---------- Phone shell: the menu sheet and the phone top row ----------
-   At 760px and below the docked sidebar folds away (rule above) and the
+   Below 768px the docked sidebar folds away (rule above) and the
    same inverted card opens as a modal menu sheet from the top row's menu
    button. The sheet is the sidebar itself, not a second component: same
    surface, brand row, eight items and avatar trigger, always expanded
@@ -2265,7 +2268,7 @@ ol.backup-codes { margin-top: 0; }
 .shell [hidden] { display: none !important; }
 .crumb-back { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   /* Top row, two tiers. Tier 1 (48px): menu button left; entity
      selector and "more" right. Tier 2: the page title as a large title.
      Both scroll away with the page, as the top row always does. */
