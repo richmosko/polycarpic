@@ -211,6 +211,20 @@
       "when": 1796105580993,
       "tag": "0029_entity_members",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796143120213,
+      "tag": "0030_offer_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796143120657,
+      "tag": "0031_offers",
+      "breakpoints": true
     }
   ]
 }

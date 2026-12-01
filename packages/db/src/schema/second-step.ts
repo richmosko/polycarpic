@@ -69,6 +69,22 @@ export const resetCode = appSchema.table('reset_code', {
   voidedAt: tstz('voided_at'),
 });
 
+// POLY-174 (ruling R1.1): the instance's limits. Read by the issuing and sign-up definers; no login role writes it (0031).
+export const instanceSetting = appSchema.table(
+  'instance_setting',
+  {
+    key: text('key').primaryKey(),
+    value: integer('value').notNull(),
+  },
+  (t) => [
+    check(
+      'instance_setting_key_check',
+      sql`${t.key} IN ('invite_sends_per_user_day','invite_live_per_entity','invite_mails_per_address_day','invite_mails_per_instance_day','new_accounts_per_inviter')`,
+    ),
+    check('instance_setting_value_check', sql`${t.value} >= 0`),
+  ],
+);
+
 // POLY-137 R3.1: the 24-hour hold on a method added after the first, and the outbox of notices the database writes. Both are
 // written by poly_govern definers only; row-level security, grants and triggers are in 0021. No login role holds a privilege on either.
 export const methodHold = appSchema.table(
@@ -116,7 +132,7 @@ export const mailOutbox = appSchema.table(
     lastStatus: integer('last_status'),
   },
   (t) => [
-    check('mail_outbox_kind_check', sql`${t.kind} IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked','second_step_reset')`),
+    check('mail_outbox_kind_check', sql`${t.kind} IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked','second_step_reset','invitation','role_offer')`),
     unique('mail_outbox_user_kind_tx_unique').on(t.userId, t.kind, t.tx),
     index('mail_outbox_unsent_idx').on(t.createdAt).where(sql`${t.sentAt} IS NULL`),
   ],
