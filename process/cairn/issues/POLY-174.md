@@ -25,6 +25,7 @@ Sources, all under `process/cairn/reviews/POLY-129/`: `flow-proposal.md` (the ap
 - [ ] A seated member's role goes up only by an offer the member accepts; lowering or removing withdraws their offers.
 - [ ] Decline, revoke or withdraw, expiry after 7 days and every dead link behave as designed, and the owner's members list shows each pending state.
 - [ ] The send caps and the cap on new accounts per user hold, with the designed messages.
+- [ ] The database refuses a direct raise: an UPDATE by `poly_app` that raises a membership role is refused with a fixed SQLSTATE and message (test shown red first); a seat or raise by `poly_govern` for an accepted invitation passes (seceng S2, `process/cairn/reviews/POLY-129/seceng-conditions.md`).
 - [ ] The criteria are restated from the approved design and the ruling when this issue starts.
 
 ## Comments

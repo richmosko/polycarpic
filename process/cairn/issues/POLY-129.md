@@ -18,12 +18,18 @@ Gap filed at POLY-126's trace: POLY-M1's definition of done says a user "creates
 
 ## Acceptance criteria
 
-- [ ] An enrolled owner creates each entity type from the Entities screen through /api/v1 (Zod-validated); the creator holds owner and is the founder.
+Restated for Part 1 from the architect's ruling (`process/cairn/reviews/POLY-129/ruling.md` §R5 @ f709ab64) and seceng's conditions S1–S12 (`seceng-conditions.md` @ bafeaceb). The Part 1 strings are in `part1-wording.md`.
+
+- [ ] An enrolled user creates a Person, Trust, Business, Household and Holding from the Entities screen through `POST /api/v1/entities` (Zod, strict); the creator holds owner and is the founder; the card and the switcher entry appear; a name the user already has answers 409 with the drawn text. A created Person has no `self_user_id`, and the sign-up Person stays the only own Person.
+- [ ] Entity cards list every membership. Owners and managers see every seated member with name, role and Founder; a viewer sees only their own row; a non-member gets 404 from the members route.
+- [ ] An owner lowers or removes a viewer or manager after the drawn confirm. The API refuses a raise, the same role, your own row, and any change by a manager or viewer (404); those users see no row menu.
+- [ ] On a two-owner entity, the actions on another owner's row are unavailable with the drawn reason and the API answers 409 `multi_owner`; viewer and manager rows stay available.
+- [ ] An unenrolled user who presses Create is taken through set-up first and the entity is created afterwards from what they entered; the API answers 403 `second_step_required`.
+- [ ] The switcher lists every entity, ends with Manage entities, and opens the chosen entity's dashboard.
+- [ ] `openapi.json` regenerates from the registry, CI's freshness step fails when it is stale, and every /api/v1 route is registered.
+- [ ] /api/v1 answers 401 and 403 as JSON, and refuses a forged cross-origin form post, a foreign or missing Origin (403) and a non-JSON body (415).
 - [ ] An owner invites an existing user as viewer; once accepted, that user sees exactly that entity and its members list, and nothing of the owner's other entities (POLY-84 battery row). — deferred to POLY-174 (Part 2, the Principal's split of 2026-11-30)
 - [ ] An invite to an email with no account issues the invitation POLY-87 accepts. — deferred to POLY-174 (Part 2, the Principal's split of 2026-11-30)
-- [ ] A viewer or manager sees no invite or create-for-entity control, and the API refuses the same calls (ARCH §3.1, SECURITY §4.2.1).
-- [ ] An unenrolled user attempting create or invite is sent to enrolment first (POLY-89).
-- [ ] The OpenAPI document regenerates with the new routes and CI's staleness check passes.
 
 ## Comments
 
