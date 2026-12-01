@@ -93,3 +93,7 @@ Architect on frontend-174's judgement calls @ 3b04d072 (items 2, 3, 5, 6, 7, 8, 
 7. Accepted. A non-null currentRole marks an offer. An invitation that predates a seat reads as an offer, which matches what accepting it does.
 8. user.name is NOT NULL (0000), and every owner row has an inviter, so inviterName is never null. Backend types it as string. It can be empty after the control strip: then the screens show "Someone", the wording.md §6 fallback.
 10. Change, backend builds it. A provider-callback refusal at the new-account cap lands on /sign-up?error=cap, a display hint read by signUpNotice, and Sign up shows the drawn cap note. The auth service runs noteNewAccountCap on that path too (O4), in its own transaction.
+
+### @architect — 2026-12-01
+
+seceng's condition on item 3 (no objection to items 2, 5–8 and 10), for the build: the held press is one in-memory value, the invitation id only. It is used once and cleared on use or on any other navigation. It fires only when the loaded row has the same id and is not an owner offer; otherwise it is dropped, and the page waits for a press. A crafted link, a reload, or a back or forward navigation fires nothing. Test (qa): opening /invitation/<id> directly sends no POST until Accept is pressed. Item 2 fails safe: a first enrolment that leaves no stamp gets step_up_required, and Confirm it's you opens.
