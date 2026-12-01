@@ -193,7 +193,8 @@ describe('R1.2, SC C2.5: the worker mints the token at send time', () => {
     const before = hashOfRow(m.id);
     const late = await fails(armCall(mailRow(m.id)[0]![0]!, tokenHash(newToken())));
     expect(late, 'refused').not.toBeNull();
-    expect(codeOf(late), msgOf(late)).toBe('42501');
+    // the definer's own refusal; behind it invitation_set_once refuses the same write (offers.test.ts pins that one)
+    expect([codeOf(late), msgOf(late)]).toEqual(['42501', 'invitation_mail_sent']);
     expect(hashOfRow(m.id)).toBe(before);
     const id = await issue(e.db, h.owner, h.entity, address());
     const hash = tokenHash(newToken());

@@ -6,9 +6,65 @@
 |---|---|---|
 | cb6a8fee | thin slice: `offers.test.ts`, `offers-api.test.ts` | 10 red: `app.issue_invitation` does not exist; no `invitations/+server.ts` |
 
-## 2. Security tests shown red by the fault
+## 2. Security tests shown red by removing the guard
 
-To be filled from the mutation run on the gate sha.
+Run on b3133dd0 (E1 built). One fault at a time was put into the source, the named cases were run on a fresh database, and the file was restored byte for byte (`git status` showed no source file changed afterwards). "Key line" is the first assertion that failed.
+
+| Guard (SC §7 / O / R8) | Fault put in | Cases (file) | Red | Key line |
+|---|---|---|---|---|
+| 7.1, S2, 8.5, 8.19 | `membership_03_raise_needs_offer` not created | offers | 1 | `manager: expected { at: 'none' … }` (the raise applied) |
+| 7.2 | the trigger exempts nobody | offers | 1 | `error: raise_needs_offer` |
+| 7.3, 8.8 | seating drops `consented_at IS NOT NULL` | offers | 1 | `expected 'viewer' to be ''` |
+| 7.4 | `accept_offer` without `recent_auth_ok` | offers | 1 | `no stamp: expected { at: 'none' … }` |
+| 7.5, 8.7 | `accept_offer` without the address match | offers | 1 | `fresh=true: expected { at: 'none' … }` |
+| 7.6 | an unenrolled Accept goes on to seat | offers | 1 | refused at the statement, expected none |
+| 7.7, 8.2 (send) | `issue_invitation` without `recent_auth_ok` | offers-api | 1 | `expected { status: 201 } … { status: 403 }` |
+| 8.2 (offer) | `issue_offer` without it | offers | 1 | `expected { at: 'none' … }` |
+| 7.8 | no `not_higher` refusal | offers | 1 | `same role: expected { at: 'none' … }` |
+| 7.9 | poly_app keeps INSERT and UPDATE | offers | 1 | `insert: expected ['none'] … ['statement','42501']` |
+| 7.10, 8.6 | `membership_85_withdraw_offers` not created | offers | 2 | the offer stays open |
+| 7.11 sender | no sender cap | offers | 1 | `the 11th invite: expected { at: 'none' … }` |
+| 7.11 entity | no live-per-entity cap | offers | 1 | `the 21st: expected { at: 'none' … }` |
+| 7.11 address | address mail cap raised | offers | 1 | `nothing queued: … length of 3 but got 4` |
+| 7.11 accounts, O5 | no new-account cap | offers-signup | 6 | `password: 200:` (a user row was created), and each other path |
+| 7.11 race | the count without the inviter lock | offers-signup | 1 | `round 0: expected [200, 200] … [200, 403]` |
+| 7.12, 8.9 | Accept's expiry exemption keys on `claimed_at` | offers | 1 | `claimed, not consented: expected { at: 'none' … }` |
+| 7.13, 8.15 | the signed-out load returns the token | offers-api | 1 | the data contains the token |
+| O3 | the signed-in load reads the token | offers-api | 1 | the data contains the token |
+| 7.15, 8.3 | the owner list for any member | offers | 1 | `manager: expected [ … ] to deeply equal []` |
+| 7.16, 8.14, A2 | the return takes any key | reauth-return-send (web) | 1 | `settings: expected { key: 'entities' } to be null` |
+| 7.18 | Decline without the address match | offers | 1 | `a stranger: expected { at: 'none' … }` |
+| O1 | no multi-owner refusal in the definers | offers | 1 | `invite: expected ['none'] …` |
+| O2 | the replace runs before the mail decision | offers | 1 | the armed row is revoked |
+| O4 | the note trusts its caller | offers-signup | 1 | rows changed under the cap |
+| O4 grant | EXECUTE also to poly_app | offers-signup | 1 | `poly_app: expected … ['42501', …]` |
+| O6 leftmost | the leftmost `x-forwarded-for` value is the key | offers-api | 1 | `expected [429] to deeply equal []` (the victim's bucket was spent) |
+| C26 per account | limit 10 → 1000 | offers-api | 4 | `expected { status: 403 } … { status: 429 }` |
+| C26 per address | limit 30 → 1000 | offers-api | 1 | `expected { status: 404 } … { status: 429 }` |
+| N1 | notices trust the payload's ids | offers | 1 | the foreign notice is returned |
+| N2 | no owner check on notices | offers | 2 | the notice still returned |
+| M1 | names mailed as they are | offers-signup | 9 | the mail holds `https://evil.example/now` |
+| R8.13 | the transition may revoke the accepted row | offers | 1 | `invitation_one_end` |
+| R8.16 | the inviter's name queued as stored | offers | 1 | the payload keeps the marks |
+| R8.11 | no `invitation_mail_sent` refusal | offers-signup | 1 | `expected ['42501', …] … 'invitation_mail_sent'` |
+| set once | `consented_at` rewritable | offers | 1 | `expected ['none'] … ['statement','42501']` |
+| seceng, 0031 grant | poly_govern's INSERT table-wide | offers | 1 | `accepted_at: expected … permission denied` |
+| E1 | send-code asks a verified address again | offers-signup | 3 | `send-code: expected 403 to be 200` |
+
+Two cases did not go red on the first try, and both tests were changed:
+
+- 7.16: no case had an unknown key with no action beside it, so a page-only form that took any key passed. The case was added.
+- R8.11: the test checked the SQLSTATE only, and `invitation_set_once` refuses the same write with the same code. It now checks the message too.
+
+### Not shown red by a planted fault
+
+| Test | What stands instead |
+|---|---|
+| 7.14, 8.10 one dead-link answer (offers-api) | red before the build (no route); no single planted branch was run |
+| 7.17 no token in the outbox, page data or logs (offers-signup) | red before the worker job existed (no mail was sent); a plaintext-in-payload build was not planted |
+| held press (offers.spec, on the network) | seceng's condition; the frontend's unit tests cover the module (`notifications/offer.test.ts`); no planted fault was run |
+| O6 form B corpus (`packages/auth/src/client-ip-corpus.test.ts`) | red before the module existed (the node-only import case) |
+| SC C5.3 the returned press asks Confirm it's you (offers.spec) | not planted; the database's own check is the 8.2 row above |
 
 ## 3. Existing tests: was / now (SC C2.1–C2.2)
 
@@ -51,6 +107,11 @@ No test is deleted. Where the old assertion can no longer be reached by the same
 | `second-step-gates` R1.3 manager seat | switched poly_app: `second_step_required` | `raise_needs_offer` (the second-step guard under a switched role: `role-raise-refusal` T10c) |
 | `second-step-gates` R1.3 invitation | switched to poly_app | switched to poly_govern, the one role that inserts |
 | `second-step-gates` N1 | poly_app's EXECUTE set | plus the nine offer definers |
+| `second-step-flow` send-code, unverified address (E1) | 403, no mail, no challenge row | 200, one mail to the account's own address, one challenge row; `email_verified` stays false |
+| `second-step-gates` race 1 | b's step-up stamp made after BEGIN | made before it (made after, it is in the future of the transaction's `now()`) |
+| `web-server` signed-out route crawl | seven public ids | adds `/invitation`; `/invitation/[id]` stays guarded |
+| `owner-transition` R5 twin, caps | the twin seats with no Accept | it is accepted before set-up; the fixture lifts the sender cap its superuser rows count toward |
+| `role-raise-refusal` T8, T9 revoked | accept the revoked row, then the seat is refused by RLS | the accept itself is refused (23514 `invitation_one_end`, a new case); the seat is refused by RLS |
 | `session-handle-pins` `recent_auth_ok` | EXECUTE poly_app | poly_app and poly_govern (accepted by seceng) |
 | `auth-service-grants` R9 | poly_auth gains `confirm_reset_code` | and `note_new_account_cap` |
 | `second-step-reset` R9 | base snapshot plus the reset grants | the base is `withOffers(...)` |

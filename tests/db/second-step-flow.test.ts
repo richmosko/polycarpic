@@ -228,16 +228,20 @@ describe('C3/C9 the enrolment class and the route policy (R3, R5)', () => {
     expect(r.headers.has('x-poly-commit')).toBe(false);
     expect(must(`SELECT name FROM public."user" WHERE id = '${u.id}'`, e.db).rows[0]![0]).toBe('Before'); // rolled back, not committed
   });
-  it('seceng: send-code refuses a user whose email is not verified (403) and mails nothing, and no challenge row exists [red if: the code goes to an unverified address]', async () => {
+  // POLY-174 ruling E1 (seceng's form): was "send-code refuses an unverified address (403)", which left a password sign-up unable to
+  // enrol at all. The code goes to the account's own address, which no login role can change; passing it does not set the flag.
+  // The rest of E1 (the cap, the wrong password, B4 end to end) is in offers-signup.test.ts.
+  it('E1: send-code mails the code to the account\'s own address though it is unverified (200), one challenge row, and email_verified stays false [red if: send-code asks for a verified address]', async () => {
     const auth = await mkWithMailer();
     const u = e.seedUser();
     const { cookie } = await e.signIn(u.email, auth);
     must(`UPDATE public."user" SET email_verified = false WHERE id = '${u.id}'`, e.db);
     mails.length = 0;
     const r = await e.handle(post('/second-step/send-code', { password: PW }, cookie), auth);
-    expect(r.status).toBe(403);
-    expect(mails.length).toBe(0);
-    expect(e.count(`SELECT 1 FROM app.email_challenge WHERE user_id = '${u.id}'`)).toBe(0);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(mails.map((m) => m.email)).toEqual([u.email]);
+    expect(e.count(`SELECT 1 FROM app.email_challenge WHERE user_id = '${u.id}'`)).toBe(1);
+    expect(must(`SELECT email_verified FROM public."user" WHERE id = '${u.id}'`, e.db).rows[0]![0]).toBe('f');
   });
 });
 

@@ -38,6 +38,13 @@ describe('A2: the send actions return to the page and carry nothing', () => {
     }
   });
 
+  it('an unknown key or a path with nothing else beside it is dropped, so it cannot pass as the page-only form [red if: any key without an action goes to /entities]', () => {
+    for (const key of ['settings', 'invitation', '/entities', '/invitation', 'https://evil.example', '__proto__', '', 7, null]) {
+      expect(takeReturn(ME, NOW, item({ key })), String(key)).toBeNull();
+    }
+    expect(takeReturn(ME, NOW, item())).toEqual(page);
+  });
+
   it('another account and an item older than 10 minutes go nowhere [red if: the page-only form skips the user or age check]', () => {
     expect(takeReturn('user-2', NOW, item())).toBeNull();
     expect(takeReturn(ME, NOW + RETURN_LIFE_MS + 1, item())).toBeNull();
