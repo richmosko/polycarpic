@@ -1,0 +1,73 @@
+// POLY-129 R4, R5: what each viewer of the Entities screen is offered and told (DESIGN 5.17, part1-wording.md).
+import { describe, expect, it } from 'vitest';
+import { CO_OWNER_REASON, ONLY_YOU, TAX_INFO, VIEWER_NOTE, cardNote, confirmCopy, nameTaken, orderTax, rowActions, typeInfo, type EntityMember, type EntitySummary, type Role } from './copy';
+
+const entity = (over: Partial<EntitySummary> = {}): EntitySummary => ({ id: 'e1', name: 'Family Trust', type: 'trust', taxClassification: 'trust_non_grantor', role: 'owner', founder: true, ownPerson: false, ownerCount: 1, ...over });
+const member = (role: Role, over: Partial<EntityMember> = {}): EntityMember => ({ entityId: 'e1', userId: 'u2', name: 'Jo Lee', role, founder: false, me: false, ...over });
+const labels = (e: EntitySummary, m: EntityMember) => rowActions(e, m).map((a) => `${a.label}${a.unavailable ? ' (unavailable)' : ''}`);
+
+describe('rowActions', () => {
+  it('offers an owner Lower to viewer and Remove on a manager  [red if: an action is missing, or Part 2s Offer is drawn]', () => {
+    expect(labels(entity(), member('manager'))).toEqual(['Lower to viewer', 'Remove from Family Trust']);
+  });
+  it('offers an owner only Remove on a viewer', () => {
+    expect(labels(entity(), member('viewer'))).toEqual(['Remove from Family Trust']);
+  });
+  it('shows another owners row with both actions unavailable  [red if: a control that fails on press]', () => {
+    expect(labels(entity({ ownerCount: 2 }), member('owner'))).toEqual(['Lower to manager (unavailable)', 'Remove from Family Trust (unavailable)']);
+    expect(CO_OWNER_REASON).toBe('With two owners, changes to an owner need co-owner approval, which isn’t available yet.');
+  });
+  it('keeps viewer and manager rows available on a two-owner entity', () => {
+    expect(labels(entity({ ownerCount: 2 }), member('manager'))).toEqual(['Lower to viewer', 'Remove from Family Trust']);
+    expect(labels(entity({ ownerCount: 2 }), member('viewer'))).toEqual(['Remove from Family Trust']);
+  });
+  it('gives no menu on your own row, nor to a manager or a viewer  [red if: a non-owner or a self row gets one]', () => {
+    expect(rowActions(entity(), member('owner', { me: true }))).toEqual([]);
+    expect(rowActions(entity({ role: 'manager' }), member('viewer'))).toEqual([]);
+    expect(rowActions(entity({ role: 'viewer' }), member('viewer'))).toEqual([]);
+  });
+});
+
+describe('cardNote', () => {
+  const me = member('owner', { me: true });
+  it('says Only you while your own Person is your only entity and only yours', () => {
+    expect(cardNote(entity({ ownPerson: true }), [me], 1)).toBe(ONLY_YOU);
+    expect(ONLY_YOU).toBe('Only you. Create a Person, Trust, Business, Household or Holding from New entity.');
+  });
+  it('says nothing once there is another entity, another member, or it is not your own Person', () => {
+    expect(cardNote(entity({ ownPerson: true }), [me], 2)).toBeNull();
+    expect(cardNote(entity({ ownPerson: true }), [me, member('viewer')], 1)).toBeNull();
+    expect(cardNote(entity({ type: 'person' }), [me], 1)).toBeNull();
+  });
+  it('tells a viewer who sees the full list', () => {
+    expect(cardNote(entity({ role: 'viewer' }), [member('viewer', { me: true })], 3)).toBe(VIEWER_NOTE);
+  });
+});
+
+describe('words', () => {
+  it('lowers with the Part 1 text, which says nothing about offers', () => {
+    const c = confirmCopy({ kind: 'lower', to: 'viewer', entity: entity(), member: member('manager') });
+    expect(c).toEqual({ title: 'Lower Jo Lee to viewer?', body: 'Jo Lee will no longer be able to record or edit transactions on Family Trust. They keep read access.', note: 'This applies at once.', action: 'Lower to viewer', destructive: false });
+  });
+  it('removes with the Part 1 text', () => {
+    const c = confirmCopy({ kind: 'remove', entity: entity(), member: member('viewer') });
+    expect(c).toEqual({ title: 'Remove Jo Lee from Family Trust?', body: 'Jo Lee loses access to Family Trust at once. Their own entities are not affected.', note: null, action: 'Remove', destructive: true });
+  });
+  it('names the taken name', () => {
+    expect(nameTaken('Family Trust')).toBe('You already have an entity named Family Trust. Choose another name.');
+  });
+  it('puts the default classification first for a trust and a household', () => {
+    expect(orderTax(['trust_grantor', 'trust_non_grantor'])).toEqual(['trust_non_grantor', 'trust_grantor']);
+    expect(orderTax(['parent_joint_filers', 'parent_pass_through'])).toEqual(['parent_pass_through', 'parent_joint_filers']);
+  });
+  it('has a label and a help line for every classification it can order', () => {
+    const all = Object.keys(TAX_INFO) as (keyof typeof TAX_INFO)[];
+    expect(orderTax(all).sort()).toEqual([...all].sort());
+    for (const t of all) expect(TAX_INFO[t].label && TAX_INFO[t].help).toBeTruthy();
+  });
+  it('gives no badge for a users own type, nor for an inherited property name', () => {
+    expect(typeInfo('trust')?.label).toBe('Trust');
+    expect(typeInfo(null)).toBeNull();
+    expect(typeInfo('toString')).toBeNull();
+  });
+});
