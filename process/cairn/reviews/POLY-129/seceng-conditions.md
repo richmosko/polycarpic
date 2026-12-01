@@ -59,3 +59,29 @@ Conditions for the build, before any code. `[red]` = a test shown failing first.
   `self_user_id` = the caller is refused by `entity_self_user_id_unique`.
 - **S12** Holding a created Person counts as "a role on an entity other than their own unshared Person" for the last-method guard,
   so its owner cannot remove their last method. A pin test, not `[red]`: the code already keys on `self_user_id`.
+
+## Addendum 1: the cross-spawn audit failure (GHSA-ghv9-86vm-4v8m)
+
+**Ruling: (a), an override to the fixed release `7.1.2`. Not a risk acceptance.** (b) would accept a known critical while a fix
+exists, and `auditConfig.ignoreGhsas` is pinned by `tests/ci/audit-exemption.test.ts` to exactly one advisory.
+
+- **Production reach: none.** The lockfile has one copy, `cross-spawn@7.0.6`, needed only by `eslint`. `pnpm why cross-spawn -r
+  --prod` returns nothing, and it is not in `apps/web/bundle-packages.txt`, so it is in neither the production install nor the web
+  bundle. The flaw is Windows-only; CI and the box are Linux and the Principal works on macOS.
+- **What was checked on the two-day-old release (read from the registry, 2026-12-01):**
+  - Publisher: `satazor`, the same account that published 7.0.6 and every earlier release; one maintainer.
+  - Provenance: no attestation on 7.1.2, and none on 7.0.6 or 7.1.0 either, so its absence is not a change.
+  - Release pattern: 6.0.7–6.0.10, 7.1.0–7.1.2 and 8.0.0 within about ten hours on 2026-11-28/29, as a maintainer backporting one
+    fix to three lines would.
+  - Diff 7.0.6 → 7.1.2 (both tarballs unpacked in a scratch directory and diffed, nothing run): 6 files, +178/−65, in `lib/parse.js`,
+    `lib/util/escape.js`, `readShebang.js`, `resolveCommand.js`, the README and `package.json`. Runtime dependencies unchanged
+    (`which`, `path-key`, `shebang-command`). No new `require`, network, `eval`, environment read or file write. The only new
+    script is `prepare: husky`, which runs for a git install, never for a registry tarball.
+- **Conditions:**
+  - **X1** The override names the vulnerable range and an exact version: `'cross-spawn@>=7.0.0 <7.1.0': 7.1.2` under `overrides` in
+    `pnpm-workspace.yaml`. No caret, no 8.x (a major bump under eslint is not ours to test here).
+  - **X2** The lockfile diff changes only `cross-spawn` (and its importers' version references), and its integrity is
+    `sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==`, as the registry gives it.
+  - **X3** `pnpm audit --audit-level high` passes with `ignoreGhsas` unchanged, and the lint step still runs green.
+  - **X4** The override goes once eslint's own dependency range resolves to 7.1 or later; whoever next bumps eslint removes it.
+    The lead puts that line on the next dependency-update issue.
