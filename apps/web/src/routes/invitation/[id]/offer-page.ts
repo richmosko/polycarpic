@@ -1,6 +1,6 @@
 // POLY-174 R4: the signed-in invitation page's words (wording.md §3) and what each answer to Accept and Decline does. The page picks its text
 // by status and code, never from the server.
-import { isRoleOffer, type MyOffer } from '../../../lib/notifications/offer';
+import { inviter, isRoleOffer, type MyOffer } from '../../../lib/notifications/offer';
 
 export const article = (role: string): string => (role === 'owner' ? 'an' : 'a');
 
@@ -8,8 +8,8 @@ export function offerCopy(o: MyOffer): { title: string; subtitle: string; return
   const where = o.entityName;
   const become = `${article(o.role)} ${o.role}`;
   return isRoleOffer(o)
-    ? { title: `${o.inviterName} offered you the ${o.role} role on ${where}`, subtitle: `You’re a ${o.currentRole} of ${where} now. Accept to become ${become}.`, returned: `Accept to finish becoming ${become} of ${where}.` }
-    : { title: `${o.inviterName} invited you to ${where}`, subtitle: `Accept to see ${where} in Polycarpic. You decide; nothing is shared until you accept.`, returned: `Accept to finish joining ${where}.` };
+    ? { title: `${inviter(o)} offered you the ${o.role} role on ${where}`, subtitle: `You’re a ${o.currentRole} of ${where} now. Accept to become ${become}.`, returned: `Accept to finish becoming ${become} of ${where}.` }
+    : { title: `${inviter(o)} invited you to ${where}`, subtitle: `Accept to see ${where} in Polycarpic. You decide; nothing is shared until you accept.`, returned: `Accept to finish joining ${where}.` };
 }
 
 export const stepUpAction = (o: MyOffer): string => `Accepting the ${o.role} role on ${o.entityName}`;
@@ -17,14 +17,14 @@ export const stepUpAction = (o: MyOffer): string => `Accepting the ${o.role} rol
 export function setUpCopy(o: MyOffer): { subtitle: string; passwordNote: string } {
   const next = 'Next we email you a code, then you choose a passkey or an authenticator app. If you stop here,';
   return isRoleOffer(o)
-    ? { subtitle: `You accepted ${o.inviterName}’s offer of the ${o.role} role. Set this up to become ${article(o.role)} ${o.role} of ${o.entityName}.`, passwordNote: `${next} the offer waits for you; you stay a ${o.currentRole} until this is done.` }
-    : { subtitle: `You accepted ${o.inviterName}’s invitation. Set this up to open ${o.entityName}.`, passwordNote: `${next} the invitation waits for you; you’re never added without this.` };
+    ? { subtitle: `You accepted ${inviter(o)}’s offer of the ${o.role} role. Set this up to become ${article(o.role)} ${o.role} of ${o.entityName}.`, passwordNote: `${next} the offer waits for you; you stay a ${o.currentRole} until this is done.` }
+    : { subtitle: `You accepted ${inviter(o)}’s invitation. Set this up to open ${o.entityName}.`, passwordNote: `${next} the invitation waits for you; you’re never added without this.` };
 }
 
-export const declineCopy = (o: MyOffer): string => (isRoleOffer(o) ? `Decline the ${o.role} role on ${o.entityName}?` : `Decline ${o.inviterName}’s invitation to ${o.entityName}?`);
+export const declineCopy = (o: MyOffer): string => (isRoleOffer(o) ? `Decline the ${o.role} role on ${o.entityName}?` : `Decline ${inviter(o)}’s invitation to ${o.entityName}?`);
 
 export function declinedCopy(o: MyOffer): { line: string; button: string; href: string } {
-  const seen = `${o.inviterName} will see that you declined.`;
+  const seen = `${inviter(o)} will see that you declined.`;
   return isRoleOffer(o)
     ? { line: `You’re still a ${o.currentRole} of ${o.entityName}. ${seen}`, button: `Open ${o.entityName}`, href: `/dashboard?entity=${o.entityId}` }
     : { line: `Nothing from ${o.entityName} was shared with you. ${seen}`, button: 'Go to your dashboard', href: '/dashboard' };

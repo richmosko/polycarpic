@@ -9,7 +9,7 @@
   import { FAILED, ROLE_LABEL } from '../../../lib/entities/copy';
   import Modal from '../../../lib/entities/Modal.svelte';
   import { ROLE_LINE, day } from '../../../lib/entities/offers';
-  import { claimIntent, holdRaised, isRoleOffer } from '../../../lib/notifications/offer';
+  import { claimIntent, holdRaised, inviter, isRoleOffer } from '../../../lib/notifications/offer';
   import ConfirmItsYou from '../../../lib/second-step/ConfirmItsYou.svelte';
   import SecondStepSetup from '../../../lib/second-step/SecondStepSetup.svelte';
   import Icon from '../../../lib/shell/Icon.svelte';
@@ -114,7 +114,7 @@
         <dd>{ROLE_LABEL[offer.currentRole!]}</dd>
       {/if}
       <dt>From</dt>
-      <dd>{offer.inviterName}</dd>
+      <dd>{inviter(offer)}</dd>
       {#if !offer.waiting}
         <dt>Expires</dt>
         <dd>{day(offer.expiresAt)}, unless you accept or decline first</dd>
@@ -163,7 +163,7 @@
       onclose={() => void goto('/passkey-offer')}
     />
   {:else if dialog === 'decline'}
-    <Modal title={declineCopy(offer)} subtitle="{offer.inviterName} will see that you declined. This can’t be undone, but they can send you a new one." onclose={() => (dialog = null)}>
+    <Modal title={declineCopy(offer)} subtitle="{inviter(offer)} will see that you declined. This can’t be undone, but they can send you a new one." onclose={() => (dialog = null)}>
       <form onsubmit={confirmDecline} class="flex justify-end gap-2">
         <button type="button" class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none" onclick={() => (dialog = null)}>Cancel</button>
         <button type="submit" aria-disabled={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50">Decline</button>

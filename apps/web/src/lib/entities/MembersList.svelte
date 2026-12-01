@@ -1,6 +1,6 @@
 <script lang="ts">
   // Every name is plain text (seceng S4, S5): Svelte escapes it, and nothing here renders HTML.
-  import { holdIntent, type MyOffer } from '../notifications/offer';
+  import { holdIntent, inviter, type MyOffer } from '../notifications/offer';
   import { initialOf } from '../shell/entity-switcher';
   import LineButtons from './LineButtons.svelte';
   import RowMenu from './RowMenu.svelte';
@@ -50,7 +50,7 @@
         {:else if mine?.waiting}
           <span class="text-muted-foreground text-xs">Accepted {mine.role}, waiting for multi-factor authentication</span>
         {:else if mine}
-          <span class="text-muted-foreground text-xs"><strong class="text-foreground font-medium">Offered {mine.role}</strong> by {mine.inviterName} · expires {day(mine.expiresAt)}</span>
+          <span class="text-muted-foreground text-xs"><strong class="text-foreground font-medium">Offered {mine.role}</strong> by {inviter(mine)} · expires {day(mine.expiresAt)}</span>
         {/if}
       </span>
       <span class="flex flex-wrap items-center justify-end gap-1">

@@ -1,15 +1,14 @@
 // POLY-174 R4, A1: the Notifications popover's words and its two readers. Every name comes from a reader the viewer already has, never from a
 // notice's stored payload (the database resolves it). Types only from the server packages: this module ships to the browser.
-import type { Notice, Role } from '@poly/auth/web';
-import { writable } from 'svelte/store';
+import type { Notice } from '@poly/auth/web';
 import { day } from '../entities/offers';
 import { a, roleSentence } from './banner';
-import { isRoleOffer, type MyOffer } from './offer';
+import { inviter, isRoleOffer, type MyOffer } from './offer';
 
 export const NO_NOTIFICATIONS = 'No notifications.';
 
-/** A decline reads the same for an invitation and an offer, and its button only opens Entities: the row there offers the send again. */
-export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Open Entities' | 'Re-invite' | null } | null {
+/** A decline reads the same for an invitation and an offer. A notice sends nothing: its button only opens Entities, whose row offers the send. */
+export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Open Entities' | null } | null {
   const who = n.subject;
   if (!who) return null;
   const when = day(n.createdAt);
@@ -19,7 +18,7 @@ export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Op
     case 'declined':
       return { text: `${who} declined your invitation to ${n.entityName}.`, meta: `Declined · ${when}`, button: 'Open Entities' };
     case 'cap_reached':
-      return { text: `${who} couldn’t join ${n.entityName}: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.`, meta: `Couldn’t join · ${when}`, button: 'Re-invite' };
+      return { text: `${who} couldn’t join ${n.entityName}: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.`, meta: `Couldn’t join · ${when}`, button: 'Open Entities' };
     // The record carries the address only, so a cancelled or declined offer reads as the invitation line does (wording.md §1).
     case 'cancelled':
       return { text: `Your invitation to ${who} for ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, button: null };
@@ -31,8 +30,8 @@ const expiry = (o: MyOffer): string => (o.waiting ? '' : ` · expires ${day(o.ex
 
 export function offerNotice(o: MyOffer): { text: string; meta: string; view: string } {
   return isRoleOffer(o)
-    ? { text: `${o.inviterName} offered you the ${o.role} role on ${o.entityName}. ${roleSentence(o.role)}`, meta: `Offer${expiry(o)}`, view: 'View offer' }
-    : { text: `${o.inviterName} invited you to ${o.entityName} as ${a(o.role)}.`, meta: `Invitation${expiry(o)}`, view: 'View' };
+    ? { text: `${inviter(o)} offered you the ${o.role} role on ${o.entityName}. ${roleSentence(o.role)}`, meta: `Offer${expiry(o)}`, view: 'View offer' }
+    : { text: `${inviter(o)} invited you to ${o.entityName} as ${a(o.role)}.`, meta: `Invitation${expiry(o)}`, view: 'View' };
 }
 
 export async function loadNotifications(fetcher: typeof fetch = fetch): Promise<{ offers: MyOffer[]; notices: Notice[] } | null> {
@@ -51,6 +50,3 @@ export async function markRead(notices: readonly Notice[], fetcher: typeof fetch
   if (!ids.length) return;
   await fetcher('/api/v1/me/notices/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => {});
 }
-
-/** A notice's Re-invite: the Entities page finds the closed row and sends it again, as that row's own button does. Memory only. */
-export const reinvite = writable<{ entityId: string; email: string; role: Role } | null>(null);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { claimReturn } from '../../lib/auth/reauth-return';
   import ConfirmDialog from '../../lib/entities/ConfirmDialog.svelte';
   import EntityCard from '../../lib/entities/EntityCard.svelte';
@@ -8,8 +8,7 @@
   import SendDialog from '../../lib/entities/SendDialog.svelte';
   import WithdrawDialog from '../../lib/entities/WithdrawDialog.svelte';
   import { CHANGED_UNNAMED, changedMeanwhile, rowActions, type Change, type EntityMember, type EntitySummary, type RowAction } from '../../lib/entities/copy';
-  import { invitationLine, type PendingInvitation, type RowButton } from '../../lib/entities/offers';
-  import { reinvite } from '../../lib/notifications/notices';
+  import type { PendingInvitation, RowButton } from '../../lib/entities/offers';
   import SecondStepSetup from '../../lib/second-step/SecondStepSetup.svelte';
   import Icon from '../../lib/shell/Icon.svelte';
 
@@ -38,11 +37,20 @@
     clearLines();
     confirming = { change, triggerId };
   }
+  /** The send dialog that set-up opened in place of: it reopens, with nothing sent, once set-up finishes. */
+  let afterSetUp: typeof sending = null;
   /** A send needs multi-factor authentication first: the set-up dialog opens in its place. */
   function send(entity: EntitySummary, member: EntityMember | null, triggerId: string) {
     clearLines();
-    if (data.secondStepOff) settingUp = true;
-    else sending = { entity, member, triggerId };
+    if (data.secondStepOff) {
+      afterSetUp = { entity, member, triggerId };
+      settingUp = true;
+    } else sending = { entity, member, triggerId };
+  }
+  function endSetUp(finished: boolean) {
+    settingUp = false;
+    if (finished && afterSetUp) sending = afterSetUp;
+    afterSetUp = null;
   }
   function pressRow(entity: EntitySummary, kind: RowButton['kind'], row: PendingInvitation, member: EntityMember | null, triggerId: string) {
     clearLines();
@@ -52,20 +60,6 @@
   }
   /** The control that opened the flow; the card's name when it is gone. */
   const focusAfter = (triggerId: string, entityId: string) => () => document.getElementById(triggerId) ?? document.getElementById(`entity-${entityId}`) ?? newButton;
-
-  // A notice's Re-invite: the closed row for that address is sent again, as its own button does. With no such row, or with the button
-  // unavailable on a two-owner entity, nothing is sent and the list is what the owner sees.
-  $effect(() => {
-    const want = $reinvite;
-    if (!want) return;
-    reinvite.set(null);
-    untrack(() => {
-      const entity = data.entities.find((e) => e.id === want.entityId);
-      const row = data.pending.find((r) => r.entityId === want.entityId && r.email === want.email && r.role === want.role && invitationLine(r).buttons.some((b) => b.kind === 'again'));
-      const member = data.members.find((m) => m.entityId === want.entityId && m.userId === row?.offerUserId) ?? null;
-      if (entity && row && entity.ownerCount < 2) pressRow(entity, 'again', row, member, `entity-${entity.id}`);
-    });
-  });
 
   // After "Sign in again" (seceng C5): the target is read again from this session's own list. The same confirmation reopens and applies
   // nothing; a target that changed meanwhile opens nothing and says so. A send comes back to the page alone, with one line (ruling A2).
@@ -148,5 +142,5 @@
   <WithdrawDialog row={withdrawing.row} member={withdrawing.member} returnFocus={focusAfter(withdrawing.triggerId, withdrawing.entity.id)} onwithdrawn={(line) => (applied = line)} onclose={() => (withdrawing = null)} />
 {/if}
 {#if settingUp}
-  <SecondStepSetup resume={data.resume} hasPassword={data.hasPassword} resetCodeNeeded={data.resetCodeNeeded} onclose={() => (settingUp = false)} />
+  <SecondStepSetup resume={data.resume} hasPassword={data.hasPassword} resetCodeNeeded={data.resetCodeNeeded} onfinish={() => endSetUp(true)} onclose={() => endSetUp(false)} />
 {/if}

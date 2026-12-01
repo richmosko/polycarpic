@@ -4,7 +4,7 @@
   import { day } from '../entities/offers';
   import Icon from '../shell/Icon.svelte';
   import { a, joinedCopy, type Banner } from './banner';
-  import { holdIntent, wasRaised } from './offer';
+  import { holdIntent, inviter, wasRaised } from './offer';
 
   let { banner, onsetup, ondismiss }: { banner: Banner; onsetup: () => void; ondismiss: () => void } = $props();
 
@@ -22,11 +22,11 @@
     {@const o = banner.offer}
     <span class="min-w-0 flex-1 basis-60 break-words">
       {#if banner.kind === 'invitation-open'}
-        <strong>{o.inviterName} invited you to {o.entityName} as {a(o.role)}.</strong> Expires {day(o.expiresAt)}.
+        <strong>{inviter(o)} invited you to {o.entityName} as {a(o.role)}.</strong> Expires {day(o.expiresAt)}.
       {:else if banner.kind === 'offer-open'}
-        <strong>{o.inviterName} offered you the {o.role} role here.</strong> You’re {a(o.currentRole!)} now. Expires {day(o.expiresAt)}.
+        <strong>{inviter(o)} offered you the {o.role} role here.</strong> You’re {a(o.currentRole!)} now. Expires {day(o.expiresAt)}.
       {:else if banner.kind === 'invitation-waiting'}
-        <strong>You accepted {o.inviterName}’s invitation to {o.entityName} ({o.role}).</strong> Set up multi-factor authentication to open it: a quick check that it’s really you, usually Face ID or your fingerprint.
+        <strong>You accepted {inviter(o)}’s invitation to {o.entityName} ({o.role}).</strong> Set up multi-factor authentication to open it: a quick check that it’s really you, usually Face ID or your fingerprint.
       {:else}
         <strong>You accepted the {o.role} role on {o.entityName}.</strong> Set up multi-factor authentication to start; until then you stay {a(o.currentRole!)}. It’s a quick check that it’s really you, usually Face ID or your fingerprint.
       {/if}

@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { FAILED } from '../entities/copy';
   import Icon from '../shell/Icon.svelte';
-  import { NO_NOTIFICATIONS, loadNotifications, markRead, noticeCopy, offerNotice, reinvite } from './notices';
+  import { NO_NOTIFICATIONS, loadNotifications, markRead, noticeCopy, offerNotice } from './notices';
   import { holdIntent, type MyOffer } from './offer';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -27,8 +27,7 @@
     onclose();
     void goto(`/invitation/${o.id}`);
   }
-  function toEntities(n: Notice, send: boolean) {
-    if (send) reinvite.set({ entityId: n.entityId, email: n.subject!, role: n.role });
+  function toEntities() {
     onclose();
     void goto('/entities');
   }
@@ -71,7 +70,7 @@
                 <Icon name={n.kind === 'joined' ? 'check' : 'info'} class="text-muted-foreground mt-0.5 size-4" />
                 <div><p>{words.text}</p><span class="text-muted-foreground text-xs">{words.meta}</span></div>
                 {#if words.button}
-                  <div class="col-start-2"><button type="button" class={outline} onclick={() => toEntities(n, words.button === 'Re-invite')}>{words.button}</button></div>
+                  <div class="col-start-2"><button type="button" class={outline} onclick={toEntities}>{words.button}</button></div>
                 {/if}
               </li>
             {/if}

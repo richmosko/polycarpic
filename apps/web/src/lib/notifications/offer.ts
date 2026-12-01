@@ -5,6 +5,9 @@ import type { MyOffer } from '@poly/auth/web';
 
 export type { MyOffer };
 
+/** The inviter's name; one that is empty once control characters are stripped reads as the emails do (wording.md §6). */
+export const inviter = (o: MyOffer): string => o.inviterName || 'Someone';
+
 /** A role offer to a seated member; otherwise an invitation. */
 export const isRoleOffer = (o: MyOffer): boolean => o.currentRole !== null;
 
