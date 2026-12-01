@@ -1,7 +1,7 @@
 ---
 id: POLY-133f
 title: Selector: verdict
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
