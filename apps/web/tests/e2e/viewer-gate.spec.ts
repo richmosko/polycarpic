@@ -124,6 +124,31 @@ test.describe('a new invitee whose viewer claim is still pending', () => {
     await page.waitForLoadState('networkidle');
     await expect(page.getByTestId('entity-card').filter({ has: page.getByText(shared.sharedEntityName, { exact: true }) })).toHaveCount(0);
   });
+
+  // security review B3: the old case also proved the dashboard carried nothing of the shared entity. With the entity named in the address
+  // (and the `joined` display hint, which must grant nothing) the page is the invitee's own: no "joined" line, no entity of theirs but
+  // their Person, and neither the page nor its data holds the entity's name or id.
+  test('B3: /dashboard?entity=<shared> and its __data.json show an unseated invitee their own Person alone, never a joined entity  [red if: the dashboard trusts the address or an offer as a membership]', async ({ page }) => {
+    const shared = seed<{ sharedEntityId: string; sharedEntityName: string }>('seeds.json');
+    for (const query of [`entity=${shared.sharedEntityId}`, `entity=${shared.sharedEntityId}&joined=1`]) {
+      await page.goto(`${base}/dashboard?${query}`);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('body'), query).not.toContainText(/You’ve joined|You’re now an? /);
+      // an invitation is drawn on the invitee's own dashboard (no `entity`), so naming the shared entity draws nothing of it at all
+      await expect(page.locator('body'), `${query}: nothing of the shared entity`).not.toContainText(shared.sharedEntityName);
+      await page.getByTestId('top-row').locator('button[aria-haspopup="menu"]').first().click();
+      const entries = page.getByRole('menuitemradio');
+      await expect(entries, `${query}: the switcher lists their Person alone`).toHaveCount(1);
+      await expect(entries.first()).toContainText('(Person)');
+      await page.keyboard.press('Escape');
+      const raw = await (await page.request.get(`${base}/dashboard/__data.json?${query}`)).text();
+      // `uses` names the query keys the load read (entity, joined): they are not data
+      const data = JSON.stringify(JSON.parse(raw).nodes.map((n: { data?: unknown }) => n?.data ?? null));
+      expect(data, `${query}: no joined banner in the data`).not.toContain('"joined"');
+      expect(data, `${query}: no row of the shared entity`).not.toContain(shared.sharedEntityName);
+      expect(data, `${query}: no id of the shared entity`).not.toContain(shared.sharedEntityId);
+    }
+  });
 });
 
 // ---------------------------------------------------------------- the whole way through, after an operator reset

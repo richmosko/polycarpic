@@ -49,9 +49,14 @@ Run on b3133dd0 (E1 built). One fault at a time was put into the source, the nam
 | R8.11 | no `invitation_mail_sent` refusal | offers-signup | 1 | `expected ['42501', …] … 'invitation_mail_sent'` |
 | set once | `consented_at` rewritable | offers | 1 | `expected ['none'] … ['statement','42501']` |
 | seceng, 0031 grant | poly_govern's INSERT table-wide | offers | 1 | `accepted_at: expected … permission denied` |
+| 7.17, B1 payload | a token-shaped plaintext string in the outbox payload at issue | offers-signup | 1 | `expected '(…' not to match /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}…/` |
+| 7.17, B1 log | the worker writes the token to a log line | offers-signup | 1 | `no log line carries the token: expected '…' not to contain '…'` |
+| 7.14, 8.10, B2 | a declined link is still found by the lookup | offers-api | 1 | `declined: expected { status: 200 } … { status: 404 }` |
+| B3 | the dashboard treats an offer as a membership | viewer-gate.spec (browser) | 1 | `Expected pattern: not /You’ve joined…/` (the entity was drawn as joined) |
+| D1 | accept_offer locks the entity before the address check (the unfixed build) | offers | 1 | `expected ['55P03', …] to deeply equal ['P0001', 'not_found']` (red before the fix; green after: see §1) |
 | E1 | send-code asks a verified address again | offers-signup | 3 | `send-code: expected 403 to be 200` |
 
-Two cases did not go red on the first try, and both tests were changed:
+Security review B1, B2 and B3 are the rows above (7.17 payload and log, 7.14, the dashboard). Two cases did not go red on the first try, and both tests were changed:
 
 - 7.16: no case had an unknown key with no action beside it, so a page-only form that took any key passed. The case was added.
 - R8.11: the test checked the SQLSTATE only, and `invitation_set_once` refuses the same write with the same code. It now checks the message too.
@@ -60,8 +65,6 @@ Two cases did not go red on the first try, and both tests were changed:
 
 | Test | What stands instead |
 |---|---|
-| 7.14, 8.10 one dead-link answer (offers-api) | red before the build (no route); no single planted branch was run |
-| 7.17 no token in the outbox, page data or logs (offers-signup) | red before the worker job existed (no mail was sent); a plaintext-in-payload build was not planted |
 | held press (offers.spec, on the network) | seceng's condition; the frontend's unit tests cover the module (`notifications/offer.test.ts`); no planted fault was run |
 | O6 form B corpus (`packages/auth/src/client-ip-corpus.test.ts`) | red before the module existed (the node-only import case) |
 | SC C5.3 the returned press asks Confirm it's you (offers.spec) | not planted; the database's own check is the 8.2 row above |
