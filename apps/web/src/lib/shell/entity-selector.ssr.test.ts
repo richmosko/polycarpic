@@ -5,7 +5,7 @@ vi.mock('$app/navigation', () => ({ goto: async () => {} }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://x/dashboard'), data: {} } }));
 import EntitySelector from './EntitySelector.svelte';
 
-const html = (props: Record<string, unknown>) => render(EntitySelector as never, { props }).body;
+const html = (props: Record<string, unknown>) => render(EntitySelector as never, { props: props as never }).body;
 
 describe('EntitySelector, server-rendered', () => {
   it('with no entities is one disabled button named "No entity"  [red if: it is enabled, unnamed or drawn as a menu]', () => {

@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 // which a fresh checkout lacks, so the transform is told not to read any tsconfig.
 // POLY-133 R11: the Svelte plugin lets a test render a component through `svelte/server`.
 export default defineConfig({
-  plugins: [svelte({ compilerOptions: { generate: 'server' } })],
+  plugins: [svelte()],
   // vite 8 reads this at runtime; its OxcOptions type does not list it yet.
   oxc: { tsconfig: false } as never,
   test: { include: ['src/**/*.test.ts'] },
