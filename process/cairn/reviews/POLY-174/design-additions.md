@@ -29,7 +29,7 @@ Fixed in the drawings:
 - `#pending`: a **Cancelled: the entity now has two owners** invitation row was missing. A seated member's closed-offer line with **Offer again** was missing too (Jo Lee, "Declined owner · Nov 29").
 - Offer role → Confirm it's you was not drawn: added `#offer-confirm`. The invite check's button is now **Confirm and send**, matching Part 1's "Confirm and lower".
 - "use Offer role on their row" is now "use Offer a role on their row", the menu item's real name. The owner notice says "the person who runs Polycarpic", not "the operator".
-- A role offer accepted without multi-factor authentication had no waiting state: added `passkey-offer.html#offer-waiting` and `dashboard.html#offer-waiting`.
+- A seated member cannot lack multi-factor authentication (`app.second_step_needed()` holds any seat on a shared entity), so a role offer has no set-up or waiting state; it is accepted through Confirm it's you.
 - The emails overflowed at phone width (the header values did not wrap). Fixed in `invitation-email.html`.
 
 Step-up on Lower/Remove, the 403 `step_up_required` → Confirm it's you → resend sequence, and the 409 reasons match the Part 2 drawings with no other change. Every `{code}` maps to a fixed text (`wording.md` §7).
