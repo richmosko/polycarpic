@@ -2,6 +2,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('$app/navigation', () => ({ goto: async () => {} }));
+vi.mock('$app/state', () => ({ page: { url: new URL('http://x/dashboard'), data: {} } }));
 import EntitySelector from './EntitySelector.svelte';
 
 const html = (props: Record<string, unknown>) => render(EntitySelector as never, { props }).body;
