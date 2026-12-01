@@ -81,3 +81,13 @@ return nothing.
   account signs in.
 - **N3 Today's link points at `/sign-up?invitation=`.** `invitationLink()` must point at `/invitation`; the hand-off from the
   invitation page to Sign up and Sign in must not put the code back into a URL.
+
+## Re-check (123ead39 and 9a704190)
+
+| Item | Result | Where |
+|---|---|---|
+| F1 two owners: Offer a role on every row | pass | §5.17: "Invite member, Offer a role on every row, and the owner rows' actions show unavailable with the reason"; `#multi-owner` adds viewer Kai Mosko with Offer a role `aria-disabled` and "With two owners, offers need co-owner approval, which isn’t available yet."; Remove on that row stays live, as the database allows |
+| F2 offer line hidden from managers | pass | §5.17: "The offer line is shown to owners, and to the member on their own row; managers and other viewers do not see it." |
+| Confirm it's you alternatives (`.alt-methods`) | pass | layout only: "Use a passkey instead" and "Use a backup code" become a matched pair of buttons in settings, invitation and entities-access; no method added or removed, no wording or flow change |
+
+No open fails.
