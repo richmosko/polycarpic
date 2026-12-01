@@ -1,7 +1,7 @@
 ---
 id: POLY-174f
 title: Offers: screens
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-174
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/src/routes/**, apps/web/src/lib/**, apps/web/dist/**, process/c
 stage: execute
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "14.9354"
+actual.tokens: 66431172
+actual.gate_cycles: 9
+actual.wall_clock: 178
+ratio: "0.75"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

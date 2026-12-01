@@ -1,7 +1,7 @@
 ---
 id: POLY-174e
 title: Offers: database and API
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-174
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [packages/**, apps/web/src/routes/api/**, apps/web/src/lib/api/**, apps/w
 stage: execute
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "11.4468"
+actual.tokens: 57031352
+actual.gate_cycles: 5
+actual.wall_clock: 172
+ratio: "0.64"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
