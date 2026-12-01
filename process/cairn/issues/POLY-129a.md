@@ -1,7 +1,7 @@
 ---
 id: POLY-129a
 title: Entities: what exists
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-129.md, process/cairn/reviews/POLY-129/**, pro
 stage: plan
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 1
-labels: [story, tenancy]
+actual.cost_usd: "5.2028"
+actual.tokens: 9615856
+actual.gate_cycles: 2
+actual.wall_clock: 483
+ratio: "0.87"
+labels: [story, tenancy, bloat]
 priority: null
 pr: null
 created: 2026-11-30
