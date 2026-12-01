@@ -17,7 +17,7 @@
 | S7 hostile/stale | pass | Every non-match falls through to `myLandingEntity`. There is no throw and no log. |
 | S8 held | pass | The hooks gate runs before any load. The layout returns early on `secondStepRequired`, before `myShell`. |
 | S9 shared device | accepted | Sign-out does not clear the hint, as accepted. |
-| S10 links | pass | Sidebar NAV, breadcrumb Home, AvatarMenu Settings, Manage entities and the switch all go through `withEntity(…, page.data.current)`. The sheet reuses `Sidebar`. |
+| S10 links | pass | Sidebar NAV, AvatarMenu Settings, Manage entities and the switch all go through `withEntity(…, page.data.current)`. The sheet reuses `Sidebar`. |
 | S11 hint, no oracle | pass | `resolveEntity` falls back silently. No route branches on the parameter. |
 | S12 not rendered | pass | The label comes from `switcher` by `current`. No raw `searchParams` value is rendered. |
 | S13 one source | pass | `myShell` = `entitiesOf` + `membersOf` (`app.my_entity_members()`) in one `withSession`. There is no new SQL. |
@@ -44,3 +44,7 @@ S3 has no test. Add `apps/web/src/lib/shell/entity-hint.test.ts`, stubbing `docu
 ## SECURITY doc
 
 § Controls, the client-cookie item, now states `poly-entity` and the `?entity=` rule as current behaviour.
+
+## Re-check of `a63689a5` (design fixes, diff from `cb5cc80a`)
+
+Pass. `TopBar.svelte` loses the breadcrumb Home link and its `withEntity` import, so one fewer carrier link and nothing new to carry. `AvatarMenu.svelte` changes icons and layout only. Settings still goes through `withEntity`, and Log out still calls the same `logOut`. `icons.ts` adds static path data that renders without `{@html}`. No new link, data, cookie or action. C1 still stands.
