@@ -1,7 +1,7 @@
 ---
 id: POLY-174c
 title: Offers: design additions
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-174
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/reviews/POLY-174/**, process/cairn/reviews/POLY-129/**, pr
 stage: plan
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 1
+actual.cost_usd: "4.7435"
+actual.tokens: 10320894
+actual.gate_cycles: 1
+actual.wall_clock: 11
+ratio: "0.79"
 labels: []
 priority: null
 pr: null
