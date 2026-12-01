@@ -1,7 +1,7 @@
 // POLY-174 R4: what the Entities screen draws for open offers and invitations (wording.md §1; entities-access.html #pending).
 import { describe, expect, it } from 'vitest';
 import type { EntityMember, EntitySummary, Role } from './copy';
-import { INVITES_BLOCKED, OFFERS_BLOCKED, day, dialogRefusal, invitationLine, memberLine, memberOffer, offerAction, offerDialogCopy, rolesAbove, sentAgainLine, withdrawCopy, withdrawnLine, type PendingInvitation, type PendingStatus } from './offers';
+import { INVITES_BLOCKED, OFFERS_BLOCKED, day, dialogRefusal, emailParts, invitationLine, invitationRows, memberLine, memberOffer, offerAction, offerDialogCopy, rolesAbove, sentAgainLine, withdrawCopy, withdrawnLine, type PendingInvitation, type PendingStatus } from './offers';
 
 const entity = (over: Partial<EntitySummary> = {}): EntitySummary => ({ id: 'e1', name: 'Family Trust', type: 'trust', taxClassification: 'trust_non_grantor', role: 'owner', founder: true, ownPerson: false, ownerCount: 1, ...over });
 const member = (role: Role, over: Partial<EntityMember> = {}): EntityMember => ({ entityId: 'e1', userId: 'u2', name: 'Alex Rivera', role, founder: false, me: false, ...over });
@@ -13,16 +13,16 @@ describe('an invitation row', () => {
   it('reads each status as drawn, with its buttons [red if: a status gets another’s words or a button that fails]', () => {
     const all = (['sent', 'waiting_mfa', 'declined', 'expired', 'cancelled', 'cap_reached'] as const).map((s) => [invitationLine(row(s)).text, invitationLine(row(s)).buttons.map((b) => b.label)]);
     expect(all).toEqual([
-      ['Sent Nov 30 · expires Dec 7', ['Resend', 'Withdraw']],
+      ['Sent Nov 30 · expires Dec 7', ['Resend', 'Withdraw']],
       ['Accepted, waiting for multi-factor authentication', ['Withdraw']],
-      ['Declined Nov 29', ['Re-invite']],
-      ['Expired Nov 29', ['Re-invite']],
+      ['Declined Nov 29', ['Re-invite']],
+      ['Expired Nov 29', ['Re-invite']],
       ['Cancelled: the entity now has two owners', []],
       ['Couldn’t join: the new-account limit is reached', ['Re-invite']],
     ]);
   });
   it('dates in UTC, the same on the server and in the browser', () => {
-    expect(day('2026-12-07T23:59:00.000Z')).toBe('Dec 7');
+    expect(day('2026-12-07T23:59:00.000Z')).toBe('Dec 7');
   });
 });
 
@@ -30,10 +30,10 @@ describe('a member’s second line', () => {
   const offer = (s: PendingStatus) => memberLine(row(s, { offerUserId: 'u2' }));
   it('reads each status as drawn [red if: an offer reads as an invitation]', () => {
     expect((['sent', 'waiting_mfa', 'declined', 'expired', 'cancelled'] as const).map((s) => [offer(s).text, offer(s).buttons.map((b) => b.label)])).toEqual([
-      ['Offered manager · expires Dec 7', ['Withdraw offer']],
+      ['Offered manager · expires Dec 7', ['Withdraw offer']],
       ['Accepted manager, waiting for multi-factor authentication', ['Withdraw offer']],
-      ['Declined manager · Nov 29', ['Offer again']],
-      ['Expired manager · Nov 29', ['Offer again']],
+      ['Declined manager · Nov 29', ['Offer again']],
+      ['Expired manager · Nov 29', ['Offer again']],
       ['Cancelled: the entity now has two owners', []],
     ]);
   });
@@ -86,5 +86,24 @@ describe('after and before', () => {
     expect(dialogRefusal({ status: 429, code: 'too_many' })).toEqual({ at: 'form', text: 'Too many attempts. Wait a minute and try again.' });
     for (const r of [{ status: 500, code: null }, { status: 404, code: 'not_found' }, { status: 409, code: 'constructor' }, { status: 0, code: null }])
       expect(dialogRefusal(r)).toEqual({ at: 'form', text: 'That didn’t work, and nothing was changed. Try again in a minute.' });
+  });
+});
+
+describe('the invitations list order', () => {
+  it('leads with the live rows, then the closed ones newest first [red if: closed rows come first]', () => {
+    const at = (d: number) => `2026-11-${String(d).padStart(2, '0')}T12:00:00.000Z`;
+    const rows = [row('cancelled', { id: 'c', statusAt: at(25) }), row('declined', { id: 'd', statusAt: at(29) }), row('sent', { id: 's', sentAt: at(30) }), row('expired', { id: 'e', statusAt: at(27) }), row('waiting_mfa', { id: 'w', sentAt: at(28) }), row('cap_reached', { id: 'r', statusAt: at(26) })];
+    expect(invitationRows(rows).map((r) => r.id)).toEqual(['s', 'w', 'd', 'e', 'r', 'c']);
+  });
+  it('leaves an offer to a member out', () => {
+    expect(invitationRows([row('sent', { id: 'a', offerUserId: 'u2' }), row('sent', { id: 'b' })]).map((r) => r.id)).toEqual(['b']);
+  });
+});
+
+describe('an address in a narrow column', () => {
+  it('may break only after @ or a dot [red if: a break falls mid-word]', () => {
+    expect(emailParts('ana@example.com')).toEqual(['ana@', 'example.', 'com']);
+    expect(emailParts('lee.with@example-company.com')).toEqual(['lee.', 'with@', 'example-company.', 'com']);
+    expect(emailParts('plain').join('')).toBe('plain');
   });
 });

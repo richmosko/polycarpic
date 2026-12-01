@@ -24,8 +24,8 @@ export const OFFERS_BLOCKED = 'With two owners, offers need co-owner approval, w
 export const ALREADY_MEMBER = 'Already a member. To offer another role, use Offer a role on their row.';
 export const SEND_LIMIT = 'You’ve sent as many invitations as you can for now. Try again tomorrow.';
 
-/** "Dec 7", in UTC so the server and the browser say the same day. */
-export const day = (iso: string): string => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+/** "Dec 7", in UTC so the server and the browser say the same day. A no-break space keeps the month with its day. */
+export const day = (iso: string): string => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(' ', '\u00a0');
 
 export type RowButton = { kind: 'again' | 'withdraw'; label: string };
 export type Line = { text: string; buttons: RowButton[] };
@@ -74,8 +74,16 @@ export function memberOffer(rows: readonly PendingInvitation[], member: EntityMe
   return theirs.find((r) => OPEN.has(r.status)) ?? theirs[0] ?? null;
 }
 
-/** The invitations list: every row that is not an offer to a member the card shows. */
-export const invitationRows = (rows: readonly PendingInvitation[]): PendingInvitation[] => rows.filter((r) => r.offerUserId === null);
+/** The invitations list: every row that is not an offer to a member the card shows. Live rows lead; the closed ones follow, newest first. */
+export function invitationRows(rows: readonly PendingInvitation[]): PendingInvitation[] {
+  const at = (r: PendingInvitation) => Date.parse(OPEN.has(r.status) ? r.sentAt : r.statusAt);
+  return rows
+    .filter((r) => r.offerUserId === null)
+    .sort((a, b) => Number(OPEN.has(b.status)) - Number(OPEN.has(a.status)) || at(b) - at(a));
+}
+
+/** An address in pieces that may be split between lines: only after the @ and after each dot, never inside a word. */
+export const emailParts = (email: string): string[] => email.split(/(?<=[@.])/);
 
 export type OfferAction = { label: string; unavailable: boolean };
 /** The row menu's offer item: owners, on another's row, when a higher role exists. With two owners it is shown and unavailable. */
