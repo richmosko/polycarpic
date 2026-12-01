@@ -26,22 +26,33 @@ const onDisk = (): string[] =>
     return exportedMethods(readFileSync(f, 'utf8')).map((m) => `${m} ${path}`);
   }).sort();
 
+// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1).
 const WANT = [
   'DELETE /api/v1/entities/{id}/members/{userId}',
+  'DELETE /api/v1/invitations/{id}',
   'GET /api/v1/entities',
+  'GET /api/v1/entities/{id}/invitations',
   'GET /api/v1/entities/{id}/members',
   'GET /api/v1/health',
+  'GET /api/v1/me/notices',
+  'GET /api/v1/me/offers',
   'PATCH /api/v1/entities/{id}/members/{userId}',
   'POST /api/v1/entities',
+  'POST /api/v1/entities/{id}/invitations',
+  'POST /api/v1/entities/{id}/offers',
+  'POST /api/v1/me/notices/read',
+  'POST /api/v1/me/offers/lookup',
+  'POST /api/v1/me/offers/{id}/accept',
+  'POST /api/v1/me/offers/{id}/decline',
 ];
 
-describe('Part 1\'s routes', () => {
+describe('the /api/v1 routes', () => {
   it('the scanner finds every way a handler is exported, and nothing in a comment or a helper: the positive case [red if: a way of exporting goes unseen]', () => {
     const src = `// export const PUT = 1\n/* export function DELETE() {} */\nexport const GET = x;\nexport async function POST() {}\nexport function PATCH() {}\nconst h = 1;\nexport { h as OPTIONS, helper };\nexport const GETTER = 2;`;
     expect(exportedMethods(src).sort()).toEqual(['GET', 'OPTIONS', 'PATCH', 'POST']);
   });
 
-  it('are exactly these six, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
+  it('are exactly these sixteen, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
     expect(onDisk()).toEqual(WANT);
     expect(ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(WANT);
   });
@@ -60,6 +71,14 @@ describe('openapi.json and its freshness check', () => {
     expect(lower).toContain('viewer');
     expect(lower).toContain('manager');
     expect(lower).not.toContain('owner');
+  });
+
+  it('POLY-174: every offer request body is strict, and an offer never admits viewer [red if: a published body admits an extra key]', () => {
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    for (const p of ['/api/v1/entities/{id}/invitations', '/api/v1/entities/{id}/offers', '/api/v1/me/notices/read', '/api/v1/me/offers/lookup', '/api/v1/me/offers/{id}/accept', '/api/v1/me/offers/{id}/decline']) {
+      expect(JSON.stringify(doc.paths[p].post.requestBody), p).toContain('"additionalProperties":false');
+    }
+    expect(JSON.stringify(doc.paths['/api/v1/entities/{id}/offers'].post.requestBody)).not.toContain('viewer');
   });
 
   it('lower and remove publish the step-up refusal on 403, and create does not (S13) [red if: step_up_required is missing from the error codes or from either route\'s 403]', () => {

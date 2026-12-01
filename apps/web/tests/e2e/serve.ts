@@ -178,6 +178,15 @@ for (const key of ['mona', 'jolee', 'alexr'] as const) {
 }
 writeFileSync(join(here, '.auth', 'ent-nora.json'), JSON.stringify(state(need(await auth.signIn('ent-nora@e2e.test', PASSWORD), 'nora sign-in'))));
 writeSecret('entities.json', seedEntities({ db, must, asUserSql, users: entUsers }));
+// POLY-174 (offers.spec.ts): an owner and a member, each enrolled and signed in here, so the spec signs in through no page.
+const { seedOfferUsers, seedOfferEntity } = await import('./offers-fixtures.ts');
+const offerUsers = seedOfferUsers({ db, hash, must });
+for (const key of ['owner', 'member'] as const) {
+  const f = await enrolTotp(`off-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `off-${key}.json`), JSON.stringify(state(f.verified)));
+  writeSecret(`off-${key}-secrets.json`, { secret: f.secret });
+}
+writeSecret('offers.json', seedOfferEntity({ db, must, asUserSql, users: offerUsers }));
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));
 await close();

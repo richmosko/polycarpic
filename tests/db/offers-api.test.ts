@@ -413,6 +413,48 @@ describe('PATCH and DELETE members: the offer they withdraw (R3, SC C2.6)', () =
   });
 });
 
+describe('GET /api/v1/me/notices and POST /api/v1/me/notices/read (A1)', () => {
+  const notices = (who: Person) => api('GET', '/api/v1/me/notices', { handle: who.handle });
+  const markRead = (who: Person, body: unknown) => api('POST', '/api/v1/me/notices/read', { handle: who.handle, body });
+  const readAt = (id: string) => must(`SELECT coalesce(read_at::text, '') FROM public.notification WHERE id = '${id}'`, db).rows[0]![0]!;
+  async function withNotice() {
+    const t = await trio();
+    const u = await invitedUser();
+    const s = await sentByApi(t, emailFor(u));
+    expect((await declineIt(u, s.id)).status).toBe(204);
+    return { ...t, invitee: u };
+  }
+
+  it('the inviter gets exactly the Notice fields, unread; a manager and the invitee get [] [red if: a field is added or missing, or another account sees it]', async () => {
+    const t = await withNotice();
+    const r = await notices(t.owner);
+    expect(r.status, r.text).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(r.body).toHaveLength(1);
+    expect(Object.keys(r.body[0]).sort()).toEqual(['createdAt', 'entityId', 'entityName', 'id', 'kind', 'read', 'role', 'subject']);
+    expect(r.body[0]).toMatchObject({ kind: 'declined', entityId: t.entity, entityName: 'The Trio Trust', subject: emailFor(t.invitee), role: 'viewer', read: false });
+    for (const who of [t.manager, t.invitee]) expect((await notices(who)).body).toEqual([]);
+  });
+
+  it('read: another user\'s id changes nothing and answers 204; the owner\'s own marks it read [red if: read is not scoped to the recipient]', async () => {
+    const t = await withNotice();
+    const id = (await notices(t.owner)).body[0].id as string;
+    expect((await markRead(t.manager, { ids: [id] })).status).toBe(204);
+    expect(readAt(id)).toBe('');
+    expect((await markRead(t.owner, { ids: [id] })).status).toBe(204);
+    expect(readAt(id)).not.toBe('');
+    expect((await notices(t.owner)).body[0].read).toBe(true);
+  });
+
+  it('400 invalid for no id, 21 ids, an id that is not a uuid and an extra key; 20 pass [red if: the body is unbounded]', async () => {
+    const t = await trio();
+    for (const body of [{ ids: [] }, { ids: Array(21).fill(NOWHERE) }, { ids: ['x'] }, { ids: [NOWHERE], all: true }, {}]) {
+      expect(refusal(await markRead(t.owner, body)), JSON.stringify(body).slice(0, 80)).toEqual(refused(400, 'invalid'));
+    }
+    expect((await markRead(t.owner, { ids: Array(20).fill(NOWHERE) })).status).toBe(204);
+  });
+});
+
 describe('rate limits (R3, C26, O6)', () => {
   // Fixed one-minute windows on the real clock: a burst that could straddle two waits for the next one. The window's reset is the
   // limiter's own unit test (rate-limit.test.ts, which injects its clock).
@@ -462,12 +504,23 @@ describe('rate limits (R3, C26, O6)', () => {
     expect((await lookup(people[2]!, newToken(), from('203.0.113.51'))).status).toBe(404);
   });
 
-  it('O6: different spoofed leading x-forwarded-for values from one client share one bucket [red if: the limiter reads the leftmost value itself]', async () => {
+  // Ruling R3 as re-issued (O6, form B): a header that is not exactly one address resolves to nothing, and such requests are counted
+  // per account only, never in a shared bucket.
+  it('O6: a spoofed leading x-forwarded-for value is never the key: requests naming a victim\'s address first leave the victim\'s bucket empty [red if: the limiter reads the leftmost value itself]', async () => {
     await atWindowStart();
     const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
-    const got = await lookups(people, 31, (i) => `198.18.${i}.1, 203.0.113.77`);
-    expect(got.slice(0, 30).filter((s) => s === 429)).toEqual([]);
-    expect(got[30]).toBe(429);
+    expect((await lookups(people, 31, () => '203.0.113.88, 198.18.0.1')).filter((s) => s === 429)).toEqual([]);
+    const victim = signedIn(db);
+    expect((await lookup(victim, newToken(), from('203.0.113.88'))).status).toBe(404);
+  });
+
+  it('R8.20: requests whose address does not resolve share no address bucket (31 across four accounts pass), and each account still stops at ten [red if: unresolved requests are one shared bucket, or are not counted at all]', async () => {
+    await atWindowStart();
+    const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
+    expect((await lookups(people, 31, (i) => (i % 2 ? 'garbage' : `198.18.${i}.1, 203.0.113.77`))).filter((s) => s === 429)).toEqual([]);
+    const one = signedIn(db);
+    expect((await lookups([one], 10, () => 'garbage')).filter((s) => s === 429)).toEqual([]);
+    expect(refusal(await lookup(one, newToken(), from('garbage')))).toEqual(TOO_MANY);
   });
 
   it('O6: addresses in one IPv6 /64 share one bucket; another /64 does not [red if: the address is not passed through the auth service\'s resolver]', async () => {

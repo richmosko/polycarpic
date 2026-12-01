@@ -110,6 +110,65 @@ describe('R1.2, SC C2.5: the worker mints the token at send time', () => {
     expect(hashOfRow(o.id), 'the worker\'s own token replaced the fixture\'s').toBe(tokenHash(tokenIn(mail)).toString('hex'));
   });
 
+  // seceng M1 (C8, C9): both names are the inviter's to choose, and mail clients turn link-shaped text into links.
+  const LINKISH: [string, string][] = [
+    ['a scheme', 'Pay at https://evil.example/now'],
+    ['another scheme', 'see ftp://evil'],
+    ['www.', 'Visit www.evil'],
+    ['an address', 'pay@evil.example'],
+    ['a bare @', 'Pay @evil'],
+    ['a bare domain', 'evil.example'],
+    ['a deeper domain in a sentence', 'Go to a.b.co today'],
+    ['a domain split by a stripped control', 'evil.\u0007example'],
+    ['a domain split by a stripped bidirectional mark', 'evil\u202E.example'],
+  ];
+  it.each(LINKISH)('M1: with %s as the inviter\'s name and as the entity\'s, each mail has exactly our one link, no @ and nothing else domain-shaped [red if: a name reaches the mail as text a client links]', async (_what, bad) => {
+    const h = household(e.db);
+    const lit = `E'${bad.replace('\u0007', '\\u0007').replace('\u202E', '\\u202E')}'`;
+    must(`UPDATE public."user" SET name = ${lit} WHERE id = '${h.owner}'`, e.db);
+    must(`UPDATE public.entity SET name = ${lit} WHERE id = '${h.entity}'`, e.db);
+    const invited = address();
+    await issue(e.db, h.owner, h.entity, invited);
+    await offered(e.db, h.owner, h.entity, h.viewer, 'manager');
+    const mm = memMailer();
+    await drain(mm);
+    const member = must(`SELECT email FROM public."user" WHERE id = '${h.viewer}'`, e.db).rows[0]![0]!;
+    for (const to of [invited, member]) {
+      const mail = lastTo(mm, to)!;
+      expect(mail, to).toBeDefined();
+      const link = linkIn(mail);
+      expect(link.origin).toBe(ORIGIN);
+      for (const part of [mail.subject, mail.text.replace(link.href, '')]) {
+        expect(part).not.toContain('@');
+        expect(part).not.toMatch(/:\/\/|www\./i);
+        expect(part).not.toMatch(/[a-z0-9-]\.[a-z]{2,}/i);
+      }
+    }
+    expect(lastTo(mm, invited)!.subject).toBe('Someone invited you to an entity on Polycarpic');
+    expect(lastTo(mm, member)!.subject).toBe('Someone offered you the manager role on an entity');
+    for (const to of [invited, member]) expect(lastTo(mm, to)!.text).toContain('A name was left out of this email to keep it safe.');
+  });
+
+  it('M1: each name is replaced on its own: a link-shaped inviter leaves the entity\'s name, and the other way round [red if: one bad name drops both, or only one of the two is checked]', async () => {
+    const h = household(e.db);
+    const named = async (inviter: string, entity: string) => {
+      must(`UPDATE public."user" SET name = '${inviter}' WHERE id = '${h.owner}'`, e.db);
+      must(`UPDATE public.entity SET name = '${entity}' WHERE id = '${h.entity}'`, e.db);
+      return (await mailed(h.owner, h.entity, address())).mail.subject;
+    };
+    expect(await named('evil.example', 'Family Trust')).toBe('Someone invited you to Family Trust on Polycarpic');
+    expect(await named('Rich Mosko', 'www.evil')).toBe('Rich Mosko invited you to an entity on Polycarpic');
+  });
+
+  it('M1 positive: ordinary names with initials and full stops reach the mail as typed [red if: every name with a dot is replaced]', async () => {
+    const h = household(e.db);
+    must(`UPDATE public."user" SET name = 'J. R. Smith Jr.' WHERE id = '${h.owner}'`, e.db);
+    must(`UPDATE public.entity SET name = 'St. John Trust No. 2' WHERE id = '${h.entity}'`, e.db);
+    const m = await mailed(h.owner, h.entity, address());
+    expect(m.mail.subject).toBe('J. R. Smith Jr. invited you to St. John Trust No. 2 on Polycarpic');
+    expect(m.mail.text).not.toContain('A name was left out');
+  });
+
   it('a failed send is retried with a new token: the second link works and the first never does [red if: the retry reuses the token, or the first hash stays]', async () => {
     const h = household(e.db);
     const email = address();

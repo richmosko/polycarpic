@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { tx } from './helpers/auth-tx';
-import { business, businessOf, caught, claimAsSuper, enrol, expectAt, newUser, seat, stage, twoOwners } from './helpers/founder';
+import { business, businessOf, caught, claimAsSuper, enrol, expectAt, newUser, open, seat, stage, twoOwners } from './helpers/founder';
 import { sessionWithHandle } from './helpers/handle';
 import { newToken, tokenHash } from './helpers/invitation';
 import { must } from './helpers/sql';
@@ -697,13 +697,13 @@ describe('grants: every invitation write goes through a definer', () => {
   it('each new definer has its owner, an empty search_path, and EXECUTE for its one caller [red if: a definer is granted wider, to PUBLIC, or owned by another role]', () => {
     const got = must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, coalesce(p.proconfig @> ARRAY['search_path=""'], false),
         coalesce((SELECT string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',' ORDER BY 1) FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner), '')
-      FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('member_role', 'issue_invitation', 'issue_offer', 'withdraw_invitation', 'arm_invitation', 'accept_offer', 'decline_offer', 'my_offers', 'my_offer_by_token', 'entity_invitations', 'note_new_account_cap')
+      FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('member_role', 'issue_invitation', 'issue_offer', 'withdraw_invitation', 'arm_invitation', 'accept_offer', 'decline_offer', 'my_offers', 'my_offer_by_token', 'entity_invitations', 'note_new_account_cap', 'my_notices')
       ORDER BY p.proname COLLATE "C"`, db).rows;
     const row = (name: string, owner: string, execute: string) => [name, owner, 't', 't', execute];
     expect(got).toEqual([
       row('accept_offer', 'poly_govern', 'poly_app'), row('arm_invitation', 'poly_govern', 'poly_worker'), row('decline_offer', 'poly_govern', 'poly_app'),
       row('entity_invitations', 'poly_govern', 'poly_app'), row('issue_invitation', 'poly_govern', 'poly_app'), row('issue_offer', 'poly_govern', 'poly_app'),
-      row('member_role', 'poly_authz', 'poly_govern'), row('my_offer_by_token', 'poly_govern', 'poly_app'), row('my_offers', 'poly_govern', 'poly_app'),
+      row('member_role', 'poly_authz', 'poly_govern'), row('my_notices', 'poly_govern', 'poly_app'), row('my_offer_by_token', 'poly_govern', 'poly_app'), row('my_offers', 'poly_govern', 'poly_app'),
       row('note_new_account_cap', 'poly_govern', 'poly_auth'), row('withdraw_invitation', 'poly_govern', 'poly_app'),
     ]);
   });
@@ -751,5 +751,99 @@ describe('set once, and the shape checks', () => {
       expect(await asSuperUpdate(s.id, set), set).toEqual(['statement', '23514']);
     }
     expect(await asSuperUpdate(s.id, `revoked_at = now(), revoked_reason = 'withdrawn'`)).toEqual(['none', undefined]);
+  });
+});
+
+describe('A1: app.my_notices, the inviter\'s own notices while they still own the entity (seceng N1, N2)', () => {
+  const MY_NOTICES = 'SELECT * FROM app.my_notices()';
+  const read = async (user: string): Promise<any[]> => {
+    const c = await open(db, appSession(db, user, { fresh: false }));
+    try { return (await c.q(MY_NOTICES)).rows; } finally { await c.end(); }
+  };
+  /** A notice written as superuser: only a definer writes one, so this is a row the reader must judge for itself. */
+  const plant = (recipient: string, invitation: string, entity: string, kind = 'invitation.declined', extra = '') =>
+    must(`INSERT INTO public.notification (recipient_user_id, kind, payload) VALUES ('${recipient}', '${kind}', jsonb_build_object('invitation_id', '${invitation}', 'entity_id', '${entity}'${extra}))`, db);
+  /** An owner with one declined notice. */
+  async function declined() {
+    const h = household(db);
+    const u = newUser(db);
+    const s = await sent(db, h.owner, h.entity, u.email, 'manager');
+    expect(await tryDecline(db, u.id, s.id)).toEqual(PASSED);
+    return { ...h, invitee: u, id: s.id };
+  }
+
+  it('joined, declined, cap_reached and cancelled, with exactly these columns; the subject is the member\'s name for joined and the invited address otherwise [red if: a kind is missing, or a name is read from the payload]', async () => {
+    const h = household(db);
+    const [a, b] = [newUser(db), newUser(db)];
+    must(`UPDATE public."user" SET name = 'Joe Joined' WHERE id = '${a.id}'`, db);
+    const joined = await sent(db, h.owner, h.entity, a.email, 'viewer');
+    expect(await accept(db, a.id, joined.id)).toBe('joined');
+    const no = await sent(db, h.owner, h.entity, b.email, 'manager');
+    expect(await tryDecline(db, b.id, no.id)).toEqual(PASSED);
+    const capped = await sent(db, h.owner, h.entity, address(), 'viewer');
+    plant(h.owner, capped.id, h.entity, 'invitation.cap_reached');
+    const waiting = await sent(db, h.owner, h.entity, address(), 'viewer');
+    const raiseToOwner = await offered(db, h.owner, h.entity, h.manager, 'owner');
+    expect(await accept(db, h.manager, raiseToOwner.id)).toBe('raised');
+    const rows = await read(h.owner);
+    expect(Object.keys(rows[0]).sort()).toEqual(['created_at', 'entity_id', 'entity_name', 'id', 'kind', 'read_at', 'role', 'subject']);
+    const got = rows.map((r) => [r.kind, r.subject, r.role, r.entity_id, r.entity_name === nameOf(h.entity)]);
+    const emailOfRow = (id: string) => must(`SELECT email FROM public.invitation WHERE id = '${id}'`, db).rows[0]![0]!;
+    expect(got).toEqual(expect.arrayContaining([
+      ['joined', 'Joe Joined', 'viewer', h.entity, true],
+      ['declined', b.email, 'manager', h.entity, true],
+      ['cap_reached', emailOfRow(capped.id), 'viewer', h.entity, true],
+      ['cancelled', emailOfRow(waiting.id), 'viewer', h.entity, true],
+    ]));
+    expect(rows.every((r) => r.read_at === null)).toBe(true);
+  });
+
+  it('another recipient\'s notice is not returned: the manager, another owner and a caller with no marker see none [red if: the reader is not scoped to the recipient]', async () => {
+    const h = await declined();
+    const other = household(db);
+    for (const [who, user] of [['manager', h.manager], ['viewer', h.viewer], ['another owner', other.owner]] as const) expect(await read(user), who).toEqual([]);
+    expect(await tx(db, 'poly_app', async (q) => (await q(MY_NOTICES)).rows)).toEqual([]);
+    expect(await read(h.owner)).toHaveLength(1);
+  });
+
+  it('N1: a notice whose invitation another user sent, or whose entity is not the invitation\'s, is not returned [red if: the reader trusts the payload\'s ids]', async () => {
+    const mine = await declined();
+    const theirs = await declined();
+    plant(mine.owner, theirs.id, theirs.entity);
+    plant(mine.owner, theirs.id, mine.entity);
+    plant(mine.owner, mine.id, theirs.entity);
+    plant(mine.owner, 'not-a-uuid', mine.entity);
+    const rows = await read(mine.owner);
+    expect(rows.map((r) => [r.entity_id, r.subject])).toEqual([[mine.entity, mine.invitee.email]]);
+  });
+
+  it.each(['lowered', 'removed'] as const)('N2: once the recipient is %s, their notices for the entity stop being returned [red if: the reader does not ask for the owner role at read time]', async (how) => {
+    const h = await declined();
+    expect(await read(h.owner)).toHaveLength(1);
+    // superuser with triggers off: the last-owner and founder guards are not this test's subject
+    must(`BEGIN; SET LOCAL session_replication_role = replica; ${how === 'lowered' ? `UPDATE public.membership SET role = 'manager'` : 'DELETE FROM public.membership'} WHERE entity_id = '${h.entity}' AND user_id = '${h.owner}'; COMMIT;`, db);
+    expect(await read(h.owner)).toEqual([]);
+  });
+
+  it('N2: a purged entity\'s notices stop being returned [red if: purged_at is not read]', async () => {
+    const h = await declined();
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${h.entity}'; COMMIT;`, db);
+    expect(await read(h.owner)).toEqual([]);
+  });
+
+  it('the member\'s and the entity\'s names lose control and bidirectional characters and stop at 80; at most 20 rows, newest first [red if: a name is returned as stored, or the list is unbounded]', async () => {
+    const h = household(db);
+    const u = newUser(db);
+    const s = await sent(db, h.owner, h.entity, u.email);
+    expect(await accept(db, u.id, s.id)).toBe('joined');
+    must(`UPDATE public."user" SET name = E'Jo\\u202Ee\\u0007 ${'x'.repeat(100)}' WHERE id = '${u.id}'`, db);
+    must(`UPDATE public.entity SET name = E'Tr\\u2066ust ${'y'.repeat(100)}' WHERE id = '${h.entity}'`, db);
+    const [row] = await read(h.owner);
+    expect([row.subject, row.entity_name]).toEqual([`Joe ${'x'.repeat(100)}`.slice(0, 80), `Trust ${'y'.repeat(100)}`.slice(0, 80)]);
+    for (let i = 0; i < 24; i++) plant(h.owner, s.id, h.entity);
+    must(`UPDATE public.notification SET created_at = now() - interval '1 day' WHERE id = '${row.id}'`, db);
+    const rows = await read(h.owner);
+    expect(rows).toHaveLength(20);
+    expect(rows.map((r) => r.id)).not.toContain(row.id);
   });
 });

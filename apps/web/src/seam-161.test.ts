@@ -31,10 +31,11 @@ describe('R12 seam: files and exports', () => {
     expect(typeof (await import('./ops/console.ts')).guardConsole).toBe('function');
   });
 
-  it('PUBLIC_ROUTES is exactly the seven ruled paths  [red if: a prefix, /healthz, or an extra path]', async () => {
+  // POLY-174 R4: /invitation joins, the page every emailed link opens (SC C6.1: signed out it reads nothing).
+  it('PUBLIC_ROUTES is exactly the eight ruled paths  [red if: a prefix, /healthz, or an extra path]', async () => {
     const { PUBLIC_ROUTES } = await import('./lib/public-routes.ts');
     expect([...PUBLIC_ROUTES].sort()).toEqual(
-      ['/api/v1/health', '/sign-in', '/sign-in/cancel-method', '/sign-in/forgot', '/sign-in/reset', '/sign-in/second-step', '/sign-up'].sort(),
+      ['/api/v1/health', '/invitation', '/sign-in', '/sign-in/cancel-method', '/sign-in/forgot', '/sign-in/reset', '/sign-in/second-step', '/sign-up'].sort(),
     );
   });
 
