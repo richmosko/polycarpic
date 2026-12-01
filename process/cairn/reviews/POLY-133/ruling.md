@@ -1,6 +1,6 @@
 # POLY-133 ruling (architect, gate 1)
 
-Inputs: `inventory.md` @ b9fe20fe, lead decisions on `POLY-133.md` @ 22bc9266, `security-conditions.md` S1–S15 @ 82900071. The phone sheet's drawn states (POLY-133b) arrive as Addendum 1; everything else here is final. Claims are `(unmeasured)` unless a command is cited; none of them gates a build on a number.
+Inputs: `inventory.md` @ b9fe20fe, lead decisions on `POLY-133.md` @ 22bc9266, `security-conditions.md` S1–S15 @ 82900071. The phone sheet's drawn states (POLY-133b) arrive as Addendum 2; everything else here is final. Claims are `(unmeasured)` unless a command is cited; none of them gates a build on a number.
 
 ## R1. One resolver, one place
 
@@ -59,7 +59,7 @@ Nothing else of `members` leaves the server: no user ids, no full names, no othe
 
 ## R8. Phone breakpoint
 
-The app shell's phone rule is Tailwind `md` (768px). DESIGN's shell rule says "below 768px"; screen.css's other 760px rules are not the shell. The sheet itself: Addendum 1.
+The app shell's phone rule is Tailwind `md` (768px). DESIGN's shell rule says "below 768px"; screen.css's other 760px rules are not the shell. The sheet itself: Addendum 2.
 
 ## R9. ARCH
 
@@ -69,7 +69,7 @@ Architect edits ARCH §2.4 "Entity selector (top row)" and the Entities row's sw
 
 | Who | Paths |
 |---|---|
-| frontend-lead | `apps/web/src/lib/shell/shell-data.ts`, `entity-hint.ts`, `entity-switcher.ts`, `EntitySelector.svelte`, `TopBar.svelte`, `Sidebar.svelte`, `AvatarMenu.svelte`, the sheet component (named in Addendum 1); `apps/web/src/routes/+layout.server.ts`, `+layout.svelte`, `+page.server.ts`; `packages/auth/src/web.ts` |
+| frontend-lead | `apps/web/src/lib/shell/shell-data.ts`, `entity-hint.ts`, `entity-switcher.ts`, `EntitySelector.svelte`, `TopBar.svelte`, `Sidebar.svelte`, `AvatarMenu.svelte`, the sheet component (named in Addendum 2); `apps/web/src/routes/+layout.server.ts`, `+layout.svelte`, `+page.server.ts`; `packages/auth/src/web.ts` |
 | qa-engineer | `apps/web/src/lib/shell/shell-data.test.ts`, `entity-switcher.test.ts`, `switcher-data.test.ts`, `entity-selector.ssr.test.ts` (new); `apps/web/src/routes/page.server.test.ts`, `layout.server.test.ts`; `apps/web/vitest.config.ts`; `apps/web/tests/e2e/entities.spec.ts`, `entities-fixtures.ts`, `shell-phone.spec.ts` (new) |
 | ux-designer | `docs/DESIGN/**` |
 | architect | `docs/ARCH/index.html`, `process/cairn/reviews/POLY-133/**` |
@@ -81,9 +81,15 @@ Architect edits ARCH §2.4 "Entity selector (top row)" and the Entities row's sw
 - `shell-data.test.ts`: `resolveEntity` order and its never-a-foreign-id rule; `readEntityHint` for each S7 value (garbage, 4 KB, `<script>`/quote, foreign UUID, purged id, uppercase UUID); `clusterOf` for a viewer (one initial, count 1), an owner of 2, an owner of 5 (3 initials, count 5), own row first; `withEntity` encoding and `null`.
 - `page.server.test.ts`: the S4–S8 cases at `/` (each hostile value → fallback, no byte of it in `Location`; valid own id lands on it; held reads no hint).
 - `layout.server.test.ts`: page data keys exactly `session, switcher, current, cluster`; `cluster` holds no ids or names; held branch has none of them.
-- `entity-selector.ssr.test.ts`: renders `EntitySelector` with `entities: []` through `svelte/server` and asserts a disabled button named "No entity". Needs the Svelte plugin in `apps/web/vitest.config.ts` `(unmeasured)`: if it cannot load in one attempt, qa reports the error and this case moves to Addendum 2.
+- `entity-selector.ssr.test.ts`: renders `EntitySelector` with `entities: []` through `svelte/server` and asserts a disabled button named "No entity". Needs the Svelte plugin in `apps/web/vitest.config.ts` `(unmeasured)`: if it cannot load in one attempt, qa reports the error and this case is ruled in Addendum 2.
 - e2e in `entities.spec.ts`, light and dark, using the existing `ent-*` states (no new sign-in, POLY-143): one-entity user's selector; switch on `/transactions` stays on `/transactions`; a sidebar click keeps `?entity=`; reload and `/` land on the last-viewed entity; S12's hostile `?entity=` never in any `href`; a viewer's cluster is one circle and no chip; an owner of a 4+-member entity sees 3 + chip (qa seeds the members in `entities-fixtures.ts`).
-- `shell-phone.spec.ts` at 390×844, light and dark: per Addendum 1.
+- `shell-phone.spec.ts` at 390×844, light and dark: per Addendum 2.
 - No change to the three no-Set-Cookie guards (S1).
 
 **Guard:** the e2e file time grows by at most 60 s locally against `main` at the merge base `(unmeasured)`; over that, qa reports before the build gate.
+
+## Addendum 1 (seceng S16, `security-conditions.md` § Check of the ruling @ c7b03957)
+
+- **R1 `withEntity`:** a `path` that does not start with exactly one `/` (empty, relative, `//…`, `/\…`) is replaced by `/dashboard` before the query is added. `goto(withEntity(page.url.pathname, id))` therefore never leaves the origin, error pages included.
+- **R11 `shell-data.test.ts` gains:** `withEntity('//evil.example', id)` and `withEntity('/\\evil.example', id)` each start with `/dashboard?`; `withEntity('/transactions', id)` starts with `/transactions?` (the positive case). `readEntityHint` on an uppercase UUID of the user's own entity returns `null`.
+- Numbering: the phone sheet, and the "No entity" fallback if the Svelte plugin fails, are Addendum 2. No further addendum before the build.
