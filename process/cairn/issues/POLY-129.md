@@ -118,3 +118,7 @@ Design review, drawn screens: approved by the Principal (2026-12-01) @ 9a704190.
 ### @team-lead — 2026-11-30
 
 Lead decision (2026-12-01), amending ruling.md §R3 and criterion 7: the OpenAPI file is `apps/web/openapi/openapi.json`, in its own directory, because `check_dist_freshness.py` compares trees and a single-file output always reads fresh (shown by backend-129's probe). The checker fix is on POLY-143. Error codes the ruling left unnamed: 415 `unsupported_media_type`; a foreign or missing Origin answers 403 `forbidden_origin`. The deploy gate's pinned EXECUTE set for poly_app (`infra/postgres/gate-check.sql`) gains `app.my_entity_members()`.
+
+### @team-lead — 2026-11-30
+
+Correction to my note above: the Origin refusal's code is 403 `cross_origin` (as built and as qa's tests assert), not `forbidden_origin`.
