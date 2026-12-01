@@ -16,5 +16,23 @@ no read on `public."user"`.
 
 ## 2. Security tests against the fault (after the build)
 
-A red run for want of the function or the route does not show that a test catches the fault. Section 2 records, for S1, S3, S5, S7
-and S10, each guard removed from the built code, the tests that went red, and the guard restored. To be filled at build green.
+A red run for want of the function or the route does not show that a test catches the fault. Each fault below was planted in the
+built code in qa's worktree, the named tests run with `-t`, and the file restored with `git checkout`; nothing was committed.
+Built code at 33928b51 or earlier (the guards are unchanged since). While the build's code was `forbidden_origin` (806c42d2 to
+1efaaf45), the origin faults set the code to the ruled `cross_origin` so that only the fault could turn a test red.
+
+| # | Condition | Fault planted | Ran / red | What went red |
+|---|---|---|---|---|
+| 1 | S1 | `lowerMember`: the rank condition removed from the WHERE | 25 / 8 | the S1 raise-and-same-role test (the other 7 were the code-name mismatch then at the tip) |
+| 2 | S1 | `lowerMember` and `removeMember`: `user_id <> app.current_user_id()` removed | 3 / 2 | both own-row tests, PATCH and DELETE |
+| 3 | S3 | 0029: the visibility test replaced by `true` | 16 / 5 | viewer-own-row (definer and API), purged entity (its second entity), both S3 tests |
+| 4 | S3 | 0029: `app.has_role` replaced by a copy on the definer's own join | 8 / 1 | "S3: the test is app.has_role itself, not a copy" |
+| 5 | S5 | 0029: strip `[[:cntrl:]]` only | 15 / 11 | the nine bidi code points, the API name test, the cap-after-strip test |
+| 6 | S7 | hooks: an absent Origin passes | 17 / 1 | "no Origin header" |
+| 7 | S7 | hooks: the Origin check removed | 17 / 8 | the seven bad origins and the forged form post |
+| 8 | S7 | hooks: the content type matched by substring | 17 / 2 | `text/plain; x=application/json`, `application/jsonp` |
+| 9 | S7 | hooks: the content type check removed | 17 / 6 | all six non-JSON types |
+| 10 | S10 | 0029 also disables `membership_05_second_step` | 8 / 8 | every unenrolled create, all eight type and classification pairs |
+| 11 | S10 | `createEntity`: the `second_step_required` mapping removed | 8 / 8 | the same eight |
+
+S1's `{role:'owner'}` answers 400 from the strict schema; the published schema is pinned in `openapi-contract.test.ts`.
