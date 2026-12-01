@@ -85,3 +85,9 @@ Tests go red first, on one thin slice (create + list) before the rest. Every new
 
 - **A2.4 (lower/remove withdraws offers)** is POLY-174's to add, because no offer can exist before it. Recommended form: an AFTER UPDATE OF role / DELETE trigger on `membership`, owned by poly_govern, that revokes the member's unaccepted owner-issued invitations on that entity under the existing `invitation_govern_transition_revoke` policy, so every path obeys it. The confirm text that names the withdrawn offer comes with it.
 - R2's error codes, R3's error body and auth posture, and the registry are the contract POLY-174's routes extend. Nothing in Part 1 renders a control POLY-174 must remove except the only-person line, which it restores.
+
+## Amendment A1 (architect, 2026-12-01: S13 step-up, as built at 12224fe3 and 0fc25d9f)
+
+- **R2:** `lowerMyMember` and `removeMyMember` (`packages/auth/src/web.ts`) run `SELECT app.recent_auth_ok()` as the first statement of the write's own transaction. When it is false they throw 403 `step_up_required` before reading the target. `createMyEntity` and every read need no step-up.
+- **R3:** PATCH and DELETE on `/api/v1/entities/{id}/members/{userId}` can also answer 403 `step_up_required`. The order of checks is: body (400), then step-up (403), then target (404/409). The registry and `openapi.json` list the code. The page opens Confirm it's you and sends the request once more.
+- **R3, codes left open earlier:** 403 `cross_origin` for a missing or foreign Origin, and 415 `unsupported_media_type`. The OpenAPI output is `apps/web/openapi/openapi.json`, and the gate-check EXECUTE set for poly_app includes `app.my_entity_members()` (lead amendments on POLY-129).
