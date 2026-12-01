@@ -79,11 +79,9 @@ Unchanged from Part 1: the Lower/Remove titles, buttons, Confirm it's you subtit
 ### Owner notices (`#notices-owner`, Notifications)
 
 - Ana Silva joined Family Trust as a viewer. — meta: Joined · Dec 1
-- kim@example.com declined your invitation to Family Trust. — meta: Declined · Nov 29 — **Re-invite**
+- kim@example.com declined your invitation to Family Trust. — meta: Declined · Nov 29 — **Open Entities** (the one wording for a declined invitation and a declined offer alike; no send action on the notice: the row on Entities offers Re-invite or Offer again)
 - ron@example.com couldn’t join Family Trust: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite. — meta: Couldn’t join · Nov 28 — **Re-invite**
-- Alex Rivera declined the manager role on Family Trust. They’re still a viewer. — meta: Declined · Nov 27
 - Invitation or offer cancelled by an owner offer accepted elsewhere (one notice per cancelled row, to its sender): Your invitation to ana@example.com for Family Trust was cancelled: Family Trust now has two owners. — meta: Cancelled · Dec 2. For an offer: Your offer of manager to Alex Rivera on Family Trust was cancelled: Family Trust now has two owners. No button.
-- A decline the notice cannot tell apart (the record carries the address only, ruling A1): use one line for both kinds: ana@example.com declined your invitation to Family Trust. — meta: Declined · Nov 29 — **Re-invite**. Where the build can tell a declined offer, prefer the offer line above (“Alex Rivera declined the manager role…”), with no button.
 - Notifications, empty (any user): No notifications. (one muted line in the panel, no icon, no button)
 
 ## 2. The person offered access, in the app
