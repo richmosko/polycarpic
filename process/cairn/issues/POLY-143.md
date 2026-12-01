@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: null
 pr: null
 created: 2026-11-12
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 loops. None blocks a feature; each is taken when the `db` job's same-day median on `main` nears its 100 s warning budget, or when a loop is already in the files concerned. The timing rule these serve: a loop's cost is the branch's battery-step median minus `main`'s at the merge base, same session, at least three runs each (POLY-87 ruling, "Timing guard").
@@ -130,3 +130,19 @@ Second occurrence in two PRs: `tests/db/auth-service-main.test.ts` failed PR #17
 ### @team-lead — 2026-11-30
 
 From POLY-91: two db tests rebuild the migration journal by cutting a fixed migration number (K5 in `auth-second-step.test.ts`, I3 in `enter-session-slide.test.ts`); each breaks whenever a migration is added and needed a one-line edit. Make the cut relative to the migration under test. Also: backend and qa both skipped db files they judged out of reach by object names, and CI caught I3; any new migration reaches every journal fixture, so a migration loop runs the whole db battery before the PR.
+
+### @team-lead — 2026-11-30
+
+From POLY-129 (backend-129, 2026-12-01; read from the code, not yet shown by a run): `scripts/cairn/check_dist_freshness.py` compares directory trees, so a generated pair whose output is a single file always reads fresh. POLY-129 works around it by writing `apps/web/openapi/openapi.json` into its own directory. Fix here: handle a file output (about five lines plus a test).
+
+### @team-lead — 2026-11-30
+
+From POLY-129's security review (`process/cairn/reviews/POLY-129/security-review.md` @ 7e587dd9), three tidy-ups: (1) remove the `cross-spawn` override in `pnpm-workspace.yaml` at the next eslint bump, once eslint's own range resolves to 7.1 or later (seceng X4). (2) `apps/web/src/hooks.server.ts`: the `__data.json` branches never match, because SvelteKit strips the suffix first; they fail safe; replace with `event.isDataRequest`. (3) `GET /api/v1/entities/{id}/members` reads every member of all the caller's entities and filters in JS; a cost only, not an exposure; narrow the read when it matters.
+
+### @team-lead — 2026-11-30
+
+From POLY-129's architecture review (2026-12-01): `tests/db/vitest.config.ts` sets `oxc: { tsconfig: false }` for every tests/db file behind an `as never` cast, so a vitest upgrade that renames the key drops it without a type error. Pin it with a test or a typed option.
+
+### @team-lead — 2026-12-01
+
+Third occurrence of the port flake: PR #175's first run, db job, tests/db/auth-service-main.test.ts, listen EADDRINUSE 0.0.0.0:42508 (2026-12-01); green on the next run. Also from POLY-129: add tests/layers in a clean checkout (no apps/web/.svelte-kit, no apps/web/node_modules/$app) to the pre-PR checks; CI caught two layers failures local runs missed.

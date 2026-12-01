@@ -6,7 +6,9 @@
 flowchart TD
   home([Visitor on Home]) -- Sign in --> login[Login]
   home -- Get started --> gs{Get started:\ninvited to\nthis instance?}
-  invite([Invite link from\nan entity owner]) --> signup
+  invite([Invitation email link]) --> ipage[Invitation page:\nnames nothing\nuntil sign-in]
+  ipage -- "I'm new" --> signup
+  ipage -- "I have an account" --> login
   login -- "Have an invite?\nCreate your account" --> signup[Sign up:\ninvite code, then account\nGoogle, GitHub\nor email + password]
   login -- "No invite?\nSet up your own instance" --> gs
   login -- "Sign in with\na passkey" --> landed([Dashboard])
@@ -15,9 +17,9 @@ flowchart TD
   known -- "yes: code\nor passkey" --> landed
   gs -- "yes: I have an invite" --> signup
   gs -- "no: my own instance" --> walk[Walkthrough, same page:\nrequirements, deploy,\noperator sign-in, invite]
-  signup -- "valid invite,\nany role" --> waits[Own account opens;\nan invitation is waiting,\nno entity named]
-  waits -- "set up multi-factor\nauthentication: password, emailed code,\nthen passkey or app" --> invited([Seated: dashboard of\nthe invited entity])
-  waits -- "Not now" --> own([Own Person only,\nuntil set up])
+  signup -- "valid invite" --> accept[Invitation page, signed in:\nentity, inviter, role;\nAccept or Decline]
+  accept -- "Accept: set up multi-factor\nauthentication, then in" --> invited([Seated: dashboard of\nthe invited entity])
+  accept -- Decline --> own([Own Person only])
 ```
 
 **Notes**

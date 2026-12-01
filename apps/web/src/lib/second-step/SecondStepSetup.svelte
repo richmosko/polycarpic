@@ -26,8 +26,10 @@
         ? 'A 6-digit code from an app on your phone, for when your passkey isn’t at hand.'
         : 'Multi-factor authentication is a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. It keeps someone who learns your password away from your books. Everyone who shares an entity with others needs it.',
     next,
+    passwordNote = 'Next we email you a code, then you choose a passkey or an authenticator app.',
     hasPassword = true,
     resetCodeNeeded = false,
+    onfinish,
     onclose,
   }: {
     /** `addapp`: an authenticator app for a user who already has a method, after Confirm it's you. */
@@ -42,6 +44,10 @@
     hasPassword?: boolean;
     /** An operator reset is pending: step 2 also asks for the code read out on the call (my_second_step's flag, R5). */
     resetCodeNeeded?: boolean;
+    /** The line under the first step, for a caller with something to add (POLY-129, set-up first). */
+    passwordNote?: string;
+    /** Called instead of onclose when the dialog closes after multi-factor authentication was turned on, however it closes. */
+    onfinish?: () => void;
     onclose: () => void;
   } = $props();
 
@@ -105,9 +111,15 @@
     readout = '';
     passkeyName = '';
   }
+  let enrolled = false;
+  function turnedOn() {
+    enrolled = true;
+    markEnrolled(); // before the data reloads: from here the offer has nothing left to say in this tab
+  }
   function close() {
     clearSecrets();
-    onclose();
+    if (enrolled && onfinish) onfinish();
+    else onclose();
   }
   /** Close, Escape and the backdrop: with codes on screen that were not saved, ask first (R3.4). */
   function requestClose() {
@@ -262,7 +274,7 @@
       if (r.ok) {
         code = '';
         totpUri = ''; // the URI, the key and the QR are dropped; no route returns them again (S7, S9)
-        markEnrolled(); // before the data reloads: from here the offer has nothing left to say in this tab
+        turnedOn();
         step = 'codes';
         await invalidateAll(); // the session rotated: the host's data loads under the new handle (R3.6)
       } else if (r.status === 429) error = 'Too many attempts. Wait a minute and try again.';
@@ -282,7 +294,7 @@
       if (!response) return failed();
       const v = await api('POST', '/passkey/verify-registration', { response, name: passkeyName.trim() || 'Passkey' }); // never createSession (S19)
       if (!v.ok) return failed();
-      markEnrolled();
+      turnedOn();
       step = 'done';
       await invalidateAll();
     });
@@ -370,7 +382,7 @@
               {:else if mode === 'setup' && step === 'password'}
                 <p>You sign in with {signsInWith}, so there is no password to type. You signed in a few minutes ago, and that counts as this check.</p>
               {/if}
-              {#if mode === 'setup' && step === 'password'}<p class="text-muted-foreground text-xs">Next we email you a code, then you choose a passkey or an authenticator app.</p>{/if}
+              {#if mode === 'setup' && step === 'password'}<p class="text-muted-foreground text-xs">{passwordNote}</p>{/if}
               {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
               <div class="flex justify-end gap-2">
                 <button type="button" class={ghost} onclick={close}>Cancel</button>

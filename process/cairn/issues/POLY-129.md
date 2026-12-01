@@ -1,29 +1,35 @@
 ---
 id: POLY-129
 title: Entities screen: create, members, invite
-status: backlog
+status: done
 milestone: POLY-M1
 parent: null
-blocked_by: [POLY-62, POLY-86, POLY-89, POLY-90]
-assignee: null
-paths: [apps/web/src/routes/**/entities/**, apps/web/src/routes/api/v1/entities/**, packages/tenancy/**]
+blocked_by: []
+assignee: frontend-lead
+paths: [apps/web/**, apps/auth/**, apps/worker/**, packages/**, tests/**, infra/ci/**, docs/**, process/**]
 labels: [story, tenancy]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/175
 created: 2026-11-08
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 Gap filed at POLY-126's trace: POLY-M1's definition of done says a user "creates an entity, and grants another user a viewer membership", and POLY-106 checks it end to end, but no issue built the screen or the API. The Entities screen per ARCH §2.4 (EntityList, MembershipList, the invite command → packages/tenancy) and DESIGN #flow-entity-membership: create a Person, Trust, Business, Household or Holding; list members with their role in force; invite a user as viewer, manager or owner. Creating an entity and granting access are forcing actions for the second step (POLY-89). The founder and multi-owner gate are POLY-90, held raises POLY-91, the cap table POLY-93; this issue only calls them.
 
 ## Acceptance criteria
 
-- [ ] An enrolled owner creates each entity type from the Entities screen through /api/v1 (Zod-validated); the creator holds owner and is the founder.
-- [ ] An owner invites an existing user as viewer; once accepted, that user sees exactly that entity and its members list, and nothing of the owner's other entities (POLY-84 battery row).
-- [ ] An invite to an email with no account issues the invitation POLY-87 accepts.
-- [ ] A viewer or manager sees no invite or create-for-entity control, and the API refuses the same calls (ARCH §3.1, SECURITY §4.2.1).
-- [ ] An unenrolled user attempting create or invite is sent to enrolment first (POLY-89).
-- [ ] The OpenAPI document regenerates with the new routes and CI's staleness check passes.
+Restated for Part 1 from the architect's ruling (`process/cairn/reviews/POLY-129/ruling.md` §R5 @ f709ab64) and seceng's conditions S1–S12 (`seceng-conditions.md` @ bafeaceb). The Part 1 strings are in `part1-wording.md`.
+
+- [x] An enrolled user creates a Person, Trust, Business, Household and Holding from the Entities screen through `POST /api/v1/entities` (Zod, strict); the creator holds owner and is the founder; the card and the switcher entry appear; a name the user already has answers 409 with the drawn text. A created Person has no `self_user_id`, and the sign-up Person stays the only own Person. — entities-api.test.ts: "an enrolled user creates a person (individual)" (and the same case for trust, business, household and holding); entities-api.test.ts: "409 name_taken: the caller's own entity"; entities.spec.ts: "create: the five types, then a Business and a Person appear as cards and in the switcher"; entities.spec.ts: "a name the user already has shows the drawn text and keeps the dialog"
+- [x] Entity cards list every membership. Owners and managers see every seated member with name, role and Founder; a viewer sees only their own row; a non-member gets 404 from the members route. — entities.spec.ts: "a card per membership, every member with name, role and Founder"; entities.spec.ts: "sees their own row only, the viewer note, no row menu and nobody else's name"; entities-api.test.ts: "an owner and a manager get every seated member with name, role, founder and me"; entities-api.test.ts: "404 not_found alike for a non-member, a nonexistent entity and a malformed id"; entity-members.test.ts: "S3: for a viewer, a manager, an owner, a non-member"
+- [x] An owner lowers or removes a viewer or manager after the drawn confirm. The API refuses a raise, the same role, your own row, and any change by a manager or viewer (404); those users see no row menu. Both changes need a fresh step-up (seceng S13). — entities.spec.ts: "lower: the drawn confirmation; Cancel changes nothing, confirming lowers the member"; entities.spec.ts: "remove past the 5 minutes: the drawn confirmation, then Confirm it's you"; entities.spec.ts: "sees every member of the entity and no row menu"; entities-api.test.ts: "S1: a raise of a viewer to manager, and the same role"; entities-api.test.ts: "S1: your own row answers 404 and does not change"; entities-api.test.ts: "a manager or a viewer changes nobody"; entities-api.test.ts: "a manager or a viewer removes nobody, themself included"; entities-api.test.ts: "with no stamp both answer 403 step_up_required"
+- [x] On a two-owner entity, the actions on another owner's row are unavailable with the drawn reason and the API answers 409 `multi_owner`; viewer and manager rows stay available. — entities.spec.ts: "on a two-owner entity the other owner's actions are unavailable with the reason"; entities-api.test.ts: "409 multi_owner for lowering or removing the other owner"; entities-api.test.ts: "viewer and manager rows stay available"
+- [x] An unenrolled user who presses Create is taken through set-up first and the entity is created afterwards from what they entered; the API answers 403 `second_step_required`. — entities.spec.ts: "only their own Person; Create takes them through set-up and then creates what they entered"; entities-api.test.ts: "403 second_step_required with nothing written for an unenrolled creator of a trust (trust_grantor)"
+- [x] The switcher lists every entity, ends with Manage entities, and opens the chosen entity's dashboard. — entities.spec.ts: "the switcher lists every entity, ends with Manage entities"
+- [x] `openapi.json` regenerates from the registry, CI's freshness step fails when it is stale, and every /api/v1 route is registered. — registry.test.ts: "names exactly the handlers under routes/api/v1"; registry.test.ts: "openapi.json has exactly the registered operations"; openapi-contract.test.ts: "infra/ci/generated.json has a CI pair that regenerates it"; the stale-file run is `reviews/POLY-129/red-run.md` §3
+- [x] /api/v1 answers 401 and 403 as JSON, and refuses a forged cross-origin form post, a foreign or missing Origin (403) and a non-JSON body (415). — entities-api.test.ts: "signed out: 401 unauthenticated on every route"; entities-api.test.ts: "while the sign-in gate holds"; entities-api.test.ts: "403 cross_origin on POST, PATCH and DELETE with no Origin header"; entities-api.test.ts: "the forged form post"; entities-api.test.ts: "415 unsupported_media_type for a urlencoded form"; web-server.test.ts: "every /api/v1 route but health, signed out"; entities.spec.ts: "the running server: a cross-origin form post is refused 403"
+- [ ] An owner invites an existing user as viewer; once accepted, that user sees exactly that entity and its members list, and nothing of the owner's other entities (POLY-84 battery row). — deferred to POLY-174 (Part 2, the Principal's split of 2026-11-30)
+- [ ] An invite to an email with no account issues the invitation POLY-87 accepts. — deferred to POLY-174 (Part 2, the Principal's split of 2026-11-30)
 
 ## Comments
 
@@ -78,3 +84,49 @@ From POLY-91 (Principal, 2026-11-30: a raise for a member with no multi-factor a
 ### @team-lead — 2026-11-30
 
 Update to the note above: the held-raise elements were removed from `styled-screens/entities.html`, its caption and the spec's inventory row in POLY-91 (DESIGN 0.24.2 @ df6dcc6a, 94e1bfb2). What remains for this issue's design stage is the new part only: the message an owner sees when a raise is refused because the member has no multi-factor authentication (database answer 42501 `second_step_required`), and how a claimed invitation to a higher role shows for someone already seated.
+
+### @team-lead — 2026-11-30
+
+Feature started. Branch: `feature/poly-129-entities-screen-invitations`. Stage 1 is design only, as the Principal required: POLY-129a (architect: what exists), POLY-129b (seceng: design conditions), POLY-129c (ux: the Entities screen and the whole invitation experience). No build sub-issue is filed until the Principal has reviewed the design; the split into one PR or two is decided at that review.
+
+### @team-lead — 2026-11-30
+
+Design review with the Principal, 2026-11-30, on the flow in `process/cairn/reviews/POLY-129/flow-proposal.md` @ b9789d1d. Decided so far:
+- The flow and its definition of accepting are approved: Accept is a button on an invitation page that shows the offer; decide first, set up multi-factor authentication second.
+- D2 no: the inviter and entity are not named before the person has signed in or signed up as the invited address ("that information is already sent in the email invite"). The signed-out page says only "You've been invited to Polycarpic"; a wrong account sees no names. No public name lookup is built.
+- D1 no, D3 yes, D4 yes, D5 yes, D6 no: seceng's and ux's recommendations.
+- An entity invitation expires after 7 days for now. Later, not here: the inviter chooses the expiry.
+- Anyone who may invite may invite an address with no account, which creates a new account, within the caps (seceng C6) plus a low cap on how many new accounts one user's invitations can create; the number is set at the ruling, as an instance setting the operator can change (0 allowed). An invitation with no entity from the UI and the per-user allocation belong to POLY-173 (instance administration).
+Still open with the Principal: A6 ("Invite as manager instead" on a refused raise) and whether to split into two PRs.
+
+### @team-lead — 2026-11-30
+
+Design review, continued (Principal, 2026-11-30; `process/DECISIONS.md`, "More access is always an offer the person accepts"). A6 is replaced by a wider decision: every raise of a seated member is an offer the member accepts on the invitation page (option 1 of three). The owner's screen has no direct raise, so the refused-raise message and "Invite as manager instead" are both dropped; case E in the flow becomes the normal way a role goes up. Lowering and removing stay direct. Still open with the Principal: one PR or two.
+
+### @team-lead — 2026-11-30
+
+Split decided by the Principal, 2026-11-30: two PRs. POLY-129 is Part 1 (the Entities screen: create an entity, entity cards, the members list, lowering a role and removing a member, the top-bar switcher; no offer, email or new security path). POLY-174 is Part 2 (everything about offers). The design is drawn and reviewed once for both, here. Criteria 2 and 3 move to POLY-174; the invite halves of criteria 4 and 5 go with them, restated at the ruling. Also confirmed: the new-account cap is checked when the account is created (D8). Not confirmed: D7. The Principal wants Accept in the app, with the person retyping their password or using their passkey, instead of requiring the emailed link; with seceng.
+
+### @team-lead — 2026-11-30
+
+Design review, written flow: closed. The Principal accepted the three consequences of in-app Accept (new token-rule wording, "Email me the link again" dropped, five-minute window). Flow v4 @ 8578e20d and seceng conditions @ be64959a are the approved basis; recorded in DECISIONS 2026-12-01. Next: ux draws the styled screens for both parts; the Principal reviews them before any build.
+
+### @team-lead — 2026-11-30
+
+Design review, drawn screens: approved by the Principal (2026-12-01) @ 9a704190. seceng's check of the screens: design-review.md, two wording fails fixed, re-check all pass @ 30391572. Plan sub-issues POLY-129b and POLY-129c closed. Open with the Principal: whether New entity may create another Person. Architect is writing the Part 1 build ruling.
+
+### @team-lead — 2026-11-30
+
+Lead decision (2026-12-01), amending ruling.md §R3 and criterion 7: the OpenAPI file is `apps/web/openapi/openapi.json`, in its own directory, because `check_dist_freshness.py` compares trees and a single-file output always reads fresh (shown by backend-129's probe). The checker fix is on POLY-143. Error codes the ruling left unnamed: 415 `unsupported_media_type`; a foreign or missing Origin answers 403 `forbidden_origin`. The deploy gate's pinned EXECUTE set for poly_app (`infra/postgres/gate-check.sql`) gains `app.my_entity_members()`.
+
+### @team-lead — 2026-11-30
+
+Correction to my note above: the Origin refusal's code is 403 `cross_origin` (as built and as qa's tests assert), not `forbidden_origin`.
+
+### @team-lead — 2026-11-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/175. Verdict PASS @ 1a6ccd2f; awaiting CI.
+
+### @team-lead — 2026-12-01
+
+Validate passed (verdict PASS, security and architecture reviews PASS with re-checks); CI green on fe599cd0; merging via PR #175. Product code was judged at acca7c81; the four files changed after it are tests only (two component tests, the e2e spec's apostrophe, the layers override pin). Part 2 is POLY-174. Closing.

@@ -1,0 +1,1202 @@
+{
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "in": "cookie",
+        "name": "__Host-poly_handle",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "title": "polycarpic API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/entities": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "founder": {
+                        "type": "boolean"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "ownPerson": {
+                        "type": "boolean"
+                      },
+                      "ownerCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "role": {
+                        "enum": [
+                          "viewer",
+                          "manager",
+                          "owner"
+                        ],
+                        "type": "string"
+                      },
+                      "taxClassification": {
+                        "enum": [
+                          "individual",
+                          "trust_grantor",
+                          "trust_non_grantor",
+                          "business_pass_through",
+                          "business_c_corp",
+                          "parent_joint_filers",
+                          "parent_pass_through"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "type",
+                      "taxClassification",
+                      "role",
+                      "founder",
+                      "ownPerson",
+                      "ownerCount"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The entities, the caller's own Person first"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The entities the caller holds a role on"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
+                        "type": "string"
+                      },
+                      "taxClassification": {
+                        "enum": [
+                          "individual"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "person",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "taxClassification"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
+                        "type": "string"
+                      },
+                      "taxClassification": {
+                        "enum": [
+                          "trust_grantor",
+                          "trust_non_grantor"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "trust",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "taxClassification"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
+                        "type": "string"
+                      },
+                      "taxClassification": {
+                        "enum": [
+                          "business_pass_through",
+                          "business_c_corp"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "business",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "taxClassification"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
+                        "type": "string"
+                      },
+                      "taxClassification": {
+                        "enum": [
+                          "parent_joint_filers",
+                          "parent_pass_through"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "household",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "taxClassification"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
+                        "type": "string"
+                      },
+                      "taxClassification": {
+                        "enum": [
+                          "parent_pass_through"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "holding",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "taxClassification"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "name_taken"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create an entity; the caller becomes its founder and owner"
+      }
+    },
+    "/api/v1/entities/{id}/members": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "founder": {
+                        "type": "boolean"
+                      },
+                      "me": {
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "role": {
+                        "enum": [
+                          "viewer",
+                          "manager",
+                          "owner"
+                        ],
+                        "type": "string"
+                      },
+                      "userId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "userId",
+                      "name",
+                      "role",
+                      "founder",
+                      "me"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The members; a viewer sees only their own row"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: the caller is not a member, or there is no such entity"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The members of an entity the caller may see"
+      }
+    },
+    "/api/v1/entities/{id}/members/{userId}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such member, the caller is not an owner, a raise, the same role, or the caller's own row"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "multi_owner, founder or last_owner"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove another member (owners only)"
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "viewer",
+                      "manager"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "role"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "founder": {
+                      "type": "boolean"
+                    },
+                    "me": {
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "enum": [
+                        "viewer",
+                        "manager",
+                        "owner"
+                      ],
+                      "type": "string"
+                    },
+                    "userId": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "name",
+                    "role",
+                    "founder",
+                    "me"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The member with the new role"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such member, the caller is not an owner, a raise, the same role, or the caller's own row"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "multi_owner, founder or last_owner"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Lower another member's role (owners only)"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Healthy"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not healthy"
+          }
+        },
+        "security": [],
+        "summary": "Whether the app can answer"
+      }
+    }
+  }
+}

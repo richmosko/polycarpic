@@ -1299,3 +1299,35 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** the held raise as written (guessed $120 to $180); the two invitation fixes alone, leaving the design in ARCH unbuilt.
 **Also noted:** the per-entity lock (POLY-166, POLY-M2) is unchanged and is no longer designed as one mechanism with a held raise; POLY-91's ruling says what POLY-166 can rely on.
 **Approved by:** Principal (2026-11-30).
+
+### 2026-11-30 — More access is always an offer the person accepts; the invitation experience (POLY-129 design review)
+**Decision:** a person only ever gains access to an entity by accepting an offer. An invitation to a new member and a raise of an existing member are the same thing: the owner sends an offer of a role, and the person presses Accept on the invitation page, which shows the entity, who made the offer, the role and what it allows. With multi-factor authentication on, Accept takes effect at once; without it, set-up opens after Accept and the role takes effect when it is done. The owner's screen has no direct raise, so no "raise refused" message and no "Invite as manager instead" button. Lowering a role and removing a member stay the owner's direct actions. The database's refusal of a direct raise without multi-factor authentication (migration 0028) stays as the backstop.
+**Also decided in the same review:**
+- The flow in `process/cairn/reviews/POLY-129/flow-proposal.md` (@ b9789d1d) is approved, with seceng's and ux's recommendations: an owner is not told whether an address has an account; the role and what it allows are shown before set-up; an invitation is bound to the invited address; a new account also presses Accept before set-up; no declining without an account.
+- The inviter and the entity are not named before the person has signed in or signed up as the invited address: "That information is already sent in the email invite." No public lookup from a link to names is built.
+- An entity invitation expires after 7 days for now; letting the inviter choose is for later.
+- Anyone who may invite may invite an address with no account, within seceng's caps plus a low cap on how many new accounts one user's invitations can create, set as an instance setting (0 allowed). An invitation with no entity from the UI, and per-user allocations, belong to POLY-173 (instance administration).
+**Why:** the Principal asked twice what "accepting" means, and found that an invited member consents while a raised member does not. One rule gives "accepting" one meaning everywhere; a higher role carries duties (an owner counts for approvals and a sole owner cannot leave) that a person should agree to. No new mechanism is needed: migration 0028 already applies a claimed invitation to a higher role for someone who holds a seat.
+**Alternatives considered:** raises to owner need acceptance and raises to manager are automatic; raises stay automatic with a notice (as built), with "Invite as manager instead" on a refused raise.
+**Approved by:** Principal (2026-11-30).
+
+
+### 2026-12-01 — Accept happens in the app behind "Confirm it's you"; POLY-129 split in two (POLY-129 design review, continued)
+**Decision:** a signed-in person accepts an invitation or a role offer with an Accept button in the app, and Accept opens "Confirm it's you" (password, or a fresh sign-in, plus a code or backup code; or a passkey alone). The emailed link needs the same check and only opens the invitation page. This replaces seceng's proposal (D7) that Accept work only from the emailed link. Seceng's conditions for it are Addendum 4 of `process/cairn/reviews/POLY-129/design-conditions.md` (@ be64959a); the flow is `flow-proposal.md` v4 (@ 8578e20d).
+**Accepted with it:**
+- The token rule now reads: a new account claims an invitation only with its token. An existing account accepts an invitation sent to its own address only by passing Confirm it's you, or, without multi-factor authentication, by completing its first set-up, which emails a code to that address.
+- "Email me the link again" is dropped: a signed-in person sees their own unaccepted invitations and offers in the app, with Accept and Decline.
+- A Confirm it's you check passed within the last five minutes counts.
+**Also decided:**
+- The cap on new accounts is checked when the account is created (D8). The invitee sees "This invitation can't create a new account right now. Ask the person who invited you."; the owner's row says "Couldn't join".
+- The work ships as two PRs: POLY-129 (create entities, entity cards, members list, lowering a role and removing a member, the top-bar switcher) and POLY-174 (invite, accept, role offers). The design is drawn once for both and the Principal reviews the drawn screens before any build.
+**Why:** the Principal on D7: "Someone holding the member's signed in session probably also has gmail opened in the next tab over!" A mailbox link does not prove more than the session does on a shared or stolen machine; a password or passkey check does.
+**Alternatives considered:** Accept only from the emailed link (seceng's D7); one PR for the whole issue.
+**Approved by:** Principal (2026-11-30, 2026-12-01).
+
+### 2026-12-01 — "New entity" may create another Person; drawn screens approved (POLY-129 design review, closed)
+**Decision:** the New entity dialog offers all five types, Person included, so a user can keep separate books for someone with no account (a child's custodial accounts, a relative's). The Principal also approved the drawn screens for both parts @ 9a704190 (DESIGN §5.17; seceng's check `process/cairn/reviews/POLY-129/design-review.md`, no open fails @ 30391572).
+**Why:** it is a real family-office case, the database already allows it, and the alternative puts a child's money on someone else's books.
+**Cost accepted:** a created Person belongs to its creator, and there is no hand-over when that person later signs up. Filed as POLY-175.
+**Alternatives considered:** Person stays one per account, made at sign-up.
+**Approved by:** Principal (2026-12-01).

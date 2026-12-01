@@ -166,6 +166,18 @@ for (const key of ['vera', 'pend', 'idle', 'idlev', 'dina', 'rita'] as const) wr
 // Hilda has an authenticator app and is signed in: the offer's "Add a passkey" for a user who already has a method (O3).
 addPlain('Hilda Held', 'hilda@e2e.test');
 writeSecret('hilda.json', state((await enrolTotp('hilda@e2e.test')).verified));
+// POLY-129 (entities.spec.ts): its own owner, members and entities, so no other spec shares them. Entities are the owner's inserts as
+// poly_app under the marker; seats are superuser statements (Part 1 has no invite); the second owner is the sole owner's own raise.
+const { seedEntityUsers, seedEntities } = await import('./entities-fixtures.ts');
+const entUsers = seedEntityUsers({ db, hash, must });
+// enrolled through the real handler before the entities, which need an enrolled owner
+for (const key of ['mona', 'jolee', 'alexr'] as const) {
+  const f = await enrolTotp(`ent-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `ent-${key}.json`), JSON.stringify(state(f.verified)));
+  if (key === 'mona') writeSecret('ent-mona-secrets.json', { secret: f.secret }); // Confirm it's you before a remove (S13)
+}
+writeFileSync(join(here, '.auth', 'ent-nora.json'), JSON.stringify(state(need(await auth.signIn('ent-nora@e2e.test', PASSWORD), 'nora sign-in'))));
+writeSecret('entities.json', seedEntities({ db, must, asUserSql, users: entUsers }));
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));
 await close();

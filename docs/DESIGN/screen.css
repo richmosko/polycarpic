@@ -2183,3 +2183,66 @@ ol.backup-codes { margin-top: 0; }
 /* A link inside a note takes the note's ink, underlined, so it reads as
    part of the sentence at the note's own measured contrast. */
 .auth-note a { color: inherit; text-decoration: underline; font-weight: 600; }
+
+/* ---------- Entities: members, invitations and offers ----------
+   One list per entity card: seated members first (avatar, name, a quiet
+   second line for an open offer, the role badge, the row menu), then the
+   owner's open invitations under their own eyebrow. A status is always a
+   word or a badge with a label, never colour alone. Role cards in the
+   Invite and Offer role dialogs reuse the set-up dialog's .factor-choice
+   cards, stacked one per row. */
+.member-list { margin-top: 8px; }
+.member-list .member-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto 28px; column-gap: 10px; row-gap: 6px; align-items: center; }
+.member-row .member-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.member-row .member-sub { font-size: 12px; color: var(--muted-foreground); }
+.member-row .member-sub strong { color: var(--foreground); font-weight: 500; }
+.member-row .cap-badges { justify-content: flex-end; }
+.member-row .member-buttons { display: flex; align-items: center; gap: 4px; }
+.member-row .member-buttons .btn-sm { padding: 4px 8px; }
+.member-row .icon-btn { width: 28px; height: 28px; }
+.member-row-menu { position: relative; }
+.member-row-menu .more-menu { width: 220px; }
+.more-menu a.popover-item { text-decoration: none; color: inherit; }
+.more-menu a.popover-item.destructive { color: var(--destructive); }
+.popover-item[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.member-list-note { font-size: 12px; color: var(--muted-foreground); margin: 8px 0 0; }
+.member-list-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.member-list-actions .card-sub { flex: 1 1 220px; }
+.factor-choice.role-choice { grid-template-columns: 1fr; gap: 8px; }
+.factor-choice.role-choice .fork-card { gap: 2px; padding: 10px 14px; }
+.inline-confirm { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 13px; }
+.inline-confirm .icon { flex: none; margin-top: 1px; color: var(--primary); }
+.page-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head-row .page-title { margin: 0; }
+/* The notifications panel, opened from the avatar popover: anchored over
+   the sidebar's foot on desktop, the screen's width less a margin on a
+   phone. */
+.notif-panel { position: fixed; left: 16px; bottom: 72px; width: 400px; max-height: calc(100vh - 96px); overflow-y: auto; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); padding: 12px 16px; z-index: 40; }
+.notif-panel .notice:first-child { border-top: none; }
+.notif-panel .notice-actions { grid-column: 2 / -1; }
+.offer-terms { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 14px; text-align: left; }
+.offer-terms dt { font-size: 12px; color: var(--muted-foreground); }
+.offer-terms dd { margin: 0 0 8px; }
+.offer-terms dd:last-child { margin-bottom: 0; }
+@media (max-width: 760px) {
+  .notif-panel { left: 12px; right: 12px; width: auto; bottom: 12px; }
+  .member-list .member-row { grid-template-columns: 28px minmax(0, 1fr) auto 28px; }
+  .member-list .member-row .member-buttons { grid-column: 2 / -1; grid-row: 2; }
+  .member-list .member-row .member-buttons:empty { display: none; }
+}
+/* The invitation page's signed-out choice: two cards side by side, a
+   choice and not a sequence, so the pane is wider than Sign in's. */
+.auth-form-inner.auth-form-inner--wide { max-width: 520px; }
+.auth-form-inner .factor-choice.invite-fork .fork-card { display: flex; flex-direction: column; gap: 8px; }
+.auth-form-inner .factor-choice.invite-fork .fork-card .btn { align-self: stretch; justify-content: center; margin-top: auto; }
+.factor-choice.type-choice { gap: 8px; }
+.factor-choice.type-choice .fork-card { gap: 2px; padding: 10px 14px; }
+.factor-choice.type-choice .fork-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* Other ways to confirm, in Confirm it's you and the set-up dialog: a matched
+   pair of quiet buttons, each with its icon, on one baseline; they stack
+   when the line is too narrow. No separator between them. */
+.alt-methods { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin: -4px 0 4px; }
+.alt-methods .btn { font-family: inherit; padding-left: 0; padding-right: 0; color: var(--foreground); font-weight: 500; }
+.alt-methods .btn:hover { background: transparent; text-decoration: underline; }
+@media (max-width: 760px) { .alt-methods { flex-direction: column; align-items: flex-start; gap: 0; } }

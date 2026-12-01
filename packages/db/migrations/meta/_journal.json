@@ -204,6 +204,13 @@
       "when": 1796063665573,
       "tag": "0028_role_raise_refusal",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796105580993,
+      "tag": "0029_entity_members",
+      "breakpoints": true
     }
   ]
 }

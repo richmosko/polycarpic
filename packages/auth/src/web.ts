@@ -1,12 +1,30 @@
 // @poly/auth/web (POLY-153 R7): what apps/web may import. It imports neither better-auth nor @poly/db/auth, and no file outside
 // packages/auth/src/web*: web holds no BetterAuth instance and no secret, and asks nobody who is signed in. It hands Postgres the
 // __Host-poly_handle cookie (withSession); the database hashes and checks it in app.enter_session.
-import { withSession } from '@poly/db';
-import { landingEntity } from '@poly/tenancy';
+import { sql, withSession, type Tx } from '@poly/db';
+import {
+  createEntity,
+  CREATABLE_TYPES,
+  EntityRefused,
+  landingEntity,
+  listMyEntities as entitiesOf,
+  lowerMember,
+  myEntityMembers as membersOf,
+  removeMember,
+  TAX_BY_TYPE,
+  type CreatableType,
+  type EntityMember,
+  type EntityRefusal,
+  type EntitySummary,
+  type LowerRole,
+  type Role,
+  type TaxClassification,
+} from '@poly/tenancy';
 import { readSecondStep, type SecondStep } from './web/second-step.ts';
 import { HttpError, listSessions, revokeSession, type SessionRow } from './web/sessions.ts';
 
 export { HttpError, listSessions, revokeSession, type SessionRow, type SecondStep };
+export { CREATABLE_TYPES, TAX_BY_TYPE, type CreatableType, type EntityMember, type EntitySummary, type LowerRole, type Role, type TaxClassification };
 
 export type ShellSession = {
   user: { id: string; name: string; image: string | null };
@@ -26,3 +44,57 @@ export const myLandingEntity = (handle: string): Promise<string | null> => withS
 
 /** Settings → Sign-in and second step for the request's handle (POLY-150 R2): the state read, never a secret. */
 export const mySecondStep = (handle: string): Promise<{ secondStep: SecondStep; recentAuthOk: boolean }> => withSession(handle, (tx) => readSecondStep(tx));
+
+const REFUSAL_STATUS: Record<EntityRefusal, number> = {
+  invalid: 400,
+  second_step_required: 403,
+  not_found: 404,
+  name_taken: 409,
+  multi_owner: 409,
+  founder: 409,
+  last_owner: 409,
+};
+/** A command's named refusal as the HttpError a route answers with; anything else is thrown as it came. */
+async function refusals<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (e) {
+    if (e instanceof EntityRefused) throw new HttpError(REFUSAL_STATUS[e.code], e.code);
+    throw e;
+  }
+}
+
+/** The entities the signed-in user holds a role on, their own Person first (POLY-129 R2). */
+export const listMyEntities = (handle: string): Promise<EntitySummary[]> => withSession(handle, (tx) => entitiesOf(tx));
+/** Every member row the signed-in user may see, across their entities. */
+export const myEntityMembers = (handle: string): Promise<EntityMember[]> => withSession(handle, (tx) => membersOf(tx));
+export const createMyEntity = (handle: string, args: { name: string; type: CreatableType; tax: TaxClassification }): Promise<{ id: string }> =>
+  refusals(withSession(handle, (tx) => createEntity(tx, args)));
+/**
+ * Step-up for a lower or a remove (SECURITY 4.2; seceng S13): the database says whether this session confirmed it's you in the last
+ * 5 minutes. It is the first statement of the write's own transaction, so nothing of the target is read before it, and the window
+ * cannot lapse between check and write.
+ */
+async function requireStepUp(tx: Tx): Promise<void> {
+  const r = await tx.execute<{ ok: boolean }>(sql`SELECT app.recent_auth_ok() AS ok`);
+  if (r.rows[0]?.ok !== true) throw new HttpError(403, 'step_up_required');
+}
+
+/** Lowers another member's role and returns that member as the caller now sees them. */
+export const lowerMyMember = (handle: string, args: { entity: string; user: string; role: LowerRole }): Promise<EntityMember> =>
+  refusals(
+    withSession(handle, async (tx) => {
+      await requireStepUp(tx);
+      await lowerMember(tx, args);
+      const row = (await membersOf(tx)).find((m) => m.entityId === args.entity.toLowerCase() && m.userId === args.user.toLowerCase());
+      if (!row) throw new Error('lowerMyMember: the lowered member is not visible to the owner');
+      return row;
+    }),
+  );
+export const removeMyMember = (handle: string, args: { entity: string; user: string }): Promise<void> =>
+  refusals(
+    withSession(handle, async (tx) => {
+      await requireStepUp(tx);
+      await removeMember(tx, args);
+    }),
+  );

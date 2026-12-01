@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
   import EntitySelector from './EntitySelector.svelte';
+  import { currentEntity, entityLabel } from './entity-switcher';
   import { NAV } from './nav';
 
   let {
@@ -9,7 +10,8 @@
     more,
   }: { ontoggle: () => void; more?: Snippet } = $props();
 
-  const heldLabel = $derived(page.data.held && page.data.session ? `${page.data.session.user.name} (Person)` : undefined);
+  const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
+  const entities = $derived<{ id: string; name: string }[]>(page.data.switcher ?? []);
   const title = $derived(NAV.find((n) => n.href === page.url.pathname)?.label ?? 'polycarpic');
 </script>
 
@@ -34,6 +36,6 @@
       <li><h1 aria-current="page" class="font-heading truncate text-base font-semibold">{title}</h1></li>
     </ol>
   </nav>
-  <EntitySelector entities={[]} current={null} {heldLabel} />
+  <EntitySelector {entities} current={currentEntity(entities, page.url)} {heldLabel} />
   {#if more}{@render more()}{/if}
 </header>

@@ -36,7 +36,8 @@
     "@poly/tenancy": "workspace:*",
     "@poly/ui": "workspace:*",
     "bits-ui": "2.20.6",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
