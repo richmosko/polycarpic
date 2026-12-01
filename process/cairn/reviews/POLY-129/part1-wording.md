@@ -51,3 +51,28 @@ Each classification gets its own help line; the two shared lines (T and A) are r
 ### The dialog's default type
 
 The mock shows Trust selected only because its example is "Family Trust". The built dialog opens with **no type selected**. The Tax classification field appears once a type is chosen, and Create entity stays `aria-disabled` until then, described by "Choose a type." A preselected Trust would steer people who came to make a Household or a Person.
+
+## Lower and Remove: Confirm it's you
+
+SECURITY §4.2 asks for a fresh check before lowering a role or removing a member. Drawn in `entities-access.html` `#lower-confirm` → `#lower-confirm-you` → `#lowered` and `#remove-confirm` → `#remove-confirm-you` → `#removed`.
+
+**Sequence.**
+1. The row menu's **Lower to <role>** or **Remove from <entity>** opens the drawn confirmation, with the Part 1 text in this file's table and the same buttons: Cancel · **Lower to viewer**, or Cancel · **Remove** (destructive).
+2. Its primary button opens **Confirm it's you**. It is skipped when a check passed in the last 5 minutes; the change then applies straight from step 1.
+3. Once confirmed, the change applies at once. A `role="status"` line above the cards confirms it, and the row updates.
+
+**Confirm it's you, per action.** The title is "Confirm it's you" for both. The body is the standard one: password and code fields, then **Use a passkey instead** and **Use a backup code**. A Google- or GitHub-only account gets the standard "sign in again" variant.
+
+| Action | Subtitle | Buttons |
+|---|---|---|
+| Lower | "Lowering Jo Lee to viewer on Family Trust needs a fresh check. You won’t be asked again for 5 minutes." | Cancel · **Confirm and lower** (primary) |
+| Remove | "Removing Jo Lee from Family Trust needs a fresh check. You won’t be asked again for 5 minutes." | Cancel · **Confirm and remove** (destructive) |
+
+The subtitle uses the target role's lower-case name: "to manager" or "to viewer".
+
+**After it applies.**
+- Lower: "Jo Lee is now a viewer of Family Trust."
+- Remove: "Jo Lee was removed from Family Trust."
+- Part 2 adds " Their offer of <role> was withdrawn." when an offer was open.
+
+**Cancel.** Cancel at either step closes the dialog and changes nothing. The row stays as it was, no message shows, and focus returns to the row's menu button. A wrong password or code, codes paused, or a busy server show the standard Confirm it's you messages (`settings.html#step-up-states`), and nothing applies.
