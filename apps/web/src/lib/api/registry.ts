@@ -32,6 +32,7 @@ const changing = {
 const notJson = refusal('unsupported_media_type: the body is not application/json');
 const memberRefusals = {
   ...changing,
+  403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)'),
   404: refusal("not_found: no such member, the caller is not an owner, a raise, the same role, or the caller's own row"),
   409: refusal('multi_owner, founder or last_owner'),
 };
