@@ -80,7 +80,7 @@ Unchanged from Part 1: the Lower/Remove titles, buttons, Confirm it's you subtit
 
 - Ana Silva joined Family Trust as a viewer. — meta: Joined · Dec 1
 - kim@example.com declined your invitation to Family Trust. — meta: Declined · Nov 29 — **Open Entities** (the one wording for a declined invitation and a declined offer alike; no send action on the notice: the row on Entities offers Re-invite or Offer again)
-- ron@example.com couldn’t join Family Trust: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite. — meta: Couldn’t join · Nov 28 — **Re-invite**
+- ron@example.com couldn’t join Family Trust: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite. — meta: Couldn’t join · Nov 28 — **Open Entities** (no send action on the notice; the row there offers Re-invite)
 - Invitation or offer cancelled by an owner offer accepted elsewhere (one notice per cancelled row, to its sender): Your invitation to ana@example.com for Family Trust was cancelled: Family Trust now has two owners. — meta: Cancelled · Dec 2. For an offer: Your offer of manager to Alex Rivera on Family Trust was cancelled: Family Trust now has two owners. No button.
 - Notifications, empty (any user): No notifications. (one muted line in the panel, no icon, no button)
 
