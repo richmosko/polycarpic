@@ -11,7 +11,7 @@
   }: { ontoggle: () => void; more?: Snippet } = $props();
 
   const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
-  const entities = $derived<{ id: string; name: string }[]>(page.data.entities ?? []);
+  const entities = $derived<{ id: string; name: string }[]>(page.data.switcher ?? []);
   const title = $derived(NAV.find((n) => n.href === page.url.pathname)?.label ?? 'polycarpic');
 </script>
 
