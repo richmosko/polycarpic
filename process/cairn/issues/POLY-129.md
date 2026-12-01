@@ -1,7 +1,7 @@
 ---
 id: POLY-129
 title: Entities screen: create, members, invite
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -11,7 +11,7 @@ labels: [story, tenancy]
 priority: null
 pr: https://github.com/richmosko/polycarpic/pull/175
 created: 2026-11-08
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 Gap filed at POLY-126's trace: POLY-M1's definition of done says a user "creates an entity, and grants another user a viewer membership", and POLY-106 checks it end to end, but no issue built the screen or the API. The Entities screen per ARCH §2.4 (EntityList, MembershipList, the invite command → packages/tenancy) and DESIGN #flow-entity-membership: create a Person, Trust, Business, Household or Holding; list members with their role in force; invite a user as viewer, manager or owner. Creating an entity and granting access are forcing actions for the second step (POLY-89). The founder and multi-owner gate are POLY-90, held raises POLY-91, the cap table POLY-93; this issue only calls them.
@@ -126,3 +126,7 @@ Correction to my note above: the Origin refusal's code is 403 `cross_origin` (as
 ### @team-lead — 2026-11-30
 
 PR opened: https://github.com/richmosko/polycarpic/pull/175. Verdict PASS @ 1a6ccd2f; awaiting CI.
+
+### @team-lead — 2026-12-01
+
+Validate passed (verdict PASS, security and architecture reviews PASS with re-checks); CI green on fe599cd0; merging via PR #175. Product code was judged at acca7c81; the four files changed after it are tests only (two component tests, the e2e spec's apostrophe, the layers override pin). Part 2 is POLY-174. Closing.

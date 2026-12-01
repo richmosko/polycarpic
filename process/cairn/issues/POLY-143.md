@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: null
 pr: null
 created: 2026-11-12
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 loops. None blocks a feature; each is taken when the `db` job's same-day median on `main` nears its 100 s warning budget, or when a loop is already in the files concerned. The timing rule these serve: a loop's cost is the branch's battery-step median minus `main`'s at the merge base, same session, at least three runs each (POLY-87 ruling, "Timing guard").
@@ -142,3 +142,7 @@ From POLY-129's security review (`process/cairn/reviews/POLY-129/security-review
 ### @team-lead — 2026-11-30
 
 From POLY-129's architecture review (2026-12-01): `tests/db/vitest.config.ts` sets `oxc: { tsconfig: false }` for every tests/db file behind an `as never` cast, so a vitest upgrade that renames the key drops it without a type error. Pin it with a test or a typed option.
+
+### @team-lead — 2026-12-01
+
+Third occurrence of the port flake: PR #175's first run, db job, tests/db/auth-service-main.test.ts, listen EADDRINUSE 0.0.0.0:42508 (2026-12-01); green on the next run. Also from POLY-129: add tests/layers in a clean checkout (no apps/web/.svelte-kit, no apps/web/node_modules/$app) to the pre-PR checks; CI caught two layers failures local runs missed.
