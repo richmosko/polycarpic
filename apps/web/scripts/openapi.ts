@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { registry, type ApiRoute } from '../src/lib/api/registry.ts';
+import { ROUTES, type ApiRoute } from '../src/lib/api/registry.ts';
 
 const OUT_DIR = fileURLToPath(new URL('../openapi/', import.meta.url));
 const SESSION = 'session';
@@ -46,7 +46,7 @@ function sorted(value: unknown): unknown {
 }
 
 const paths: Record<string, Record<string, unknown>> = {};
-for (const route of registry) (paths[route.path] ??= {})[route.method.toLowerCase()] = operation(route);
+for (const route of ROUTES) (paths[route.path] ??= {})[route.method.toLowerCase()] = operation(route);
 
 const document = {
   openapi: '3.1.0',

@@ -36,7 +36,7 @@ const memberRefusals = {
   409: refusal('multi_owner, founder or last_owner'),
 };
 
-export const registry: readonly ApiRoute[] = [
+export const ROUTES: readonly ApiRoute[] = [
   {
     method: 'GET',
     path: '/api/v1/health',
