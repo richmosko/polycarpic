@@ -1,0 +1,262 @@
+// POLY-129 Part 1 (ruling process/cairn/reviews/POLY-129/ruling.md §R4, §R5; strings: part1-wording.md; states:
+// docs/DESIGN/styled-screens/entities-access.html): the Entities screen, the create dialog, the row menu and the top-bar switcher on the
+// running server. Titles end [red if: <mutation>].
+//
+// Hooks the build provides (DESIGN draws no test ids): each entity card is data-testid="entity-card" and holds the entity's name; each
+// member row in it is data-testid="member-row". Everything else is found by role, label and the drawn text.
+import { expect, test, request as playwrightRequest, type Locator, type Page } from '@playwright/test';
+import { base, enrolByAppToCodes, seed } from './support.ts';
+import type { SeededEntities } from './entities-fixtures.ts';
+
+const state = (who: string) => ({ storageState: `tests/e2e/.auth/ent-${who}.json` });
+const MULTI_REASON = 'With two owners, changes to an owner need co-owner approval, which isn’t available yet.';
+const VIEWER_NOTE = 'Owners and managers see the full members list.';
+const ONLY_YOU = 'Only you. Create a Person, Trust, Business, Household or Holding from New entity.';
+
+/** The card whose entity has exactly this name. */
+const card = (page: Page, name: string): Locator => page.getByTestId('entity-card').filter({ has: page.getByText(name, { exact: true }) });
+const memberRow = (c: Locator, name: string): Locator => c.getByTestId('member-row').filter({ has: c.page().getByText(name, { exact: true }) });
+const actions = (page: Page, name: string): Locator => page.getByRole('button', { name: `Actions for ${name}`, exact: true });
+const switcher = (page: Page): Locator => page.getByTestId('top-row').locator('button[aria-haspopup="menu"]').first();
+async function open(page: Page): Promise<void> {
+  await page.goto(`${base}/entities`);
+  await page.waitForLoadState('networkidle');
+}
+/** Part 1 draws no invitation and no offer anywhere. */
+async function expectNoPart2(page: Page, where: string): Promise<void> {
+  await expect(page.getByRole('button', { name: /invite|offer/i }), where).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /invite|offer/i }), where).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /invite|offer/i }), where).toHaveCount(0);
+}
+const apiList = async (page: Page): Promise<{ id: string; name: string; type: string; ownPerson: boolean }[]> => {
+  const r = await page.request.get(`${base}/api/v1/entities`);
+  expect(r.status()).toBe(200);
+  return r.json();
+};
+async function createInDialog(page: Page, name: string, type: string): Promise<Locator> {
+  await page.getByRole('button', { name: 'New entity', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: 'New entity' });
+  await expect(dlg).toBeVisible();
+  await dlg.getByLabel('Name', { exact: true }).fill(name);
+  await dlg.getByRole('radio', { name: new RegExp(`^\\s*${type}\\b`) }).click();
+  await dlg.getByRole('button', { name: 'Create entity', exact: true }).click();
+  return dlg;
+}
+
+test.describe('the owner', () => {
+  test.use(state('mona'));
+
+  test('a card per membership, every member with name, role and Founder; no invitation or offer control (criterion 2)  [red if: a card or a member is missing, Founder is wrong, or a Part 2 control is drawn]', async ({ page }) => {
+    await open(page);
+    for (const name of ['Mona Owner', 'Family Trust', 'The Moskos', 'Ledger Trust']) await expect(card(page, name), name).toHaveCount(1);
+    await expect(page.getByTestId('entity-card').first(), 'the own Person is first').toContainText('Mona Owner');
+    const trust = card(page, 'Family Trust');
+    await expect(trust.getByTestId('member-row')).toHaveCount(3);
+    await expect(memberRow(trust, 'You')).toContainText('Owner');
+    await expect(memberRow(trust, 'You')).toContainText('Founder');
+    await expect(memberRow(trust, 'Jo Lee')).toContainText('Manager');
+    await expect(memberRow(trust, 'Alex Rivera')).toContainText('Viewer');
+    await expect(memberRow(trust, 'Jo Lee')).not.toContainText('Founder');
+    await expectNoPart2(page, '/entities');
+    await expect(page.locator('main'), 'no address is shown').not.toContainText('@e2e.test');
+  });
+
+  test('the row menu lists only what is below the member, and none on your own row (criterion 3)  [red if: your own row has a menu, or a menu offers a raise]', async ({ page }) => {
+    await open(page);
+    await expect(memberRow(card(page, 'Family Trust'), 'You').getByRole('button')).toHaveCount(0);
+    await actions(page, 'Jo Lee').click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Lower to viewer', 'Remove from Family Trust']);
+    await page.keyboard.press('Escape');
+    await actions(page, 'Alex Rivera').click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Remove from Family Trust']);
+  });
+
+  test('on a two-owner entity the other owner\'s actions are unavailable with the reason; the viewer row stays available (criterion 4)  [red if: the owner actions are live or unexplained, or the viewer row is disabled too]', async ({ page }) => {
+    await open(page);
+    await actions(page, 'Sam Mosko').click();
+    const items = page.getByRole('menuitem');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toContainText('Lower to manager');
+    await expect(items.nth(1)).toContainText('Remove from The Moskos');
+    for (const i of [0, 1]) await expect(items.nth(i)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menu')).toContainText(MULTI_REASON);
+    await items.nth(1).click({ force: true });
+    await expect(page.getByRole('dialog'), 'an unavailable action opens no confirmation').toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await actions(page, 'Kai Mosko').click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Remove from The Moskos']);
+    await expect(page.getByRole('menuitem')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('lower: the drawn confirmation; Cancel changes nothing, confirming lowers the member (criterion 3)  [red if: the change applies without the confirmation or after Cancel, or the text is not the Part 1 text]', async ({ page }) => {
+    const writes: string[] = [];
+    page.on('request', (r) => { if (r.method() !== 'GET' && new URL(r.url()).pathname.startsWith('/api/v1/')) writes.push(r.method()); });
+    await open(page);
+    const row = memberRow(card(page, 'Ledger Trust'), 'Lee Lower');
+    await expect(row).toContainText('Manager');
+    const ask = async () => {
+      await actions(page, 'Lee Lower').click();
+      await page.getByRole('menuitem', { name: 'Lower to viewer' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Lower Lee Lower to viewer?' });
+      await expect(dlg).toBeVisible();
+      return dlg;
+    };
+    const first = await ask();
+    await expect(first).toContainText('Lee Lower will no longer be able to record or edit transactions on Ledger Trust. They keep read access.');
+    await expect(first).toContainText('This applies at once.');
+    await expect(first).not.toContainText(/offer|withdrawn/i);
+    await first.getByRole('button', { name: 'Cancel' }).click();
+    await expect(first).toBeHidden();
+    expect(writes).toEqual([]);
+    await expect(row).toContainText('Manager');
+    await (await ask()).getByRole('button', { name: 'Lower to viewer', exact: true }).click();
+    await expect(row).toContainText('Viewer');
+    expect(writes).toEqual(['PATCH']);
+    await page.reload();
+    await expect(memberRow(card(page, 'Ledger Trust'), 'Lee Lower')).toContainText('Viewer');
+  });
+
+  test('remove: the drawn confirmation, then the row is gone (criterion 3)  [red if: the member stays, or the text is not the Part 1 text]', async ({ page }) => {
+    await open(page);
+    await actions(page, 'Remy Remove').click();
+    await page.getByRole('menuitem', { name: 'Remove from Ledger Trust' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Remove Remy Remove from Ledger Trust?' });
+    await expect(dlg).toContainText('Remy Remove loses access to Ledger Trust at once. Their own entities are not affected.');
+    await expect(dlg).not.toContainText(/offer|withdrawn/i);
+    await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(dlg).toBeHidden();
+    await expect(memberRow(card(page, 'Ledger Trust'), 'Remy Remove')).toHaveCount(0);
+    await page.reload();
+    await expect(memberRow(card(page, 'Ledger Trust'), 'Remy Remove')).toHaveCount(0);
+  });
+
+  test('create: the five types, then a Business and a Person appear as cards and in the switcher (criteria 1, 6)  [red if: a type is missing, the page is not refreshed, or the switcher keeps the old list]', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'New entity', exact: true }).click();
+    const dlg = page.getByRole('dialog', { name: 'New entity' });
+    await expect(dlg).toContainText('Each entity keeps its own books.');
+    await expect(dlg).not.toContainText('You can share it with others');
+    await expect(dlg.getByRole('radiogroup', { name: 'Type' }).getByRole('radio')).toHaveText([/^\s*Person/, /^\s*Trust/, /^\s*Business/, /^\s*Household/, /^\s*Holding/]);
+    await expect(dlg.getByLabel('Tax classification')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    for (const [name, type] of [['E2E Books', 'Business'], ['Grandma Ada', 'Person']] as const) {
+      await expect(await createInDialog(page, name, type)).toBeHidden();
+      await expect(card(page, name), name).toHaveCount(1);
+      await expect(card(page, name)).toContainText(type);
+      await expect(memberRow(card(page, name), 'You')).toContainText('Founder');
+    }
+    const listed = await apiList(page);
+    expect(listed.filter((e) => e.ownPerson).map((e) => e.name), 'the sign-up Person stays the only own Person').toEqual(['Mona Owner']);
+    expect(listed.find((e) => e.name === 'Grandma Ada')?.type).toBe('person');
+    await switcher(page).click();
+    for (const name of ['E2E Books', 'Grandma Ada']) await expect(page.getByRole('menuitemradio', { name }), name).toHaveCount(1);
+  });
+
+  test('a name the user already has shows the drawn text and keeps the dialog (criterion 1)  [red if: the 409 closes the dialog, shows another text or creates a second entity]', async ({ page }) => {
+    await open(page);
+    const before = (await apiList(page)).filter((e) => e.name === 'Family Trust').length;
+    const dlg = await createInDialog(page, 'Family Trust', 'Trust');
+    await expect(dlg).toContainText('You already have an entity named Family Trust. Choose another name.');
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByLabel('Name', { exact: true })).toHaveValue('Family Trust');
+    expect((await apiList(page)).filter((e) => e.name === 'Family Trust')).toHaveLength(before);
+  });
+
+  test('the switcher lists every entity, ends with Manage entities, and opens the chosen entity\'s dashboard (criterion 6)  [red if: an entity is missing, Manage entities is not last, or choosing goes nowhere]', async ({ page }) => {
+    const { familyTrust } = seed<SeededEntities>('entities.json');
+    await page.goto(`${base}/dashboard`);
+    await page.waitForLoadState('networkidle');
+    const names = (await apiList(page)).map((e) => e.name);
+    await switcher(page).click();
+    const menu = page.getByRole('menu');
+    for (const name of names) await expect(menu.getByRole('menuitemradio', { name }), name).toHaveCount(1);
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(names.length);
+    await expect(menu.locator('[role^="menuitem"], a').last()).toHaveText('Manage entities');
+    await menu.getByText('Family Trust', { exact: true }).click();
+    await page.waitForURL((u) => u.pathname === '/dashboard' && u.searchParams.get('entity') === familyTrust);
+    await expect(switcher(page)).toContainText('Family Trust');
+    await switcher(page).click();
+    await page.getByRole('menu').getByText('Manage entities', { exact: true }).click();
+    await page.waitForURL((u) => u.pathname === '/entities');
+  });
+
+  test('the running server: a cross-origin form post is refused 403 and creates nothing; same-origin JSON creates (criterion 8, C-06)  [red if: a forged form reaches the create on the built server]', async ({ page }) => {
+    await open(page);
+    const forged = await page.request.post(`${base}/api/v1/entities`, { headers: { origin: 'https://evil.example' }, form: { name: 'Forged By Form', type: 'trust', taxClassification: 'trust_grantor' } });
+    expect(forged.status()).toBe(403);
+    const plain = await page.request.post(`${base}/api/v1/entities`, { headers: { origin: base, 'content-type': 'text/plain' }, data: JSON.stringify({ name: 'Forged As Text', type: 'trust', taxClassification: 'trust_grantor' }) });
+    expect(plain.status()).toBe(415);
+    expect((await apiList(page)).map((e) => e.name).filter((n) => n.startsWith('Forged'))).toEqual([]);
+    const ok = await page.request.post(`${base}/api/v1/entities`, { headers: { origin: base }, data: { name: 'Sent As Json', type: 'trust', taxClassification: 'trust_grantor' } });
+    expect(ok.status(), await ok.text()).toBe(201);
+  });
+});
+
+test.describe('signed out', () => {
+  test('the running server answers /api/v1/entities 401 as JSON, never a redirect (criterion 8)  [red if: the built server redirects the API to sign-in]', async () => {
+    const api = await playwrightRequest.newContext({ storageState: { cookies: [], origins: [] } });
+    try {
+      const r = await api.get(`${base}/api/v1/entities`, { maxRedirects: 0 });
+      expect(r.status()).toBe(401);
+      expect(await r.json()).toEqual({ code: 'unauthenticated' });
+      expect(r.headers()['cache-control']).toContain('no-store');
+    } finally { await api.dispose(); }
+  });
+});
+
+test.describe('a manager', () => {
+  test.use(state('jolee'));
+  test('sees every member of the entity and no row menu (criterion 3)  [red if: a manager gets a menu, or sees only their own row]', async ({ page }) => {
+    await open(page);
+    const trust = card(page, 'Family Trust');
+    await expect(trust.getByTestId('member-row')).toHaveCount(3);
+    await expect(memberRow(trust, 'You')).toContainText('Manager');
+    await expect(memberRow(trust, 'Mona Owner')).toContainText('Founder');
+    await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
+    await expect(trust).not.toContainText(VIEWER_NOTE);
+  });
+});
+
+test.describe('a viewer', () => {
+  test.use(state('alexr'));
+  test('sees their own row only, the viewer note, no row menu and nobody else\'s name (criteria 2, 3)  [red if: another member is shown, or named anywhere in the page\'s data]', async ({ page }) => {
+    await open(page);
+    const trust = card(page, 'Family Trust');
+    await expect(trust.getByTestId('member-row')).toHaveCount(1);
+    await expect(memberRow(trust, 'You')).toContainText('Viewer');
+    await expect(trust).toContainText(VIEWER_NOTE);
+    await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
+    await expectNoPart2(page, 'viewer');
+    const data = await (await page.request.get(`${base}/entities/__data.json`)).text();
+    for (const other of ['Mona Owner', 'Jo Lee']) {
+      expect(data, other).not.toContain(other);
+      await expect(page.locator('body')).not.toContainText(other);
+    }
+  });
+});
+
+test.describe('a user with no multi-factor authentication', () => {
+  test.use(state('nora'));
+  test('only their own Person; Create takes them through set-up and then creates what they entered (criteria 1, 5)  [red if: the entity is refused and lost, created before set-up, or the entered values are asked again]', async ({ page }) => {
+    const posts: number[] = [];
+    page.on('response', (r) => { if (r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/entities') posts.push(r.status()); });
+    await open(page);
+    await expect(page.getByTestId('entity-card')).toHaveCount(1);
+    await expect(card(page, 'Nora New')).toContainText(ONLY_YOU);
+    await expect(page.locator('main')).not.toContainText('Invite someone');
+    await createInDialog(page, 'Nora Trust', 'Trust');
+    const setup = page.getByRole('dialog', { name: 'Set up multi-factor authentication first' });
+    await expect(setup).toBeVisible();
+    await expect(setup).toContainText('Creating Nora Trust makes you its owner.');
+    expect((await apiList(page)).map((e) => e.name), 'nothing is created before set-up').toEqual(['Nora New']);
+    await enrolByAppToCodes(page, 'ent-nora@e2e.test');
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel(/I have saved these codes/i).check();
+    await dlg.getByRole('button', { name: 'Finish' }).click();
+    await dlg.getByRole('button', { name: 'Done' }).click();
+    await expect(card(page, 'Nora Trust')).toHaveCount(1);
+    await expect(memberRow(card(page, 'Nora Trust'), 'You')).toContainText('Founder');
+    expect(posts.at(-1), 'the create that applied').toBe(201);
+    expect(posts.filter((s) => s === 201)).toHaveLength(1);
+  });
+});

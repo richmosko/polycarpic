@@ -173,3 +173,23 @@ describe('and the positive cases: a method that is not the last is removed after
     expect(x === null ? 'deleted' : sig(x), 'an unverified row, deleted by its own user').toBe('deleted');
   });
 });
+
+// POLY-129 S12 (a pin, not [red]: the guard already keys on self_user_id): a Person the user created has no self_user_id, so holding
+// it is a role beyond their own unshared Person, and the last method stays.
+describe('POLY-129 S12: the owner of a created Person cannot remove their last method', () => {
+  const rows = (uid: string) => `SELECT 1 FROM public.two_factor WHERE user_id = '${uid}'`;
+  const delTotp = 'DELETE FROM public.two_factor WHERE user_id = $1';
+
+  it('with their own Person only, the last method goes; with a created Person too, it is refused 42501 second_step_required [red if: the guard exempts every Person type, or every entity the user founded]', async () => {
+    const free = await user({ totp: true });
+    // removing the authenticator app also clears the flag, in the same transaction (app.two_factor_consistent, deferred)
+    const off = await fails(fx.committed('poly_auth', free.id, session(free.id, true), async (q) => { await q(delTotp, [free.id]); await q('SELECT app.set_two_factor_enabled($1)', [false]); }));
+    expect(off, 'positive: own Person only').toBeNull();
+    expect(count(rows(free.id))).toBe(0);
+
+    const u = await user({ totp: true });
+    await fx.committed('poly_app', u.id, null, (q) => q(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'person'), $1, 'individual')`, [`Created ${u.id}`]));
+    expect(count(`SELECT 1 FROM public.entity WHERE name = 'Created ${u.id}' AND self_user_id IS NULL AND founding_owner_user_id = '${u.id}'`)).toBe(1);
+    expect(await refused(u.id, session(u.id, true), delTotp, [u.id], rows(u.id))).toBe(LAST);
+  });
+});

@@ -1,11 +1,13 @@
 // POLY-129 Part 1 (ruling process/cairn/reviews/POLY-129/ruling.md §R2, §R3, §R6; seceng-conditions.md S1, S7-S11): the /api/v1
 // entity routes on a real database, through the real hooks (helpers/web-api.ts). Every refusal asserts its status AND its code, and
 // has a positive case. Titles end [red if: <mutation>].
+// The ruling names no code for the 415 and the foreign-Origin 403; UNSUPPORTED and FORBIDDEN_ORIGIN below are what qa and backend agreed.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { stage } from './helpers/founder';
+import { FOUNDER_MSG, raise, stage } from './helpers/founder';
+import { sessionWithHandle } from './helpers/handle';
 import { must } from './helpers/sql';
-import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
+import { ORIGIN, api, connect, disconnect, refusal, refused, signedIn, type Method, type Opts } from './helpers/web-api';
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
@@ -169,5 +171,396 @@ describe('POST /api/v1/entities', () => {
     const got = await stage(db, { role: 'poly_app', user: u.id }, (q) =>
       q(`INSERT INTO public.entity (type_id, name, tax_classification, self_user_id) SELECT id, 'Second self', 'individual', $1 FROM public.entity_type WHERE system_key = 'person'`, [u.id]));
     expect({ at: got.at, code: got.refusal?.code, constraint: got.refusal?.constraint }).toEqual({ at: 'statement', code: '23505', constraint: 'entity_self_user_id_unique' });
+  });
+});
+
+// ============================================================================ members, lower, remove
+type Person = ReturnType<typeof signedIn>;
+const NOWHERE = '00000000-0000-4000-8000-00000000dead';
+const membersPath = (entity: string) => `/api/v1/entities/${entity}/members`;
+const memberPath = (entity: string, user: string) => `${membersPath(entity)}/${user}`;
+const getMembers = (who: Person, entity: string) => api('GET', membersPath(entity), { handle: who.handle });
+const patch = (who: Person, entity: string, user: string, body: unknown) => api('PATCH', memberPath(entity, user), { handle: who.handle, body });
+const remove = (who: Person, entity: string, user: string) => api('DELETE', memberPath(entity, user), { handle: who.handle });
+const roleIn = (entity: string, user: string): string => must(`SELECT role FROM public.membership WHERE entity_id = '${entity}' AND user_id = '${user}'`, db).rows[0]?.[0] ?? '';
+const roster = (entity: string) => must(`SELECT user_id, role FROM public.membership WHERE entity_id = '${entity}' ORDER BY user_id`, db).rows;
+const seatRow = (entity: string, user: string, role: 'viewer' | 'manager') => must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${user}', '${role}')`, db);
+const ownPersonOf = async (who: Person): Promise<string> => (await list(who.handle)).find((e) => e.ownPerson).id;
+const enrolNow = (id: string) => must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${id}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${id}'; COMMIT;`, db);
+
+/** An entity created through the API by an enrolled owner, with a manager and a viewer seated (superuser: Part 1 has no invite). */
+async function trio() {
+  const owner = signedIn(db, { name: 'Olive Owner' });
+  const manager = signedIn(db, { name: 'Max Manager' });
+  const viewer = signedIn(db, { name: 'Vera Viewer' });
+  for (const u of [owner, manager, viewer]) await list(u.handle);
+  const made = await create(owner.handle, 'The Trio Trust');
+  expect(made.status, made.text).toBe(201);
+  const entity = made.body.id as string;
+  seatRow(entity, manager.id, 'manager');
+  seatRow(entity, viewer.id, 'viewer');
+  return { owner, manager, viewer, entity };
+}
+const m = (u: Person, role: string, o: { founder?: boolean; me?: boolean } = {}) => ({ userId: u.id, name: u.name, role, founder: o.founder ?? false, me: o.me ?? false });
+
+describe('GET /api/v1/entities/{id}/members', () => {
+  it('an owner and a manager get every seated member with name, role, founder and me, never an address; no-store [red if: a field is added or missing, me or founder is wrong, or the order changes]', async () => {
+    const t = await trio();
+    for (const who of [t.owner, t.manager]) {
+      const r = await getMembers(who, t.entity);
+      expect(r.status, r.text).toBe(200);
+      expect(r.headers.get('cache-control')).toBe('no-store');
+      expect(r.body).toEqual([
+        m(t.owner, 'owner', { founder: true, me: who === t.owner }),
+        m(t.manager, 'manager', { me: who === t.manager }),
+        m(t.viewer, 'viewer'),
+      ]);
+      expect(r.text).not.toContain('@');
+    }
+  });
+
+  it('a viewer gets their own row only [red if: a viewer sees the other members]', async () => {
+    const t = await trio();
+    const r = await getMembers(t.viewer, t.entity);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toEqual([m(t.viewer, 'viewer', { me: true })]);
+  });
+
+  it('S5 through the API: a name with a bidi control and a line break comes back without them [red if: the route reads the name some other way than the definer]', async () => {
+    const t = await trio();
+    must(`UPDATE public."user" SET name = E'Ve\\u202Era\\nViewer' WHERE id = '${t.viewer.id}'`, db);
+    const r = await getMembers(t.owner, t.entity);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.find((x: any) => x.userId === t.viewer.id).name).toBe('VeraViewer');
+  });
+
+  it('404 not_found alike for a non-member, a nonexistent entity and a malformed id (S8); a member gets 200 [red if: the answers differ, or a malformed id is a 400 or 500]', async () => {
+    const t = await trio();
+    const outsider = signedIn(db);
+    await list(outsider.handle);
+    const asked = [t.entity, NOWHERE, 'not-a-uuid', `${t.entity}x`, "'%20OR%201=1--"];
+    const got = [];
+    for (const id of asked) got.push(await getMembers(outsider, id));
+    for (const [i, r] of got.entries()) expect(refusal(r), asked[i]).toEqual(refused(404, 'not_found'));
+    expect(new Set(got.map((r) => r.text)).size, 'byte for byte alike').toBe(1);
+    expect((await getMembers(t.viewer, t.entity)).status).toBe(200);
+  });
+
+  it('404 for a purged entity, which has also left the list [red if: a purged entity still answers]', async () => {
+    const t = await trio();
+    expect((await getMembers(t.owner, t.entity)).status).toBe(200);
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${t.entity}'; COMMIT;`, db);
+    expect(refusal(await getMembers(t.owner, t.entity))).toEqual(refused(404, 'not_found'));
+    expect((await list(t.owner.handle)).map((e) => e.id)).not.toContain(t.entity);
+  });
+
+  it('the list answers each member their own role and the founder flag [red if: role is the highest on the entity, not the caller\'s, or founder means owner]', async () => {
+    const t = await trio();
+    for (const [who, role] of [[t.owner, 'owner'], [t.manager, 'manager'], [t.viewer, 'viewer']] as const) {
+      expect((await list(who.handle)).find((e) => e.id === t.entity), role).toEqual({ id: t.entity, name: 'The Trio Trust', type: 'trust', taxClassification: 'trust_grantor', role, founder: role === 'owner', ownPerson: false, ownerCount: 1 });
+    }
+  });
+});
+
+describe('PATCH /api/v1/entities/{id}/members/{userId}: lowering only', () => {
+  it('an owner lowers a manager to viewer: 200 with the member, applied, no-store [red if: the lowering is not applied, or the body is not the Member]', async () => {
+    const t = await trio();
+    const r = await patch(t.owner, t.entity, t.manager.id, { role: 'viewer' });
+    expect(r.status, r.text).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(r.body).toEqual(m(t.manager, 'viewer'));
+    expect(roleIn(t.entity, t.manager.id)).toBe('viewer');
+  });
+
+  it('S1: a raise of a viewer to manager, and the same role for a manager and a viewer, answer 404 not_found with every row unchanged; a lowering then applies [red if: the WHERE of lowerMember accepts a rank that does not fall]', async () => {
+    const t = await trio();
+    const before = roster(t.entity);
+    for (const [user, role, what] of [[t.viewer.id, 'manager', 'raise a viewer'], [t.manager.id, 'manager', 'the same role, manager'], [t.viewer.id, 'viewer', 'the same role, viewer']] as const) {
+      expect(refusal(await patch(t.owner, t.entity, user, { role })), what).toEqual(refused(404, 'not_found'));
+      expect(roster(t.entity), what).toEqual(before);
+    }
+    expect((await patch(t.owner, t.entity, t.manager.id, { role: 'viewer' })).status).toBe(200);
+    expect(roleIn(t.entity, t.manager.id)).toBe('viewer');
+  });
+
+  const badPatch: [string, unknown][] = [
+    ['role owner (S1)', { role: 'owner' }], ['an unknown role', { role: 'admin' }], ['no role', {}], ['an extra key', { role: 'viewer', userId: NOWHERE }],
+    ['a role that is a number', { role: 1 }], ['null', null], ['an array', [{ role: 'viewer' }]],
+  ];
+  it.each(badPatch)('400 invalid and nothing changed: %s [red if: the schema admits owner or is not strict]', async (_what, body) => {
+    const t = await trio();
+    const before = roster(t.entity);
+    for (const user of [t.viewer.id, t.manager.id]) expect(refusal(await patch(t.owner, t.entity, user, body))).toEqual(refused(400, 'invalid'));
+    expect(roster(t.entity)).toEqual(before);
+    expect((await patch(t.owner, t.entity, t.manager.id, { role: 'viewer' })).status).toBe(200);
+  });
+
+  it('S1: your own row answers 404 and does not change, even with a co-owner to keep the entity owned [red if: the WHERE lacks user_id <> the caller]', async () => {
+    const t = await trio();
+    await raise(db, t.owner.id, t.entity, t.manager.id);
+    for (const who of [t.owner, t.manager]) {
+      expect(refusal(await patch(who, t.entity, who.id, { role: 'viewer' }))).toEqual(refused(404, 'not_found'));
+      expect(roleIn(t.entity, who.id)).toBe('owner');
+    }
+  });
+
+  it('a manager or a viewer changes nobody: 404 not_found, whoever the target; the owner then lowers [red if: a write by a non-owner is applied or answers anything else]', async () => {
+    const t = await trio();
+    const second = signedIn(db, { name: 'Mo Second' });
+    await list(second.handle);
+    seatRow(t.entity, second.id, 'manager');
+    const before = roster(t.entity);
+    for (const who of [t.manager, t.viewer]) {
+      for (const user of [t.owner.id, second.id, t.manager.id, t.viewer.id]) {
+        expect(refusal(await patch(who, t.entity, user, { role: 'viewer' }))).toEqual(refused(404, 'not_found'));
+      }
+    }
+    expect(roster(t.entity)).toEqual(before);
+    expect((await patch(t.owner, t.entity, second.id, { role: 'viewer' })).status).toBe(200);
+  });
+
+  it('404 alike for a non-member caller, a nonexistent entity or member, a member of another entity and malformed ids (S8); nothing changes [red if: the entity and the member are not both in the WHERE, or a malformed id is a 400 or 500]', async () => {
+    const t = await trio();
+    const other = await trio();
+    const before = [roster(t.entity), roster(other.entity)];
+    const asked: [Person, string, string][] = [
+      [other.owner, t.entity, t.manager.id], [t.owner, NOWHERE, t.manager.id], [t.owner, t.entity, NOWHERE], [t.owner, t.entity, other.manager.id],
+      [t.owner, other.entity, other.manager.id], [t.owner, 'nope', t.manager.id], [t.owner, t.entity, 'nope'],
+    ];
+    const got = [];
+    for (const [who, entity, user] of asked) got.push(await patch(who, entity, user, { role: 'viewer' }));
+    for (const [i, r] of got.entries()) expect(refusal(r), `case ${i}`).toEqual(refused(404, 'not_found'));
+    expect(new Set(got.map((r) => r.text)).size).toBe(1);
+    expect([roster(t.entity), roster(other.entity)]).toEqual(before);
+    expect((await patch(t.owner, t.entity, t.manager.id, { role: 'viewer' })).status).toBe(200);
+  });
+});
+
+describe('DELETE /api/v1/entities/{id}/members/{userId}', () => {
+  it.each(['manager', 'viewer'] as const)('an owner removes a %s: 204 with no body, no-store, the seat gone, their own Person kept, and the entity gone from their list [red if: the delete is not applied, or it reaches another entity]', async (role) => {
+    const t = await trio();
+    const target = t[role];
+    const own = await ownPersonOf(target);
+    const r = await remove(t.owner, t.entity, target.id);
+    expect(r.status, r.text).toBe(204);
+    expect(r.text).toBe('');
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(roleIn(t.entity, target.id)).toBe('');
+    expect(roleIn(own, target.id)).toBe('owner');
+    expect((await list(target.handle)).map((e) => e.id)).toEqual([own]);
+    expect(refusal(await getMembers(target, t.entity))).toEqual(refused(404, 'not_found'));
+    expect(refusal(await remove(t.owner, t.entity, target.id)), 'a second remove').toEqual(refused(404, 'not_found'));
+  });
+
+  it('your own row answers 404 and stays, with a co-owner and without [red if: the WHERE lacks user_id <> the caller]', async () => {
+    const t = await trio();
+    expect(refusal(await remove(t.owner, t.entity, t.owner.id))).toEqual(refused(404, 'not_found'));
+    await raise(db, t.owner.id, t.entity, t.manager.id);
+    expect(refusal(await remove(t.manager, t.entity, t.manager.id))).toEqual(refused(404, 'not_found'));
+    expect([roleIn(t.entity, t.owner.id), roleIn(t.entity, t.manager.id)]).toEqual(['owner', 'owner']);
+    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(204);
+  });
+
+  it('a manager or a viewer removes nobody, themself included: 404; the owner then removes [red if: a delete by a non-owner is applied]', async () => {
+    const t = await trio();
+    const before = roster(t.entity);
+    for (const who of [t.manager, t.viewer]) {
+      for (const user of [t.owner.id, t.manager.id, t.viewer.id]) expect(refusal(await remove(who, t.entity, user))).toEqual(refused(404, 'not_found'));
+    }
+    expect(roster(t.entity)).toEqual(before);
+    expect((await remove(t.owner, t.entity, t.viewer.id)).status).toBe(204);
+  });
+
+  it('404 for a non-member caller, a nonexistent entity or member, a member of another entity and malformed ids; nothing changes [red if: the entity is not in the WHERE, or a malformed id is a 400 or 500]', async () => {
+    const t = await trio();
+    const other = await trio();
+    const before = [roster(t.entity), roster(other.entity)];
+    const asked: [Person, string, string][] = [
+      [other.owner, t.entity, t.manager.id], [t.owner, NOWHERE, t.manager.id], [t.owner, t.entity, NOWHERE], [t.owner, t.entity, other.manager.id],
+      [t.owner, other.entity, other.manager.id], [t.owner, 'nope', t.manager.id], [t.owner, t.entity, 'nope'],
+    ];
+    for (const [i, [who, entity, user]] of asked.entries()) expect(refusal(await remove(who, entity, user)), `case ${i}`).toEqual(refused(404, 'not_found'));
+    expect([roster(t.entity), roster(other.entity)]).toEqual(before);
+  });
+});
+
+describe('a two-owner entity (criterion 4)', () => {
+  async function shared() {
+    const t = await trio();
+    await raise(db, t.owner.id, t.entity, t.manager.id); // the sole owner's 1 -> 2 raise, through poly_app
+    const keeper = signedIn(db, { name: 'Kim Manager' });
+    await list(keeper.handle);
+    seatRow(t.entity, keeper.id, 'manager');
+    return { founder: t.owner, co: t.manager, viewer: t.viewer, keeper, entity: t.entity };
+  }
+
+  it('the list says ownerCount 2 [red if: ownerCount is not app.owner_count]', async () => {
+    const t = await shared();
+    expect((await list(t.founder.handle)).find((e) => e.id === t.entity).ownerCount).toBe(2);
+  });
+
+  it('409 multi_owner for lowering or removing the other owner, in both directions, with nothing changed [red if: the refusal of the gate is a 500 or a 404]', async () => {
+    const t = await shared();
+    const before = roster(t.entity);
+    for (const [who, other] of [[t.founder, t.co], [t.co, t.founder]] as const) {
+      for (const role of ['manager', 'viewer'] as const) expect(refusal(await patch(who, t.entity, other.id, { role }))).toEqual(refused(409, 'multi_owner'));
+      expect(refusal(await remove(who, t.entity, other.id))).toEqual(refused(409, 'multi_owner'));
+    }
+    expect(roster(t.entity)).toEqual(before);
+  });
+
+  it('viewer and manager rows stay available: either owner lowers a manager and removes a viewer [red if: every change on a multi-owner entity is refused]', async () => {
+    const t = await shared();
+    const low = await patch(t.co, t.entity, t.keeper.id, { role: 'viewer' });
+    expect(low.status, low.text).toBe(200);
+    expect(roleIn(t.entity, t.keeper.id)).toBe('viewer');
+    const gone = await remove(t.founder, t.entity, t.viewer.id);
+    expect(gone.status, gone.text).toBe(204);
+    expect(roleIn(t.entity, t.viewer.id)).toBe('');
+  });
+
+  // The app cannot make this state: the founder always holds owner, so with one owner the founder is the caller. It is built as
+  // superuser (founding_owner_user_id moved to a viewer) to reach the trigger's refusal and prove its mapping.
+  it(`409 founder when the database answers "${FOUNDER_MSG}", with nothing changed [red if: the 23514 is not mapped, or mapped by SQLSTATE alone]`, async () => {
+    const t = await trio();
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET founding_owner_user_id = '${t.viewer.id}' WHERE id = '${t.entity}'; COMMIT;`, db);
+    const before = roster(t.entity);
+    expect(refusal(await remove(t.owner, t.entity, t.viewer.id))).toEqual(refused(409, 'founder'));
+    expect(roster(t.entity)).toEqual(before);
+    expect((await remove(t.owner, t.entity, t.manager.id)).status).toBe(204);
+  });
+});
+
+// ============================================================================ the posture (R3, seceng S7)
+const BAD_ORIGINS: [string, string | null][] = [
+  ['a foreign Origin', 'https://evil.example'], ['no Origin header', null], ['Origin null', 'null'],
+  ['a look-alike suffix', `${ORIGIN}.evil.example`], ['a subdomain', 'https://x.app.qa.test'], ['another scheme', 'http://app.qa.test'], ['another port', `${ORIGIN}:8443`],
+];
+const FORBIDDEN_ORIGIN = 'forbidden_origin';
+const UNSUPPORTED = 'unsupported_media_type';
+const CREATE_JSON = '{"name":"Forged","type":"trust","taxClassification":"trust_grantor"}';
+const FORM = 'name=Forged&type=trust&taxClassification=trust_grantor&role=viewer';
+const BAD_TYPES: [string, string | null, string][] = [
+  ['a urlencoded form', 'application/x-www-form-urlencoded', FORM],
+  ['a multipart form', 'multipart/form-data; boundary=x', '--x\r\nContent-Disposition: form-data; name="role"\r\n\r\nviewer\r\n--x--\r\n'],
+  ['text/plain carrying JSON', 'text/plain', CREATE_JSON],
+  ['text/plain naming JSON in a parameter', 'text/plain; x=application/json', CREATE_JSON],
+  ['application/jsonp', 'application/jsonp', CREATE_JSON],
+  ['no content type', null, CREATE_JSON],
+];
+
+/** The three changing requests against one trio, and what proves each wrote nothing. */
+async function changing() {
+  const t = await trio();
+  const calls: [Method, string, Opts][] = [
+    ['POST', '/api/v1/entities', { body: { name: 'Forged', type: 'trust', taxClassification: 'trust_grantor' } }],
+    ['PATCH', memberPath(t.entity, t.manager.id), { body: { role: 'viewer' } }],
+    ['DELETE', memberPath(t.entity, t.viewer.id), {}],
+  ];
+  return { ...t, calls, state: () => JSON.stringify([totals(), roster(t.entity)]) };
+}
+
+describe('S7: a changing request needs this origin', () => {
+  it.each(BAD_ORIGINS)('403 forbidden_origin on POST, PATCH and DELETE with %s, nothing written [red if: the Origin check is missing, passes an absent header, or matches by prefix]', async (_what, origin) => {
+    const t = await changing();
+    const before = t.state();
+    for (const [method, path, o] of t.calls) {
+      expect(refusal(await api(method, path, { ...o, handle: t.owner.handle, headers: { origin } })), method).toEqual(refused(403, FORBIDDEN_ORIGIN));
+    }
+    expect(t.state()).toBe(before);
+  });
+
+  it('the forged form post (C-06, POLY-134): a form from another site is refused 403 and writes nothing [red if: a cross-origin form reaches the create]', async () => {
+    const t = await changing();
+    const before = t.state();
+    const forged = await api('POST', '/api/v1/entities', { handle: t.owner.handle, raw: FORM, headers: { origin: 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded' } });
+    expect(refusal(forged)).toEqual(refused(403, FORBIDDEN_ORIGIN));
+    expect(t.state()).toBe(before);
+  });
+
+  it('the same three requests from this origin, as JSON, are applied: the positive case [red if: the check refuses this origin]', async () => {
+    const t = await changing();
+    const got = [];
+    for (const [method, path, o] of t.calls) got.push((await api(method, path, { ...o, handle: t.owner.handle })).status);
+    expect(got).toEqual([201, 200, 204]);
+  });
+
+  it('a GET needs no Origin [red if: reads are refused without one]', async () => {
+    const t = await trio();
+    for (const path of ['/api/v1/entities', membersPath(t.entity)]) expect((await api('GET', path, { handle: t.owner.handle, headers: { origin: null } })).status, path).toBe(200);
+  });
+});
+
+describe('S7: a changing request with a body is JSON', () => {
+  it.each(BAD_TYPES)('415 unsupported_media_type for %s, from this origin, on POST, PATCH and DELETE; nothing written [red if: the content type is not checked, or matched by substring]', async (_what, contentType, raw) => {
+    const t = await changing();
+    const before = t.state();
+    for (const [method, path] of t.calls) {
+      const r = await api(method, path, { handle: t.owner.handle, raw, headers: { 'content-type': contentType } });
+      expect(refusal(r), method).toEqual(refused(415, UNSUPPORTED));
+    }
+    expect(t.state()).toBe(before);
+  });
+
+  it('application/json with a charset parameter is JSON: the positive case [red if: the header must match exactly]', async () => {
+    const u = signedIn(db);
+    const r = await api('POST', '/api/v1/entities', { handle: u.handle, body: { name: 'Charset', type: 'trust', taxClassification: 'trust_grantor' }, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    expect(r.status, r.text).toBe(201);
+  });
+});
+
+const ALL_ROUTES: [Method, string, unknown?][] = [
+  ['GET', '/api/v1/entities'], ['POST', '/api/v1/entities', { name: 'No', type: 'trust', taxClassification: 'trust_grantor' }],
+  ['GET', membersPath(NOWHERE)], ['PATCH', memberPath(NOWHERE, NOWHERE), { role: 'viewer' }], ['DELETE', memberPath(NOWHERE, NOWHERE)],
+  ['GET', '/api/v1/not-a-route'],
+];
+
+describe('401 and 403 are JSON on /api/v1, never a redirect', () => {
+  const ask = (method: Method, path: string, body: unknown, handle: string | undefined) => api(method, path, { ...(handle ? { handle } : {}), ...(body === undefined ? {} : { body }) });
+
+  it('signed out: 401 unauthenticated on every route, a future one included, with no Location [red if: an API path is redirected to sign-in]', async () => {
+    const before = totals();
+    for (const [method, path, body] of ALL_ROUTES) {
+      const r = await ask(method, path, body, undefined);
+      expect([refusal(r), r.headers.get('location')], `${method} ${path}`).toEqual([refused(401, 'unauthenticated'), null]);
+    }
+    expect(totals()).toEqual(before);
+  });
+
+  it('a dead handle: 401 unauthenticated, and the dead cookie is cleared [red if: NoLiveSession still answers a 303, or keeps the cookie]', async () => {
+    const u = signedIn(db);
+    await list(u.handle);
+    must(`DELETE FROM public.session WHERE user_id = '${u.id}'`, db);
+    for (const [method, path, body] of ALL_ROUTES) {
+      const r = await ask(method, path, body, u.handle);
+      expect(refusal(r), `${method} ${path}`).toEqual(refused(401, 'unauthenticated'));
+      expect(r.headers.getSetCookie().join('\n'), `${method} ${path}`).toMatch(/__Host-poly_handle=;.*Max-Age=0/);
+    }
+  });
+
+  it('while the sign-in gate holds (a manager with no MFA): 403 second_step_required on every route, nothing changed; enrolled, the same user gets 200 [red if: the gate redirects an API path, or lets it through]', async () => {
+    const t = await trio();
+    const held = signedIn(db, { enrolled: false });
+    seatRow(t.entity, held.id, 'manager');
+    const before = roster(t.entity);
+    for (const [method, path, body] of ALL_ROUTES) {
+      const r = await ask(method, path, body, held.handle);
+      expect([refusal(r), r.headers.get('location')], `${method} ${path}`).toEqual([refused(403, 'second_step_required'), null]);
+    }
+    expect(roster(t.entity)).toEqual(before);
+    expect(must(`SELECT count(*) FROM public.entity WHERE name = 'No'`, db).rows[0]![0]).toBe('0');
+    enrolNow(held.id);
+    expect((await api('GET', '/api/v1/entities', { handle: sessionWithHandle(db, held.id).handle })).status).toBe(200);
+  });
+
+  it('health stays public: signed out it is not refused [red if: the /api/v1 rule has no exception for health]', async () => {
+    const r = await api('GET', '/api/v1/health');
+    expect([401, 403, 303]).not.toContain(r.status);
+  });
+
+  it('a page still redirects: /entities signed out answers 303 to sign-in [red if: pages are answered as the API is]', async () => {
+    const r = await api('GET', '/entities');
+    expect(r.status).toBe(303);
+    expect(r.headers.get('location')).toBe(`/sign-in?next=${encodeURIComponent('/entities')}`);
   });
 });

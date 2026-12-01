@@ -31,7 +31,7 @@ export const DB_AREAS = {
     tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api']),
     paths: [/^packages\/tenancy\//, /^tests\/db\/pgtap\//,
       // POLY-129: entities-api runs web's real hooks and /api/v1 entity routes, which enter by @poly/auth/web
-      /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\//],
+      /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\/src\/web/],
   },
   migrate: {
     tests: T(['checks', 'connection', 'migrate-run-helper', 'pgtap-membership', 'gate-check-membership', 'gate-check-role-setting', 'migration-0017', 'migration-0022', 'runner', 'template-clone']),

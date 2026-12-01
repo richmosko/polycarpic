@@ -1,0 +1,73 @@
+// POLY-129 criterion 7, the checks registry.test.ts does not make: Part 1's exact routes, the strictness the published request bodies
+// must show, and the CI pair that fails a stale openapi.json. Titles end [red if: <mutation>].
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { ROUTES } from './registry.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const web = join(here, '..', '..', '..');
+const root = join(web, '..', '..');
+const API = join(web, 'src', 'routes', 'api', 'v1');
+const METHODS = 'GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|fallback';
+
+const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+/** The methods a +server.ts exports, read from its source: `export const GET`, `export async function GET`, `export { GET }`. */
+function exportedMethods(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const direct = [...code.matchAll(new RegExp(`export\\s+(?:const|let|(?:async\\s+)?function)\\s+(${METHODS})\\b`, 'g'))].map((m) => m[1]!);
+  const listed = [...code.matchAll(/export\s*\{([^}]*)\}/g)].flatMap((m) => m[1]!.split(',').map((s) => s.trim().split(/\s+as\s+/).pop()!)).filter((n) => new RegExp(`^(${METHODS})$`).test(n));
+  return [...new Set([...direct, ...listed])];
+}
+const onDisk = (): string[] =>
+  walk(API).filter((f) => /\/\+server\.(ts|js)$/.test(f)).flatMap((f) => {
+    const path = `/api/v1/${relative(API, dirname(f))}`.replace(/\[(\w+)\]/g, '{$1}');
+    return exportedMethods(readFileSync(f, 'utf8')).map((m) => `${m} ${path}`);
+  }).sort();
+
+const WANT = [
+  'DELETE /api/v1/entities/{id}/members/{userId}',
+  'GET /api/v1/entities',
+  'GET /api/v1/entities/{id}/members',
+  'GET /api/v1/health',
+  'PATCH /api/v1/entities/{id}/members/{userId}',
+  'POST /api/v1/entities',
+];
+
+describe('Part 1\'s routes', () => {
+  it('the scanner finds every way a handler is exported, and nothing in a comment or a helper: the positive case [red if: a way of exporting goes unseen]', () => {
+    const src = `// export const PUT = 1\n/* export function DELETE() {} */\nexport const GET = x;\nexport async function POST() {}\nexport function PATCH() {}\nconst h = 1;\nexport { h as OPTIONS, helper };\nexport const GETTER = 2;`;
+    expect(exportedMethods(src).sort()).toEqual(['GET', 'OPTIONS', 'PATCH', 'POST']);
+  });
+
+  it('are exactly these six, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
+    expect(onDisk()).toEqual(WANT);
+    expect(ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(WANT);
+  });
+});
+
+describe('openapi.json and its freshness check', () => {
+  const file = join(web, 'openapi', 'openapi.json');
+
+  it('the two request bodies are strict, and neither admits more than the ruling allows [red if: the published schema has an extra property, admits owner on PATCH, or is not strict]', () => {
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    const text = (p: string, m: string) => JSON.stringify(doc.paths[p][m].requestBody);
+    const create = text('/api/v1/entities', 'post');
+    const lower = text('/api/v1/entities/{id}/members/{userId}', 'patch');
+    for (const s of [create, lower]) expect(s).toContain('"additionalProperties":false');
+    expect(create).not.toMatch(/self_?[uU]ser/);
+    expect(lower).toContain('viewer');
+    expect(lower).toContain('manager');
+    expect(lower).not.toContain('owner');
+  });
+
+  it('infra/ci/generated.json has a CI pair that regenerates it, so the Generated-output freshness step fails when it is stale [red if: the pair is missing, points elsewhere or is left out of CI]', () => {
+    const { pairs } = JSON.parse(readFileSync(join(root, 'infra', 'ci', 'generated.json'), 'utf8')) as { pairs: { root: string; output: string; command: string[]; ci: boolean }[] };
+    const pair = pairs.find((p) => file.startsWith(`${join(root, p.root, p.output)}/`) || join(root, p.root, p.output) === file);
+    expect(pair, 'a pair whose output holds openapi.json').toBeDefined();
+    expect(pair!.ci).toBe(true);
+    expect(pair!.command.join(' ')).toContain('openapi');
+    expect(existsSync(file)).toBe(true);
+  });
+});
