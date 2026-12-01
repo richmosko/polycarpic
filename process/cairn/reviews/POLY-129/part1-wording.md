@@ -4,7 +4,7 @@ Every state below is in `docs/DESIGN/styled-screens/entities-access.html`. Part 
 
 | State (capture) | Element | Part 1 text / control | Part 2 text / control |
 |---|---|---|---|
-| `#only-person` (101) | note under the members list | "Only you. Create a Trust, Business, Household or Holding from New entity." | "Only you. Invite someone, or create a Trust, Business, Household or Holding to share." |
+| `#only-person` (101) | note under the members list | "Only you. Create a Person, Trust, Business, Household or Holding from New entity." | "Only you. Invite someone, or create a Trust, Business, Household or Holding to share." |
 | every card (101–110) | **Invite member** button | absent | present (outline, `user-plus`) |
 | `#new-entity` (102, 103) | dialog subtitle | "Each entity keeps its own books." | "Each entity keeps its own books. You can share it with others once it exists." |
 | `#row-menu` (107), manager row | menu items | Lower to viewer · Remove from Family Trust | Offer owner role · Lower to viewer · Remove from Family Trust |
