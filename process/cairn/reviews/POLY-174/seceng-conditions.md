@@ -134,10 +134,24 @@ an ordinary send. Rate limits (C26): opening a link, Accept, Decline and send ea
 
 - **C5.1 The fixed list**, keyed, never a free path: `entities` → `/entities`; `invitation` → `/invitation?offer=<uuid>` (a uuid only,
   validated by regex; never a token); `second-step` → `/settings/second-step` (today's target). Any other key, or none → `/`.
-- **C5.2** The key survives sign-out and the provider round trip in an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie of ≤ 10 minutes,
-  read once and cleared by the landing page; not in `callbackURL` (route-policy fixes those targets) and not in provider state.
-- **C5.3** The return lands on the page and re-opens nothing by itself: the person presses Lower, Remove or Accept again, and the fresh
-  sign-in makes the code or backup code acceptable within 5 minutes (A4.4). Nothing is performed on arrival.
+- **C5.2 The tab holds the pending action** (`sessionStorage`, as the set-up dialog's `poly-setup-resume` does), never the URL,
+  `callbackURL` (route-policy fixes those targets) or provider state. The stored item holds only: the C5.1 key, the action name
+  (`lower`, `remove`, `accept`), the target ids (entity, member, invitation: uuids), the role for a lower, the id of the user it was
+  made for, and its creation time. Never a token, password, code, address, entity name or person's name.
+  - It is read once and cleared on read; dropped on Cancel, after 10 minutes, and when the signed-in user's id differs from the stored
+    one (that account lands on its own dashboard and nothing is resumed or shown).
+  - The stored ids never act. The page re-reads the target from the server under the current session before it shows anything; if the
+    target is gone or changed (member's role, invitation state), it shows the drawn "nothing was changed" line or `#unavailable` and
+    applies nothing. Every value read back is validated (uuid regex, key in the C5.1 list, action in the fixed set); anything else
+    drops the item.
+- **C5.3** The return re-opens the action's own confirmation and performs nothing on arrival. **A sign-in does not count as Confirm
+  it's you** (DECISIONS 2026-12-01, "An ordinary sign-in does not count as \"Confirm it's you\" at Accept"; read: only `app.complete_step_up` and
+  the first enrolment write `recent_auth_at`). After any sign-in, the press of Lower, Remove or Accept opens Confirm it's you once:
+  code, backup code or passkey; no password field for an account without one. The server's `step_up_required` refusal is what opens
+  it; the page never decides from the stored item that a check has passed.
+- **C5.4 Tests:** a stored item for another user id, older than 10 minutes, with an unknown key or a non-uuid id resumes nothing;
+  a resumed press with no fresh stamp answers 403 `step_up_required` and writes nothing (`[red]`: the page skips Confirm it's you
+  after a return); a target changed during the sign-in applies nothing.
 
 ## 6. What must not leak, and the uniform answers
 
