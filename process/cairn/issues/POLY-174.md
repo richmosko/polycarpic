@@ -53,3 +53,10 @@ Lead decisions at the start (the Principal granted "accept all your recommendati
 5. Co-owner approval (POLY-112) is unbuilt: two-owner entities show Invite and Offer role as unavailable, as drawn.
 Not decided here: the send caps and the new-account cap values, and whether viewers see the full members list (both set at the ruling); any risk acceptance (the Principal's).
 Order: seceng's conditions (174b) and ux's additions (174c) land before the architect's ruling (174a) is final; qa and builders are spawned after seceng has read the ruling.
+
+### @team-lead — 2026-12-01
+
+Lead decisions on seceng's conditions (`reviews/POLY-174/seceng-conditions.md` @ 61cef464), team-lead under the Principal's delegation for this loop. Decided:
+1. C6.1 is accepted: a signed-out visitor sees "You've been invited to Polycarpic" and the two cards for every token, live or dead, and the page reads nothing from the database. The one dead-link text (F4) appears after sign-in, or as the sign-up refusal. This replaces F4's signed-out case; ux updates the drawing and wording. Passed over: showing the dead-link text signed out, which tells anyone holding a link whether it is still live.
+2. The cap values in §4 are accepted as recommended (10 sends a day per sender, 3 a day per address, 20 live per entity, 5 new accounts per user, 50 a day per instance), as instance settings.
+Not decided here: anything seceng marks as a risk acceptance.
