@@ -62,6 +62,14 @@ describe('openapi.json and its freshness check', () => {
     expect(lower).not.toContain('owner');
   });
 
+  it('lower and remove publish the step-up refusal on 403, and create does not (S13) [red if: step_up_required is missing from the error codes or from either route\'s 403]', () => {
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    const member = doc.paths['/api/v1/entities/{id}/members/{userId}'];
+    for (const m of ['patch', 'delete']) expect(member[m].responses['403'].description, m).toContain('step_up_required');
+    expect(JSON.stringify(member.patch.responses['403']), 'the error body admits the code').toContain('"step_up_required"');
+    expect(doc.paths['/api/v1/entities'].post.responses['403'].description).not.toContain('step_up_required');
+  });
+
   it('infra/ci/generated.json has a CI pair that regenerates it, so the Generated-output freshness step fails when it is stale [red if: the pair is missing, points elsewhere or is left out of CI]', () => {
     const { pairs } = JSON.parse(readFileSync(join(root, 'infra', 'ci', 'generated.json'), 'utf8')) as { pairs: { root: string; output: string; command: string[]; ci: boolean }[] };
     const pair = pairs.find((p) => file.startsWith(`${join(root, p.root, p.output)}/`) || join(root, p.root, p.output) === file);

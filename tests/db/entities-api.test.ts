@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { FOUNDER_MSG, raise, stage } from './helpers/founder';
-import { sessionWithHandle } from './helpers/handle';
+import { hashHex, sessionWithHandle } from './helpers/handle';
 import { must } from './helpers/sql';
 import { ORIGIN, api, connect, disconnect, refusal, refused, signedIn, type Method, type Opts } from './helpers/web-api';
 
@@ -511,6 +511,19 @@ describe('S7: a changing request with a body is JSON', () => {
   });
 });
 
+describe('S14: a DELETE that carries a body is held to the same rules', () => {
+  it('a same-origin DELETE with a text/plain body answers 415 and removes nothing; with no body and a fresh step-up it answers 204 [red if: DELETE skips the type check when it carries a body]', async () => {
+    const t = await trio();
+    const before = roster(t.entity);
+    const typed = await api('DELETE', memberPath(t.entity, t.viewer.id), { handle: t.owner.handle, raw: 'remove', headers: { 'content-type': 'text/plain' } });
+    expect(refusal(typed)).toEqual(refused(415, UNSUPPORTED));
+    expect(roster(t.entity)).toEqual(before);
+    const bare = await api('DELETE', memberPath(t.entity, t.viewer.id), { handle: t.owner.handle });
+    expect(bare.status, bare.text).toBe(204);
+    expect(roleIn(t.entity, t.viewer.id)).toBe('');
+  });
+});
+
 const ALL_ROUTES: [Method, string, unknown?][] = [
   ['GET', '/api/v1/entities'], ['POST', '/api/v1/entities', { name: 'No', type: 'trust', taxClassification: 'trust_grantor' }],
   ['GET', membersPath(NOWHERE)], ['PATCH', memberPath(NOWHERE, NOWHERE), { role: 'viewer' }], ['DELETE', memberPath(NOWHERE, NOWHERE)],
@@ -564,5 +577,141 @@ describe('401 and 403 are JSON on /api/v1, never a redirect', () => {
     const r = await api('GET', '/entities');
     expect(r.status).toBe(303);
     expect(r.headers.get('location')).toBe(`/sign-in?next=${encodeURIComponent('/entities')}`);
+  });
+});
+
+// ============================================================================ S13: lower and remove need a fresh step-up (SECURITY §4.2)
+const STEP_UP_CODE = 'step_up_required';
+/** The session behind a handle gets this recent_auth_at (a superuser fixture; replica mode, as the e2e seed does). */
+const stamp = (handle: string, at: string) =>
+  must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET recent_auth_at = ${at} WHERE id = (SELECT session_id FROM app.session_handle WHERE handle_hash = decode('${hashHex(handle)}', 'hex')); COMMIT;`, db);
+const stampOf = (handle: string): string =>
+  must(`SELECT coalesce(s.recent_auth_at::text, '') FROM public.session s JOIN app.session_handle h ON h.session_id = s.id WHERE h.handle_hash = decode('${hashHex(handle)}', 'hex')`, db).rows[0]![0]!;
+/** The same user on another session, which has passed no step-up. */
+function unstamped(who: Person): Person {
+  const handle = sessionWithHandle(db, who.id).handle;
+  expect(stampOf(handle), 'the fixture session carries no stamp').toBe('');
+  return { ...who, handle };
+}
+const audits = (entity: string) => Number(must(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${entity}'`, db).rows[0]![0]);
+const trace = (entity: string) => JSON.stringify([roster(entity), audits(entity)]);
+type Call = [name: string, send: () => ReturnType<typeof api>];
+/** The lower and the remove of one trio, each on its own target. */
+const both = (t: Awaited<ReturnType<typeof trio>>, who: Person): Call[] => [
+  ['PATCH', () => patch(who, t.entity, t.manager.id, { role: 'viewer' })],
+  ['DELETE', () => remove(who, t.entity, t.viewer.id)],
+];
+async function expectStepUp(entity: string, calls: Call[]) {
+  const before = trace(entity);
+  for (const [name, send] of calls) expect(refusal(await send()), name).toEqual(refused(403, STEP_UP_CODE));
+  expect(trace(entity), 'no row changed and no audit_event written').toBe(before);
+}
+async function expectApplied(t: Awaited<ReturnType<typeof trio>>, who: Person) {
+  const [lower, gone] = both(t, who);
+  const n = audits(t.entity);
+  const a = await lower![1]();
+  expect(a.status, a.text).toBe(200);
+  expect(audits(t.entity), 'one audit_event for the lower').toBe(n + 1);
+  const b = await gone![1]();
+  expect(b.status, b.text).toBe(204);
+  expect(audits(t.entity), 'one audit_event for the remove').toBe(n + 2);
+  expect([roleIn(t.entity, t.manager.id), roleIn(t.entity, t.viewer.id)]).toEqual(['viewer', '']);
+}
+
+describe('S13: PATCH and DELETE pass a fresh step-up', () => {
+  it('with no stamp both answer 403 step_up_required, the rows unchanged and no audit_event; the same session, stamped, lowers (200) and removes (204), one audit_event each [red if: either route skips app.recent_auth_ok()]', async () => {
+    const t = await trio();
+    const owner = unstamped(t.owner);
+    await expectStepUp(t.entity, both(t, owner));
+    stamp(owner.handle, 'now()');
+    await expectApplied(t, owner);
+  });
+
+  it('a stamp 301 seconds old is refused; one 299 seconds old passes [red if: the window is longer than 5 minutes, or any stamp at all counts]', async () => {
+    const t = await trio();
+    const owner = unstamped(t.owner);
+    stamp(owner.handle, `now() - interval '301 seconds'`);
+    await expectStepUp(t.entity, both(t, owner));
+    // stamped again right before each request: the margin to the 300 s edge is one second
+    for (const [name, send] of both(t, owner)) {
+      stamp(owner.handle, `now() - interval '299 seconds'`);
+      const r = await send();
+      expect(r.status, `${name}: ${r.text}`).toBe(name === 'PATCH' ? 200 : 204);
+    }
+    expect([roleIn(t.entity, t.manager.id), roleIn(t.entity, t.viewer.id)]).toEqual(['viewer', '']);
+  });
+
+  it('a fresh stamp on another session of the same user does not count on this one [red if: the check reads any session of the user]', async () => {
+    const t = await trio();
+    expect(stampOf(t.owner.handle), 'the other session is fresh').not.toBe('');
+    await expectStepUp(t.entity, both(t, unstamped(t.owner)));
+    await expectApplied(t, t.owner);
+  });
+
+  it('a stamp in the future is refused [red if: the check is only a lower bound on the stamp]', async () => {
+    const t = await trio();
+    const owner = unstamped(t.owner);
+    stamp(owner.handle, `now() + interval '1 minute'`);
+    await expectStepUp(t.entity, both(t, owner));
+    stamp(owner.handle, 'now()');
+    await expectApplied(t, owner);
+  });
+
+  it('order: with no stamp, a change the database would refuse as multi_owner answers 403 step_up_required, not 409; stamped, 409 [red if: the write or a read of the target runs before the check]', async () => {
+    const t = await trio();
+    await raise(db, t.owner.id, t.entity, t.manager.id);
+    const owner = unstamped(t.owner);
+    const calls: Call[] = [
+      ['PATCH', () => patch(owner, t.entity, t.manager.id, { role: 'viewer' })],
+      ['DELETE', () => remove(owner, t.entity, t.manager.id)],
+    ];
+    await expectStepUp(t.entity, calls);
+    stamp(owner.handle, 'now()');
+    for (const [name, send] of calls) expect(refusal(await send()), name).toEqual(refused(409, 'multi_owner'));
+  });
+
+  it('order: with no stamp, a change the database would refuse as founder answers 403 step_up_required, not 409; stamped, 409 [red if: the founder rule is reached before the check]', async () => {
+    const t = await trio();
+    must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.entity SET founding_owner_user_id = '${t.viewer.id}' WHERE id = '${t.entity}'; COMMIT;`, db);
+    const owner = unstamped(t.owner);
+    await expectStepUp(t.entity, [['DELETE', () => remove(owner, t.entity, t.viewer.id)]]);
+    stamp(owner.handle, 'now()');
+    expect(refusal(await remove(owner, t.entity, t.viewer.id))).toEqual(refused(409, 'founder'));
+  });
+
+  it('order: with no stamp, a non-member, a nonexistent entity or member, your own row, a raise and a manager answer 403 step_up_required, not 404; stamped, 404 [red if: the target is read before the check]', async () => {
+    const t = await trio();
+    const other = await trio();
+    const cases: [string, Person, (who: Person) => ReturnType<typeof api>][] = [
+      ['a non-member removes', other.owner, (w) => remove(w, t.entity, t.viewer.id)],
+      ['a non-member lowers', other.owner, (w) => patch(w, t.entity, t.manager.id, { role: 'viewer' })],
+      ['a nonexistent entity', t.owner, (w) => remove(w, NOWHERE, t.viewer.id)],
+      ['a nonexistent member', t.owner, (w) => remove(w, t.entity, NOWHERE)],
+      ['your own row', t.owner, (w) => remove(w, t.entity, t.owner.id)],
+      ['a raise', t.owner, (w) => patch(w, t.entity, t.viewer.id, { role: 'manager' })],
+      ['a manager', t.manager, (w) => remove(w, t.entity, t.viewer.id)],
+    ];
+    const before = trace(t.entity);
+    for (const [name, who, send] of cases) {
+      const bare = unstamped(who);
+      expect(refusal(await send(bare)), name).toEqual(refused(403, STEP_UP_CODE));
+      stamp(bare.handle, 'now()');
+      expect(refusal(await send(bare)), `${name}, stamped`).toEqual(refused(404, 'not_found'));
+    }
+    expect(trace(t.entity)).toBe(before);
+  });
+
+  it('order: the body is judged first: an invalid PATCH with no stamp answers 400 invalid [red if: the step-up check runs before body validation]', async () => {
+    const t = await trio();
+    expect(refusal(await patch(unstamped(t.owner), t.entity, t.manager.id, { role: 'owner' }))).toEqual(refused(400, 'invalid'));
+  });
+
+  it('creating and reading need no step-up (the matrix check of S13) [red if: the check is put on a read or on create]', async () => {
+    const t = await trio();
+    const owner = unstamped(t.owner);
+    expect((await getMembers(owner, t.entity)).status).toBe(200);
+    expect((await api('GET', '/api/v1/entities', { handle: owner.handle })).status).toBe(200);
+    const r = await create(owner.handle, 'No Step Up Needed');
+    expect(r.status, r.text).toBe(201);
   });
 });

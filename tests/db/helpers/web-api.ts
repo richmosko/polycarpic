@@ -85,5 +85,6 @@ export function signedIn(db: string, o: { enrolled?: boolean; name?: string } = 
   const name = o.name ?? `User ${tag}`;
   const id = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name.replace(/'/g, "''")}', 'api-${tag}@qa.test', true) RETURNING id`, db).rows[0]![0]!;
   if (o.enrolled !== false) must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${id}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${id}'; COMMIT;`, db);
-  return { id, name, handle: sessionWithHandle(db, id).handle };
+  // POLY-129 S13: lowering and removing need a fresh step-up; a fixture session carries one. A test of the refusal makes its own session.
+  return { id, name, handle: sessionWithHandle(db, id, { fresh: true }).handle };
 }

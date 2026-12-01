@@ -171,7 +171,11 @@ writeSecret('hilda.json', state((await enrolTotp('hilda@e2e.test')).verified));
 const { seedEntityUsers, seedEntities } = await import('./entities-fixtures.ts');
 const entUsers = seedEntityUsers({ db, hash, must });
 // enrolled through the real handler before the entities, which need an enrolled owner
-for (const key of ['mona', 'jolee', 'alexr'] as const) writeFileSync(join(here, '.auth', `ent-${key}.json`), JSON.stringify(state((await enrolTotp(`ent-${key}@e2e.test`)).verified)));
+for (const key of ['mona', 'jolee', 'alexr'] as const) {
+  const f = await enrolTotp(`ent-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `ent-${key}.json`), JSON.stringify(state(f.verified)));
+  if (key === 'mona') writeSecret('ent-mona-secrets.json', { secret: f.secret }); // Confirm it's you before a remove (S13)
+}
 writeFileSync(join(here, '.auth', 'ent-nora.json'), JSON.stringify(state(need(await auth.signIn('ent-nora@e2e.test', PASSWORD), 'nora sign-in'))));
 writeSecret('entities.json', seedEntities({ db, must, asUserSql, users: entUsers }));
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use

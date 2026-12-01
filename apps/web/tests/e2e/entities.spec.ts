@@ -5,8 +5,24 @@
 // Hooks the build provides (DESIGN draws no test ids): each entity card is data-testid="entity-card" and holds the entity's name; each
 // member row in it is data-testid="member-row". Everything else is found by role, label and the drawn text.
 import { expect, test, request as playwrightRequest, type Locator, type Page } from '@playwright/test';
-import { base, enrolByAppToCodes, seed } from './support.ts';
+import { totp } from '../../../../tests/db/helpers/totp.ts';
+import { base, enrolByAppToCodes, PASSWORD, seed, slot, stampStepUp } from './support.ts';
 import type { SeededEntities } from './entities-fixtures.ts';
+
+const OWNER_EMAIL = 'ent-mona@e2e.test';
+/** The owner's step-up stamp is put an hour back (S13), so the next lower or remove must pass Confirm it's you. */
+async function expireStepUp(email: string): Promise<void> {
+  const { db, server } = seed<{ db: string; server: unknown }>('db.json');
+  process.env.POLY_TEST_SERVER = JSON.stringify(server);
+  const { must } = await import('../../../../tests/db/helpers/pg.ts');
+  must(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET recent_auth_at = now() - interval '1 hour' WHERE user_id = (SELECT id FROM public."user" WHERE email = '${email}'); COMMIT;`, db);
+}
+/** The answers to the page's lower and remove requests. */
+function watchMemberWrites(page: Page): string[] {
+  const out: string[] = [];
+  page.on('response', (r) => { const q = r.request(); if (q.method() !== 'GET' && /^\/api\/v1\/entities\/[^/]+\/members\//.test(new URL(r.url()).pathname)) out.push(`${q.method()} ${r.status()}`); });
+  return out;
+}
 
 const state = (who: string) => ({ storageState: `tests/e2e/.auth/ent-${who}.json` });
 const MULTI_REASON = 'With two owners, changes to an owner need co-owner approval, which isn’t available yet.';
@@ -94,6 +110,7 @@ test.describe('the owner', () => {
   test('lower: the drawn confirmation; Cancel changes nothing, confirming lowers the member (criterion 3)  [red if: the change applies without the confirmation or after Cancel, or the text is not the Part 1 text]', async ({ page }) => {
     const writes: string[] = [];
     page.on('request', (r) => { if (r.method() !== 'GET' && new URL(r.url()).pathname.startsWith('/api/v1/')) writes.push(r.method()); });
+    await stampStepUp(OWNER_EMAIL); // a check passed in the last 5 minutes, so Confirm it's you is skipped (S13)
     await open(page);
     const row = memberRow(card(page, 'Ledger Trust'), 'Lee Lower');
     await expect(row).toContainText('Manager');
@@ -114,21 +131,52 @@ test.describe('the owner', () => {
     await expect(row).toContainText('Manager');
     await (await ask()).getByRole('button', { name: 'Lower to viewer', exact: true }).click();
     await expect(row).toContainText('Viewer');
+    await expect(page.getByRole('status').filter({ hasText: 'Lee Lower is now a viewer of Ledger Trust.' })).toBeVisible();
+    await expect(page.getByRole('dialog'), 'with a fresh check no Confirm it\'s you opens').toHaveCount(0);
     expect(writes).toEqual(['PATCH']);
     await page.reload();
     await expect(memberRow(card(page, 'Ledger Trust'), 'Lee Lower')).toContainText('Viewer');
   });
 
-  test('remove: the drawn confirmation, then the row is gone (criterion 3)  [red if: the member stays, or the text is not the Part 1 text]', async ({ page }) => {
+  test('remove past the 5 minutes: the drawn confirmation, then Confirm it\'s you; Cancel there keeps the member, passing it removes them (criterion 3, S13)  [red if: the member goes without the check, Cancel removes them, or a text is not the drawn one]', async ({ page }) => {
+    await expireStepUp(OWNER_EMAIL);
+    const answers = watchMemberWrites(page);
     await open(page);
-    await actions(page, 'Remy Remove').click();
-    await page.getByRole('menuitem', { name: 'Remove from Ledger Trust' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Remove Remy Remove from Ledger Trust?' });
-    await expect(dlg).toContainText('Remy Remove loses access to Ledger Trust at once. Their own entities are not affected.');
-    await expect(dlg).not.toContainText(/offer|withdrawn/i);
-    await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(dlg).toBeHidden();
-    await expect(memberRow(card(page, 'Ledger Trust'), 'Remy Remove')).toHaveCount(0);
+    const row = memberRow(card(page, 'Ledger Trust'), 'Remy Remove');
+    /** From the row menu to Confirm it's you. Opening it sends the service's `begin`, which is limited. */
+    const toCheck = async () => {
+      await actions(page, 'Remy Remove').click();
+      await page.getByRole('menuitem', { name: 'Remove from Ledger Trust' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Remove Remy Remove from Ledger Trust?' });
+      await expect(dlg).toContainText('Remy Remove loses access to Ledger Trust at once. Their own entities are not affected.');
+      await expect(dlg).not.toContainText(/offer|withdrawn/i);
+      await slot('/second-step/reauth/begin');
+      await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
+      const check = page.getByRole('dialog', { name: /confirm it's you/i });
+      await expect(check).toBeVisible();
+      await expect(check).toContainText('Removing Remy Remove from Ledger Trust needs a fresh check. You won’t be asked again for 5 minutes.');
+      return check;
+    };
+    const first = await toCheck();
+    await first.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: 'was removed' })).toHaveCount(0);
+    await expect(actions(page, 'Remy Remove'), 'focus returns to the row\'s menu button').toBeFocused();
+    expect(answers, 'only the refused request was sent').toEqual(['DELETE 403']);
+    await page.reload();
+    await expect(row, 'still a member').toHaveCount(1);
+
+    const check = await toCheck();
+    await check.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    // the seed's enrolment spent the current step (A3.4), so the re-check uses the next one
+    await check.getByLabel(/code from your authenticator app/i).fill(totp(seed<{ secret: string }>('ent-mona-secrets.json').secret, Date.now() + 30_000));
+    await slot('/second-step/reauth');
+    await check.getByRole('button', { name: 'Confirm and remove', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: 'Remy Remove was removed from Ledger Trust.' })).toBeVisible();
+    expect(answers).toEqual(['DELETE 403', 'DELETE 403', 'DELETE 204']);
     await page.reload();
     await expect(memberRow(card(page, 'Ledger Trust'), 'Remy Remove')).toHaveCount(0);
   });
