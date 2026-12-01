@@ -305,6 +305,99 @@ test.describe('a viewer', () => {
   });
 });
 
+// POLY-133 (ruling R11): the entity selector keeps the chosen entity across screens, draws the avatar cluster, and never names a hostile
+// ?entity=. Hooks the build provides (the ruling draws none): data-testid="entity-cluster" inside the trigger, one data-testid="cluster-avatar"
+// per circle, and data-testid="cluster-more" for the "+N" chip. This block sits before the Nora block below: that one creates her second entity.
+const cluster = (page: Page): Locator => switcher(page).getByTestId('entity-cluster');
+const sidebarLink = (page: Page, label: string): Locator => page.getByTestId('sidebar').getByRole('link', { name: label, exact: true });
+const FOREIGN_ID = '99999999-9999-4999-8999-999999999999';
+
+for (const mode of ['light', 'dark'] as const) {
+  test.describe(`the selector, ${mode}`, () => {
+    test.use(state('mona'));
+    test.beforeEach(async ({ context }) => {
+      if (mode === 'dark') await context.addCookies([{ name: 'poly-theme', value: 'dark', url: base }]);
+    });
+
+    test('a switch on /transactions stays on /transactions; the sidebar, a reload and "/" keep the chosen entity (criteria 2, 3)  [red if: the switch lands on the dashboard, a link drops ?entity=, or "/" ignores the last-viewed entity]', async ({ page }) => {
+      const { familyTrust } = seed<SeededEntities>('entities.json');
+      await page.goto(`${base}/transactions`);
+      await page.waitForLoadState('networkidle');
+      await switcher(page).click();
+      await page.getByRole('menu').getByRole('menuitemradio', { name: 'Family Trust' }).click();
+      await page.waitForURL((u) => u.pathname === '/transactions' && u.searchParams.get('entity') === familyTrust);
+      await expect(switcher(page)).toContainText('Family Trust');
+      await sidebarLink(page, 'Tax').click();
+      await page.waitForURL((u) => u.pathname === '/tax' && u.searchParams.get('entity') === familyTrust);
+      await expect(switcher(page)).toContainText('Family Trust');
+      await page.reload();
+      await expect(switcher(page)).toContainText('Family Trust');
+      await page.goto(`${base}/`);
+      await page.waitForURL((u) => u.pathname === '/dashboard' && u.searchParams.get('entity') === familyTrust);
+      await expect(switcher(page)).toContainText('Family Trust');
+    });
+
+    test('the owner of a 4-member entity sees 3 circles and a "+1" chip; the own Person shows one circle (criterion 4)  [red if: the count is capped, a fourth circle is drawn, or a one-member entity shows a chip]', async ({ page }) => {
+      const { crowdTrust } = seed<SeededEntities>('entities.json');
+      await page.goto(`${base}/dashboard?entity=${crowdTrust}`);
+      await page.waitForLoadState('networkidle');
+      await expect(switcher(page)).toContainText('Crowd Trust');
+      await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(3);
+      await expect(cluster(page).getByTestId('cluster-more')).toHaveText('+1');
+      await page.goto(`${base}/dashboard`);
+      await page.waitForLoadState('networkidle');
+      await expect(switcher(page)).toContainText('Mona Owner (Person)');
+      await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(1);
+      await expect(cluster(page).getByTestId('cluster-more')).toHaveCount(0);
+    });
+  });
+}
+
+test.describe('the selector, hostile addresses', () => {
+  test.use(state('mona'));
+  for (const [what, raw] of [['a foreign id', FOREIGN_ID], ['a markup payload', '"><x onerror=1>']] as const) {
+    test(`?entity= with ${what} names the own Person and is in no link (S11, S12)  [red if: the selector names it, or any href or the page text carries it]`, async ({ page }) => {
+      await page.goto(`${base}/dashboard?entity=${encodeURIComponent(raw)}`);
+      await page.waitForLoadState('networkidle');
+      await expect(switcher(page)).toContainText('Mona Owner (Person)');
+      const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const h of hrefs) {
+        expect(h).not.toContain(FOREIGN_ID);
+        expect(decodeURIComponent(h)).not.toContain('onerror');
+      }
+      await expect(page.locator('body')).not.toContainText('onerror');
+      expect(await page.content()).not.toContain(FOREIGN_ID);
+    });
+  }
+});
+
+test.describe('a viewer, the cluster', () => {
+  test.use(state('alexr'));
+  test('a viewer of a 4-member entity sees one circle and no chip (S13)  [red if: another member initial or the count reaches a viewer]', async ({ page }) => {
+    const { crowdTrust } = seed<SeededEntities>('entities.json');
+    await page.goto(`${base}/dashboard?entity=${crowdTrust}`);
+    await page.waitForLoadState('networkidle');
+    await expect(switcher(page)).toContainText('Crowd Trust');
+    await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(1);
+    await expect(cluster(page).getByTestId('cluster-more')).toHaveCount(0);
+    const data = await (await page.request.get(`${base}/dashboard/__data.json?entity=${crowdTrust}`)).text();
+    for (const other of ['Mona Owner', 'Jo Lee', 'Kai Mosko']) expect(data, other).not.toContain(other);
+  });
+});
+
+test.describe('a one-entity user, the selector', () => {
+  test.use(state('nora'));
+  test('names the one entity and lists it alone (criterion 1)  [red if: the trigger is disabled, or the list holds more than the own Person]', async ({ page }) => {
+    await page.goto(`${base}/dashboard`);
+    await page.waitForLoadState('networkidle');
+    await expect(switcher(page)).toContainText('Nora New (Person)');
+    await expect(switcher(page)).toBeEnabled();
+    await switcher(page).click();
+    await expect(page.getByRole('menu').getByRole('menuitemradio')).toHaveCount(1);
+  });
+});
+
 test.describe('a user with no multi-factor authentication', () => {
   test.use(state('nora'));
   test('only their own Person; Create takes them through set-up and then creates what they entered (criteria 1, 5)  [red if: the entity is refused and lost, created before set-up, or the entered values are asked again]', async ({ page }) => {
