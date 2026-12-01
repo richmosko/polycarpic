@@ -44,8 +44,10 @@
     <DropdownMenu.Trigger
       class="hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring group flex min-w-0 shrink items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium [--surface:var(--background)] hover:[--surface:var(--accent)] focus-visible:ring-2 focus-visible:outline-none data-[state=open]:[--surface:var(--accent)] max-md:min-h-11 max-md:gap-2 max-md:py-1.5 max-md:pr-2 max-md:pl-2.5"
     >
-      <!-- One flex item, so the name reads "Entity: <name>. Switch entity" with no break at the seams. -->
-      <span class="truncate max-md:max-w-[136px]"><span class="sr-only">Entity: </span>{label}<span class="sr-only">. Switch entity</span></span>
+      <!-- The name is one sr-only sentence, "Entity: <name>. Switch entity", beside the visible aria-hidden name: separate absolutely positioned spans
+           would each add a break to the computed name. The visible name is inside it (WCAG 2.5.3). -->
+      <span class="sr-only">Entity: {label}. Switch entity</span>
+      <span aria-hidden="true" class="truncate max-md:max-w-[136px]">{label}</span>
       {#if cluster}
         <span aria-hidden="true" data-testid="entity-cluster" class="flex shrink-0 items-center">
           {#each cluster.initials as initial, i (i)}
