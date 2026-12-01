@@ -130,3 +130,7 @@ Second occurrence in two PRs: `tests/db/auth-service-main.test.ts` failed PR #17
 ### @team-lead — 2026-11-30
 
 From POLY-91: two db tests rebuild the migration journal by cutting a fixed migration number (K5 in `auth-second-step.test.ts`, I3 in `enter-session-slide.test.ts`); each breaks whenever a migration is added and needed a one-line edit. Make the cut relative to the migration under test. Also: backend and qa both skipped db files they judged out of reach by object names, and CI caught I3; any new migration reaches every journal fixture, so a migration loop runs the whole db battery before the PR.
+
+### @team-lead — 2026-11-30
+
+From POLY-129 (backend-129, 2026-12-01; read from the code, not yet shown by a run): `scripts/cairn/check_dist_freshness.py` compares directory trees, so a generated pair whose output is a single file always reads fresh. POLY-129 works around it by writing `apps/web/openapi/openapi.json` into its own directory. Fix here: handle a file output (about five lines plus a test).
