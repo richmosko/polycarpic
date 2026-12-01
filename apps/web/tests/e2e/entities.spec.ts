@@ -344,6 +344,11 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(switcher(page)).toContainText('Zulu Crowd');
       await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(3);
       await expect(cluster(page).getByTestId('cluster-more')).toHaveText('+1');
+      // Addendum 4: no aria-label, the name comes from content, holds neither an initial nor the count, and the initials are text.
+      await expect(switcher(page)).not.toHaveAttribute('aria-label', /.*/);
+      await expect(page.getByRole('button', { name: 'Entity: Zulu Crowd. Switch entity', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: /\+1/ })).toHaveCount(0);
+      await expect(cluster(page).getByTestId('cluster-avatar').first()).toHaveText(/^[A-Z]$/);
       // "/dashboard" alone would land on the last-viewed entity (the one just opened), so the own Person is asked for by id.
       const own = (await apiList(page)).find((e) => e.ownPerson)!;
       await page.goto(`${base}/dashboard?entity=${own.id}`);
