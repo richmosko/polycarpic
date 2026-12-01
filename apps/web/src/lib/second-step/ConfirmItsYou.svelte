@@ -16,9 +16,17 @@
     hasApp,
     hasPasskey,
     hasPassword = true,
+    confirmLabel = 'Confirm',
+    destructive = false,
+    returnFocus,
     onconfirmed,
     onclose,
   }: {
+    /** The submit button's words, and whether what it confirms takes something away (POLY-129). */
+    confirmLabel?: string;
+    destructive?: boolean;
+    /** Where focus goes when the dialog closes, for a caller whose opener is gone by then. */
+    returnFocus?: () => HTMLElement | null;
     /** Without a password of its own the account types none: a sign-in under 5 minutes old stands in for it (seceng O4). */
     hasPassword?: boolean;
     /** The action's name as a phrase that starts a sentence: "Making new backup codes". */
@@ -153,7 +161,8 @@
 
   const field = 'border-input bg-card text-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
   const primary = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 aria-disabled:opacity-50';
-  const ghost = 'text-foreground hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
+  const submitClass = $derived(destructive ? primary.replace('bg-primary text-primary-foreground', 'bg-destructive text-destructive-foreground') : primary);
+  const ghost ='text-foreground hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
   const link = 'text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded text-sm underline focus-visible:ring-2 focus-visible:outline-none';
 </script>
 
@@ -162,7 +171,14 @@
 <Dialog.Root open={true} onOpenChange={(o) => !o && close()}>
   <Dialog.Portal to={document.body}>
     <Dialog.Overlay class="fixed inset-0 z-40 bg-black/50" />
-    <Dialog.Content class="bg-card text-card-foreground border-border fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-6 shadow-lg">
+    <Dialog.Content
+      onCloseAutoFocus={(e) => {
+        const to = returnFocus?.();
+        if (!to) return;
+        e.preventDefault();
+        to.focus();
+      }}
+      class="bg-card text-card-foreground border-border fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-6 shadow-lg">
       <Dialog.Title class="font-heading text-lg font-semibold">Confirm it's you</Dialog.Title>
       <Dialog.Description class="text-muted-foreground mt-1 text-sm">{action} needs a fresh check. You won't be asked again for 5 minutes.</Dialog.Description>
       <div class="mt-4 flex flex-col gap-3 text-sm">
@@ -199,7 +215,7 @@
             <p class="text-muted-foreground text-xs">Each backup code works once. <button type="button" class={link} onclick={() => begin('totp')}>Use your authenticator app</button></p>
             <div class="flex justify-end gap-2">
               <button type="button" class={ghost} onclick={close}>Cancel</button>
-              <button type="submit" class={primary} disabled={(busy && !serverBusy) || !challengeId} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ciy-busy' : undefined}>Confirm</button>
+              <button type="submit" class={submitClass} disabled={(busy && !serverBusy) || !challengeId} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ciy-busy' : undefined}>{confirmLabel}</button>
             </div>
           </form>
         {:else}
@@ -222,7 +238,7 @@
             </p>
             <div class="flex justify-end gap-2">
               <button type="button" class={ghost} onclick={close}>Cancel</button>
-              <button type="submit" class={primary} disabled={(busy && !serverBusy) || !challengeId} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ciy-busy' : undefined}>Confirm</button>
+              <button type="submit" class={submitClass} disabled={(busy && !serverBusy) || !challengeId} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ciy-busy' : undefined}>{confirmLabel}</button>
             </div>
           </form>
         {/if}

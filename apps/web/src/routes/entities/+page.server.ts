@@ -17,5 +17,8 @@ export const load: PageServerLoad = async ({ locals }) => {
     resume: secondStep.step,
     hasPassword: secondStep.hasPassword,
     resetCodeNeeded: secondStep.resetCodeNeeded,
+    // What Confirm it's you can ask for before a role is lowered or a member removed.
+    hasApp: secondStep.totpAddedAt !== null,
+    hasPasskey: secondStep.passkeys.length > 0,
   };
 };

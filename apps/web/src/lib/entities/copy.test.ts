@@ -1,6 +1,6 @@
 // POLY-129 R4, R5: what each viewer of the Entities screen is offered and told (DESIGN 5.17, part1-wording.md).
 import { describe, expect, it } from 'vitest';
-import { CHOOSE_TYPE, CO_OWNER_REASON, ONLY_YOU, TAX_INFO, VIEWER_NOTE, cardNote, confirmCopy, nameTaken, orderTax, rowActions, showsFounder, typeInfo, type EntityMember, type EntitySummary, type Role } from './copy';
+import { CHOOSE_TYPE, CO_OWNER_REASON, ONLY_YOU, TAX_INFO, VIEWER_NOTE, appliedLine, cardNote, confirmCopy, nameTaken, orderTax, rowActions, showsFounder, stepUpCopy, typeInfo,type EntityMember, type EntitySummary, type Role } from './copy';
 
 const entity = (over: Partial<EntitySummary> = {}): EntitySummary => ({ id: 'e1', name: 'Family Trust', type: 'trust', taxClassification: 'trust_non_grantor', role: 'owner', founder: true, ownPerson: false, ownerCount: 1, ...over });
 const member = (role: Role, over: Partial<EntityMember> = {}): EntityMember => ({ entityId: 'e1', userId: 'u2', name: 'Jo Lee', role, founder: false, me: false, ...over });
@@ -61,6 +61,14 @@ describe('words', () => {
   it('removes with the Part 1 text', () => {
     const c = confirmCopy({ kind: 'remove', entity: entity(), member: member('viewer') });
     expect(c).toEqual({ title: 'Remove Jo Lee from Family Trust?', body: 'Jo Lee loses access to Family Trust at once. Their own entities are not affected.', note: null, action: 'Remove', destructive: true });
+  });
+  it('words Confirm it is you and the status line per action', () => {
+    const lower = { kind: 'lower', to: 'viewer', entity: entity(), member: member('manager') } as const;
+    const remove = { kind: 'remove', entity: entity(), member: member('viewer') } as const;
+    expect(stepUpCopy(lower)).toEqual({ action: 'Lowering Jo Lee to viewer on Family Trust', label: 'Confirm and lower' });
+    expect(stepUpCopy(remove)).toEqual({ action: 'Removing Jo Lee from Family Trust', label: 'Confirm and remove' });
+    expect(appliedLine(lower)).toBe('Jo Lee is now a viewer of Family Trust.');
+    expect(appliedLine(remove)).toBe('Jo Lee was removed from Family Trust.');
   });
   it('names the taken name', () => {
     expect(nameTaken('Family Trust')).toBe('You already have an entity named Family Trust. Choose another name.');

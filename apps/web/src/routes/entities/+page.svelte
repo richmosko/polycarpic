@@ -11,11 +11,14 @@
   let creating = $state(false);
   let confirming = $state<{ change: Change; triggerId: string } | null>(null);
   let newButton = $state<HTMLButtonElement | null>(null);
+  /** The status line after a change applies; the next action clears it. */
+  let applied = $state('');
 
   const membersOf = $derived(Map.groupBy(data.members, (m) => m.entityId));
 
   function ask(entity: EntitySummary, member: EntityMember, action: RowAction, triggerId: string) {
     const change: Change = action.kind === 'lower' ? { entity, member, kind: 'lower', to: action.to } : { entity, member, kind: 'remove' };
+    applied = '';
     confirming = { change, triggerId };
   }
   /** The row's menu; the card's name when the row is gone. */
@@ -35,7 +38,17 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
   <h2 class="font-heading text-2xl font-bold">Entities</h2>
-  <button bind:this={newButton} type="button" aria-haspopup="dialog" onclick={() => (creating = true)} class="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"><Icon name="plus" class="size-4" />New entity</button>
+  <button bind:this={newButton} type="button" aria-haspopup="dialog" onclick={() => {
+    applied = '';
+    creating = true;
+  }} class="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"><Icon name="plus" class="size-4" />New entity</button>
+</div>
+
+<!-- The live region is on the page before its words are, so they are announced. -->
+<div role="status">
+  {#if applied}
+    <div class="bg-card border-border mb-4 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="check" class="text-primary mt-px size-3.5 shrink-0" /><span>{applied}</span></div>
+  {/if}
 </div>
 
 <div class="grid grid-cols-1 gap-6 min-[1100px]:grid-cols-2">
@@ -48,7 +61,7 @@
   <NewEntityDialog types={data.creatable} secondStepOff={data.secondStepOff} resume={data.resume} hasPassword={data.hasPassword} resetCodeNeeded={data.resetCodeNeeded} returnFocus={() => newButton} onclose={() => (creating = false)} />
 {/if}
 {#if confirming}
-  <ConfirmDialog change={confirming.change} returnFocus={focusAfterConfirm(confirming.triggerId, confirming.change.entity.id)} onclose={() => (confirming = null)} />
+  <ConfirmDialog change={confirming.change} hasApp={data.hasApp} hasPasskey={data.hasPasskey} hasPassword={data.hasPassword} onapplied={(line) => (applied = line)} returnFocus={focusAfterConfirm(confirming.triggerId, confirming.change.entity.id)} onclose={() => (confirming = null)} />
 {/if}
 {#if settingUp}
   <SecondStepSetup resume={data.resume} hasPassword={data.hasPassword} resetCodeNeeded={data.resetCodeNeeded} onclose={() => (settingUp = false)} />

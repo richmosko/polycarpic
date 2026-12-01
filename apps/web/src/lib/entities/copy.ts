@@ -71,6 +71,19 @@ export function rowActions(entity: EntitySummary, member: EntityMember): RowActi
 
 export type Change = { entity: EntitySummary; member: EntityMember } & ({ kind: 'lower'; to: LowerRole } | { kind: 'remove' });
 
+/** Confirm it's you for a change (part1-wording.md): the phrase its subtitle starts with, and its button. */
+export function stepUpCopy(c: Change): { action: string; label: string } {
+  const who = c.member.name;
+  const where = c.entity.name;
+  return c.kind === 'remove'
+    ? { action: `Removing ${who} from ${where}`, label: 'Confirm and remove' }
+    : { action: `Lowering ${who} to ${c.to} on ${where}`, label: 'Confirm and lower' };
+}
+
+/** The status line once a change has applied. */
+export const appliedLine = (c: Change): string =>
+  c.kind === 'remove' ? `${c.member.name} was removed from ${c.entity.name}.` : `${c.member.name} is now a ${c.to} of ${c.entity.name}.`;
+
 /** The confirm before a change (DESIGN 5.17, with the Part 1 strings). */
 export function confirmCopy(c: Change): { title: string; body: string; note: string | null; action: string; destructive: boolean } {
   const who = c.member.name;
