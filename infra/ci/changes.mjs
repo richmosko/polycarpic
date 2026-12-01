@@ -34,7 +34,7 @@ export const DB_AREAS = {
       /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/routes\/invitation\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\/src\/web/],
   },
   migrate: {
-    tests: T(['checks', 'connection', 'migrate-run-helper', 'pgtap-membership', 'gate-check-membership', 'gate-check-role-setting', 'migration-0017', 'migration-0022', 'runner', 'template-clone']),
+    tests: T(['checks', 'connection', 'migrate-run-helper', 'pgtap-membership', 'gate-check-membership', 'gate-check-role-setting', 'migration-0017', 'migration-0022', 'migration-0031', 'runner', 'template-clone']),
     paths: [/^infra\/postgres\/gate-check\.(sh|sql)$/],
   },
   ops: {
