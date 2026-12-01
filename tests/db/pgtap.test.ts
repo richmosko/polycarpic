@@ -100,7 +100,8 @@ describe('POLY-152 09_poly_govern_grants.sql fails on a planted change', () => {
     ['an extra column UPDATE on user (email)', 'GRANT UPDATE (email) ON public."user" TO poly_govern'],
     ['a column SELECT through PUBLIC on user', 'GRANT SELECT (image) ON public."user" TO PUBLIC'],
     ['a missing grant: SELECT (name) on user revoked', 'REVOKE SELECT (name) ON public."user" FROM poly_govern'],
-    ['an extra column on entity', 'GRANT SELECT (name) ON public.entity TO poly_govern'],
+    // POLY-174 R1 grants SELECT (name), so the plant is a column poly_govern still holds nothing on (was name)
+    ['an extra column on entity', 'GRANT SELECT (tax_classification) ON public.entity TO poly_govern'],
     ['a table-level DELETE on entity', 'GRANT DELETE ON public.entity TO poly_govern'],
     ['an extra column on entity_type', 'GRANT SELECT (name) ON public.entity_type TO poly_govern'],
     ['an extra policy for poly_govern on entity', 'CREATE POLICY qa_plant152 ON public.entity FOR SELECT TO poly_govern USING (true)'],

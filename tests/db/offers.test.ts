@@ -698,7 +698,8 @@ describe('grants: every invitation write goes through a definer', () => {
   it('poly_govern INSERT naming accepted_at, claimed_user_id, signup_user_id or cap_refused_at is 42501 permission denied; the eight issue columns insert, and are all it holds [red if: INSERT on invitation is granted table-wide]', async () => {
     const h = household(db);
     const EIGHT = ['entity_id', 'email', 'role', 'inviter_user_id', 'token_hash', 'expires_at', 'offer_user_id', 'issued_via'];
-    const VALUES = [`'${h.entity}'`, `'govern@qa.test'`, `'viewer'`, `'${h.owner}'`, `sha256(convert_to(gen_random_uuid()::text, 'UTF8'))`, `now() + interval '1 day'`, 'NULL', `'owner'`];
+    // an issued row is unarmed: invitation_govern_issue admits a NULL token_hash only
+    const VALUES = [`'${h.entity}'`, `'govern@qa.test'`, `'viewer'`, `'${h.owner}'`, 'NULL', `now() + interval '1 day'`, 'NULL', `'owner'`];
     const asGovern = (columns: string[], values: string[]) => stage(db, { role: 'super', user: h.owner }, async (q) => {
       await q('SET LOCAL ROLE poly_govern');
       await q(`INSERT INTO public.invitation (${columns.join(', ')}) VALUES (${values.join(', ')})`);
