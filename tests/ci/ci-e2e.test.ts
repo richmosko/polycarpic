@@ -118,7 +118,8 @@ describe('ci.yml: the e2e shards (POLY-133g)', () => {
   });
   it('both turbo lines pass the leg arguments from env, not from ${{ }} in run  [red if: a leg runs the whole suite]', () => {
     const r = step().run ?? '';
-    expect(r.match(/turbo run e2e[^\n]*-- --reporter=list \$PW_ARGS/g)?.length).toBe(2);
+    expect(r.match(/turbo run e2e[^\n]*-- --reporter=list "\$\{pw\[@\]\}"/g)?.length).toBe(2);
+    expect(r).toMatch(/read -r -a pw <<< "\$PW_ARGS"/);
     expect(step().env?.PW_ARGS).toBe('${{ matrix.args }}');
     expect(r).not.toContain('${{');
   });

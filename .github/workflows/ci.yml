@@ -562,10 +562,12 @@ jobs:
           fi
           # Streamed, one line per test with its time: turbo's grouped log prints only when the task ends, so a step killed
           # at its limit showed nothing, and a slow run looked like a hang.
+          # The leg's arguments (matrix.args) split into words here, quoted at the call.
+          read -r -a pw <<< "$PW_ARGS"
           if [ -n "$TURBO_SCM_BASE" ] && [ "$E2E_FORCE" != "true" ]; then
-            pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list $PW_ARGS
+            pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list "${pw[@]}"
           else
-            pnpm exec turbo run e2e --log-order=stream -- --reporter=list $PW_ARGS
+            pnpm exec turbo run e2e --log-order=stream -- --reporter=list "${pw[@]}"
           fi
 
       - name: Record timing
