@@ -376,7 +376,8 @@ test.describe('Settings: linking and unlinking', () => {
     const signedOut = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-out') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Sign in again' }).click();
     expect((await signedOut).status()).toBe(200);
-    await page.waitForURL(on('/sign-in?next=%2Fsettings%2Fsecond-step'));
+    // POLY-174 R4 (SC C5): Sign in again goes to plain /sign-in; the tab carries where to come back to (was ?next=%2Fsettings%2Fsecond-step).
+    await page.waitForURL(on('/sign-in'));
     expect(await sql(`SELECT count(*) FROM public.session WHERE id = '${u.sessionId}'`), 'the old session is gone').toEqual([['0']]);
     await slot('B/sign-in/social');
     await button(page, 'Google').click();

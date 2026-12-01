@@ -186,6 +186,69 @@ test('the owner offers a viewer the manager role; the viewer accepts from their 
   await page.context().close();
 });
 
+// ---- the held press (seceng's condition on item 3): asserted on the network ----------------------------------------------------------
+/** Every Accept or Decline request this page sends from now on, as "accept" or "decline". */
+function watchPresses(page: Page): string[] {
+  const out: string[] = [];
+  page.on('request', (r) => { const m = /\/api\/v1\/me\/offers\/[^/]+\/(accept|decline)$/.exec(new URL(r.url()).pathname); if (m && r.method() === 'POST') out.push(m[1]!); });
+  return out;
+}
+const settle = async (page: Page) => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(500); };
+
+test('held press: opening /invitation/<id> directly, reloading it and coming back to it send nothing until a button is pressed; a carried Decline sends nothing until confirmed; an owner offer is never accepted on arrival  [red if: a link, a reload or back and forward presses a button, or a row\'s Accept fires on an owner offer]', async ({ browser }) => {
+  // Max is a manager since the case above: the owner role is the one left to offer
+  await stampStepUp(OWNER);
+  await open(ownerPage, '/entities');
+  await ownerPage.getByRole('button', { name: 'Actions for Max Member', exact: true }).click();
+  await ownerPage.getByRole('menuitem', { name: 'Offer owner role' }).click();
+  const send = ownerPage.getByRole('dialog', { name: 'Offer Max Member the owner role on Offer Trust' });
+  await expect(send).toContainText('If they accept, you’ll share ownership.');
+  await send.getByRole('button', { name: 'Send offer', exact: true }).click();
+  await expect(ownerPage.getByRole('dialog')).toHaveCount(0);
+  await arm(MEMBER);
+
+  const page = await as(browser, 'member');
+  await stampStepUp(MEMBER); // a fresh check, so an Accept that did fire would apply and not stop at Confirm it's you
+  const presses = watchPresses(page);
+  await open(page, '/entities');
+  const own = () => memberRow(card(page, 'Offer Trust'), 'You');
+  // the row's Accept on an owner offer only opens the page
+  await own().getByRole('link', { name: 'Accept', exact: true }).click();
+  await page.waitForURL((u) => /^\/invitation\/[0-9a-f-]{36}$/.test(u.pathname));
+  await settle(page);
+  const at = page.url();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Olga Owner offered you the owner role on Offer Trust');
+  expect(presses, 'a carried Accept on an owner offer').toEqual([]);
+  await page.reload();
+  await settle(page);
+  await page.goto(`${base}/dashboard`);
+  await settle(page);
+  await page.goBack();
+  await settle(page);
+  await page.goto(at);
+  await settle(page);
+  expect(presses, 'a direct open, a reload and back').toEqual([]);
+
+  // the row's Decline opens the confirmation and sends nothing until it is pressed
+  await open(page, '/entities');
+  await own().getByRole('link', { name: 'Decline', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Decline the owner role on Offer Trust?' });
+  await expect(confirm).toBeVisible();
+  await settle(page);
+  expect(presses, 'a carried Decline').toEqual([]);
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await page.reload();
+  await settle(page);
+  await expect(page.getByRole('dialog'), 'a reload carries nothing').toHaveCount(0);
+  expect(presses).toEqual([]);
+  await page.getByRole('button', { name: 'Decline', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You declined');
+  expect(presses).toEqual(['decline']);
+  expect(await roleOf(MEMBER)).toBe('manager');
+  await page.context().close();
+});
+
 test('signed out, a live link and a garbled one draw the same page, never stored, with no referrer (criterion 4, SC C6.1)  [red if: the signed-out page differs by token, or a header is missing]', async ({ browser }) => {
   const live = await (async () => {
     await stampStepUp(OWNER);

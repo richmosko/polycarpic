@@ -359,6 +359,11 @@ describe('R1.1, SC C4.4, O5: five new accounts per inviter, on every path that c
     expect(state(e.db, b.id)).toEqual(OPEN);
     expect(created(h.owner)).toBe(CAP);
     if (path === 'password') expect([no.status, (await no.json()).code]).toEqual([403, 'new_account_cap']);
+    // POLY-174 architect item 10: a provider callback refused at the cap lands on Sign up's cap note
+    else expect([no.status, no.headers.get('location')]).toEqual([302, `/sign-up?error=cap&provider=${path}`]);
+    // O4: on every path the refusal is noted once, in its own transaction
+    expect(col(b.id, 'cap_refused_at'), `${path}: Couldn't join`).not.toBe('');
+    expect(notices(e.db, h.entity).filter((n) => n[1] === 'invitation.cap_reached')).toEqual([[h.owner, 'invitation.cap_reached']]);
   });
 
   it('the refused password sign-up marks the row Couldn\'t join and notifies the inviter once, however often it is retried; the link stays live [red if: nothing is noted, a second notice is written, or the invitation is ended]', async () => {
