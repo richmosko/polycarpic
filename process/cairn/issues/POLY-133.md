@@ -14,15 +14,17 @@ created: 2026-11-10
 updated: 2026-12-01
 ---
 
-The root layout loads `EntityList` from `@poly/tenancy` under `withTenant` and feeds `EntitySelector` through the seam POLY-128 left (ruling R5: `entities: readonly { id: string; name: string }[]`, `current: string | null`). Until this lands the selector renders a disabled "No entity" trigger. Drafted by the architect at the POLY-128 gate-1 ruling; `blocked_by` POLY-62 (merged) and POLY-86 (the session).
+The top-bar entity selector keeps the chosen entity across screens, draws DESIGN's avatar cluster, and the app shell gets a phone sidebar menu. The switcher list itself is built: the root layout loads `switcher` through `listMyEntities` (`@poly/auth/web`, `withSession`). Inventory of what is built and what is missing: `process/cairn/reviews/POLY-133/inventory.md`.
 
 ## Acceptance criteria
 
-- [ ] The root layout loads the signed-in user's entities under `withTenant` and passes them to `EntitySelector`; a user sees exactly the entities `app.visible_entities()` returns.
-- [ ] Switching entity re-renders the current screen for the chosen entity (DESIGN §5.7).
-- [ ] The avatar cluster follows DESIGN's "max 3 + N" rule.
-- [ ] With no entity the trigger stays disabled with the accessible name "No entity".
-- [ ] The Playwright smoke covers one entity, several entities and a switch, in light and dark.
+- [ ] The root layout loads the signed-in user's entities and passes them to `EntitySelector`; a user sees exactly their own unpurged entities. *Built: `apps/web/src/routes/+layout.server.ts` (POLY-129 R4); shown by `tests/db/entities-api.test.ts`, `switcher-data.test.ts`, `entities.spec.ts`.*
+- [ ] Choosing an entity keeps the user on the screen they are on, now for the chosen entity; the chosen entity stays chosen on every screen the sidebar and top bar link to, and a reload keeps it (DESIGN §5.7, §5.10).
+- [ ] A signed-in user lands on the entity the ruling names (DESIGN §5.7 "last-viewed, else own Person" against POLY-87 R3 "newest joined"); an entity id the user holds no role on is never shown as chosen.
+- [ ] The avatar cluster follows DESIGN's "max 3 + N" rule, from the data DESIGN settles (the entity's members, or its initial as the styled screens draw it).
+- [ ] With no entity the trigger stays disabled with the accessible name "No entity", shown by a test. *Built in `EntitySelector.svelte` (POLY-128); untested.*
+- [ ] Below the phone breakpoint the sidebar opens as a menu sheet as POLY-133b draws it: scrim, Esc and following a link close it, focus moves in and returns to the menu button.
+- [ ] The Playwright smoke covers one entity, several entities, a switch that keeps the screen, and the phone menu, in light and dark. *Several entities and a switch to the dashboard are covered in light in `entities.spec.ts`.*
 
 ## Comments
 
