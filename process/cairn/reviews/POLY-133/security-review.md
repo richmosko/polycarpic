@@ -2,7 +2,7 @@
 
 **Reviewed sha: `6561671c`** (code up to `68256478`, qa's tests up to `6561671c`). Diff `22bc9266..6561671c`. I read the code against S1–S16 and read each security test for whether it fails on its fault. I ran no suite.
 
-**Result: conditional pass.** One condition (C1) must be met before the build gate.
+**Result: pass on `17ec2e90`.** C1 is met (§ Final check below).
 
 ## S1–S16 against the code
 
@@ -48,3 +48,10 @@ S3 has no test. Add `apps/web/src/lib/shell/entity-hint.test.ts`, stubbing `docu
 ## Re-check of `a63689a5` (design fixes, diff from `cb5cc80a`)
 
 Pass. `TopBar.svelte` loses the breadcrumb Home link and its `withEntity` import, so one fewer carrier link and nothing new to carry. `AvatarMenu.svelte` changes icons and layout only. Settings still goes through `withEntity`, and Log out still calls the same `logOut`. `icons.ts` adds static path data that renders without `{@html}`. No new link, data, cookie or action. C1 still stands.
+
+## Final check of `17ec2e90` (diff from `a63689a5`)
+
+- **C1 met.** `entity-hint.test.ts` (`92a2862c`) asserts the exact string on `http:` and `https:`, no Domain or HttpOnly, Max-Age ≤ 400 days, and one cookie holding the id only. It is red if `Secure` is dropped (qa's run, gate.md @ `17ec2e90`); I read it but did not re-run it.
+- **`EntitySelector.svelte` (Addendum 4):** the trigger's name comes from screen-reader-only text around `label`, which `switcher` supplies. Text only, no new data.
+- **e2e fixtures:** one new seeded test user, `ent-solo`, signed in by `serve.ts` like the others. Test-only.
+- **CI (`POLY-133g`):** the new `e2e` job has `permissions: contents: read`, uses the same SHA-pinned actions, `persist-credentials: false` and the frozen install with lifecycle scripts blocked (C-80). `PW_ARGS` comes from the static matrix and never from event data. `aggregate.mjs` requires `e2e` wherever `unit` used to cover it, so no gate is weakened.
