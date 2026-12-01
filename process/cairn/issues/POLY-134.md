@@ -11,7 +11,7 @@ labels: [frontend, security]
 priority: null
 pr: null
 created: 2026-11-10
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 Non-blocking follow-ups from the POLY-128 loop, batched: seceng's pre-merge review (`reviewed @ 5229d9b`, `@ daac457`, `@ 89f020a`) and one doc line the loop could not touch. None is reachable by a user until POLY-88 serves the shell.
@@ -33,3 +33,7 @@ From POLY-91 (seceng Addendum 1, AD7): the migration scanner now refuses quoted 
 ### @team-lead — 2026-11-30
 
 From POLY-129 (seceng's re-check, `process/cairn/reviews/POLY-129/security-review.md` @ ef576e76; 2026-12-01). Add a CI guard against literal bidirectional control characters in source. A builder's editor wrote literal U+202A–U+202E / U+2066–U+2069 into source where escapes were typed, including a migration; it was caught by the builder and rewritten before merge. The guard: scan every tracked text file for U+202A–U+202E and U+2066–U+2069, fail with path:line, no allowlist, on every PR (the `guard` job). Test shown red first: a planted U+202E fails; the escape `‮` written as text passes. U+200E, U+200F and U+061C are allowed (marks; real Hebrew and Arabic names use them).
+
+### @team-lead — 2026-12-01
+
+From POLY-174 (PR #176, 2026-12-01), security follow-ups to fold in here; sources `process/cairn/reviews/POLY-174/security-review.md` F1–F6 and DECISIONS 2026-12-01. (1) Mark `email_verified` at the first passed set-up code: it would unlock `/link-social` for password accounts and needs a new writer of the flag, so it gets its own seceng review before any build. (2) The mail's link-shaped-name filter (M1) does not cover a bare dotted IPv4 or a digits-only dotted name; check whether mail clients link those. (3) `accept_offer` checks the row before the step-up stamp, the reverse of the ruled order; it leaks nothing. (4) Not shown red by a planted fault: the held press, the client-address corpus, C5.3's returned press, and B2's token-prefix variant. (5) Risk R-38 (mail caps answer "sent" and mail nothing): if a delayed invitation is ever reported, hold capped mail until the next day instead of dropping it. (6) Whether a sign-in with the code or a passkey should count as Confirm it's you (DECISIONS 2026-12-01, not taken): it changes every step-up action and needs its own review. (7) The rate limits live in memory and reset on a restart.
