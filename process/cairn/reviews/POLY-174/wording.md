@@ -176,6 +176,13 @@ The browser tab keeps the return page and the action still to press; the address
   - Accepting asks you to confirm it’s you: your password and code, or a passkey.
   - The offer expires after 7 days. If you weren’t expecting this, you can ignore this email; you stay a viewer.
 - Variable parts: the inviter's display name and the entity's name only, plain text, control characters stripped, length-capped, never links. One link. No decline link, no unsubscribe link, no tracking image.
+- **Link-shaped names (seceng M1).** In these two emails only, each name that looks like a link is replaced by a fixed fallback, on its own: the inviter by **Someone**, the entity by **an entity**. The other name stays. The inviter is always the first word of a sentence, and the entity never is, so every combination reads correctly:
+  - Invitation, subject: Someone invited you to Family Trust on Polycarpic / Rich Mosko invited you to an entity on Polycarpic / Someone invited you to an entity on Polycarpic
+  - Invitation, first line: Someone invited you to see an entity on Polycarpic as a viewer. Viewers see balances, activity and reports, and cannot change anything. (manager: "to help manage an entity"; owner: "to own an entity")
+  - Role offer, subject: Someone offered you the manager role on an entity
+  - Role offer, first line: Someone offered you the manager role on an entity, where you’re a viewer now. Managers record and edit transactions and accounts, and cannot change who has access.
+  - When either name is replaced, one more line goes directly under the first: A name was left out of this email to keep it safe. You’ll see the full invitation after you sign in. (offer: "You’ll see the full offer after you sign in.")
+  - Everything else in the email is unchanged. The in-app pages show the real names.
 
 ## 7. Refusals with no state of their own
 
