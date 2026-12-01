@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { tx } from './helpers/auth-tx';
-import { business, businessOf, caught, claimAsSuper, enrol, expectAt, newUser, open, seat, stage, twoOwners } from './helpers/founder';
+import { business, businessOf, caught, claimAsSuper, enrol, expectAt, newUser, open, pidOf, seat, stage, twoOwners, waitingOnLock } from './helpers/founder';
 import { sessionWithHandle } from './helpers/handle';
 import { newToken, tokenHash } from './helpers/invitation';
 import { must } from './helpers/sql';
@@ -281,6 +281,42 @@ describe('accept_offer', () => {
     const s = await sent(db, h.owner, h.entity, invitee.email, 'owner');
     for (const fresh of [true, false]) await refusedWithNothingWritten(() => tryAccept(db, thief.id, s.id, { fresh }), 'P0001', 'not_found', `fresh=${fresh}`);
     expect(await accept(db, invitee.id, s.id)).toBe('joined');
+  });
+
+  // verdict D1: accept_offer read the entity of ANY invitation id and locked it before the address check, so a crafted id held another
+  // entity's row lock, and against a send (entity, then the sender's user row) it could form a cycle with the caller's own request.
+  it('D1: an account the invitation is not addressed to takes no lock on its entity: with the entity row held by another transaction, Accept answers not_found at once, not after the lock [red if: the entity is locked before the address check]', async () => {
+    const h = household(db);
+    const invitee = newUser(db);
+    const s = await sent(db, h.owner, h.entity, invitee.email);
+    const stranger = newUser(db);
+    const holder = await open(db, { role: 'super' });
+    const c = await open(db, appSession(db, stranger.id, { fresh: true }));
+    try {
+      await holder.q('SELECT 1 FROM public.entity WHERE id = $1 FOR UPDATE', [h.entity]);
+      await c.q("SET LOCAL lock_timeout = '1500ms'");
+      const refused = await caught(c.q(ACCEPT_OFFER, [s.id]));
+      expect([refused?.code, refused?.message]).toEqual(['P0001', 'not_found']);
+    } finally { await c.end(); await holder.end(); }
+    expect(state(db, s.id)).toEqual(OPEN);
+  });
+
+  it('D1 positive: the invited account still takes the entity lock: Accept waits for a holder, then joins [red if: the lock is dropped altogether]', async () => {
+    const h = household(db);
+    const invitee = newUser(db);
+    const s = await sent(db, h.owner, h.entity, invitee.email);
+    const holder = await open(db, { role: 'super' });
+    const c = await open(db, appSession(db, invitee.id, { fresh: true }));
+    try {
+      await holder.q('SELECT 1 FROM public.entity WHERE id = $1 FOR UPDATE', [h.entity]);
+      const pid = await pidOf(c);
+      const accepting = caught(c.q(ACCEPT_OFFER, [s.id]));
+      await waitingOnLock(db, [pid]);
+      expect(await holder.commit()).toBeNull();
+      expect(await accepting).toBeNull();
+      expect(await c.commit()).toBeNull();
+    } finally { await c.end(); await holder.end(); }
+    expect(seated(h.entity, invitee.id)).toBe('viewer');
   });
 
   it('the address is compared without case [red if: an invitation to a lowercase address is dead for the account that spells it otherwise]', async () => {
