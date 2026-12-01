@@ -1,7 +1,7 @@
 ---
 id: POLY-174
 title: Offers: invite, accept, role changes
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []

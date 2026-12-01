@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-174-offers-invite-accept`
 - **Started:** 2026-12-01
 - **Goal:** an owner invites an address or offers a member a higher role, and the person gains that access only by accepting it and passing multi-factor authentication.
-- **Status:** In Progress
+- **Status:** In Review (qa gate and CI green at 71094e94; security review and architect verdict pass)
 
 - **Next:** the rest of POLY-M1: POLY-133, POLY-134, POLY-106. POLY-143 after POLY-M1 closes.
 
