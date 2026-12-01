@@ -1324,3 +1324,10 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** the Principal on D7: "Someone holding the member's signed in session probably also has gmail opened in the next tab over!" A mailbox link does not prove more than the session does on a shared or stolen machine; a password or passkey check does.
 **Alternatives considered:** Accept only from the emailed link (seceng's D7); one PR for the whole issue.
 **Approved by:** Principal (2026-11-30, 2026-12-01).
+
+### 2026-12-01 — "New entity" may create another Person; drawn screens approved (POLY-129 design review, closed)
+**Decision:** the New entity dialog offers all five types, Person included, so a user can keep separate books for someone with no account (a child's custodial accounts, a relative's). The Principal also approved the drawn screens for both parts @ 9a704190 (DESIGN §5.17; seceng's check `process/cairn/reviews/POLY-129/design-review.md`, no open fails @ 30391572).
+**Why:** it is a real family-office case, the database already allows it, and the alternative puts a child's money on someone else's books.
+**Cost accepted:** a created Person belongs to its creator, and there is no hand-over when that person later signs up. Filed as POLY-175.
+**Alternatives considered:** Person stays one per account, made at sign-up.
+**Approved by:** Principal (2026-12-01).
