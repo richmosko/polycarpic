@@ -216,7 +216,11 @@
     {#if notice}
       <div class="auth-note auth-note--caution" role="alert" tabindex="-1" bind:this={noteEl}>
         <Icon name="alert" class="size-3.5" />
-        <span><strong>{PROVIDER_NAME[notice.provider]} sign-in didn’t finish.</strong> Nothing was created. Open the link in your invitation email again, or paste its code below and retry.</span>
+        {#if notice.kind === 'cap'}
+          <span>{NEW_ACCOUNT_CAP}</span>
+        {:else}
+          <span><strong>{PROVIDER_NAME[notice.provider]} sign-in didn’t finish.</strong> Nothing was created. Open the link in your invitation email again, or paste its code below and retry.</span>
+        {/if}
       </div>
     {/if}
 

@@ -9,8 +9,8 @@ describe('the redirect notices come from fixed lists', () => {
     expect(signInNotice(q('error=timeout&provider=github'))).toEqual({ kind: 'timeout', provider: 'github' });
     expect(signInNotice(q('error=invite_only&provider=google'))).toBeNull();
   });
-  it('Sign up knows all four', () => {
-    for (const kind of ['provider', 'timeout', 'invite_only', 'address']) expect(signUpNotice(q(`error=${kind}&provider=github`))).toEqual({ kind, provider: 'github' });
+  it('Sign up knows all five, the new-account cap with them [red if: a refused provider sign-up reads as a plain page]', () => {
+    for (const kind of ['provider', 'timeout', 'invite_only', 'address', 'cap']) expect(signUpNotice(q(`error=${kind}&provider=github`))).toEqual({ kind, provider: 'github' });
   });
   it('an unknown or missing value gives the plain page', () => {
     for (const s of ['', 'error=provider', 'provider=google', 'error=provider&provider=<b>x</b>', 'error=nope&provider=google', 'error=toString&provider=google']) {
