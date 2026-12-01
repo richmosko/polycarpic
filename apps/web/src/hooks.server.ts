@@ -2,6 +2,7 @@ import { createLogger } from '@poly/config/log';
 import { NoLiveSession, sql, withSession } from '@poly/db';
 import { provisionPerson } from '@poly/tenancy';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import { refuse } from './lib/api/respond';
 import { PUBLIC_ROUTES } from './lib/public-routes';
 import { safeNext } from './lib/safe-next';
 
@@ -54,6 +55,22 @@ const isPublic = (p: string) => PUBLIC_ROUTES.has(p) || (p.endsWith(DATA) && p !
 const SETUP_PATH = '/settings/second-step';
 const SETUP_PATHS = new Set([SETUP_PATH, `${SETUP_PATH}/__data.json`]);
 
+// POLY-129 R3, seceng S7: every /api/v1 route but health answers in JSON, and a changing request comes from this origin as JSON.
+// The route id counts as well as the path: Kit routes on the decoded path, so an encoded spelling reaches a route too.
+const isApi = (p: string) => p === '/api/v1' || p.startsWith('/api/v1/');
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
+
+/** The refusal of a changing request before any session is read; null when it may go on. */
+function refuseChange(request: Request, origin: string): Response | null {
+  if (SAFE_METHODS.has(request.method)) return null;
+  // No API token exists, so every legitimate caller is a browser, which sends Origin: a missing one is refused like a foreign one.
+  if (request.headers.get('origin') !== origin) return refuse(403, 'cross_origin');
+  if (!BODY_METHODS.has(request.method) && request.body === null) return null;
+  const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+  return type === 'application/json' ? null : refuse(415, 'unsupported_media_type');
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
   const { pathname, search } = event.url;
 
@@ -78,27 +95,38 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (isAuthTree(pathname)) return notFound();
   if (isPublic(pathname)) return page();
 
+  // A __data.json path is a page's data request, never an API call: Kit runs no endpoint for one.
+  const api = !pathname.endsWith(DATA) && (isApi(pathname) || isApi(event.route?.id ?? ''));
+  if (api) {
+    const refused = refuseChange(event.request, event.url.origin);
+    if (refused) return refused;
+  }
+
   // A bare Response is not stamped with event.cookies, so the clearing header of a dead handle is written on the 303 itself.
   // `ended` is a dead or expired handle: Sign in then says the session ran out (DESIGN 5.16). A display hint, which grants nothing.
-  const signIn = (ended = false) => {
-    const headers = new Headers({ location: `/sign-in?${new URLSearchParams({ ...(ended ? { ended: '1' } : {}), next: safeNext(pathname + search) })}` });
-    if (ended) headers.append('set-cookie', `${HANDLE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
-    return new Response(null, { status: 303, headers });
+  const signIn = (ended: boolean) =>
+    new Response(null, { status: 303, headers: { location: `/sign-in?${new URLSearchParams({ ...(ended ? { ended: '1' } : {}), next: safeNext(pathname + search) })}` } });
+  // An API caller gets a status and a code where a page gets a redirect; a dead handle's cookie is cleared on either.
+  const unauthenticated = (ended = false) => {
+    const res = api ? refuse(401, 'unauthenticated') : signIn(ended);
+    if (ended) res.headers.append('set-cookie', `${HANDLE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
+    return res;
   };
   const handleValue = event.cookies.get(HANDLE_COOKIE);
-  if (!handleValue) return signIn();
+  if (!handleValue) return unauthenticated();
   let entered;
   try {
     entered = await enter(handleValue);
   } catch (e) {
     if (e instanceof NoLiveSession) {
       // A dead handle: clear the cookie so the browser does not look signed in, and go to sign-in.
-      return signIn(true);
+      return unauthenticated(true);
     }
     throw e;
   }
   // The sign-in gate (POLY-89 R5, POLY-150 R1.3): while the database says a second step is required, every page redirects to the Settings panel
   // (where the set-up dialog opens, and returns to `next` after Finish, P2) except exactly two paths: that page and its __data.json. Never a prefix: the rest of /settings stays gated.
+  if (entered.secondStepRequired && api) return refuse(403, 'second_step_required');
   if (entered.secondStepRequired && !SETUP_PATHS.has(pathname)) {
     return new Response(null, { status: 303, headers: { location: `${SETUP_PATH}?${new URLSearchParams({ setup: '1', next: safeNext(pathname + search) })}` } });
   }

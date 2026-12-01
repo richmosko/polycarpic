@@ -68,5 +68,6 @@
   { "function": "app.keep_own_person_owner()", "owner": "poly_authz", "execute": [] },
   { "function": "app.effective_owner_count(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
   { "function": "app.founder_seat_open(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
-  { "function": "app.owner_transition()", "owner": "poly_govern", "execute": [] }
+  { "function": "app.owner_transition()", "owner": "poly_govern", "execute": [] },
+  { "function": "app.my_entity_members()", "owner": "poly_authz", "execute": ["poly_app"] }
 ]
