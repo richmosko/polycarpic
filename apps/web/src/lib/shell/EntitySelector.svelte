@@ -49,10 +49,11 @@
       {#if cluster}
         <span aria-hidden="true" data-testid="entity-cluster" class="flex shrink-0 items-center">
           {#each cluster.initials as initial, i (i)}
-            <span data-testid="cluster-avatar" class="bg-secondary text-secondary-foreground flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-(--surface) text-[10px] font-semibold {i > 0 ? '-ml-2' : ''}">{initial}</span>
+            <!-- The initial is drawn from an attribute, not text: the trigger's name is its aria-label, and visible text it does not contain fails label-in-name (WCAG 2.5.3). -->
+            <span data-testid="cluster-avatar" data-initial={initial} class="bg-secondary text-secondary-foreground flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-(--surface) text-[10px] font-semibold before:content-[attr(data-initial)] {i > 0 ? '-ml-2' : ''}"></span>
           {/each}
           {#if cluster.count > 3}
-            <span data-testid="cluster-more" class="bg-card text-muted-foreground -ml-2 flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold tracking-tighter shadow-[inset_0_0_0_1px_var(--input)]">+{cluster.count - 3}</span>
+            <span data-testid="cluster-more" data-count="+{cluster.count - 3}" class="bg-card text-muted-foreground -ml-2 flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold tracking-tighter shadow-[inset_0_0_0_1px_var(--input)] before:content-[attr(data-count)]"></span>
           {/if}
         </span>
       {/if}
