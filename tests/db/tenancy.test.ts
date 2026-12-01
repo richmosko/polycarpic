@@ -335,9 +335,10 @@ describe('membership writes and the owner gates (criterion 4, ruling O1/O2)', ()
 
   // Mutation: remove the audit_membership trigger, write the wrong kind, or drop the 'none' branch of the actor expression.
   it('membership changes write membership.created / role_changed / removed audit events: actor user for poly_app acts, none for a seat made with no user', async () => {
-    const e = await scratch(O, [[V, 'viewer']]);
+    // POLY-174 S2: was a viewer raised to manager; poly_app cannot raise, so the role change it audits is a lowering.
+    const e = await scratch(O, [[V, 'manager']]);
     await tenant(O, async (tx) => {
-      await q(tx, `UPDATE public.membership SET role = 'manager' WHERE entity_id = $1 AND user_id = $2`, [e, V]);
+      await q(tx, `UPDATE public.membership SET role = 'viewer' WHERE entity_id = $1 AND user_id = $2`, [e, V]);
       await q(tx, `DELETE FROM public.membership WHERE entity_id = $1 AND user_id = $2`, [e, V]);
     });
     const rows = must(`SELECT kind, actor, coalesce(actor_user_id::text, ''), subject_user_id FROM public.audit_event WHERE entity_id = '${e}' ORDER BY kind, actor`, db).rows;

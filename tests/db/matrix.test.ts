@@ -43,7 +43,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
   it('reverse coverage: every real relation is named by a row, the exemption list or the unlisted list', () => {
     const m = loadMatrix();
     expect(coverageGaps(db, m.rows, m.unlisted ?? [], exemptions())).toEqual([]);
-    expect(m.unlisted?.map((u) => u.table).sort()).toEqual(['app.email_challenge', 'app.enrolment_grant', 'app.mail_outbox', 'app.method_hold', 'app.reset_code', 'app.second_step_streak', 'app.session_handle', 'app.sign_in_record', 'app.step_up_challenge', 'app.step_up_pending', 'app.step_up_totp', 'app.tx_identity', 'public.entity_type', 'public.notification']);
+    expect(m.unlisted?.map((u) => u.table).sort()).toEqual(['app.email_challenge', 'app.enrolment_grant', 'app.instance_setting', 'app.mail_outbox', 'app.method_hold', 'app.reset_code', 'app.second_step_streak', 'app.session_handle', 'app.sign_in_record', 'app.step_up_challenge', 'app.step_up_pending', 'app.step_up_totp', 'app.tx_identity', 'public.entity_type', 'public.notification']);
     // ruling N4: the cover for an unlisted table is its per-table cross-tenant test in tenancy.test.ts. POLY-147: the identity
     // marker is not role-scoped, so its cover is the K1 test in identity-marker.test.ts (one transaction sees only its own row).
     // Red-if: that test is deleted or renamed, or the table is unlisted-with-no-cover. The rule stays strict for the other two.
@@ -51,6 +51,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
     const COVER: Record<string, { file: string; needle: (t: string) => string; why: string }> = {
       'app.email_challenge': { file: 'second-step-challenge.test.ts', needle: () => 'a code is six digits, stored as sha256', why: 'the code-storage and read-privilege test in second-step-challenge.test.ts' },
       'app.enrolment_grant': { file: 'second-step-challenge.test.ts', needle: () => 'a right code mints exactly one open grant', why: 'the grant test in second-step-challenge.test.ts' },
+      'app.instance_setting': { file: 'offers.test.ts', needle: () => 'no poly login role writes app.instance_setting', why: 'the no-write test in offers.test.ts (POLY-174 R1.1)' },
       'app.method_hold': { file: 'auth-method-hold.test.ts', needle: () => 'no login role holds SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES or TRIGGER on either table', why: 'the no-privilege test in auth-method-hold.test.ts (POLY-137 R3.1)' },
       'app.mail_outbox': { file: 'auth-method-hold.test.ts', needle: () => 'no login role holds SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES or TRIGGER on either table', why: 'the no-privilege test in auth-method-hold.test.ts (POLY-137 R3.1)' },
       'app.reset_code': { file: 'second-step-reset.test.ts', needle: () => 'no runtime login role holds any privilege on app.reset_code', why: 'the no-privilege test in second-step-reset.test.ts (POLY-169 R9)' },
