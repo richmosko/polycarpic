@@ -145,7 +145,7 @@ an ordinary send. Rate limits (C26): opening a link, Accept, Decline and send ea
     applies nothing. Every value read back is validated (uuid regex, key in the C5.1 list, action in the fixed set); anything else
     drops the item.
 - **C5.3** The return re-opens the action's own confirmation and performs nothing on arrival. **A sign-in does not count as Confirm
-  it's you** (DECISIONS 2026-12-01, "An ordinary sign-in does not count as \"Confirm it's you\" at Accept"; read: only `app.complete_step_up` and
+  it's you** (DECISIONS 2026-12-01, "An ordinary sign-in does not count as "Confirm it's you" at Accept"; read: only `app.complete_step_up` and
   the first enrolment write `recent_auth_at`). After any sign-in, the press of Lower, Remove or Accept opens Confirm it's you once:
   code, backup code or passkey; no password field for an account without one. The server's `step_up_required` refusal is what opens
   it; the page never decides from the stored item that a check has passed.
