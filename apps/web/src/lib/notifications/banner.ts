@@ -29,7 +29,7 @@ const SEES: Record<Role, string> = {
 };
 export const roleSentence = (role: Role): string => SEES[role];
 
-const CAN: Partial<Record<Role, string>> = { manager: 'You can record and edit transactions and accounts.' };
+const CAN: Partial<Record<Role, string>> = { manager: 'You can record and edit transactions and accounts.', owner: 'You can invite and remove members and close the entity.' };
 export const a = (role: Role): string => `${role === 'owner' ? 'an' : 'a'} ${role}`;
 
 export function joinedCopy(entity: Held, raised: boolean): { title: string; line: string } {

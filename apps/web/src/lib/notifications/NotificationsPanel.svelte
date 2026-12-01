@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { FAILED } from '../entities/copy';
   import Icon from '../shell/Icon.svelte';
-  import { loadNotifications, markRead, noticeCopy, offerNotice, reinvite } from './notices';
+  import { NO_NOTIFICATIONS, loadNotifications, markRead, noticeCopy, offerNotice, reinvite } from './notices';
   import { holdIntent, type MyOffer } from './offer';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -47,6 +47,8 @@
       <Dialog.Title class="text-base font-semibold">Notifications</Dialog.Title>
       {#if failed}
         <p role="alert" class="text-destructive mt-2 text-sm">{FAILED}</p>
+      {:else if list && !list.offers.length && !list.notices.some((n) => noticeCopy(n))}
+        <p class="text-muted-foreground mt-2 text-sm">{NO_NOTIFICATIONS}</p>
       {:else if list}
         <ul class="mt-2">
           {#each list.offers as o (o.id)}
@@ -57,7 +59,7 @@
               <div class="col-start-2 flex flex-wrap gap-2">
                 <button type="button" class={outline} onclick={() => go(o)}>{words.view}</button>
                 <!-- An owner offer is read before it is accepted: its Accept goes to View offer (wording.md §2). -->
-                <button type="button" class={solid} onclick={() => go(o, o.role === 'owner' ? undefined : 'accept')}>Accept</button>
+                {#if !o.waiting}<button type="button" class={solid} onclick={() => go(o, o.role === 'owner' ? undefined : 'accept')}>Accept</button>{/if}
                 <button type="button" class={ghost} onclick={() => go(o, 'decline')}>Decline</button>
               </div>
             </li>

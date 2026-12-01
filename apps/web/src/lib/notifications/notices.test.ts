@@ -12,6 +12,7 @@ describe('an owner’s notice', () => {
     expect(noticeCopy(notice())).toEqual({ text: 'Ana Silva joined Family Trust as a viewer.', meta: 'Joined · Dec 1', reinvite: false });
     expect(noticeCopy(notice({ kind: 'declined', subject: 'kim@example.com' }))).toEqual({ text: 'kim@example.com declined your invitation to Family Trust.', meta: 'Declined · Dec 1', reinvite: true });
     expect(noticeCopy(notice({ kind: 'cap_reached', subject: 'ron@example.com' }))).toEqual({ text: 'ron@example.com couldn’t join Family Trust: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.', meta: 'Couldn’t join · Dec 1', reinvite: true });
+    expect(noticeCopy(notice({ kind: 'cancelled', subject: 'ana@example.com' }))).toEqual({ text: 'Your invitation to ana@example.com for Family Trust was cancelled: Family Trust now has two owners.', meta: 'Cancelled · Dec 1', reinvite: false });
   });
   it('says nothing where it has no name to give', () => {
     expect(noticeCopy(notice({ subject: null }))).toBeNull();
@@ -27,9 +28,9 @@ describe('an offer in the list', () => {
 
 describe('the readers', () => {
   const answer = (bodies: Record<string, unknown>, status = 200) => vi.fn<typeof fetch>(async (u) => new Response(JSON.stringify(bodies[String(u)] ?? null), { status }));
-  it('reads both lists, leaving out offers that already wait on set-up', async () => {
+  it('reads both lists, offers that wait on set-up included, so each can be declined', async () => {
     const f = answer({ '/api/v1/me/offers': [offer, { ...offer, id: 'o2', waiting: true }], '/api/v1/me/notices': [notice()] });
-    expect(await loadNotifications(f)).toEqual({ offers: [offer], notices: [notice()] });
+    expect(await loadNotifications(f)).toEqual({ offers: [offer, { ...offer, id: 'o2', waiting: true }], notices: [notice()] });
   });
   it('fails whole on a refusal', async () => {
     expect(await loadNotifications(answer({}, 500))).toBeNull();

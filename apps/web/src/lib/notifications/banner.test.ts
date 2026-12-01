@@ -32,5 +32,6 @@ describe('bannerFor', () => {
   it('words joining and a raise from the role the viewer holds now', () => {
     expect(joinedCopy(trust, false)).toEqual({ title: 'You’ve joined Family Trust as a viewer.', line: 'Viewers see balances, activity and reports.' });
     expect(joinedCopy({ ...trust, role: 'manager' }, true)).toEqual({ title: 'You’re now a manager of Family Trust.', line: 'You can record and edit transactions and accounts.' });
+    expect(joinedCopy({ ...trust, role: 'owner' }, true)).toEqual({ title: 'You’re now an owner of Family Trust.', line: 'You can invite and remove members and close the entity.' });
   });
 });

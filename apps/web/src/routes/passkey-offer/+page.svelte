@@ -6,8 +6,9 @@
   import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
   import { holdReturn, returnPath, takeReturn } from '../../lib/auth/reauth-return';
+  import NotificationsPanel from '../../lib/notifications/NotificationsPanel.svelte';
   import { holdIntent } from '../../lib/notifications/offer';
-  import { waitingCopy } from '../../lib/notifications/waiting';
+  import { severalCopy, waitingCopy } from '../../lib/notifications/waiting';
   import AuthShell from '../../lib/auth/AuthShell.svelte';
   import { afterOffer, dismissOffer, enrolledHere, offerDismissed, takeSetup } from '../../lib/auth/passkey-offer';
   import { api } from '../../lib/second-step/auth-api';
@@ -28,6 +29,7 @@
   let view = $state<View>('offer');
   let open = $state<'setup' | 'confirm' | null>(null);
   let busy = $state(false);
+  let notifications = $state(false);
   /** Nothing is drawn until this device's choice has been read, so a dismissed offer never flashes. */
   let ready = $state(false);
   let next = $state('/');
@@ -95,15 +97,17 @@
 <AuthShell art="forest">
   {#if ready}
     {#if opened.waiting.length}
-      {@const words = only ? waitingCopy(only) : null}
-      <h1 class="auth-title break-words">{words?.title ?? `You accepted ${opened.waiting.length} invitations`}</h1>
-      <p class="auth-subtitle break-words">{words?.subtitle ?? 'Set up multi-factor authentication to open them'}</p>
-      <p class="auth-body break-words">It takes about two minutes: {s.hasPassword ? 'your password, ' : ''}a code we email you, then your device’s prompt.{words ? ` ${words.after}` : ''}</p>
+      {@const words = only ? waitingCopy(only) : severalCopy(opened.waiting)}
+      <h1 class="auth-title break-words">{words.title}</h1>
+      <p class="auth-subtitle break-words">{words.subtitle}</p>
+      <p class="auth-body break-words">It takes about two minutes: {s.hasPassword ? 'your password, ' : ''}a code we email you, then your device’s prompt. {words.after}</p>
       <button type="button" class="btn btn-default auth-submit" aria-haspopup="dialog" onclick={start}>Set up multi-factor authentication</button>
       <div class="auth-actions"><a class="btn btn-outline" href={next} data-sveltekit-reload>Not now</a></div>
-      {#if words && only}
-        <p class="auth-signup-line">{words.foot} Changed your mind? <a href="/invitation/{only.id}" onclick={() => holdIntent(only.id, 'decline')}>Decline it</a></p>
-      {/if}
+      <p class="auth-signup-line">
+        {words.foot} Changed your mind?
+        {#if only}<a href="/invitation/{only.id}" onclick={() => holdIntent(only.id, 'decline')}>Decline it</a>
+        {:else}<button type="button" class="link auth-linkbutton" aria-haspopup="dialog" onclick={() => (notifications = true)}>Decline one</button>{/if}
+      </p>
     {:else if view === 'added'}
       <h1 class="auth-title">Your passkey is added</h1>
       <div class="auth-wait" role="status">
@@ -163,4 +167,8 @@
     }}
     onclose={() => (open = null)}
   />
+{/if}
+
+{#if notifications}
+  <NotificationsPanel onclose={() => (notifications = false)} />
 {/if}

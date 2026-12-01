@@ -6,6 +6,8 @@ import { day } from '../entities/offers';
 import { a, roleSentence } from './banner';
 import { isRoleOffer, type MyOffer } from './offer';
 
+export const NO_NOTIFICATIONS = 'No notifications.';
+
 export function noticeCopy(n: Notice): { text: string; meta: string; reinvite: boolean } | null {
   const who = n.subject;
   if (!who) return null;
@@ -17,23 +19,26 @@ export function noticeCopy(n: Notice): { text: string; meta: string; reinvite: b
       return { text: `${who} declined your invitation to ${n.entityName}.`, meta: `Declined · ${when}`, reinvite: true };
     case 'cap_reached':
       return { text: `${who} couldn’t join ${n.entityName}: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.`, meta: `Couldn’t join · ${when}`, reinvite: true };
+    // The record carries the address only, so a cancelled or declined offer reads as the invitation line does (wording.md §1).
     case 'cancelled':
-      return null; // no words yet (wording.md)
+      return { text: `Your invitation to ${who} for ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, reinvite: false };
   }
 }
 
+/** An accepted offer waiting for set-up no longer expires. */
+const expiry = (o: MyOffer): string => (o.waiting ? '' : ` · expires ${day(o.expiresAt)}`);
+
 export function offerNotice(o: MyOffer): { text: string; meta: string; view: string } {
   return isRoleOffer(o)
-    ? { text: `${o.inviterName} offered you the ${o.role} role on ${o.entityName}. ${roleSentence(o.role)}`, meta: `Offer · expires ${day(o.expiresAt)}`, view: 'View offer' }
-    : { text: `${o.inviterName} invited you to ${o.entityName} as ${a(o.role)}.`, meta: `Invitation · expires ${day(o.expiresAt)}`, view: 'View' };
+    ? { text: `${o.inviterName} offered you the ${o.role} role on ${o.entityName}. ${roleSentence(o.role)}`, meta: `Offer${expiry(o)}`, view: 'View offer' }
+    : { text: `${o.inviterName} invited you to ${o.entityName} as ${a(o.role)}.`, meta: `Invitation${expiry(o)}`, view: 'View' };
 }
 
 export async function loadNotifications(fetcher: typeof fetch = fetch): Promise<{ offers: MyOffer[]; notices: Notice[] } | null> {
   try {
     const [o, n] = await Promise.all([fetcher('/api/v1/me/offers'), fetcher('/api/v1/me/notices')]);
     if (!o.ok || !n.ok) return null;
-    const offers = (await o.json()) as MyOffer[];
-    return { offers: offers.filter((x) => !x.waiting), notices: (await n.json()) as Notice[] };
+    return { offers: (await o.json()) as MyOffer[], notices: (await n.json()) as Notice[] };
   } catch {
     return null;
   }

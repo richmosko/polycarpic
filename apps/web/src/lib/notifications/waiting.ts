@@ -4,6 +4,17 @@ import { isRoleOffer, type MyOffer } from './offer';
 
 const CHECK = 'It’s a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint.';
 
+/** Two or more accepted, invitations and offers together: any mix counts as invitations. */
+export function severalCopy(offers: readonly MyOffer[]): { title: string; subtitle: string; after: string; foot: string } {
+  const foot = 'This page comes back each time you sign in while they wait.';
+  return {
+    title: `You accepted ${offers.length} invitations`,
+    subtitle: `Set up multi-factor authentication to open them. ${CHECK}`,
+    after: 'As soon as it’s done, they all take effect.',
+    foot: offers.some(isRoleOffer) ? foot : `Until then you see only your own account. ${foot}`,
+  };
+}
+
 export function waitingCopy(o: MyOffer): { title: string; subtitle: string; after: string; foot: string } {
   return isRoleOffer(o)
     ? {
