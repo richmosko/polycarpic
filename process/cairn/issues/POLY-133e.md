@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
 assignee: frontend-lead
-paths: [apps/web/src/lib/shell/**, apps/web/src/routes/+layout.server.ts, apps/web/src/routes/+layout.svelte, apps/web/src/routes/+page.server.ts, apps/web/src/app.css, packages/auth/src/web.ts, process/cairn/issues/POLY-133e.md]
+paths: [apps/web/src/lib/shell/**, apps/web/src/routes/+layout.server.ts, apps/web/src/routes/+layout.svelte, apps/web/src/routes/+page.server.ts, apps/web/src/app.css, apps/web/src/app.html, packages/auth/src/web.ts, process/cairn/issues/POLY-133e.md]
 stage: execute
 estimate.cost_usd: "22.00"
 estimate.gate_cycles: 2
