@@ -71,3 +71,32 @@ the three `/api/v1/entities` routes, `apps/web/src/lib/api/{schemas,respond}.ts`
   member always sees their own row. Cost only; a definer argument can come with POLY-174 if lists grow.
 - **I3 (info) X4's removal line.** The workspace comment says when the override goes; the line on the next dependency-update issue
   is the lead's to place, and was not checked here.
+
+## Re-check (e86eb2a2..232d48e2)
+
+**Verdict: PASS. L1 closed; no new finding. Open: I1, I2, I3 as above (info).**
+
+| Change | Result | Note |
+|---|---|---|
+| f330ec3d L1 | pass | `entityName` is `/^[^\p{Cc}‪-‮⁦-⁩]*$/u`; unit test per code point plus five non-Latin names accepted; an API test; red 9/10 then green (qa) |
+| eef87102 0029's regex as `\u` escapes | pass | The class is now `[[:cntrl:]‪-‮⁦-⁩]` in ASCII. Postgres's advanced regex reads `\uXXXX` inside a bracket, and with `standard_conforming_strings` on the backslash reaches it; S5's per-code-point tests are the proof and must be green at this sha in qa's run. Editing 0029's text is safe only because no database outside tests has applied it; it must not change again after the merge |
+| b1c38acc switcher key | pass | The layout's switcher data is `switcher` (ids and labels only, none for a held session); no new field |
+| 232d48e2 / 868bd46a / 0fc25d9f Confirm it's you | pass | `AltMethods` only moves the two existing buttons (passkey, backup code) into a shared component; same handlers, no method added or removed, no secret in props |
+| Literal bidi characters | pass | My own scan of every tracked file at 232d48e2 for U+202A–202E and U+2066–2069: zero in text files (hits only inside JPEG and PDF bytes) |
+
+### Ruling (a): U+200E, U+200F, U+061C — accept, do not add
+
+They are direction *marks*, not embeddings, overrides or isolates: each is a zero-width character with a direction, which changes
+only where nearby punctuation and spaces sit. None of them can reverse a run of following text, which is what L1 and S5 stop.
+They are also how people correctly type mixed Hebrew or Arabic and Latin names, so refusing them would refuse real names. The
+nine refused code points stay the set for entity names (L1) and the stripped set for member names (S5).
+
+### Ruling (b): a CI guard on literal bidi controls — yes, on POLY-134
+
+A literal override or isolate in source can make code read differently from how it runs (the "Trojan Source" class), and eef87102
+shows an editor can insert them unnoticed. The guard, for POLY-134:
+- Scans every tracked text file (`git ls-files`, skipping files git treats as binary) for U+202A–U+202E and U+2066–U+2069 and fails
+  with `path:line` for each hit. No allowlist: tests and code write these as `\u` escapes or `String.fromCodePoint`.
+- Runs on every PR (all paths), in the existing guard job.
+- `[red]`: a planted file containing U+202E fails the job; the same text written as `‮` passes.
+- The marks in (a) are not scanned for.
