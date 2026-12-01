@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart TD
-  ask([Owner of a multi-owner entity:\ninvite, role raise, remove or demote\na co-owner, cap-table edit]) --> req[Confirm it's you, then the\nchange shows Pending approval]
+  ask([Owner of a multi-owner entity:\ninvite, role offer, remove or demote\na co-owner, cap-table edit]) --> req[Confirm it's you, then the\nchange shows Pending approval]
   req --> notify[Every other owner notified,\nwith Approve and Decline]
   notify --> wait{Answers}
   wait -- every other owner approves --> valid{Still valid?}

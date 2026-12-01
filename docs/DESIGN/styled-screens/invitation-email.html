@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Styled screen — Invitation and role-offer emails</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../screen.css">
+<script>(function(){var set=function(){var s=location.hash.slice(1),all=document.querySelectorAll(".auth-state"),hit=null;all.forEach(function(e){if(e.dataset.state===s)hit=e;});hit=hit||all[0];all.forEach(function(e){e.classList.toggle("is-shown",e===hit);});};addEventListener("DOMContentLoaded",set);addEventListener("hashchange",set);})();</script>
+</head>
+<body>
+<!-- The two emails an owner's offer sends, drawn as a mail client shows them. Fixed text; the only variable parts are the inviter's display name and the entity's name, in the subject and the body alike, inserted as plain text with line breaks and control characters stripped, capped in length and never made into links, plus the role and its fixed sentence. No other entity detail (no members, amounts or accounts). Exactly one link, the invitation link, which opens the invitation page (invitation.html); no decline or unsubscribe link and no tracking image. One email for everyone: the text never depends on whether the address has an account. The body's role line reads "to see … as a viewer", "to help manage … as a manager" or "to own … as an owner". States by URL hash: #invite (default; an invitation to someone who is not a member), #offer (a role offer to a seated member). -->
+<main class="page-medium" style="max-width:680px;padding-top:32px;">
+  <div class="auth-state" data-state="invite">
+    <div class="card">
+      <div class="kv-row"><span class="kv-label">From</span><span class="kv-value">Polycarpic &lt;no-reply@polycarpic.example&gt;</span></div>
+      <div class="kv-row"><span class="kv-label">To</span><span class="kv-value">ana@example.com</span></div>
+      <div class="kv-row"><span class="kv-label">Subject</span><span class="kv-value"><strong>Rich Mosko invited you to Family Trust on Polycarpic</strong></span></div>
+      <div style="padding:20px 0 4px;font-size:15px;line-height:1.6;">
+        <p>Rich Mosko invited you to see Family Trust on Polycarpic as a viewer. Viewers see balances, activity and reports, and cannot change anything.</p>
+        <p>Open this link to accept. If you don’t have an account yet, you’ll create one.</p>
+        <p><a class="btn btn-default" href="invitation.html#signed-out">Open the invitation</a></p>
+        <p>Before you can open what’s shared with you, Polycarpic asks you to set up multi-factor authentication: a quick check each time you sign in that it’s really you, usually Face ID or your fingerprint on your phone. It takes about two minutes.</p>
+        <p class="card-sub">The invitation expires after 7 days. If you weren’t expecting this, you can ignore this email.</p>
+      </div>
+    </div>
+  </div>
+  <div class="auth-state" data-state="offer">
+    <div class="card">
+      <div class="kv-row"><span class="kv-label">From</span><span class="kv-value">Polycarpic &lt;no-reply@polycarpic.example&gt;</span></div>
+      <div class="kv-row"><span class="kv-label">To</span><span class="kv-value">alex@example.com</span></div>
+      <div class="kv-row"><span class="kv-label">Subject</span><span class="kv-value"><strong>Rich Mosko offered you the manager role on Family Trust</strong></span></div>
+      <div style="padding:20px 0 4px;font-size:15px;line-height:1.6;">
+        <p>Rich Mosko offered you the manager role on Family Trust, where you’re a viewer now. Managers record and edit transactions and accounts, and cannot change who has access.</p>
+        <p>Open this link to see the offer and accept or decline it. You’ll also find it in Polycarpic, under Notifications.</p>
+        <p><a class="btn btn-default" href="invitation.html#offer">Open the offer</a></p>
+        <p>Accepting asks you to confirm it’s you: your password and code, or a passkey.</p>
+        <p class="card-sub">The offer expires after 7 days. If you weren’t expecting this, you can ignore this email; you stay a viewer.</p>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
