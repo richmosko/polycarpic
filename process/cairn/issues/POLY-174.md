@@ -1,7 +1,7 @@
 ---
 id: POLY-174
 title: Offers: invite, accept, role changes
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -110,3 +110,7 @@ The Principal decided both held items (2026-12-01; DECISIONS, two entries of tha
 ### @team-lead — 2026-12-01
 
 PR opened: https://github.com/richmosko/polycarpic/pull/176. The lead's read-only look at staging (2026-12-01 19:54Z, the Principal's key and go-ahead): GREEN at adb01c3, 30 migrations, 1 user, 1 entity, 1 membership, 2 bootstrap invitations (one accepted, one revoked, none both, token_hash set). No test ran 0031's back-fill over existing rows, so qa added `tests/db/migration-0031.test.ts` (staging's shape and two harder cases; passes; shown red). ux's built-against-drawn table is placed at `reviews/POLY-174/design-review.md` (no must-fix left).
+
+### @team-lead — 2026-12-01
+
+Validate passed; merging via PR #176. Closing. qa's gate green at 71094e94 and the migration test at 23228c7f; PR run 46732381996 on 23228c7f passed 10 of 10 jobs in 15m03s; seceng's pass is unconditional (`security-review.md`, "Conditions discharged"); architect's verdict passes; no must-fix left in `design-review.md`.
