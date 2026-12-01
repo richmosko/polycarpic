@@ -31,7 +31,7 @@
 {#if data.secondStepOff}
   <div role="note" class="bg-secondary text-secondary-foreground mb-4 flex flex-wrap items-center gap-2 rounded-md px-4 py-2.5 text-[13px]">
     <Icon name="shield" class="size-4 shrink-0" />
-    <span class="min-w-0 flex-1 basis-60">Shared entities need multi-factor authentication. Set it up to create a Trust, Business, Household or Holding, or to invite someone to your Person.</span>
+    <span class="min-w-0 flex-1 basis-60">Shared entities need multi-factor authentication. Set it up to create a Person, Trust, Business, Household or Holding.</span>
     <button type="button" aria-haspopup="dialog" onclick={() => (settingUp = true)} class="bg-primary text-primary-foreground focus-visible:ring-ring shrink-0 rounded-md px-3 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none">Set up multi-factor authentication</button>
   </div>
 {/if}

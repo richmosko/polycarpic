@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../shell/Icon.svelte';
+  import { entityLabel } from '../shell/entity-switcher';
   import MembersList from './MembersList.svelte';
   import { cardNote, typeInfo, type EntityMember, type EntitySummary, type RowAction } from './copy';
 
@@ -22,7 +23,7 @@
 <article data-testid="entity-card" aria-labelledby="entity-{entity.id}" class="bg-card text-card-foreground border-border min-w-0 rounded-lg border p-6 shadow-xs">
   <div class="mb-3 flex items-center justify-between gap-2">
     <!-- Focus lands here after a confirm whose row is gone. -->
-    <h3 id="entity-{entity.id}" tabindex="-1" class="focus-visible:ring-ring min-w-0 rounded-sm text-base font-semibold break-words focus-visible:ring-2 focus-visible:outline-none">{entity.name}</h3>
+    <h3 id="entity-{entity.id}" tabindex="-1" class="focus-visible:ring-ring min-w-0 rounded-sm text-base font-semibold break-words focus-visible:ring-2 focus-visible:outline-none">{entityLabel(entity)}</h3>
     {#if type}
       <span class="bg-secondary text-secondary-foreground inline-flex shrink-0 items-center gap-1 rounded-full px-[11px] py-[3px] text-xs font-medium"><Icon name={type.icon} class="size-3.5" />{type.label}</span>
     {/if}

@@ -138,7 +138,7 @@
         <form onsubmit={submit} class="flex flex-col gap-4">
           <div class="flex flex-col gap-1">
             <label for="ne-name" class="text-[13px] font-medium">Name</label>
-            <input id="ne-name" bind:this={nameEl} bind:value={name} oninput={() => (nameError = '')} class="{field} aria-invalid:border-destructive" type="text" maxlength="80" autocomplete="off" required aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? 'ne-err' : undefined} />
+            <input id="ne-name" bind:this={nameEl} bind:value={name} oninput={() => (nameError = '')} class="{field} aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive" type="text" maxlength="80" autocomplete="off" required aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? 'ne-err' : undefined} />
             {#if nameError}<p id="ne-err" role="alert" class="text-destructive text-xs">{nameError}</p>{/if}
           </div>
           <div>

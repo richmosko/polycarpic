@@ -1,4 +1,5 @@
 import { listMyEntities } from '@poly/auth/web';
+import { entityLabel } from '../lib/shell/entity-switcher';
 import type { LayoutServerLoad } from './$types';
 
 /** The projection carries no token (ARCH §3.1c): only these fields ever reach the page. */
@@ -14,5 +15,5 @@ export const load: LayoutServerLoad = ({ locals }) => {
   };
   // POLY-129 R4: the top-bar switcher's entities, ids and names only. A held user's page loads no entity data (POLY-150 R1.3).
   if (!s || !locals.handle || locals.secondStepRequired) return shell;
-  return listMyEntities(locals.handle).then((all) => ({ ...shell, entities: all.map(({ id, name }) => ({ id, name })) }));
+  return listMyEntities(locals.handle).then((all) => ({ ...shell, entities: all.map((e) => ({ id: e.id, name: entityLabel(e) })) }));
 };

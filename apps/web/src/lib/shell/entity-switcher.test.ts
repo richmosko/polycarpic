@@ -1,6 +1,6 @@
 // POLY-129 R4: the switcher names the entity in the address, else the user's own Person (first), and opens a dashboard.
 import { describe, expect, it } from 'vitest';
-import { currentEntity, entityHref, initialOf } from './entity-switcher';
+import { currentEntity, entityHref, entityLabel, initialOf } from './entity-switcher';
 
 const list = [{ id: 'own' }, { id: 'trust' }];
 const at = (q: string) => new URL(`http://x/dashboard${q}`);
@@ -13,6 +13,10 @@ describe('entity switcher', () => {
     expect(currentEntity([], at(''))).toBeNull();
   });
   it('opens the dashboard of the chosen entity, encoded', () => expect(entityHref('a&b')).toBe('/dashboard?entity=a%26b'));
+  it('marks your own Person, and no other entity  [red if: a created Person is marked, or yours is not]', () => {
+    expect(entityLabel({ name: 'Mosko', ownPerson: true })).toBe('Mosko (Person)');
+    expect(entityLabel({ name: 'Mosko', ownPerson: false })).toBe('Mosko');
+  });
   it('takes a whole first character', () => {
     expect(initialOf(' family')).toBe('F');
     expect(initialOf('😀 x')).toBe('😀');

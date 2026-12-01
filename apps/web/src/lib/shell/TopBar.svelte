@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
   import EntitySelector from './EntitySelector.svelte';
-  import { currentEntity } from './entity-switcher';
+  import { currentEntity, entityLabel } from './entity-switcher';
   import { NAV } from './nav';
 
   let {
@@ -10,7 +10,7 @@
     more,
   }: { ontoggle: () => void; more?: Snippet } = $props();
 
-  const heldLabel = $derived(page.data.held && page.data.session ? `${page.data.session.user.name} (Person)` : undefined);
+  const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
   const entities = $derived<{ id: string; name: string }[]>(page.data.entities ?? []);
   const title = $derived(NAV.find((n) => n.href === page.url.pathname)?.label ?? 'polycarpic');
 </script>
