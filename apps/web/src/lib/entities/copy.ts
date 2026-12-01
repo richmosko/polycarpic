@@ -48,6 +48,9 @@ export function cardNote(entity: EntitySummary, members: readonly EntityMember[]
   return null;
 }
 
+/** The Founder badge. On your own Person it would say nothing, and the screen draws none there (#entities). */
+export const showsFounder = (entity: EntitySummary, member: EntityMember): boolean => member.founder && !entity.ownPerson;
+
 export type RowAction =
   | { kind: 'lower'; to: LowerRole; label: string; unavailable: boolean }
   | { kind: 'remove'; label: string; unavailable: boolean };

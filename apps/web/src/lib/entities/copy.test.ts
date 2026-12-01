@@ -1,6 +1,6 @@
 // POLY-129 R4, R5: what each viewer of the Entities screen is offered and told (DESIGN 5.17, part1-wording.md).
 import { describe, expect, it } from 'vitest';
-import { CHOOSE_TYPE, CO_OWNER_REASON, ONLY_YOU, TAX_INFO, VIEWER_NOTE, cardNote, confirmCopy, nameTaken, orderTax, rowActions, typeInfo, type EntityMember, type EntitySummary, type Role } from './copy';
+import { CHOOSE_TYPE, CO_OWNER_REASON, ONLY_YOU, TAX_INFO, VIEWER_NOTE, cardNote, confirmCopy, nameTaken, orderTax, rowActions, showsFounder, typeInfo, type EntityMember, type EntitySummary, type Role } from './copy';
 
 const entity = (over: Partial<EntitySummary> = {}): EntitySummary => ({ id: 'e1', name: 'Family Trust', type: 'trust', taxClassification: 'trust_non_grantor', role: 'owner', founder: true, ownPerson: false, ownerCount: 1, ...over });
 const member = (role: Role, over: Partial<EntityMember> = {}): EntityMember => ({ entityId: 'e1', userId: 'u2', name: 'Jo Lee', role, founder: false, me: false, ...over });
@@ -41,6 +41,15 @@ describe('cardNote', () => {
   });
   it('tells a viewer who sees the full list', () => {
     expect(cardNote(entity({ role: 'viewer' }), [member('viewer', { me: true })], 3)).toBe(VIEWER_NOTE);
+  });
+});
+
+describe('showsFounder', () => {
+  it('marks the founder of an entity, and nobody on your own Person  [red if: the own Person card carries the badge]', () => {
+    expect(showsFounder(entity(), member('owner', { founder: true }))).toBe(true);
+    expect(showsFounder(entity({ type: 'person' }), member('owner', { founder: true }))).toBe(true);
+    expect(showsFounder(entity({ ownPerson: true }), member('owner', { founder: true }))).toBe(false);
+    expect(showsFounder(entity(), member('owner'))).toBe(false);
   });
 });
 

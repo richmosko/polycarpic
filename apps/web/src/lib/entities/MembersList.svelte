@@ -2,7 +2,7 @@
   // Every name is plain text (seceng S4, S5): Svelte escapes it, and nothing here renders HTML.
   import { initialOf } from '../shell/entity-switcher';
   import RowMenu from './RowMenu.svelte';
-  import { ROLE_LABEL, rowActions, type EntityMember, type EntitySummary, type Role, type RowAction } from './copy';
+  import { ROLE_LABEL, rowActions, showsFounder, type EntityMember, type EntitySummary, type Role, type RowAction } from './copy';
 
   let {
     entity,
@@ -27,7 +27,7 @@
       <span class="min-w-0 break-words">{m.me ? 'You' : m.name}</span>
       <span class="flex flex-wrap items-center justify-end gap-1">
         <span class="{badge} px-[11px] py-[3px] text-xs {roleClass[m.role]}">{ROLE_LABEL[m.role]}</span>
-        {#if m.founder}<span class="{badge} border-border text-foreground px-2 py-px text-[11px]">Founder</span>{/if}
+        {#if showsFounder(entity, m)}<span class="{badge} border-border text-foreground px-2 py-px text-[11px]">Founder</span>{/if}
       </span>
       <span class="flex min-h-7 items-center">
         {#if actions.length}
