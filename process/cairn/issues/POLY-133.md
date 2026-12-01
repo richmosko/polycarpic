@@ -45,3 +45,12 @@ Lead decisions after the inventory (`reviews/POLY-133/inventory.md` @ b9fe20fe),
 3. **Nested parents in the switcher are out of scope** (no inclusion data exists).
 4. Estimate after the inventory: $60–70, frontend-lead only.
 NOT decided here: what the avatar cluster shows (the entity's initial as drawn, or its members as the spec says) and whether a viewer may see a "+N" count. seceng states what a viewer may learn first (POLY-133c); ux-designer then picks the form; the architect rules names and storage form for the hint.
+
+### @team-lead — 2026-12-01
+
+Lead decisions on the design's open points (ux-133's Q1–Q3, design @ f2d23137), under the Principal's per-loop grant.
+1. **Fold point: 760px, one number.** The architect proposed 768 (Tailwind's default), the designer 760 (DESIGN's rule). Measured: page content already folds at 760 (`lib/auth/auth.css`, `routes/settings/second-step`), the shell at `md` = 768 in 22 places. Two numbers leave a 760–767 band where the page is in phone layout and the shell is not. The app's `md` moves to 760 in one place; DESIGN is unchanged. The architect names the form in Addendum 2; qa tests the fold at 759 and 760.
+2. **The switcher list is flat in this loop.** Nesting under parents and the "No access" row stay DESIGN §5.7's written rule; no inclusion data exists. The `#switcher-open` drawn state shows the flat list that ships, so built and drawn can be compared; nesting gets a follow-up with the parent roll-up issue.
+3. **List rows show the caller's own role** ("Trust · Owner"): `EntitySummary.role` is already read, and it tells the user nothing new. seceng confirms at Addendum 2.
+4. **Cluster form: members** (the designer's pick within S13–S15).
+NOT decided: what the top row's "more" control opens on a phone; the designer states it and the architect walks it to a route in Addendum 2.
