@@ -2259,9 +2259,7 @@ ol.backup-codes { margin-top: 0; }
 .menu-trigger,
 .sheet-close,
 .menu-scrim,
-.entity-selector-chevron,
-.sidebar-user-email { display: none; }
-.sidebar-user-text { display: flex; flex-direction: column; min-width: 0; }
+.entity-selector-chevron { display: none; }
 .shell [hidden] { display: none !important; }
 .crumb-back { display: none; }
 
@@ -2344,7 +2342,6 @@ ol.backup-codes { margin-top: 0; }
   .shell.menu-open .sidebar-avatar-trigger { min-height: 56px; padding: 8px 12px; }
   .shell.menu-open .sidebar-avatar-trigger .avatar { width: 34px; height: 34px; font-size: 13px; }
   .shell.menu-open .sidebar-avatar-trigger .sidebar-user-name { font-size: 15px; }
-  .shell.menu-open .sidebar-user-email { display: block; font-size: 12px; opacity: 0.72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .shell.menu-open .sidebar-avatar-trigger[aria-expanded="true"] { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
   /* The chevron points the way the menu opens: up, then down once open. */
   .shell.menu-open .sidebar-user-chevron { transform: rotate(180deg); transition: transform 150ms ease; }
