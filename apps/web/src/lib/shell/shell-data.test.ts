@@ -5,7 +5,8 @@ import { clusterOf, ENTITY_HINT, readEntityHint, resolveEntity, withEntity } fro
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const FOREIGN = '33333333-3333-4333-8333-333333333333';
-const list = [{ id: A }, { id: B }];
+const HEX = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+const list = [{ id: A }, { id: B }, { id: HEX }];
 
 const member = (entityId: string, name: string, me = false) => ({ entityId, userId: `u-${name}`, name, role: 'owner' as const, founder: false, me });
 
@@ -23,7 +24,7 @@ describe('readEntityHint (S4, S7)', () => {
     ['script payload', '<script>alert(1)</script>'],
     ['quote payload', `"><x onerror='1'>`],
     ['a well-formed id of an entity the user holds no role on (or a purged one)', FOREIGN],
-    ['an uppercase id of the users own entity', A.toUpperCase()],
+    ['an uppercase id of the users own entity', HEX.toUpperCase()],
     ['an id with trailing text', `${A}x`],
     ['an id with a newline', `${A}\n`],
   ])('ignores %s  [red if: the value is used]', (_n, raw) => expect(readEntityHint(raw as string | undefined, list)).toBeNull());
