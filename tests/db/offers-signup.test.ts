@@ -292,6 +292,51 @@ describe('SC C2.2, §3: sign-up claims, and never consents or seats', () => {
   });
 });
 
+// Ruling E1 (seceng's form), a fault this loop's browser walk found: a password sign-up leaves email_verified false, and send-code
+// refused such an account, so it could never set up multi-factor authentication. Every other suite seeds a verified address.
+describe('E1: a password invitee can set up multi-factor authentication over the real service', () => {
+  const verified = (uid: string) => must(`SELECT email_verified FROM public."user" WHERE id = '${uid}'`, e.db).rows[0]![0];
+  async function invitee() {
+    const mm = memMailer();
+    const a = await mailAuth(e, mm);
+    const h = household(e.db);
+    const email = address();
+    const m = await mailed(h.owner, h.entity, email, 'manager');
+    const up = await signUp(email, m.token, a);
+    expect(up.status, await up.clone().text()).toBe(200);
+    const uid = uidOf(email);
+    expect(verified(uid), 'a password sign-up is unverified').toBe('f');
+    return { mm, a, h, email, uid, invitation: m.id, cookie: jar('', up) };
+  }
+
+  it('[red] sign up, Accept, then the emailed code and an authenticator app: send-code is 200 with one mail, the invitation seats at its role, and email_verified is still false [red if: send-code asks for a verified address, or a passed code sets it]', async () => {
+    const x = await invitee();
+    expect(await accept(e.db, x.uid, x.invitation)).toBe('setup');
+    expect(role(x.h.entity, x.uid)).toBe('');
+    await enrolOverHttp(e, x.a, x.mm, { id: x.uid, email: x.email });
+    expect(x.mm.sent.filter((s) => s.to === x.email && /\b\d{6}\b/.test(s.text))).toHaveLength(1);
+    expect(role(x.h.entity, x.uid)).toBe('manager');
+    expect(verified(x.uid)).toBe('f');
+  });
+
+  it('the per-address cap holds for an unverified account: three codes are mailed in 15 minutes and the fourth is not [red if: dropping the precondition also drops the cap]', async () => {
+    const x = await invitee();
+    for (let i = 0; i < 4; i++) {
+      const r = await e.handle(post('/second-step/send-code', { password: PW }, x.cookie), x.a);
+      expect(r.status, `send ${i + 1}: ${await r.clone().text()}`).toBe(200); // the answer is the same whether sent or suppressed (S8)
+    }
+    expect(x.mm.sent.filter((s) => s.to === x.email && /\b\d{6}\b/.test(s.text))).toHaveLength(3);
+    expect(verified(x.uid)).toBe('f');
+  });
+
+  it('a wrong password is still 403 invalid_password and mails nothing [red if: the password half of the anchor goes with the precondition]', async () => {
+    const x = await invitee();
+    const r = await e.handle(post('/second-step/send-code', { password: `${PW}x` }, x.cookie), x.a);
+    expect([r.status, ((await r.json()) as { code: string }).code]).toEqual([403, 'invalid_password']);
+    expect(x.mm.sent.filter((s) => s.to === x.email && /\b\d{6}\b/.test(s.text))).toEqual([]);
+  });
+});
+
 describe('§UX, DECISIONS 2026-12-01: an ordinary sign-in is not Confirm it\'s you', () => {
   it('a fresh sign-in finished with a backup code carries no step-up stamp, and Accept on it is 42501 step_up_required with nothing written [red if: a sign-in stamps recent_auth_at]', async () => {
     const mm = memMailer();
