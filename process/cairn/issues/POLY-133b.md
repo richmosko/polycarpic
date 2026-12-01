@@ -1,7 +1,7 @@
 ---
 id: POLY-133b
 title: Phone sidebar menu: design
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [docs/DESIGN/**, process/cairn/reviews/POLY-133/**, process/cairn/issues/
 stage: plan
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "5.8792"
+actual.tokens: 13358486
+actual.gate_cycles: 4
+actual.wall_clock: 15
+ratio: "0.73"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
