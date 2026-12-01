@@ -1,0 +1,89 @@
+// POLY-129: the /api/v1 test seam. A request goes through the real `handle` of apps/web/src/hooks.server.ts, and its `resolve`
+// calls the matching export of the real +server.ts, on a real database as poly_app. Nothing of web or auth is mocked.
+// Kit's own CSRF check sits before `handle` and is not here: the e2e spec covers the running server.
+import { inspect } from 'node:util';
+import { configure, close } from '../../../packages/db/src/index.ts';
+import { dbEnv } from './api.ts';
+import { HANDLE_COOKIE, sessionWithHandle } from './handle.ts';
+import { must } from './sql.ts';
+
+export const ORIGIN = 'https://app.qa.test';
+
+type Route = { id: string; re: RegExp; params: string[]; load: () => Promise<Record<string, unknown>> };
+const route = (id: string, load: Route['load']): Route => {
+  const params: string[] = [];
+  const re = new RegExp(`^${id.replace(/\[(\w+)\]/g, (_, n: string) => { params.push(n); return '([^/]+)'; })}$`);
+  return { id, re, params, load };
+};
+// Literal specifiers, so the module graph (and tests/ci/db-filter-imports) can see each one.
+const TABLE: Route[] = [
+  route('/api/v1/entities', () => import('../../../apps/web/src/routes/api/v1/entities/+server.ts')),
+  route('/api/v1/entities/[id]/members', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/+server.ts')),
+  route('/api/v1/entities/[id]/members/[userId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/members/[userId]/+server.ts')),
+];
+
+export function connect(db: string): void {
+  configure({ app: dbEnv('poly_app', db), max: 4 });
+}
+export const disconnect = (): Promise<void> => close();
+
+export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT';
+export type Opts = {
+  /** The session handle cookie; omitted: signed out. */
+  handle?: string;
+  /** Sent as JSON. */
+  body?: unknown;
+  /** Sent as is, for non-JSON and malformed bodies. */
+  raw?: string;
+  /** Overrides; a null value removes the header. Changing methods default to a same-origin Origin, a body to application/json. */
+  headers?: Record<string, string | null>;
+};
+export type Answer = { status: number; body: any; text: string; headers: Headers };
+
+export async function api(method: Method, path: string, o: Opts = {}): Promise<Answer> {
+  const url = new URL(path, ORIGIN);
+  const sent = o.raw ?? (o.body === undefined ? undefined : JSON.stringify(o.body));
+  const headers = new Headers();
+  if (method !== 'GET') headers.set('origin', ORIGIN);
+  if (sent !== undefined) headers.set('content-type', 'application/json');
+  if (o.handle) headers.set('cookie', `${HANDLE_COOKIE}=${o.handle}`);
+  for (const [k, v] of Object.entries(o.headers ?? {})) v === null ? headers.delete(k) : headers.set(k, v);
+
+  const request = new Request(url, { method, headers, ...(sent === undefined ? {} : { body: sent }) });
+  // Request adds a content type to a string body on its own; a removed one stays removed.
+  if (o.headers && o.headers['content-type'] === null) request.headers.delete('content-type');
+
+  const hit = TABLE.map((r) => ({ r, m: r.re.exec(url.pathname) })).find((x) => x.m);
+  const params = hit ? Object.fromEntries(hit.r.params.map((n, i) => [n, decodeURIComponent(hit.m![i + 1]!)])) : {};
+  const event = {
+    url, request, params, route: { id: hit?.r.id ?? null }, locals: {} as Record<string, unknown>,
+    cookies: { get: (n: string) => (n === HANDLE_COOKIE ? o.handle : undefined), set: () => {}, delete: () => {} },
+    getClientAddress: () => '127.0.0.1', isDataRequest: false,
+  };
+  const resolve = async (): Promise<Response> => {
+    if (!hit) return new Response('no route', { status: 404 });
+    const mod = await hit.r.load();
+    const fn = mod[method] as ((e: unknown) => Promise<Response>) | undefined;
+    return fn ? fn(event) : new Response('no method', { status: 405 });
+  };
+  const { handle } = await import('../../../apps/web/src/hooks.server.ts');
+  const res = await (handle as unknown as (a: unknown) => Promise<Response>)({ event, resolve });
+  const text = await res.text();
+  let body: unknown;
+  try { body = text === '' ? null : JSON.parse(text); } catch { body = undefined; }
+  return { status: res.status, body, text, headers: res.headers };
+}
+
+/** A refusal: the status AND exactly `{code}`, never storable. A failure prints what came back. */
+export const refusal = (a: Answer): { status: number; body: unknown; cache: string | null } => ({ status: a.status, body: a.body ?? inspect(a.text), cache: a.headers.get('cache-control') });
+export const refused = (status: number, code: string) => ({ status, body: { code }, cache: 'no-store' });
+
+// ---------------------------------------------------------------------------- fixtures (superuser)
+/** A user with a live session handle. `name` is what other members see. The first request gives them their own Person. */
+export function signedIn(db: string, o: { enrolled?: boolean; name?: string } = {}): { id: string; handle: string; name: string } {
+  const tag = Math.random().toString(36).slice(2, 10);
+  const name = o.name ?? `User ${tag}`;
+  const id = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name.replace(/'/g, "''")}', 'api-${tag}@qa.test', true) RETURNING id`, db).rows[0]![0]!;
+  if (o.enrolled !== false) must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${id}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${id}'; COMMIT;`, db);
+  return { id, name, handle: sessionWithHandle(db, id).handle };
+}

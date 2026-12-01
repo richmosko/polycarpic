@@ -17,6 +17,9 @@ import { defineConfig } from 'vitest/config';
 export const SERIAL = ['tests/db/runner.test.ts', 'tests/db/template-clone.test.ts', 'tests/db/ops-hardening.test.ts', 'tests/db/pgtap-membership.test.ts', 'tests/db/gate-check-membership.test.ts', 'tests/db/gate-check-role-setting.test.ts', 'tests/db/web-server.test.ts', 'tests/db/web-server-start.test.ts', 'tests/db/web-server-limits.test.ts'];
 
 export default defineConfig({
+  // POLY-129: entities-api imports apps/web, whose tsconfig extends the `$app/tsconfig` that only `svelte-kit sync` writes; the
+  // tests need no SvelteKit types, so the transform reads no tsconfig (as apps/web/vitest.config.ts does).
+  oxc: { tsconfig: false } as never,
   test: {
     globalSetup: ['tests/db/global-setup.ts'],
     testTimeout: 60_000,
