@@ -41,19 +41,22 @@ function routeFiles(): { path: string; page: boolean }[] {
 const walked = () => [...routeFiles().filter((r) => !PUBLIC_ROUTES.has(r.path)), { path: '/api/v1/entities', page: false }, { path: '/api/v1/entities/sample', page: false }];
 const dataOf = (path: string) => `${path === '/' ? '' : path}/__data.json`;
 
-type Answer = { request: string; asked: string; status: number; location: string | null };
-/** Each walked route as a GET, its data request when it is a page, and a form-action POST. A data request's redirect is Kit's JSON form of it. */
+type Answer = { request: string; asked: string; status: number; location: string | null; code: string | null };
+const isApi = (url: string) => url.startsWith('/api/v1/');
+/** Each walked route as a GET, its data request when it is a page, and a form-action POST (an API path gets a JSON POST: a form there is
+ * refused 415 before the session is read, POLY-129 R3, which would say nothing about the gate). A data request's redirect is Kit's JSON form of it. */
 async function walk(api: APIRequestContext, origin: string, headers: Record<string, string>): Promise<Answer[]> {
   const out: Answer[] = [];
   const read = async (method: 'get' | 'post', url: string, asked: string) => {
-    const r = await api[method](`${origin}${url}`, { maxRedirects: 0, headers: { ...headers, ...(method === 'post' ? { origin: headers['x-qa-origin'] ?? origin } : {}) }, ...(method === 'post' ? { form: { x: '1' } } : {}) });
+    const r = await api[method](`${origin}${url}`, { maxRedirects: 0, headers: { ...headers, ...(method === 'post' ? { origin: headers['x-qa-origin'] ?? origin } : {}) }, ...(method === 'post' ? (isApi(url) ? { data: {} } : { form: { x: '1' } }) : {}) });
     let status = r.status();
     let location: string | null = r.headers()['location'] ?? null;
     if (url.includes('__data.json') && status === 200) {
       const body = (await r.json().catch(() => null)) as { type?: string; location?: string } | null;
       if (body?.type === 'redirect') { status = 303; location = body.location ?? null; }
     }
-    out.push({ request: `${method.toUpperCase()} ${url}`, asked, status, location });
+    const code = isApi(url) ? (((await r.json().catch(() => null)) as { code?: string } | null)?.code ?? null) : null;
+    out.push({ request: `${method.toUpperCase()} ${url}`, asked, status, location, code });
   };
   for (const r of walked()) {
     await read('get', r.path, r.path);
@@ -65,7 +68,11 @@ async function walk(api: APIRequestContext, origin: string, headers: Record<stri
 // The gate's redirect, told apart from /settings' own redirect to the same page: the gate alone carries setup=1.
 const toSetup = (a: Answer) => { const u = a.location === null ? null : new URL(a.location, base); return u?.pathname === SETUP && u.searchParams.get('setup') === '1'; };
 function expectGated(answers: Answer[]) {
-  for (const a of answers.filter((x) => !EXEMPT.includes(x.asked))) {
+  // /api/v1 is held with a status and a code, never a redirect (POLY-129 R3).
+  const api = answers.filter((x) => isApi(x.asked));
+  expect(api.length, 'the walk reaches /api/v1').toBeGreaterThan(0);
+  for (const a of api) expect([a.status, a.location, a.code], a.request).toEqual([403, null, 'second_step_required']);
+  for (const a of answers.filter((x) => !EXEMPT.includes(x.asked) && !isApi(x.asked))) {
     const u = new URL(a.location ?? '', base);
     expect([a.status, u.pathname, u.searchParams.get('setup'), u.searchParams.get('next') !== null], a.request).toEqual([303, SETUP, '1', true]);
     if (!a.asked.includes('__data.json')) expect(u.searchParams.get('next'), a.request).toBe(a.asked);
