@@ -18,11 +18,12 @@ INSERT INTO want_col VALUES
   ('public.entity','tax_classification','UPDATE'), ('public.entity','type_id','INSERT'),
   ('public.entity_type','created_at','SELECT'), ('public.entity_type','id','SELECT'), ('public.entity_type','kind','INSERT'), ('public.entity_type','kind','SELECT'),
   ('public.entity_type','name','INSERT'), ('public.entity_type','name','SELECT'), ('public.entity_type','owner_user_id','INSERT'), ('public.entity_type','system_key','SELECT'),
-  ('public.invitation','accepted_at','SELECT'), ('public.invitation','claimed_at','SELECT'), ('public.invitation','claimed_user_id','SELECT'), ('public.invitation','created_at','SELECT'),
-  ('public.invitation','email','INSERT'), ('public.invitation','email','SELECT'), ('public.invitation','entity_id','INSERT'), ('public.invitation','entity_id','SELECT'),
-  ('public.invitation','expires_at','INSERT'), ('public.invitation','expires_at','SELECT'), ('public.invitation','id','SELECT'), ('public.invitation','inviter_user_id','INSERT'),
-  ('public.invitation','inviter_user_id','SELECT'), ('public.invitation','issued_via','SELECT'), ('public.invitation','revoked_at','SELECT'), ('public.invitation','revoked_at','UPDATE'),
-  ('public.invitation','role','INSERT'), ('public.invitation','role','SELECT'), ('public.invitation','token_hash','INSERT'),
+  -- POLY-174 (ruling R1, SC C2.4, C2.8): every INSERT and UPDATE on invitation and the SELECT of the two claim columns are gone.
+  ('public.invitation','accepted_at','SELECT'), ('public.invitation','created_at','SELECT'),
+  ('public.invitation','email','SELECT'), ('public.invitation','entity_id','SELECT'),
+  ('public.invitation','expires_at','SELECT'), ('public.invitation','id','SELECT'),
+  ('public.invitation','inviter_user_id','SELECT'), ('public.invitation','issued_via','SELECT'), ('public.invitation','revoked_at','SELECT'),
+  ('public.invitation','role','SELECT'),
   ('public.membership','role','UPDATE'), ('public.notification','read_at','UPDATE');
 
 CREATE FUNCTION pg_temp.tbl_extra() RETURNS text[] LANGUAGE sql AS $f$
@@ -67,7 +68,10 @@ SELECT is((SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.r
 -- EFFECTIVE EXECUTE over every function in public, app, drizzle (PUBLIC included): exactly the twelve (seceng F2; RC1 adds app.my_second_step, POLY-129 R1 app.my_entity_members).
 CREATE TEMP TABLE want_fn (sig text);
 INSERT INTO want_fn VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.visible_entities()'), ('app.owner_count(uuid)'),
-  ('app.second_step_required()'), ('app.enter_session(text)'), ('app.my_sessions()'), ('app.recent_auth_ok()'), ('app.revoke_my_session(uuid)'), ('app.my_second_step()'), ('app.my_entity_members()');
+  ('app.second_step_required()'), ('app.enter_session(text)'), ('app.my_sessions()'), ('app.recent_auth_ok()'), ('app.revoke_my_session(uuid)'), ('app.my_second_step()'), ('app.my_entity_members()'),
+  -- POLY-174 R1 and A1: the offer definers
+  ('app.issue_invitation(uuid,text,text)'), ('app.issue_offer(uuid,uuid,text)'), ('app.withdraw_invitation(uuid)'), ('app.accept_offer(uuid)'), ('app.decline_offer(uuid)'),
+  ('app.my_offers()'), ('app.my_offer_by_token(bytea)'), ('app.entity_invitations()'), ('app.my_notices()');
 CREATE FUNCTION pg_temp.fn_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
     SELECT p.oid::regprocedure::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -85,8 +89,8 @@ SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY tabl
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.entity','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations')),
   ARRAY['public.entity_type','public.invitation'], 'granted: column grants beyond the table-level ones are on entity_type and invitation only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
-  ARRAY['app.current_session_id','app.current_user_id','app.enter_session','app.has_role','app.my_entity_members','app.my_second_step','app.my_sessions','app.owner_count','app.recent_auth_ok','app.revoke_my_session','app.second_step_required','app.visible_entities'],
-  'granted: routine_privileges lists exactly the twelve functions');
+  ARRAY['app.accept_offer','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.my_entity_members','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.owner_count','app.recent_auth_ok','app.revoke_my_session','app.second_step_required','app.visible_entities','app.withdraw_invitation'],
+  'granted: routine_privileges lists exactly these functions (POLY-174 adds nine)');
 SELECT is((SELECT array_agg(schemaname||'.'||tablename||' '||policyname ORDER BY 1) FROM pg_policies WHERE 'poly_app' = ANY (roles) AND tablename IN ('email_challenge','session','user','account','verification','two_factor','passkey','session_handle','sign_in_record','second_step_streak')), NULL::text[],
   'no policy naming poly_app on email_challenge or any BetterAuth table (email_challenge_own is dropped)');
 SELECT is((SELECT count(*)::int FROM pg_default_acl d WHERE d.defaclacl::text LIKE '%poly_app=%'), 0, 'no default privilege grants anything to poly_app');

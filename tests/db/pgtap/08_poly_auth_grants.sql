@@ -82,15 +82,16 @@ INSERT INTO want_fn VALUES ('app.current_user_id()'), ('app.current_session_id()
   ('app.begin_step_up(text,bytea)'), ('app.complete_step_up(text,uuid,bigint)'), ('app.note_totp_step(uuid,bigint)'), ('app.record_step_up_failure()'), ('app.step_up_challenge_hash(uuid)'), -- POLY-150 Addendum 3 A3/A3.4/A4 and Addendum 6
   ('app.method_held(text,uuid)'), ('app.cancel_method_hold(text)'), -- POLY-137 R3.4, R3.7
   ('app.invitation_live(bytea)'), ('app.fresh_sign_in()'), -- POLY-88, ruled by seceng (the set goes from twenty-four to twenty-six)
-  ('app.confirm_reset_code(text)'); -- POLY-169 R9 (twenty-seven)
+  ('app.confirm_reset_code(text)'), -- POLY-169 R9 (twenty-seven)
+  ('app.note_new_account_cap(bytea,text)'); -- POLY-174 O4 (twenty-eight)
 CREATE FUNCTION pg_temp.fn_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
     SELECT p.oid::regprocedure::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname IN ('public','app','drizzle') AND has_function_privilege('poly_auth', p.oid, 'EXECUTE') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
     EXCEPT SELECT sig FROM want_fn) q $f$;
-SELECT is(pg_temp.fn_extra(), '{}'::text[], 'effective: poly_auth executes no function outside the twenty-seven (PUBLIC included)');
+SELECT is(pg_temp.fn_extra(), '{}'::text[], 'effective: poly_auth executes no function outside the twenty-eight (PUBLIC included)');
 SELECT is((SELECT array_agg(sig ORDER BY sig) FROM want_fn WHERE to_regprocedure(sig) IS NULL OR NOT has_function_privilege('poly_auth', to_regprocedure(sig), 'EXECUTE')), NULL::text[],
-  'effective: poly_auth executes every one of the twenty-seven (a missing or ungranted function is listed)');
+  'effective: poly_auth executes every one of the twenty-eight (a missing or ungranted function is listed)');
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app'
   AND p.proname IN ('enter_job','has_role','visible_entities','owner_count','second_step_required','issue_operator_invitation','reset_second_step','purge_tx_identity')
   AND has_function_privilege('poly_auth', p.oid, 'EXECUTE')), 0, 'pinned absent: enter_job, has_role, visible_entities, owner_count, second_step_required, issue_operator_invitation, reset_second_step, purge_tx_identity');
@@ -110,8 +111,8 @@ SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY tabl
 SELECT is((SELECT count(*)::int FROM information_schema.role_column_grants WHERE grantee='poly_auth' AND table_name NOT IN ('user','session','account','verification','two_factor','passkey','tx_identity','__drizzle_migrations')), 0, 'granted: column grants only on the BetterAuth six, tx_identity and __drizzle_migrations (table-level grants list per column)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_auth'),
   ARRAY['app.accept_invitations','app.attach_session_handle','app.begin_step_up','app.cancel_method_hold','app.check_factor_removal','app.claim_invitations','app.complete_step_up','app.confirm_email_challenge','app.confirm_reset_code','app.consume_passkey_grant','app.current_session_id','app.current_user_id','app.enrol_proof',
-        'app.enrolment_grant_live','app.enter_auth_session','app.enter_new_user','app.fresh_sign_in','app.invitation_live','app.issue_email_challenge','app.method_held','app.note_totp_step','app.provision_person','app.record_step_up_failure','app.set_two_factor_enabled','app.step_up_challenge_hash','app.step_up_fresh','app.take_recent_auth_stamp'],
-  'granted: routine_privileges lists exactly the twenty-seven functions');
+        'app.enrolment_grant_live','app.enter_auth_session','app.enter_new_user','app.fresh_sign_in','app.invitation_live','app.issue_email_challenge','app.method_held','app.note_new_account_cap','app.note_totp_step','app.provision_person','app.record_step_up_failure','app.set_two_factor_enabled','app.step_up_challenge_hash','app.step_up_fresh','app.take_recent_auth_stamp'],
+  'granted: routine_privileges lists exactly the twenty-eight functions');
 SELECT is((SELECT array_agg(tablename::text ORDER BY tablename) FROM pg_policies WHERE 'poly_auth' = ANY (roles)), ARRAY['tx_identity'],
   'no policy names poly_auth except tx_identity_own');
 SELECT is((SELECT count(*)::int FROM pg_default_acl d WHERE d.defaclacl::text LIKE '%poly_auth=%'), 0, 'no default privilege grants anything to poly_auth');

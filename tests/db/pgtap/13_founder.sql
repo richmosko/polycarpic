@@ -33,17 +33,20 @@ SELECT is((SELECT array_agg(policyname || ':' || cmd || ':' || array_to_string(r
   ARRAY['invitation_bootstrap_revoke:UPDATE:poly_govern:((issued_via = ''bootstrap''::text) AND (claimed_at IS NULL)):((issued_via = ''bootstrap''::text) AND (claimed_at IS NULL) AND (revoked_at IS NOT NULL))',
         'invitation_govern_update:UPDATE:poly_govern:true:(claimed_user_id = app.current_user_id())'],
   'T-R6f (S4): invitation_govern_update and invitation_bootstrap_revoke keep their 0007 / 0009 text; a failing revoke is fixed in the new policy, never by loosening these');
-SELECT is((SELECT array_agg(p || ':' || a.attname ORDER BY p COLLATE "C", a.attname COLLATE "C") FROM pg_attribute a CROSS JOIN unnest(ARRAY['INSERT', 'UPDATE', 'REFERENCES']) p
+-- POLY-174 R1: UPDATE stays column-exact, with the six columns the offer definers set; INSERT is now table-wide ("poly_govern gains
+-- INSERT on invitation"), held by its two INSERT policies (06_operator_invitation).
+SELECT is((SELECT array_agg(p || ':' || a.attname ORDER BY p COLLATE "C", a.attname COLLATE "C") FROM pg_attribute a CROSS JOIN unnest(ARRAY['UPDATE', 'REFERENCES']) p
     WHERE a.attrelid = 'public.invitation'::regclass AND a.attnum > 0 AND NOT a.attisdropped AND has_column_privilege('poly_govern', a.attrelid, a.attnum, p)),
-  ARRAY['INSERT:email', 'INSERT:expires_at', 'INSERT:issued_via', 'INSERT:role', 'INSERT:token_hash',
-        'UPDATE:accepted_at', 'UPDATE:claimed_at', 'UPDATE:claimed_user_id', 'UPDATE:revoked_at'],
-  'T-R6f (S4): poly_govern''s column grants on invitation are exactly those of 0007 + 0009');
-SELECT ok(NOT has_table_privilege('poly_govern', 'public.invitation', 'INSERT') AND NOT has_table_privilege('poly_govern', 'public.invitation', 'UPDATE')
-  AND NOT has_table_privilege('poly_govern', 'public.invitation', 'DELETE'), 'T-R6f: and no table-level write on invitation');
+  ARRAY['UPDATE:accepted_at', 'UPDATE:cap_refused_at', 'UPDATE:claimed_at', 'UPDATE:claimed_user_id', 'UPDATE:consented_at', 'UPDATE:declined_at', 'UPDATE:revoked_at',
+        'UPDATE:revoked_reason', 'UPDATE:signup_user_id', 'UPDATE:token_hash'],
+  'T-R6f (S4): poly_govern''s UPDATE columns on invitation are exactly 0007''s, 0009''s and POLY-174''s six; no offer_user_id, email, role or expiry');
+SELECT ok(NOT has_table_privilege('poly_govern', 'public.invitation', 'UPDATE') AND NOT has_table_privilege('poly_govern', 'public.invitation', 'DELETE'),
+  'T-R6f: and no table-level UPDATE or DELETE on invitation');
 SELECT is((SELECT array_agg(policyname || ':' || cmd ORDER BY policyname COLLATE "C") FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'invitation' AND 'poly_govern' = ANY (roles) AND cmd = 'UPDATE'),
-  ARRAY['invitation_bootstrap_revoke:UPDATE', 'invitation_govern_transition_revoke:UPDATE', 'invitation_govern_update:UPDATE'],
-  'R6: exactly one new UPDATE policy for poly_govern on invitation');
+  ARRAY['invitation_bootstrap_revoke:UPDATE', 'invitation_govern_arm:UPDATE', 'invitation_govern_cap:UPDATE', 'invitation_govern_consent:UPDATE', 'invitation_govern_decline:UPDATE',
+        'invitation_govern_signup:UPDATE', 'invitation_govern_transition_revoke:UPDATE', 'invitation_govern_update:UPDATE', 'invitation_govern_withdraw:UPDATE'],
+  'R6 and POLY-174 R1: the UPDATE policies of poly_govern on invitation are exactly these, one per write');
 SELECT ok((SELECT coalesce(qual ~ 'issued_via = ''owner''' AND qual ~ 'entity_id IS NOT NULL' AND qual ~ 'revoked_at IS NULL' AND qual ~ 'accepted_at IS NULL'
       AND with_check ~ 'issued_via = ''owner''' AND with_check ~ 'revoked_at IS NOT NULL', false)
     FROM pg_policies WHERE tablename = 'invitation' AND policyname = 'invitation_govern_transition_revoke'),

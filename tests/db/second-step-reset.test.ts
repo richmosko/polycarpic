@@ -10,7 +10,10 @@ import { join } from 'node:path';
 import { ROOT, server, url } from './helpers/pg';
 import { ENTER_SESSION, sessionWithHandle } from './helpers/handle';
 import { codeOf, fixture, pgmod, fails, msgOf } from './helpers/second-step';
-import { BASE_GRANTS, RESET_CODE_GRANTS, grantSnapshot } from './helpers/grants';
+import { BASE_GRANTS as PRE_OFFERS, RESET_CODE_GRANTS, grantSnapshot, withOffers } from './helpers/grants';
+
+// POLY-174: the base is the earlier snapshot with 0031's ruled changes (helpers/grants.ts OFFER_GRANTS).
+const BASE_GRANTS = withOffers(PRE_OFFERS);
 import { softAuthenticator } from './helpers/webauthn';
 import { must } from './helpers/sql';
 

@@ -108,7 +108,7 @@ SELECT is(pg_temp.run_as('poly_govern', '00000000-0000-4000-8000-0000000000f5', 
   'ERR:42501', 'S6: poly_govern seats no manager without an invitation accepted in the transaction (mutation: a policy that admits a role by name; POLY-91 R4)');
 SELECT is((SELECT array_agg(p.proname::text ORDER BY p.proname COLLATE "C") FROM pg_proc p
     WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* 'insert\s+into\s+("?public"?\.)?"?membership'),
-  ARRAY['accept_invitations', 'seat_claimed_invitations', 'seat_creator'], 'C15: only seat_creator, accept_invitations and seat_claimed_invitations (POLY-89 R3 #12, called only by sync_second_step) insert into membership (body scan)');
+  ARRAY['accept_offer', 'seat_claimed_invitations', 'seat_creator'], 'C15: only seat_creator, accept_offer (POLY-174: in place of accept_invitations, which now only claims) and seat_claimed_invitations (POLY-89 R3 #12, called only by sync_second_step) insert into membership (body scan)');
 SELECT is((SELECT count(*)::int FROM pg_policy WHERE polrelid = 'public.membership'::regclass AND polcmd = 'a'
     AND polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]), 2, 'C15: exactly two poly_govern INSERT policies on membership: the founder''s seat and the seat by invitation (POLY-91 R4, R5)');
 SELECT is((SELECT count(*)::int FROM pg_policy WHERE polrelid = 'public.membership'::regclass AND polcmd = 'a'
@@ -128,7 +128,7 @@ SELECT is(pg_temp.q1($q$SELECT claimed_user_id::text FROM public.invitation WHER
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL, $q$SELECT count(*)::text FROM public.invitation WHERE entity_id IS NULL$q$), '0',
   'C16: a no-entity invitation is visible to no poly_app SELECT policy, not even the entity owner''s (mutation: a policy admits NULL entity)');
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL,
-    $q$WITH u AS (UPDATE public.invitation SET revoked_at = now() WHERE entity_id IS NULL RETURNING 1) SELECT count(*)::text FROM u$q$), '0', 'C16: nor to any poly_app UPDATE policy');
+    $q$WITH u AS (UPDATE public.invitation SET revoked_at = now() WHERE entity_id IS NULL RETURNING 1) SELECT count(*)::text FROM u$q$), 'ERR:42501', 'C16: nor can poly_app UPDATE it at all (POLY-174: the UPDATE grant is revoked)');
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL,
     $q$WITH i AS (INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES (NULL, 'x@qa.test', 'viewer', '00000000-0000-4000-8000-0000000000f0', sha256('x'::bytea), now() + interval '1 day') RETURNING 1) SELECT count(*)::text FROM i$q$),
   'ERR:42501', 'C16: a poly_app INSERT of a no-entity invitation is refused 42501 (gate_owner_changes)');
@@ -172,14 +172,13 @@ SELECT is((SELECT array_agg(proname::text ORDER BY proname COLLATE "C") FROM pg_
 
 -- ---------------------------------------------------------------- C19: token_hash
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL, $q$SELECT count(token_hash)::text FROM public.invitation$q$), 'ERR:42501', 'C19: poly_app selecting invitation.token_hash is refused 42501');
-SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL,
-    $q$WITH i AS (INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('00000000-0000-4000-8000-0000000000e1', 'short@qa.test', 'viewer', '00000000-0000-4000-8000-0000000000f0', decode(repeat('ab', 31), 'hex'), now() + interval '1 day') RETURNING 1) SELECT count(*)::text FROM i$q$),
+-- POLY-174: poly_app inserts no invitation, so the length check is asked of a superuser insert.
+SELECT is(pg_temp.sx($f$INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('00000000-0000-4000-8000-0000000000e1', 'short@qa.test', 'viewer', '00000000-0000-4000-8000-0000000000f0', decode(repeat('ab', 31), 'hex'), now() + interval '1 day')$f$),
   'ERR:23514', 'C19: a 31-byte token_hash fails the length check (23514)');
-SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL,
-    $q$WITH i AS (INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('00000000-0000-4000-8000-0000000000e1', 'full@qa.test', 'viewer', '00000000-0000-4000-8000-0000000000f0', sha256('full'::bytea), now() + interval '1 day') RETURNING 1) SELECT count(*)::text FROM i$q$),
-  '1', 'C19 control: a 32-byte token_hash from an owner is accepted, so the 23514 above is the length check');
-SELECT ok(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL, $q$SELECT (count(claimed_user_id) + count(claimed_at))::text FROM public.invitation$q$) !~ '^ERR',
-  'R2: poly_app can SELECT (claimed_user_id, claimed_at) on invitation');
+SELECT is(pg_temp.sx($f$INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('00000000-0000-4000-8000-0000000000e1', 'full@qa.test', 'viewer', '00000000-0000-4000-8000-0000000000f0', sha256('full'::bytea), now() + interval '1 day')$f$),
+  'ok', 'C19 control: a 32-byte token_hash is accepted, so the 23514 above is the length check');
+SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL, $q$SELECT (count(claimed_user_id) + count(claimed_at))::text FROM public.invitation$q$), 'ERR:42501',
+  'POLY-174 C2.8: poly_app cannot SELECT (claimed_user_id, claimed_at) on invitation (was: it can, R2)');
 
 -- ---------------------------------------------------------------- C29/C30: claim_invitations
 SELECT is((SELECT pg_get_function_result(oid) FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname = 'claim_invitations'), 'void', 'C30: claim_invitations returns void (no oracle in its result)');
@@ -194,7 +193,7 @@ SELECT is(pg_temp.run_as('poly_auth', '', NULL, $q$SELECT app.claim_invitations(
 -- ---------------------------------------------------------------- C31: set once
 -- POLY-169 A2: accept_invitations leaves b1 claimed and pending, so its accepted_at takes its first set here (what the seating does).
 SELECT is(pg_temp.sx($f$UPDATE public.invitation SET accepted_at = now() WHERE id = '00000000-0000-4000-8000-0000000000b1'$f$), 'ok', 'fixture: accept b1 (a first set is allowed)');
-SELECT is(pg_temp.sx($f$UPDATE public.invitation SET revoked_at = now() WHERE id = '00000000-0000-4000-8000-0000000000b6'$f$), 'ok', 'fixture: revoke b6 (a first set is allowed)');
+SELECT is(pg_temp.sx($f$UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'withdrawn' WHERE id = '00000000-0000-4000-8000-0000000000b6'$f$), 'ok', 'fixture: revoke b6 (a first set is allowed)');
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000000f0', NULL,
     $q$WITH u AS (UPDATE public.invitation SET revoked_at = now() + interval '1 day' WHERE id = '00000000-0000-4000-8000-0000000000b6' RETURNING 1) SELECT count(*)::text FROM u$q$),
   'ERR:42501', 'C31: poly_app cannot change revoked_at once set (mutation: invitation_set_once absent)');
@@ -226,10 +225,10 @@ SELECT is(pg_temp.run_as('poly_auth', '00000000-0000-4000-8000-0000000000f8', NU
 -- ---------------------------------------------------------------- C23 (pgTAP part): no way to write an invitation or a user except poly_app
 SELECT is((SELECT array_agg(rolname::text ORDER BY rolname COLLATE "C") FROM pg_roles
     WHERE has_any_column_privilege(oid, 'public.invitation', 'INSERT') AND NOT rolsuper AND rolname NOT LIKE 'pg\_%' AND oid <> (SELECT relowner FROM pg_class WHERE oid = 'public.invitation'::regclass)),
-  ARRAY['poly_app', 'poly_govern'], 'C23 (as changed by POLY-142 C15): INSERT on invitation is held by poly_app (owner policy) and poly_govern (invitation_operator_issue) alone');
+  ARRAY['poly_govern'], 'C23 (as changed by POLY-174 C2.4): INSERT on invitation is held by poly_govern alone');
 SELECT is((SELECT array_agg(proname::text ORDER BY proname COLLATE "C") FROM pg_proc WHERE pronamespace = 'app'::regnamespace
-    AND prosrc ~* 'insert\s+into\s+("?public"?\.)?"?invitation"?([^a-z_]|$)'), ARRAY['issue_operator_invitation'],
-  'C23 (POLY-142): only issue_operator_invitation inserts into invitation (pg_proc source scan, S11)');
+    AND prosrc ~* 'insert\s+into\s+("?public"?\.)?"?invitation"?([^a-z_]|$)'), ARRAY['issue_operator_invitation', 'issue_row'],
+  'C23 (POLY-174): only issue_operator_invitation and issue_row (the body of issue_invitation and issue_offer) insert into invitation (pg_proc source scan, S11)');
 SELECT is((SELECT array_agg(proname::text ORDER BY proname COLLATE "C") FROM pg_proc WHERE pronamespace = 'app'::regnamespace
     AND prosrc ~* 'insert\s+into\s+("?public"?\.)?"?user"?([^a-z_]|$)'), NULL::text[],
   'C23: no function in schema app inserts into user (pg_proc source scan, S11)');

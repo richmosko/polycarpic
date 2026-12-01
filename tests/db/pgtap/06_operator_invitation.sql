@@ -107,14 +107,17 @@ SELECT is((SELECT count(*)::int FROM public.invitation WHERE email IN ('x3@qa.te
 
 -- ---------------------------------------------------------------- C13: grants and shape
 SELECT is((SELECT bool_or(CASE WHEN p = 'DELETE' THEN has_table_privilege('poly_worker', t, p) ELSE has_table_privilege('poly_worker', t, p) OR has_any_column_privilege('poly_worker', t, p) END) FROM unnest(ARRAY['public.invitation', 'public.audit_event']) t, unnest(ARRAY['INSERT', 'UPDATE', 'DELETE']) p), false, 'C13: poly_worker holds no INSERT/UPDATE/DELETE on invitation or audit_event, table or column (mutation: a direct grant)');
-SELECT is((SELECT string_agg(attname::text, ',' ORDER BY attname COLLATE "C") FROM pg_attribute WHERE attrelid = 'public.invitation'::regclass AND attnum > 0 AND NOT attisdropped AND has_column_privilege('poly_govern', attrelid, attnum, 'INSERT')),
-  'email,expires_at,issued_via,role,token_hash', 'C13: poly_govern''s INSERT columns on invitation are exactly email, role, token_hash, expires_at, issued_via');
+-- POLY-174 R1 ("poly_govern gains INSERT on invitation"): was exactly email, role, token_hash, expires_at, issued_via. The grant is now
+-- table-wide; what poly_govern may write is held by its two INSERT policies (operator and owner issue) and the source scan below.
+SELECT is(has_table_privilege('poly_govern', 'public.invitation', 'INSERT'), true, 'C13 (POLY-174): poly_govern holds INSERT on invitation');
+SELECT is((SELECT array_agg(polname::text ORDER BY polname COLLATE "C") FROM pg_policy WHERE polrelid = 'public.invitation'::regclass AND polcmd = 'a' AND polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]),
+  ARRAY['invitation_govern_issue', 'invitation_operator_issue'], 'C13 (POLY-174): the two poly_govern INSERT policies are exactly the owner issue and the operator issue');
 SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000142f0',
     NULL, $q$INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, issued_via) VALUES ('00000000-0000-4000-8000-0000000142e1', 'ia@qa.test', 'viewer', '00000000-0000-4000-8000-0000000142f0', sha256('ia'::bytea), now() + interval '1 day', 'operator') RETURNING 'x'$q$),
   'ERR:42501', 'C13: a poly_app INSERT that supplies issued_via is refused 42501 (mutation: issued_via added to poly_app''s column grant)');
-SELECT is(pg_temp.run_as('poly_app', '00000000-0000-4000-8000-0000000142f0',
-    NULL, $q$INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('00000000-0000-4000-8000-0000000142e1', 'ib@qa.test', 'viewer', '00000000-0000-4000-8000-0000000142f0', sha256('ib'::bytea), now() + interval '1 day') RETURNING issued_via$q$),
-  'owner', 'C13: an owner-issued row reads issued_via = owner');
+-- POLY-174: poly_app inserts nothing; the column's default is what an issue relies on, asked of a superuser insert.
+SELECT is(pg_temp.sx($f$INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('00000000-0000-4000-8000-0000000142e1', 'ib@qa.test', 'viewer', '00000000-0000-4000-8000-0000000142f0', sha256('ib'::bytea), now() + interval '1 day')$f$), 'ok', 'fixture: an owner row without issued_via');
+SELECT is((SELECT issued_via FROM public.invitation WHERE email = 'ib@qa.test'), 'owner', 'C13: an owner-issued row reads issued_via = owner');
 SELECT is((SELECT coalesce(string_agg(rolname::text, ',' ORDER BY rolname COLLATE "C"), '') FROM pg_roles WHERE has_column_privilege(oid, 'public.invitation', 'issued_via', 'UPDATE') AND NOT rolsuper AND rolname NOT LIKE 'pg\_%' AND oid <> (SELECT relowner FROM pg_class WHERE oid = 'public.invitation'::regclass)), '', 'C13: no role can UPDATE issued_via');
 -- POLY-89: invitation_05_second_step refuses an entity invitation with no enrolled inviter (42501) before the CHECK runs; the enrolled
 -- owner is the inviter here so the row reaches the constraint that this test is about.
@@ -135,19 +138,19 @@ SELECT isnt(pg_temp.run_as('poly_govern', '', NULL, $q$WITH u AS (UPDATE public.
 SELECT is((SELECT revoked_at IS NULL FROM public.invitation WHERE id = '00000000-0000-4000-8000-0000000142b2'), true, 'C14: ...the operator row is still unrevoked');
 SELECT isnt(pg_temp.run_as('poly_govern', '', NULL, $q$WITH u AS (UPDATE public.invitation SET revoked_at = now() WHERE id = '00000000-0000-4000-8000-0000000142b1' RETURNING 1) SELECT count(*)::text FROM u$q$), '1', 'C14: poly_govern cannot revoke a claimed bootstrap row (mutation: the policy lacks claimed_at IS NULL)');
 SELECT is((SELECT revoked_at IS NULL FROM public.invitation WHERE id = '00000000-0000-4000-8000-0000000142b1'), true, 'C14: ...the claimed row is still unrevoked');
-SELECT is(pg_temp.run_as('poly_govern', '', NULL, $q$WITH u AS (UPDATE public.invitation SET revoked_at = now() WHERE issued_via = 'bootstrap' AND claimed_at IS NULL AND revoked_at IS NULL RETURNING 1) SELECT count(*)::text FROM u$q$), '1', 'C14: poly_govern can revoke the live unclaimed bootstrap row (positive control)');
+SELECT is(pg_temp.run_as('poly_govern', '', NULL, $q$WITH u AS (UPDATE public.invitation SET revoked_at = now(), revoked_reason = 'replaced' WHERE issued_via = 'bootstrap' AND claimed_at IS NULL AND revoked_at IS NULL RETURNING 1) SELECT count(*)::text FROM u$q$), '1', 'C14: poly_govern can revoke the live unclaimed bootstrap row (positive control)');
 SELECT is(pg_temp.sx($f$UPDATE public.invitation SET revoked_at = NULL WHERE issued_via = 'bootstrap' AND revoked_at IS NOT NULL$f$), 'ERR:42501', 'C14: set-once still refuses un-revoking (S10)');
 
 -- ---------------------------------------------------------------- C15 (pgTAP part): closure
 SELECT is((SELECT array_agg(rolname::text ORDER BY rolname COLLATE "C") FROM pg_roles
     WHERE has_any_column_privilege(oid, 'public.invitation', 'INSERT') AND NOT rolsuper AND rolname NOT LIKE 'pg\_%' AND oid <> (SELECT relowner FROM pg_class WHERE oid = 'public.invitation'::regclass)),
-  ARRAY['poly_app', 'poly_govern'], 'C15: INSERT on invitation is held by poly_app and poly_govern alone');
+  ARRAY['poly_govern'], 'C15 (POLY-174 C2.4): INSERT on invitation is held by poly_govern alone');
 SELECT is((SELECT array_agg(proname::text ORDER BY proname COLLATE "C") FROM pg_proc WHERE pronamespace = 'app'::regnamespace
-    AND prosrc ~* 'insert\s+into\s+("?public"?\.)?"?invitation"?([^a-z_]|$)'), ARRAY['issue_operator_invitation'], 'C15: exactly one app function inserts into invitation');
+    AND prosrc ~* 'insert\s+into\s+("?public"?\.)?"?invitation"?([^a-z_]|$)'), ARRAY['issue_operator_invitation', 'issue_row'], 'C15 (POLY-174): the app functions that insert into invitation are the operator issuer and issue_row');
 SELECT is((SELECT array_agg(proname::text ORDER BY proname COLLATE "C") FROM pg_proc WHERE pronamespace = 'app'::regnamespace
     AND prosrc ~* 'insert\s+into\s+("?public"?\.)?"?user"?([^a-z_]|$)'), NULL::text[], 'C15: no app function inserts into user');
 SELECT is((SELECT array_agg(proname::text ORDER BY proname COLLATE "C") FROM pg_proc WHERE pronamespace = 'app'::regnamespace
-    AND prosrc ~* 'set\s[^;]*revoked_at\s*='), ARRAY['confirm_email_challenge', 'issue_operator_invitation', 'owner_transition'], 'G1/C15: the app functions that write revoked_at: the issuer (invitation), from POLY-89 R2 confirm_email_challenge (enrolment_grant, never invitation) and, from POLY-90 R6, owner_transition (outstanding direct invitations at the 1 -> 2)');
+    AND prosrc ~* 'set\s[^;]*revoked_at\s*='), ARRAY['confirm_email_challenge', 'issue_operator_invitation', 'issue_row', 'owner_transition', 'withdraw_invitation', 'withdraw_offers_on_change'], 'G1/C15 (POLY-174 adds replace, withdraw and R7a): the app functions that write revoked_at: the issuer (invitation), from POLY-89 R2 confirm_email_challenge (enrolment_grant, never invitation) and, from POLY-90 R6, owner_transition (outstanding direct invitations at the 1 -> 2)');
 
 -- ---------------------------------------------------------------- C13 (POLY-146 AC3): poly_operator, catalog-exact (ruling R2)
 SELECT results_eq($$SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolconnlimit, rolinherit FROM pg_roles WHERE rolname = 'poly_operator'$$,

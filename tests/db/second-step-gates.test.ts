@@ -11,6 +11,7 @@ import { enterAs } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { tx } from './helpers/auth-tx';
 import { enrol } from './helpers/founder';
+import { accept, tryIssue } from './helpers/offers';
 import { seedInvitation, tokenHash } from './helpers/invitation';
 import { ENTER_SESSION, handleFor, sessionWithHandle, withHandle } from './helpers/handle';
 
@@ -142,8 +143,9 @@ describe('C1/C2 the own-Person exemption and the forcing actions (R3 #10, #11; R
     await marked('poly_app', u.id, null, async (q) => {
       await mkEntity(q, 'trust');
       // seat_creator seats the creator as owner; nothing here is refused
-      await q(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ($1, 'x@qa.test', 'viewer', $2, decode(repeat('ac', 32), 'hex'), now() + interval '1 day')`, [u.person, u.id]);
     });
+    // POLY-174: the share is app.issue_invitation (poly_app holds no INSERT)
+    expect(await tryIssue(db, u.id, u.person!, 'x@qa.test')).toEqual({ at: 'none', refusal: null });
   });
   it('C10: the own Person stops being exempt once another user holds a membership or a live invitation on it [red if: own_person_exempt ignores invitations or other members]', async () => {
     const u = await seed({ enrolled: true });
@@ -163,7 +165,8 @@ describe('C1/C2 the own-Person exemption and the forcing actions (R3 #10, #11; R
 const required = (user: string) => marked('poly_app', user, null, async (q) => (await q('SELECT app.second_step_required() AS r')).rows[0].r as boolean);
 const seat = (entity: string, user: string, role: string) => must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${user}', '${role}')`, db);
 const invite = (entity: string, inviter: string, o: { role: string; claimedBy?: string; expiresIn?: string; hash: string }) =>
-  must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at${o.claimedBy ? ', claimed_user_id, claimed_at' : ''}) VALUES ('${entity}', 'v1-${o.hash}@qa.test', '${o.role}', '${inviter}', decode(repeat('${o.hash}', 32), 'hex'), now() + interval '${o.expiresIn ?? '1 day'}'${o.claimedBy ? `, '${o.claimedBy}', now() - interval '2 days'` : ''})`, db);
+  // POLY-174 (SC C2.2): a "claimed, pending" fixture row is one its invitee accepted (consented_at); a claim alone seats nothing.
+  must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at${o.claimedBy ? ', claimed_user_id, claimed_at, consented_at' : ''}) VALUES ('${entity}', 'v1-${o.hash}@qa.test', '${o.role}', '${inviter}', decode(repeat('${o.hash}', 32), 'hex'), now() + interval '${o.expiresIn ?? '1 day'}'${o.claimedBy ? `, '${o.claimedBy}', now() - interval '2 days', now() - interval '2 days'` : ''})`, db);
 
 describe('POLY-169 V1: any membership outside the exempt own Person needs a second step', () => {
   async function viewer() {
@@ -301,14 +304,19 @@ describe('POLY-169 A2: a viewer invitation waits for the second step', () => {
       expect((await q('SELECT app.second_step_required() AS r')).rows[0].r, 'not gated').toBe(false);
     });
   });
-  it('P1 pin: an enrolled user who accepts is seated at once, accepted_at set [red if: every viewer claim waits]', async () => {
+  // POLY-174 (SC C2.2): was "accept_invitations seats an enrolled viewer at sign-up". Sign-up now claims only, and the enrolled
+  // account is seated at once by its own Accept.
+  it('P1 pin: for an enrolled user, accept_invitations claims and seats nothing; their app.accept_offer seats at once, accepted_at set [red if: sign-up still seats, or an enrolled Accept waits]', async () => {
     const owner = await seed({ enrolled: true });
     const v = await seed({ enrolled: true });
     const ent = await shared(owner.id, `p1-${v.id}`);
     const token = seedInvitation({ db, email: v.email, role: 'viewer', entityId: ent, as: owner.id });
     await asDefinerCaller(v.id, 'poly_auth', async (q) => {
-      expect((await q('SELECT app.accept_invitations($1::bytea)::text AS e', [tokenHash(token)])).rows[0].e).toBe(ent);
+      await q('SELECT app.accept_invitations($1::bytea)', [tokenHash(token)]);
     });
+    expect([seatOf(ent, v.id), accepted(v.id)]).toEqual([[], [['false']]]);
+    const id = must(`SELECT id FROM public.invitation WHERE token_hash = decode('${tokenHash(token).toString('hex')}', 'hex')`, db).rows[0]![0]!;
+    expect(await accept(db, v.id, id)).toBe('joined');
     expect([seatOf(ent, v.id), accepted(v.id)]).toEqual([[['viewer']], [['true']]]);
   });
   it('P3 [red]: the database refuses a viewer INSERT for a user with no second step, 42501 second_step_required, through a role that may insert; an enrolled user\'s passes [red if: the membership guard checks manager and owner only]', async () => {
@@ -679,7 +687,8 @@ describe('C10 last method and the races (R3 #7, R1.6, C-b)', () => {
     try {
       const del = (async () => { await a.q(`DELETE FROM public.two_factor WHERE user_id = $1`, [u.id]); await a.q('SELECT app.set_two_factor_enabled($1)', [false]); })();
       await del.catch((x) => outcomes.push(`a-refused:${msgOf(x)}`));
-      const inv = b.q(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ($1, 'r1@qa.test', 'manager', $2, decode(repeat('ae', 32), 'hex'), now() + interval '1 day')`, [u.person, u.id]).catch(() => { outcomes.push('b-refused'); });
+      // POLY-174: the first invitation is the definer's insert (b's session carries a fresh stamp)
+      const inv = b.q('SELECT app.issue_invitation($1, $2, $3)', [u.person, 'r1@qa.test', 'manager']).catch(() => { outcomes.push('b-refused'); });
       await Promise.race([inv, new Promise((r) => setTimeout(r, 1500))]);
       const ca = await fails(a.q('COMMIT'));
       if (ca) outcomes.push('a-commit-refused');
@@ -736,14 +745,22 @@ describe('R1.3 amended (35e375b5): a superuser passes every guard; a superuser a
     const ent = await shared(owner.id, `r13a${v.id}`);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${ent}', '${v.id}', 'viewer')`, db);
     const x = await asSuper(true, owner.id, (q) => fails(q(`UPDATE public.membership SET role = 'manager' WHERE entity_id = $1 AND user_id = $2`, [ent, v.id])));
-    expect(msgOf(x)).toMatch(REFUSED);
+    // POLY-174 S2 (was second_step_required): the switched role gets no superuser pass at the first guard, raise_needs_offer. The
+    // second-step guard under a switched role is pinned as poly_govern in role-raise-refusal T10c.
+    expect([codeOf(x), msgOf(x)]).toEqual(['42501', 'raise_needs_offer']);
     const seat = await asSuper(false, null, (q) => fails(q(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ($1, $2, 'manager') ON CONFLICT (entity_id, user_id) DO UPDATE SET role = 'manager'`, [ent, v.id])));
     expect(seat).toBeNull();
   });
-  it('an invitation from an unenrolled inviter: refused under SET LOCAL ROLE poly_app, passes with no SET ROLE [red if: invitation_05_second_step has no superuser pass or keys it on session_user]', async () => {
+  // POLY-174: the switched role is poly_govern, the one role that now inserts (poly_app's INSERT is revoked, so as poly_app the
+  // refusal would be the grant's and would not reach the guard).
+  it('an invitation from an unenrolled inviter: refused under SET LOCAL ROLE poly_govern, passes with no SET ROLE [red if: invitation_05_second_step has no superuser pass or keys it on session_user]', async () => {
     const u = await seed({ enrolled: false });
     const ins = (q: any) => q(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ($1, 'r13b@qa.test', 'viewer', $2, decode(repeat('b1', 32), 'hex'), now() + interval '1 day')`, [u.person, u.id]);
-    expect(msgOf(await asSuper(true, u.id, (q) => fails(ins(q))))).toMatch(REFUSED);
+    expect(msgOf(await asSuper(false, null, async (q) => {
+      await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [u.id]);
+      await q('SET LOCAL ROLE poly_govern');
+      return fails(ins(q));
+    }))).toMatch(REFUSED);
     expect(await asSuper(false, null, (q) => fails(ins(q)))).toBeNull();
   });
   it('an inconsistent two_factor_enabled: a user INSERT with the flag on is refused under SET LOCAL ROLE poly_app, and passes with no SET ROLE [red if: guard_two_factor_flag or the commit-time check has no superuser pass]', async () => {
@@ -811,7 +828,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
     // POLY-153 R2: poly_app gains exactly four, the web-entry and Settings -> Sessions definers (each refuses unless the marker is kind session).
     const handleFour = ['app.enter_session(text)', 'app.my_sessions()', 'app.recent_auth_ok()', 'app.revoke_my_session(uuid)', 'app.my_second_step()']; // POLY-150 RC1 adds my_second_step to the four
     const members = 'app.my_entity_members()'; // POLY-129 R1 (seceng S6): the members list's one definer
-    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members].filter((f) => !twelve.includes(f)).sort());
+    // POLY-174 R1 and addendum A1: nine definers for offers; each reads or writes only what the marker user may.
+    const offerNine = ['app.issue_invitation(uuid,text,text)', 'app.issue_offer(uuid,uuid,text)', 'app.withdraw_invitation(uuid)', 'app.accept_offer(uuid)', 'app.decline_offer(uuid)', 'app.my_offers()', 'app.my_offer_by_token(bytea)', 'app.entity_invitations()', 'app.my_notices()'];
+    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine].filter((f) => !twelve.includes(f)).sort());
     expect(must(`SELECT has_function_privilege('poly_auth', 'app.reset_second_step(text)', 'EXECUTE')`, db).rows[0]![0]).toBe('f');
     // R1.5 (d88aa7ae): the group a function is in is part of the pin. The three (and reset_second_step) carry the exact-call check, which
     // reads current_query(); the seven helpers do not, so a function that moves between groups fails here.

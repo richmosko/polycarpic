@@ -17,7 +17,8 @@ afterAll(() => teardown(e));
 
 describe('R11 definers.json lists the six new functions with owner and EXECUTE', () => {
   const want: [string, string[]][] = [
-    ['app.enter_session(p_handle text)', ['poly_app']], ['app.my_sessions()', ['poly_app']], ['app.revoke_my_session(p_id uuid)', ['poly_app']], ['app.recent_auth_ok()', ['poly_app']],
+    ['app.enter_session(p_handle text)', ['poly_app']], ['app.my_sessions()', ['poly_app']], ['app.revoke_my_session(p_id uuid)', ['poly_app']], ['app.recent_auth_ok()', ['poly_app', 'poly_govern']], // POLY-174 R7.1: the offer definers (poly_govern's) ask it as their first statement
+
     ['app.attach_session_handle(p_session uuid, p_handle text)', ['poly_auth']], ['app.session_needs_handle()', []],
   ];
   for (const [sig, exec] of want) {
