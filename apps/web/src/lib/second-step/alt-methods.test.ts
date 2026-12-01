@@ -18,6 +18,8 @@ beforeAll(async () => {
     appType: 'custom',
     logLevel: 'error',
     server: { middlewareMode: true, hmr: false, ws: false },
+    // As in vitest.config.ts: tsconfig.json extends a file `svelte-kit sync` generates, which a fresh checkout lacks.
+    oxc: { tsconfig: false } as never,
     // One copy of svelte's server runtime: the component's and the one `render` comes from.
     ssr: { external: ['svelte', 'svelte/internal/server'], optimizeDeps: { noDiscovery: true, include: [] } },
     optimizeDeps: { noDiscovery: true, include: [] },
