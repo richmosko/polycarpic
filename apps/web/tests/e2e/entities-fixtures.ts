@@ -41,7 +41,7 @@ export function seedEntities(o: { db: string; must: Must; asUserSql: (uid: strin
   seat(ledgerTrust, u.lee, 'manager');
   seat(ledgerTrust, u.remy, 'viewer');
   // POLY-133: four members (owner, a manager, two viewers), so the owner's selector draws 3 circles and a "+1" chip and a viewer's draws one.
-  const crowdTrust = create('Crowd Trust', 'trust', 'trust_non_grantor');
+  const crowdTrust = create('Zulu Crowd', 'trust', 'trust_non_grantor');
   seat(crowdTrust, u.jolee, 'manager');
   seat(crowdTrust, u.alexr, 'viewer');
   seat(crowdTrust, u.kai, 'viewer');

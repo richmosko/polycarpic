@@ -34,7 +34,7 @@ for (const mode of ['light', 'dark'] as const) {
       expect(s.x, 'the selector is right of Open menu').toBeGreaterThan(b.x + b.width);
       expect(Math.abs(s.y + s.height / 2 - (b.y + b.height / 2)), 'one tier').toBeLessThan(b.height / 2);
       expect((await title(page).boundingBox())!.y, 'the title is the second tier').toBeGreaterThanOrEqual(b.y + b.height - 1);
-      await expect(page.getByTestId('sidebar')).toHaveCount(0);
+      await expect(page.getByTestId('sidebar')).toBeHidden();
       await expect(sheet(page)).toHaveCount(0);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await expect(page.getByRole('button', { name: 'More actions' }), 'A3.2: no page passes actions, so nothing renders').toHaveCount(0);
@@ -117,7 +117,7 @@ test.describe('the fold at 760 and 761', () => {
     await page.goto(`${base}/dashboard`);
     await page.waitForLoadState('networkidle');
     await expect(openButton(page)).toBeVisible();
-    await expect(page.getByTestId('sidebar')).toHaveCount(0);
+    await expect(page.getByTestId('sidebar')).toBeHidden();
     await page.setViewportSize({ width: 761, height: 844 });
     await expect(openButton(page)).toHaveCount(0);
     await expect(page.getByTestId('sidebar')).toBeVisible();

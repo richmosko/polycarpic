@@ -33,7 +33,7 @@ const ONLY_YOU = 'Only you. Invite someone, or create a Person, Trust, Business,
 /** The card whose entity has exactly this name. */
 const card = (page: Page, name: string): Locator => page.getByTestId('entity-card').filter({ has: page.getByText(name, { exact: true }) });
 const memberRow = (c: Locator, name: string): Locator => c.getByTestId('member-row').filter({ has: c.page().getByText(name, { exact: true }) });
-const actions = (page: Page, name: string): Locator => page.getByRole('button', { name: `Actions for ${name}`, exact: true });
+const actions = (page: Page, name: string): Locator => page.getByRole('button', { name: `Actions for ${name}`, exact: true }).first(); // .first(): Zulu Crowd lists last and repeats some members
 const switcher = (page: Page): Locator => page.getByTestId('top-row').locator('button[aria-haspopup="menu"]').first();
 async function open(page: Page): Promise<void> {
   await page.goto(`${base}/entities`);
@@ -341,10 +341,12 @@ for (const mode of ['light', 'dark'] as const) {
       const { crowdTrust } = seed<SeededEntities>('entities.json');
       await page.goto(`${base}/dashboard?entity=${crowdTrust}`);
       await page.waitForLoadState('networkidle');
-      await expect(switcher(page)).toContainText('Crowd Trust');
+      await expect(switcher(page)).toContainText('Zulu Crowd');
       await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(3);
       await expect(cluster(page).getByTestId('cluster-more')).toHaveText('+1');
-      await page.goto(`${base}/dashboard`);
+      // "/dashboard" alone would land on the last-viewed entity (the one just opened), so the own Person is asked for by id.
+      const own = (await apiList(page)).find((e) => e.ownPerson)!;
+      await page.goto(`${base}/dashboard?entity=${own.id}`);
       await page.waitForLoadState('networkidle');
       await expect(switcher(page)).toContainText('Mona Owner (Person)');
       await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(1);
@@ -378,13 +380,13 @@ test.describe('a viewer, the cluster', () => {
     const { crowdTrust } = seed<SeededEntities>('entities.json');
     await page.goto(`${base}/dashboard?entity=${crowdTrust}`);
     await page.waitForLoadState('networkidle');
-    await expect(switcher(page)).toContainText('Crowd Trust');
+    await expect(switcher(page)).toContainText('Zulu Crowd');
     await expect(cluster(page).getByTestId('cluster-avatar')).toHaveCount(1);
     await expect(cluster(page).getByTestId('cluster-more')).toHaveCount(0);
     const data = await (await page.request.get(`${base}/dashboard/__data.json?entity=${crowdTrust}`)).text();
     for (const other of ['Mona Owner', 'Jo Lee', 'Kai Mosko']) expect(data, other).not.toContain(other);
     await switcher(page).click();
-    await expect(page.getByRole('menu').getByRole('menuitemradio', { name: /Crowd Trust/ }), 'A3.1: the own role in the row').toContainText('· Viewer');
+    await expect(page.getByRole('menu').getByRole('menuitemradio', { name: /Zulu Crowd/ }), 'A3.1: the own role in the row').toContainText('· Viewer');
   });
 });
 
