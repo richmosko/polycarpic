@@ -33,6 +33,13 @@ export async function armHoldCancel(mailId: string, hash: Buffer): Promise<Date 
   const v = (await one('SELECT app.arm_hold_cancel($1, $2)', [mailId, hash]))[0]?.arm_hold_cancel;
   return v == null ? null : new Date(v as string | Date);
 }
+/**
+ * Arms an invitation or offer mail with the hash of the token the worker has just drawn (POLY-174 R1.2); a retry replaces it.
+ * False: the invitation has ended, so there is nothing to send. The database refuses it after app.mail_sent.
+ */
+export async function armInvitation(mailId: string, hash: Buffer): Promise<boolean> {
+  return (await one('SELECT app.arm_invitation($1, $2)', [mailId, hash]))[0]?.arm_invitation === true;
+}
 export async function mailSent(mailId: string): Promise<void> {
   await one('SELECT app.mail_sent($1)', [mailId]);
 }

@@ -5,12 +5,13 @@ import { clientAddressKey, type Ipv6Subnet } from './client-ip.ts';
 import { withAuthSession, withContextFreeTx, withSignInTx, type ClientMeta } from '@poly/db/auth';
 import { BUSY_HEADER, busyResponse, processHashLimiter, type HashLimiter } from './hash-limit.ts';
 import type { createAuth } from './index.ts';
-import { invitationLive } from '@poly/tenancy';
+import { invitationLive, noteNewAccountCap } from '@poly/tenancy';
 import { matchAuthPath, parseStateRecord, stateIdentifier, USER_INSERTING, type OAuthStateRecord } from './route-policy.ts';
 import { runWithDeadline } from './provider-deadline.ts';
 import { cappedOut } from './recent-auth.ts';
 import { COMMIT_HEADER } from './anchor.ts';
 import { HANDLE_COOKIE } from './session-handle.ts';
+import { capScope } from './user-hooks.ts';
 
 export type AnyAuth = Awaited<ReturnType<typeof createAuth>>;
 type ProviderName = 'google' | 'github';
@@ -204,8 +205,10 @@ async function callbackFailure(o: { request: Request; auth: AnyAuth; provider: P
   const invitation = typeof raw === 'string' && HASH_HEX.test(raw) ? raw : null;
   const link = o.hasSession || Boolean(record?.link);
 
-  let kind: 'invite_only' | 'address' | 'provider' | 'timeout' = 'invite_only'; // any code not named here (fail closed)
+  let kind: 'invite_only' | 'address' | 'provider' | 'timeout' | 'cap' = 'invite_only'; // any code not named here (fail closed)
   if (o.timedOut) kind = 'timeout';
+  // Our own claim refused the sign-up at the cap: the token and the verified address matched a live invitation.
+  else if (!link && o.code !== 'session_present' && capScope.getStore()?.refusal) kind = 'cap';
   else if (o.code !== 'session_present' && (query.has('error') || PROVIDER_ERROR_CODES.has(o.code))) kind = 'provider';
   else if (!link && invitation && ADDRESS_CODES.has(o.code) && (await liveInvitation(invitation))) kind = 'address';
 
@@ -222,6 +225,18 @@ async function callbackFailure(o: { request: Request; auth: AnyAuth; provider: P
     }
   }
   return new Response(null, { status: 302, headers: { location, 'cache-control': 'no-store', 'set-cookie': clearingCookie(ctx.createAuthCookie('state')) } });
+}
+
+/**
+ * The owner's row is marked "Couldn't join" and the owner told once, after the refused sign-up's rollback. The database writes only
+ * when the cap is reached; a failure here changes nothing of the answer.
+ */
+async function recordCapRefusal(refusal: { email: string; tokenHash: Buffer }): Promise<void> {
+  try {
+    await withContextFreeTx((tx) => noteNewAccountCap(tx, refusal));
+  } catch {
+    console.error(JSON.stringify({ event: 'cap_note_failed' }));
+  }
 }
 
 /** The provider a callback path names, when that provider is on; null otherwise. */
@@ -279,7 +294,9 @@ async function heldRedirect(request: Request, res: Response, given: Promise<AnyA
 
 /** Every /api/auth answer is `no-store` whatever BetterAuth sent: enable returns the key and the codes, and a refusal is not for a cache either (POLY-150 R10). */
 export async function handleAuthRequest(request: Request, given: Promise<AnyAuth> | AnyAuth = defaultAuth()): Promise<Response> {
-  let answered = await handleAuthRequestInner(request, given);
+  const scope: { refusal?: { email: string; tokenHash: Buffer } } = {};
+  let answered = await capScope.run(scope, () => handleAuthRequestInner(request, given));
+  if (scope.refusal) await recordCapRefusal(scope.refusal);
   // A refusal at the hash comes back through the library, after the transaction's rollback: it is answered by the one builder (H9).
   if (answered.headers.has(BUSY_HEADER)) answered = busyResponse();
   const res = await heldRedirect(request, answered, given);

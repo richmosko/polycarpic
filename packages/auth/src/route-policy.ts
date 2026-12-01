@@ -3,10 +3,10 @@
 // answers 404, the same answer a blocked path gives. The hook is built from the map; the SvelteKit handle uses the same matcher.
 import { addOAuthServerContext, APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { currentClient, currentTx } from '@poly/db/auth';
-import { claimInvitation, decodeInvitationToken, hashInvitationToken, InvitationRequired } from '@poly/tenancy';
+import { decodeInvitationToken, hashInvitationToken } from '@poly/tenancy';
 import { enrolmentGrantLive } from './anchor.ts';
 import { requireRecentAuth, requireRecentOrFreshSignIn } from './recent-auth.ts';
-import { invitationRequired } from './user-hooks.ts';
+import { claimForSignUp, invitationRequired } from './user-hooks.ts';
 
 export type RouteClass = 'open' | 'enrolment' | 'step-up' | 'anchor' | 'reauth' | 'blocked';
 /** `hashes`: the route can run scrypt, so the handler takes a place for it before anything else (POLY-170 R2; hash-limit.ts). */
@@ -226,12 +226,7 @@ export function routePolicyHook(tlsMode: TlsMode) {
       if (typeof token !== 'string' || decodeInvitationToken(token) === null) throw invitationRequired();
       const tx = currentClient()?.kind === 'withContextFreeTx' ? currentTx() : null;
       if (!tx) throw invitationRequired();
-      try {
-        await claimInvitation(tx, { email: String(body.email ?? ''), tokenHash: hashInvitationToken(token) });
-      } catch (e) {
-        if (e instanceof InvitationRequired) throw invitationRequired();
-        throw e;
-      }
+      await claimForSignUp(tx, { email: String(body.email ?? ''), tokenHash: hashInvitationToken(token) });
     }
     if (ctx.path === '/update-user') {
       const extra = Object.keys(body).filter((k) => k !== 'name' && k !== 'image');

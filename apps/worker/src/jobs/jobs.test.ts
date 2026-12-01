@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
   purgeTxIdentity: vi.fn(async () => 0), purgeSignInRecord: vi.fn(async () => 0), purgeMailOutbox: vi.fn(async () => 0),
-  claimMail: vi.fn(async (): Promise<any> => null), armHoldCancel: vi.fn(async (..._a: unknown[]): Promise<any> => null), mailSent: vi.fn(async (..._a: unknown[]) => {}), mailFailed: vi.fn(async (..._a: unknown[]) => {}),
+  claimMail: vi.fn(async (): Promise<any> => null), armHoldCancel: vi.fn(async (..._a: unknown[]): Promise<any> => null), armInvitation: vi.fn(async (..._a: unknown[]): Promise<boolean> => true), mailSent: vi.fn(async (..._a: unknown[]) => {}), mailFailed: vi.fn(async (..._a: unknown[]) => {}),
 }));
 // The file `@poly/db/jobs` will resolve to (R5.1), given as a path so the mock can be declared before the export exists.
 vi.mock('../../../../packages/db/src/jobs.ts', () => db);
@@ -206,5 +206,49 @@ describe('R5.2 mail.drain: one row, one mail', () => {
   it('no mail carries a user-supplied string: a payload with extra name/userAgent fields never reaches the text  [red if: the template interpolates payload fields beyond the fixed ones]', async () => {
     const { mailer } = await drain([row('method_removed', { methods: ['passkey'], name: 'EVIL-NAME', user_agent: 'EVIL-UA', passkey_name: 'EVIL-PK' })]);
     expect(mailer.sent[0].text + mailer.sent[0].subject).not.toMatch(/EVIL/);
+  });
+});
+
+describe('POLY-174 R1.2: the invitation and role-offer mails', () => {
+  const ID = '33333333-3333-4333-8333-333333333333';
+  const offer = (kind: string, payload: Record<string, unknown> = {}) =>
+    row(kind, { invitation_id: ID, inviter_name: 'Rich Mosko', entity_name: 'Family Trust', role: 'manager', current_role: kind === 'role_offer' ? 'viewer' : null, ...payload });
+  const linked = (text: string) => /^https:\/\/app\.qa\.test\/invitation\?token=([A-Za-z0-9_-]{43})$/m.exec(text)?.[1];
+
+  it.each(['invitation', 'role_offer'])('%s: arms the sha256 of the token it mails, before the send; one link and one http  [red if: the link is not the armed token, is sent unarmed, or a second link is added]', async (kind) => {
+    db.armInvitation.mockResolvedValue(true);
+    const { mailer } = await drain([offer(kind)]);
+    const [mailId, hash] = db.armInvitation.mock.calls.at(-1)! as [string, Buffer];
+    expect(mailId).toBe('11111111-1111-4111-8111-111111111111');
+    const text: string = mailer.sent[0].text;
+    expect(text.match(/http/g)).toHaveLength(1);
+    const token = linked(text);
+    expect(createHash('sha256').update(Buffer.from(token!, 'base64url')).digest().equals(hash)).toBe(true);
+    expect(db.armInvitation.mock.invocationCallOrder.at(-1)! < Math.min(...mailer.send.mock.invocationCallOrder)).toBe(true);
+    expect(db.mailSent).toHaveBeenCalledWith(mailId);
+  });
+
+  it('a retry draws a new token  [red if: a token is kept between attempts]', async () => {
+    db.armInvitation.mockResolvedValue(true);
+    const first = await drain([offer('invitation')]);
+    const second = await drain([offer('invitation')]);
+    expect(linked(first.mailer.sent[0].text)).not.toBe(linked(second.mailer.sent[0].text));
+  });
+
+  it('an ended invitation (arming answers false) sends nothing and closes the row  [red if: a dead link is mailed, or the row is left to fail]', async () => {
+    db.armInvitation.mockResolvedValue(false);
+    const { r, mailer } = await drain([offer('invitation')]);
+    expect(mailer.sent).toHaveLength(0);
+    expect(db.mailSent).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111');
+    expect(db.mailFailed).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ sent: 0, failed: 0 });
+  });
+
+  it('a refused arming marks the row failed and sends nothing  [red if: an arming error is swallowed and the mail goes out]', async () => {
+    db.armInvitation.mockRejectedValueOnce(new Error('refused'));
+    const { mailer } = await drain([offer('invitation')]);
+    expect(mailer.sent).toHaveLength(0);
+    expect(db.mailSent).not.toHaveBeenCalled();
+    expect(db.mailFailed).toHaveBeenCalledTimes(1);
   });
 });

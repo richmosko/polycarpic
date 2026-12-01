@@ -157,9 +157,9 @@ CREATE FUNCTION app.issue_row(p_entity uuid, p_email text, p_role text, p_offer_
     RETURNING id INTO v_id;
     IF v_mail THEN
       -- R1.2: never a token. The two names lose control and bidirectional control characters and stop at 80.
-      SELECT pg_catalog.left(pg_catalog.regexp_replace(u.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80)
+      SELECT pg_catalog.left(pg_catalog.regexp_replace(u.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80)
         INTO v_inviter FROM public."user" u WHERE u.id = v_uid;
-      SELECT pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80)
+      SELECT pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80)
         INTO v_name FROM public.entity e WHERE e.id = p_entity;
       INSERT INTO app.mail_outbox (user_id, kind, to_address, payload)
       VALUES (v_uid, CASE WHEN p_offer_user IS NULL THEN 'invitation' ELSE 'role_offer' END, p_email,
@@ -413,8 +413,8 @@ CREATE FUNCTION app.my_offers()
   SET search_path = ''
   AS $$
     SELECT i.id, i.entity_id,
-           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
-           pg_catalog.left(pg_catalog.regexp_replace(n.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
+           pg_catalog.left(pg_catalog.regexp_replace(n.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            i.role, app.member_role(i.entity_id, u.id), i.expires_at, i.consented_at IS NOT NULL
     FROM public."user" u
     JOIN public.invitation i ON pg_catalog.lower(i.email) = pg_catalog.lower(u.email)
@@ -532,10 +532,10 @@ CREATE FUNCTION app.my_notices()
            CASE n.kind WHEN 'invitation.joined' THEN 'joined' WHEN 'invitation.declined' THEN 'declined'
                        WHEN 'invitation.cap_reached' THEN 'cap_reached' ELSE 'cancelled' END,
            e.id,
-           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            pg_catalog.left(pg_catalog.regexp_replace(
              CASE WHEN n.kind = 'invitation.joined' THEN (SELECT u.name FROM public."user" u WHERE u.id = i.claimed_user_id) ELSE i.email END,
-             '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+             '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            i.role, n.created_at, n.read_at
     FROM public.notification n
     -- Compared as text: a payload that is not a uuid matches nothing and never raises.

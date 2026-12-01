@@ -167,3 +167,29 @@ describe('R1.8 the per-recipient cap: class RecipientCap { take(address, now?) }
     expect(c.take('c@qa.test')).toBe(false);
   });
 });
+
+describe('POLY-174: the invitation and role-offer templates (wording.md section 6)', () => {
+  const link = 'https://app.qa.test/invitation?token=abc';
+  const base = { inviterName: 'Rich Mosko', entityName: 'Family Trust', link };
+
+  it('the invitation to a viewer, word for word  [red if: any wording differs]', async () => {
+    const { invitationMail } = await mod();
+    const m = invitationMail({ ...base, role: 'viewer' });
+    expect(m.subject).toBe('Rich Mosko invited you to Family Trust on Polycarpic');
+    expect(m.text).toBe(`Rich Mosko invited you to see Family Trust on Polycarpic as a viewer. Viewers see balances, activity and reports, and cannot change anything.\n\nOpen this link to accept. If you don’t have an account yet, you’ll create one.\n\nOpen the invitation:\n${link}\n\nBefore you can open what’s shared with you, Polycarpic asks you to set up multi-factor authentication: a quick check each time you sign in that it’s really you, usually Face ID or your fingerprint on your phone. It takes about two minutes.\n\nThe invitation expires after 7 days. If you weren’t expecting this, you can ignore this email.`);
+  });
+
+  it('the manager offer to a viewer, word for word  [red if: any wording differs]', async () => {
+    const { roleOfferMail } = await mod();
+    const m = roleOfferMail({ ...base, role: 'manager', currentRole: 'viewer' });
+    expect(m.subject).toBe('Rich Mosko offered you the manager role on Family Trust');
+    expect(m.text).toBe(`Rich Mosko offered you the manager role on Family Trust, where you’re a viewer now. Managers record and edit transactions and accounts, and cannot change who has access.\n\nOpen this link to see the offer and accept or decline it. You’ll also find it in Polycarpic, under Notifications.\n\nOpen the offer:\n${link}\n\nAccepting asks you to confirm it’s you: your password and code, or a passkey.\n\nThe offer expires after 7 days. If you weren’t expecting this, you can ignore this email; you stay a viewer.`);
+  });
+
+  it('a name loses line breaks and bidirectional controls and stops at 80, in the subject and the body  [red if: a name can add a line, reorder the text, or run on]', async () => {
+    const { invitationMail } = await mod();
+    const m = invitationMail({ ...base, inviterName: 'A\r\nBcc: x\u202Ey\u2066z\u2028w', entityName: 'E'.repeat(200), role: 'owner' });
+    expect(m.subject).toBe(`ABcc: xyzw invited you to ${'E'.repeat(80)} on Polycarpic`);
+    expect(m.text).not.toMatch(/[\r\u2028\u202E\u2066]|E{81}/);
+  });
+});

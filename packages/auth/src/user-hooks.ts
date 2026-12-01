@@ -1,8 +1,9 @@
 // databaseHooks (POLY-86 ruling R4, R7; seceng S11, S16b): the sign-up wrapper assertion with the invitation claim, the
 // image rule, and the hook that keeps every provider token out of the account table.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentClient, currentTx, type ContextFreeTx } from '@poly/db/auth';
 import { setTwoFactorEnabled } from './anchor.ts';
-import { acceptInvitations, claimInvitation, decodeInvitationToken, hashInvitationToken, InvitationRequired, provisionOwnPerson } from '@poly/tenancy';
+import { acceptInvitations, claimInvitation, decodeInvitationToken, hashInvitationToken, InvitationRequired, NewAccountCap, provisionOwnPerson } from '@poly/tenancy';
 import { APIError, getOAuthState } from 'better-auth/api';
 
 export class SignUpOutsideTransaction extends Error {
@@ -26,6 +27,30 @@ type HookCtx = { path?: string; body?: Record<string, unknown> } | null | undefi
 export const invitationRequired = () => new APIError('FORBIDDEN', { code: 'invitation_required', message: 'invitation_required' });
 
 const HASH_HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * A request's sign-up refused at the inviter's new-account cap (POLY-174): what the handler records, in a transaction of its own,
+ * once the refused one has rolled back. One scope per request.
+ */
+export const capScope = new AsyncLocalStorage<{ refusal?: { email: string; tokenHash: Buffer } }>();
+
+/**
+ * The claim of every account-creating path (O5): the password route's hook and user.create.before. At the inviter's cap the
+ * database refuses it, and the answer is its own code (D8: it tells the token's holder the link is live).
+ */
+export async function claimForSignUp(tx: Parameters<typeof claimInvitation>[0], args: { email: string; tokenHash: Buffer }): Promise<void> {
+  try {
+    await claimInvitation(tx, args);
+  } catch (e) {
+    if (e instanceof InvitationRequired) throw invitationRequired();
+    if (e instanceof NewAccountCap) {
+      const scope = capScope.getStore();
+      if (scope) scope.refusal = args;
+      throw new APIError('FORBIDDEN', { code: 'new_account_cap', message: 'new_account_cap' });
+    }
+    throw e;
+  }
+}
 
 /**
  * The proof a sign-up carries, chosen by the route template and never by whether a body field is present (POLY-88 R2): the hash of
@@ -71,7 +96,7 @@ export async function userCreateBefore(data: Data, ctx?: HookCtx): Promise<Hooke
   const tokenHash = await proofFor(ctx);
   // On a callback the token and the provider's verified address are both required (seceng S2): never one in place of the other.
   if (ctx?.path === '/callback/:id' && data.emailVerified !== true) throw invitationRequired();
-  await refusing(() => claimInvitation(tx, { email: String(data.email ?? ''), tokenHash }));
+  await claimForSignUp(tx, { email: String(data.email ?? ''), tokenHash });
   return { data: stripImage(data) };
 }
 
