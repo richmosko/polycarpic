@@ -90,3 +90,29 @@ is amended. Everything not named here: no objection.
   - `[red]`: render each mail over a corpus of link-shaped names (including the scheme, `www.`, address and bare-domain cases, and
     the same after the control strip). Each rendered mail holds exactly one `http`, no `@`, and no domain-shaped token except our
     own origin. Shown red against today's template.
+
+## E1 A password invitee cannot enrol (qa-174, measured in `apps/web/tests/e2e/offers.spec.ts`)
+
+**Cause, read in the tree.** `/sign-up/email` leaves `email_verified` false (SECURITY §4.1, "What proves the email"). Then
+`/second-step/send-code` refuses any account with `emailVerified` false: 403 `email_not_verified`
+(`packages/auth/src/anchor.ts:59`). The first-enrolment code is the one thing that proves the mailbox, so such an account can
+never enrol: flow B4 and criterion 2 cannot complete. Nothing in this loop caused it. Every password sign-up has had the defect
+since the check was added, and Addendum 4 flagged "how a password account later becomes verified was not traced".
+
+**Ruling: drop the `emailVerified` precondition on `/second-step/send-code`; change nothing else.**
+- The check's purpose (SECURITY §4.1, "Only the current, verified address") is never to send the code to a *pending new*
+  address. That case cannot arise: no login role can change `user.email` (`signup_email_fixed`, 0007), and `/change-email` is
+  step-up (route-policy), which an unenrolled account cannot pass. The code goes to `user.email` as stored. That is the address
+  the invitation token was issued to, the one the account was created with.
+- What still holds: the password half of the anchor, the fresh-sign-in rule for a passwordless session, the per-address send cap
+  (3 per 15 minutes), the code's session binding, its single use and its 10 minutes. `email_verified` is not set by this change;
+  it stays false after a password sign-up (the existing pin stands).
+- Attacker's reach: someone who signed up with a leaked link (T-95) can make Polycarpic send up to 3 codes per 15 minutes to the
+  real address, and cannot enrol without that mailbox. This is A4's premise ("an account made from a leaked link … cannot
+  enrol"), now actually true rather than true by accident. The mail also warns the real owner. No new door: the address is fixed and
+  already received the invitation from us.
+- Tests (`[red]` against today's anchor): a password sign-up through an invitation → send-code answers 200 and one mail →
+  confirming the code enrols and seats the consented invitation (B4 end to end). The 4th send in 15 minutes is capped for an
+  unverified account. `email_verified` is still false afterwards. A wrong password on send-code is still `invalid_password`.
+- SECURITY §4.1's bullet is reworded at my doc edit: "Only the account's own address, fixed at creation; never a pending new
+  address."
