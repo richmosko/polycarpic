@@ -8,20 +8,21 @@ import { isRoleOffer, type MyOffer } from './offer';
 
 export const NO_NOTIFICATIONS = 'No notifications.';
 
-export function noticeCopy(n: Notice): { text: string; meta: string; reinvite: boolean } | null {
+/** A decline reads the same for an invitation and an offer, and its button only opens Entities: the row there offers the send again. */
+export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Open Entities' | 'Re-invite' | null } | null {
   const who = n.subject;
   if (!who) return null;
   const when = day(n.createdAt);
   switch (n.kind) {
     case 'joined':
-      return { text: `${who} joined ${n.entityName} as ${a(n.role)}.`, meta: `Joined · ${when}`, reinvite: false };
+      return { text: `${who} joined ${n.entityName} as ${a(n.role)}.`, meta: `Joined · ${when}`, button: null };
     case 'declined':
-      return { text: `${who} declined your invitation to ${n.entityName}.`, meta: `Declined · ${when}`, reinvite: true };
+      return { text: `${who} declined your invitation to ${n.entityName}.`, meta: `Declined · ${when}`, button: 'Open Entities' };
     case 'cap_reached':
-      return { text: `${who} couldn’t join ${n.entityName}: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.`, meta: `Couldn’t join · ${when}`, reinvite: true };
+      return { text: `${who} couldn’t join ${n.entityName}: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.`, meta: `Couldn’t join · ${when}`, button: 'Re-invite' };
     // The record carries the address only, so a cancelled or declined offer reads as the invitation line does (wording.md §1).
     case 'cancelled':
-      return { text: `Your invitation to ${who} for ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, reinvite: false };
+      return { text: `Your invitation to ${who} for ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, button: null };
   }
 }
 

@@ -27,8 +27,8 @@
     onclose();
     void goto(`/invitation/${o.id}`);
   }
-  function again(n: Notice) {
-    reinvite.set({ entityId: n.entityId, email: n.subject!, role: n.role });
+  function toEntities(n: Notice, send: boolean) {
+    if (send) reinvite.set({ entityId: n.entityId, email: n.subject!, role: n.role });
     onclose();
     void goto('/entities');
   }
@@ -70,8 +70,8 @@
               <li class={item}>
                 <Icon name={n.kind === 'joined' ? 'check' : 'info'} class="text-muted-foreground mt-0.5 size-4" />
                 <div><p>{words.text}</p><span class="text-muted-foreground text-xs">{words.meta}</span></div>
-                {#if words.reinvite}
-                  <div class="col-start-2"><button type="button" class={outline} onclick={() => again(n)}>Re-invite</button></div>
+                {#if words.button}
+                  <div class="col-start-2"><button type="button" class={outline} onclick={() => toEntities(n, words.button === 'Re-invite')}>{words.button}</button></div>
                 {/if}
               </li>
             {/if}
