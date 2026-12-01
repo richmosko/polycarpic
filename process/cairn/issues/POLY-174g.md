@@ -1,7 +1,7 @@
 ---
 id: POLY-174g
 title: Offers: security review
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-174
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [process/cairn/reviews/POLY-174/**, process/cairn/reviews/POLY-129/**, pr
 stage: review
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "5.7568"
+actual.tokens: 19419890
+actual.gate_cycles: 2
+actual.wall_clock: 133
+ratio: "0.58"
 labels: []
 priority: null
 pr: null
