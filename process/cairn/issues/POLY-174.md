@@ -42,3 +42,14 @@ From POLY-129 (2026-12-01), to fold into this issue's design and build: (1) a pr
 ### @team-lead — 2026-12-01
 
 Feature started. Branch: `feature/poly-174-offers-invite-accept`.
+
+### @team-lead — 2026-12-01
+
+Lead decisions at the start (the Principal granted "accept all your recommendations" for this loop, 2026-12-01). Decided:
+1. A member lowering or giving up their own role (leave an entity) is NOT built here: it is not drawn and needs its own rules (last owner, founder, own Person). Filed as a follow-up at the close. The ruling leaves the own-row refusal from POLY-129 as it is.
+2. The provider-only return fix is in scope, once for both Lower/Remove and Accept, with a fixed list of return paths (seceng rules the list).
+3. The New entity dialog's opening state, the card sort rule and the wordmark's case go to ux under POLY-174c; a one-line app change for the wordmark may ride with POLY-174f.
+4. Expiry stays 7 days; inviter-chosen expiry is out of scope.
+5. Co-owner approval (POLY-112) is unbuilt: two-owner entities show Invite and Offer role as unavailable, as drawn.
+Not decided here: the send caps and the new-account cap values, and whether viewers see the full members list (both set at the ruling); any risk acceptance (the Principal's).
+Order: seceng's conditions (174b) and ux's additions (174c) land before the architect's ruling (174a) is final; qa and builders are spawned after seceng has read the ruling.
