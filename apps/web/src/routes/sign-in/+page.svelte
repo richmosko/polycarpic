@@ -122,7 +122,7 @@
   }
 </script>
 
-<svelte:head><title>Sign in · polycarpic</title></svelte:head>
+<svelte:head><title>Sign in · Polycarpic</title></svelte:head>
 <!-- A page restored by the Back button must not stay "Opening…". -->
 <svelte:window onpageshow={(e) => e.persisted && (opening = null)} />
 

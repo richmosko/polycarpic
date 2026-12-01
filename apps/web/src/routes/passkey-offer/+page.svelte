@@ -92,7 +92,7 @@
   };
 </script>
 
-<svelte:head><title>Passkey · polycarpic</title></svelte:head>
+<svelte:head><title>Passkey · Polycarpic</title></svelte:head>
 
 <AuthShell art="forest">
   {#if ready}

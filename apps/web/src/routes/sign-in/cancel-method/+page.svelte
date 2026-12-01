@@ -39,7 +39,7 @@
   }
 </script>
 
-<svelte:head><title>Cancel the new sign-in method · polycarpic</title></svelte:head>
+<svelte:head><title>Cancel the new sign-in method · Polycarpic</title></svelte:head>
 
 <div class="mx-auto flex max-w-sm flex-col gap-3 py-12">
   <div class="font-heading mb-2 text-lg font-semibold">Polycarpic</div>

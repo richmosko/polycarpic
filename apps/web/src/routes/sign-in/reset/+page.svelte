@@ -76,7 +76,7 @@
   }
 </script>
 
-<svelte:head><title>Choose a new password · polycarpic</title></svelte:head>
+<svelte:head><title>Choose a new password · Polycarpic</title></svelte:head>
 
 <div class="mx-auto flex max-w-sm flex-col gap-3 py-12">
   <div class="font-heading mb-2 text-lg font-semibold">Polycarpic</div>

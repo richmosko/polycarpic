@@ -87,7 +87,7 @@
   });
 </script>
 
-<svelte:head><title>Entities · polycarpic</title></svelte:head>
+<svelte:head><title>Entities · Polycarpic</title></svelte:head>
 
 <!-- The set-up dialogs stay mounted while their own set-up turns this note off: their last step is still on screen. -->
 {#if data.secondStepOff}

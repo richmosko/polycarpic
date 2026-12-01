@@ -156,7 +156,7 @@
   }
 </script>
 
-<svelte:head><title>Create your account · polycarpic</title></svelte:head>
+<svelte:head><title>Create your account · Polycarpic</title></svelte:head>
 <svelte:window onpageshow={(e) => e.persisted && (opening = null)} />
 
 <AuthShell art="sunrise">
