@@ -104,3 +104,7 @@ Split decided by the Principal, 2026-11-30: two PRs. POLY-129 is Part 1 (the Ent
 ### @team-lead — 2026-11-30
 
 Design review, written flow: closed. The Principal accepted the three consequences of in-app Accept (new token-rule wording, "Email me the link again" dropped, five-minute window). Flow v4 @ 8578e20d and seceng conditions @ be64959a are the approved basis; recorded in DECISIONS 2026-12-01. Next: ux draws the styled screens for both parts; the Principal reviews them before any build.
+
+### @team-lead — 2026-11-30
+
+Design review, drawn screens: approved by the Principal (2026-12-01) @ 9a704190. seceng's check of the screens: design-review.md, two wording fails fixed, re-check all pass @ 30391572. Plan sub-issues POLY-129b and POLY-129c closed. Open with the Principal: whether New entity may create another Person. Architect is writing the Part 1 build ruling.

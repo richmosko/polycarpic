@@ -1,7 +1,7 @@
 ---
 id: POLY-129c
 title: Entities and invitations: design
-status: todo
+status: done
 milestone: POLY-M1
 parent: POLY-129
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/issues/POLY-129.md, process/cairn/reviews/POLY-129/**, pro
 stage: plan
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 2
-labels: [story, tenancy]
+actual.cost_usd: "18.6804"
+actual.tokens: 53913919
+actual.gate_cycles: 4
+actual.wall_clock: 376
+ratio: "0.75"
+labels: [story, tenancy, bloat]
 priority: null
 pr: null
 created: 2026-11-30
