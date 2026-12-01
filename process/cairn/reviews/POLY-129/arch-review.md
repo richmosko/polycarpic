@@ -44,3 +44,8 @@ ARCH 1.39.1 in this push describes S13 as built: §2.4 Entities (step-up on lowe
 Two notes, neither gating:
 - **0029 edited before merge.** The migrator lists applied rows by `created_at`, so a database that already ran the earlier 0029 keeps the earlier body and is not re-run. That affects only local or test databases built from this branch, which are rebuilt. Unverified that no shared environment applied it; it has not been merged or deployed.
 - **The OpenAPI pattern needs Unicode mode.** `\p{Cc}` means "a Cc character" only with ECMAScript's `u` flag, and JSON Schema's `pattern` does not promise it. A client generator that compiles it without `u` would read `\p` as a literal "p". The server's own check is unaffected. The older `^\P{Cc}*$` had the same property. Recorded for native clients (POLY-122) rather than fixed here.
+
+## Amendment: the layer pin test on overrides (relative-structure.test.ts:171)
+
+**Ruling:** every value under `overrides` in the real `pnpm-workspace.yaml` is either `'-'` (removal) or an exact version matching `/^\d+\.\d+\.\d+$/`, and there is at least one override. The test adds a mutation case that sets one value to a range (`^7.1.2`) and one to a tag (`latest`) and expects each to fail.
+Nothing else changes. Condition 16 in `scripts/layers/check.mjs` stays as it is: it already refuses `link:`, `file:`, `npm:` and `workspace:` values and passes an exact version. ARCH §2.1's indirection rule says the same and needs no new word. Where an exact version is pinned is a supply-chain rule, carried by the YAML comment and SECURITY, not by the layer map.
