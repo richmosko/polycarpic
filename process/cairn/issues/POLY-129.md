@@ -1,7 +1,7 @@
 ---
 id: POLY-129
 title: Entities screen: create, members, invite
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: frontend-lead
 paths: [apps/web/**, apps/auth/**, apps/worker/**, packages/**, tests/**, infra/ci/**, docs/**, process/**]
 labels: [story, tenancy]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/175
 created: 2026-11-08
 updated: 2026-11-30
 ---
@@ -122,3 +122,7 @@ Lead decision (2026-12-01), amending ruling.md §R3 and criterion 7: the OpenAPI
 ### @team-lead — 2026-11-30
 
 Correction to my note above: the Origin refusal's code is 403 `cross_origin` (as built and as qa's tests assert), not `forbidden_origin`.
+
+### @team-lead — 2026-11-30
+
+PR opened: https://github.com/richmosko/polycarpic/pull/175. Verdict PASS @ 1a6ccd2f; awaiting CI.
