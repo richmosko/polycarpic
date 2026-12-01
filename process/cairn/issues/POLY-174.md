@@ -20,14 +20,20 @@ Sources, all under `process/cairn/reviews/POLY-129/`: `flow-proposal.md` (the ap
 
 ## Acceptance criteria
 
-- [ ] An owner invites an address as viewer, manager or owner from the Entities screen; the send answers the same whether or not the address has an account; the invitation email goes out with one link.
-- [ ] A new person follows the link, creates an account, sees the offer (entity, inviter, role, what it allows), accepts, sets up multi-factor authentication and is seated; nothing names the entity or inviter before they are signed in as the invited address.
-- [ ] An existing user accepts an offer and is seated at once with multi-factor authentication on, or after set-up without it; a wrong account cannot accept.
-- [ ] A seated member's role goes up only by an offer the member accepts; lowering or removing withdraws their offers.
-- [ ] Decline, revoke or withdraw, expiry after 7 days and every dead link behave as designed, and the owner's members list shows each pending state.
-- [ ] The send caps and the cap on new accounts per user hold, with the designed messages.
-- [ ] The database refuses a direct raise: an UPDATE by `poly_app` that raises a membership role is refused with a fixed SQLSTATE and message (test shown red first); a seat or raise by `poly_govern` for an accepted invitation passes (seceng S2, `process/cairn/reviews/POLY-129/seceng-conditions.md`).
-- [ ] The criteria are restated from the approved design and the ruling when this issue starts.
+Restated from the approved flow and the ruling (`process/cairn/reviews/POLY-174/ruling.md`, built on `seceng-conditions.md`).
+
+- [ ] An owner of a one-owner entity invites an address as viewer, manager or owner from the Entities screen, after Confirm it's you; the answer is "Invitation sent to <address>" whether or not the address has an account, and an existing member's address answers "Already a member". The worker mints the link at send time and mails it with one link; no token is stored in clear anywhere.
+- [ ] An owner offers a seated member a higher role (only roles above theirs; never their own row), after Confirm it's you; a new offer replaces the member's live one. The database refuses a same or lower role, a non-member and the owner's own row.
+- [ ] The owner's members list shows each open row with its status (Sent, Accepted waiting for multi-factor authentication, Declined, Expired, Cancelled, Couldn't join) through an owner-only reader; managers and viewers see none and the API answers them 404. Withdraw, Resend, Re-invite and Offer again work as drawn, and a withdrawn or replaced link stops working at once.
+- [ ] A new person follows the link, sees only "You've been invited to Polycarpic" and the two cards (the same for any token, with nothing read from the database), creates an account, and lands on the invitation page naming the entity, inviter and role; Accept opens multi-factor set-up and the person is seated when it finishes. Sign-up claims the invitation but never consents or seats; without Accept, enrolment seats nothing.
+- [ ] A signed-in user accepts from the invitation page, the notice, the banner or their own row: with multi-factor authentication, Accept passes Confirm it's you (a check from the last 5 minutes counts) and seats or raises at once; without it, Accept records consent and set-up seats. An account whose address differs cannot accept, and every dead link (expired, withdrawn, replaced, cancelled, declined, used, wrong account, garbled) shows one text.
+- [ ] A member's role goes up only by an offer the member accepts: an UPDATE by `poly_app` that raises a membership role is refused with 42501 `raise_needs_offer` (test shown red first); a seat or raise by `poly_govern` for an invitation accepted in the same transaction passes (seceng S2).
+- [ ] Lowering or removing a member withdraws every open offer to them on that entity, including one accepted and waiting for set-up, and the confirm and result say so.
+- [ ] Decline needs the signed-in invited account and no Confirm it's you; it is final and notifies the owner once. Expiry is 7 days for an unconsented row; a consented row waiting for set-up does not expire.
+- [ ] The caps hold with the designed messages: 10 sends a day per sender and 20 live rows per entity ("You've sent as many invitations as you can for now. Try again tomorrow."); 3 mails a day per address and 50 a day per instance (the send answers as usual and mails nothing); 5 new accounts per inviter, checked at sign-up, with Sign up's cap note and *Couldn't join* on the owner's row. Send, Accept, Decline and the link lookup are rate-limited with "Too many attempts. Wait a minute and try again."
+- [ ] On an entity with two or more owners, Invite member and Offer role show as unavailable with the drawn reason; accepting an owner offer cancels the sender's other open rows.
+- [ ] A provider-only account sent to sign in again from Confirm it's you returns to the page it came from (Entities, the invitation, or multi-factor set-up), by a fixed list of keys; anything else lands on `/`.
+- [ ] Every new /api/v1 route is in the registry and `openapi.json` regenerates; the criteria above are the ruling's R5.
 
 ## Comments
 
