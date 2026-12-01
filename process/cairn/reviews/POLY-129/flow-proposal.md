@@ -43,7 +43,7 @@ A person only ever gains access to an entity by accepting an **offer**. An invit
 1. They find it **in the app** (G) or by the **email link**.
    - **Signed in as the invited address**: the invitation page or the notice (names, role, what it allows). **Accept** → **Confirm it's you**, titled "Accepting the viewer role on The Moskos needs a fresh check": password and code, or a passkey (A4.1). A check from the last 5 minutes counts, and the dialog is skipped **[P3]**. → **in** at once: The Moskos' dashboard.
    - **Google- or GitHub-only account** (no password): Confirm it's you offers a passkey, or the code or a backup code if they signed in under 5 minutes ago. Otherwise it reads "Sign in again to confirm" with **Continue with Google** (or GitHub); after the provider they return to the dialog for the code, then Accept completes (A4.4).
-   - **Signed out**: the two cards (B2); **I have an account: sign in** → back on the invitation page → **Accept** → Confirm it's you (a sign-in with code or passkey a moment ago counts **[P3]**) → in. Signing in alone accepts nothing.
+   - **Signed out**: the two cards (B2); **I have an account: sign in** → back on the invitation page → **Accept** → Confirm it's you (a sign-in does not count as the check, so this asks once: process/DECISIONS.md 2026-12-01, POLY-174) → in. Signing in alone accepts nothing.
    - **Signed in as another account**: no names, no Accept; the text every unusable link gets (F4), with **Sign out**, which leads to Sign in with the invitation kept (D4).
 
 ## D. An existing user with no multi-factor authentication (own Person only)

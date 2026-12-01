@@ -4,12 +4,12 @@ Strings are in `wording.md`; states are in `docs/DESIGN/styled-screens/`.
 
 ## 1. Provider-only return to the action
 
-Drawn: `login.html#confirm-again`, `entities-access.html#lower-returned`, `invitation.html#invite-returned`, and the provider variant's text in `invitation.html#invite-provider`. Sequence and fallbacks: `wording.md` §5.
+Drawn: `login.html#confirm-again`, `entities-access.html#lower-returned` → `#lower-returned-you`, `invitation.html#invite-returned` → `#invite-returned-confirm`, and the provider variant's text in `invitation.html#invite-provider`. Sequence and fallbacks: `wording.md` §5.
 
 - **Return pages, proposed for seceng's list:** `/entities` (Lower, Remove) and the invitation page opened as View offer opens it (Accept, flow C A4.4). `/settings/second-step` stays for the Settings actions that already return there.
-- **What comes back is the decision, not the action.** The page reopens the action's own confirmation with a note that nothing has changed yet, and one press applies it. It never applies on arrival, so a crafted return cannot act.
+- **What comes back is the decision, not the action.** The page reopens the action's own confirmation with a note that nothing has changed yet, and pressing it opens Confirm it's you once. It never applies on arrival, so a crafted return cannot act.
 - **The address carries no action.** The tab keeps the pending action, as the set-up dialog's `poly-setup-resume` already does, because a provider sign-in comes back with no `next`. ux has no view on the exact carrier; the words do not depend on it.
-- **The check on return:** ux reads `stamp_recent_auth` (0013) as stamping the new session when the sign-in passes its second step, so the press applies without a second dialog. If it is older than 5 minutes, Confirm it's you opens for the code only. (unmeasured: the architect or seceng should confirm that a provider sign-in with a passkey or TOTP sets `recent_auth_at`.)
+- **The check on return:** a sign-in does not count as Confirm it's you (process/DECISIONS.md 2026-12-01: the database stamps a fresh check only for a passed Confirm it's you or a first set-up). So the press opens Confirm it's you once, with no password field: the code, a backup code or a passkey (`entities-access.html#lower-returned-you`, `invitation.html#invite-returned-confirm`). Passing it applies the action.
 - **Build gap to close:** the built `ConfirmItsYou.svelte` shows the error "Sign in again to confirm it's you." with a text link, then sends the person to `/sign-in?next=%2Fsettings%2Fsecond-step`. The drawing has the provider-variant body and a **Sign in again to confirm** button with the provider's glyph, and comes back to the page the check was for.
 
 ## 2. New entity opening state and card order
