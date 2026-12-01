@@ -8,6 +8,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { BUSY_HOLD_MS, SERVER_BUSY } from '../auth/messages';
   import Icon from '../shell/Icon.svelte';
+  import AltMethods from './AltMethods.svelte';
   import { api } from './auth-api';
   import { getCredential, type RequestOptionsJSON } from './webauthn';
 
@@ -232,10 +233,7 @@
               <label for="ciy-code">Code from your authenticator app</label>
               <input id="ciy-code" class="{field} font-mono text-xl tracking-[0.4em] text-center" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-describedby={error ? 'ciy-msg' : undefined} bind:value={code} required />
             </div>
-            <p class="text-muted-foreground text-xs">
-              <button type="button" class={link} onclick={usePasskey}>Use a passkey instead</button> ·
-              <button type="button" class={link} onclick={() => begin('backup_code')}>Use a backup code</button>
-            </p>
+            <AltMethods onpasskey={usePasskey} onbackup={() => begin('backup_code')} />
             <div class="flex justify-end gap-2">
               <button type="button" class={ghost} onclick={close}>Cancel</button>
               <button type="submit" class={submitClass} disabled={(busy && !serverBusy) || !challengeId} aria-disabled={busy && serverBusy ? 'true' : undefined} aria-describedby={serverBusy ? 'ciy-busy' : undefined}>{confirmLabel}</button>
