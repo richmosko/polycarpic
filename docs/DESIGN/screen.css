@@ -1326,19 +1326,16 @@ a.btn { text-decoration: none; }
   .auth-form-pane { padding: 32px 20px; }
 }
 
-/* The app shell's phone rule: below 768px (Tailwind md, the app's shell
-   breakpoint) the docked sidebar folds away and becomes the menu sheet
-   (§ Phone shell, at the end of this file). */
-@media (max-width: 767.98px) {
+/* Phone width. The sidebar becomes sidebar-07's off-canvas sheet, opened
+   from the topbar; the mock does not draw the sheet, it only frees the
+   width. Dialogs take the screen's width less a small margin, and the
+   second-step method cards stack. */
+@media (max-width: 760px) {
   .shell .sidebar { display: none; }
   .shell .shell-main,
   .shell:has(.sidebar.collapsed) .shell-main { margin-left: 0; }
+  .topbar { padding: 12px 16px; }
   .shell .content { padding-left: 16px; padding-right: 16px; }
-}
-
-/* Phone width, content: dialogs take the screen's width less a small
-   margin, and the second-step method cards stack. */
-@media (max-width: 760px) {
   .modal-layer { padding: 12px; }
   .modal-layer .je-modal { padding: 20px; max-height: calc(100vh - 24px); }
   .factor-choice { grid-template-columns: 1fr; }
@@ -2252,7 +2249,7 @@ ol.backup-codes { margin-top: 0; }
 @media (max-width: 760px) { .alt-methods { flex-direction: column; align-items: flex-start; gap: 0; } }
 
 /* ---------- Phone shell: the menu sheet and the phone top row ----------
-   Below 768px the docked sidebar folds away (rule above) and the
+   At 760px and below the docked sidebar folds away (rule above) and the
    same inverted card opens as a modal menu sheet from the top row's menu
    button. The sheet is the sidebar itself, not a second component: same
    surface, brand row, eight items and avatar trigger, always expanded
@@ -2268,7 +2265,7 @@ ol.backup-codes { margin-top: 0; }
 .shell [hidden] { display: none !important; }
 .crumb-back { display: none; }
 
-@media (max-width: 767.98px) {
+@media (max-width: 760px) {
   /* Top row, two tiers. Tier 1 (48px): menu button left; entity
      selector and "more" right. Tier 2: the page title as a large title.
      Both scroll away with the page, as the top row always does. */
@@ -2358,6 +2355,10 @@ ol.backup-codes { margin-top: 0; }
   .shell.menu-open .avatar-popover { left: 0; right: 0; width: auto; bottom: calc(100% + 8px); border-radius: var(--radius-lg); }
   .shell.menu-open .avatar-popover .popover-item { min-height: 44px; font-size: 14px; }
   .shell.menu-open .avatar-popover .hide-on-phone { display: none; }
+
+  /* The page's actions ("more"), phone: right-aligned under tier 1. */
+  .topbar .page-actions { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 56px); right: 12px; width: min(260px, calc(100vw - 24px)); padding: 6px; border-radius: var(--radius-lg); z-index: 30; box-shadow: 0 16px 40px -8px oklch(0 0 0 / 28%); }
+  .topbar .page-actions .popover-item { min-height: 44px; font-size: 14px; }
 
   /* The entity list, phone: a full-width menu under the top row. */
   .topbar .entity-menu {
