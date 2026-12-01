@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-129-entities-screen-invitations`
 - **Started:** 2026-11-30
 - **Goal:** an owner creates an entity and invites someone to it, and the invited person, new or existing, sees who invited them to what, accepts and is seated.
-- **Status:** In Progress, design stage; the Principal reviews the design before any build
+- **Status:** In Progress, build stage (Part 1); the design was approved by the Principal on 2026-12-01; Part 2 is POLY-174
 - **Last merged:** POLY-91 (Role raise without MFA), 2026-11-30, PR [#174](https://github.com/richmosko/polycarpic/pull/174), deployed to staging 21:02 UTC (migration 0028); before it POLY-172 (PR [#173](https://github.com/richmosko/polycarpic/pull/173)) and POLY-169 (PR [#172](https://github.com/richmosko/polycarpic/pull/172)).
 
 - **Next:** the rest of POLY-M1: POLY-133, POLY-134, POLY-106. POLY-143 (CI and test time, with a redundancy audit) runs straight after POLY-M1 closes (`process/DECISIONS.md`, 2026-11-30). CI's browser step runs 8.8 min against a 10-minute cap.
