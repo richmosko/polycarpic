@@ -33,3 +33,7 @@ Sources, all under `process/cairn/reviews/POLY-129/`: `flow-proposal.md` (the ap
 ### @team-lead — 2026-11-30
 
 Follow-up noted by the Principal (2026-11-30): the expiry is 7 days for now; ideally the inviter chooses it. Not in this issue's scope; revisit later.
+
+### @team-lead — 2026-11-30
+
+From POLY-129 (2026-12-01), to fold into this issue's design and build: (1) a provider-only (Google or GitHub) account that meets Confirm it's you is sent to "sign in again" and returns to /settings/second-step, not to the page and action it came from (Entities lower/remove today; Accept here, A4.4). Fix the return once for both, with a fixed list of return paths. (2) The New entity dialog's opening state (no type selected, "Choose a type.") and the card sort rule are built but not yet drawn in DESIGN; ux adds them at its next touch. (3) There is no way for a member to lower or give up their own role (leave an entity); SECURITY's matrix lists it. Decide here or file it. (4) The sidebar wordmark reads "polycarpic" in the app and "Polycarpic" in the drawings (app-wide).
