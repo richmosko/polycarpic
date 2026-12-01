@@ -5,8 +5,11 @@ import { z } from 'zod';
 
 const role = z.enum(['viewer', 'manager', 'owner']);
 
-/** Trimmed, then 1 to 80 characters, none a control character. */
-const entityName = z.string().trim().min(1).max(80).regex(/^\P{Cc}*$/u);
+/**
+ * Trimmed, then 1 to 80 characters, none a control character or a bidirectional control (U+202A-U+202E, U+2066-U+2069: the set
+ * app.my_entity_members() strips from a member's name), so a name cannot reorder the text shown after it (seceng L1).
+ */
+const entityName = z.string().trim().min(1).max(80).regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]*$/u);
 
 const createOf = <T extends CreatableType>(type: T) =>
   z.strictObject({ name: entityName, type: z.literal(type), taxClassification: z.enum(TAX_BY_TYPE[type]) });

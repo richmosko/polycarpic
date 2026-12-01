@@ -172,7 +172,7 @@
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
-                        "pattern": "^\\P{Cc}*$",
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
                         "type": "string"
                       },
                       "taxClassification": {
@@ -199,7 +199,7 @@
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
-                        "pattern": "^\\P{Cc}*$",
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
                         "type": "string"
                       },
                       "taxClassification": {
@@ -227,7 +227,7 @@
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
-                        "pattern": "^\\P{Cc}*$",
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
                         "type": "string"
                       },
                       "taxClassification": {
@@ -255,7 +255,7 @@
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
-                        "pattern": "^\\P{Cc}*$",
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
                         "type": "string"
                       },
                       "taxClassification": {
@@ -283,7 +283,7 @@
                       "name": {
                         "maxLength": 80,
                         "minLength": 1,
-                        "pattern": "^\\P{Cc}*$",
+                        "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
                         "type": "string"
                       },
                       "taxClassification": {

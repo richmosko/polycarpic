@@ -20,6 +20,12 @@ describe('createEntityBody', () => {
     for (const name of ['', '   ', 'x'.repeat(81), 'a\nb', 'a\u0000b', 'a\u007fb', 'a\u009fb']) expect(createEntityBody.safeParse({ ...body, name }).success, JSON.stringify(name)).toBe(false);
   });
 
+  it('refuses each of the nine bidirectional controls and keeps other non-ASCII text (seceng L1)  [red if: the pattern refuses Cc alone, or refuses letters of another script]', () => {
+    const controls = [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069];
+    for (const c of controls) expect(createEntityBody.safeParse({ ...body, name: `Trust ${String.fromCodePoint(c)}tsurT` }).success, c.toString(16)).toBe(false);
+    for (const name of ['Família Ñúñez', 'עמותה', 'صندوق العائلة', '家族信託', 'Trust – “Kim” 🏠']) expect(createEntityBody.safeParse({ ...body, name }).success, name).toBe(true);
+  });
+
   it('is strict: self_user_id or any other key is refused  [red if: the object strips unknown keys]', () => {
     for (const extra of ['self_user_id', 'selfUserId', 'id']) expect(createEntityBody.safeParse({ ...body, [extra]: 'x' }).success, extra).toBe(false);
   });
