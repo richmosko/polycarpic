@@ -32,13 +32,13 @@ export function hashInvitationToken(token: string): Buffer {
   return createHash('sha256').update(bytes).digest();
 }
 
-/** One refusal for every cause: no row, wrong state, or a database refusal (42501) or lock timeout (55P03). */
 const sqlstate = (e: unknown): string | undefined =>
   (e as { code?: string; cause?: { code?: string } }).code ?? (e as { cause?: { code?: string } }).cause?.code;
 const databaseMessage = (e: unknown): string | undefined => {
   const x = e as { code?: string; message?: string; cause?: { message?: string } };
   return x.code ? x.message : x.cause?.message;
 };
+/** One refusal for every cause: no row, wrong state, or a database refusal (42501) or lock timeout (55P03). */
 function refused(e: unknown): boolean {
   const code = sqlstate(e);
   return code === '42501' || code === '55P03';
