@@ -1,7 +1,7 @@
 ---
 id: POLY-133a
 title: Selector: inventory and ruling
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-133/**, process/cairn/issues/POLY-133.md, pro
 stage: plan
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "4.2081"
+actual.tokens: 10372530
+actual.gate_cycles: 5
+actual.wall_clock: 15
+ratio: "0.70"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
