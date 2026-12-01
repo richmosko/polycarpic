@@ -10,11 +10,11 @@ paths: [process/cairn/reviews/POLY-174/**, process/cairn/reviews/POLY-129/**, pr
 stage: plan
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 1
-actual.cost_usd: "6.9924"
-actual.tokens: 18041447
-actual.gate_cycles: 6
-actual.wall_clock: 28
-ratio: "1.17"
+actual.cost_usd: "14.2417"
+actual.tokens: 36347325
+actual.gate_cycles: 11
+actual.wall_clock: 178
+ratio: "2.37"
 labels: [bloat]
 priority: null
 pr: null
