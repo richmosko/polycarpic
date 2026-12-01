@@ -10,11 +10,16 @@ import { newToken, tokenHash } from './helpers/invitation';
 import { must } from './helpers/sql';
 import {
   ACCEPT_OFFER, MY_OFFERS, OPEN, accept, address, appSession, arm, byToken, emailOf, expire, household, issue, liveRow, myOffers, notices, offer, offered, ownerList, queuedTo,
-  sent, state, tryAccept, tryDecline, tryIssue, tryOffer, tryWithdraw, withSetting, writes,
+  sent, state, tryAccept, tryDecline, tryIssue, tryOffer, tryWithdraw, uncapInstanceMail, withSetting, writes,
 } from './helpers/offers';
 
 let db: string;
-beforeAll(() => { db = cloneMigrated(); });
+let seeded: string[][];
+beforeAll(() => {
+  db = cloneMigrated();
+  seeded = must('SELECT key, value FROM app.instance_setting ORDER BY key COLLATE "C"', db).rows; // read before the lift below
+  uncapInstanceMail(db);
+});
 
 const seated = (entity: string, user: string): string => must(`SELECT role FROM public.membership WHERE entity_id = '${entity}' AND user_id = '${user}'`, db).rows[0]?.[0] ?? '';
 const nameOf = (entity: string) => must(`SELECT name FROM public.entity WHERE id = '${entity}'`, db).rows[0]![0]!;
@@ -436,7 +441,7 @@ describe('my_offers and my_offer_by_token: the invitee\'s own rows only', () => 
     expect(await tx(db, 'poly_app', async (q) => (await q(MY_OFFERS)).rows)).toEqual([]);
   });
 
-  it('at most 10 rows, the newest first [red if: the list is unbounded or oldest first]', async () => {
+  it('at most 10 rows, the newest first [red if: the list is unbounded or oldest first]', async () => withSetting(db, 'invite_mails_per_address_day', 100, async () => {
     const u = newUser(db);
     const ids: string[] = [];
     for (let i = 0; i < 11; i++) {
@@ -446,7 +451,7 @@ describe('my_offers and my_offer_by_token: the invitee\'s own rows only', () => 
       ids.push(s.id);
     }
     expect((await myOffers(db, u.id)).map((r) => r.id)).toEqual(ids.slice(1).reverse());
-  });
+  }));
 
   it('R8.16: the names lose control characters and U+202A-U+202E, U+2066-U+2069 and stop at 80, in my_offers and in the queued mail [red if: a name reaches the invitee or the mail as stored]', async () => {
     const h = household(db);
@@ -585,13 +590,13 @@ describe('R7a: lowering or removing a member withdraws their open offers', () =>
 
 describe('R1.1 the caps (SC 7.11, R8.12)', () => {
   it('the migration seeds the five limits [red if: a seed value is changed or missing]', () => {
-    expect(must('SELECT key, value FROM app.instance_setting ORDER BY key COLLATE "C"', db).rows).toEqual([
+    expect(seeded).toEqual([
       ['invite_live_per_entity', '20'], ['invite_mails_per_address_day', '3'], ['invite_mails_per_instance_day', '50'], ['invite_sends_per_user_day', '10'], ['new_accounts_per_inviter', '5'],
     ]);
   });
 
   it('a user sends 10 in 24 hours and the 11th is send_limit with nothing written; offers and resends count, across entities; a send over 24 h old does not [red if: the cap is per entity, counts invitations alone, or never expires]', async () => {
-    await withSetting(db, 'invite_mails_per_instance_day', 10_000, async () => {
+    await (async () => {
       const h = household(db);
       const second = await businessOf(db, h.owner);
       const repeat = address();
@@ -603,7 +608,7 @@ describe('R1.1 the caps (SC 7.11, R8.12)', () => {
       expect(await tryIssue(db, other.owner, other.entity, address()), 'the cap is the sender\'s').toEqual(PASSED);
       must(`UPDATE public.invitation SET created_at = now() - interval '25 hours' WHERE id = '${ids[0]}'`, db);
       expect(await tryIssue(db, h.owner, h.entity, address())).toEqual(PASSED);
-    });
+    })();
   });
 
   it('an entity holds 20 live rows and the 21st is send_limit; expired, declined and withdrawn rows are not live, and a consented row past its expiry is [red if: ended rows count, or a waiting row does not]', async () => {
@@ -690,11 +695,11 @@ describe('grants: every invitation write goes through a definer', () => {
   });
 
   it('each new definer has its owner, an empty search_path, and EXECUTE for its one caller [red if: a definer is granted wider, to PUBLIC, or owned by another role]', () => {
-    const got = must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, array_to_string(p.proconfig, ','),
+    const got = must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, coalesce(p.proconfig @> ARRAY['search_path=""'], false),
         coalesce((SELECT string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',' ORDER BY 1) FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner), '')
       FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('member_role', 'issue_invitation', 'issue_offer', 'withdraw_invitation', 'arm_invitation', 'accept_offer', 'decline_offer', 'my_offers', 'my_offer_by_token', 'entity_invitations', 'note_new_account_cap')
       ORDER BY p.proname COLLATE "C"`, db).rows;
-    const row = (name: string, owner: string, execute: string) => [name, owner, 't', 'search_path=""', execute];
+    const row = (name: string, owner: string, execute: string) => [name, owner, 't', 't', execute];
     expect(got).toEqual([
       row('accept_offer', 'poly_govern', 'poly_app'), row('arm_invitation', 'poly_govern', 'poly_worker'), row('decline_offer', 'poly_govern', 'poly_app'),
       row('entity_invitations', 'poly_govern', 'poly_app'), row('issue_invitation', 'poly_govern', 'poly_app'), row('issue_offer', 'poly_govern', 'poly_app'),

@@ -107,9 +107,9 @@ export const state = (db: string, id: string): State => {
 };
 export const OPEN: State = { claimed: '', consented: false, accepted: false, declined: false, revoked: '' };
 export const expire = (db: string, id: string): void => { must(`UPDATE public.invitation SET expires_at = now() - interval '1 minute' WHERE id = '${id}'`, db); };
-/** [recipient, kind] of every invitation notice about `entity`, oldest first. */
+/** [recipient, kind] of every invitation notice about `entity` (its column or, as A1 reads it, the payload's entity_id), oldest first. */
 export const notices = (db: string, entity: string): string[][] =>
-  must(`SELECT recipient_user_id, kind FROM public.notification WHERE entity_id = '${entity}' AND kind LIKE 'invitation.%' ORDER BY created_at, kind`, db).rows as string[][];
+  must(`SELECT recipient_user_id, kind FROM public.notification WHERE coalesce(entity_id::text, payload ->> 'entity_id') = '${entity}' AND kind LIKE 'invitation.%' ORDER BY created_at, kind`, db).rows as string[][];
 export const settingOf = (db: string, key: string): number => Number(must(`SELECT value FROM app.instance_setting WHERE key = '${key}'`, db).rows[0]![0]);
 /** Runs `fn` with one limit set to `value`, then puts the old value back. */
 export async function withSetting<T>(db: string, key: string, value: number, fn: () => Promise<T>): Promise<T> {
@@ -117,5 +117,11 @@ export async function withSetting<T>(db: string, key: string, value: number, fn:
   must(`UPDATE app.instance_setting SET value = ${value} WHERE key = '${key}'`, db);
   try { return await fn(); } finally { must(`UPDATE app.instance_setting SET value = ${was} WHERE key = '${key}'`, db); }
 }
-export const liveRow = (db: string, token: string): boolean =>
+/**
+ * Lifts the instance's daily invitation-mail limit (seeded 50) in a suite's own database: one file sends more than that, and a send past
+ * it queues nothing, so its row can never be armed. The limit itself is tested with a value set by the test (offers.test.ts).
+ */
+export const uncapInstanceMail = (db: string): void => { must(`UPDATE app.instance_setting SET value = 100000 WHERE key = 'invite_mails_per_instance_day'`, db); };
+
+export const liveRow =(db: string, token: string): boolean =>
   must(`SELECT app.invitation_live(decode('${tokenHash(token).toString('hex')}', 'hex'))`, db).rows[0]![0] === 't';

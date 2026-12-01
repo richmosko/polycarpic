@@ -6,7 +6,7 @@ import { server, url } from './pg';
 import { must } from './sql';
 import { seedInvitation, seedOwnerEntity, tokenHash, type Role } from './invitation';
 import { withHandle } from './handle';
-import { ACCEPT_OFFER, appSession, offered } from './offers';
+import { ACCEPT_OFFER, appSession, offered, uncapInstanceMail } from './offers';
 
 export const FOUNDER_MSG = 'the founding owner must hold owner';
 export const OWN_PERSON_MSG = 'a user keeps owner on their own Person';
@@ -114,6 +114,7 @@ export const RAISE = `UPDATE public.membership SET role = $3 WHERE entity_id = $
  * the accept. Both must be enrolled. Returns that transaction's now(). RAISE above stays for the tests of the refused statement.
  */
 export async function raise(db: string, by: string, entity: string, user: string, role: Role = 'owner'): Promise<string> {
+  uncapInstanceMail(db); // a fixture raise is not a test of the mail limit
   const s = await offered(db, by, entity, user, role);
   return committed(db, appSession(db, user, { fresh: true }), async (q) => {
     const r = await q(ACCEPT_OFFER, [s.id]);

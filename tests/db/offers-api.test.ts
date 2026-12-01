@@ -1,6 +1,6 @@
 // POLY-174 (ruling process/cairn/reviews/POLY-174/ruling.md R3, R8): the offer routes on a real database, through the real hooks
 // (helpers/web-api.ts). Every refusal asserts its status AND its code, and has a positive case. Titles end [red if: <mutation>].
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { claimAsSuper, raise } from './helpers/founder';
 import { HANDLE_COOKIE, sessionWithHandle } from './helpers/handle';
@@ -8,10 +8,10 @@ import { newToken } from './helpers/invitation';
 import { pgmod } from './helpers/second-step';
 import { must } from './helpers/sql';
 import { ORIGIN, api, connect, disconnect, refusal, refused, signedIn, type Answer, type Opts } from './helpers/web-api';
-import { address, arm, emailOf, expire, queuedTo, withSetting, writes } from './helpers/offers';
+import { address, arm, emailOf, expire, queuedTo, uncapInstanceMail, withSetting, writes } from './helpers/offers';
 
 let db: string;
-beforeAll(() => { db = cloneMigrated(); connect(db); });
+beforeAll(() => { db = cloneMigrated(); connect(db); uncapInstanceMail(db); });
 afterAll(() => disconnect());
 
 type Person = ReturnType<typeof signedIn>;
@@ -273,6 +273,7 @@ describe('POST /api/v1/me/offers/lookup', () => {
   });
 
   it('SC 7.14, R8.10: wrong account, expired, withdrawn, replaced, declined, cancelled at 1 -> 2, used by another account and unknown all answer one 404 body, byte for byte [red if: one dead case has its own status or text]', async () => {
+    must(`UPDATE app.instance_setting SET value = 100 WHERE key = 'invite_mails_per_address_day'`, db); // this case mails one account more than three times
     const t = await trio();
     const u = await invitedUser();
     const dead: [string, () => Promise<string>][] = [
@@ -299,6 +300,7 @@ describe('POST /api/v1/me/offers/lookup', () => {
       seen.add(JSON.stringify([r.status, r.text, [...r.headers]]));
     }
     expect(seen.size, [...seen].join('\n')).toBe(1);
+    must(`UPDATE app.instance_setting SET value = 3 WHERE key = 'invite_mails_per_address_day'`, db);
   });
 
   it('400 invalid for a token that is not 43 base64url characters, and for an extra key [red if: the shape is unchecked]', async () => {
@@ -412,9 +414,12 @@ describe('PATCH and DELETE members: the offer they withdraw (R3, SC C2.6)', () =
 });
 
 describe('rate limits (R3, C26, O6)', () => {
-  // Fixed one-minute windows: the clock is held at the start of a minute so a burst cannot straddle two. Only Date is faked; the database keeps its own clock.
-  const atWindowStart = () => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime((Math.floor(Date.now() / 60_000) + 2) * 60_000 + 1000); };
-  afterEach(() => { vi.useRealTimers(); });
+  // Fixed one-minute windows on the real clock: a burst that could straddle two waits for the next one. The window's reset is the
+  // limiter's own unit test (rate-limit.test.ts, which injects its clock).
+  const atWindowStart = async () => {
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 15_000) await new Promise((r) => setTimeout(r, left + 200));
+  };
   const from = (address_: string): Opts => ({ headers: { 'x-forwarded-for': address_ } });
   const TOO_MANY = refused(429, 'too_many');
   const lookups = async (who: Person[], n: number, address_: (i: number) => string): Promise<number[]> => {
@@ -430,8 +435,8 @@ describe('rate limits (R3, C26, O6)', () => {
     ['Decline', (who) => declineIt(who, NOWHERE)],
     ['lookup', (who) => lookup(who, newToken())],
   ];
-  it.each(acts)('%s: ten a minute per account, then 429 too_many before any step-up or target answer, on another session of the account too; the next minute passes [red if: this route has no per-account limit]', async (_what, act) => {
-    atWindowStart();
+  it.each(acts)('%s: ten a minute per account, then 429 too_many before any step-up or target answer, on another session of the account too [red if: this route has no per-account limit]', async (_what, act) => {
+    await atWindowStart();
     const t = await trio();
     const sessions = [stale(t.owner), stale(t.owner)];
     const before = writes(db);
@@ -439,12 +444,10 @@ describe('rate limits (R3, C26, O6)', () => {
     expect(refusal(await act(sessions[0]!, t))).toEqual(TOO_MANY);
     expect(refusal(await act(stale(t.owner), t))).toEqual(TOO_MANY);
     expect(writes(db)).toEqual(before);
-    vi.setSystemTime(Date.now() + 61_000);
-    expect((await act(sessions[0]!, t)).status).not.toBe(429);
   });
 
   it('a bad body is 400 before the limit is asked [red if: the order is not body, then limit]', async () => {
-    atWindowStart();
+    await atWindowStart();
     const u = await invitedUser();
     for (let i = 0; i < 10; i++) await lookup(u, newToken());
     expect(refusal(await lookup(u, newToken()))).toEqual(TOO_MANY);
@@ -452,7 +455,7 @@ describe('rate limits (R3, C26, O6)', () => {
   });
 
   it('thirty a minute per client address across accounts, then 429; another address passes [red if: there is no per-address limit]', async () => {
-    atWindowStart();
+    await atWindowStart();
     const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
     expect((await lookups(people, 30, () => '203.0.113.50')).filter((s) => s === 429)).toEqual([]);
     expect(refusal(await lookup(people[2]!, newToken(), from('203.0.113.50')))).toEqual(TOO_MANY);
@@ -460,7 +463,7 @@ describe('rate limits (R3, C26, O6)', () => {
   });
 
   it('O6: different spoofed leading x-forwarded-for values from one client share one bucket [red if: the limiter reads the leftmost value itself]', async () => {
-    atWindowStart();
+    await atWindowStart();
     const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
     const got = await lookups(people, 31, (i) => `198.18.${i}.1, 203.0.113.77`);
     expect(got.slice(0, 30).filter((s) => s === 429)).toEqual([]);
@@ -468,7 +471,7 @@ describe('rate limits (R3, C26, O6)', () => {
   });
 
   it('O6: addresses in one IPv6 /64 share one bucket; another /64 does not [red if: the address is not passed through the auth service\'s resolver]', async () => {
-    atWindowStart();
+    await atWindowStart();
     const people = [signedIn(db), signedIn(db), signedIn(db), signedIn(db)];
     const got = await lookups(people, 31, (i) => `2001:db8:aaaa:1::${(i + 1).toString(16)}`);
     expect(got[30]).toBe(429);

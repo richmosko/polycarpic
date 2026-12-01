@@ -11,7 +11,7 @@ import { businessOf, enrol as enrolAsFixture, expectAt, newUser } from './helper
 import { ENTER_SESSION, handleOf } from './helpers/handle';
 import { newToken, tokenHash } from './helpers/invitation';
 import { enrol as enrolOverHttp, lastTo, mailAuth, memMailer, type Mem, type Sent } from './helpers/mail';
-import { OPEN, accept, address, household, issue, liveRow, notices, offered, ownerList, sent, state, tryAccept, tryWithdraw, ACCEPT_OFFER } from './helpers/offers';
+import { OPEN, accept, address, household, issue, liveRow, notices, offered, ownerList, sent, state, tryAccept, tryWithdraw, uncapInstanceMail, ACCEPT_OFFER } from './helpers/offers';
 import { callback, installIdp, providerAuth, start, userIds } from './helpers/providers';
 import { codeOf, fails, msgOf, pgmod } from './helpers/second-step';
 import { url } from './helpers/pg';
@@ -31,6 +31,7 @@ let auth: any;
 let social: any;
 beforeAll(async () => {
   e = await boot();
+  uncapInstanceMail(e.db);
   auth = await e.mk();
   social = await providerAuth(e);
 });
