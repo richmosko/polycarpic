@@ -57,3 +57,17 @@ is amended. Everything not named here: no objection.
 18. O1–O6 each with the `[red]` above.
 19. S2 order: as `poly_app`, raising an unenrolled member answers `raise_needs_offer` (trigger 03 fires before 05), not
     `second_step_required`.
+
+## Addendum A1 (ruling @ eb098c10): `app.my_notices()`: two conditions, then no objection
+
+- **N1 The join is bound to the recipient, not just to the payload's id.** A row is returned only when the payload's invitation
+  has `inviter_user_id` = the marker user **and** `entity_id` = the notification's `entity_id`. Otherwise the row is dropped, not
+  answered with that invitation's names. A1's qa line "a payload naming another entity's invitation yields that invitation's own
+  names" would leak another entity's invited address to this recipient. That test becomes: such a row is not returned.
+- **N2 Only while the recipient is still an owner.** A row is returned only while `app.member_role(entity, marker)` = `owner` and the
+  entity is unpurged. Reach otherwise: an inviter later lowered to viewer or removed keeps reading invitees' addresses and joiners'
+  names on an entity whose pending list C1 now hides from them. Test: lower the inviter to manager → `my_notices()` returns none
+  of that entity's rows; raise back by offer → they return.
+- Everything else in A1 is agreed. Names come from the invitation, user and entity rows, never the payload. The strip-and-cap, the
+  recipient-only `read_at` update under the existing RLS, and the 1–20 id bound all stand. Both N1 and N2 tests are `[red]`
+  (shown red by removing the predicate).
