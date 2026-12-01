@@ -22,7 +22,7 @@
   {#each members as m (m.userId)}
     {@const actions = rowActions(entity, m)}
     {@const triggerId = `member-${entity.id}-${m.userId}`}
-    <li class="border-border grid grid-cols-[28px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t py-2.5 text-sm">
+    <li data-testid="member-row" class="border-border grid grid-cols-[28px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t py-2.5 text-sm">
       <span aria-hidden="true" class="bg-secondary text-secondary-foreground flex size-7 items-center justify-center rounded-full text-xs font-semibold">{initialOf(m.name)}</span>
       <span class="min-w-0 break-words">{m.me ? 'You' : m.name}</span>
       <span class="flex flex-wrap items-center justify-end gap-1">
