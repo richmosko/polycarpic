@@ -43,7 +43,7 @@ test.describe('V1 collapsed icon rail', () => {
       await expect(link.locator('svg'), `${name} icon`).toHaveCount(1);
     }
     await sidebar(page).getByRole('link', { name: 'Transactions', exact: true }).click();
-    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(page).toHaveURL(/\/transactions(\?entity=[0-9a-f-]{36})?$/);
   });
 
   test('rail is keyboard reachable: toggle, eight links, then the avatar  [red if: links skipped or not focusable when collapsed]', async ({ page }) => {
@@ -143,7 +143,7 @@ test.describe('V5 remembered sidebar state (R3, sidebar-flow.md l.26)', () => {
     await page.waitForLoadState('networkidle');
     expect(await width(page), 'after reload').toBeLessThan(90);
     await sidebar(page).getByRole('link', { name: 'Reports', exact: true }).click();
-    await expect(page).toHaveURL(/\/reports$/);
+    await expect(page).toHaveURL(/\/reports(\?entity=[0-9a-f-]{36})?$/);
     expect(await width(page), 'after navigation').toBeLessThan(90);
   });
   test('expanded survives a reload after collapse then expand  [red if: the cookie is written only on collapse]', async ({ page }) => {

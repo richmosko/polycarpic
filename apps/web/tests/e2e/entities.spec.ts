@@ -391,11 +391,11 @@ test.describe('a viewer, the cluster', () => {
 });
 
 test.describe('a one-entity user, the selector', () => {
-  test.use(state('nora'));
+  test.use(state('solo'));
   test('names the one entity and lists it alone (criterion 1)  [red if: the trigger is disabled, or the list holds more than the own Person]', async ({ page }) => {
     await page.goto(`${base}/dashboard`);
     await page.waitForLoadState('networkidle');
-    await expect(switcher(page)).toContainText('Nora New (Person)');
+    await expect(switcher(page)).toContainText('Solo Sam (Person)');
     await expect(switcher(page)).toBeEnabled();
     await switcher(page).click();
     await expect(page.getByRole('menu').getByRole('menuitemradio')).toHaveCount(1);

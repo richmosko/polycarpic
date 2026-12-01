@@ -98,7 +98,7 @@ for (const mode of ['light', 'dark'] as const) {
 }
 
 test.describe('the phone shell, one entity', () => {
-  test.use({ ...state('nora'), viewport: { width: WIDTH, height: 844 } });
+  test.use({ ...state('solo'), viewport: { width: WIDTH, height: 844 } });
   test('the trigger fits beside Open menu (criterion 1)  [red if: the trigger runs past 390 or overlaps Open menu]', async ({ page }) => {
     await page.goto(`${base}/dashboard`);
     await page.waitForLoadState('networkidle');

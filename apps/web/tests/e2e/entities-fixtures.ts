@@ -1,11 +1,11 @@
 // POLY-129: the users and entities entities.spec.ts drives. Superuser fixtures, but each entity is its owner's insert as poly_app
 // under the identity marker.
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
-export type EntityUsers = Record<'mona' | 'jolee' | 'alexr' | 'sam' | 'kai' | 'lee' | 'remy' | 'nora', string>;
+export type EntityUsers = Record<'mona' | 'jolee' | 'alexr' | 'sam' | 'kai' | 'lee' | 'remy' | 'nora' | 'solo', string>;
 
 const PEOPLE: [key: keyof EntityUsers, name: string][] = [
   ['mona', 'Mona Owner'], ['jolee', 'Jo Lee'], ['alexr', 'Alex Rivera'], ['sam', 'Sam Mosko'], ['kai', 'Kai Mosko'],
-  ['lee', 'Lee Lower'], ['remy', 'Remy Remove'], ['nora', 'Nora New'],
+  ['lee', 'Lee Lower'], ['remy', 'Remy Remove'], ['nora', 'Nora New'], ['solo', 'Solo Sam'],
 ];
 
 export function seedEntityUsers(o: { db: string; hash: string; must: Must }): EntityUsers {
