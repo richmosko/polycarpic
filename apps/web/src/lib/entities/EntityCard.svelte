@@ -41,7 +41,7 @@
   const reasonId = $derived(`invite-why-${entity.id}`);
 </script>
 
-<article data-testid="entity-card" aria-labelledby="entity-{entity.id}" class="bg-card text-card-foreground border-border min-w-0 rounded-lg border p-6 shadow-xs">
+<article data-testid="entity-card" aria-labelledby="entity-{entity.id}" class="@container bg-card text-card-foreground border-border min-w-0 rounded-lg border p-6 shadow-xs">
   <div class="mb-3 flex items-center justify-between gap-2">
     <!-- Focus lands here after a confirm whose row is gone. -->
     <h3 id="entity-{entity.id}" tabindex="-1" class="focus-visible:ring-ring min-w-0 rounded-sm text-base font-semibold break-words focus-visible:ring-2 focus-visible:outline-none">{entityLabel(entity)}</h3>
