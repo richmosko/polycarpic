@@ -1,0 +1,59 @@
+# POLY-174: seceng review of the build ruling (ruling.md @ 5cfa503d)
+
+One batch, as asked. Tree claims read at the branch tip; not run. Six objections (O1–O6); O1–O5 block the build until the ruling
+is amended. Everything not named here: no objection.
+
+## Objections
+
+- **O1 [blocks] The multi-owner gate does not fire inside the new definers.** `app.gate_owner_changes()` (0003) returns at once when
+  `current_user IN ('poly_govern','poly_purge')`, and inside a `poly_govern`-owned definer `current_user` is `poly_govern`. So
+  `issue_invitation` and `issue_offer` would insert on a two-owner entity; R1's "`_10_gate_owner_changes` fires" is true but it passes.
+  Reach: one owner of a co-owned entity invites anyone, or offers owner to anyone, alone (T-26, A2.5).
+  Required: both definers, after the entity lock, refuse when `app.owner_count(entity) IS DISTINCT FROM 1` with 42501 and the gate's
+  exact message (so R2 maps it to `multi_owner`). `accept_offer` needs no such check (the 1 → 2 transition revokes direct rows).
+  `[red]`: a two-owner entity, a fresh stamp, an invite and an offer each answer 409 `multi_owner` with no row and no outbox row.
+  Shown red by removing the check.
+- **O2 [blocks] At a mail cap, a resend must not kill a working link.** Step 5 revokes the address's live row (`replaced`) before
+  step 7 decides not to mail. At the per-address cap that swaps a working, armed link for an unarmed one that is never sent.
+  Reach: anyone enrolled sends three invitations a day to an address from throwaway entities. Each Resend by the real owner then
+  silently destroys the invitee's link. Required outcome: when no outbox row will be written, no armed live row is revoked. The
+  form is the architect's: for example, skip step 5 for armed rows at the cap. `[red]`: an armed live row, the address at its cap,
+  Resend → the old token still opens and claims.
+  - Residual for the lead (not blocking): the same flood makes a first invitation that day show *Sent* while nothing is mailed.
+    It needs an enrolled account and step-up per send, and lasts at most a day.
+- **O3 [blocks] The token reaches the server only in a request body.** R4's signed-in branch resolves `?token=` in the page load. That
+  puts the token in SvelteKit's `__data.json?token=…` requests and makes the load a GET lookup door, against SECURITY C-01 ("the token
+  reaches the server only in the sign-up request body"). Required: the `/invitation` load never reads `token`. The page script
+  strips it from the address bar, then POSTs `{token}` (JSON, Part 1's Origin and content-type posture, rate-limited) to one route
+  that calls `myOfferForToken` and answers `{id}`, `{joined}` or one dead answer. The browser's first request line still carries
+  the query. Caddy drops it from logs (§9), and nothing else may log it. `[red]`: a signed-in GET `/invitation?token=<live>` gets
+  the same response as `?token=<garbled>`, and no `__data.json` request carries `token`.
+- **O4 [blocks] `note_new_account_cap` is granted to the wrong role and trusts its caller.** The auth service calls it, so EXECUTE goes
+  to `poly_auth`, not `poly_app`; `web` gets no markerless write. It also must re-check, under the inviter's lock, that the cap is
+  in fact reached. Otherwise it writes nothing. Reach as ruled: anyone holding the link (the invitee, or whoever it leaked to)
+  marks the owner's row *Couldn't join* and sends the owner a notice while under the cap. `[red]`: called under the cap → nothing
+  written; as `poly_app` → 42501 permission denied.
+- **O5 [blocks] The new-account cap holds on every path that creates an account.** R1 puts it in `claim_invitations`. Required:
+  password, Google, GitHub and magic-link sign-up each pass through it, and the count, the inviter lock and the `signup_user_id`
+  write commit in one transaction. `(unmeasured: that every path calls claim_invitations in the same transaction as
+  accept_invitations)`. `[red]` per path: at N−1 one sign-up passes; at N the next is refused with `new_account_cap` and no `user`
+  row; two parallel sign-ups at N−1 create one account.
+- **O6 The rate limiter's client address is the auth service's.** `rate-limit.ts` must take the client address through the
+  same resolver as `packages/auth/src/handler.ts` (`getIPFromHeader`, IPv6 /64), never a new parse of `x-forwarded-for`. Reach
+  otherwise: a client-supplied leftmost value gives each request a fresh bucket, and the per-address limit is gone. Test: two
+  requests with different spoofed leading values from one client share one bucket.
+
+## R7, point by point
+
+1. Step-up inside `issue_invitation`, `issue_offer` and `accept_offer`: **agreed**, stronger than the route form. Fixtures need a stamp.
+2. An unarmed row at the mail caps answers "sent" and expires: **agreed**, subject to O2.
+3. `withdraw_invitation` for every owner, multi-owner included, no step-up: **agreed**. §4.2.2 keeps revoking direct.
+4. Return to `/invitation/<uuid>`: **agreed**. C5.1's `invitation` key maps to it, a uuid only.
+5. Rate limits 10 per account and 30 per address per minute, in memory: **agreed** for one web process. A restart resets them. Accepted at this size, subject to O6.
+6. `signup_user_id` as the count, with the inviter row lock: **agreed**, subject to O5.
+
+## Additions to R8
+
+18. O1–O6 each with the `[red]` above.
+19. S2 order: as `poly_app`, raising an unenrolled member answers `raise_needs_offer` (trigger 03 fires before 05), not
+    `second_step_required`.
