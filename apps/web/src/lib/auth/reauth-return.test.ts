@@ -17,10 +17,11 @@ const lower: PendingReturn = { key: 'entities', action: 'lower', entity: ENTITY,
 const remove: PendingReturn = { key: 'entities', action: 'remove', entity: ENTITY, member: MEMBER };
 const accept: PendingReturn = { key: 'invitation', action: 'accept', invitation: INVITE };
 const setUp: PendingReturn = { key: 'second-step' };
+const send: PendingReturn = { key: 'entities' };
 
 describe('the provider-only return (SC C5, R8 item 14)', () => {
-  it('keeps each of the four forms and takes it back [red if: a field is dropped]', () => {
-    for (const p of [lower, remove, accept, setUp]) {
+  it('keeps each of the five forms and takes it back [red if: a field is dropped]', () => {
+    for (const p of [lower, remove, accept, setUp, send]) {
       const s = store();
       rememberReturn(p, ME, NOW, s);
       expect(takeReturn(ME, NOW + 1000, s), p.key).toEqual(p);
@@ -43,6 +44,14 @@ describe('the provider-only return (SC C5, R8 item 14)', () => {
       expect(s.m.has(RETURN_ITEM)).toBe(false);
       expect(takeReturn(ME, NOW, s)).toBeNull();
     }
+  });
+  it('keeps a send as the page alone, and drops a send item that carries anything more (ruling A2) [red if: an address, a role or an id rides along]', () => {
+    const s = store();
+    rememberReturn({ key: 'entities' }, ME, NOW, s);
+    expect(JSON.parse(s.m.get(RETURN_ITEM)!)).toEqual({ key: 'entities', user: ME, at: NOW });
+    expect(returnPath(send)).toBe('/entities');
+    for (const over of [{ action: 'invite' }, { email: 'a@example.com' }, { role: 'viewer' }, { entity: ENTITY }, { member: MEMBER }])
+      expect(takeReturn(ME, NOW, store(JSON.stringify({ key: 'entities', user: ME, at: NOW, ...over }))), JSON.stringify(over)).toBeNull();
   });
   it('drops another account’s item [red if: the user id is not compared]', () => {
     expect(takeReturn('user-2', NOW, item({}))).toBeNull();

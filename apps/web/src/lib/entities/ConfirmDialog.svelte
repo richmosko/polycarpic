@@ -5,7 +5,8 @@
   import { invalidateAll } from '$app/navigation';
   import ConfirmItsYou from '../second-step/ConfirmItsYou.svelte';
   import { outcomeOf, sendChange } from './api';
-  import { FAILED, appliedLine, confirmCopy, returnLine, stepUpCopy, type Change } from './copy';
+  import Icon from '../shell/Icon.svelte';
+  import { FAILED, appliedLine, confirmCopy, returnLine, returnedLine, stepUpCopy, type Change } from './copy';
 
   let {
     change,
@@ -13,9 +14,12 @@
     hasPasskey,
     hasPassword,
     returnFocus,
+    returned = false,
     onapplied,
     onclose,
   }: {
+    /** Reopened after "Sign in again": it says nothing has changed, and applies nothing until pressed (seceng C5.3). */
+    returned?: boolean;
     change: Change;
     /** What Confirm it's you can ask this user for. */
     hasApp: boolean;
@@ -44,7 +48,8 @@
     if (busy) return;
     busy = true;
     error = '';
-    const outcome = outcomeOf(await sendChange(fixed), checked);
+    const answer = await sendChange(fixed);
+    const outcome = outcomeOf(answer, checked);
     if (outcome === 'sign-in') return location.assign('/sign-in');
     if (outcome === 'step-up') {
       step = 'check';
@@ -55,7 +60,7 @@
     await invalidateAll();
     busy = false;
     if (outcome === 'applied') {
-      onapplied(appliedLine(fixed));
+      onapplied(appliedLine(fixed, answer.withdrawnOffer));
       onclose();
     } else {
       step = 'confirm';
@@ -96,7 +101,10 @@
         }}
         class="bg-card text-card-foreground dark:border-border fixed top-1/2 left-1/2 z-50 max-h-[calc(100svh-1.5rem)] w-[min(520px,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg p-5 shadow-lg md:p-7 dark:border"
       >
-        <Dialog.Title class="text-lg font-semibold">{copy.title}</Dialog.Title>
+        {#if returned}
+          <div role="status" class="border-border bg-muted text-muted-foreground mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]"><Icon name="info" class="mt-0.5 size-3.5 shrink-0" /><span><strong class="text-foreground">You’re signed in again.</strong> Nothing has changed yet. {returnedLine(fixed)}</span></div>
+        {/if}
+        <Dialog.Title class="text-lg font-semibold break-words">{copy.title}</Dialog.Title>
         <form onsubmit={submit} class="mt-3 text-sm">
           <Dialog.Description class="text-sm">{copy.body}</Dialog.Description>
           {#if copy.note}<p class="text-muted-foreground mt-3 text-[13px]">{copy.note}</p>{/if}

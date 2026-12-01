@@ -3,13 +3,16 @@
   import Icon from '../shell/Icon.svelte';
   import MenuAction from './MenuAction.svelte';
   import { CO_OWNER_REASON, type RowAction } from './copy';
+  import { OFFERS_BLOCKED, type OfferAction } from './offers';
 
   let {
     id,
     name,
     actions,
+    offer = null,
     onchoose,
-  }: { id: string; name: string; actions: RowAction[]; onchoose: (action: RowAction) => void } = $props();
+    onoffer,
+  }: { id: string; name: string; actions: RowAction[]; offer?: OfferAction | null; onchoose: (action: RowAction) => void; onoffer: () => void } = $props();
 
   const lowers = $derived(actions.filter((a) => a.kind === 'lower'));
   const removal = $derived(actions.find((a) => a.kind === 'remove'));
@@ -41,6 +44,25 @@
       class="bg-popover text-popover-foreground border-border z-40 w-[220px] rounded-md border p-1.5 shadow-lg"
     >
       <!-- An unavailable action stays reachable by keyboard, so its reason is read (aria-disabled, not disabled). -->
+      {#if offer}
+        {@const o = offer}
+        <DropdownMenu.Item
+          closeOnSelect={!o.unavailable}
+          onSelect={() => {
+            if (o.unavailable) return;
+            chose = true;
+            onoffer();
+          }}
+          class={item}
+        >
+          {#snippet child({ props })}
+            <MenuAction item={props} unavailable={o.unavailable} reasonId="{id}-offer-why">
+              <Icon name="user-plus" class="text-muted-foreground size-4 shrink-0" />{o.label}
+            </MenuAction>
+          {/snippet}
+        </DropdownMenu.Item>
+        {#if o.unavailable}<p id="{id}-offer-why" class="text-muted-foreground px-2 pt-1 pb-0.5 text-xs">{OFFERS_BLOCKED}</p>{/if}
+      {/if}
       {#each lowers as a (a.label)}
         <DropdownMenu.Item closeOnSelect={!a.unavailable} onSelect={() => pick(a)} class={item}>
           {#snippet child({ props })}

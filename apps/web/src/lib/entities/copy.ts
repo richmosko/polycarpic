@@ -92,6 +92,7 @@ export const appliedLine = (c: Change, withdrawn: Role | null = null): string =>
 /** Over the confirmation that reopens after "Sign in again" (wording.md §5.3), after "You’re signed in again." */
 export const returnedLine = (c: Change): string =>
   c.kind === 'remove' ? `Remove ${c.member.name} from ${c.entity.name} to finish.` : `Lower ${c.member.name} to ${c.to} to finish.`;
+export const CHANGED_UNNAMED = 'Nothing was changed. That member’s access changed while you were signing in; check the list below.';
 export const changedMeanwhile = (name: string, entity: string): string => `Nothing was changed. ${name}’s access on ${entity} changed while you were signing in.`;
 
 /** The confirm before a change (DESIGN 5.17, with the Part 1 strings). */

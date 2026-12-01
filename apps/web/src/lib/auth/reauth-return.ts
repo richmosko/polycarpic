@@ -8,6 +8,8 @@ export const RETURN_LIFE_MS = 10 * 60_000;
 export type PendingReturn =
   | { key: 'entities'; action: 'lower'; entity: string; member: string; role: 'viewer' | 'manager' }
   | { key: 'entities'; action: 'remove'; entity: string; member: string }
+  /** The send actions (Invite, Offer a role, send again): the page only, so no address or role is ever kept (ruling A2). */
+  | { key: 'entities'; action?: undefined }
   | { key: 'invitation'; action: 'accept'; invitation: string }
   /** Multi-factor set-up and the other Settings actions: the page only, no action to reopen. */
   | { key: 'second-step' };
@@ -20,7 +22,9 @@ const uuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 function pendingOf(v: Record<string, unknown>): PendingReturn | null {
   if (v.key === 'second-step') return v.action === undefined ? { key: 'second-step' } : null;
   if (v.key === 'invitation') return v.action === 'accept' && uuid(v.invitation) ? { key: 'invitation', action: 'accept', invitation: v.invitation } : null;
-  if (v.key !== 'entities' || !uuid(v.entity) || !uuid(v.member)) return null;
+  if (v.key !== 'entities') return null;
+  if (v.action === undefined) return { key: 'entities' };
+  if (!uuid(v.entity) || !uuid(v.member)) return null;
   if (v.action === 'remove') return { key: 'entities', action: 'remove', entity: v.entity, member: v.member };
   if (v.action === 'lower' && (v.role === 'viewer' || v.role === 'manager')) return { key: 'entities', action: 'lower', entity: v.entity, member: v.member, role: v.role };
   return null;
