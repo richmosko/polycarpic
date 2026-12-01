@@ -78,7 +78,10 @@ test.describe('the owner', () => {
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText('Lower to manager');
     await expect(items.nth(1)).toContainText('Remove from The Moskos');
-    for (const i of [0, 1]) await expect(items.nth(i)).toHaveAttribute('aria-disabled', 'true');
+    for (const i of [0, 1]) {
+      await expect(items.nth(i)).toHaveAttribute('aria-disabled', 'true');
+      await expect(items.nth(i)).toHaveAccessibleDescription(MULTI_REASON);
+    }
     await expect(page.getByRole('menu')).toContainText(MULTI_REASON);
     await items.nth(1).click({ force: true });
     await expect(page.getByRole('dialog'), 'an unavailable action opens no confirmation').toHaveCount(0);
@@ -137,7 +140,15 @@ test.describe('the owner', () => {
     await expect(dlg).toContainText('Each entity keeps its own books.');
     await expect(dlg).not.toContainText('You can share it with others');
     await expect(dlg.getByRole('radiogroup', { name: 'Type' }).getByRole('radio')).toHaveText([/^\s*Person/, /^\s*Trust/, /^\s*Business/, /^\s*Household/, /^\s*Holding/]);
-    await expect(dlg.getByLabel('Tax classification')).toBeVisible();
+    // It opens with no type chosen (part1-wording.md): no classification yet, and Create is unavailable with its reason.
+    await expect(dlg.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(dlg.getByLabel('Tax classification')).toHaveCount(0);
+    const submit = dlg.getByRole('button', { name: 'Create entity', exact: true });
+    await expect(submit).toHaveAttribute('aria-disabled', 'true');
+    await expect(submit).toHaveAccessibleDescription('Choose a type.');
+    await dlg.getByRole('radio', { name: /^\s*Trust\b/ }).click();
+    await expect(dlg.getByLabel('Tax classification').locator('option')).toHaveText(['Trust, non-grantor', 'Trust, grantor']);
+    await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
     await dlg.getByRole('button', { name: 'Cancel' }).click();
     for (const [name, type] of [['E2E Books', 'Business'], ['Grandma Ada', 'Person']] as const) {
       await expect(await createInDialog(page, name, type)).toBeHidden();

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { registry } from './registry.ts';
+import { ROUTES } from './registry.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const web = join(here, '..', '..', '..');
@@ -43,7 +43,7 @@ describe('Part 1\'s routes', () => {
 
   it('are exactly these six, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
     expect(onDisk()).toEqual(WANT);
-    expect(registry.map((r) => `${r.method} ${r.path}`).sort()).toEqual(WANT);
+    expect(ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(WANT);
   });
 });
 
