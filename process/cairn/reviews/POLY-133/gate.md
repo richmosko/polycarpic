@@ -1,0 +1,34 @@
+# POLY-133 build gate (qa-engineer)
+
+Gated sha: `a7e978f9` (tip of `feature/poly-133-shell-entity-selector` when the run started). Merge base with `main`: `561b7f6c`. Machine quiet at start (`docker ps` empty); one run at a time.
+
+## Commands run (the jobs this change touches; each exits 0)
+
+| CI job / step | Command | Result |
+|---|---|---|
+| lint: auth row | `pnpm exec eslint packages/auth`; `pnpm exec vitest run packages/auth/src/boundaries.test.ts` | clean; 12 passed |
+| lint: layer map | `node scripts/layers/check.mjs`; `pnpm exec vitest run tests/layers` | clean; 575 passed |
+| lint: ESLint | `pnpm exec eslint packages apps scripts/layers` | clean |
+| lint: CI scripts | `pnpm exec vitest run -c tests/ci/vitest.config.ts` | 934 passed |
+| lint: types | `pnpm exec turbo run typecheck --filter=@poly/web --filter=@poly/auth` | 0 errors, 0 warnings |
+| unit: per-package | `pnpm exec turbo run test --filter=@poly/web --filter=@poly/auth` | web 605, auth 253 passed |
+| unit: web e2e | `pnpm --filter @poly/web exec playwright test --reporter=list` (apps/web) | 203 passed, 543 s |
+
+Not run: the `db` battery. `packages/auth/src/web.ts` gained `myShell` (3 lines, composing `entitiesOf` and `membersOf`; no SQL, no migration); no `tests/db` file or auth test references the entity reads by name, so the db job's own run on the PR is the check.
+
+## e2e time against main at the merge base
+
+| | tests | wall time |
+|---|---|---|
+| `main` @ 561b7f6c (clean worktree, same machine) | 181 | 536 s (8.9 min) |
+| feature @ a7e978f9 | 203 | 544 s (9.0 min) |
+
++22 tests, +8 s: inside the ruling's guard (at most +60 s). The CI step cap is 10 min; devops's POLY-133g shards it.
+
+## What the gate found and where it went
+
+Earlier full run at 7ccd2c51: 189 of 197 passed. Seven failures were test-side and fixed in 00231cca: the `?entity=` carrier changes the URL patterns in `shell-geometry`, `sign-in-flow` and `second-step` specs, "Actions for Kai Mosko" matched twice after the Zulu Crowd seed (`offers.spec.ts`), and Nora's session ends when her own spec enrols (a new `solo` user serves the one-entity cases). One was a build finding (axe `label-content-name-mismatch` on the selector trigger), fixed by frontend-133 in 3879b827 and shown green here.
+
+## Red-first record (R11 security cases)
+
+Each shown red on its fault, then green: uppercase hint accepted (`shell-data` and `page.server`), raw cookie spliced into `Location` (`page.server`, 6 cases), unchecked `?entity=` (`layout.server`, foreign and hostile), held-user gate removed (`layout.server`), member rows added to the cluster (`layout.server`, S14), `aria-label="No entity"` removed (`entity-selector.ssr`). S8 at `/` needs no new test (seceng-133, `security-conditions.md` § S8 evidence).
