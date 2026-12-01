@@ -1,7 +1,7 @@
 ---
 id: POLY-133g
 title: Selector: e2e step fits its cap
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-133
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [.github/workflows/**, tests/ci/**, tests/workflow/**, infra/ci/**, apps/
 stage: execute
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "1.4054"
+actual.tokens: 6365555
+actual.gate_cycles: 3
+actual.wall_clock: 92
+ratio: "0.09"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
