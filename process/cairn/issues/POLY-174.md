@@ -1,16 +1,17 @@
 ---
 id: POLY-174
 title: Offers: invite, accept, role changes
-status: todo
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: frontend-lead
+paths: [apps/web/**, apps/auth/**, apps/worker/**, packages/**, tests/**, infra/**, docs/**, process/**, layers.json, eslint.config.js, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .github/workflows/**, .gitignore, scripts/layers/**, .gitleaksignore]
 labels: [story, tenancy, security]
 priority: P1
 pr: null
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 Part 2 of the Entities work, split from POLY-129 by the Principal on 2026-11-30: everything about offers. An owner invites an address to an entity or offers a seated member a higher role; the person sees the offer, accepts or declines, and is seated (after multi-factor authentication set-up if they have none). The design is drawn and reviewed once for both parts under POLY-129; this issue builds to it and starts straight after POLY-129 merges.
@@ -37,3 +38,7 @@ Follow-up noted by the Principal (2026-11-30): the expiry is 7 days for now; ide
 ### @team-lead — 2026-11-30
 
 From POLY-129 (2026-12-01), to fold into this issue's design and build: (1) a provider-only (Google or GitHub) account that meets Confirm it's you is sent to "sign in again" and returns to /settings/second-step, not to the page and action it came from (Entities lower/remove today; Accept here, A4.4). Fix the return once for both, with a fixed list of return paths. (2) The New entity dialog's opening state (no type selected, "Choose a type.") and the card sort rule are built but not yet drawn in DESIGN; ux adds them at its next touch. (3) There is no way for a member to lower or give up their own role (leave an entity); SECURITY's matrix lists it. Decide here or file it. (4) The sidebar wordmark reads "polycarpic" in the app and "Polycarpic" in the drawings (app-wide).
+
+### @team-lead — 2026-12-01
+
+Feature started. Branch: `feature/poly-174-offers-invite-accept`.
