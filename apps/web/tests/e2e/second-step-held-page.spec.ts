@@ -1,7 +1,7 @@
 // POLY-181 criterion 1 (design: design-system-spec.md § Access & account safety → Sign in, multi-factor authentication; DESIGN second-step page
 // states #code, #wrong, #passkey-failed): the held sign-in page opens with the passkey button and the code field together, a passkey failure reads
 // under the passkey button and never marks the code field invalid, and the page is the same for every caller (POLY-150 R7). The strings are the
-// design's; seceng-181's review may change them (this file is the one place to follow). Tess has an authenticator app, Kay a passkey only.
+// design's, final after seceng's review (process/cairn/reviews/POLY-181/design-security-review.md; B1–B6 are tested below). Tess has an authenticator app, Kay a passkey only.
 // Wrong codes here: at most 1 per hold, and every test signs in afresh. Titles end [red if: <mutation>].
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { seed, signInUi, slot } from './support.ts';
