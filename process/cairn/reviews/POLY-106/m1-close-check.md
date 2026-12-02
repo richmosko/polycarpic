@@ -93,10 +93,10 @@ Still on the box, read the current list and the ACME email:
 sudo grep -E '^POLY_(STAGING_ALLOW|TLS)=' /etc/polycarpic/edge.env
 ```
 
-Rewrite the file with every address already in the list plus the office's. Replace `<current list>` with the value of `POLY_STAGING_ALLOW` as printed, `<office>` with the address from the first step, and `<POLY_TLS value>` with the email as printed:
+Rewrite the file with every address already in the list plus the office's. Replace `CURRENT_LIST` with the value of `POLY_STAGING_ALLOW` as printed, `OFFICE_ADDRESS` with the address from the first step, and `POLY_TLS_VALUE` with the email as printed (no angle brackets anywhere: the shell reads them as redirection):
 
 ```
-sudo polycarpic-ops provision --stage host --target hetzner --domain polycarpic.com --bind-addr 167.235.205.75 --staging-allow <current list>,<office>/32 --acme-email <POLY_TLS value>
+sudo polycarpic-ops provision --stage host --target hetzner --domain polycarpic.com --bind-addr 167.235.205.75 --staging-allow CURRENT_LIST,OFFICE_ADDRESS/32 --acme-email POLY_TLS_VALUE
 ```
 
 Run the `grep` again. Check: the list holds the old addresses and the new one. Nothing changes for visitors yet.
@@ -114,6 +114,14 @@ git push origin edge-4
 ```
 
 Expect the fourth command to print `Good "git" signature`. `origin/main` must be 55f3b054 or later with a green build; it was both on 2026-12-02 09:01Z.
+
+Wait for the release. Pushing the tag starts the `release` workflow, which verifies the image and publishes a GitHub release named `edge-4`; it takes about a minute. Until it exists, `edge-deploy` answers `gh: exit 1 (http-404)`. Check from the laptop:
+
+```
+gh release view edge-4
+```
+
+When that prints the release, go on. If it says `release not found` after a few minutes, look at the run with `gh run list --workflow release.yml --limit 1`; a failed run is rerun with `gh run rerun <id> --failed` (on 2026-12-02 the first run failed during a GitHub Actions outage and the rerun passed).
 
 Deploy it on the box (runs in the foreground; staging's front door restarts briefly):
 
