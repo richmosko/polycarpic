@@ -1,7 +1,7 @@
 ---
 id: POLY-134e
 title: Follow-ups: forged post, planted faults, gate
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-134
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/db/**, apps/web/src/lib/notifications/offer.test.ts, packages/auth
 stage: execute
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "2.9174"
+actual.tokens: 17087710
+actual.gate_cycles: 4
+actual.wall_clock: 46
+ratio: "0.29"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

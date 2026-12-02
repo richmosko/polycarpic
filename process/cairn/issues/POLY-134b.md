@@ -1,7 +1,7 @@
 ---
 id: POLY-134b
 title: Follow-ups: cookie tests and Secure
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-134
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/src/hooks.server.test.ts, apps/web/src/lib/shell/sidebar-state.
 stage: execute
 estimate.cost_usd: "5.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "0.4337"
+actual.tokens: 1621175
+actual.gate_cycles: 2
+actual.wall_clock: 9
+ratio: "0.09"
 labels: []
 priority: null
 pr: null

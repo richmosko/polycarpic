@@ -1,7 +1,7 @@
 ---
 id: POLY-134g
 title: Follow-ups: ruling line and verdict
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-134
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-134/**, process/cairn/issues/POLY-134.md, pro
 stage: review
 estimate.cost_usd: "5.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "2.2253"
+actual.tokens: 4090411
+actual.gate_cycles: 3
+actual.wall_clock: 41
+ratio: "0.45"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

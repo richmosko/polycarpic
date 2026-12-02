@@ -1,7 +1,7 @@
 ---
 id: POLY-134a
 title: Follow-ups: inventory and conditions
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-134
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-134/**, process/cairn/issues/POLY-134.md, pro
 stage: plan
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "6.1746"
+actual.tokens: 17487554
+actual.gate_cycles: 9
+actual.wall_clock: 43
+ratio: "1.03"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

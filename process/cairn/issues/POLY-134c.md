@@ -1,7 +1,7 @@
 ---
 id: POLY-134c
 title: Follow-ups: lint, scan, mail filter
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-134
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/layers/**, tests/layers/**, eslint.config.js, packages/db/src/mi
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "1.0353"
+actual.tokens: 3826849
+actual.gate_cycles: 5
+actual.wall_clock: 41
+ratio: "0.13"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
