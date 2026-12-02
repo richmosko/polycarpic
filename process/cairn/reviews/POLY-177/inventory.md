@@ -93,3 +93,11 @@ Counts: 15 criteria. **Met 0, part-met 2, open 13. Needs a migration: 1** (177-7
 Order: ux's 177b lands the not-found drawing and wording, the decline-offer line, R3 and R4 before FE builds 178-5/177-7 copy; everything else starts now. qa's red commit first.
 
 **Estimate: $38-50 in all** (ux 8, architect 5 + verdict 3, BE 4, FE 10-14, qa 6-10, seceng read 2, lead 5), set against POLY-133 $41.78 and POLY-134 $25.40.
+
+## Addendum 1 (ux-177's design at 3d38cf4a: § Page status, § Declined notices)
+
+- **R1 amended.** For `offer_declined` the reader's `subject` is the offered member's display name (`public."user".name` of `i.offer_user_id`), stripped and capped by the same control/bidi regex and `left(…, 80)` as every other name; `role` is already returned. Invitations keep the address. Still `CREATE OR REPLACE`, signature unchanged. The owner already sees this name in the member list; seceng reads it at the gate. FE line: "<name> declined your offer of the <role> role on <entity>."
+- **R5 amended (status).** 404, 403 and every other status below 500 render the not-found state; 500 and above the server-error state. `pageTitle`: below 500 → "Page not found", 500+ → "Something went wrong". FE also adds `apps/web/src/error.html` (Kit's static fallback: the server-error state, Try again only, no script, no placeholder but `%sveltekit.status%`).
+- **R5 amended (path chip).** Allowed, replacing R5's "never the path": `page.url.pathname` exactly as the URL carries it (percent-encoded, **never decoded**), as a text node, CSS-truncated, the same string in `title`. No query, no fragment, never a link, never `{@html}`. Residual: a crafted link shows its own path text inside the shell (content spoofing, to a signed-in user who followed it); seceng reads.
+- **Reference chip: not built.** `handleError` (`hooks.server.ts:158`) returns no id and no builder holds that file; the line is left out, as DESIGN allows.
+- **§5 row 178-5 replaced:** ux's exact heading and body; status 404; sidebar present, no current item; top bar "Page not found"; a path holding a percent-encoded `<b>` and U+202E shows both percent-encoded as text (no element, no decoded character); a `?q=<marker>` and a `#<marker>` absent from the HTML; a 403 render equals the 404 render; `cache-control: no-store`. 177-7 adds: the offer line names the member, not the address.
