@@ -38,8 +38,7 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
   and any of the forms in `.ts` files under `apps/web/src` (the criterion named `.svelte` only). C-07's script policy (no
   `unsafe-inline`) still stops script from injected markup. File on POLY-131 (layer lint follow-ups).
 - **F2 (B7)** `\d` is ASCII in JS, so a dotted quad in full-width digits is kept. No known client links one; note only.
-- **F3 (B8, C5.3)** the plant went red on the dialog assertion; the `writes` assertion after it was not reached by any plant.
-  Acceptable: the dialog cannot reopen without the change unapplied. Note only.
+- **F3 (B8, C5.3)** closed at 51d14c5c: the test now asserts the writes before the dialog, so the plant goes red on the writes.
 
 ## Re-check @ 3c0adabc
 
@@ -54,7 +53,7 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
   (case, qualifier), B2 by two plants (echo, placeholder), B10 at 39fd977f (https cases), B6 at 353c5a6b plus the job red on
   the tree before the rewrite. `gate.md` is green, and the extension-case red (e4cf4add) was reproduced there.
 - B6's first red is the missing script, not a fault in a finished guard. The later reds cover the finished guard's skip logic:
-  C1 at 0c8d8fd0 (reported by devops-engineer, not reproduced in `red-run.md`) and the case fix at e4cf4add. The per-code-point
+  C1 at 0c8d8fd0 (7 of 39, recorded in `red-run.md` at 99edfe87) and the case fix at e4cf4add. The per-code-point
   cases cover the range. Accepted.
 - The ruling's B6 cases are in `check-bidi.test.ts`: a temporary repository, and `.md`, `.sql` and no-extension files refused
   with path:line.
