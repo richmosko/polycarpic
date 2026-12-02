@@ -43,3 +43,7 @@ Lead decisions after the inventory and ruling (`reviews/POLY-177/inventory.md` @
 4. **seceng reads R1 and R5 before the build and reviews the built sha** (POLY-177f): a definer replaced in a migration, and an error page that must echo nothing.
 5. Estimate: $38–50 (the architect's).
 NOT decided: the wide-screen "more" rule and the waiting page's panel placement, which are the ux-designer's in POLY-177b.
+
+### @team-lead — 2026-12-01
+
+Lead decision on the not-found page (design @ 3d38cf4a, ruling Addendum 1 @ 8b1802b0), under the Principal's per-loop grant: **the requested path is not shown on the page.** The design drew it as a chip and Addendum 1 allowed it percent-encoded as text. What it buys: nothing the address bar does not already show. What it costs: anyone can send a signed-in user a link whose path reads as a message ("/your-account-is-locked-call-…"), and that text then appears inside the app's own frame, under its name and the user's entity. R5 returns to its first form: the page renders no part of the URL. The ux-designer redraws the two states without the chip, and draws the signed-out dead-link state (bare layout, Sign in), which is built in this loop and so is drawn first. The rest of the design and of Addendum 1 stands.
