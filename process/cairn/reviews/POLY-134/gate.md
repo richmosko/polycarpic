@@ -43,6 +43,11 @@ Changes since 7f1f00ae: devops-134's C1 (3c0adabc, red 0c8d8fd0: 7 of 39) and ca
 `tests/layers` 586 passed (21 s); eslint pass; `tests/ci` 978 passed (91 s); `turbo run test --force` pass (14 s); `offers.spec.ts` whole file, 10 passed (57 s). The db
 battery and the rest of e2e were not re-run: no file they read changed after 7f1f00ae (the bidi guard and `offers.spec.ts` are the only code that moved).
 
+## Re-run at 99edfe87 (V1 fix 57d7db80 in the tree)
+
+V1 red reproduced on 852cf08a (4 of 80), green 57d7db80. At 99edfe87: eslint pass; `pnpm --filter @poly/db check-migrations` pass; `turbo run test --force` pass (14 s);
+`tests/ci` 978 (90 s); `tests/layers` 586 (22 s); `cairn check` ok; the `db_migrate` area, 11 files, 138 passed (43 s). The F1 reorder of C5.3 was gated at dbca8439 above.
+
 ## Records
 
 Red runs: `red-run.md` (every build-now row and the two seceng conditions on B5, with sha, command and failing message). The web build used by
