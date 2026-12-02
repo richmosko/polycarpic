@@ -15,14 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Offers and shell: polish and cleanup
-- **Issue:** `POLY-177` (cairn), carrying `POLY-178` in the same loop and PR
-- **Milestone:** `POLY-M1`
-- **Branch:** `feature/poly-177-offers-and-shell-polish`
-- **Started:** 2026-12-02
-- **Goal:** close the small items POLY-174 and POLY-133 left on the offers screens and the app shell, the not-found page designed first.
-- **Status:** In Review — PR https://github.com/richmosko/polycarpic/pull/182
-- **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes. Open with the Principal: whether risk R-39 (rate limits in memory) also covers the web process's offer limits.
+_None. POLY-177 with POLY-178 (Offers and shell: polish and cleanup) merged 2026-12-02 via PR [#182](https://github.com/richmosko/polycarpic/pull/182) — ARCH 1.42.2, SECURITY 1.33.0, DESIGN 0.33.0; migration 0032; follow-ups are listed in the PR body and filed on a docs branch after the merge. Open with the Principal: whether risk R-39 (rate limits in memory) also covers the web process's offer limits._
+
+- **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
 
 ## Releases
 

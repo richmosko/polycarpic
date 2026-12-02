@@ -1,7 +1,7 @@
 ---
 id: POLY-177
 title: Offers: polish and cleanup
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -58,3 +58,7 @@ R3 (centred modal) and R4 (no wide-screen "more") already agree. Nothing else is
 ### @team-lead — 2026-12-01
 
 PR opened: https://github.com/richmosko/polycarpic/pull/182 (carries POLY-178). Verdict pass on the head (verdict.md @ d70cef23); security pass on the head (4443065e); gate green (gate.md @ 32c46aa5); head-match PASS from 32c46aa5. Awaiting the PR's own CI run.
+
+### @team-lead — 2026-12-01
+
+Validate passed (gate.md @ 32c46aa5, verdict pass on the head @ d70cef23, security pass on the head @ 4443065e, PR CI run 46808101879 green on a20f5f95); merging via PR #182. Closing, with POLY-178.

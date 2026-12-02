@@ -1,7 +1,7 @@
 ---
 id: POLY-178
 title: Shell: polish and cleanup
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -29,3 +29,7 @@ One batch of small items left by POLY-133 (PR #178), none of them a fault in wha
 ### @team-lead — 2026-12-01
 
 Started 2026-12-02 inside POLY-177's loop (branch `feature/poly-177-offers-and-shell-polish`, one PR for both); the stages are POLY-177's sub-issues and the records are under `process/cairn/reviews/POLY-177/`.
+
+### @team-lead — 2026-12-01
+
+Closed with POLY-177 via PR #182; records under process/cairn/reviews/POLY-177/.
