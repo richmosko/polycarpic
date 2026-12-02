@@ -4,7 +4,9 @@ Read against origin at 32c3243d. Code last changed at dcca7b5c. Full CI was gree
 changes only the bidi guard's extension match, and its red→green is in red-run.md (B6). Each row is checked against the inventory's
 condition, the ruling's §3 line, and red-run.md.
 
-**Result: conditional pass.** One condition, V1 (B5). It is a hole in the ruling's own wording; the build matches the ruling as written.
+**Result: pass.** The one condition, V1 (B5), is closed at 57d7db80. The red is 852cf08a; qa-engineer reproduces it in red-run.md.
+Read: the exemption now requires `FUNCTION`/`PROCEDURE`, then an optionally qualified name (plain or quoted), then `(`. `EXECUTE ON` is
+unchanged. Four refused cases and four trigger-form pass cases were added. The three measured bypass forms now return `dynamic-execute`.
 
 | Row | Result | Evidence |
 |---|---|---|
