@@ -2,7 +2,7 @@
 
 **Reviewed sha: `89213633`** (origin's tip; it holds backend's `5c54a4a0` and frontend's `ac9e485e`). Read from the code against `security-conditions.md` S1–S4. The only thing run was `packages/db/src/migrations-check.test.ts` (80 passed, which includes the scan of the real migrations folder) and `infra/ci/check-bidi.mjs` (exit 0). qa's gate is the record for the db and e2e runs.
 
-**Result: pass**: `89213633` plus qa's `385651af` (the S2.3 assertion, test-only).
+**Result: pass**: `89213633` plus qa's `385651af` (the S2.3 assertion, test-only). The pass also holds at the re-gate sha `32c46aa5`. The only non-test change since `89213633` is frontend's `7c61b7b5` in `routes/entities/+page.svelte`: the status line shows an information icon in place of the check when nothing was applied. That is display only, with no new data, request or rendering path.
 
 | Condition | Result | Evidence |
 |---|---|---|
