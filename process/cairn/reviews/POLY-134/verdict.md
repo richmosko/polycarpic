@@ -43,7 +43,8 @@ statement of "applies nothing". **Test change (follow-up F1):** after `waitForUR
 
 ## Follow-ups (not fixed here)
 
-- F1, C5.3: reorder as above.
+- F1, C5.3: closed at a4fb63d4. The test now waits for `networkidle` and asserts `writes` before the dialog. The plant is red on
+  `nothing is sent on arrival` (line 320), as recorded in red-run.md.
 - F2, B1: `window.document.write(…)`, `Object.assign(el, { innerHTML })` and `el['inner' + 'HTML']` are not refused. They are
   outside the condition list and none is in the source today.
 - F3, B6: a UTF-16 text file is read as UTF-8, so its controls are missed. tsc reads UTF-16 with a BOM; the vite/esbuild build does
