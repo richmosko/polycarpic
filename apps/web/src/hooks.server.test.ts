@@ -22,3 +22,25 @@ describe('hooks.server handle: theme', () => {
     for (const c of ['light', undefined, 'Dark', '', 'dark" onload="x', 'auto dark']) expect(await themed(c), String(c)).toBe('<html class="">');
   });
 });
+
+async function sidebarOf(cookie: string | undefined): Promise<string> {
+  const url = new URL('https://app.qa.test/sign-in');
+  const event = { url, request: new Request(url), locals: {}, cookies: { get: (n: string) => (n === 'sidebar:state' ? cookie : undefined) } };
+  const resolve = async (_e: unknown, opts?: { transformPageChunk?: (a: { html: string; done: boolean }) => string }) =>
+    new Response(opts?.transformPageChunk?.({ html: '<html data-sidebar="%poly.sidebar%">', done: true }) ?? '');
+  const res = await (handle as (a: unknown) => Promise<Response>)({ event, resolve });
+  return res.text();
+}
+
+describe('hooks.server handle: sidebar', () => {
+  it('cookie false -> collapsed  [red if: the cookie is ignored]', async () => {
+    expect(await sidebarOf('false')).toBe('<html data-sidebar="collapsed">');
+  });
+  it('true, none, or anything else -> expanded, value never echoed  [red if: reflected: attribute injection]', async () => {
+    for (const c of ['true', undefined, 'False', '', 'false" onload="x', 'false collapsed'])
+      expect(await sidebarOf(c), String(c)).toBe('<html data-sidebar="expanded">');
+  });
+  it('leaves no placeholder in the page  [red if: the %poly.sidebar% replace is dropped]', async () => {
+    for (const c of ['false', 'true', undefined]) expect(await sidebarOf(c), String(c)).not.toContain('%poly.');
+  });
+});

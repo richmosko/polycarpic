@@ -111,6 +111,99 @@ test.each([`SELECT pg_catalog.${CFG}('${USER_SETTING}', $1, true);`, `SELECT ${C
   expect(checks(sql)).toEqual([]);
 });
 
+// POLY-134 B5 (91 AD7): an EXECUTE of a built string can name a role switch the scan cannot read. One plain literal passes; one
+// applied statement of 0019 is pinned by its exact text. Each case asserts the check id, never "has a problem".
+const EX = 'EXE' + 'CUTE';
+const dyn = (file: string, sql: string) => checkSql(file, sql).map((p) => p.check) as string[];
+const PINNED_STMT = `${EX} pg_catalog.format('ALTER TABLE app.sign_in_record DROP CONSTRAINT %I', c.conname);`;
+const in0019 = (body: string) => `DO $do$ BEGIN FOR c IN SELECT 1 LOOP ${body} END LOOP; END $do$;`;
+
+test.each([
+  ['a concatenation', `DO $$ BEGIN ${EX} 'SE' || 'T ROLE x'; END $$;`],
+  ['a format call', `DO $$ BEGIN ${EX} format('SELECT %I(%L)', 'f', 'x'); END $$;`],
+  ['a variable', `DO $$ BEGIN ${EX} v_sql; END $$;`],
+  ['a literal with USING', `DO $$ BEGIN ${EX} 'SELECT $1' USING 1; END $$;`],
+  ['a literal with INTO', `DO $$ BEGIN ${EX} 'SELECT 1' INTO v; END $$;`],
+  ['two literals joined across a line', `DO $$ BEGIN ${EX} 'SE'\n'T ROLE x'; END $$;`],
+  ['an E-prefixed literal', `DO $$ BEGIN ${EX} E'SELECT 1'; END $$;`],
+  ['a dollar-quoted literal', `DO $$ BEGIN ${EX} $q$SELECT 1$q$; END $$;`],
+  ['lower case', `DO $$ BEGIN ${EX.toLowerCase()} 'a' || 'b'; END $$;`],
+  ['plain SQL outside a body', `${EX} 'a' || 'b';`],
+  ['a literal not closed by a semicolon', `DO $$ BEGIN ${EX} 'SELECT 1' || x; END $$;`],
+])('B5: a dynamic EXECUTE is refused as dynamic-execute: %s  [red if: a built EXECUTE passes the scan]', (_n, sql) => {
+  expect(dyn('f.sql', sql)).toContain('dynamic-execute');
+});
+
+test.each([
+  ['a plain literal in a DO body', `DO $$ BEGIN ${EX} 'SELECT 1'; END $$;`],
+  ['a literal with a doubled quote', `DO $$ BEGIN ${EX} 'SELECT ''x'''; END $$;`],
+  ['GRANT ... EXECUTE ON', `GRANT ${EX} ON FUNCTION f() TO poly_app;`],
+  ['a trigger EXECUTE FUNCTION', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} FUNCTION f();`],
+  ['EXECUTE PROCEDURE', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} PROCEDURE f();`],
+  ['the word in a comment', `-- ${EX} 'a' || 'b'\n/* ${EX} v */ SELECT 1;`],
+])('B5: still passes: %s  [red if: a permitted form is refused]', (_n, sql) => {
+  expect(dyn('f.sql', sql)).not.toContain('dynamic-execute');
+});
+
+test('B5: a literal holding a role switch is still read by the role checks  [red if: the literal is skipped]', () => {
+  const c = dyn('f.sql', `DO $$ BEGIN ${EX} '${S}ROLE evil'; END $$;`);
+  expect(c).toContain('role-target');
+  expect(c).not.toContain('dynamic-execute');
+});
+
+test('B5: the pinned statement passes in 0019_step_up.sql only  [red if: the pin is not exact]', () => {
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT))).not.toContain('dynamic-execute');
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace(/ /g, '\n   ')))).not.toContain('dynamic-execute');
+  expect(dyn('0020_other.sql', in0019(PINNED_STMT))).toContain('dynamic-execute');
+});
+
+test.each([
+  ['another table', PINNED_STMT.replace('sign_in_record DROP', 'other DROP')],
+  ['another argument', PINNED_STMT.replace('c.conname', 'c.other')],
+  ['one more character', PINNED_STMT.replace('%I', '%I ')],
+  ['a case change', PINNED_STMT.replace('DROP', 'drop')],
+  ['a second expression before the semicolon', PINNED_STMT.replace(');', ') || x;')],
+  ['no schema on the call', PINNED_STMT.replace('pg_catalog.format', 'format')],
+])('B5: a variant of the pinned statement inside 0019 is refused: %s  [red if: the pin is a prefix or pattern match]', (_n, stmt) => {
+  expect(dyn('0019_step_up.sql', in0019(stmt))).toContain('dynamic-execute');
+});
+
+// seceng Addendum 1 (E1, E2): the pin is spent once per file, and compares case, quoting and qualifier exactly.
+test('B5 E1: the pinned statement twice in 0019 is refused, once  [red if: the pin exempts every copy]', () => {
+  const twice = dyn('0019_step_up.sql', in0019(`${PINNED_STMT}\n    ${PINNED_STMT}`));
+  expect(twice.filter((c) => c === 'dynamic-execute')).toHaveLength(1);
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT)).filter((c) => c === 'dynamic-execute')).toHaveLength(0);
+});
+
+test('B5 E2: the pinned text in another case is refused  [red if: the pin compare ignores case]', () => {
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.toLowerCase()))).toContain('dynamic-execute');
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace('pg_catalog', 'PG_CATALOG')))).toContain('dynamic-execute');
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace('pg_catalog', '"pg_catalog"')))).toContain('dynamic-execute');
+});
+
+test('B5 E2: a comment inside the pinned statement is removed before the compare  [red if: comments are compared]', () => {
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace('EXECUTE pg_catalog', 'EXECUTE /* x */ pg_catalog')))).not.toContain('dynamic-execute');
+});
+
+// POLY-134 verdict V1: FUNCTION and PROCEDURE are unreserved, so `EXECUTE function;` can run a variable of that name.
+test.each([
+  ['a variable named function', `DO $$ DECLARE function text := 'SE' || 'T ROLE x'; BEGIN ${EX} function; END $$;`],
+  ['a variable named procedure', `DO $$ DECLARE procedure text := 'SE' || 'T ROLE x'; BEGIN ${EX} procedure; END $$;`],
+  ['function in a concatenation', `DO $$ BEGIN ${EX} function || ''; END $$;`],
+  ['FUNCTION in upper case, no name', `DO $$ BEGIN ${EX} FUNCTION; END $$;`],
+])('V1: %s is refused as dynamic-execute  [red if: the trigger exemption needs no name and (]', (_n, sql) => {
+  expect(dyn('f.sql', sql)).toContain('dynamic-execute');
+});
+
+test.each([
+  ['a plain name', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} FUNCTION f();`],
+  ['a schema-qualified name', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} FUNCTION app.f();`],
+  ['a quoted name', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} FUNCTION "app"."f g"();`],
+  ['a name before a space and (', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} PROCEDURE app.f ('a');`],
+])('V1: the trigger form still passes: %s  [red if: a real trigger is refused]', (_n, sql) => {
+  expect(dyn('f.sql', sql)).not.toContain('dynamic-execute');
+});
+
 test('the migration folder has no problems', () => {
   expect(checkFolder(fileURLToPath(new URL('../migrations', import.meta.url)))).toEqual([]);
 });

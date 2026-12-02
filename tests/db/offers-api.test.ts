@@ -16,6 +16,9 @@ afterAll(() => disconnect());
 
 type Person = ReturnType<typeof signedIn>;
 const NOWHERE = '00000000-0000-4000-8000-00000000dead';
+// A 43-character token carries 258 bits for 256: the last character's two low bits are zero. +4 stays canonical (another token); +1 is not.
+const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const withLastChar = (token: string, delta: number): string => token.slice(0, 42) + B64URL[(B64URL.indexOf(token[42]!) + delta) % 64];
 const invitationsPath = (entity: string) => `/api/v1/entities/${entity}/invitations`;
 const send = (who: { handle: string }, entity: string, body: unknown) => api('POST', invitationsPath(entity), { handle: who.handle, body });
 const listed = (who: Person, entity: string) => api('GET', invitationsPath(entity), { handle: who.handle });
@@ -290,6 +293,10 @@ describe('POST /api/v1/me/offers/lookup', () => {
         return s.token;
       }],
       ['unknown', async () => newToken()],
+      // POLY-134 B8: the two ways a link holder can edit a live token's last character. One still decodes to 32 bytes (another token, no row);
+      // one is not canonical base64url and is refused before any hashing, a branch of its own in the route that must answer the same 404.
+      ['a live token with another canonical last character', async () => { const s = await sentByApi(t, address()); return withLastChar(s.token, 4); }],
+      ['a live token with a non-canonical last character', async () => { const s = await sentByApi(t, address()); return withLastChar(s.token, 1); }],
     ];
     const seen = new Set<string>();
     for (const [what, make] of dead) {

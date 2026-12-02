@@ -9,9 +9,15 @@ import { checkJournalOrder, MigrateRefusal } from './journal.ts';
 export const DEFINER_OWNERS = ['poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal'] as const;
 const ALLOWED = new Set<string>(['poly_owner', ...DEFINER_OWNERS]);
 
+/** The one applied dynamic statement (POLY-134 ruling §1): file name → exact statement text, whitespace runs collapsed, no `;`.
+ *  0019 is applied and cannot be edited. Adding an entry is an ARCH + SECURITY change. */
+export const PINNED_EXECUTE: Readonly<Record<string, string>> = {
+  '0019_step_up.sql': "EXECUTE pg_catalog.format('ALTER TABLE app.sign_in_record DROP CONSTRAINT %I', c.conname)",
+};
+
 export interface Problem {
   file: string;
-  check: 'session-authorization' | 'reset' | 'local-role' | 'role-target' | 'set-config-role' | 'function-role-clause' | 'last-role-not-owner' | 'journal-order' | 'journal-files';
+  check: 'session-authorization' | 'reset' | 'local-role' | 'role-target' | 'set-config-role' | 'function-role-clause' | 'dynamic-execute' | 'last-role-not-owner' | 'journal-order' | 'journal-files';
   detail: string;
 }
 
@@ -60,6 +66,24 @@ export function checkSql(file: string, raw: string): Problem[] {
   if (/U&"(?:[^"]|"")*"(?:\s*UESCAPE\s*'[^']')?\s*[(.]/i.test(sql)) add('set-config-role', 'a call or qualifier named by a Unicode escape cannot be read and is banned');
   for (const m of sql.matchAll(/\bset_config\s*\(/gi)) {
     if (!/^\s*'(?:[^']|'')*'\s*,/.test(sql.slice(m.index + m[0].length))) add('set-config-role', 'a setting name that is not a plain literal is banned');
+  }
+  // A built string run by EXECUTE can name a role switch this scan cannot read (POLY-91 AD7). Every EXECUTE that is not
+  // EXECUTE ON / FUNCTION / PROCEDURE must carry one plain literal and ';' (the literal is then scanned as text), or be the pinned statement.
+  let pinSpent = false;
+  for (const m of sql.matchAll(/\bEXECUTE\b/gi)) {
+    const rest = sql.slice(m.index);
+    if (/^EXECUTE\s+ON\b/i.test(rest)) continue;
+    // FUNCTION and PROCEDURE are unreserved: a PL/pgSQL variable may carry either name (V1), so the trigger form needs a name and '('.
+    if (/^EXECUTE\s+(?:FUNCTION|PROCEDURE)\s+(?:(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")\s*\.\s*)?(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")\s*\(/i.test(rest)) continue;
+    if (/^EXECUTE\s+'(?:[^']|'')*'\s*;/i.test(rest)) continue;
+    const pin = PINNED_EXECUTE[file];
+    const flat = rest.replace(/\s+/g, ' ');
+    // Spent once per file (seceng E1); the compare is exact in case, quoting and qualifier (E2).
+    if (pin !== undefined && !pinSpent && flat.startsWith(pin) && /^\s*;/.test(flat.slice(pin.length))) {
+      pinSpent = true;
+      continue;
+    }
+    add('dynamic-execute', 'an EXECUTE whose argument is not one plain literal is banned');
   }
   let last: string | undefined;
   // Any such statement whose target does not parse is itself a problem (fail closed).
