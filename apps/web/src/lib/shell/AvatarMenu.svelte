@@ -51,6 +51,7 @@
   >
     <DropdownMenu.Item disabled aria-disabled="true" class="{off} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="user" class={ic} />Profile</DropdownMenu.Item>
     <DropdownMenu.Item
+      aria-current={page.url.pathname === '/settings' || page.url.pathname.startsWith('/settings/') ? 'page' : undefined}
       onSelect={() => {
         onnavigate?.();
         goto(withEntity('/settings/second-step', page.data.current ?? null));
