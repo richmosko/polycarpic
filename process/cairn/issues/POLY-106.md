@@ -57,3 +57,7 @@ Correction to finding 2 of the Principal's run: it is the rule as built, not a d
 ### @team-lead — 2026-12-02
 
 `edge-4` (2026-12-02): the Principal added an office address to `POLY_STAGING_ALLOW` with `provision --stage host`, cut and pushed a signed `edge-4` on main at 55f3b054 (tag object 8532fc9e, signature verified in their terminal), and reports that `polycarpic-ops edge-deploy edge-4` went through. The first `edge-deploy` answered `gh: exit 1 (http-404)` because the `release` workflow (run 46942565510) had failed at the image pull during a GitHub Actions outage; the rerun passed at 19:02Z and published the release. The lead has not read the box since (the operator key is not loaded): the running Caddy's packages and the office address are the Principal's report. This closes POLY-183's last criterion once the box is read.
+
+### @team-lead — 2026-12-02
+
+Box status pasted by the Principal, 2026-12-02 20:02Z: `STATUS GREEN`; `OK deploy edge edge-4 549f4742bb8e, 36 m old`; staging app and deploy `OK` at 55f3b05. The six WAIT lines are prod, which is not deployed. `edge-4` is on the running edge, a week ahead of the 2026-12-09 date; POLY-183's last criterion is met.
