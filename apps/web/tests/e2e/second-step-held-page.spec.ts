@@ -115,7 +115,7 @@ test.describe('the messages', () => {
   });
 
   test('the passkey that works still reaches next from the first view  [red if: the redesign breaks the passkey path]', async ({ page }) => {
-    const k = seed<{ email: string; password: string; credentialId: string; privateKey: string; userHandle: string; rpId: string }>('kay.json');
+    const k = seed<{ email: string; password: string; credentialId: string; privateKey: string; userHandle: string; rpId: string }>('pk2.json');
     await signInUi(page, k.email, k.password);
     await page.waitForURL('**/sign-in/second-step**');
     const client = await page.context().newCDPSession(page);
@@ -222,7 +222,7 @@ test.describe('passkey outcomes and separate error states (B5, B6)', () => {
   });
 
   test('a verify answered 403 or 429 reads the same passkey text  [red if: a server refusal of the assertion reads another text]', async ({ page }) => {
-    const k = seed<{ email: string; password: string; credentialId: string; privateKey: string; userHandle: string; rpId: string }>('kay.json');
+    const k = seed<{ email: string; password: string; credentialId: string; privateKey: string; userHandle: string; rpId: string }>('pk2.json');
     await signInUi(page, k.email, k.password);
     await page.waitForURL('**/sign-in/second-step**');
     await page.waitForLoadState('networkidle');
