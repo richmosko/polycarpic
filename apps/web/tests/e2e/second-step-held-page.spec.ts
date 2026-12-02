@@ -46,6 +46,12 @@ async function freshHold(browser: Browser, who: Who): Promise<{ ctx: BrowserCont
   const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   ctx.setDefaultTimeout(15_000);
   const page = await ctx.newPage();
+  // Counts credentials.get from the page's own load (B2); render() reads it back, so a prompt started under one URL only is a difference.
+  await page.addInitScript(() => {
+    (window as any).__gets = 0;
+    const get = navigator.credentials.get.bind(navigator.credentials);
+    navigator.credentials.get = (o?: CredentialRequestOptions) => { (window as any).__gets++; return get(o); };
+  });
   await hold(page, who);
   return { ctx, page };
 }
@@ -59,6 +65,9 @@ const render = async (page: Page) => ({
   form: await page.locator('form').first().evaluate((e) => e.outerHTML),
   tree: await page.locator('body').ariaSnapshot(),
   title: await page.title(),
+  // B1 also covers what the page does, not only what it shows: which element holds the focus and whether a passkey prompt was started.
+  focus: await page.evaluate(() => { const a = document.activeElement; return a ? [a.tagName, a.id, a.getAttribute('name') ?? ''].join('|') : ''; }),
+  prompts: await page.evaluate(() => (window as any).__gets as number),
 });
 
 // One hold for Tess: the first view, the messages, the order of things, B1 (her half), B2, B3, B5, B6.
@@ -72,11 +81,6 @@ test.describe.serial('the held page, Tess (an authenticator app)', () => {
     ({ ctx, page } = await freshHold(browser, tess()));
     sentUrl = new URL(page.url());
     await emptyAuthenticator(page);
-    await page.addInitScript(() => {
-      (window as any).__gets = 0;
-      const get = navigator.credentials.get.bind(navigator.credentials);
-      navigator.credentials.get = (o?: CredentialRequestOptions) => { (window as any).__gets++; return get(o); };
-    });
     await page.reload({ waitUntil: 'networkidle' });
   });
   test.afterAll(async () => { await ctx.close(); });
@@ -214,6 +218,7 @@ test.describe.serial('the held page, Tess (an authenticator app)', () => {
     }
     for (const [name, v] of Object.entries(tessViews)) expect(v, `tess ${name} vs as sent`).toEqual(tessViews['as sent']);
     expect(tessViews['as sent']!.text, 'the page says something').toContain('Multi-factor authentication');
+    expect([tessViews['as sent']!.focus, tessViews['as sent']!.prompts], 'nothing focused, no prompt started').toEqual(['BODY||', 0]);
   });
 
   // The 401 sends the page to the expired view and ends its usefulness for the next test, so it runs last on this hold (the 401 is a stand-in: the hold stays valid).
