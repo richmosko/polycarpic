@@ -64,7 +64,7 @@ Dark: `--chart-1` `#C5E9FC` · `--chart-2` `#8BD3F9` · `--chart-3` `#51BDF6` ·
   - `--destructive` `#DE0404`: 4.80 / 4.57 / 5.09 white-on-fill.
   - `--positive` `#147F3C`: 4.80 / 4.56 / 5.08 white-on-fill. (One hex step lighter is 4.4999:1 on `--accent`, strictly a fail.)
   - `--secondary-foreground` `#096FA5`: 5.17 page / 4.92 accent.
-- Dark mode's light sidebar is `#F7F8F8`, a blue-tinted near-white; it does not mirror the warm light canvas.
+- The sidebar is the same dark, blue-tinted card `#1F2528` in both modes; it does not mirror the warm light canvas.
 
 Contrast figures are computed via the standard WCAG relative-luminance formula against these exact hex values (full pair-by-pair results in **Accessibility**).
 
@@ -125,15 +125,18 @@ Contrast figures are computed via the standard WCAG relative-luminance formula a
 | `--destructive` | `#FC4F4F` | |
 | `--destructive-foreground` | `#2A0507` | |
 | `--border` | `rgba(255,255,255,0.08)` | |
+| `--popover` | `#14171A` | One step above `--card` (1.07:1), 1.11:1 against the page, darker than the sidebar (1.16:1); the `--accent` highlight reads 1.68:1 on it |
+| `--popover-border` | `rgba(255,255,255,0.16)` | The edge of every floating surface: 1.81:1 against the page, 1.40:1 against the sidebar |
 | `--cat-1`…`--cat-7`, `--cat-other` | same values as light | Unthemed, like `--brand`; only the `-foreground` label ink changes, to `#070808` — § Categorical palette |
 | `--cat-edge` | `rgba(242,242,243,0.25)` | `--foreground` at 25% — § Categorical palette |
 | `--chart-1`…`--chart-5` | `#C5E9FC` → `#0B89CB` | `--brand-2`'s blue hue, lightened; `--chart-5` here equals light mode's `--chart-2` by coincidence — both ramps sample the same hue/saturation function |
-| `--sidebar` | `#F7F8F8` | Inverted the other way — a light, blue-tinted card floating on the dark page |
-| `--sidebar-foreground` | `#1D1F20` | |
-| `--sidebar-accent` | `#E3F0F7` | |
-| `--sidebar-accent-foreground` | `#096FA5` | |
-| `--sidebar-ring` | `#0078B8` | A derived blue ink, since the raw `--brand-2` reads too close to this light sidebar's near-white surface |
-| `--sidebar-brand` | `#148100` | Brand-mark stroke — 4.73:1 on the light card; the raw neon would be 1.28:1 (see Brand mark) |
+| `--sidebar` | `#1F2528` | Same as light mode: a dark, blue-tinted card, 1.29:1 against the dark page and 1.25:1 against `--card`, so it reads as its own surface |
+| `--sidebar-foreground` | `#F2F2F3` | 13.87:1 |
+| `--sidebar-accent` | `#303B40` | Active and hover row, 1.35:1 against the sidebar |
+| `--sidebar-accent-foreground` | `#F2F2F3` | 10.28:1 on the active row |
+| `--sidebar-border` | `rgba(255,255,255,0.08)` | |
+| `--sidebar-ring` | `#05A9FF` | 6.00:1 against the sidebar, 4.45:1 against the active row |
+| `--sidebar-brand` | `#2CFF05` | Brand-mark stroke, 11.39:1 (see Brand mark) |
 | `--positive` | `#52E0A4` | |
 | `--positive-foreground` | `#052E13` | |
 | `--warning` | `#FF9452` | True orange, same hue family as light mode (≈23°), lightened for a dark surface |
@@ -276,10 +279,9 @@ No custom `--shadow-*` overrides — inherits shadcn-svelte's default scale.
 
 | Mode | Sidebar card | Mark | Contrast |
 |---|---|---|---|
-| Light | `#1F2528` (dark card) | `#2CFF05`, the literal `--brand` | 11.39:1 |
-| Dark | `#F7F8F8` (light card) | `#148100`, the light-mode `--primary` | 4.73:1 (the raw neon would be 1.28:1) |
+| Light and dark | `#1F2528` (dark card) | `#2CFF05`, the literal `--brand` | 11.39:1 |
 
-Both clear the 3:1 non-text floor, and the dark-mode value clears 4.5:1 too. Off the sidebar, the mark takes `--primary`: 4.75:1 on the light page, 14.72:1 on the dark page.
+It clears the 3:1 non-text floor by a wide margin in both modes, and 8.44:1 on the hover fill of the collapsed rail. Off the sidebar, the mark takes `--primary`: 4.75:1 on the light page, 14.72:1 on the dark page.
 
 | Placement | Variant and size | Colour | Contrast |
 |---|---|---|---|
@@ -346,7 +348,7 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 
 "Play with an inverted background color for the sidebar... make it a card with the same rounded edges... the ability to compact the sidebar to just icons."
 
-- **Inverted:** in light mode the sidebar is a dark surface (`--sidebar` = `#1F2528`) floating on the light page; in dark mode it's a light surface (`--sidebar` = `#F7F8F8`) floating on the dark page. A user never sees two dark (or two light) surfaces stacked with no separation across a mode switch — "inverted" means relative to the page, in both directions.
+- **A dark card in both modes:** the sidebar is the same dark surface (`--sidebar` = `#1F2528`) in light and dark mode. On the light page it is inverted; on the dark page it is a dark grey one clear step above the page (1.29:1) and above `--card` (1.25:1), so it still reads as its own card, and switching modes leaves the shell as it is. Dark mode does not invert it: a light card beside a dark page is harsh to read against.
 - **Blue-tinted, not green and not neutral grey.** A dark sidebar at the brand green's hue reads as a green bias, not a deliberate choice. It takes the same blue hue (200.6°) as the dark neutral scale, so the system carries one consistent "barely blue" cast instead of a third hue family. The sidebar's focus ring is `--brand-2`, not the green `--brand`, so no green cast reaches this component; the one deliberate green in it is the brand mark.
 - **Card:** `border-radius` on **all four corners** (`var(--radius-lg)`), "with the appropriate border spacing": a `--shell-gutter` (16px) insets `top`/`left`/`bottom` so the card floats with visible space on every side, as in the sidebar-07 reference.
 - **Collapsible to an icon rail:** a compact state (~64px wide) showing only nav icons, no labels — expand restores the full ~240px width with labels.
@@ -373,7 +375,7 @@ Why here rather than in the top row: the control sits on the thing it controls, 
 | Order | Item | Lucide icon | Notes |
 |---|---|---|---|
 | 1 | Profile | `user` | `aria-disabled`, muted, while the page does not exist |
-| 2 | Settings | `settings` | |
+| 2 | Settings | `settings` | Opens Sign-in, `/settings/second-step`, with the current entity kept (§ Allocation, Reports & Settings → Settings landing). Marked current (`aria-current="page"`) on every `/settings/*` page |
 | 3 | Notifications | `bell` | |
 | 4 | Preferences | `sliders-horizontal` | `aria-disabled`, muted, while the page does not exist |
 | 5 | Theme | `moon` | **One row** (`.popover-row`): the icon, "Theme", and a Light / Dark / Auto segmented control (`.tabs`, `role="radiogroup"`) at the row's end. Never a submenu or a three-item radio list |
@@ -381,19 +383,22 @@ Why here rather than in the top row: the control sits on the thing it controls, 
 | — | divider | | The only divider, directly above Log out |
 | 7 | **Log out** | `log-out` | Last, `--destructive`-styled |
 
-Every item carries its icon, in `--muted-foreground`. The wide-screen popover is 256px wide so the Theme row holds its control on one line. Shown "open" as the built reference on `styled-screens/dashboard.html` and `styled-screens/settings.html` (there with Settings marked current); every other screen shows the trigger closed.
+Every item carries its icon, in `--muted-foreground`. The wide-screen popover is 256px wide so the Theme row holds its control on one line. Shown "open" as the built reference on `styled-screens/dashboard.html` (with Settings highlighted, as under the pointer or keyboard focus) and `styled-screens/settings.html` (there with Settings marked current); every other screen shows the trigger closed.
 
-**Shell colours, by token.** The sidebar's own tokens flip with the mode (§ Tokens), so the same names give the drawn colour in both:
+**Shell colours, by token.** The sidebar's tokens hold the same values in both modes (§ Tokens), so the shell is drawn the same in light and dark:
 
-| Element | Light mode | Dark mode |
-|---|---|---|
-| Current nav item, fill | `--sidebar-accent` `#303B40` | `--sidebar-accent` `#E3F0F7` |
-| Current nav item, label and icon | `--sidebar-accent-foreground` `#F2F2F3` (10.3:1) | `--sidebar-accent-foreground` `#096FA5` (4.7:1), never near-black |
-| Current nav item, weight | semibold (600) | semibold (600) |
-| Account avatar circle, fill (sidebar trigger 28px, phone sheet 34px) | `--secondary` `#E3F0F7` | `--secondary` `#173C4F` |
-| Account avatar initial | `--secondary-foreground` `#096FA5` | `--secondary-foreground` `#68C3F3` (6.0:1), never grey; the circle is never `--sidebar-border` |
+| Element | Light and dark mode |
+|---|---|
+| Current nav item, fill | `--sidebar-accent` `#303B40` (1.35:1 against the sidebar) |
+| Current nav item, label and icon | `--sidebar-accent-foreground` `#F2F2F3` (10.28:1) |
+| Current nav item, weight | semibold (600) |
+| Focus ring | `--sidebar-ring` `#05A9FF`, 2px (6.00:1 against the sidebar, 4.45:1 against the current item) |
+| Account avatar circle, fill (sidebar trigger 28px, phone sheet 34px) | `--secondary`: `#E3F0F7` light, `#173C4F` dark |
+| Account avatar initial | `--secondary-foreground`: `#096FA5` light, `#68C3F3` dark (5.95:1), never grey; the circle is never `--sidebar-border` |
 
-Hover on a nav item uses the same fill and label pair as the current item. The avatar circle uses the page's `--secondary`, not a sidebar token, so it matches the avatar cluster in the top row; in dark mode that gives a deep-blue circle on the light sidebar card (11.0:1 against `--sidebar`). This is a Popover, not a Sheet or Dialog — it doesn't block the rest of the screen and dismisses on outside click (see § shadcn-svelte reuse map for the exact primitive).
+Hover on a nav item uses the same fill and label pair as the current item. The avatar circle uses the page's `--secondary`, not a sidebar token, so it matches the avatar cluster in the top row. This is a Popover, not a Sheet or Dialog — it doesn't block the rest of the screen and dismisses on outside click (see § shadcn-svelte reuse map for the exact primitive).
+
+**The account popover: edge, highlight and pointer.** It is a floating surface like every menu: `--popover` fill, a 1px `--popover-border` edge, `--radius-md`, and a shadow (`0 8px 24px` at 20% black in light mode; `0 12px 32px` at 60% in dark, where a lighter shadow does not show). In dark mode the fill is `#14171A`, one step above the page, and the edge is white at 16%: 1.81:1 against the page beside the docked sidebar, 1.40:1 against the sidebar on the phone sheet, where the menu opens upward over it. In light mode the white popover sits on the near-white page with its `#DCD8D4` edge (1.34:1) and a visible shadow; on the phone sheet it is white on the dark sidebar (15.52:1). Every enabled item (Settings, Notifications, the Theme options, Log out) takes one highlight for pointer hover and keyboard focus alike, driven by the menu primitive's `data-highlighted`: the `--accent` fill, with the label and icon in `--accent-foreground`. Dark: fill 1.68:1 against the popover, label 5.46:1. Light: fill 1.11:1 against the white popover, so the ink change to `--accent-foreground` (4.92:1) carries it too. Log out keeps its `--destructive` label when highlighted: on `--accent` in light mode (4.57:1); in dark mode on a 15% `--destructive` tint over the popover instead (4.61:1), since `--destructive` on dark `--accent` is 3.25:1. Disabled items (Profile, Preferences, Keyboard shortcuts) take no highlight. The pointer over an enabled item is `cursor: pointer`, never the text-select I-beam, and item labels are not selectable (`user-select: none`); a disabled item shows `not-allowed`. The same rules hold on the desktop popover and the phone sheet's menu.
 
 ### Phone shell
 
@@ -410,7 +415,7 @@ Room at 390px: menu button 44 + entity selector at most 252 (name capped at 136p
 
 **More actions, phone.** The "more" control opens the same per-page actions as on a wide screen (§ Header → "Top row", the per-screen table), and nothing else: no navigation, no account items, no entity actions. On a phone it renders only when the page has at least one action; a page with none shows no button, so the entity selector gets the room. Its accessible name is "More actions", with `aria-haspopup="menu"` and `aria-expanded`. The menu opens right-aligned under tier 1 (`.page-actions`: 12px from the right edge, up to 260px wide, 44px items); Esc or a tap outside closes it and returns focus to the button. Each item runs the action itself, exactly as on a wide screen. Drawn: `#more-open` (Dashboard: Refresh).
 
-**The menu sheet.** The Open menu button opens the sidebar itself as a modal sheet from the left: the same inverted card, brand row, eight items and avatar trigger, not a second component.
+**The menu sheet.** The Open menu button opens the sidebar itself as a modal sheet from the left: the same dark card, brand row, eight items and avatar trigger, not a second component.
 
 - **Geometry:** fixed, 12px from the left and inside the top and bottom safe areas plus 12px; `min(304px, 100vw − 72px)` wide, so at 390px a 74px strip of scrim stays visible on the right; `--radius-xl` corners and a deep shadow. Behind it a scrim (`oklch(0.12 0.01 230 / 48%)`, 3px backdrop blur) dims the page.
 - **Always expanded.** The icon rail is a docked-sidebar state only; opening the sheet never changes the remembered expanded or collapsed choice, and the sheet is closed on every page load.
@@ -691,6 +696,8 @@ See `styled-screens/custodial-accounts.html`: two cards are open, Primary Checki
 
 **Settings.** Batch-import scheduling ("all the option selections for batch scheduled imports") plus general app preferences. Two scopes that must not be conflated: **per-entity** (import schedule, CIT exceptions threshold, duplicate-detection window, which also governs manual-entry duplicate warnings, and the reporting-period close cadence, monthly by default or quarterly, shown only on a taxpayer entity — a Household's schedule doesn't touch a Person entity; and **Export this entity** for owners, with its fingerprint receipt) and **per-user** (theme, default entity on login, reduced motion; **Sign-in and multi-factor authentication**; **Delete your account**). The last three are specified in § Access & account safety. Viewers can view this page, but the Manager/Owner-only settings (schedule, import options, close cadence) are read-only for them — same posture as every other write action in this system (ARCH §2.4 permissions table).
 
+**Settings landing and its sections.** Settings is one area with its own sections, each at its own address under `/settings`. Account menu → Settings opens its first section, Sign-in, by linking straight to `/settings/second-step` with the current entity kept; it does not go through `/settings`, whose redirect keeps only the `link` key and would drop the entity. `/settings` itself redirects to the same page. Every section page reads the same way: the top bar's page title is "Settings" (the page's one `h1`, on every `/settings/*` path); the content opens with the section row (`.subnav`, `<nav aria-label="Settings">`) of links, one per section, the current one marked `aria-current="page"`; then the section's own heading (`h2`) and content. The content area carries no second "Settings" heading. The sections, in order: **Sign-in** (`/settings/second-step`; its heading stays "Sign-in and multi-factor authentication") and **Sessions** (`/settings/sessions`). The row is links, never the `.tabs` segmented control, which switches a view in place; each section has its own URL, so Back, a bookmark and a reload all keep the section. On a phone the row scrolls sideways rather than wrapping. The landing is Sign-in because it is where the set-up interstitial, the link notices (`?link=`) and the account's security controls already live. A section added later (Profile, Preferences, the per-entity cards above) joins the row after Sessions; the landing stays Sign-in. Screen: `settings.html#sections`.
+
 See `styled-screens/allocation.html`, `styled-screens/reports.html`, `styled-screens/settings.html`.
 
 **Tax.** Its own sidebar item, after Allocation; also reached from the Dashboard's Pending tax liability card. One view per entity, with a tab per jurisdiction the entity files in (data-driven, never only Federal) and a tax-year selector. Top card: the status tier badge and a one-line reason, then the two figures side by side, each with its own arithmetic underneath, so they are never read as one sum: **Pending liability** = annualized tax to date − custodial prepaid balance; **Safe-harbor gap** = required payments to date (the lesser safe-harbor basis, cumulative to the latest installment) − the same balance. The tier follows the gap (§ Status tiers). The one action is **Post your payment**, which leads to the imported bank transaction on Transactions — the app never moves money. Below it, for a taxpayer entity, the **Reporting-period close** card; then the year's installments on a track (paid / short / due, label + icon, never colour alone) and the custodial prepaid-tax account card with its GL balance and a link to its register. See `styled-screens/tax.html`.
@@ -788,9 +795,9 @@ The moments where the app asks for more than a click: multi-factor authenticatio
 - **Settings → Sign-in: Google and GitHub.** One row per configured provider, Linked (with **Unlink**) or Not linked (with **Link …**); both run Confirm it’s you; the last way in cannot be unlinked; each link and unlink is mailed to the account. Copy and states: `index.html` flow 5.15; `settings.html#provider-linked` (`/settings?link=ok`), `#provider-link-refused` (`/settings?link=refused`), `#provider-unlink`, `#provider-last`.
 - **Multi-factor authentication required** (`second-step-required.html`). A user who owns or manages a shared entity and has no multi-factor authentication (after the operator resets it, for example) lands on Settings → Sign-in and multi-factor authentication, inside the usual app shell, and every other page sends them back there; when the set-up dialog finishes they go on to the page they asked for. The page shows only this panel, because it loads no shared-entity data: the entity selector lists only their own Person (`#selector`), and no other Settings card renders. A message above the panel says why without naming any entity: "You own or manage an entity shared with others, so your account needs multi-factor authentication before you can go on. Until then, only this page opens. Your entities and their books are unchanged." The panel shows the outline `Off` badge with **Set up multi-factor authentication** (primary), which opens the set-up dialog titled "Set up multi-factor authentication", subtitle "Your account needs multi-factor authentication before you can go on." (`#dialog`), and a **Log out** row: "Set it up later. Signing in again brings you back here." Log out stays in the avatar menu too. Cancel or Close in the dialog returns to this page.
 - **Sign in, multi-factor authentication: `/sign-in/second-step`** (`sign-in-second-step.html`). A bare split page like Sign in, for a user with multi-factor authentication, after the password or Google or GitHub. Every new sign-in asks; a signed-in browser asks nothing more until its session ends, and there is no remember-this-device control. It is reached only past the first step, so its words say nothing about the account that the password did not. States:
-  - `#code`: "Multi-factor authentication", "Enter the code from your authenticator app.", a 6-digit `.code-input`, **Continue**, then **Use a passkey instead** (always shown, whatever the user has set up), **Use a backup code**, and "Lost every method? The person who runs this instance can reset your multi-factor authentication." A wrong code (`#wrong`) sets `aria-invalid` with "That code didn't work. Check it and try again." The page shows no count of tries left.
-  - `#backup`: "Use a backup code", "Enter one of the ten codes you saved when you set up your multi-factor authentication. Each works once.", a `mono` text field (`xxxxx-xxxxx`, `autocomplete="off"`), **Continue**, **Use your authenticator app**. A wrong or used code (`#backup-wrong`) reads exactly as a wrong authenticator code: "That code didn't work. Check it and try again."
-  - `#passkey`: the browser's prompt is open; the static `key-round` disc, "Follow your browser's prompt to use your passkey.", **Use a code instead**.
+  - `#code`, the first view. The page is the same for every caller (SECURITY 4.1): no email, no list of the account's methods, no hint of which one it has, and no wording that says "your" method; so both methods are offered at once, with equal weight, in neutral words. Title "Multi-factor authentication"; subtitle "One more check that it’s really you. Use a passkey, or a code from an authenticator app." Then, as on Sign in, **Use a passkey** (full-width `btn-dark`, `key-round` mark) with its help line under it, tied by `aria-describedby`: "Face ID, your fingerprint or a PIN."; the "or" divider; the field "Code from an authenticator app" (a 6-digit `.code-input`, `autocomplete="one-time-code"`) and **Continue** (full-width `btn-default`); then **Use a backup code** and "Lost every method? The person who runs this instance can reset your multi-factor authentication." No field takes focus on arrival, so neither method is presented as the expected one; Tab order is Use a passkey, the code field, Continue, Use a backup code. A wrong code (`#wrong`) sets `aria-invalid` on the code field with "That code didn't work. Check it and try again." under it. A passkey that fails (`#passkey-failed`: the prompt refused, closed or timed out, or the server refuses it) returns to this view with "That passkey didn’t work. Try again, or enter a code." (`cap-error`, `role="alert"`) under the passkey help line, added to the button's `aria-describedby`; the code field is untouched. Both messages name no cause. The page shows no count of tries left.
+  - `#backup`: "Use a backup code", "Enter one of the ten codes you saved when you set up multi-factor authentication. Each works once.", a `mono` text field (`xxxxx-xxxxx`, `autocomplete="off"`), **Continue**, and **Use a passkey or an authenticator app**, back to `#code`. A wrong or used code (`#backup-wrong`) reads exactly as a wrong authenticator code: "That code didn't work. Check it and try again."
+  - `#passkey`: the browser's prompt is open; the static `key-round` disc, "Follow your browser’s prompt to use a passkey.", **Use a code instead** (back to `#code`), and "Nothing happened? The passkey may be on another device. Use a security key, or a code from an authenticator app."
   - `#locked`, codes paused (SECURITY C-88: after 10 wrong codes across sign-ins, codes and backup codes pause for 15, 30, 60 … minutes, up to 24 hours). Title "Codes are paused", "Too many wrong codes were entered for this account.", then a caution `.auth-note--caution` with `clock`: "**Codes are paused for this account.** They work again in under an hour. Use a passkey, or try again then." The band is one of three, as the service reports it on the lock refusal, and the note reads exactly: `under_an_hour` "**Codes are paused for this account.** They work again in under an hour. Use a passkey, or try again then."; `a_few_hours` "… They work again in a few hours. Use a passkey, or try again then."; `up_to_a_day` "… They work again within a day. Use a passkey, or try again then."; no band "**Codes are paused for this account.** Use a passkey, or try again later." The note carries no sentence about pauses growing: the band already says when to come back, and a rule about doubling gives the real user nothing to act on. One state for every user: never a clock time, the exact length, the tries left or how many pauses came before, and never whether a passkey is set up. **Use a passkey** is always the primary action; a user without one gets the passkey failure. It adds "If this wasn't you, someone may know your password. Tell the person who runs this instance." (the operator can reset multi-factor authentication and sessions; it points at nothing the user may lack, such as a password change) and **Back to sign in**.
   - `#expired`, the held sign-in ended (10 minutes, or 5 wrong codes on it): "Sign in again", "For your safety, this sign-in stopped after 10 minutes or 5 wrong codes. Nothing was changed.", **Start again**, to Sign in. Every caller without a held sign-in gets this same state, so the page says nothing about whether an account exists or what it has set up.
 - **Step-up: "Confirm it's you".** For a user with multi-factor authentication, before export, purge, granting access or changing a role (lowering included), removing a member, accepting an invitation or a role offer, linking or unlinking a bank, answering, forcing or confirming a co-owner request, transferring the founder role, removing a second-step method and deleting the account, unless the user was checked in the last 5 minutes; a first set-up just completed in this session counts as that check. Under the fields, **Use a passkey instead** (`key-round`) and **Use a backup code** (`list-ordered`) are a matched pair of quiet buttons (`.alt-methods`): one baseline, no separator, stacked one per line on a phone. Subtitle names the action ("Exporting Mosko (Person) needs a fresh check. You won't be asked again for 5 minutes."). Body: password, then the 6-digit code; **Use a passkey instead** and **Use a backup code** beneath. A user without a password (Google or GitHub only) is sent to that provider to sign in again, then asked for the code. Cancel abandons the action with nothing changed. Focus starts in the first field; Esc is Cancel. After a refusal both fields are cleared, the single message "That password or code didn't work. Check both and try again." shows above them (`role="alert"`, named by both fields), and focus returns to the password. It names neither: the password does not outlive its own request, and a refused code is of no further use. A wrong backup code reads and clears the same. **Use a backup code** swaps the code field for a `mono` Backup code field. While codes are paused the body is the caution note the caution `.auth-note--caution` with `clock`: "**Codes are paused** after too many wrong codes. Try again later." It names no band: the band belongs to the held sign-in alone, "Use a passkey if you have one; it still works.", and the action is **Use a passkey**. The options follow the user's methods: with an authenticator app, password and code, plus **Use a passkey instead** when a passkey exists; with a passkey only, one line ("Your browser asks for Touch ID, Face ID or your security key.") and **Use your passkey**. A refused or closed passkey prompt keeps the dialog open with "That passkey didn't work. Try again." (`cap-error`, `role="alert"`), the action **Use a passkey** to retry, and, for a user who also has an authenticator app, **Use your authenticator app** as a link above the footer, which swaps to password and code. Like a wrong code, it does not say why the passkey failed. After a pass the action runs as a new request. Settings mounts it on Add passkey, Remove and Make new codes whenever the last check is older than 5 minutes; export, purge and the other step-up actions mount the same dialog. References: `settings.html#step-up-states`.
@@ -876,7 +883,7 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | **Dialog, near-full-screen** | The journal-entry modal (header + legs) — manual "+ New entry", "Correct entry", Split, and Group & Summarize all reuse this one modal |
 | **Select / Combobox** | Category, tax-treatment tag, jurisdiction pickers; the suggested-offset-leg inline search dropdown (Pending inbox); per-card "show N" limit selector; Journal entries sort selector |
 | **Popover + Range Calendar** | Journal entries date range: presets plus one month grid, opened from a select-like trigger |
-| **Sidebar** | Primary nav, eight flat items (Settings under the avatar popover) — inverted, a floating card (gutter on every side), collapsible to an icon rail, brand row on top (mark + wordmark + collapse control) + avatar-popover trigger on bottom (opens to the right) — see Sidebar information architecture |
+| **Sidebar** | Primary nav, eight flat items (Settings under the avatar popover) — a dark card in both modes, floating (gutter on every side), collapsible to an icon rail, brand row on top (mark + wordmark + collapse control) + avatar-popover trigger on bottom (opens to the right) — see Sidebar information architecture |
 | **Button** | Variants: `default` (primary green fill: the one main action per view), `secondary`, `outline`, `ghost`, `destructive`, and `dark` (a solid `--foreground` fill with `--background` ink: near-black in light mode, near-white in dark). **Rule: never an outline button standing alone on `--background`.** Its `--border` edge is only 1.22:1 on the light page (~1.17:1 dark), so it all but disappears. Outline is for a secondary action set beside a filled one, or inside a card or bar that gives it a surface. A standalone secondary action uses `dark` instead (15.61:1 light / 17.92:1 dark against the page): the OAuth buttons on Login and Sign up, "Continue with Google" and "Continue with GitHub", each with the provider's own glyph. Hierarchy then comes from colour and position, not weight: the dark button is the heavier mass, so the primary stays the only green fill and sits last, after the divider |
 | **Skeleton** | Every async fetch boundary |
 | **Switch** | Settings' on/off preferences (auto-post matched recurring transactions, reduced motion), `.switch[role=switch]` |
@@ -1057,7 +1064,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Login | `login.html` | none (split screen) | states `#invitation-held`, `#in-flight`, `#provider-error`, `#timeout`, `#no-providers`, `#local`, `#busy`, `#passkey-wait`, `#passkey-none`, `#passkey-refused`, `#passkey-held`, `#signed-out` |
 | Multi-factor authentication required | `second-step-required.html` | sidebar, Settings | states `#page`, `#reset`, `#selector` (the Person only), `#dialog` |
 | Passkey offer (`/passkey-offer`) | `passkey-offer.html` | none (split screen) | states `#invitation-waiting`, `#offer`, `#offer-add`, `#add-wait`, `#add-error`, `#added-held` |
-| Sign in, multi-factor authentication | `sign-in-second-step.html` | none (split screen) | states `#code`, `#wrong`, `#backup`, `#backup-wrong`, `#passkey`, `#locked`, `#expired` |
+| Sign in, multi-factor authentication | `sign-in-second-step.html` | none (split screen) | states `#code`, `#wrong`, `#passkey-failed`, `#backup`, `#backup-wrong`, `#passkey`, `#locked`, `#expired` |
 | Set up multi-factor authentication (dialog) | `second-step-dialog.html` | sidebar, over Settings | states `#password`, `#no-password`, `#recent-sign-in`, `#no-mail`, `#email-not-sent`, `#email`, `#email-error`, `#reset-code`, `#reset-code-error`, `#app`, `#app-scan`, `#app-error`, `#passkey`, `#passkey-wait`, `#passkey-error`, `#restart`, `#backup-codes`, `#done`, `#done-passkey` |
 | Get started | `get-started.html` | brand app bar | — |
 | Sign up | `sign-up.html` | none (split screen) | invitation held from the link; states `#cap`, `#manual`, `#wrong-code`, `#common-password`, `#in-flight`, `#invite-only`, `#address`, `#provider-error`, `#no-providers`, `#local` |
@@ -1253,17 +1260,20 @@ polycarpic's own `cairn` tracker (`scripts/cairn/`) is a separate shadcn-svelte 
 | `--muted-foreground` / `--card` | 7.92:1 |
 | `--accent-foreground` / `--accent` | 5.46:1 |
 | `--destructive-foreground` / `--destructive` | 5.67:1 |
-| `--sidebar-foreground` / `--sidebar` | 15.55:1 |
-| `--sidebar-accent-foreground` / `--sidebar-accent` | 4.72:1 |
+| `--sidebar-foreground` / `--sidebar` | 13.87:1 |
+| `--sidebar-accent-foreground` / `--sidebar-accent` | 10.28:1 |
+| `--popover-foreground` / `--popover` | 16.08:1 |
+| `--muted-foreground` / `--popover` | 7.38:1 |
+| `--accent-foreground` / `--accent` (highlighted menu item) | 5.46:1 |
 | `--positive-foreground` / `--positive` (fill) | 8.93:1 |
 | `--warning-foreground` / `--warning` (fill, same dark ink as light mode) | 8.11:1 |
 
 **Dark mode — hover fills, text pairs, all PASS:**
 
-| Pair | On the row-hover tint `#12232C` | On the "Log out" tint (20% `--destructive` over `--popover`) |
+| Pair | On the row-hover tint `#12232C` | On the "Log out" tint (15% `--destructive` over `--popover`) |
 |---|---|---|
 | `--foreground` | 14.41:1 | — |
-| `--destructive` | 4.89:1 | 4.64:1 |
+| `--destructive` | 4.89:1 | 4.61:1 |
 | `--muted-foreground` | 6.61:1 | — |
 | `--positive` | 9.64:1 | — |
 | `--primary` | 11.83:1 | — |
@@ -1273,8 +1283,12 @@ polycarpic's own `cairn` tracker (`scripts/cairn/`) is a separate shadcn-svelte 
 | Pair | Contrast | Result |
 |---|---|---|
 | `--ring` / `--card` | 14.18:1 | PASS |
-| `--sidebar-ring` / `--sidebar` (derived blue ink) | 4.51:1 | PASS |
-| `--sidebar-brand` / `--sidebar` (brand mark) | 4.73:1 | PASS |
+| `--sidebar` / `--background` (the sidebar as its own surface) | 1.29:1 | surface step, not a 3:1 pair |
+| `--sidebar-ring` / `--sidebar` | 6.00:1 | PASS |
+| `--sidebar-ring` / `--sidebar-accent` (focus on the current item) | 4.45:1 | PASS |
+| `--sidebar-brand` / `--sidebar` (brand mark) | 11.39:1 | PASS |
+| `--popover-border` / `--background` (popover edge) | 1.81:1 | edge, with the shadow; not a 3:1 pair |
+| `--accent` / `--popover` (menu highlight) | 1.68:1 | fill change, with the ink change |
 | `--brand-2` / `--background` | 7.76:1 | PASS — this dark surface is exactly what `--brand-2` is for |
 | `--chart-1`…`--chart-5` / `--card` | 5.04:1 → 15.12:1 | PASS all 5 |
 | `--chart-1`…`--chart-5` / `--background` | 5.23:1 → 15.69:1 | PASS all 5 — light mode sets the ramp's floor |

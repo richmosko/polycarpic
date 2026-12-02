@@ -14,6 +14,8 @@
   let code = $state('');
   let backup = $state('');
   let error = $state('');
+  // Passkey and code failures are two states (POLY-181 B6): a passkey failure never touches the code field.
+  let pkError = $state('');
   let busy = $state(false);
   // D6 (b): a rough band the service sends only on the lock refusal of a valid hold; absent, the page says "later".
   let band = $state('');
@@ -27,6 +29,7 @@
     if (busy) return;
     busy = true;
     error = '';
+    pkError = '';
     try {
       const r = await api('POST', path, { code: value });
       if (r.ok) return go(false);
@@ -46,6 +49,7 @@
     if (busy) return;
     busy = true;
     error = '';
+    pkError = '';
     const back = view === 'locked' ? 'locked' : 'code';
     view = 'passkey';
     try {
@@ -58,13 +62,17 @@
       const v = response ? await api('POST', '/passkey/verify-authentication', { response }) : null;
       if (v?.ok) return go(true);
       view = back;
-      error = "That didn't work. Check it and try again.";
+      pkError = PASSKEY_FAILED;
+    } catch {
+      view = back;
+      pkError = PASSKEY_FAILED;
     } finally {
       busy = false;
     }
   }
 
   const when = $derived(band === 'under_an_hour' ? 'in under an hour' : band === 'a_few_hours' ? 'in a few hours' : band === 'up_to_a_day' ? 'within a day' : '');
+  const PASSKEY_FAILED = 'That passkey didn’t work. Try again, or enter a code.';
   const LOST = 'Lost every method? The person who runs this instance can reset your multi-factor authentication.';
 </script>
 
@@ -77,16 +85,21 @@
       }}
     >
       <h1 class="auth-title">Multi-factor authentication</h1>
-      <p class="auth-subtitle">Enter the code from your authenticator app.</p>
+      <p class="auth-subtitle">One more check that it’s really you. Use a passkey, or a code from an authenticator app.</p>
+      <div class="auth-oauth-row">
+        <button type="button" class="btn btn-dark" onclick={usePasskey} disabled={busy} aria-describedby={pkError ? 'si-pk-help si-pk-error' : 'si-pk-help'}><Icon name="key" class="size-4" />Use a passkey</button>
+        <p id="si-pk-help" class="auth-passkey-help">Face ID, your fingerprint or a PIN.</p>
+        {#if pkError}<p id="si-pk-error" class="cap-error auth-pk-error" role="alert">{pkError}</p>{/if}
+      </div>
+      <div class="auth-divider" aria-hidden="true">or</div>
       <div class="auth-field">
-        <label for="si-code">6-digit code</label>
+        <label for="si-code">Code from an authenticator app</label>
         <input id="si-code" class="input code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" bind:value={code} aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'si-error' : undefined} required />
         {#if error}<p id="si-error" class="cap-error" role="alert">{error}</p>{/if}
       </div>
       <button type="submit" class="btn btn-default auth-submit" disabled={busy}>Continue</button>
-      <p class="auth-signup-line"><button type="button" class="btn btn-ghost btn-sm" onclick={usePasskey}><Icon name="key" class="size-3.5" />Use a passkey instead</button></p>
-      <p class="auth-signup-line"><button type="button" class="link auth-linkbutton" onclick={() => { view = 'backup'; error = ''; }}>Use a backup code</button></p>
-      <p class="auth-signup-line">{LOST}</p>
+      <p class="auth-signup-line auth-left"><button type="button" class="link auth-linkbutton" onclick={() => { view = 'backup'; error = ''; pkError = ''; }}>Use a backup code</button></p>
+      <p class="auth-signup-line auth-left">{LOST}</p>
     </form>
   {:else if view === 'backup'}
     <form
@@ -103,30 +116,30 @@
         {#if error}<p id="si-error" class="cap-error" role="alert">{error}</p>{/if}
       </div>
       <button type="submit" class="btn btn-default auth-submit" disabled={busy}>Continue</button>
-      <p class="auth-signup-line"><button type="button" class="link auth-linkbutton" onclick={() => { view = 'code'; error = ''; }}>Use your authenticator app</button></p>
-      <p class="auth-signup-line">Once you're in, make new codes in Settings if you are running low.</p>
+      <p class="auth-signup-line auth-left"><button type="button" class="link auth-linkbutton" onclick={() => { view = 'code'; error = ''; pkError = ''; }}>Use a passkey or an authenticator app</button></p>
+      <p class="auth-signup-line auth-left">Once you're in, make new codes in Settings if you are running low.</p>
     </form>
   {:else if view === 'passkey'}
     <h1 class="auth-title">Multi-factor authentication</h1>
     <div class="auth-wait" role="status">
       <span class="auth-wait-icon"><Icon name="key" class="size-6" /></span>
-      <span>Follow your browser's prompt to use your passkey.</span>
+      <span>Follow your browser’s prompt to use a passkey.</span>
     </div>
-    <div class="auth-actions"><button type="button" class="btn btn-outline" onclick={() => { view = 'code'; busy = false; }}>Use a code instead</button></div>
-    <p class="auth-signup-line">Nothing happened? This device may not hold your passkey. Use your phone's code, or a security key.</p>
+    <div class="auth-actions"><button type="button" class="btn btn-outline" onclick={() => { view = 'code'; busy = false; pkError = ''; }}>Use a code instead</button></div>
+    <p class="auth-signup-line auth-left">Nothing happened? The passkey may be on another device. Use a security key, or a code from an authenticator app.</p>
   {:else if view === 'locked'}
     <h1 class="auth-title">Codes are paused</h1>
     <p class="auth-subtitle">Too many wrong codes were entered.</p>
     <div class="auth-note auth-note--caution" role="status"><Icon name="clock" class="size-3.5" /><span><strong>Codes are paused for this account.</strong> {#if when}They work again {when}. Use a passkey, or try again then.{:else}Use a passkey, or try again later.{/if}</span></div>
-    {#if error}<p class="cap-error" role="alert">{error}</p>{/if}
-    <button type="button" class="btn btn-default auth-submit" onclick={usePasskey}><Icon name="key" class="size-4" />Use a passkey</button>
-    <p class="auth-signup-line">If this wasn't you, someone may know your password. Tell the person who runs this instance.</p>
-    <p class="auth-signup-line">{LOST}</p>
-    <p class="auth-signup-line"><a href="/sign-in">Back to sign in</a></p>
+    <button type="button" class="btn btn-default auth-submit" onclick={usePasskey} aria-describedby={pkError ? 'si-pk-error' : undefined}><Icon name="key" class="size-4" />Use a passkey</button>
+    {#if pkError}<p id="si-pk-error" class="cap-error" role="alert">{pkError}</p>{/if}
+    <p class="auth-signup-line auth-left">If this wasn't you, someone may know your password. Tell the person who runs this instance.</p>
+    <p class="auth-signup-line auth-left">{LOST}</p>
+    <p class="auth-signup-line auth-left"><a href="/sign-in">Back to sign in</a></p>
   {:else}
     <h1 class="auth-title">Sign in again</h1>
     <p class="auth-subtitle">For your safety, this sign-in stopped after 10 minutes or 5 wrong codes. Nothing was changed.</p>
     <a class="btn btn-default auth-submit" href="/sign-in">Start again</a>
-    <p class="auth-signup-line">{LOST}</p>
+    <p class="auth-signup-line auth-left">{LOST}</p>
   {/if}
 </AuthShell>

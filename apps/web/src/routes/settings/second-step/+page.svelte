@@ -5,6 +5,7 @@
   import { onMount } from 'svelte';
   import { actionStates } from '../../../lib/second-step-actions';
   import { api } from '../../../lib/second-step/auth-api';
+  import SettingsNav from '../../../lib/shell/SettingsNav.svelte';
   import ProviderSettings from '../../../lib/auth/ProviderSettings.svelte';
   import { linkNotice } from '../../../lib/auth/notice';
   import ConfirmItsYou from '../../../lib/second-step/ConfirmItsYou.svelte';
@@ -57,7 +58,7 @@
   const row = 'border-border flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t py-3 first:border-t-0 [&>:first-child]:min-w-48 [&>:first-child]:flex-1 max-[760px]:has-[button]:[&>:first-child]:basis-full';
 </script>
 
-<h1 class="font-heading mb-4 text-xl font-semibold">Settings</h1>
+<SettingsNav />
 
 {#if data.held}
   <!-- It names no entity, owner or inviter (R1.3). -->

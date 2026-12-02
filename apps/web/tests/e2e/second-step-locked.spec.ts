@@ -16,7 +16,7 @@ const BANDS = /under an hour|in a few hours|within a day/i;
 async function lockedPage(page: import('@playwright/test').Page, u: U) {
   await signInUi(page, u.email, seed<{ password: string }>('seeds.json').password);
   await page.waitForURL('**/sign-in/second-step**');
-  await page.getByLabel('6-digit code').fill(totp(u.secret));
+  await page.getByLabel('Code from an authenticator app', { exact: true }).fill(totp(u.secret));
   await slot('/two-factor/verify-totp');
   await page.getByRole('button', { name: 'Continue' }).click();
 }

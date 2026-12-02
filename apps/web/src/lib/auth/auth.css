@@ -149,3 +149,7 @@
 @media (max-width: 760px) {
   .auth-shell .invite-fork { grid-template-columns: 1fr; }
 }
+
+/* The held sign-in (DESIGN sign-in-second-step): its lines under the form sit left in the column, and a passkey failure centres under the help line. */
+.auth-shell .auth-signup-line.auth-left { text-align: left; }
+.auth-shell .auth-oauth-row .auth-pk-error { text-align: center; margin-top: 0; }

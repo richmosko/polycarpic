@@ -124,6 +124,13 @@ const kayKey = softAuthenticator(origin);
 must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('Kay laptop', '${kayKey.publicKey}', '${kayId}', '${kayKey.credentialId}', 0, 'singleDevice', false, 'internal')`, db);
 must(`UPDATE public."user" SET second_step_at = now() WHERE id = '${kayId}'`, db);
 writeSecret('kay.json', { email: 'kay@e2e.test', password: PASSWORD, credentialId: kayKey.credentialId, privateKey: kayKey.privateKeyPkcs8, userHandle: Buffer.from(kayId).toString('base64'), rpId: new URL(origin).hostname });
+// Pk2 (POLY-181): a second passkey-only manager for the held page's passkey-success and passkey-failure specs. A passkey sign-in raises the stored
+// sign counter, and a virtual authenticator loaded with signCount 0 is then refused, so two specs that sign in with one passkey fail by order.
+const pk2Id = addManager('Pia Key Two', 'pk2@e2e.test');
+const pk2Key = softAuthenticator(origin);
+must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('Second laptop', '${pk2Key.publicKey}', '${pk2Id}', '${pk2Key.credentialId}', 0, 'singleDevice', false, 'internal')`, db);
+must(`UPDATE public."user" SET second_step_at = now() WHERE id = '${pk2Id}'`, db);
+writeSecret('pk2.json', { email: 'pk2@e2e.test', password: PASSWORD, credentialId: pk2Key.credentialId, privateKey: pk2Key.privateKeyPkcs8, userHandle: Buffer.from(pk2Id).toString('base64'), rpId: new URL(origin).hostname });
 // Una: TOTP and a passkey whose NAME is script-like (RC4), signed in, with a step-up stamp older than 5 minutes (specs 8, 9; R6's interim dialog).
 const unaId = addManager('Una Both', 'una@e2e.test');
 const una = await enrolTotp('una@e2e.test');

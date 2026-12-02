@@ -46,7 +46,7 @@
   <Dialog.Portal>
     <Dialog.Overlay class="fixed inset-0 z-40 max-md:bg-black/40 {centered ? 'md:bg-black/40' : ''}" />
     <Dialog.Content
-      class="bg-popover text-popover-foreground border-border fixed z-50 w-[400px] overflow-y-auto rounded-md border px-4 py-3 break-words shadow-lg max-md:top-auto max-md:right-3 max-md:bottom-3 max-md:left-3 max-md:w-auto {centered
+      class="bg-popover text-popover-foreground border-popover-border fixed z-50 w-[400px] overflow-y-auto rounded-md border px-4 py-3 break-words shadow-lg max-md:top-auto max-md:right-3 max-md:bottom-3 max-md:left-3 max-md:w-auto {centered
         ? 'top-1/2 left-1/2 max-h-[calc(100svh-48px)] md:-translate-x-1/2 md:-translate-y-1/2'
         : 'bottom-[72px] left-4 max-h-[calc(100svh-96px)]'}"
     >

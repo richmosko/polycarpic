@@ -18,7 +18,9 @@
   const initial = $derived(name.slice(0, 1).toUpperCase());
 
   const row = $derived(up ? 'flex min-h-11 items-center' : 'flex items-center');
-  const ic = 'size-4 shrink-0 text-muted-foreground';
+  const ic = 'size-4 shrink-0';
+  const on = 'data-highlighted:bg-accent data-highlighted:text-accent-foreground cursor-pointer select-none';
+  const off = 'text-muted-foreground aria-disabled:cursor-not-allowed select-none';
 
   let notifications = $state(false);
   /** The panel takes the focus; the menu must not take it back to its trigger as it closes. */
@@ -45,24 +47,25 @@
     align={up ? 'start' : 'end'}
     sideOffset={up ? 8 : 12}
     style={up ? 'width: var(--bits-dropdown-menu-anchor-width)' : undefined}
-    class="bg-popover text-popover-foreground border-border z-50 border p-1 shadow-md {up ? 'rounded-lg' : 'min-w-48 rounded-md'}"
+    class="bg-popover text-popover-foreground border-popover-border z-50 border p-1 shadow-[0_8px_24px_oklch(0_0_0/20%)] dark:shadow-[0_12px_32px_oklch(0_0_0/60%)] {up ? 'rounded-lg' : 'min-w-48 rounded-md'}"
   >
-    <DropdownMenu.Item disabled aria-disabled="true" class="text-muted-foreground gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="user" class={ic} />Profile</DropdownMenu.Item>
+    <DropdownMenu.Item disabled aria-disabled="true" class="{off} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="user" class={ic} />Profile</DropdownMenu.Item>
     <DropdownMenu.Item
+      aria-current={page.url.pathname === '/settings' || page.url.pathname.startsWith('/settings/') ? 'page' : undefined}
       onSelect={() => {
         onnavigate?.();
-        goto(withEntity('/settings/sessions', page.data.current ?? null));
+        goto(withEntity('/settings/second-step', page.data.current ?? null));
       }}
-      class="gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="settings" class={ic} />Settings</DropdownMenu.Item>
+      class="{on} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="settings" class={ic} />Settings</DropdownMenu.Item>
     {#if session}
       <DropdownMenu.Item
         onSelect={() => {
           opening = true;
           notifications = true;
         }}
-        class="data-highlighted:bg-accent gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="bell" class={ic} />Notifications</DropdownMenu.Item>
+        class="{on} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="bell" class={ic} />Notifications</DropdownMenu.Item>
     {/if}
-    <DropdownMenu.Item disabled aria-disabled="true" class="text-muted-foreground gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="sliders" class={ic} />Preferences</DropdownMenu.Item>
+    <DropdownMenu.Item disabled aria-disabled="true" class="{off} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="sliders" class={ic} />Preferences</DropdownMenu.Item>
     {#if up}
       <div role="group" aria-label="Theme" class="flex min-h-11 items-center gap-2.5 py-1 pr-1 pl-3 text-sm">
         <Icon name="moon" class={ic} />
@@ -88,7 +91,7 @@
             <DropdownMenu.RadioItem
               value={option}
               closeOnSelect={false}
-              class="data-highlighted:bg-accent text-muted-foreground data-[state=checked]:bg-card data-[state=checked]:text-card-foreground rounded px-2.5 py-1.5 text-xs data-[state=checked]:font-semibold data-[state=checked]:shadow-sm"
+              class="data-highlighted:bg-accent cursor-pointer select-none text-muted-foreground data-[state=checked]:bg-card data-[state=checked]:text-card-foreground rounded px-2.5 py-1.5 text-xs data-[state=checked]:font-semibold data-[state=checked]:shadow-sm"
             >{text}</DropdownMenu.RadioItem>
           {/each}
         </DropdownMenu.RadioGroup>
@@ -96,12 +99,12 @@
       <DropdownMenu.Item
         disabled
         aria-disabled="true"
-        class="text-muted-foreground gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="keyboard" class={ic} />Keyboard shortcuts</DropdownMenu.Item
+        class="{off} gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="keyboard" class={ic} />Keyboard shortcuts</DropdownMenu.Item
       >
     {/if}
     {#if session}
       <DropdownMenu.Separator class="bg-border my-1 h-px" />
-      <DropdownMenu.Item onSelect={logOut} class="text-destructive gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="log-out" class="size-4 shrink-0" />Log out</DropdownMenu.Item>
+      <DropdownMenu.Item onSelect={logOut} class="data-highlighted:bg-accent dark:data-highlighted:bg-[color-mix(in_srgb,var(--destructive)_15%,var(--popover))] text-destructive cursor-pointer select-none gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="log-out" class="size-4 shrink-0" />Log out</DropdownMenu.Item>
     {/if}
   </DropdownMenu.Content>
 {/snippet}

@@ -1,8 +1,11 @@
 <script lang="ts">
+  import SettingsNav from '../../../lib/shell/SettingsNav.svelte';
+
   let { data, form } = $props();
 </script>
 
-<h1 class="mb-4 text-xl font-semibold">Sessions</h1>
+<SettingsNav />
+<h2 class="font-heading mb-4 text-base font-semibold">Sessions</h2>
 {#if form?.error}<p role="alert" class="mb-2 text-sm">{form.error}</p>{/if}
 <table class="w-full text-sm">
   <thead><tr><th class="text-left">Device</th><th class="text-left">Started</th><th class="text-left">Last seen</th><th></th></tr></thead>

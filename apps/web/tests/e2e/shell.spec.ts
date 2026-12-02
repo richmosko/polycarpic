@@ -61,8 +61,7 @@ for (const mode of ['light', 'dark'] as const) {
     test(`the current nav item's label is --sidebar-accent-foreground, not the inherited near-black  [red if: the current item sets no text colour]`, async ({ page }) => {
       const cur = page.getByTestId('sidebar').locator('[aria-current="page"]');
       const colour = await cur.evaluate((e) => getComputedStyle(e).color);
-      expect(colour).toBe(token(mode, '--sidebar-accent-foreground'));
-      if (mode === 'dark') expect(colour, 'dark (a light sidebar): the drawn blue, not the near-black label ink').not.toBe(token(mode, '--sidebar-foreground'));
+      expect(colour).toBe(token(mode, '--sidebar-accent-foreground')); // POLY-181: dark mode takes the light mode's dark sidebar, so the two ink tokens are one value there; the other-item check below still tells the current item's colour is drawn.
       const other = await page.getByTestId('sidebar').getByRole('link', { name: 'Tax', exact: true }).evaluate((e) => getComputedStyle(e).color);
       expect(other, 'the other items keep the plain label colour').toBe(token(mode, '--sidebar-foreground'));
     });

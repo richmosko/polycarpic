@@ -37,6 +37,7 @@
   --card-foreground: #1D1F20;
   --popover: #FFFFFF;
   --popover-foreground: #1D1F20;
+  --popover-border: #DCD8D4; /* the edge of every floating surface */
 
   /* Primary: a darkened neon green (hue 110.6°, same hue as --brand, L 0.253
      vs the brand's L 0.51). See --brand below for why the raw brand hex
@@ -180,8 +181,9 @@
   --foreground: #F2F2F3;
   --card: #0D0E0F;
   --card-foreground: #F2F2F3;
-  --popover: #0D0E0F;
+  --popover: #14171A;
   --popover-foreground: #F2F2F3;
+  --popover-border: rgba(255, 255, 255, 0.16);
 
   /* Dark-mode --primary IS the raw brand green: it clears AA comfortably
      here, where a light base can't use it at all. */
@@ -236,19 +238,14 @@
      registers on a fill this bright (neon 1.00:1, cyan 1.04, gold 1.15). */
   --cat-edge: rgba(242, 242, 243, 0.25);
 
-  /* Sidebar: inverted the other way in dark mode, a LIGHT card on the dark
-     page, close to the light canvas tone. The ring uses a derived blue
-     ink (#0078B8, not the raw --brand-2), because the raw blue reads too
-     close to this near-white surface to register as a focus indicator. */
-  --sidebar: #F7F8F8;
-  --sidebar-foreground: #1D1F20;
-  --sidebar-accent: #E3F0F7;
-  --sidebar-accent-foreground: #096FA5;
-  --sidebar-border: #E7E8E9;
-  --sidebar-ring: #0078B8;
-  /* On this light card the raw neon is 1.28:1, so the mark takes the
-     light-mode primary green instead: 4.73:1 (>= 3:1 non-text). */
-  --sidebar-brand: #148100;
+  /* Sidebar: the same dark card as light mode, so the shell does not change between modes. */
+  --sidebar: #1F2528;
+  --sidebar-foreground: #F2F2F3;
+  --sidebar-accent: #303B40;
+  --sidebar-accent-foreground: #F2F2F3;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #05A9FF;
+  --sidebar-brand: #2CFF05;
 
   --positive: #52E0A4;
   --positive-foreground: #052E13;
@@ -269,6 +266,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-popover-border: var(--popover-border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);

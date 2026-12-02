@@ -20,7 +20,7 @@ test('spec 3: Tess signs in, is held at /sign-in/second-step with no handle, a w
   expect(direct.status(), '/dashboard while held').toBe(303);
   expect(direct.headers()['location']).toContain('/sign-in');
   // A wrong code leaves her held, with one message and no count of tries.
-  await page.getByLabel('6-digit code').fill(totp(t.secret, Date.now() + 5 * 60_000)); // a code from another window
+  await page.getByLabel('Code from an authenticator app', { exact: true }).fill(totp(t.secret, Date.now() + 5 * 60_000)); // a code from another window
   await slot('/two-factor/verify-totp');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
@@ -28,7 +28,7 @@ test('spec 3: Tess signs in, is held at /sign-in/second-step with no handle, a w
   expect(await cookieNames(page)).not.toContain('__Host-poly_handle');
   expect(new URL(page.url()).pathname).toBe('/sign-in/second-step');
   // The right code.
-  await page.getByLabel('6-digit code').fill(totp(t.secret));
+  await page.getByLabel('Code from an authenticator app', { exact: true }).fill(totp(t.secret));
   await slot('/two-factor/verify-totp');
   await page.getByRole('button', { name: 'Continue' }).click();
   await pastOffer(page); // POLY-169 R1.3: a code is not a passkey

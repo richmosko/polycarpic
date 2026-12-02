@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-177 with POLY-178 (Offers and shell: polish and cleanup) merged 2026-12-02 via PR [#182](https://github.com/richmosko/polycarpic/pull/182) — ARCH 1.42.2, SECURITY 1.33.0, DESIGN 0.33.0; migration 0032; follow-ups filed as POLY-180, with notes on POLY-63 and POLY-143. Risk R-39 (rate limits in memory, auth and web) is recorded in SECURITY 1.33.1 (PR [#184](https://github.com/richmosko/polycarpic/pull/184)); staging read GREEN at 919c85f on 2026-12-02 with 33 migrations._
+_None. POLY-181 (Staging UX fixes) merged 2026-12-02 via PR [#187](https://github.com/richmosko/polycarpic/pull/187) — DESIGN 0.34.0, SECURITY 1.33.2 (open risk R-40, closed by POLY-155); no migration; follow-ups on POLY-143 (lighter gate for UI-only loops, browser-suite slot, first shard near its cap), POLY-155 (held sign-in answers), POLY-182 (public home and linked pages) and a note on POLY-139._
 
-- **Next:** POLY-181 (staging UX fixes), then POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
+- **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
 
 ## Releases
 

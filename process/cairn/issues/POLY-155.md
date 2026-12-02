@@ -29,6 +29,7 @@ The second auth loop: what POLY-137 deferred by the Principal's scope decision o
 - [ ] A failed account lookup behind a magic-link request writes a log line (seceng N1).
 - [ ] The older pages say "tries", not "attempts" (wording review).
 - [ ] An e2e browser test walks a real reset and a real cancel with a mailed token; a pgTAP case covers the user-delete cascade; `claim_mail` is tested under two workers.
+- [ ] **The held sign-in answers the same for every account** (gate part, before the first prod deploy; Principal 2026-12-02, `process/DECISIONS.md`; `process/cairn/reviews/POLY-181/design-security-review.md` §3). A passkey-only account gets the same hold cookie, the same sign-in body and the same redirect with no `with` as an account with an authenticator app; a code or backup code typed under a passkey-only hold is answered exactly as a wrong code and counts toward the same lock; web's sign-in page builds one URL. Integration tests compare status, body, `Set-Cookie` names and redirect location for the two kinds of account, shown red first; `second-step-held.spec.ts` spec 5 flips to assert `with` is absent. The SECURITY open-risk row closes with it.
 - [ ] **For the Principal:** whether newly generated backup codes are held for 24 hours while the old ones keep working (about $10, the architect's guess; a change to the library's verify path).
 
 ## Comments
