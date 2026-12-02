@@ -23,6 +23,8 @@
   let newButton = $state<HTMLButtonElement | null>(null);
   /** The status line after a change applies, or a refusal with no dialog to say it in; the next action clears both. */
   let applied = $state('');
+  /** The line says nothing was applied: an information icon, never the check of a change that happened. */
+  let nothingApplied = $state(false);
   let refused = $state('');
 
   const membersOf = $derived(Map.groupBy(data.members, (m) => m.entityId));
@@ -30,6 +32,7 @@
 
   const clearLines = () => {
     applied = '';
+    nothingApplied = false;
     refused = '';
   };
   function ask(entity: EntitySummary, member: EntityMember, action: RowAction, triggerId: string) {
@@ -69,6 +72,7 @@
     await tick();
     if (!back.action) {
       applied = 'You’re signed in again. Nothing has been sent yet.';
+      nothingApplied = true;
       return;
     }
     const entity = data.entities.find((e) => e.id === back.entity);
@@ -77,7 +81,10 @@
     if (entity && member && action) {
       const change: Change = action.kind === 'lower' ? { entity, member, kind: 'lower', to: action.to } : { entity, member, kind: 'remove' };
       confirming = { change, triggerId: `member-${entity.id}-${member.userId}`, returned: true };
-    } else applied = entity && member ? changedMeanwhile(member.name, entity.name) : CHANGED_UNNAMED;
+    } else {
+      applied = entity && member ? changedMeanwhile(member.name, entity.name) : CHANGED_UNNAMED;
+      nothingApplied = true;
+    }
   });
 </script>
 
@@ -103,7 +110,7 @@
 <!-- The live region is on the page before its words are, so they are announced. -->
 <div role="status">
   {#if applied}
-    <div class="bg-card border-border mb-4 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] break-words"><Icon name="check" class="text-primary mt-px size-3.5 shrink-0" /><span class="min-w-0">{applied}</span></div>
+    <div class="bg-card border-border mb-4 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] break-words"><Icon name={nothingApplied ? 'info' : 'check'} class="{nothingApplied ? 'text-muted-foreground' : 'text-primary'} mt-px size-3.5 shrink-0" /><span class="min-w-0">{applied}</span></div>
   {/if}
 </div>
 {#if refused}
