@@ -154,3 +154,7 @@ From POLY-174 (PR #176, 2026-12-01), test and CI follow-ups to fold in here. (1)
 ### @team-lead — 2026-12-01
 
 From POLY-133 (PR #178, 2026-12-01). (1) The web e2e suite now runs as its own `e2e` job in three legs (two Chromium shards, rate-limit alone). On the PR run 46774037774 the longest leg's job took 459 s; its step measured 433 s on run 46770738848, 167 s inside the 600 s cap, with the heavy specs in shard 1 and `entities.spec.ts` kept whole. The legs are uneven (433 s and 172 s); a rebalance was not measured. Take it when that step nears 480 s. (2) Billed minutes rose by an estimated 2–4 per run (devops, unmeasured against billing). (3) The loop's commit count was 68 against the cap of 15, 42 of them tracker commits; same cause as POLY-174. (4) `actionlint` is not installed locally, so a workflow edit's first lint is CI's; it cost two dispatch runs here.
+
+### @team-lead — 2026-12-01
+
+From POLY-134 (PR #180, 2026-12-02; verdict.md F3, F4). (1) The bidi guard (`infra/ci/check-bidi.mjs`) reads a UTF-16 text file as UTF-8, so control characters in it are missed; decode on a UTF-16 byte-order mark. Whether the build reads such a file is unmeasured. (2) The mail's link-shaped-name filter keeps a dotted quad written in full-width digits (U+FF10–U+FF19); whether any mail client links it is unmeasured. (3) INFRA's version was not moved when the guard's lines were added (1.3.54 before and after).
