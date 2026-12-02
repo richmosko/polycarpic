@@ -64,7 +64,7 @@ test.describe('signed in', () => {
     await expect(page.getByText('(this device)')).toBeVisible();
   });
 
-  test('Settings lands on Sign-in, and its Sessions link revokes another session after a step-up  [red if: the menu has no route to Sessions, or revoke-by-id does not delete]', async ({ page }) => {
+  test('Settings links to Sessions (the menu lands on Sign-in, the section row goes on), which revokes another session after a step-up  [red if: the menu has no route to Sessions, or revoke-by-id does not delete]', async ({ page }) => {
     await page.goto(`${base}/dashboard`);
     await page.waitForLoadState('networkidle');
     await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();
