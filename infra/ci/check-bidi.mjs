@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 // Built from code points, never written as literals: this file is scanned like any other.
 const REFUSED = new RegExp(`[${String.fromCodePoint(0x202a)}-${String.fromCodePoint(0x202e)}${String.fromCodePoint(0x2066)}-${String.fromCodePoint(0x2069)}]`, "u");
 
-const TEXT = /\.(ts|mts|cts|js|mjs|cjs|svelte|sql|md|json|yml|yaml|html|css|sh|py|toml|txt)$/;
+const TEXT = /\.(ts|mts|cts|js|mjs|cjs|svelte|sql|md|json|yml|yaml|html|css|sh|py|toml|txt)$/i;
 const isText = (path) => TEXT.test(path) || !/.\./.test(path.slice(path.lastIndexOf('/') + 1));
 
 export const bidiHits = (text) => {
