@@ -10,7 +10,7 @@ labels: [design]
 priority: null
 pr: null
 created: 2026-11-11
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 POLY-86 shipped placeholder pages for `/sign-in` and Settings → Sessions because DESIGN has no screen for either (ruling follow-up 1; verdict follow-up 14).
@@ -68,3 +68,7 @@ Design work not done in POLY-169:
 8. The phone menu: DESIGN draws no sidebar sheet for phone width; the build has one. Also recorded on POLY-133.
 9. Sign in and Sign up account lines: DESIGN left-aligns them, the build centres them; pick one.
 Filed elsewhere: the invitation email and naming the entity and inviter on the waiting page (POLY-129); the entity selector reading "No entity" (POLY-133).
+
+### @team-lead — 2026-12-01
+
+From the Principal's staging review (2026-12-01). An account created with Google has no password and no way to add one (Settings shows "Password: None. You sign in with Google."), and nobody can change the name shown. The Principal asked whether both will be possible. Scope with this issue's Profile entry: (1) change the display name; (2) add a first password to a provider-only account. Item 2 needs a seceng ruling before design: with `allowPasswordless` a session alone must not be enough to set a password (SECURITY T-86, T-82: anchor on the account email and a fresh sign-in).
