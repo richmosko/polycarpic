@@ -38,7 +38,8 @@ for (const mode of ['light', 'dark'] as const) {
     test(`html class and token values on sidebar and top row  [red if: tokens unwired, wrong mode, or a raw colour used]`, async ({ page }) => {
       await expect(page.locator('html')).toHaveClass(mode === 'dark' ? /(^|\s)dark(\s|$)/ : /^(?!.*\bdark\b)/);
       expect(await bg(page, 'sidebar')).toBe(token(mode, '--sidebar'));
-      expect(await fg(page, '[data-testid="sidebar"] a')).toBe(token(mode, '--sidebar-foreground'));
+      // POLY-178 (was: the first link, which is the current Dashboard item): the current item has its own label colour now, so an item that is not current carries the plain one.
+      expect(await fg(page, '[data-testid="sidebar"] a:not([aria-current])')).toBe(token(mode, '--sidebar-foreground'));
       expect(await bg(page, 'top-row')).toBe(token(mode, '--background'));
       expect(await fg(page, '[data-testid="top-row"] h1, [data-testid="top-row"] [data-testid="title"]')).toBe(token(mode, '--foreground'));
     });
@@ -61,7 +62,7 @@ for (const mode of ['light', 'dark'] as const) {
       const cur = page.getByTestId('sidebar').locator('[aria-current="page"]');
       const colour = await cur.evaluate((e) => getComputedStyle(e).color);
       expect(colour).toBe(token(mode, '--sidebar-accent-foreground'));
-      if (mode === 'light') expect(colour, 'light: the drawn blue, not the plain label ink').not.toBe(token(mode, '--sidebar-foreground'));
+      if (mode === 'dark') expect(colour, 'dark (a light sidebar): the drawn blue, not the near-black label ink').not.toBe(token(mode, '--sidebar-foreground'));
       const other = await page.getByTestId('sidebar').getByRole('link', { name: 'Tax', exact: true }).evaluate((e) => getComputedStyle(e).color);
       expect(other, 'the other items keep the plain label colour').toBe(token(mode, '--sidebar-foreground'));
     });
