@@ -225,6 +225,13 @@
       "when": 1796144892075,
       "tag": "0031_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796180007113,
+      "tag": "0032_notice_offer_kind",
+      "breakpoints": true
     }
   ]
 }

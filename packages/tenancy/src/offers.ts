@@ -50,7 +50,14 @@ export type AcceptResult = 'joined' | 'raised' | 'no_change' | 'setup';
 
 export type OfferLookup = { id: string } | { joinedEntity: string };
 
-export type NoticeKind = 'joined' | 'declined' | 'cap_reached' | 'cancelled';
+export type NoticeKind =
+  | 'joined'
+  | 'declined'
+  | 'cap_reached'
+  | 'cancelled'
+  | 'offer_accepted'
+  | 'offer_declined'
+  | 'offer_cancelled';
 
 export interface Notice {
   id: string;
