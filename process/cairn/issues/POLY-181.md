@@ -1,11 +1,12 @@
 ---
 id: POLY-181
 title: Staging UX fixes
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: frontend-lead
+paths: [process/cairn/issues/POLY-181.md, apps/web/src/lib/shell/**, apps/web/src/lib/auth/**, apps/web/src/routes/sign-in/second-step/**, apps/web/src/routes/settings/**, apps/web/src/app.css, apps/web/tests/**, apps/web/package.json, apps/web/eslint.config.js, tests/layers/**, docs/DESIGN/**, process/cairn/reviews/POLY-181/**]
 labels: [frontend, polish]
 priority: P2
 pr: null
@@ -23,3 +24,9 @@ One batch of defects the Principal found using staging on 2026-12-01, fixed befo
 - [ ] Account menu → Settings lands on a page that reads as Settings. The Principal landed on `/settings/sessions`, while `settingsTarget` sends `/settings` to `/settings/second-step`: find out which link goes where, then DESIGN names the landing and the build follows.
 - [ ] Dark theme: the sidebar is a dark surface (a dark gray), not the light card `tokens.css` gives it today (`--sidebar: #F7F8F8`). DESIGN and `tokens.css` change first; contrast of text, the active row, the focus ring and the brand mark is measured.
 - [ ] Dark theme: the account popover is clearly distinct from the surface behind it (edge, shadow or fill), measured, on desktop and the phone sheet.
+
+## Comments
+
+### @team-lead — 2026-12-01
+
+Feature started. Branch: `feature/poly-181-staging-ux-fixes`.
