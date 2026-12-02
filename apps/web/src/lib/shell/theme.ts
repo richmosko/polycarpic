@@ -18,5 +18,6 @@ export function applyTheme(theme: Theme): void {
     cls.add('auto');
     cls.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
-  document.cookie = `poly-theme=${theme}; Path=/; SameSite=Lax; Max-Age=${MAX_AGE}`;
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `poly-theme=${theme}; Path=/; SameSite=Lax; Max-Age=${MAX_AGE}${secure}`;
 }
