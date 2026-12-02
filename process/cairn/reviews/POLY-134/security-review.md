@@ -68,6 +68,6 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
     alias `name`, followed by `(`, which does not parse. So no executable expression matches the trigger form.
   - `ON` is reserved, so an unquoted variable cannot be named `on`, and `"on"` does not match the skip.
   - Comments are removed before the check.
-- **Tests.** Red at 852cf08a, green at 57d7db80, per backend-134: `function;`, `procedure;`, `function || '';` and
+- **Tests.** Red at 852cf08a (4 of 80, reproduced in `red-run.md` at a4fb63d4), green at 57d7db80: `function;`, `procedure;`, `function || '';` and
   `FUNCTION;` are refused. The plain, schema-qualified and quoted trigger forms still pass.
 - SECURITY C-85's line names the trigger form exactly.
