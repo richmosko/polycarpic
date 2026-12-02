@@ -3,7 +3,7 @@
 Read from the code at origin's tip 273dad7c against the inventory's conditions B1–B8, B10, Addendum 1 (E1, E2) and the ruling's §3.
 Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8, and B1, B2, B5, B6, B7, B10 are pending.
 
-**Verdict: unconditional pass at 32c3243d.** C1 and C2 are closed; see the re-checks at the end.
+**Verdict: unconditional pass at 57d7db80.** C1, C2 and the architect's V1 are closed; see the re-checks at the end.
 
 ## Conditions
 
@@ -58,3 +58,17 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
   cases cover the range. Accepted.
 - The ruling's B6 cases are in `check-bidi.test.ts`: a temporary repository, and `.md`, `.sql` and no-extension files refused
   with path:line.
+
+## Re-check @ 57d7db80: the architect's V1 (B5), missed by this review
+
+- **What I missed.** `FUNCTION` and `PROCEDURE` are unreserved words, so a PL/pgSQL variable can have either name, and
+  `EXECUTE function;` ran a built string past the `FUNCTION|PROCEDURE|ON` skip. The architect measured it (`verdict.md` V1).
+- **The fix.** `migrations-check.ts` skips `EXECUTE ON`. It skips `EXECUTE FUNCTION|PROCEDURE` only when an optionally
+  schema-qualified name (plain or quoted) and `(` follow. Read for a way past it:
+  - A PL/pgSQL `EXECUTE` evaluates its argument as an expression. `function name(` would read as a column `function` with the
+    alias `name`, followed by `(`, which does not parse. So no executable expression matches the trigger form.
+  - `ON` is reserved, so an unquoted variable cannot be named `on`, and `"on"` does not match the skip.
+  - Comments are removed before the check.
+- **Tests.** Red at 852cf08a, green at 57d7db80, per backend-134: `function;`, `procedure;`, `function || '';` and
+  `FUNCTION;` are refused. The plain, schema-qualified and quoted trigger forms still pass.
+- SECURITY C-85's line names the trigger form exactly.
