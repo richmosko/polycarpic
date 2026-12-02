@@ -161,6 +161,7 @@ test.describe('a signed-in 404', () => {
     await page.waitForLoadState('networkidle');
     expect(res!.status()).toBe(404);
     expect(res!.headers()['cache-control']).toBe('no-store');
+    expect((await res!.headersArray()).filter((h) => h.name.toLowerCase() === 'set-cookie'), 'a signed-in 404 sets no cookie').toEqual([]); // seceng S2.3: web never refreshes the session cookie (headers() omits set-cookie, so the array form)
     await expect(page.getByTestId('sidebar')).toBeVisible();
     await expect(page.getByTestId('sidebar').locator('[aria-current="page"]')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'There\u2019s nothing at this address' })).toBeVisible();

@@ -19,3 +19,7 @@ Base for every red: `8b1802b0` (the ruling's last commit; no builder code), with
 | 178-5 | error-page.test.ts (6), error-html.test.ts (2), shell.spec "signed-in 404" (2) | `vitest run src/routes/error-page.test.ts src/error-html.test.ts`; `playwright test … -g "signed-in 404"` | `Failed to load url /routes/+error.svelte`; `ENOENT error.html`; heading "There’s nothing at this address" not visible |
 
 Shot-only rows (177-9, 178-6): no test; `ux-177` compares the folder.
+
+## Addition (seceng S2.3, 89213633 +)
+
+shell.spec "a signed-in 404": no `set-cookie` on the response (`await res.headersArray()`; `headers()` omits it). Mutation: `res.headers.append('set-cookie', ...)` in `signedInPage()` (apps/web/src/hooks.server.ts) -> `a signed-in 404 sets no cookie`, 6 added lines in the diff. Reverted (`git diff --stat` shows only the spec); clean tree green.
