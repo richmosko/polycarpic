@@ -33,3 +33,13 @@ One batch of small items left by POLY-174 (PR #176), none of them a fault in wha
 ### @team-lead — 2026-12-01
 
 Feature started. Branch: `feature/poly-177-offers-and-shell-polish`. By the Principal's instruction (2026-12-02) this loop carries POLY-178 (Shell: polish and cleanup) as well: one branch, one PR, one team; the sub-issues sit under POLY-177 and POLY-178's criteria are ticked in its own file. First step is the architect's inventory of both issues against the tree (POLY-177a); the not-found page and the "more" rule go to the ux-designer before any build (POLY-177b).
+
+### @team-lead — 2026-12-01
+
+Lead decisions after the inventory and ruling (`reviews/POLY-177/inventory.md` @ c1f60f10), under the Principal's per-loop grant.
+1. **Ruling accepted as written (R1–R6, the paths table of §6).** One migration, 0032, replacing `app.my_notices()` in place; no migration for `accept_offer`'s dead path (ARCH note).
+2. **Added to scope:** the notices for an accepted and a cancelled role offer, which the architect found still read as invitations. They are untrue today, the same CASE in 0032 fixes them, and a second migration later would cost a loop. ux-designer gives one line each; the architect adds them to R1 as an addendum.
+3. **POLY-178's last criterion is re-worded:** the "no entity" state is shot (or rests on `entity-selector.ssr.test.ts` if the database refuses an account with no membership); the drill-down back link and the open "More actions" menu cannot be reached by any route and move to the first issue that builds one (noted on POLY-63).
+4. **seceng reads R1 and R5 before the build and reviews the built sha** (POLY-177f): a definer replaced in a migration, and an error page that must echo nothing.
+5. Estimate: $38–50 (the architect's).
+NOT decided: the wide-screen "more" rule and the waiting page's panel placement, which are the ux-designer's in POLY-177b.
