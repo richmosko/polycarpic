@@ -1,0 +1,26 @@
+---
+id: POLY-183
+title: Caddy image: busybox CVE
+status: backlog
+milestone: POLY-M1
+parent: null
+blocked_by: []
+assignee: devops-engineer
+paths: [process/cairn/issues/POLY-183.md, infra/caddy/**, infra/lint/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/*/*.pdf, process/STATE.md, process/cairn/reviews/POLY-183/**]
+labels: [infra, security]
+priority: P1
+pr: null
+created: 2026-12-02
+updated: 2026-12-02
+---
+
+The `build` workflow on `main` fails since 2026-12-02 08:25Z (run 46840681756, commit c36da2e9): the Trivy scan of the Caddy image reports CVE-2026-140044 (HIGH, fixed) in `busybox`, `busybox-binsh` and `ssl_client` 1.37.0-r31 of its Alpine 3.24.4 base; the fixed version is 1.37.0-r32. The build of f465afae passed at 05:40Z the same day, so the advisory is new. Nothing is built or signed while the scan is red, so staging stays on the last good image and POLY-181 (PR #187) is not deployed. INFRA's patch rule applies: high with a fix, within 7 days, dispatched by the team-lead.
+
+## Acceptance criteria
+
+- [ ] The Caddy image's final stage carries busybox, busybox-binsh and ssl_client at 1.37.0-r32 or later, by the same means the Dockerfile already uses for `libcrypto3` and `libssl3` (or a newer pinned base digest, if one carries the fix; devops says which and why).
+- [ ] Trivy on the built Caddy image reports no fixable critical or high finding; shown locally with the pinned Trivy before the PR, and by the `build` run on `main` after the merge.
+- [ ] Every guard that reads the Dockerfile still passes (`check-pins`, the infra lint fixtures, `tests/ci`), and any test that pins the `apk add` line is updated, not removed.
+- [ ] seceng reviews the exact sha: the change adds nothing but the fixed packages, and says what the running Caddy on staging is exposed to until an edge tag is deployed.
+- [ ] After the merge the `build` run on `main` is green and staging deploys it; the lead reads `polycarpic-ops status` on the box.
+- [ ] Left for the Principal: the running edge keeps the old packages until a signed `edge-<n>` tag is cut and deployed (INFRA; the tag is cut in the Principal's own terminal).
