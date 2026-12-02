@@ -1,7 +1,7 @@
 ---
 id: POLY-181
 title: Staging UX fixes
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -34,3 +34,12 @@ Feature started. Branch: `feature/poly-181-staging-ux-fixes`.
 ### @team-lead — 2026-12-02
 
 PR opened: https://github.com/richmosko/polycarpic/pull/187. Awaiting Validate.
+
+### @team-lead — 2026-12-02
+
+Validate passed; merging via PR #187. Closing.
+
+- seceng: criterion 1 signed off at 2bc231dc (design review and build check in `process/cairn/reviews/POLY-181/design-security-review.md`; G1 and G2 closed by 2bc231dc).
+- CI on 2bc231dc: every job green; e2e legs 563 s, 237 s and 82 s.
+- Loop: about 2 h 45 min, $29.45 by `cairn loop-stats` at close.
+- The Principal's R-40 acceptance is in `process/DECISIONS.md` (2026-12-02).

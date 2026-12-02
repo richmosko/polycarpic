@@ -15,13 +15,8 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Staging UX fixes
-- **Issue:** `POLY-181` (cairn)
-- **Milestone:** `POLY-M1`
-- **Branch:** `feature/poly-181-staging-ux-fixes`
-- **Started:** 2026-12-02
-- **Goal:** Fix the defects the Principal found on staging (held sign-in page wording, account menu, Settings landing, dark-theme sidebar and popover) before POLY-M1 closes.
-- **Status:** In Review, PR [#187](https://github.com/richmosko/polycarpic/pull/187)
+_None. POLY-181 (Staging UX fixes) merged 2026-12-02 via PR [#187](https://github.com/richmosko/polycarpic/pull/187) — DESIGN 0.34.0, SECURITY 1.33.2 (open risk R-40, closed by POLY-155); no migration; follow-ups on POLY-143 (lighter gate for UI-only loops, browser-suite slot, first shard near its cap), POLY-155 (held sign-in answers), POLY-182 (public home and linked pages) and a note on POLY-139._
+
 - **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
 
 ## Releases
