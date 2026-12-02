@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: POLY-134
 blocked_by: []
 assignee: seceng
-paths: [process/cairn/reviews/POLY-134/**, process/cairn/issues/POLY-134.md, process/cairn/issues/POLY-134a.md, docs/SECURITY/**]
+paths: [process/cairn/reviews/POLY-134/**, process/cairn/issues/POLY-134.md, process/cairn/issues/POLY-134a.md, docs/SECURITY/**, process/cairn/reviews/POLY-129/arch-review.md, process/cairn/reviews/POLY-129/security-review.md]
 stage: plan
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2

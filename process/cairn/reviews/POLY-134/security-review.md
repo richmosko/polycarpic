@@ -1,0 +1,42 @@
+# POLY-134: security review of the build @ 273dad7c (seceng)
+
+Read from the code at origin's tip 273dad7c against the inventory's conditions B1–B8, B10, Addendum 1 (E1, E2) and the ruling's §3.
+Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8, and B1, B2, B5, B6, B7, B10 are pending.
+
+**Verdict: conditional pass.** Two conditions, below. Neither is a product-security regression; C1 is a gap in the new guard.
+
+## Conditions
+
+- **C1 (B6, devops-engineer): a NUL byte must not exempt a source or text file.** `infra/ci/check-bidi.mjs` skips any file that
+  holds a NUL byte. A NUL is legal inside a JS/TS comment or string and inside a SQL comment, so one NUL byte added to a `.ts`,
+  `.svelte` or `.sql` file hides every bidi control in it from the guard. Reach: a deliberate Trojan Source edit passes CI. A
+  reviewer would see GitHub's "binary file" diff, but the guard exists so that nobody has to notice. Required: a file whose
+  extension is `.ts .mts .cts .js .mjs .cjs .svelte .sql .md .json .yml .yaml .html .css .sh .py .toml .txt`, or that has no extension, is
+  scanned whatever bytes it holds; the NUL skip stays for the rest. Test: a tracked `.ts` holding a NUL and U+202E exits 1 with
+  path:line, and the existing `a.bin` case still passes. Show it red on the current code.
+- **C2 (qa-engineer): red-run rows for B1, B2, B5 (with E1, E2), B6 (with C1), B7, B10.** Each gives the test title, the fault, the
+  failing message and the sha, per the ruling §2. Row by row below, each passes on the code; the verdict waits on the reds.
+
+## Conditions → result → evidence
+
+| Row | Result | Evidence (code at 273dad7c) |
+|---|---|---|
+| B1 lint | met in code; red C2 | `scripts/layers/generate.mjs` `HTML_INJECTION_SELECTORS` under `poly/svelte` (`noInlineConfig`): `bind:innerHTML`/`outerHTML`, assignment to `innerHTML`/`outerHTML` (dotted and quoted key, any operator), the five calls. Fixtures one per form plus a disable form; the pass fixture covers `bind:textContent` and reads. `bind:innerHTML` fixture has `contenteditable` (ruling §3) |
+| B2 hook test | met in code; red C2 | `hooks.server.test.ts` asserts the whole attribute (`toBe('<html data-sidebar="expanded">')`) for six hostile values, and no `%poly.` placeholder |
+| B3 forged revoke | met; red shown | `tests/db/web-server.test.ts` "POLY-134 B3": same urlencoded form, only Origin changes; both session rows counted in the database; positive case revokes. Red on `trustedOrigins: ['*']` (`red-run.md` B3) |
+| B4 PRD | met | `docs/PRD/index.html` eight nav items (1c645060) |
+| B5 + E1, E2 | met in code; red C2 | `migrations-check.ts:72-85`: every `EXECUTE` not followed by `ON`/`FUNCTION`/`PROCEDURE` needs `'…'` then `;`, so adjacent literals, prefixes, dollar quotes, `INTO`, `USING` fail; pin bound to the file name, spent once, exact after comment removal and whitespace collapse. Tests: each refused form by id, permitted forms, role checks still read the literal, pin elsewhere, six variants, E1 doubled, E2 case and quoting, the real folder clean |
+| B6 bidi guard | **C1**; red C2 | `check-bidi.mjs` reads `git ls-files -z`, fails closed if git fails, prints path:line:col, no allowlist; character class built at run time; step in the always-on `guard` job. The NUL skip is C1 |
+| B7 mail | met in code; red C2 | `templates.ts` `LINK_SHAPED` adds a dotted quad over the four dot forms; `mail.test.ts` checks the rendered mails for the quads and keeps `Fund 2.0`, `v1.2.3`, `Trust 2024.1` |
+| B8 planted faults | met | `red-run.md` B8: held press (4 plants), O6 corpus, C5.3, and SC 7.14's token-prefix case, where the old test stayed green and two cases were added (6839d121), red on a separate `invalid` answer |
+| B10 Secure cookies | met in code; red C2 | `sidebar-state.ts`, `theme.ts` add `; Secure` on https only; `sidebar-state.test.ts`, `theme.test.ts` assert the exact strings on http and https, no `Domain`/`HttpOnly`, ≤ 400 days |
+| B9 SECURITY | landed with this review | C-06 Tested by (revoke), C-41 (forms and fixtures), cookie paragraph (`Secure`, tests), C-85 list (`dynamic-execute`, `PINNED_EXECUTE`), C-82 list (bidi guard), the invitation mail's dotted quad. The in-memory limits R-row waits for the Principal's wording |
+
+## Follow-ups (not blocking)
+
+- **F1 (B1) lint reach.** Not refused: `Object.assign(el, { innerHTML })`, `Reflect.set`, a template-literal key, `window.document.write`,
+  and any of the forms in `.ts` files under `apps/web/src` (the criterion named `.svelte` only). C-07's script policy (no
+  `unsafe-inline`) still stops script from injected markup. File on POLY-131 (layer lint follow-ups).
+- **F2 (B7)** `\d` is ASCII in JS, so a dotted quad in full-width digits is kept. No known client links one; note only.
+- **F3 (B8, C5.3)** the plant went red on the dialog assertion; the `writes` assertion after it was not reached by any plant.
+  Acceptable: the dialog cannot reopen without the change unapplied. Note only.

@@ -78,8 +78,8 @@ the three `/api/v1/entities` routes, `apps/web/src/lib/api/{schemas,respond}.ts`
 
 | Change | Result | Note |
 |---|---|---|
-| f330ec3d L1 | pass | `entityName` is `/^[^\p{Cc}U+202A-U+202EU+2066-U+2069]*$/u`; unit test per code point plus five non-Latin names accepted; an API test; red 9/10 then green (qa) |
-| eef87102 0029's regex as `\u` escapes | pass | The class is now `[[:cntrl:]U+202A-U+202EU+2066-U+2069]` in ASCII. Postgres's advanced regex reads `\uXXXX` inside a bracket, and with `standard_conforming_strings` on the backslash reaches it; S5's per-code-point tests are the proof and must be green at this sha in qa's run. Editing 0029's text is safe only because no database outside tests has applied it; it must not change again after the merge |
+| f330ec3d L1 | pass | `entityName` refuses `\p{Cc}` and the ranges U+202A to U+202E and U+2066 to U+2069 (written as backslash-u escapes in one negated class, `u` flag); unit test per code point plus five non-Latin names accepted; an API test; red 9/10 then green (qa) |
+| eef87102 0029's regex as `\u` escapes | pass | The class is now `[[:cntrl:]` plus the ranges U+202A to U+202E and U+2066 to U+2069, written as backslash-u escapes, in ASCII. Postgres's advanced regex reads `\uXXXX` inside a bracket, and with `standard_conforming_strings` on the backslash reaches it; S5's per-code-point tests are the proof and must be green at this sha in qa's run. Editing 0029's text is safe only because no database outside tests has applied it; it must not change again after the merge |
 | b1c38acc switcher key | pass | The layout's switcher data is `switcher` (ids and labels only, none for a held session); no new field |
 | 232d48e2 / 868bd46a / 0fc25d9f Confirm it's you | pass | `AltMethods` only moves the two existing buttons (passkey, backup code) into a shared component; same handlers, no method added or removed, no secret in props |
 | Literal bidi characters | pass | My own scan of every tracked file at 232d48e2 for U+202A–202E and U+2066–2069: zero in text files (hits only inside JPEG and PDF bytes) |
@@ -98,5 +98,5 @@ shows an editor can insert them unnoticed. The guard, for POLY-134:
 - Scans every tracked text file (`git ls-files`, skipping files git treats as binary) for U+202A–U+202E and U+2066–U+2069 and fails
   with `path:line` for each hit. No allowlist: tests and code write these as `\u` escapes or `String.fromCodePoint`.
 - Runs on every PR (all paths), in the existing guard job.
-- `[red]`: a planted file containing U+202E fails the job; the same text written as `U+202E` passes.
+- `[red]`: a planted file containing U+202E fails the job; the same character written as its ASCII escape text passes.
 - The marks in (a) are not scanned for.
