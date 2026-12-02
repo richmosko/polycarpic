@@ -9,7 +9,9 @@ FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b
 # CVE-2026-124709 (HIGH): the pinned base ships OpenSSL 3.5.9-r0, and the 2.11.9 tag on the registry is this same digest. A floor, not `=`:
 # Alpine's index keeps one version per branch (3.5.10-r0 had already replaced the fixing 3.5.9-r2 on 2026-12-01), so an exact pin stops
 # resolving at the next release. From the base's own signed repositories only. Drop the line when the pinned base carries 3.5.9-r2 or later.
-RUN apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'
+# CVE-2026-140044 (HIGH): the same base ships busybox, busybox-binsh and ssl_client 1.37.0-r31; fixed in 1.37.0-r32. A floor for the same reason.
+# Drop these three when the pinned base carries 1.37.0-r32 or later.
+RUN apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 # A locked placeholder account (random password nobody holds) so the Caddyfile adapts without the secret. Compose
