@@ -26,7 +26,7 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
 | B3 forged revoke | met; red shown | `tests/db/web-server.test.ts` "POLY-134 B3": same urlencoded form, only Origin changes; both session rows counted in the database; positive case revokes. Red on `trustedOrigins: ['*']` (`red-run.md` B3) |
 | B4 PRD | met | `docs/PRD/index.html` eight nav items (1c645060) |
 | B5 + E1, E2 | met in code; red C2 | `migrations-check.ts:72-85`: every `EXECUTE` not followed by `ON`/`FUNCTION`/`PROCEDURE` needs `'…'` then `;`, so adjacent literals, prefixes, dollar quotes, `INTO`, `USING` fail; pin bound to the file name, spent once, exact after comment removal and whitespace collapse. Tests: each refused form by id, permitted forms, role checks still read the literal, pin elsewhere, six variants, E1 doubled, E2 case and quoting, the real folder clean |
-| B6 bidi guard | **C1**; red C2 | `check-bidi.mjs` reads `git ls-files -z`, fails closed if git fails, prints path:line:col, no allowlist; character class built at run time; step in the always-on `guard` job. The NUL skip is C1 |
+| B6 bidi guard | met (C1 closed at 3c0adabc); red C2 | `check-bidi.mjs` reads `git ls-files -z`, fails closed if git fails, prints path:line:col, no allowlist; character class built at run time; step in the always-on `guard` job. A NUL byte skips only files without a source or text extension; the planted `.ts` with a NUL and U+202E now exits 1 with path:line:col (seceng, rerun on 3c0adabc); qa red 7 of 39 at 0c8d8fd0 |
 | B7 mail | met in code; red C2 | `templates.ts` `LINK_SHAPED` adds a dotted quad over the four dot forms; `mail.test.ts` checks the rendered mails for the quads and keeps `Fund 2.0`, `v1.2.3`, `Trust 2024.1` |
 | B8 planted faults | met | `red-run.md` B8: held press (4 plants), O6 corpus, C5.3, and SC 7.14's token-prefix case, where the old test stayed green and two cases were added (6839d121), red on a separate `invalid` answer |
 | B10 Secure cookies | met in code; red C2 | `sidebar-state.ts`, `theme.ts` add `; Secure` on https only; `sidebar-state.test.ts`, `theme.test.ts` assert the exact strings on http and https, no `Domain`/`HttpOnly`, ≤ 400 days |
@@ -40,3 +40,10 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
 - **F2 (B7)** `\d` is ASCII in JS, so a dotted quad in full-width digits is kept. No known client links one; note only.
 - **F3 (B8, C5.3)** the plant went red on the dialog assertion; the `writes` assertion after it was not reached by any plant.
   Acceptable: the dialog cannot reopen without the change unapplied. Note only.
+
+## Re-check @ 3c0adabc
+
+- **C1 closed.** `check-bidi.mjs` scans a file with a source or text extension, or none (dotfiles included), whatever bytes it holds.
+  The NUL skip stays for the rest. The extension test is case-sensitive, so a `.TS` or `.MD` file with a NUL byte is still
+  skipped. No such file is tracked, and the toolchain does not load an upper-case `.TS` or `.SQL` file. Note only.
+- **C2 open**: the red-run rows for B1, B2, B5 (E1, E2), B6 (C1), B7 and B10.
