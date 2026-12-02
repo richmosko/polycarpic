@@ -29,6 +29,7 @@
     if (busy) return;
     busy = true;
     error = '';
+    pkError = '';
     try {
       const r = await api('POST', path, { code: value });
       if (r.ok) return go(false);

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { withEntity } from './shell-data';
 
   // The Settings section row (DESIGN § Settings landing): two plain links to fixed in-app paths; the current one is marked.
   const sections = [
@@ -12,6 +11,6 @@
 
 <nav aria-label="Settings" class="border-border mb-5 flex gap-5 overflow-x-auto border-b [scrollbar-width:none]">
   {#each sections as [label, path] (path)}
-    <a href={withEntity(path, page.data.current ?? null)} aria-current={page.url.pathname === path ? 'page' : undefined} class={link}>{label}</a>
+    <a href={path} aria-current={page.url.pathname === path ? 'page' : undefined} class={link}>{label}</a>
   {/each}
 </nav>
