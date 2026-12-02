@@ -61,3 +61,15 @@ Kinds: **fix before merge** = untrue, broken, or unlike the drawing in a way a u
 ## Counts
 
 Fix before merge: 2 (row 12 icon; row 07 scrim). Shot needed before merge: 1 (phone sheet at 390). Follow-up: 4. Matches: 9 of 10 states at 390, 9 of 12 at desktop, 4 of 4 emails.
+
+## Re-check at 7c61b7b5
+
+frontend-177's re-shots: 07 (desktop and 390), 12 (unnamed form) and 12b (the signed-in-again line), 16 (phone menu sheet at 390), light and dark.
+
+| Row | Result | Evidence |
+|---|---|---|
+| 12: icon on the "Nothing was changed" line | fixed | Lucide `info` in `--muted-foreground` at 390 and desktop, both modes; 12b "You’re signed in again. Nothing has been sent yet." carries `info` too, which is right (nothing applied) |
+| 07: scrim over the illustration | withdrawn, no defect | measured by frontend-177: the overlay is topmost over the whole 1280×800 viewport at 40% black, and the art's mean RGB falls by ×0.6 when the panel opens. The art is dark, so the dimming is hard to see. Follow-up: use the phone sheet's scrim (`oklch(0.12 0.01 230 / 48%)` with a 3px backdrop blur) for every modal, so dark content behind it reads as covered |
+| Shot needed: phone menu sheet (178-1, 178-2 at 390) | match | dark: the current item "Entities" in `--sidebar-accent-foreground` blue on `--sidebar-accent`, semibold; the avatar a `--secondary` circle with a blue initial. Light: likewise with the light-mode tokens |
+
+Fix before merge left: 0. Follow-ups: 5 (the four above and the shared modal scrim).
