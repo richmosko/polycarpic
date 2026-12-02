@@ -1,7 +1,7 @@
 ---
 id: POLY-183
 title: Caddy image: busybox CVE
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [process/cairn/issues/POLY-183.md, process/cairn/issues/POLY-180.md, process/cairn/issues/POLY-106.md, infra/caddy/**, infra/lint/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/SECURITY/**, docs/*/*.pdf, process/STATE.md, process/cairn/reviews/POLY-183/**]
 labels: [infra, security]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/189
 created: 2026-12-02
 updated: 2026-12-02
 ---
@@ -36,3 +36,7 @@ Feature started. Branch: `feature/poly-183-caddy-busybox-cve`.
 Box fact for seceng's review point 3 (read-only, 2026-12-02 08:40Z, `polycarpic-edge-caddy-1` on staging): `docker top` shows one process, `caddy run --config /etc/caddy/Caddyfile --adapter caddyfile`, as uid 10010; `docker inspect` shows Entrypoint null, Cmd `caddy run …`, User 10010:10010, read-only root, CapDrop ALL, no-new-privileges. No shell, `httpd` or `wget` runs in it. Staging's app was `sha256:d5f0bf246925`, deployed 05:51Z, healthy: still the image from before POLY-181.
 
 seceng's verdict (`process/cairn/reviews/POLY-183/security-review.md` @ ffd071c6): the change adds only the fixed packages; the local scan is enough to merge on; nothing reaches the flaw on the running edge; the signed edge tag can wait for the Principal and is due by 2026-12-09 under INFRA's patch rule.
+
+### @team-lead — 2026-12-02
+
+Checks green on 275df889 (run 46843686855); seceng passed 43146051. Merging via PR #189 on the Principal's word (2026-12-02). Closing; the build on main and the box are read under POLY-106.

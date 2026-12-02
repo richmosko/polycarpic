@@ -15,13 +15,8 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Caddy image: busybox CVE
-- **Issue:** `POLY-183` (cairn)
-- **Milestone:** `POLY-M1`
-- **Branch:** `feature/poly-183-caddy-busybox-cve`
-- **Started:** 2026-12-02
-- **Goal:** The Caddy image passes the build's vulnerability scan again, so `main` builds and staging deploys POLY-181 (merged via PR [#187](https://github.com/richmosko/polycarpic/pull/187)).
-- **Status:** In Progress
+_None. POLY-183 (Caddy image: busybox CVE) merged 2026-12-02 via PR [#189](https://github.com/richmosko/polycarpic/pull/189) — INFRA 1.3.55, SECURITY 1.33.3; no migration; the running edge keeps the old packages until the Principal cuts `edge-4` (due by 2026-12-09), tracked on POLY-106._
+
 - **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
 
 ## Releases
