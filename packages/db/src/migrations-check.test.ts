@@ -185,6 +185,25 @@ test('B5 E2: a comment inside the pinned statement is removed before the compare
   expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace('EXECUTE pg_catalog', 'EXECUTE /* x */ pg_catalog')))).not.toContain('dynamic-execute');
 });
 
+// POLY-134 verdict V1: FUNCTION and PROCEDURE are unreserved, so `EXECUTE function;` can run a variable of that name.
+test.each([
+  ['a variable named function', `DO $$ DECLARE function text := 'SE' || 'T ROLE x'; BEGIN ${EX} function; END $$;`],
+  ['a variable named procedure', `DO $$ DECLARE procedure text := 'SE' || 'T ROLE x'; BEGIN ${EX} procedure; END $$;`],
+  ['function in a concatenation', `DO $$ BEGIN ${EX} function || ''; END $$;`],
+  ['FUNCTION in upper case, no name', `DO $$ BEGIN ${EX} FUNCTION; END $$;`],
+])('V1: %s is refused as dynamic-execute  [red if: the trigger exemption needs no name and (]', (_n, sql) => {
+  expect(dyn('f.sql', sql)).toContain('dynamic-execute');
+});
+
+test.each([
+  ['a plain name', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} FUNCTION f();`],
+  ['a schema-qualified name', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} FUNCTION app.f();`],
+  ['a quoted name', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} FUNCTION "app"."f g"();`],
+  ['a name before a space and (', `CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW ${EX} PROCEDURE app.f ('a');`],
+])('V1: the trigger form still passes: %s  [red if: a real trigger is refused]', (_n, sql) => {
+  expect(dyn('f.sql', sql)).not.toContain('dynamic-execute');
+});
+
 test('the migration folder has no problems', () => {
   expect(checkFolder(fileURLToPath(new URL('../migrations', import.meta.url)))).toEqual([]);
 });
