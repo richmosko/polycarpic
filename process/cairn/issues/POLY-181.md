@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: frontend-lead
-paths: [process/cairn/issues/POLY-181.md, process/cairn/issues/POLY-155.md, process/cairn/milestones/POLY-1.0.md, apps/web/src/lib/**, apps/web/src/routes/sign-in/second-step/**, apps/web/src/routes/settings/**, apps/web/src/app.css, apps/web/tests/**, apps/web/package.json, apps/web/eslint.config.js, tests/layers/**, docs/DESIGN/**, docs/SECURITY/**, docs/*/*.pdf, process/cairn/reviews/POLY-181/**, process/STATE.md, process/DECISIONS.md]
+paths: [process/cairn/issues/POLY-181.md, process/cairn/issues/POLY-155.md, process/cairn/issues/POLY-143.md, process/cairn/milestones/POLY-1.0.md, apps/web/src/lib/**, apps/web/src/routes/sign-in/second-step/**, apps/web/src/routes/settings/**, apps/web/src/app.css, apps/web/tests/**, apps/web/package.json, apps/web/eslint.config.js, tests/layers/**, docs/DESIGN/**, docs/SECURITY/**, docs/*/*.pdf, process/cairn/reviews/POLY-181/**, process/STATE.md, process/DECISIONS.md]
 labels: [frontend, polish]
 priority: P2
 pr: null
