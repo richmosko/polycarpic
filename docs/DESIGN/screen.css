@@ -145,7 +145,7 @@ h1, h2, h3, .heading {
   width: 256px;
   background: var(--popover);
   color: var(--popover-foreground);
-  border: 1px solid var(--border);
+  border: 1px solid var(--popover-border);
   border-radius: var(--radius-md);
   box-shadow: 0 8px 24px oklch(0 0 0 / 20%);
   padding: 6px;
@@ -456,7 +456,7 @@ h1, h2, h3, .heading {
   width: 256px;
   background: var(--popover);
   color: var(--popover-foreground);
-  border: 1px solid var(--border);
+  border: 1px solid var(--popover-border);
   border-radius: var(--radius-md);
   box-shadow: 0 8px 24px oklch(0 0 0 / 20%);
   padding: 6px;
@@ -479,15 +479,39 @@ h1, h2, h3, .heading {
   cursor: pointer;
 }
 .popover-item .icon { flex-shrink: 0; color: var(--muted-foreground); }
-.popover-item:hover { background: var(--accent); color: var(--accent-foreground); } /* hovers on --accent, never --muted (--muted = the page) */
-.popover-item:hover .icon { color: var(--accent-foreground); }
+/* Every enabled menu item: the pointer cursor (never the text-select
+   I-beam; the label is not selectable), and one highlight for pointer
+   hover and keyboard focus alike. In the product the highlight follows
+   the menu primitive's own data-highlighted attribute, which marks the
+   item under the pointer and the item keyboard focus is on. Fill --accent,
+   never --muted (--muted = the page): 1.11:1 against the white popover in
+   light mode, where the label and icon also turn --accent-foreground
+   (4.92:1), and 1.68:1 against the dark popover (label 5.46:1). */
+.popover-item { user-select: none; -webkit-user-select: none; }
+.popover-item:hover,
+.popover-item:focus-visible,
+.popover-item[data-highlighted] { background: var(--accent); color: var(--accent-foreground); outline: none; }
+.popover-item:hover .icon,
+.popover-item:focus-visible .icon,
+.popover-item[data-highlighted] .icon { color: var(--accent-foreground); }
 .popover-item.destructive { color: var(--destructive); }
 .popover-item.destructive .icon { color: var(--destructive); }
-/* Destructive item hover — light: --accent like every item (--destructive
-   4.57:1 on it). Dark: --destructive on dark --accent is only 3.25:1, so
-   the item takes shadcn's own destructive-menu-item treatment instead
-   (bg-destructive/20): 4.64:1. */
-.dark .popover-item.destructive:hover { background: color-mix(in srgb, var(--destructive) 20%, var(--popover)); }
+/* Destructive item highlight. Light: --accent like every item, the label
+   staying --destructive (4.57:1). Dark: --destructive on dark --accent is
+   only 3.25:1, so the item takes a --destructive tint instead: 15% over
+   the popover, label 4.61:1. */
+.popover-item.destructive:hover,
+.popover-item.destructive:focus-visible,
+.popover-item.destructive[data-highlighted],
+.popover-item.destructive:hover .icon,
+.popover-item.destructive:focus-visible .icon,
+.popover-item.destructive[data-highlighted] .icon { color: var(--destructive); }
+.dark .popover-item.destructive:hover,
+.dark .popover-item.destructive:focus-visible,
+.dark .popover-item.destructive[data-highlighted] { background: color-mix(in srgb, var(--destructive) 15%, var(--popover)); }
+/* Floating surfaces in dark mode: a shadow at 20% does not show on a
+   near-black page, so it deepens; the edge itself is --popover-border. */
+.dark :is(.more-menu, .avatar-popover, .account-menu, .je-popover, .date-menu, .notif-panel) { box-shadow: 0 12px 32px oklch(0 0 0 / 60%); }
 .popover-divider { height: 1px; background: var(--border); margin: 4px 0; }
 /* Settings/Notifications entry points under the avatar popover are
    PROPOSED, not decided (design-system-spec.md § Header). */
@@ -867,6 +891,18 @@ table.data-table td.amount.negative { color: var(--destructive); }
 }
 
 .tabs .tab.active { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px oklch(0 0 0 / 8%); }
+/* Section navigation inside one page area (Settings): links, not a radio
+   group, so it is drawn as an underlined link row and never as the .tabs
+   segmented control, which switches a view in place. The current link has
+   aria-current="page", --foreground ink, semibold, and a 2px --primary rule
+   (4.75:1 against the light page; the neon in dark mode). Other links are
+   --muted-foreground (6.45:1 light, 8.22:1 dark). The row scrolls sideways
+   on a phone rather than wrapping. */
+.subnav { display: flex; gap: 20px; margin: 0 0 20px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.subnav a { margin-bottom: -1px; padding: 8px 2px 10px; border-bottom: 2px solid transparent; font-size: 14px; font-weight: 500; color: var(--muted-foreground); text-decoration: none; white-space: nowrap; }
+.subnav a:hover { color: var(--foreground); }
+.subnav a[aria-current="page"] { color: var(--foreground); font-weight: 600; border-bottom-color: var(--primary); }
+.subnav a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 /* A count badge sits inside the tab label (Transactions). */
 .tabs .tab:has(> .badge) { display: inline-flex; align-items: center; gap: 6px; }
 /* A tab's own URL hash must not scroll its tab row off the top. */
@@ -1834,7 +1870,7 @@ a.badge-muted:hover, a.badge-muted:focus-visible { color: var(--foreground); }
   width: 360px;
   background: var(--popover);
   color: var(--popover-foreground);
-  border: 1px solid var(--border);
+  border: 1px solid var(--popover-border);
   border-radius: var(--radius-md);
   box-shadow: 0 8px 24px oklch(0 0 0 / 20%);
   padding: 6px;
@@ -2032,7 +2068,7 @@ table.data-table tr.je-muted .badge { color: var(--muted-foreground); }
    link to the GL row. A long trail scrolls in the body; the footer stays. In
    product it is anchored to the ID; the styled screen renders it statically
    as the reference, like .account-menu. */
-.je-popover { display: flex; flex-direction: column; width: 400px; max-width: 100%; max-height: min(480px, 80vh); background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); }
+.je-popover { display: flex; flex-direction: column; width: 400px; max-width: 100%; max-height: min(480px, 80vh); background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); }
 .je-popover-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .je-popover-head .je-copy { opacity: 1; }
 .je-popover-meta { color: var(--muted-foreground); font-size: 12px; }
@@ -2055,7 +2091,7 @@ table.data-table tr.je-muted .badge { color: var(--muted-foreground); }
    Presets on the left, a month on the right; picking days replaces the
    preset. In product it opens under the trigger; the styled screen renders
    it statically as the reference, like .account-menu. */
-.date-menu { display: inline-flex; gap: 12px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); padding: 6px; }
+.date-menu { display: inline-flex; gap: 12px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); padding: 6px; }
 .date-presets { width: 160px; border-right: 1px solid var(--border); padding-right: 6px; }
 .date-presets .account-menu-check { margin-left: auto; color: var(--primary); }
 .range-cal { padding: 6px 8px 8px 0; }
@@ -2288,6 +2324,8 @@ ol.backup-codes { margin-top: 0; }
 .more-menu a.popover-item { text-decoration: none; color: inherit; }
 .more-menu a.popover-item.destructive { color: var(--destructive); }
 .popover-item[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.popover-item[aria-disabled="true"]:hover { background: none; color: var(--popover-foreground); }
+.popover-item[aria-disabled="true"]:hover .icon { color: var(--muted-foreground); }
 .member-list-note { font-size: 12px; color: var(--muted-foreground); margin: 8px 0 0; }
 .member-list-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 .member-list-actions .card-sub { flex: 1 1 220px; }
@@ -2300,7 +2338,7 @@ ol.backup-codes { margin-top: 0; }
 /* The notifications panel, opened from the avatar popover: anchored over
    the sidebar's foot on desktop, the screen's width less a margin on a
    phone. */
-.notif-panel { position: fixed; left: 16px; bottom: 72px; width: 400px; max-height: calc(100vh - 96px); overflow-y: auto; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); padding: 12px 16px; z-index: 40; }
+.notif-panel { position: fixed; left: 16px; bottom: 72px; width: 400px; max-height: calc(100vh - 96px); overflow-y: auto; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); padding: 12px 16px; z-index: 40; }
 .notif-panel .notice:first-child { border-top: none; }
 .notif-panel .notice-actions { grid-column: 2 / -1; }
 .offer-terms { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 14px; text-align: left; }
