@@ -11,7 +11,7 @@ labels: [qa]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-27
+updated: 2026-12-01
 ---
 
 The ARCH §11 POLY-M1 close check, run end to end on staging through the real deploy path. It closes the milestone and does not re-test what the feature issues prove.
@@ -24,3 +24,9 @@ The ARCH §11 POLY-M1 close check, run end to end on staging through the real de
 - [ ] An owner raise of an unenrolled viewer is held, and promoted on enrolment (ARCH §3.1c).
 - [ ] Migrations apply in CI and on staging through the real runner as poly_migrator; the app shell renders DESIGN tokens.
 - [ ] Release condition: POLY-91 (held raise) and POLY-90 (the 1 → 2 revocation) have landed before any release with real users. Until then a sole owner can raise an existing member to manager or owner with no second step (seceng F3, POLY-62 review).
+
+## Comments
+
+### @team-lead — 2026-12-01
+
+From POLY-133 (PR #178, 2026-12-01): the phone shell (menu sheet, two-tier top row, entity switcher at 390px) was verified by Playwright at 390×844 and by built screenshots, never by hand on a phone. Add a check on a real iPhone against staging to this issue's run: safe areas, the swipe that closes the sheet, and the account menu opening upward.

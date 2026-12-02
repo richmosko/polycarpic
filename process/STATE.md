@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-133 (Shell entity selector) merged 2026-12-01 via PR [#178](https://github.com/richmosko/polycarpic/pull/178) — ARCH 1.42.0, SECURITY 1.31.1, DESIGN 0.32.0, INFRA 1.3.54; follow-ups are listed in the PR body and filed on a docs branch after the merge._
+_None. POLY-133 (Shell entity selector) merged 2026-12-01 via PR [#178](https://github.com/richmosko/polycarpic/pull/178) — ARCH 1.42.0, SECURITY 1.31.1, DESIGN 0.32.0, INFRA 1.3.54; follow-ups filed as POLY-178, with notes on POLY-106, POLY-118, POLY-134 and POLY-143._
 
-- **Next:** the rest of POLY-M1: POLY-134, POLY-177, then POLY-106. POLY-143 after POLY-M1 closes.
+- **Next:** the rest of POLY-M1: POLY-134, POLY-177, POLY-178, then POLY-106. POLY-143 after POLY-M1 closes.
 
 ## Releases
 
