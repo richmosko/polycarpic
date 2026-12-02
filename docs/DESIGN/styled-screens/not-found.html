@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Styled screen — Page not found, inside the shell</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../screen.css">
+<!-- Page status inside the app shell: what a signed-in user sees when an address leads nowhere (404) or a page fails to load (500). The shell stays whole, so the way on is always in view; the page itself gives one plain sentence on what happened and one clear way on. Rules: design-system-spec.md § Page status. Responsive: at 760px and below this is the phone shell (Open menu, two-tier top row); above it, the docked sidebar.
+States by URL hash:
+#not-found (default): the address matches no page, or names something this user may not see. The two are never told apart. Top-row title "Page not found"; the path asked for (no query string, no fragment) in a quiet chip; one action, Go to Dashboard.
+#error: the page failed on the server. Top-row title "Something went wrong"; a reference code when the server supplies one (the line is left out when it does not); Try again (reloads the same address) first, Go to Dashboard second.
+No sidebar item is current on either state. The page has no actions, so the More actions control is absent at every width.
+Dark: add ?dark to the URL. -->
+<script>
+(function () {
+  if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
+  var states = ['not-found', 'error'];
+  var set = function () {
+    var s = location.hash.slice(1);
+    if (states.indexOf(s) < 0) s = 'not-found';
+    document.querySelectorAll('[data-in]').forEach(function (e) {
+      e.hidden = e.dataset.in.split(' ').indexOf(s) < 0;
+    });
+    document.title = (s === 'error' ? 'Something went wrong' : 'Page not found') + ' · Polycarpic';
+  };
+  addEventListener('DOMContentLoaded', set);
+  addEventListener('hashchange', set);
+})();
+</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="app-sidebar" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="sidebar-top">
+      <div class="brand-lockup"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span class="sidebar-brand-label">Polycarpic</span></div>
+      <button class="sidebar-collapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true" aria-controls="app-sidebar" onclick="document.getElementById('app-sidebar').classList.add('collapsed')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+      <button class="sidebar-expand" type="button" aria-label="Expand sidebar" aria-expanded="false" aria-controls="app-sidebar" onclick="document.getElementById('app-sidebar').classList.remove('collapsed')"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span class="sidebar-expand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg></span><span class="sidebar-tooltip" role="tooltip">Expand sidebar</span></button>
+      <!-- Phone only: closes the sheet; focus returns to Open menu. -->
+      <button class="sheet-close" type="button" aria-label="Close menu" aria-controls="app-sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span class="nav-label">Dashboard</span></a>
+      <a class="nav-item" href="transactions.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></span><span class="nav-label">Transactions</span></a>
+      <a class="nav-item" href="general-ledger.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h6"/><path d="M8 11h8"/></svg></span><span class="nav-label">General Ledger</span></a>
+      <a class="nav-item" href="custodial-accounts.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></span><span class="nav-label">Custodial Accounts</span></a>
+      <a class="nav-item" href="allocation.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span><span class="nav-label">Allocation</span></a>
+      <a class="nav-item" href="tax.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><span class="nav-label">Tax</span></a>
+      <a class="nav-item" href="reports.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="nav-label">Reports</span></a>
+      <a class="nav-item" href="entities.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="nav-label">Entities</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="sidebar-avatar-trigger" id="avatar-trigger" aria-haspopup="menu" aria-expanded="false">
+        <span class="avatar" aria-hidden="true">M</span>
+        <span class="sidebar-user-name">Mosko</span>
+        <span class="sidebar-user-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+      </button>
+    </div>
+  </aside>
+  <!-- Scrim: tapping it closes the sheet. Not focusable; Esc and Close menu are the keyboard routes. -->
+  <div class="menu-scrim" aria-hidden="true"></div>
+  <div class="shell-main" id="shell-main">
+    <div class="topbar">
+      <button class="icon-btn menu-trigger" id="menu-trigger" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="app-sidebar"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></svg></span></button>
+      <div class="topbar-left">
+        <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="not-found"><span class="crumb" aria-current="page">Page not found</span></nav>
+        <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="error"><span class="crumb" aria-current="page">Something went wrong</span></nav>
+      </div>
+      <div class="topbar-right">
+        <div class="more-menu-wrap">
+          <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: Family Trust. Switch entity"><span class="entity-selector-name">Family Trust</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">M</span><span class="avatar">J</span><span class="avatar">A</span></span><span class="entity-selector-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
+        </div>
+      </div>
+    </div>
+
+    <main class="content">
+      <!-- Not found. The heading is the message, not a repeat of the top-row title. -->
+      <section class="page-status" aria-labelledby="ps-title-404" data-in="not-found">
+        <span class="page-status-mark" aria-hidden="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"/><path d="M12 3v3"/><path d="M18 6a2 2 0 0 1 1.387.56l2.307 2.22a1 1 0 0 1 0 1.44l-2.307 2.22A2 2 0 0 1 18 13H6a2 2 0 0 1-1.387-.56l-2.306-2.22a1 1 0 0 1 0-1.44l2.306-2.22A2 2 0 0 1 6 6z"/></svg></span></span>
+        <p class="page-status-code">Error 404</p>
+        <h1 class="page-status-title" id="ps-title-404">There’s nothing at this address</h1>
+        <p class="page-status-body">The link may be mistyped or out of date, or the page has moved. Nothing in your books has changed.</p>
+        <p class="page-status-detail"><code title="/transactions/2026-11/import-review">/transactions/2026-11/import-review</code></p>
+        <div class="page-status-actions">
+          <a class="btn btn-default" href="dashboard.html">Go to Dashboard</a>
+        </div>
+      </section>
+
+      <!-- Server error. Same block; the detail line carries the reference. -->
+      <section class="page-status" aria-labelledby="ps-title-500" data-in="error">
+        <span class="page-status-mark" aria-hidden="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg></span></span>
+        <p class="page-status-code">Error 500</p>
+        <h1 class="page-status-title" id="ps-title-500">This page didn’t load</h1>
+        <p class="page-status-body">Something went wrong on our side, not in anything you did. Try again in a moment.</p>
+        <p class="page-status-detail">Reference <code>7F3K92QD</code></p>
+        <div class="page-status-actions">
+          <a class="btn btn-default" href="#error"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></span>Try again</a>
+          <a class="btn btn-outline" href="dashboard.html">Go to Dashboard</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</body>
+</html>
