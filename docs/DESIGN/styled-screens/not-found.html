@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Styled screen — Page not found, inside the shell</title>
+<title>Styled screen — Page not found and page error, inside the shell</title>
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../screen.css">
 <!-- Page status inside the app shell: what a signed-in user sees when an address leads nowhere (404) or a page fails to load (500). The shell stays whole, so the way on is always in view; the page itself gives one plain sentence on what happened and one clear way on. Rules: design-system-spec.md § Page status. Responsive: at 760px and below this is the phone shell (Open menu, two-tier top row); above it, the docked sidebar.
 States by URL hash:
-#not-found (default): the address matches no page, or names something this user may not see. The two are never told apart. Top-row title "Page not found"; the path asked for (no query string, no fragment) in a quiet chip; one action, Go to Dashboard.
-#error: the page failed on the server. Top-row title "Something went wrong"; a reference code when the server supplies one (the line is left out when it does not); Try again (reloads the same address) first, Go to Dashboard second.
+#not-found (default): status 404. Top-row title "Page not found"; Error 404; one action, Go to Dashboard. The page never shows the address asked for or any error message.
+#error: any status other than 404, drawn here as a failure on /transactions. The top row keeps that page's own title and its sidebar item stays current; no code line, no reference, no error message; Try again (reloads the same address) first, Go to Dashboard second.
 No sidebar item is current on either state. The page has no actions, so the More actions control is absent at every width.
 Dark: add ?dark to the URL. -->
 <script>
@@ -22,7 +22,10 @@ Dark: add ?dark to the URL. -->
     document.querySelectorAll('[data-in]').forEach(function (e) {
       e.hidden = e.dataset.in.split(' ').indexOf(s) < 0;
     });
-    document.title = (s === 'error' ? 'Something went wrong' : 'Page not found') + ' · Polycarpic';
+    document.title = (s === 'error' ? 'Transactions' : 'Page not found') + ' · Polycarpic';
+    var tx = document.querySelector('.sidebar-nav a[href="transactions.html"]');
+    tx.classList.toggle('active', s === 'error');
+    if (s === 'error') tx.setAttribute('aria-current', 'page'); else tx.removeAttribute('aria-current');
   };
   addEventListener('DOMContentLoaded', set);
   addEventListener('hashchange', set);
@@ -64,7 +67,7 @@ Dark: add ?dark to the URL. -->
       <button class="icon-btn menu-trigger" id="menu-trigger" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="app-sidebar"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></svg></span></button>
       <div class="topbar-left">
         <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="not-found"><span class="crumb" aria-current="page">Page not found</span></nav>
-        <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="error"><span class="crumb" aria-current="page">Something went wrong</span></nav>
+        <nav class="breadcrumbs" aria-label="Breadcrumb" data-in="error"><span class="crumb" aria-current="page">Transactions</span></nav>
       </div>
       <div class="topbar-right">
         <div class="more-menu-wrap">
@@ -80,19 +83,16 @@ Dark: add ?dark to the URL. -->
         <p class="page-status-code">Error 404</p>
         <h1 class="page-status-title" id="ps-title-404">There’s nothing at this address</h1>
         <p class="page-status-body">The link may be mistyped or out of date, or the page has moved. Nothing in your books has changed.</p>
-        <p class="page-status-detail"><code title="/transactions/2026-11/import-review">/transactions/2026-11/import-review</code></p>
         <div class="page-status-actions">
           <a class="btn btn-default" href="dashboard.html">Go to Dashboard</a>
         </div>
       </section>
 
-      <!-- Server error. Same block; the detail line carries the reference. -->
+      <!-- Any other status. Same block, generic words. -->
       <section class="page-status" aria-labelledby="ps-title-500" data-in="error">
         <span class="page-status-mark" aria-hidden="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg></span></span>
-        <p class="page-status-code">Error 500</p>
         <h1 class="page-status-title" id="ps-title-500">This page didn’t load</h1>
-        <p class="page-status-body">Something went wrong on our side, not in anything you did. Try again in a moment.</p>
-        <p class="page-status-detail">Reference <code>7F3K92QD</code></p>
+        <p class="page-status-body">Something went wrong while loading it. Try again in a moment, or go to your Dashboard.</p>
         <div class="page-status-actions">
           <a class="btn btn-default" href="#error"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></span>Try again</a>
           <a class="btn btn-outline" href="dashboard.html">Go to Dashboard</a>
