@@ -1,12 +1,12 @@
 ---
 id: POLY-134
 title: Shell security follow-ups
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: frontend-lead
-paths: [apps/web/**, scripts/layers/**, tests/layers/**, docs/SECURITY/**, docs/PRD/**]
+paths: [apps/web/**, apps/migrate/**, packages/**, scripts/layers/**, scripts/**, tests/**, docs/SECURITY/**, docs/PRD/**, docs/ARCH/**, docs/INFRA/**, docs/DESIGN/**, process/cairn/issues/POLY-134*.md, process/cairn/reviews/POLY-134/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, .github/workflows/**, infra/ci/**]
 labels: [frontend, security]
 priority: null
 pr: null
@@ -41,3 +41,7 @@ From POLY-174 (PR #176, 2026-12-01), security follow-ups to fold in here; source
 ### @team-lead — 2026-12-01
 
 From POLY-133 (seceng, `process/cairn/reviews/POLY-133/security-conditions.md`, 2026-12-01): the two older browser-written cookies, `sidebar:state` and `poly-theme`, are set without `Secure` on https. The new `poly-entity` cookie sets it (`entity-hint.ts`, tested in `entity-hint.test.ts`); bring the other two to the same form with the same test.
+
+### @team-lead — 2026-12-01
+
+Feature started. Branch: `feature/poly-134-shell-security-follow-ups`. This umbrella holds five criteria from POLY-128 and about twelve items added from POLY-91, POLY-129, POLY-174 and POLY-133. First step is seceng's inventory (POLY-134a): each item checked against the tree as it is now, then sorted into build in this loop, needs its own review or a Principal decision, or stays filed. Nothing is built before that sort; the estimate follows it.
