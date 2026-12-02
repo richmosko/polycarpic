@@ -2,7 +2,7 @@
 
 **Reviewed sha: `89213633`** (origin's tip; it holds backend's `5c54a4a0` and frontend's `ac9e485e`). Read from the code against `security-conditions.md` S1–S4. The only thing run was `packages/db/src/migrations-check.test.ts` (80 passed, which includes the scan of the real migrations folder) and `infra/ci/check-bidi.mjs` (exit 0). qa's gate is the record for the db and e2e runs.
 
-**Result: pass.**
+**Result: conditional pass.** It becomes a pass when qa lands the no-`Set-Cookie` assertion below and shows it red (S2.3).
 
 | Condition | Result | Evidence |
 |---|---|---|
@@ -13,7 +13,7 @@
 | S1.4 scan, end state | pass | `migrations-check` is clean on the real folder. The test shows `has_schema_privilege('poly_govern','app','CREATE')` is false after 0032, and EXECUTE held only by poly_app and poly_govern, as it was. The regex holds `\u` escapes and no literal bidi character (counted: 0). |
 | S1.5 red cases 1–6 | pass | `tests/db/offers.test.ts`: the six-row pre-existing-rows case run through 0031 → 0032; the `it.each` over the three kinds (seated / left / strips to empty / noisy and 90 characters long); the catalog and schema-CREATE pins; N1/N2 unchanged. |
 | S2.1 no part of the URL | pass | `+error.svelte` reads `page.status` and `page.data.session` only. `pageTitle` returns fixed strings for any status of 400 or more. Its links are `/dashboard` and `/sign-in`, and the other button reloads. `error.html` holds only `%sveltekit.status%`, with no script. `shell.spec.ts:175` sends a marker in the path, the query and the fragment, one request each, and finds none of them in the body. |
-| S2.3 headers | pass | A signed-in 404 asserts `cache-control: no-store` (`shell.spec.ts:163`). There is no load, endpoint or cookie. |
+| S2.3 headers | **open: one assertion** | `no-store` is asserted on a signed-in 404 (`shell.spec.ts:163`). The absence of a `Set-Cookie` is not. qa's reason, that a session refresh may set one, does not hold: web never refreshes the session cookie. Its only `Set-Cookie` write is `clearDead` (`hooks.server.ts:123`, pinned by `hooks.server.authtree.test.ts`), and that runs only for a dead handle, which never reaches a 404. **Required:** in the same signed-in 404 test, `expect(res!.headers()['set-cookie']).toBeUndefined()`, with no exception for the session cookie. Show it red on a temporary `res.headers.append('set-cookie', …)` in `signedInPage()`, reverted by diff, and record the run in `red-run.md`. |
 | S2.4 route discovery | pass | The hook is unchanged: the signed-out and held 303s come before routing. Every status below 500 renders the not-found state. No new 403 is thrown. |
 | S3 R2 removals | pass | Display branches only, as listed in the conditions. |
 | S4 names as text | pass | `NotificationsPanel` renders `{words.text}`. `notices.test.ts:29` keeps `<b>` as literal text for every kind. The tree has no `{@html}`. |
