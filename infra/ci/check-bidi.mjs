@@ -6,7 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const REFUSED = /[‪-‮⁦-⁩]/gu;
+// Built from code points, never written as literals: this file is scanned like any other.
+const REFUSED = new RegExp(`[${String.fromCodePoint(0x202a)}-${String.fromCodePoint(0x202e)}${String.fromCodePoint(0x2066)}-${String.fromCodePoint(0x2069)}]`, "u");
 
 export const bidiHits = (text) => {
   const hits = [];
