@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-134-shell-security-follow-ups`
 - **Started:** 2026-12-02
 - **Goal:** close the batched security follow-ups from POLY-128, POLY-91, POLY-129, POLY-174 and POLY-133 that are small enough to build now, and file the rest where they will be decided.
-- **Status:** In Progress
+- **Status:** In Review — PR https://github.com/richmosko/polycarpic/pull/180
 - **Next:** the rest of POLY-M1: POLY-177, POLY-178, then POLY-106. POLY-143 after POLY-M1 closes.
 
 ## Releases

@@ -1,7 +1,7 @@
 ---
 id: POLY-134
 title: Shell security follow-ups
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: frontend-lead
 paths: [apps/web/**, apps/migrate/**, packages/**, scripts/layers/**, scripts/**, tests/**, docs/SECURITY/**, docs/PRD/**, docs/ARCH/**, docs/INFRA/**, docs/DESIGN/**, process/cairn/issues/POLY-134*.md, process/cairn/reviews/POLY-134/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, .github/workflows/**, infra/ci/**]
 labels: [frontend, security]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/180
 created: 2026-11-10
 updated: 2026-12-01
 ---
@@ -62,3 +62,7 @@ Lead decisions after the inventory (`reviews/POLY-134/inventory.md` @ e90178f1),
 3. **Not built here:** 174.1 (`email_verified` from the first set-up code) becomes its own issue with a seceng review before any build; 174.3 (`accept_offer` order) becomes a note on POLY-112; 174.5 stays on risk R-38's trigger.
 4. **Left for the Principal, not decided by me:** 174.6 (whether a sign-in counts as Confirm it's you) stays as DECISIONS 2026-12-01 has it, theirs to reverse; 174.7 (rate limits held in memory reset on a restart) needs their approval before it is written as an accepted risk. seceng drafts the R-row text; it lands in SECURITY only as they approve it.
 5. Estimate: $35–45 across six sub-issues.
+
+### @team-lead — 2026-12-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/180. Verdict pass (verdict.md @ ff53bb80, V1 closed at 57d7db80); security pass unconditional at 57d7db80; gate green (gate.md @ a4fb63d4); head-match PASS from 99edfe87. Awaiting the PR's own CI run.
