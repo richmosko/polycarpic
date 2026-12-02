@@ -1,14 +1,14 @@
 ---
 id: POLY-178
 title: Shell: polish and cleanup
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: frontend-lead
 labels: [polish, frontend]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/182
 created: 2026-12-01
 updated: 2026-12-01
 ---

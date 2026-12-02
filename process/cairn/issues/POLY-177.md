@@ -1,7 +1,7 @@
 ---
 id: POLY-177
 title: Offers: polish and cleanup
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: frontend-lead
 paths: [apps/web/**, packages/**, apps/migrate/**, tests/**, scripts/layers/**, docs/DESIGN/**, docs/ARCH/**, docs/SECURITY/**, docs/INFRA/**, process/cairn/issues/POLY-177*.md, process/cairn/issues/POLY-178.md, process/cairn/reviews/POLY-177/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, .github/workflows/**, infra/ci/**]
 labels: [polish, tenancy]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/182
 created: 2026-12-01
 updated: 2026-12-01
 ---
@@ -54,3 +54,7 @@ Lead picks, once each, where the design @ 68620781 and the frozen ruling @ 61b6e
 (a) **Offer notices name the member, not the address** (the ruling's Addendum 2 and 0032 as built at f096eb0c stand). A role offer goes to someone who already holds a seat, whose name the owner already sees in the member list, and today's accepted notice already names the person; the address form would make that one worse. Invitation notices keep the address, since an invited person may have no account. seceng-177 rules whether the name may pass through the reader; if it may not, all three fall back to the address. The ux-designer changes the three offer lines in DESIGN to the name.
 (b) **Every status below 500 shows the not-found state; 500 and above the "This page didn't load" state** (Addendum 1 stands). A page that says "didn't load" for a 403 tells the reader something is there. The ux-designer changes § Page status back to that.
 R3 (centred modal) and R4 (no wide-screen "more") already agree. Nothing else is open between the design and the ruling.
+
+### @team-lead — 2026-12-01
+
+PR opened: https://github.com/richmosko/polycarpic/pull/182 (carries POLY-178). Verdict pass on the head (verdict.md @ d70cef23); security pass on the head (4443065e); gate green (gate.md @ 32c46aa5); head-match PASS from 32c46aa5. Awaiting the PR's own CI run.

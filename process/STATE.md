@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-177-offers-and-shell-polish`
 - **Started:** 2026-12-02
 - **Goal:** close the small items POLY-174 and POLY-133 left on the offers screens and the app shell, the not-found page designed first.
-- **Status:** In Progress
+- **Status:** In Review — PR https://github.com/richmosko/polycarpic/pull/182
 - **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes. Open with the Principal: whether risk R-39 (rate limits in memory) also covers the web process's offer limits.
 
 ## Releases
