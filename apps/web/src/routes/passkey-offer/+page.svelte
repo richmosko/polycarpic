@@ -170,5 +170,5 @@
 {/if}
 
 {#if notifications}
-  <NotificationsPanel onclose={() => (notifications = false)} />
+  <NotificationsPanel placement="center" onclose={() => (notifications = false)} />
 {/if}

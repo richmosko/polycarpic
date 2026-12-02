@@ -16,9 +16,7 @@ export const stepUpAction = (o: MyOffer): string => `Accepting the ${o.role} rol
 
 export function setUpCopy(o: MyOffer): { subtitle: string; passwordNote: string } {
   const next = 'Next we email you a code, then you choose a passkey or an authenticator app. If you stop here,';
-  return isRoleOffer(o)
-    ? { subtitle: `You accepted ${inviter(o)}’s offer of the ${o.role} role. Set this up to become ${article(o.role)} ${o.role} of ${o.entityName}.`, passwordNote: `${next} the offer waits for you; you stay a ${o.currentRole} until this is done.` }
-    : { subtitle: `You accepted ${inviter(o)}’s invitation. Set this up to open ${o.entityName}.`, passwordNote: `${next} the invitation waits for you; you’re never added without this.` };
+  return { subtitle: `You accepted ${inviter(o)}’s invitation. Set this up to open ${o.entityName}.`, passwordNote: `${next} the invitation waits for you; you’re never added without this.` };
 }
 
 export const declineCopy = (o: MyOffer): string => (isRoleOffer(o) ? `Decline the ${o.role} role on ${o.entityName}?` : `Decline ${inviter(o)}’s invitation to ${o.entityName}?`);

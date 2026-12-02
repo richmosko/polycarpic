@@ -6,7 +6,7 @@
 // member row in it is data-testid="member-row". Everything else is found by role, label and the drawn text.
 import { expect, test, request as playwrightRequest, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, enrolByAppToCodes, PASSWORD, seed, slot, stampStepUp } from './support.ts';
+import { base, enrolByAppToCodes, iconIn, PASSWORD, seed, slot, stampStepUp } from './support.ts';
 import type { SeededEntities } from './entities-fixtures.ts';
 
 const OWNER_EMAIL = 'ent-mona@e2e.test';
@@ -137,6 +137,7 @@ test.describe('the owner', () => {
     await (await ask()).getByRole('button', { name: 'Lower to viewer', exact: true }).click();
     await expect(row).toContainText('Viewer');
     await expect(page.getByRole('status').filter({ hasText: 'Lee Lower is now a viewer of Ledger Trust.' })).toBeVisible();
+    expect(await iconIn(page.getByRole('status').filter({ hasText: 'Lee Lower is now a viewer of Ledger Trust.' })), 'a real success keeps the check').toBe('check');
     await expect(page.getByRole('dialog'), 'with a fresh check no Confirm it\'s you opens').toHaveCount(0);
     expect(writes).toEqual(['PATCH']);
     await page.reload();
@@ -183,6 +184,7 @@ test.describe('the owner', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: 'Remy Remove was removed from Ledger Trust.' })).toBeVisible();
+    expect(await iconIn(page.getByRole('status').filter({ hasText: 'Remy Remove was removed from Ledger Trust.' })), 'a real success keeps the check').toBe('check');
     expect(answers).toEqual(['DELETE 403', 'DELETE 403', 'DELETE 200']); // POLY-174 R3: was 204
     await page.reload();
     await expect(memberRow(card(page, 'Ledger Trust'), 'Remy Remove')).toHaveCount(0);
@@ -192,8 +194,8 @@ test.describe('the owner', () => {
     await open(page);
     await page.getByRole('button', { name: 'New entity', exact: true }).click();
     const dlg = page.getByRole('dialog', { name: 'New entity' });
-    await expect(dlg).toContainText('Each entity keeps its own books.');
-    await expect(dlg).not.toContainText('You can share it with others');
+    // POLY-177 (was: only the first sentence, and "You can share it" absent): the exact two-sentence line.
+    await expect(dlg.getByText('Each entity keeps its own books. You can share it with others once it exists.', { exact: true })).toHaveCount(1);
     await expect(dlg.getByRole('radiogroup', { name: 'Type' }).getByRole('radio')).toHaveText([/^\s*Person/, /^\s*Trust/, /^\s*Business/, /^\s*Household/, /^\s*Holding/]);
     // It opens with no type chosen (part1-wording.md): no classification yet, and Create is unavailable with its reason.
     await expect(dlg.getByRole('radio', { checked: true })).toHaveCount(0);

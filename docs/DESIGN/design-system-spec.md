@@ -310,11 +310,11 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 | Side | Items, in order |
 |---|---|
 | **Left** | Current page view **>** breadcrumbs (`.breadcrumbs`). No icon and no separator before it: the expand/collapse control lives in the sidebar's brand row (§ Sidebar). |
-| **Right** | Entity selector (name + avatar cluster) → vertical separator → "more" icon (Lucide `ellipsis-vertical`, `.more-menu-wrap`) |
+| **Right** | Entity selector (name + avatar cluster) → vertical separator → "more" icon (Lucide `ellipsis-vertical`, `.more-menu-wrap`), the last two only on a page with at least one action |
 
 - **Breadcrumbs are the only place a page's title renders** — screens do not repeat it as an on-page heading. Most screens have a single crumb; the account register is the multi-crumb example ("General Ledger **>** Bank Y checking").
 - **AI/agent, search, notifications, and a settings gear are not in this row.** They are not deleted as product surfaces — ARCH §2.4 keeps Search and Notifications as real screens/overlays and Settings as a real screen — only their *entry point in the top row* is absent. **Where they go instead is proposed, not decided:**
-  - **Settings, Notifications** — proposed as items under the avatar popover (see § Sidebar). Marked "proposed" in the styled screens (`.proposed-tag`).
+  - **Settings, Notifications** — items in the avatar popover (see § Sidebar).
   - **Search** — proposed via a keyboard shortcut, plus a "Search…" entry in the "more" menu where relevant. No specific key combination chosen yet. Whatever surface ships, a Journal ID is a search key (§ General Ledger: tree & register).
   - **AI/agent** — no entry point proposed; no icon or disabled placeholder exists anywhere.
 - **The "more" menu is contextual per page view** — its contents are that page's global actions, not a fixed list. Defined per screen:
@@ -330,7 +330,7 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 | Entities | *(none specified yet — "+ Invite member" stays inline per-row)* |
 | Settings | *(none — this screen has no further global action of its own)* |
 
-  A screen with no defined actions still shows the "more" icon (consistent chrome), and its menu is empty when opened rather than hidden. Dashboard and Transactions show the menu "open" in the styled screens as the reference, the same "shown open as reference" convention as the avatar popover.
+  **The "more" control renders only when the page has at least one action, at every width.** A page with none shows neither the icon nor the separator before it, and the entity selector ends the row. An icon that opens an empty menu is a dead control: it costs a click and a screen-reader stop and offers nothing. The phone follows the same rule (§ Phone shell → More actions). Dashboard and Transactions show the menu "open" in the styled screens as the reference, the same "shown open as reference" convention as the avatar popover.
 - **Entity selector / avatar cluster** — the first item in the top row's right-justified group.
 
 **Avatar cluster.** Overlapping circles representing the entity's membership:
@@ -353,7 +353,7 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 
 **Composition, top to bottom:**
 1. **Brand row** (`.sidebar-top`) — the seedling mark + "Polycarpic" wordmark, plus the expand/collapse control (below). Collapses to the mark alone in the icon rail.
-2. **Nav** (`.sidebar-nav`) — eight flat items (see § Sidebar information architecture). Settings is not a sidebar item; its entry point is a proposed avatar-popover item.
+2. **Nav** (`.sidebar-nav`) — eight flat items (see § Sidebar information architecture). Settings is not a sidebar item; its entry point is an avatar-popover item.
 3. **Avatar trigger** (`.sidebar-bottom`) — opens a user-menu popover to its right (see below). Collapses to the avatar circle alone in the icon rail.
 
 **Expand/collapse cue — in the brand row (the gemini.google.com pattern).** The expand/contract icon sits on the right of the sidebar, inline with the logo; when contracted, the rail shows just the logo, and on hover that logo switches to the expand icon.
@@ -370,18 +370,30 @@ Why here rather than in the top row: the control sits on the thing it controls, 
 
 **Avatar popover.** The sidebar's bottom item (`.sidebar-avatar-trigger`) opens a popover to the RIGHT of the trigger, bottom-aligned with it (`left: calc(100% + 8px); bottom: 0`), as in the sidebar-07 block's own user menu (https://ui.shadcn.com/view/new-york-v4/sidebar-07). The same in the collapsed icon rail: it opens to the right of the icon-only trigger.
 
-| Order | Item | Status |
-|---|---|---|
-| 1 | Profile | decided |
-| 2 | **Settings** | **proposed** — entry point not decided, see § Header |
-| 3 | **Notifications** | **proposed** — same caveat |
-| 4 | Preferences | decided |
-| 5 | Theme | decided |
-| 6 | Keyboard shortcuts (not offered at 760px and below) | decided |
-| — | divider | |
-| 7 | **Log out** (last, `--destructive`-styled) | decided |
+| Order | Item | Lucide icon | Notes |
+|---|---|---|---|
+| 1 | Profile | `user` | `aria-disabled`, muted, while the page does not exist |
+| 2 | Settings | `settings` | |
+| 3 | Notifications | `bell` | |
+| 4 | Preferences | `sliders-horizontal` | `aria-disabled`, muted, while the page does not exist |
+| 5 | Theme | `moon` | **One row** (`.popover-row`): the icon, "Theme", and a Light / Dark / Auto segmented control (`.tabs`, `role="radiogroup"`) at the row's end. Never a submenu or a three-item radio list |
+| 6 | Keyboard shortcuts | `keyboard` | The full label, never "Shortcuts". `aria-disabled`, muted, while the page does not exist. Not offered at 760px and below |
+| — | divider | | The only divider, directly above Log out |
+| 7 | **Log out** | `log-out` | Last, `--destructive`-styled |
 
-Settings/Notifications carry a `.proposed-tag` badge in the styled screens — visually distinct from the decided items, so a reviewer can tell at a glance which parts of this popover are still open questions. Shown "open" as the built reference on `styled-screens/dashboard.html` and `styled-screens/settings.html` (there with Settings marked current, to show its own proposed entry point); every other screen shows the trigger closed. This is a Popover, not a Sheet or Dialog — it doesn't block the rest of the screen and dismisses on outside click (see § shadcn-svelte reuse map for the exact primitive).
+Every item carries its icon, in `--muted-foreground`. The wide-screen popover is 256px wide so the Theme row holds its control on one line. Shown "open" as the built reference on `styled-screens/dashboard.html` and `styled-screens/settings.html` (there with Settings marked current); every other screen shows the trigger closed.
+
+**Shell colours, by token.** The sidebar's own tokens flip with the mode (§ Tokens), so the same names give the drawn colour in both:
+
+| Element | Light mode | Dark mode |
+|---|---|---|
+| Current nav item, fill | `--sidebar-accent` `#303B40` | `--sidebar-accent` `#E3F0F7` |
+| Current nav item, label and icon | `--sidebar-accent-foreground` `#F2F2F3` (10.3:1) | `--sidebar-accent-foreground` `#096FA5` (4.7:1), never near-black |
+| Current nav item, weight | semibold (600) | semibold (600) |
+| Account avatar circle, fill (sidebar trigger 28px, phone sheet 34px) | `--secondary` `#E3F0F7` | `--secondary` `#173C4F` |
+| Account avatar initial | `--secondary-foreground` `#096FA5` | `--secondary-foreground` `#68C3F3` (6.0:1), never grey; the circle is never `--sidebar-border` |
+
+Hover on a nav item uses the same fill and label pair as the current item. The avatar circle uses the page's `--secondary`, not a sidebar token, so it matches the avatar cluster in the top row; in dark mode that gives a deep-blue circle on the light sidebar card (11.0:1 against `--sidebar`). This is a Popover, not a Sheet or Dialog — it doesn't block the rest of the screen and dismisses on outside click (see § shadcn-svelte reuse map for the exact primitive).
 
 ### Phone shell
 
@@ -422,11 +434,38 @@ Thumb reach: Open menu sits top-left, where a phone's nav button is expected; on
 
 **Entity list rows** (every width): a `menuitemradio` row, 52px tall: the entity's initial in a 32px `--secondary` circle, the name over a muted line with the entity type and the user's own role ("Trust · Owner"; the type is omitted when the entity has none), then a `--primary` check on the current entity, whose row also takes the `--accent` fill. A row carries no member cluster: members are loaded for the current entity only. Order: the user's own Person first, then every other entity by name, ignoring case. `#switcher-open` draws the flat list, one row per entity. Where parents exist, § Entities & membership's rule applies: a parent's included entities sit under it (`.entity-children`, indented on a 1px `--border` guide line, to any depth; an entity in two parents under both), and an included entity the user holds no membership on shows a lock and "No access" at the row's end (`.entity-row-lock`) and opens the boundary panel. **Manage entities** closes the list after a divider. Selecting an entity closes the list and re-renders the current screen for it (flow 5.7).
 
+### Page status: not found and server error
+
+What a user sees when an address leads nowhere or a page fails. One error page branches on the status alone: **every status below 500 renders the not-found state** (404, 403 and the rest read the same, so the page never reveals that something exists); **500 and above render the server-error state**. Drawn in `styled-screens/not-found.html` (`#not-found`, `#error`, `#signed-out`; `?dark` for dark; 1280 and 390).
+
+**Never shown:** any part of the URL (path, query or fragment, in text or a `title`) and the error's own message. The address bar already shows the address; echoing it inside the app's frame would let a crafted link put its own text there. The words are fixed per state.
+
+**Signed in, the shell stays whole.** Sidebar (or Open menu on a phone), top row and entity selector render as on any page, so every way on stays in view. No sidebar item is current. The page has no actions, so the "more" control is absent (§ Header).
+
+**The block** (`.page-status`), one centred column, max 480px, no card: the page itself is the message.
+
+| Part | Class | Not found (below 500) | Server error (500 and above) |
+|---|---|---|---|
+| Top-row title (tab title "<title> · Polycarpic") | `.breadcrumbs` | Page not found | Something went wrong |
+| Mark | `.page-status-mark`: 64px tile, `--radius-xl`, `--accent` fill, `--accent-foreground` icon, faint `--border` rings behind it that fade out (decoration, `aria-hidden`) | Lucide `signpost` | Lucide `circle-alert` |
+| Code line | `.page-status-code`: mono, 12px, caps, `--muted-foreground` | Error 404 | none |
+| Heading (`h1`) | `.page-status-title`: `--font-heading`, 30px (24px on a phone), semibold | There’s nothing at this address | This page didn’t load |
+| Body | `.page-status-body`: 15px, `--muted-foreground` | The link may be mistyped or out of date, or the page has moved. Nothing in your books has changed. | Something went wrong on our side, not in anything you did. Try again in a moment. |
+| Way on | `.page-status-actions` | **Go to Dashboard** (`btn-default`, to `/dashboard`) | **Try again** (`btn-default`, Lucide `rotate-cw`; reloads the same address), then **Go to Dashboard** (`btn-outline`) |
+
+The heading is the message, not a repeat of the top-row title; this is the one place a screen carries an on-page heading beside its title (§ Header → "Breadcrumbs are the only place a page's title renders"), because an error has no content of its own to sit under the title. On a phone the column starts 48px under the large title and the buttons stretch to full width, 44px tall, stacked in the same order.
+
+**Signed out** (`#signed-out`; a public or optional-session route that fails, since every other path sends a signed-out visitor to sign-in first): the bare layout (`.auth-form-pane.page-status-bare`), the wordmark top-left (`.auth-logo`), no sidebar or top row, and the not-found block without its last sentence ("Nothing in your books has changed." assumes an account), with **Sign in** as the way on. A server error signed out shows the server-error block with Try again only.
+
+**Static fallback** (the framework's `error.html`, when the shell itself cannot load): the bare layout with the server-error block and **Try again** only; no script, and the status number is the only variable.
+
+**Focus and announcement.** After the navigation, focus goes to the `h1`, as on any new page (§ Phone shell).
+
 ### Sidebar information architecture
 
 "I kind of feel like the transactions, Ledger entries, General Ledger, Custodial Accounts, and security views are mixed together. Needs some conceptual clean up." (From the Principal's sidebar interview.) The underlying issue is a **flow-vs-state conflation**: three pipeline stages (imported transaction → draft → posted journal entry) stacked on one screen, and two different concept layers (the GL abstraction vs. a physical custodial account) sharing one screen behind a silent toggle. The IA separates them.
 
-**Eight flat sidebar items, no nesting, plus one proposed avatar-popover entry (Settings).** The icon-rail collapse works because every item is flat.
+**Eight flat sidebar items, no nesting, plus one avatar-popover entry (Settings).** The icon-rail collapse works because every item is flat.
 
 | # | Nav item | Absorbs | What it is |
 |---|---|---|---|
@@ -438,7 +477,7 @@ Thumb reach: Open menu sits top-left, where a phone's nav button is expected; on
 | 6 | **Tax** | the tax liability view | Per entity and jurisdiction: pending liability, the safe-harbor gap and its status tier, next due date, the custodial prepaid-tax account, the year's installment timeline, and the "Post your payment" action (never "Pay"). The Dashboard's Pending tax liability card links here (§ Allocation, Reports & Settings → Tax; flow 5.4). |
 | 7 | **Reports** | — | Balance Sheet, Income Statement, Cash Flow — the Dashboard's empty-state pattern (§ Component inventory) until POLY-M5 ships statements. |
 | 8 | **Entities** | — | Entity list, memberships, invite, and create — every entity beyond the user's own Person entity is created here (§ Entities & membership). |
-| — *(proposed avatar-popover item, not a sidebar item)* | **Settings** | import scheduling | Batch-import schedule and options, plus app-level preferences. Reached from the avatar popover (proposed, `.proposed-tag`). No sidebar nav item is active on this screen. |
+| — *(avatar-popover item, not a sidebar item)* | **Settings** | import scheduling | Batch-import schedule and options, plus app-level preferences. Reached from the avatar popover. No sidebar nav item is active on this screen. |
 
 There is no "Securities" item (lots live in Custodial Accounts' sub-card; allocation is its own page) and no "Import" item (setup is a Custodial Accounts action; stats live on Transactions; scheduling lives in Settings).
 
@@ -700,10 +739,19 @@ See `styled-screens/entities.html`.
 - **The invitation page** (`/invitation`, `invitation.html`). Login's split layout, pane widened to 520px (`.auth-form-inner--wide`). Signed out: "You’ve been invited to Polycarpic" and two side-by-side cards (`.factor-choice.invite-fork`: I’m new here → Sign up; I have an account → Sign in), naming nothing. Signed in as the invited address: title naming the inviter and the entity, the terms as a description list (`.offer-terms`: Role with its sentence, Your role now for an offer, From, Expires), one line on what Accept asks, **Accept** (primary, full width) and **Decline** (outline), and "Signed in as … Not you? Sign out". An owner offer adds the duties note (`.auth-note`, `info`). One caution note, naming nothing, for every link that cannot be used, including the wrong account, shown only once signed in, with "You’re signed in as …" and Sign out. Signed out, every link, live, dead or garbled, gets the two cards and the page reads nothing; a dead one is refused at Sign up with the same note (`sign-up.html#link-dead`), nothing created.
 - **Role sentences.** Viewer: "Sees balances, activity and reports. Cannot change anything." Manager: "Records and edits transactions and accounts. Cannot change who has access." Owner: "Everything a manager does, plus inviting and removing members and closing the entity." The same text on the invitation page, in the Invite and Offer role dialogs and in the emails.
 - **Entities screen** (`entities-access.html`). **New entity** (primary, page head) opens a dialog: Name, Type as five cards (`.factor-choice.type-choice`, Person / Trust / Business / Household / Holding, one line each), Tax classification. It opens with no type selected and no Tax classification field; **Create entity** is `aria-disabled`, described by "Choose a type." under the form, until a type is chosen, and Tax classification then appears with that type's default (`#new-entity-start`). Cards are ordered your own Person first, then by name, ignoring case; the switcher uses the same order. Each entity card lists its members (`.member-list` of `.member-row`: avatar, name with an optional `.member-sub` line, role badge, `.member-buttons`, row menu `more-horizontal`). Role badges: Owner `badge-default`, Manager `badge-secondary`, Viewer `badge-outline`; Founder `badge-outline badge-sm`. Owners see an **Invitations** list under its own eyebrow with one status line per address. A viewer sees only their own row.
-- **Row menu.** **Offer a role** (`arrow-up`, only roles above the member's), **Lower to …** (`arrow-down`), **Remove from <entity>** (`user-x`, destructive). Lower and Remove confirm once, then open Confirm it's you ("Lowering <member> to <role> on <entity> needs a fresh check.", **Confirm and lower**; "Removing <member> from <entity> needs a fresh check.", **Confirm and remove**, destructive), skipped after a check in the last 5 minutes; Cancel at either step changes nothing and shows nothing. Then the change applies at once, withdraws any open offer to that member, and a `role="status"` line confirms it ("<member> is now a viewer of <entity>." / "<member> was removed from <entity>."). On an entity with two or more owners, Invite member, Offer a role on every row, and owner-row actions are `aria-disabled` with their reason as a visible line; Lower and Remove on a non-owner row stay available. A Google- or GitHub-only account that has to sign in again for the check comes back to Entities with the same confirmation open (§ Invitations and role offers → Accepting, `#lower-returned`).
+- **Row menu.** **Offer a role** (`arrow-up`, only roles above the member's), **Lower to …** (`arrow-down`), **Remove from <entity>** (`user-x`, destructive). Lower and Remove confirm once, then open Confirm it's you ("Lowering <member> to <role> on <entity> needs a fresh check.", **Confirm and lower**; "Removing <member> from <entity> needs a fresh check.", **Confirm and remove**, destructive), skipped after a check in the last 5 minutes; Cancel at either step changes nothing and shows nothing. Then the change applies at once, withdraws any open offer to that member, and a `role="status"` line confirms it ("<member> is now a viewer of <entity>." / "<member> was removed from <entity>."). On an entity with two or more owners, Invite member, Offer a role on every row, and owner-row actions are `aria-disabled` with their reason as a visible line; Lower and Remove on a non-owner row stay available. A Google- or GitHub-only account that has to sign in again for the check comes back to Entities with the same confirmation open (§ Invitations and role offers → Accepting, `#lower-returned`). When the member changed while the owner was signing in, nothing applies and the same status line reads "Nothing was changed. <member>’s access on <entity> changed while you were signing in." (or, with no name to show, "Nothing was changed. That member’s access changed while you were signing in; check the list below."), with Lucide `info` in `--muted-foreground`, never the check: the check is kept for a change that applied.
 - **Dialogs.** Invite member: Email, Role as three stacked cards (`.factor-choice.role-choice`), the next-step sentence; Send invite → Confirm it's you → "Invitation sent to <address>. It expires after 7 days." (`.inline-confirm`, `mail-check`, `role="status"`). Offer role: the roles above the member's, "They’ll be asked to accept, by email and in Polycarpic. Until then they stay <role>. The offer expires after 7 days."; an owner offer adds the caution note on shared ownership before Send. Withdraw confirms once.
 - **Statuses** (owner only, words not colour): Sent · expires <date>; Accepted, waiting for multi-factor authentication; Declined <date>; Expired <date>; Cancelled: the entity now has two owners; Couldn’t join: the new-account limit is reached. A member's open offer: Offered <role> · expires <date>; Accepted <role>, waiting for multi-factor authentication. The offer line is shown to owners, and to the member on their own row; managers and other viewers do not see it.
-- **Finding an offer in the app.** Notifications (`.notif-panel`, opened from the avatar popover; full width less 12px on a phone): one notice per open invitation or offer with View offer, Accept, Decline. Banners (`.link-health-banner.second-step-banner`): on the person's own dashboard for an invitation, on the entity's dashboard for a role offer, and for an accepted invitation waiting for set-up. The member's own row: "Offered <role> by <inviter> · expires <date>". Nothing before sign-in.
+- **Notices to the owner who sent it** say whether an invitation or a role offer was meant. An invitation names the invitee by address (they are not a member); a role offer names the member as the members list does:
+
+| Event | Invitation | Role offer | Meta | Action |
+|---|---|---|---|---|
+| Accepted | <address> joined <entity> as a <role>. | <name> accepted your offer of the <role> role on <entity>. | Joined · <date> / Accepted · <date> | none |
+| Declined | <address> declined your invitation to <entity>. | <name> declined your offer of the <role> role on <entity>. | Declined · <date> | Open Entities |
+| Cancelled (two owners) | Your invitation to <address> for <entity> was cancelled: <entity> now has two owners. | Your offer of the <role> role to <name> on <entity> was cancelled: <entity> now has two owners. | Cancelled · <date> | none |
+| Couldn’t join | <address> couldn’t join <entity>: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite. | does not occur (a member already has an account) | Couldn’t join · <date> | Open Entities |
+
+- **Finding an offer in the app.** Notifications (`.notif-panel`, opened from the avatar popover; full width less 12px on a phone, as a bottom sheet; on the waiting page, which has no avatar, "Decline one" opens it centred in the viewport at desktop as a modal over a scrim, Esc or a click outside closing it and returning focus to "Decline one"): one notice per open invitation or offer with View offer, Accept, Decline. Banners (`.link-health-banner.second-step-banner`): on the person's own dashboard for an invitation, on the entity's dashboard for a role offer, and for an accepted invitation waiting for set-up. The member's own row: "Offered <role> by <inviter> · expires <date>". Nothing before sign-in.
 - **Emails.** Fixed text; the inviter's display name and the entity's name are the only variable parts (plain text, control characters stripped, length-capped, never links). One link, to the invitation page. Wording in index.html 5.17; drawn in `invitation-email.html`.
 - **Limits.** Invitations and offers expire after 7 days (an accepted one waiting for set-up does not). One live offer per member per entity. A per-entity cap on live invitations and a per-owner daily send cap answer "You’ve sent as many invitations as you can for now. Try again tomorrow." The new-account cap is checked at account creation: Sign up's `#cap` note, and the owner's "Couldn’t join" status.
 
@@ -828,7 +876,7 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | **Dialog, near-full-screen** | The journal-entry modal (header + legs) — manual "+ New entry", "Correct entry", Split, and Group & Summarize all reuse this one modal |
 | **Select / Combobox** | Category, tax-treatment tag, jurisdiction pickers; the suggested-offset-leg inline search dropdown (Pending inbox); per-card "show N" limit selector; Journal entries sort selector |
 | **Popover + Range Calendar** | Journal entries date range: presets plus one month grid, opened from a select-like trigger |
-| **Sidebar** | Primary nav, eight flat items (Settings proposed under the avatar popover) — inverted, a floating card (gutter on every side), collapsible to an icon rail, brand row on top (mark + wordmark + collapse control) + avatar-popover trigger on bottom (opens to the right) — see Sidebar information architecture |
+| **Sidebar** | Primary nav, eight flat items (Settings under the avatar popover) — inverted, a floating card (gutter on every side), collapsible to an icon rail, brand row on top (mark + wordmark + collapse control) + avatar-popover trigger on bottom (opens to the right) — see Sidebar information architecture |
 | **Button** | Variants: `default` (primary green fill: the one main action per view), `secondary`, `outline`, `ghost`, `destructive`, and `dark` (a solid `--foreground` fill with `--background` ink: near-black in light mode, near-white in dark). **Rule: never an outline button standing alone on `--background`.** Its `--border` edge is only 1.22:1 on the light page (~1.17:1 dark), so it all but disappears. Outline is for a secondary action set beside a filled one, or inside a card or bar that gives it a surface. A standalone secondary action uses `dark` instead (15.61:1 light / 17.92:1 dark against the page): the OAuth buttons on Login and Sign up, "Continue with Google" and "Continue with GitHub", each with the provider's own glyph. Hierarchy then comes from colour and position, not weight: the dark button is the heavier mass, so the primary stays the only green fill and sits last, after the divider |
 | **Skeleton** | Every async fetch boundary |
 | **Switch** | Settings' on/off preferences (auto-post matched recurring transactions, reduced motion), `.switch[role=switch]` |
@@ -837,7 +885,7 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | **Progress** | Import batch progress, safe-harbor paid-vs-required |
 | **Top row** | Starts right of the sidebar, not full-width, not sticky/bordered, same background token as the content below it: breadcrumb (left); entity selector + separator + "more" menu (right) — see Layout & shell, Header |
 | **Separator** | The top row's vertical divider before the "more" menu |
-| **Popover / DropdownMenu** | Avatar popover at the sidebar's bottom — profile, **Settings (proposed)**, **Notifications (proposed)**, preferences, theme, keyboard shortcuts, Log out last (see Sidebar); the same primitive backs the top row's "more" menu and, without the menu items, the Transactions **journal entry popover** on Posted (header, legs, correction trail, Open in General Ledger) |
+| **Popover / DropdownMenu** | Avatar popover at the sidebar's bottom — Profile, Settings, Notifications, Preferences, Theme (one row), Keyboard shortcuts, Log out last (see Sidebar); the same primitive backs the top row's "more" menu and, without the menu items, the Transactions **journal entry popover** on Posted (header, legs, correction trail, Open in General Ledger) |
 | **Breadcrumb** | The top row's "page title > breadcrumbs" — single crumb on most screens, multi-crumb on drill-downs (the account register) |
 | **Avatar cluster** | Overlapping initials-on-`--secondary` circles in the entity selector — membership at a glance, max 3 + overflow (see Header) |
 | **Landing illustration + feature call-outs** | Home — under the brand app bar: the mountains illustration, then headline, subhead and three feature cards |
@@ -865,8 +913,8 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | Reports nav | `file-text` | |
 | Entities nav | `users` | |
 | Avatar popover: Profile | `user` | |
-| Avatar popover: Settings *(proposed)* | `settings` | |
-| Avatar popover: Notifications *(proposed)* | `bell` | |
+| Avatar popover: Settings | `settings` | |
+| Avatar popover: Notifications | `bell` | |
 | Avatar popover: Preferences | `sliders-horizontal` | |
 | Avatar popover: Theme | `moon` | Light/dark/auto toggle lives behind this item |
 | Avatar popover: Keyboard shortcuts | `keyboard` | |
@@ -930,13 +978,13 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Component / region | shadcn-svelte component or block | Notes |
 |---|---|---|
 | App shell (sidebar + top row) | **Sidebar**, specifically the **sidebar-07** block (`https://ui.shadcn.com/view/new-york-v4/sidebar-07`) | Direct reuse — our brand row ≈ its `SidebarHeader` (team-switcher slot), nav ≈ `SidebarMenu`, avatar trigger + right-opening popover ≈ its `SidebarFooter` pattern almost exactly. Its `SidebarTrigger` is replaced by the brand-row collapse/expand buttons calling the same `toggleSidebar()` |
-| Avatar popover (user menu) | **Popover** + **DropdownMenu** (the popover is the container; its items are a DropdownMenu's item list) | Matches sidebar-07's footer example (avatar + name, opens a menu to the side) closely; two items (Settings, Notifications) are **proposed** |
+| Avatar popover (user menu) | **Popover** + **DropdownMenu** (the popover is the container; its items are a DropdownMenu's item list) | Matches sidebar-07's footer example (avatar + name, opens a menu to the side) closely; Theme is one row holding a segmented control |
 | Breadcrumbs | **Breadcrumb** | Direct reuse — single-crumb pages render a one-item Breadcrumb |
 | Top row separator | **Separator**, vertical orientation | One, before the "more" menu |
 | "More" menu (top row) | **DropdownMenu**, triggered by an `ellipsis-vertical` icon button | Same primitive as the avatar popover, different trigger and contents (per-page global actions, not the user menu) |
 | Search *(proposed entry point)* | **Command** (the `⌘K`-style command palette primitive) | Not a top-row icon — proposed as a keyboard shortcut + a "more"-menu entry, opening the same Command dialog either way; the keyword/account/report-view search domains are three command groups within it |
-| Notification centre *(proposed entry point)* | `custom` | No official shadcn-svelte notification-center block exists; built from **Popover** (container) + **Badge** (unread count) + plain list markup. Its entry point is the avatar popover, proposed |
-| Settings *(proposed entry point)* | **Button** (icon variant), inside the avatar popover | A plain nav affordance (page link, not a menu) nested inside the avatar `DropdownMenu` |
+| Notification centre | `custom` | No official shadcn-svelte notification-center block exists; built from **Popover** (container) + **Badge** (unread count) + plain list markup. Its entry point is the avatar popover |
+| Settings | **Button** (icon variant), inside the avatar popover | A plain nav affordance (page link, not a menu) nested inside the avatar `DropdownMenu` |
 | AI/Agent | — | No entry point proposed yet — not a component-mapping question until there's a surface to map |
 | Icon library | **lucide-svelte** (`https://lucide.dev`, shadcn-svelte's own icon set) | Every icon in § Icon inventory names its exact `lucide-svelte` component |
 | Entity selector | `custom` | shadcn-svelte has no "entity switcher" block; closest primitive is **DropdownMenu**, but the avatar-cluster trigger is bespoke (no shadcn component composes avatars this way) |
@@ -1003,6 +1051,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Entities: members, invitations and offers | `entities-access.html` | sidebar | states `#only-person`, `#new-entity`, `#new-entity-error`, `#setup-first`, `#entities`, `#switcher`, `#row-menu`, `#lower-confirm`, `#lower-confirm-you`, `#lowered`, `#remove-confirm`, `#remove-confirm-you`, `#removed`, `#multi-owner`, `#multi-owner-owner-row`, `#invite`, `#invite-confirm`, `#invite-sent`, `#invite-member`, `#invite-limit`, `#offer-role`, `#offer-owner`, `#pending`, `#withdraw-confirm`, `#offer-withdrawn`, `#notices-owner`, `#member-view`, `#notices-member` |
 | Invitation (`/invitation`) | `invitation.html` | none (split screen, wider pane) | states `#signed-out`, `#invite-new`, `#invite-setup`, `#invite`, `#invite-confirm`, `#invite-provider`, `#offer`, `#offer-confirm`, `#offer-owner`, `#decline-confirm`, `#invite-declined`, `#offer-decline-confirm`, `#offer-declined`, `#already-joined`, `#no-change`, `#unavailable`, `#link-dead`, `#wrong-account`, `#too-many` |
 | Invitation emails | `invitation-email.html` | none (mail mock) | states `#invite`, `#offer` |
+| Page not found, server error | `not-found.html` | sidebar, no nav item active; bare when signed out; open at 390px too, `?dark` for dark | states `#not-found`, `#error`, `#signed-out` |
 | Settings | `settings.html` | sidebar, no nav item active | avatar popover with Settings current; export receipt with ledger fingerprint; Sign-in and multi-factor authentication; Change password, and its too-common refusal (`#change-password`, `#change-password-common`); Delete account; step-up prompt, export receipt with no posted entries, account-deletion choices with the transfer select, Sign-in and multi-factor authentication with none set up, and the emailed-code check before deleting with no multi-factor authentication (references); Confirm it's you with a wrong code, codes paused, a backup code, passkey only and passkey not accepted; a method row while codes are paused |
 | Home | `home.html` | none (public) | — |
 | Login | `login.html` | none (split screen) | states `#invitation-held`, `#in-flight`, `#provider-error`, `#timeout`, `#no-providers`, `#local`, `#busy`, `#passkey-wait`, `#passkey-none`, `#passkey-refused`, `#passkey-held`, `#signed-out` |

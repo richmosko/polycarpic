@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
+import { ICONS } from '../../src/lib/shell/icons.ts';
 
 export const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 export const PASSWORD = 'e2e correct horse battery staple';
@@ -172,4 +173,18 @@ export async function stampStepUp(email: string): Promise<void> {
   process.env.POLY_TEST_SERVER = JSON.stringify(server);
   const { must } = await import('../../../../tests/db/helpers/pg.ts');
   must(`UPDATE public.session SET recent_auth_at = now() WHERE user_id = (SELECT id FROM public."user" WHERE email = '${email.replace(/'/g, "''")}')`, db);
+}
+
+/**
+ * POLY-177: which icon (by its name in lib/shell/icons.ts) the first svg inside `where` draws, read from the shapes it holds; null if none matches.
+ * The icon component sets no name attribute, so a class check would pass a build that draws the wrong shape.
+ */
+export async function iconIn(where: Locator): Promise<string | null> {
+  const drawn = await where.locator('svg').first().evaluate((svg) => Array.from(svg.children).map((c) => [c.tagName.toLowerCase(), Object.fromEntries(Array.from(c.attributes).map((a) => [a.name, a.value]))]));
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  for (const [name, shapes] of Object.entries(ICONS)) {
+    const want = (shapes as { t: string; a: Record<string, string> }[]).map((s) => [s.t, s.a]);
+    if (same(want.map(([t, a]) => [t, Object.entries(a as object).sort()]), (drawn as [string, Record<string, string>][]).map(([t, a]) => [t, Object.entries(a).sort()]))) return name;
+  }
+  return null;
 }

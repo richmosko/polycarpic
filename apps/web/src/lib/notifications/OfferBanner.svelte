@@ -25,10 +25,8 @@
         <strong>{inviter(o)} invited you to {o.entityName} as {a(o.role)}.</strong> Expires {day(o.expiresAt)}.
       {:else if banner.kind === 'offer-open'}
         <strong>{inviter(o)} offered you the {o.role} role here.</strong> You’re {a(o.currentRole!)} now. Expires {day(o.expiresAt)}.
-      {:else if banner.kind === 'invitation-waiting'}
-        <strong>You accepted {inviter(o)}’s invitation to {o.entityName} ({o.role}).</strong> Set up multi-factor authentication to open it: a quick check that it’s really you, usually Face ID or your fingerprint.
       {:else}
-        <strong>You accepted the {o.role} role on {o.entityName}.</strong> Set up multi-factor authentication to start; until then you stay {a(o.currentRole!)}. It’s a quick check that it’s really you, usually Face ID or your fingerprint.
+        <strong>You accepted {inviter(o)}’s invitation to {o.entityName} ({o.role}).</strong> Set up multi-factor authentication to open it: a quick check that it’s really you, usually Face ID or your fingerprint.
       {/if}
     </span>
     {#if o.waiting}

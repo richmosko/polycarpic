@@ -103,7 +103,7 @@ describe('R5.4 the drain against the database: one row sends one mail, a failure
     const mm = memMailer();
     await drain(mm);
     expect(mm.sent).toHaveLength(1);
-    expect(mm.sent[0]).toMatchObject({ to: u.email, subject: 'Your polycarpic password was changed' });
+    expect(mm.sent[0]).toMatchObject({ to: u.email, subject: 'Your Polycarpic password was changed' });
     expect(must(`SELECT sent_at IS NOT NULL FROM app.mail_outbox WHERE id = '${id}'`, e.db).rows[0]![0]).toBe('t');
     await drain(mm);
     expect(mm.sent, 'a sent row is never sent again').toHaveLength(1);
@@ -131,7 +131,7 @@ describe('R5.4 the drain against the database: one row sends one mail, a failure
     const mm = memMailer();
     await drain(mm);
     const mail = mm.sent.find((m) => m.to === u.email)!;
-    expect(mail.subject).toBe('A sign-in method was added to your polycarpic account');
+    expect(mail.subject).toBe('A sign-in method was added to your Polycarpic account');
     const token = /sign-in\/cancel-method#([A-Za-z0-9_-]{43})/.exec(mail.text)![1];
     expect(token).toBeTruthy();
     const h = holds(e, u.id)[0]!;

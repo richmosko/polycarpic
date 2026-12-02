@@ -47,16 +47,16 @@
         <span>{m.me ? 'You' : m.name}</span>
         {#if line}
           <span class="text-muted-foreground text-xs">{line.text}</span>
-        {:else if mine?.waiting}
-          <span class="text-muted-foreground text-xs">Accepted {mine.role}, waiting for multi-factor authentication</span>
-        {:else if mine}
-          <span class="text-muted-foreground text-xs"><strong class="text-foreground font-medium">Offered {mine.role}</strong> by {inviter(mine)} · expires {day(mine.expiresAt)}</span>
         {/if}
       </span>
       <span class="flex flex-wrap items-center justify-end gap-1">
         <span class="{BADGE} px-[11px] py-[3px] text-xs {ROLE_BADGE[m.role]}">{ROLE_LABEL[m.role]}</span>
         {#if showsFounder(entity, m)}<span class="{BADGE} border-border text-foreground px-2 py-px text-[11px]">Founder</span>{/if}
       </span>
+      {#if mine && !line}
+        <!-- Under the whole row, not the name column: the line is long and a phone gives that column little. -->
+        <span class="text-muted-foreground order-last col-start-2 col-end-[-1] text-xs break-words"><strong class="text-foreground font-medium">Offered {mine.role}</strong> by {inviter(mine)} · expires {day(mine.expiresAt)}</span>
+      {/if}
       <span class={ROW_BUTTONS}>
         {#if theirs && line}<LineButtons id={triggerId} {line} about={m.name} {blockedBy} onpress={(kind, id) => onrow(kind, theirs, m, id)} />{/if}
         {#if mine && !mine.waiting}

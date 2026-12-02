@@ -7,7 +7,7 @@ export type Held = { id: string; name: string; role: Role; ownPerson: boolean };
 
 export type Banner =
   | { kind: 'joined'; entity: Held }
-  | { kind: 'invitation-open' | 'offer-open' | 'invitation-waiting' | 'offer-waiting'; offer: MyOffer };
+  | { kind: 'invitation-open' | 'offer-open' | 'invitation-waiting'; offer: MyOffer };
 
 /** `current` is the dashboard's entity, from the address; none is the viewer's own. */
 export function bannerFor(offers: readonly MyOffer[], entities: readonly Held[], current: string | null, joined: boolean): Banner | null {
@@ -18,8 +18,7 @@ export function bannerFor(offers: readonly MyOffer[], entities: readonly Held[],
   const here = offers.filter((o) => (isRoleOffer(o) ? o.entityId === current : own));
   const offer = here.find((o) => o.waiting) ?? here[0];
   if (!offer) return null;
-  const kind = isRoleOffer(offer) ? 'offer' : 'invitation';
-  return { kind: `${kind}-${offer.waiting ? 'waiting' : 'open'}`, offer };
+  return { kind: isRoleOffer(offer) ? 'offer-open' : offer.waiting ? 'invitation-waiting' : 'invitation-open', offer };
 }
 
 const SEES: Record<Role, string> = {

@@ -7,7 +7,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, enrolByAppToCodes, PASSWORD, seed, slot, stampStepUp, watchUrls } from './support.ts';
+import { base, enrolByAppToCodes, iconIn, PASSWORD, seed, slot, stampStepUp, watchUrls } from './support.ts';
 import type { SeededOffers } from './offers-fixtures.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -165,6 +165,14 @@ test('the owner offers a viewer the manager role; the viewer accepts from their 
   await open(page, '/entities');
   const own = memberRow(card(page, 'Offer Trust'), 'You');
   await expect(own).toContainText('Offered manager by Olga Owner');
+  // POLY-177 (row 177-3): at 390 the offer line sits under the name at the row's width, two lines at most (the narrow column was five).
+  await page.setViewportSize({ width: 390, height: 844 });
+  const line = own.locator('span.text-muted-foreground', { hasText: 'Offered manager by' });
+  const [lb, nb, rb, lh] = await Promise.all([line.boundingBox(), own.getByText('You', { exact: true }).boundingBox(), own.boundingBox(), line.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))]);
+  expect(Math.abs(lb!.x - nb!.x), 'the line starts where the name starts').toBeLessThanOrEqual(1);
+  expect(lb!.height, `at most two lines of ${lh}px`).toBeLessThanOrEqual(2 * lh + 1);
+  expect(lb!.width, 'the line takes the row, not the name column beside the badge').toBeGreaterThanOrEqual(rb!.width * 0.6);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(own.getByRole('link', { name: 'View offer', exact: true })).toBeVisible();
   await slot('/second-step/reauth/begin');
   await own.getByRole('link', { name: 'Accept', exact: true }).click();
@@ -304,6 +312,7 @@ test('A2: back from a send, the owner lands on Entities with one line, no dialog
   const writes = await comeBack(ownerPage, { key: 'entities', user: users.owner, at: Date.now() });
   await ownerPage.waitForURL((u) => u.pathname === '/entities');
   await expect(ownerPage.getByRole('status').filter({ hasText: 'signed in again' })).toHaveText('You’re signed in again. Nothing has been sent yet.');
+  expect(await iconIn(ownerPage.getByRole('status').filter({ hasText: 'signed in again' })), 'a line that says nothing was done carries info, not the success check').toBe('info');
   await expect(ownerPage.getByRole('dialog')).toHaveCount(0);
   expect(writes).toEqual([]);
   expect(await keptItem(ownerPage), 'used once').toBeNull();

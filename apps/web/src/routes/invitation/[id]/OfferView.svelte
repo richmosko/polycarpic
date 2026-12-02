@@ -157,7 +157,6 @@
       hasPassword={data.hasPassword}
       resetCodeNeeded={data.resetCodeNeeded}
       onfinish={() => {
-        if (isRoleOffer(offer)) holdRaised(offer.entityId);
         dialog = null;
       }}
       onclose={() => void goto('/passkey-offer')}

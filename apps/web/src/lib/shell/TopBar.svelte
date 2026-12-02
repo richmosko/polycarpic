@@ -4,7 +4,7 @@
   import EntitySelector from './EntitySelector.svelte';
   import Icon from './Icon.svelte';
   import { entityLabel } from './entity-switcher';
-  import { NAV } from './nav';
+  import { pageTitle } from './nav';
   import type { SwitcherEntry } from './shell-data';
 
   // Above 760px one line: breadcrumb left, entity selector right. Below it two tiers (DESIGN § Phone shell): Open menu left and the
@@ -17,7 +17,7 @@
 
   const heldLabel = $derived(page.data.held && page.data.session ? entityLabel({ name: page.data.session.user.name, ownPerson: true }) : undefined);
   const entities = $derived<SwitcherEntry[]>(page.data.switcher ?? []);
-  const title = $derived(NAV.find((n) => n.href === page.url.pathname)?.label ?? 'Polycarpic');
+  const title = $derived(pageTitle(page.url.pathname, page.status));
 </script>
 
 <header

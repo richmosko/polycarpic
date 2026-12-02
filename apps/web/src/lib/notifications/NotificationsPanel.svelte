@@ -10,7 +10,10 @@
   import { NO_NOTIFICATIONS, loadNotifications, markRead, noticeCopy, offerNotice } from './notices';
   import { holdIntent, type MyOffer } from './offer';
 
-  let { onclose }: { onclose: () => void } = $props();
+  // `sidebar`: over the sidebar's foot, where the avatar is. `center`: the waiting page has no avatar, so at desktop it is a modal over a scrim
+  // in the viewport's centre; a phone gets the same bottom sheet either way.
+  let { onclose, placement = 'sidebar' }: { onclose: () => void; placement?: 'sidebar' | 'center' } = $props();
+  const centered = $derived(placement === 'center');
 
   let list = $state<{ offers: MyOffer[]; notices: Notice[] } | null>(null);
   let failed = $state(false);
@@ -41,8 +44,12 @@
 
 <Dialog.Root open={true} onOpenChange={(o) => !o && onclose()}>
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 z-40 max-md:bg-black/40" />
-    <Dialog.Content class="bg-popover text-popover-foreground border-border fixed bottom-[72px] left-4 z-50 max-h-[calc(100svh-96px)] w-[400px] overflow-y-auto rounded-md border px-4 py-3 break-words shadow-lg max-md:right-3 max-md:bottom-3 max-md:left-3 max-md:w-auto">
+    <Dialog.Overlay class="fixed inset-0 z-40 max-md:bg-black/40 {centered ? 'md:bg-black/40' : ''}" />
+    <Dialog.Content
+      class="bg-popover text-popover-foreground border-border fixed z-50 w-[400px] overflow-y-auto rounded-md border px-4 py-3 break-words shadow-lg max-md:top-auto max-md:right-3 max-md:bottom-3 max-md:left-3 max-md:w-auto {centered
+        ? 'top-1/2 left-1/2 max-h-[calc(100svh-48px)] md:-translate-x-1/2 md:-translate-y-1/2'
+        : 'bottom-[72px] left-4 max-h-[calc(100svh-96px)]'}"
+    >
       <Dialog.Title class="text-base font-semibold">Notifications</Dialog.Title>
       {#if failed}
         <p role="alert" class="text-destructive mt-2 text-sm">{FAILED}</p>
@@ -67,7 +74,7 @@
             {@const words = noticeCopy(n)}
             {#if words}
               <li class={item}>
-                <Icon name={n.kind === 'joined' ? 'check' : 'info'} class="text-muted-foreground mt-0.5 size-4" />
+                <Icon name={n.kind === 'joined' || n.kind === 'offer_accepted' ? 'check' : 'info'} class="text-muted-foreground mt-0.5 size-4" />
                 <div><p>{words.text}</p><span class="text-muted-foreground text-xs">{words.meta}</span></div>
                 {#if words.button}
                   <div class="col-start-2"><button type="button" class={outline} onclick={toEntities}>{words.button}</button></div>

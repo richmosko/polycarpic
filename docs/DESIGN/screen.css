@@ -142,7 +142,7 @@ h1, h2, h3, .heading {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  width: 220px;
+  width: 256px;
   background: var(--popover);
   color: var(--popover-foreground);
   border: 1px solid var(--border);
@@ -453,7 +453,7 @@ h1, h2, h3, .heading {
   position: absolute;
   left: calc(100% + 8px);
   bottom: 0;
-  width: 220px;
+  width: 256px;
   background: var(--popover);
   color: var(--popover-foreground);
   border: 1px solid var(--border);
@@ -1016,6 +1016,88 @@ table.data-table td.amount.negative { color: var(--destructive); }
   color: var(--muted-foreground);
   font-size: 13px;
   padding: 8px 0;
+}
+
+/* ---------- Page status: not found (404) and server error (500) inside
+   the shell (styled-screens/not-found.html). The shell stays whole; the
+   content area carries one centred column: a mark on faint rings, the
+   code line (404 only), the message as the heading, one body sentence
+   and the way on. No card: the page itself is the message. ---------- */
+.page-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 480px;
+  margin: 88px auto 48px;
+  position: relative;
+  isolation: isolate;
+}
+.page-status-mark {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-xl);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 28px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-foreground) 16%, transparent), 0 1px 2px oklch(0 0 0 / 6%);
+}
+/* Faint concentric rings behind the mark, fading out: decoration only. */
+.page-status-mark::before {
+  content: "";
+  position: absolute;
+  inset: -128px;
+  z-index: -1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle at center, transparent 0 35px, var(--border) 35px 36px);
+  /* Fades out with distance and below the mark, so no ring runs under the text. */
+  -webkit-mask-image: radial-gradient(circle at center, #000 20%, transparent 72%), linear-gradient(to bottom, #000 46%, transparent 60%);
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(circle at center, #000 20%, transparent 72%), linear-gradient(to bottom, #000 46%, transparent 60%);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.page-status-mark .icon { width: 28px; height: 28px; }
+.page-status-code {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.page-status-title {
+  margin: 0 0 12px;
+  font-family: var(--font-heading);
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+.page-status-body {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.page-status-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.page-status-actions .btn { min-height: 40px; padding: 9px 20px; }
+/* Signed out: the bare layout; the block sits in the pane's upper third. */
+.page-status-bare { min-height: 100vh; min-height: 100dvh; background: var(--background); }
+.page-status-bare .page-status { margin-top: 12vh; }
+@media (max-width: 760px) {
+  .page-status { margin-top: 48px; padding: 0 4px; }
+  .page-status-mark::before { inset: -76px; }
+  .page-status-title { font-size: 24px; }
+  .page-status-actions { flex-direction: column; align-self: stretch; }
+  .page-status-actions .btn { justify-content: center; min-height: 44px; }
 }
 
 /* ---------- Brand app bar: the fixed near-black top bar of every page

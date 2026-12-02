@@ -78,23 +78,20 @@ for (const mode of ['light', 'dark'] as const) {
 test.describe('V7 current Theme choice is visible', () => {
   const cases: [string | undefined, string][] = [[undefined, 'Light'], ['dark', 'Dark'], ['auto', 'Auto']];
   for (const [cookie, label] of cases) {
-    test(`cookie ${cookie ?? 'unset'}: only ${label} is checked and shows a check  [red if: no indicator, indicator on every item, or aria-checked wrong]`, async ({ page, context }) => {
+    test(`cookie ${cookie ?? 'unset'}: only ${label} is checked and its segment is filled  [red if: no indicator, indicator on every item, or aria-checked wrong]`, async ({ page, context }) => {
       if (cookie) await context.addCookies([{ name: 'poly-theme', value: cookie, url: base }]);
       await page.goto(`${base}/dashboard`);
       await page.waitForLoadState('networkidle');
       await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();
       const items = page.getByRole('menuitemradio');
       await expect(items).toHaveText(['Light', 'Dark', 'Auto']);
-      const rows = await items.evaluateAll((els) =>
-        els.map((e) => {
-          const svg = e.querySelector('svg');
-          const r = svg?.getBoundingClientRect();
-          const cs = svg ? getComputedStyle(svg) : null;
-          return { text: e.textContent?.trim(), checked: e.getAttribute('aria-checked'), shown: !!r && r.width * r.height > 0 && cs!.visibility !== 'hidden' && cs!.display !== 'none' };
-        }),
-      );
+      // POLY-178 (was: a check icon on the checked item): Theme is one segmented control, and the selected segment is shown by its fill (ruling R6).
+      const rows = await items.evaluateAll((els) => els.map((e) => ({ text: e.textContent?.trim(), checked: e.getAttribute('aria-checked'), fill: getComputedStyle(e).backgroundColor, bold: getComputedStyle(e).fontWeight })));
       expect(rows.filter((r) => r.checked === 'true').map((r) => r.text)).toEqual([label]);
-      expect(rows.filter((r) => r.shown).map((r) => r.text), 'indicator only on the checked item').toEqual([label]);
+      const on = rows.find((r) => r.checked === 'true')!;
+      const off = rows.filter((r) => r.checked !== 'true');
+      expect(off.map((r) => r.fill), 'the other two segments share one fill').toEqual([off[0]!.fill, off[0]!.fill]);
+      expect(on.fill, 'the selected segment is filled differently').not.toBe(off[0]!.fill);
     });
   }
 });

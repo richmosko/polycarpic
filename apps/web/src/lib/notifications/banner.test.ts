@@ -21,7 +21,10 @@ describe('bannerFor', () => {
   it('shows what waits on set-up before what is unanswered', () => {
     const rows = [offer({ id: 'a' }), offer({ id: 'b', waiting: true })];
     expect(bannerFor(rows, [me], null, false)).toMatchObject({ kind: 'invitation-waiting', offer: { id: 'b' } });
-    expect(bannerFor([offer({ waiting: true, currentRole: 'viewer', role: 'manager' })], [me, trust], 'trust', false)).toMatchObject({ kind: 'offer-waiting' });
+    // POLY-177 R2 (was: kind 'offer-waiting'): no such kind. A role offer cannot wait on set-up (the seat already holds a second step); a fixture that makes one reads as an open offer.
+    const got = bannerFor([offer({ waiting: true, currentRole: 'viewer', role: 'manager' })], [me, trust], 'trust', false);
+    expect(got).toMatchObject({ kind: 'offer-open' });
+    expect(got?.kind).not.toBe('offer-waiting');
   });
   it('takes the joined hint only for an entity the viewer really holds: the address grants nothing [red if: the hint alone draws the banner]', () => {
     expect(bannerFor([], [me, trust], 'trust', true)).toEqual({ kind: 'joined', entity: trust });

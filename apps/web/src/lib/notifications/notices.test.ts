@@ -2,6 +2,7 @@
 import type { Notice } from '@poly/auth/web';
 import { describe, expect, it, vi } from 'vitest';
 import { loadNotifications, markRead, noticeCopy, offerNotice } from './notices';
+import { notice as noticeSchema } from '../api/schemas';
 import type { MyOffer } from './offer';
 
 const notice = (over: Partial<Notice> = {}): Notice => ({ id: 'n1', kind: 'joined', entityId: 'e1', entityName: 'Family Trust', subject: 'Ana Silva', role: 'viewer', createdAt: '2026-12-01T12:00:00.000Z', read: false, ...over });
@@ -13,6 +14,27 @@ describe('an owner’s notice', () => {
     expect(noticeCopy(notice({ kind: 'declined', subject: 'kim@example.com' }))).toEqual({ text: 'kim@example.com declined your invitation to Family Trust.', meta: 'Declined · Dec 1', button: 'Open Entities' });
     expect(noticeCopy(notice({ kind: 'cap_reached', subject: 'ron@example.com' }))).toEqual({ text: 'ron@example.com couldn’t join Family Trust: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.', meta: 'Couldn’t join · Dec 1', button: 'Open Entities' });
     expect(noticeCopy(notice({ kind: 'cancelled', subject: 'ana@example.com' }))).toEqual({ text: 'Your invitation to ana@example.com for Family Trust was cancelled: Family Trust now has two owners.', meta: 'Cancelled · Dec 1', button: null });
+  });
+  // POLY-177 (ruling R1, Addenda 1 and 2; strings: DESIGN design-system-spec.md § Notices, the owner's three offer rows). Each offer kind beside its invitation twin.
+  it('reads an offer\u2019s accepted, declined and cancelled notices by the member\u2019s name, each apart from its invitation twin [red if: an offer reads as an invitation, or the name is an address]', () => {
+    expect(noticeCopy(notice({ kind: 'offer_accepted', subject: 'Ana Silva', role: 'manager' }))).toEqual({ text: 'Ana Silva accepted your offer of the manager role on Family Trust.', meta: 'Accepted \u00b7 Dec\u00a01', button: null });
+    expect(noticeCopy(notice({ kind: 'offer_declined', subject: 'Ana Silva', role: 'manager' }))).toEqual({ text: 'Ana Silva declined your offer of the manager role on Family Trust.', meta: 'Declined \u00b7 Dec\u00a01', button: 'Open Entities' });
+    expect(noticeCopy(notice({ kind: 'offer_cancelled', subject: 'Ana Silva', role: 'owner' }))).toEqual({ text: 'Your offer of the owner role to Ana Silva on Family Trust was cancelled: Family Trust now has two owners.', meta: 'Cancelled \u00b7 Dec\u00a01', button: null });
+    for (const kind of ['offer_accepted', 'offer_declined', 'offer_cancelled'] as const) expect(noticeCopy(notice({ kind, subject: 'x' }))?.text, kind).not.toMatch(/invitation/);
+    for (const kind of ['joined', 'declined', 'cancelled'] as const) expect(noticeCopy(notice({ kind, subject: 'x' }))?.text, kind).not.toMatch(/offer/);
+  });
+  // seceng S4: a member's or an entity's name is data. It comes back inside the sentence as literal text, never as markup.
+  it('a name holding a tag is returned as literal text in each offer line  [red if: a name is turned into markup or escaped away]', () => {
+    for (const kind of ['offer_accepted', 'offer_declined', 'offer_cancelled'] as const) {
+      const c = noticeCopy(notice({ kind, subject: '<b>Ana</b>', entityName: '<i>Trust</i>' }))!;
+      expect(c.text, kind).toContain('<b>Ana</b>');
+      expect(c.text, kind).toContain('<i>Trust</i>');
+    }
+  });
+  it('the notices route\u2019s strict body accepts the three offer kinds and refuses an unknown one [red if: the enum lacks a kind, so the reader\u2019s new value fails the response]', () => {
+    const row = { id: '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6e', entityId: '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6f', entityName: 'T', subject: 'S', role: 'viewer', createdAt: '2026-12-01T12:00:00.000Z', read: false };
+    for (const kind of ['joined', 'declined', 'cap_reached', 'cancelled', 'offer_accepted', 'offer_declined', 'offer_cancelled']) expect(noticeSchema.safeParse({ ...row, kind }).success, kind).toBe(true);
+    expect(noticeSchema.safeParse({ ...row, kind: 'offer_withdrawn' }).success).toBe(false);
   });
   it('says nothing where it has no name to give', () => {
     expect(noticeCopy(notice({ subject: null }))).toBeNull();

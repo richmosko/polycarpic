@@ -412,6 +412,27 @@ test.describe('Settings: linking and unlinking', () => {
     await expect(page.getByRole('dialog', { name: /Confirm it.s you/ })).toBeVisible();
     expect(seen).toEqual([]);
   });
+  // POLY-177 (row 177-5): "Use a passkey instead" on the provider sign-in-again dialog follows the account's passkeys: absent with none, shown with one.
+  test('the provider sign-in-again dialog offers "Use a passkey instead" when the account has a passkey and not when it has none  [red if: the link is always shown, never shown, or keyed on something else]', async ({ page }) => {
+    const u = await linkedUser(page, { fresh: false, signedInAgo: '6 minutes' });
+    await consent(page, () => ({ email: u.email }));
+    const dialog = page.getByRole('dialog', { name: /Confirm it.s you/ });
+    const ask = async () => {
+      await open(page, on('/settings/second-step'));
+      await row(page, 'github').getByRole('button', { name: 'Link GitHub' }).click();
+      await expect(dialog).toBeVisible();
+      // the server answers a provider-only account whose sign-in is older than 5 minutes with recent_sign_in_required, before any factor is checked
+      await dialog.getByLabel('Code from your authenticator app').fill('123456');
+      await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+    };
+    await ask();
+    await expect(dialog).toContainText('Sign in with Google again to confirm.');
+    await expect(dialog.getByRole('button', { name: 'Use a passkey instead' }), 'no passkey, no link').toHaveCount(0);
+    await sql(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('Key', 'pk-${stamp()}', '${u.uid}', 'cred-${stamp()}', 0, 'singleDevice', false, 'internal')`);
+    await ask();
+    await expect(dialog).toContainText('Sign in with Google again to confirm.');
+    await expect(dialog.getByRole('button', { name: 'Use a passkey instead' }), 'one passkey, the link').toHaveCount(1);
+  });
   test('each ?link value shows DESIGN\'s note through /settings, and anything else shows none and is not echoed  [red if: a text or role is wrong, or the query is echoed]', async ({ page }) => {
     const u = await linkedUser(page, { fresh: true });
     for (const [value, role, text] of [
