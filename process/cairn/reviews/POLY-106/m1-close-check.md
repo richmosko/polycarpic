@@ -22,7 +22,7 @@ Other facts read on the box at the same time:
 
 Each step needs a real person: staging's password, real sign-ins, one-time links and a phone. Every command is run in your own terminal, so no link, passphrase or key enters the agent's session. Expect about 40 minutes.
 
-Two accounts are needed. Account A is the one that exists. Account B needs a second email address you can read (your Google and GitHub accounts share one address, so they count as one). Step 4 needs a third address, C.
+Two accounts are needed. Account A is the one that exists. Account B needs a second address you can read. With Gmail you do not need a second mailbox: `you+test1@gmail.com`, `you+test2@gmail.com` and so on all deliver to `you@gmail.com`, and the app treats each as its own account. Step 4 uses a third, C.
 
 Every command that starts with `ssh -i` asks for the operator key's passphrase.
 
@@ -53,7 +53,9 @@ As A, invite B to that entity as a viewer. As B (private window), accept.
 
 Check: B sees exactly that entity and nothing else of A's.
 
-### 4. Held raise (ARCH §3.1c)
+### 4. A raise needs a second step and the member's consent (ARCH §3.1c)
+
+The rule changed after this issue was written. POLY-91 replaced the held raise with a refusal, and POLY-169 made a second step a condition of joining, so a member without one cannot exist through the app. The refusal itself is proven in the database tests (`tests/db/role-raise-refusal.test.ts`). What a person can check:
 
 Print C's sign-up link:
 
@@ -61,9 +63,9 @@ Print C's sign-up link:
 ssh -i ~/.ssh/polycarpic_ed25519 -t polyops@staging.polycarpic.com 'sudo polycarpic-ops cli --staging user invite C@example.com'
 ```
 
-Sign up as C in another private window. If the app lets C in without a second step, leave C without one; if it insists on one before anything else, tell the lead, because this step then needs another route. As A, invite C to the entity as a viewer; as C, accept. As A, raise C to manager.
+Sign up as C in another private window. As A, invite C to the entity as a viewer.
 
-Check: the raise is held, not applied. Then, as C, set up a second step. Check: C is now a manager.
+Check: C cannot accept without setting up a second step. Then, as A, raise C to manager. Check: C's role does not change until C accepts the offer.
 
 ### 5. Two owners (ARCH §3.1b)
 

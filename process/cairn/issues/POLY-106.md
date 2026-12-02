@@ -21,7 +21,7 @@ The ARCH §11 POLY-M1 close check, run end to end on staging through the real de
 - [ ] A user invited by the operator signs in (email and one OAuth provider), creates an entity after the second-step gate, and grants another user a viewer membership; the viewer sees exactly that entity. — waits for the Principal: `process/cairn/reviews/POLY-106/m1-close-check.md` Part 2, steps 1 to 3
 - [x] The RLS battery is green in CI, inversion self-test and pool-reuse test included. — CI run 46838744448, job `db`: `tests/db/battery.test.ts` 8 passed (inversion self-test, pool reuse), pgTAP 14 of 14; `process/cairn/reviews/POLY-106/m1-close-check.md` Part 1
 - [ ] On a two-owner entity, a direct invite, a role raise and a co-owner removal are refused, and the founder cannot drop owner (ARCH §3.1b). — waits for the Principal: `process/cairn/reviews/POLY-106/m1-close-check.md` Part 2, step 5
-- [ ] An owner raise of an unenrolled viewer is held, and promoted on enrolment (ARCH §3.1c). — waits for the Principal: `process/cairn/reviews/POLY-106/m1-close-check.md` Part 2, step 4
+- [ ] An owner raise of an unenrolled viewer is held, and promoted on enrolment (ARCH §3.1c). — superseded: POLY-91 replaced the held raise with a refusal (`tests/db/role-raise-refusal.test.ts`) and POLY-169 made a second step a condition of joining; the Principal saw on staging, 2026-12-02, that C could not accept without a second step and that a raise waits for the member's acceptance. The criterion's wording is left as written.
 - [ ] Migrations apply in CI and on staging through the real runner as poly_migrator; the app shell renders DESIGN tokens. — migrations: met, `process/cairn/reviews/POLY-106/m1-close-check.md` Part 1 (33 of 33 on staging, runner logs in as `poly_migrator`); the shell seen by a person: Part 2 step 1, waits for the Principal
 - [x] Release condition: POLY-91 (held raise) and POLY-90 (the 1 → 2 revocation) have landed before any release with real users. Until then a sole owner can raise an existing member to manager or owner with no second step (seceng F3, POLY-62 review). — POLY-90 done (PR #163), POLY-91 done (PR #174)
 
@@ -38,3 +38,14 @@ From POLY-183 (2026-12-02). Two items land in this issue's run. (1) After POLY-1
 ### @team-lead — 2026-12-02
 
 Feature started. Branch: `feature/poly-106-m1-integration-check`. Tonight: the parts that can be read without the Principal (CI evidence and read-only checks on the staging box); the sign-in walks and the iPhone check wait for the Principal, with a runbook.
+
+### @team-lead — 2026-12-02
+
+The Principal's run on staging, 2026-12-02 (steps 1 to 5 of `process/cairn/reviews/POLY-106/m1-close-check.md`; accounts by Gmail plus-addresses). Reported as behaving properly apart from these findings:
+
+1. **The invitation page has no "decide later".** A person who signs in from an invitation link lands on Accept or Decline with no other way on. Opening the site directly shows the dashboard with the invitation banner, which is the intended fallback; the page needs a link to it.
+2. **A viewer saw no other member of the shared entity**, not even the inviter. `app.my_entity_members` (0029) returns members of every visible entity for any role, so either the page B looked at does not show them or something filters them; to be reproduced.
+3. **A member cannot leave an entity** of their own accord; no control exists and nothing in ARCH describes it.
+4. Criterion 4 (held raise) described a rule that POLY-91 and POLY-169 replaced; the lead did not test the issue's premise against what had merged. Runbook step 4 is rewritten.
+
+Not yet reported: step 6 (`edge-4`) and step 7 (iPhone).
