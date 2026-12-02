@@ -37,6 +37,12 @@ The tip moved to 07e701dc (dcca7b5c: the bidi guard matches extensions case-inse
 `vitest run -c tests/ci/vitest.config.ts` 978 passed (30 files), `cairn check` ok. Red reproduced on e4cf4add: 4 of 43 in `check-bidi.test.ts`
 (`A.TS`, `B.Md`, `db/C.SQL`, `D.Svelte` holding a NUL byte "is still scanned" `[red if: the extension match is case-sensitive]`). Nothing else changed after 7f1f00ae.
 
+## Re-run at the tip dbca8439
+
+Changes since 7f1f00ae: devops-134's C1 (3c0adabc, red 0c8d8fd0: 7 of 39) and case fix, and my C5.3 test reorder (the plant now fails on `writes`, line 320). Re-run: `cairn check`, check-bidi, check-experiments exit 0;
+`tests/layers` 586 passed (21 s); eslint pass; `tests/ci` 978 passed (91 s); `turbo run test --force` pass (14 s); `offers.spec.ts` whole file, 10 passed (57 s). The db
+battery and the rest of e2e were not re-run: no file they read changed after 7f1f00ae (the bidi guard and `offers.spec.ts` are the only code that moved).
+
 ## Records
 
 Red runs: `red-run.md` (every build-now row and the two seceng conditions on B5, with sha, command and failing message). The web build used by
