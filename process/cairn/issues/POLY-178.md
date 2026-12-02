@@ -1,7 +1,7 @@
 ---
 id: POLY-178
 title: Shell: polish and cleanup
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -23,3 +23,9 @@ One batch of small items left by POLY-133 (PR #178), none of them a fault in wha
 - [ ] The wide-screen "more" control follows DESIGN's rule once a page has actions, or DESIGN is changed to say it shows only when a page has any (left unbuilt in POLY-133, ruling Addendum 3).
 - [ ] The not-found page inside the shell is designed and built; today it is a bare "404 Not Found" under the top row.
 - [ ] Built screenshots exist for the drawn states POLY-133 could not capture: no entity, the drill-down back link, and the open "More actions" menu.
+
+## Comments
+
+### @team-lead — 2026-12-01
+
+Started 2026-12-02 inside POLY-177's loop (branch `feature/poly-177-offers-and-shell-polish`, one PR for both); the stages are POLY-177's sub-issues and the records are under `process/cairn/reviews/POLY-177/`.
