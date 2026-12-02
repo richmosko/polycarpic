@@ -32,6 +32,11 @@ export function seedPasskeyUsers(o: Seed): void {
   const pend = user('pend', 'Penny Pending');
   // POLY-174 (SC C2.2): "pending" is a row they accepted (consented_at): a claim alone is neither seated at set-up nor shown as waiting.
   o.must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, claimed_user_id, claimed_at, consented_at) VALUES ('${o.sharedEntityId}', 'pend@e2e.test', 'viewer', '${o.ownerId}', decode('${createHash('sha256').update(randomBytes(32)).digest('hex')}', 'hex'), now() + interval '1 day', '${pend}', now(), now())`, o.db);
+  // POLY-177 (row 177-4): two accepted invitations that wait on set-up, so the waiting page offers "Decline one" and opens Notifications.
+  const pend2 = user('pend2', 'Pia Pending');
+  const second = o.must(`BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Second Co', 'business_pass_through', '${o.ownerId}') RETURNING id; COMMIT;`, o.db);
+  const secondId = (second.rows[0] ?? o.must(`SELECT id FROM public.entity WHERE name = 'Second Co'`, o.db).rows[0])![0]!;
+  for (const entity of [o.sharedEntityId, secondId]) o.must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at, claimed_user_id, claimed_at, consented_at) VALUES ('${entity}', 'pend2@e2e.test', 'viewer', '${o.ownerId}', decode('${createHash('sha256').update(randomBytes(32)).digest('hex')}', 'hex'), now() + interval '1 day', '${pend2}', now(), now())`, o.db);
   // The offer: a password and no second step, own Person only.
   user('olly', 'Olly Offer');
   user('odile', 'Odile Offer');

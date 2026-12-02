@@ -152,6 +152,44 @@ test.describe('auto follows the OS scheme without inline script', () => {
 
 // POLY-178 (ruling R6; §5 row 178-3): the desktop account menu as drawn. Keyboard shortcuts with its icon; Theme one row, three choices
 // in one segmented control that stay menuitemradio, reachable by the arrow keys.
+// POLY-178 (ruling R5, Addenda 1 and 2; §5 row 178-5): a signed-in 404 renders inside the shell, says nothing of the address, and is never stored.
+test.describe('a signed-in 404', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test('status 404 and no-store; DESIGN\u2019s heading in the shell with the sidebar, no current item, and the top bar titled "Page not found"  [red if: Kit\u2019s bare "404 Not Found", a current nav item, or the fallback title "Polycarpic"]', async ({ page }) => {
+    const res = await page.goto(`${base}/no-such-page?q=QMARK-9f3#FMARK-9f3`);
+    await page.waitForLoadState('networkidle');
+    expect(res!.status()).toBe(404);
+    expect(res!.headers()['cache-control']).toBe('no-store');
+    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await expect(page.getByTestId('sidebar').locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'There\u2019s nothing at this address' })).toBeVisible();
+    await expect(page.getByTestId('page-status')).toContainText('The link may be mistyped or out of date, or the page has moved. Nothing in your books has changed.');
+    await expect(page.getByTestId('page-status').getByRole('link', { name: 'Go to Dashboard', exact: true })).toHaveAttribute('href', '/dashboard');
+    await expect(page.getByTestId('top-row').locator('#page-title')).toHaveText('Page not found');
+    await expect(page.getByText('404 Not Found', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('page-status').getByRole('heading', { level: 1 })).toBeFocused();
+    const html = await page.content();
+    for (const marker of ['no-such-page', 'QMARK-9f3', 'FMARK-9f3']) expect(html, marker).not.toContain(marker);
+  });
+  test('a marker in the path, in the query and in the fragment is absent from the HTML of the response, one request each; a percent-encoded tag and U+202E are not echoed  [red if: the page echoes any part of the address]', async ({ request }) => {
+    const bidi = encodeURIComponent(String.fromCodePoint(0x202e));
+    for (const [what, path, marker] of [
+      ['path', '/PATHMARK-4c1/x', 'PATHMARK-4c1'],
+      ['query', '/no-such-page?q=QUERYMARK-4c1', 'QUERYMARK-4c1'],
+      ['encoded tag', '/%3Cb%3EBOLDMARK-4c1%3C/b%3E', 'BOLDMARK-4c1'],
+      ['encoded bidi', `/before${bidi}after`, 'before'],
+    ] as const) {
+      const r = await request.get(`${base}${path}`);
+      expect(r.status(), what).toBe(404);
+      const body = await r.text();
+      expect(body, what).not.toContain(marker);
+      expect(body, what).not.toContain(bidi);
+      expect(body, what).not.toContain(String.fromCodePoint(0x202e));
+      expect(body, what).toContain('There\u2019s nothing at this address');
+    }
+  });
+});
+
 test.describe('the desktop account menu, as drawn', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test('Keyboard shortcuts has an icon and is disabled; Theme is one row; the three choices share one top  [red if: the label stays "Shortcuts", no svg, or Theme is a heading over stacked rows]', async ({ page }) => {

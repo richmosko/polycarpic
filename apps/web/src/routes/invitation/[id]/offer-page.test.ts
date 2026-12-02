@@ -19,7 +19,9 @@ describe('the offer’s words', () => {
   });
   it('words set-up for each kind', () => {
     expect(setUpCopy(invite)).toEqual({ subtitle: 'You accepted Rich Mosko’s invitation. Set this up to open Family Trust.', passwordNote: 'Next we email you a code, then you choose a passkey or an authenticator app. If you stop here, the invitation waits for you; you’re never added without this.' });
-    expect(setUpCopy(offer)).toEqual({ subtitle: 'You accepted Rich Mosko’s offer of the manager role. Set this up to become a manager of Family Trust.', passwordNote: 'Next we email you a code, then you choose a passkey or an authenticator app. If you stop here, the offer waits for you; you stay a viewer until this is done.' });
+    // POLY-177 R2 (was: its own role-offer words): a role offer that ever reaches set-up reads in the invitation's words, and nothing is granted.
+    expect(setUpCopy(offer)).toEqual(setUpCopy(invite));
+    expect(setUpCopy(offer).passwordNote).not.toContain('you stay a viewer');
   });
   it('words Decline and what follows it', () => {
     expect(declineCopy(invite)).toBe('Decline Rich Mosko’s invitation to Family Trust?');

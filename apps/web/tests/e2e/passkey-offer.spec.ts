@@ -72,6 +72,30 @@ test.describe('a new invitee whose claim waits', () => {
   });
 });
 
+test.describe('several accepted invitations wait', () => {
+  test.use({ storageState: 'tests/e2e/.auth/pend2.json' });
+  // POLY-177 (row 177-4, R3): the waiting page has no avatar, so Notifications opens centred at desktop width (the sidebar's corner is the avatar's spot) and as the bottom sheet on a phone.
+  test('Decline one opens Notifications centred in the viewport at 1280 and as a bottom sheet at 390  [red if: the panel opens in the bottom-left corner over the form, or the phone sheet moves]', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${base}/passkey-offer`, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('You accepted 2 invitations');
+    await page.getByRole('button', { name: 'Decline one', exact: true }).click();
+    const panel = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Decline', exact: true })).toHaveCount(2);
+    const b = (await panel.boundingBox())!;
+    expect(Math.abs(b.x + b.width / 2 - 640), `centre x of ${JSON.stringify(b)}`).toBeLessThanOrEqual(8);
+    expect(Math.abs(b.y + b.height / 2 - 400), `centre y of ${JSON.stringify(b)}`).toBeLessThanOrEqual(8);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Decline one', exact: true }).click();
+    await expect(panel).toBeVisible();
+    const s = (await panel.boundingBox())!;
+    expect([Math.round(s.x), Math.round(390 - (s.x + s.width)), Math.round(844 - (s.y + s.height))], 'a sheet 12px from the left, right and bottom edges').toEqual([12, 12, 12]);
+  });
+});
+
 test.describe('O3: a passkey added by a user who already has a method', () => {
   test.use({ storageState: 'tests/e2e/.auth/hilda.json' });
   test('Add a passkey, inside the 5-minute check, creates it and says it signs in from a day later; the database holds it  [red if: it works at once, or the page does not say so]', async ({ page }) => {
