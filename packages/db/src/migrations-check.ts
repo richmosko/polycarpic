@@ -69,12 +69,18 @@ export function checkSql(file: string, raw: string): Problem[] {
   }
   // A built string run by EXECUTE can name a role switch this scan cannot read (POLY-91 AD7). Every EXECUTE that is not
   // EXECUTE ON / FUNCTION / PROCEDURE must carry one plain literal and ';' (the literal is then scanned as text), or be the pinned statement.
+  let pinSpent = false;
   for (const m of sql.matchAll(/\bEXECUTE\b/gi)) {
     const rest = sql.slice(m.index);
     if (/^EXECUTE\s+(?:FUNCTION|PROCEDURE|ON)\b/i.test(rest)) continue;
     if (/^EXECUTE\s+'(?:[^']|'')*'\s*;/i.test(rest)) continue;
     const pin = PINNED_EXECUTE[file];
-    if (pin !== undefined && rest.replace(/\s+/g, ' ').startsWith(pin) && /^\s*;/.test(rest.replace(/\s+/g, ' ').slice(pin.length))) continue;
+    const flat = rest.replace(/\s+/g, ' ');
+    // Spent once per file (seceng E1); the compare is exact in case, quoting and qualifier (E2).
+    if (pin !== undefined && !pinSpent && flat.startsWith(pin) && /^\s*;/.test(flat.slice(pin.length))) {
+      pinSpent = true;
+      continue;
+    }
     add('dynamic-execute', 'an EXECUTE whose argument is not one plain literal is banned');
   }
   let last: string | undefined;

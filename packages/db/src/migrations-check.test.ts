@@ -168,6 +168,23 @@ test.each([
   expect(dyn('0019_step_up.sql', in0019(stmt))).toContain('dynamic-execute');
 });
 
+// seceng Addendum 1 (E1, E2): the pin is spent once per file, and compares case, quoting and qualifier exactly.
+test('B5 E1: the pinned statement twice in 0019 is refused, once  [red if: the pin exempts every copy]', () => {
+  const twice = dyn('0019_step_up.sql', in0019(`${PINNED_STMT}\n    ${PINNED_STMT}`));
+  expect(twice.filter((c) => c === 'dynamic-execute')).toHaveLength(1);
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT)).filter((c) => c === 'dynamic-execute')).toHaveLength(0);
+});
+
+test('B5 E2: the pinned text in another case is refused  [red if: the pin compare ignores case]', () => {
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.toLowerCase()))).toContain('dynamic-execute');
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace('pg_catalog', 'PG_CATALOG')))).toContain('dynamic-execute');
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace('pg_catalog', '"pg_catalog"')))).toContain('dynamic-execute');
+});
+
+test('B5 E2: a comment inside the pinned statement is removed before the compare  [red if: comments are compared]', () => {
+  expect(dyn('0019_step_up.sql', in0019(PINNED_STMT.replace('EXECUTE pg_catalog', 'EXECUTE /* x */ pg_catalog')))).not.toContain('dynamic-execute');
+});
+
 test('the migration folder has no problems', () => {
   expect(checkFolder(fileURLToPath(new URL('../migrations', import.meta.url)))).toEqual([]);
 });
