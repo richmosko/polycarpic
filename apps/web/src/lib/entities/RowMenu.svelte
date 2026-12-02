@@ -41,7 +41,7 @@
         if (chose) e.preventDefault();
         chose = false;
       }}
-      class="bg-popover text-popover-foreground border-border z-40 w-[220px] rounded-md border p-1.5 shadow-lg"
+      class="bg-popover text-popover-foreground border-popover-border z-40 w-[220px] rounded-md border p-1.5 shadow-lg"
     >
       <!-- An unavailable action stays reachable by keyboard, so its reason is read (aria-disabled, not disabled). -->
       {#if offer}
