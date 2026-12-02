@@ -1,19 +1,21 @@
-// POLY-181 criterion 4 (design: § Settings landing and its sections): the account menu's Settings item goes to /settings and lands on Sign-in;
+// POLY-181 criterion 4 (design: § Settings landing and its sections): the account menu's Settings item links straight to /settings/second-step (lead ruling on seceng B8: the entity is kept, /settings is not in the path) and lands on Sign-in;
 // each settings page has one h1 ("Settings", the top bar's) and a "Settings" section row with Sign-in and Sessions, the current one aria-current.
 // The enrol hold and settingsTarget's single valid link stay covered by viewer-gate.spec.ts (the walk includes /settings: a user who must enrol is
 // sent to /settings/second-step?setup=1) and src/lib/auth/settings-target.test.ts. Titles end [red if: <mutation>].
 import { expect, test, type Page } from '@playwright/test';
-import { base } from './support.ts';
+import { base, seed } from './support.ts';
 
 const SIGN_IN = '/settings/second-step';
 const SESSIONS = '/settings/sessions';
 
-/** Every path the browser's navigations were answered for: Settings must go through /settings, not straight to a section. */
+/** Every path the browser's navigations were answered for. */
 function watchDocuments(page: Page): string[] {
   const seen: string[] = [];
   page.on('response', (r) => { if (r.request().isNavigationRequest() || r.request().url().includes('__data.json')) seen.push(new URL(r.url()).pathname.replace(/\/__data\.json$/, '')); });
   return seen;
 }
+
+import type { SeededEntities } from './entities-fixtures.ts';
 
 const targets = [
   { name: 'desktop popover', user: null, viewport: { width: 1409, height: 840 }, account: 'Ada Lovelace', open: async (_: Page) => {} },
@@ -24,7 +26,7 @@ for (const t of targets) {
   test.describe(`Settings from the ${t.name}`, () => {
     test.use({ viewport: t.viewport, ...(t.user ? { storageState: `tests/e2e/.auth/ent-${t.user}.json` } : {}) });
 
-    test('the menu item goes through /settings and lands on Sign-in, which reads as Settings  [red if: the item goes to /settings/sessions, or skips /settings]', async ({ page }) => {
+    test('the menu item lands on Sign-in, which reads as Settings  [red if: the item goes to /settings/sessions]', async ({ page }) => {
       await page.goto(`${base}/dashboard`);
       await page.waitForLoadState('networkidle');
       const documents = watchDocuments(page);
@@ -35,7 +37,6 @@ for (const t of targets) {
       await page.waitForURL('**/settings/**');
       await page.waitForLoadState('networkidle');
       expect(new URL(page.url()).pathname, 'the landing').toBe(SIGN_IN);
-      expect(documents, 'the click asked for /settings').toContain('/settings');
       expect(documents, 'and never for Sessions').not.toContain(SESSIONS);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
       await expect(page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute('aria-current', 'page');
@@ -59,6 +60,13 @@ test.describe('the Settings section row', () => {
     });
   }
 
+  test('the row carries nothing from the current URL: no next, no link (B10)  [red if: the row copies the query]', async ({ page }) => {
+    await page.goto(`${base}${SIGN_IN}?link=ok&next=%2Fentities`, { waitUntil: 'networkidle' });
+    const links = page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link');
+    expect(await links.count()).toBe(2);
+    for (const a of await links.all()) expect(await a.getAttribute('href')).toMatch(/^\/settings\/(second-step|sessions)$/);
+  });
+
   test('the row links go between the pages  [red if: the links are dead]', async ({ page }) => {
     await page.goto(`${base}${SIGN_IN}`, { waitUntil: 'networkidle' });
     await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sessions', exact: true }).click();
@@ -71,5 +79,31 @@ test.describe('the Settings section row', () => {
     await page.goto(`${base}${SESSIONS}`, { waitUntil: 'networkidle' });
     await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();
     await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+// Ruling on seceng B8: the menu link carries the current entity, so it does not go through /settings (whose redirect keeps only `link`).
+test.describe('the entity is kept (B8)', () => {
+  test.use({ storageState: 'tests/e2e/.auth/ent-mona.json', viewport: { width: 1409, height: 840 } });
+  test('Settings from the menu keeps ?entity= on the Sign-in page  [red if: the link drops the entity]', async ({ page }) => {
+    const { familyTrust } = seed<SeededEntities>('entities.json');
+    await page.goto(`${base}/dashboard?entity=${familyTrust}`, { waitUntil: 'networkidle' });
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Mona Owner' }).click();
+    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    await page.waitForURL('**/settings/**');
+    const u = new URL(page.url());
+    expect([u.pathname, u.searchParams.get('entity')]).toEqual([SIGN_IN, familyTrust]);
+  });
+});
+
+// B8, B9: /settings stays a bare redirect with settingsTarget's one fixed target (the unit test pins the `link` rule), and takes no action.
+test.describe('/settings itself (B8, B9)', () => {
+  test('GET /settings answers 303 to Sign-in, drops every other key  [red if: the redirect changes or passes keys through]', async ({ request }) => {
+    const plain = await request.get(`${base}/settings?entity=x&next=/evil`, { maxRedirects: 0 });
+    expect([plain.status(), plain.headers()['location']]).toEqual([303, SIGN_IN]);
+  });
+  test('POST /settings is 405: it has no action  [red if: an action was added]', async ({ request }) => {
+    const res = await request.post(`${base}/settings`, { maxRedirects: 0, form: { a: 'b' }, headers: { origin: base } });
+    expect(res.status()).toBe(405);
   });
 });

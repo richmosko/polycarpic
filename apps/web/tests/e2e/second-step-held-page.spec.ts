@@ -4,7 +4,8 @@
 // design's; seceng-181's review may change them (this file is the one place to follow). Tess has an authenticator app, Kay a passkey only.
 // Wrong codes here: at most 1 per hold, and every test signs in afresh. Titles end [red if: <mutation>].
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { base, seed, signInUi } from './support.ts';
+import { seed, signInUi, slot } from './support.ts';
+import { totp } from '../../../../tests/db/helpers/totp.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -136,7 +137,8 @@ test.describe('one page for every caller (POLY-150 R7)', () => {
     title: await page.title(),
   });
 
-  test('Tess, Kay, and each of them with and without ?with=passkey render identically  [red if: the page reads the hint or the account and shows anything different]', async ({ browser }) => {
+  // B1 (seceng review): identical DOM for ?with=passkey, ?with=code and none, for both callers, and for what each sign-in sent them to.
+  test('Tess and Kay, as sent and with ?with=passkey, ?with=code and no hint, render identically  [red if: the page reads the hint or the account and shows anything different]', async ({ browser }) => {
     const views: Record<string, Awaited<ReturnType<typeof render>>> = {};
     for (const [name, who] of [['tess', tess()], ['kay', kay()]] as const) {
       const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -144,17 +146,17 @@ test.describe('one page for every caller (POLY-150 R7)', () => {
       await hold(page, who);
       const url = new URL(page.url());
       views[`${name} as sent (${url.search || 'no query'})`] = await render(page);
-      for (const withHint of [true, false]) {
+      for (const hint of ['passkey', 'code', null]) {
         const u = new URL(url);
-        if (withHint) u.searchParams.set('with', 'passkey');
-        else u.searchParams.delete('with');
+        u.searchParams.delete('with');
+        if (hint) u.searchParams.set('with', hint);
         await page.goto(u.toString(), { waitUntil: 'networkidle' });
-        views[`${name} ${withHint ? 'with' : 'without'} ?with=passkey`] = await render(page);
+        views[`${name} with=${hint ?? 'none'}`] = await render(page);
       }
       await ctx.close();
     }
     const [[firstName, first], ...rest] = Object.entries(views) as [string, Awaited<ReturnType<typeof render>>][];
-    expect(Object.keys(views).length, 'six renderings compared').toBe(6);
+    expect(Object.keys(views).length, 'eight renderings compared').toBe(8);
     expect(first.text, 'the page says something').toContain('Multi-factor authentication');
     for (const [name, v] of rest) expect(v, `${name} vs ${firstName}`).toEqual(first);
   });
@@ -165,6 +167,113 @@ test.describe('one page for every caller (POLY-150 R7)', () => {
     expect(text).not.toMatch(/\byour (passkey|authenticator|code|app)\b/i);
     expect(text).not.toMatch(/\b(you have|registered|available|set up) (a )?(passkey|authenticator)/i);
     expect(new URL(page.url()).pathname).toBe('/sign-in/second-step');
-    expect(base).toBeTruthy();
+  });
+});
+
+// B2, B3 (seceng review): the page starts nothing on its own and focuses nothing.
+test.describe('nothing starts on its own (B2, B3)', () => {
+  test('on mount: no options request, no navigator.credentials.get, no conditional mediation, no autocomplete=webauthn, no autofocus, nothing focused  [red if: the passkey prompt or a focus starts without a click]', async ({ page }) => {
+    await hold(page, tess());
+    const options: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('/passkey/')) options.push(r.url()); });
+    await page.addInitScript(() => {
+      (window as any).__gets = 0;
+      const get = navigator.credentials.get.bind(navigator.credentials);
+      navigator.credentials.get = (o?: CredentialRequestOptions) => { (window as any).__gets++; return get(o); };
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(1500);
+    expect(options, 'no passkey request on mount').toEqual([]);
+    expect(await page.evaluate(() => (window as any).__gets), 'no credentials.get on mount').toBe(0);
+    expect(await page.locator('[autofocus], [autocomplete*="webauthn"]').count()).toBe(0);
+    expect(await page.evaluate(() => document.activeElement?.tagName), 'nothing has focus').toBe('BODY');
+  });
+});
+
+// B5, B6 (seceng review): one text for every passkey non-success; 401 on options is the expired view; passkey and code errors are separate.
+test.describe('passkey outcomes and separate error states (B5, B6)', () => {
+  const failures: [string, number][] = [['options 400', 400], ['options 403', 403], ['options 429', 429], ['options 500', 500]];
+
+  test('a refusal, and options answered 400, 403, 429 or 500, each read the one passkey text  [red if: any outcome reads another text or lands on the code field]', async ({ page }) => {
+    await hold(page, tess());
+    await emptyAuthenticator(page);
+    const hits = { n: 0 };
+    await page.route('**/api/auth/passkey/generate-authenticate-options', (r) => { hits.n++; return r.continue(); });
+    await passkeyButton(page).click();
+    await expect(page.getByRole('alert'), 'the browser refuses').toHaveText(PASSKEY_FAILED);
+    await page.unroute('**/api/auth/passkey/generate-authenticate-options');
+    for (const [label, status] of failures) {
+      let seen = 0;
+      await page.route('**/api/auth/passkey/generate-authenticate-options', (r) => { seen++; return r.fulfill({ status, contentType: 'application/json', body: '{"code":"X"}' }); });
+      await passkeyButton(page).click();
+      await expect.poll(() => seen, label).toBeGreaterThan(0);
+      await expect(page.getByRole('alert'), label).toHaveText(PASSKEY_FAILED);
+      await expect(page.getByRole('alert'), label).toHaveCount(1);
+      await expect(codeField(page), label).not.toHaveAttribute('aria-invalid', 'true');
+      await page.unroute('**/api/auth/passkey/generate-authenticate-options');
+    }
+  });
+
+  test('options answered 401 goes to the expired view, as today  [red if: the exception is lost]', async ({ page }) => {
+    await hold(page, tess());
+    await page.route('**/api/auth/passkey/generate-authenticate-options', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{"code":"INVALID_TWO_FACTOR_COOKIE"}' }));
+    await passkeyButton(page).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in again');
+  });
+
+  test('a verify answered 403 or 429 reads the same passkey text  [red if: a server refusal of the assertion reads another text]', async ({ page }) => {
+    const k = seed<{ email: string; password: string; credentialId: string; privateKey: string; userHandle: string; rpId: string }>('kay.json');
+    await signInUi(page, k.email, k.password);
+    await page.waitForURL('**/sign-in/second-step**');
+    await page.waitForLoadState('networkidle');
+    const client = await page.context().newCDPSession(page);
+    await client.send('WebAuthn.enable');
+    const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    await client.send('WebAuthn.addCredential', { authenticatorId, credential: { credentialId: Buffer.from(k.credentialId, 'base64url').toString('base64'), isResidentCredential: true, rpId: k.rpId, privateKey: k.privateKey, userHandle: k.userHandle, signCount: 0 } });
+    for (const status of [403, 429]) {
+      let seen = 0;
+      await page.route('**/api/auth/passkey/verify-authentication', (r) => { seen++; return r.fulfill({ status, contentType: 'application/json', body: '{"code":"X"}' }); });
+      await passkeyButton(page).click();
+      await expect.poll(() => seen, `verify ${status}`).toBeGreaterThan(0);
+      await expect(page.getByRole('alert'), `verify ${status}`).toHaveText(PASSKEY_FAILED);
+      await expect(codeField(page)).not.toHaveAttribute('aria-invalid', 'true');
+      await page.unroute('**/api/auth/passkey/verify-authentication');
+    }
+  });
+
+  test('the two error states are separate: a code failure clears the passkey message, a passkey failure clears the code message, switching method clears both  [red if: one message fills the other\'s place, or a stale message survives]', async ({ page }) => {
+    await hold(page, tess());
+    await page.route('**/api/auth/passkey/generate-authenticate-options', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"X"}' }));
+    await passkeyButton(page).click();
+    await expect(page.getByRole('alert')).toHaveText(PASSKEY_FAILED);
+    await codeField(page).fill('000000');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText(WRONG_CODE);
+    await expect(page.getByRole('alert')).toHaveCount(1);
+    await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
+    await passkeyButton(page).click();
+    await expect(page.getByRole('alert')).toHaveText(PASSKEY_FAILED);
+    await expect(codeField(page), 'a passkey failure leaves the code field valid').not.toHaveAttribute('aria-invalid', 'true');
+    await page.getByRole('button', { name: 'Use a backup code', exact: true }).click();
+    await expect(page.getByRole('alert'), 'switching method clears the message').toHaveCount(0);
+    await page.getByRole('button', { name: 'Use a passkey or an authenticator app', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(codeField(page)).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('on the locked view a passkey failure reads the same text under its own button  [red if: the locked view has another text or none]', async ({ page }) => {
+    const u = seed<Record<string, { email: string; secret: string }>>('lock-users.json')['lock30']!;
+    await signInUi(page, u.email, seed<{ password: string }>('seeds.json').password);
+    await page.waitForURL('**/sign-in/second-step**');
+    await codeField(page).fill(totp(u.secret));
+    await slot('/two-factor/verify-totp');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByText(/codes are paused for this account/i)).toBeVisible();
+    await page.route('**/api/auth/passkey/generate-authenticate-options', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"X"}' }));
+    await passkeyButton(page).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toHaveText(PASSKEY_FAILED);
+    const pk = (await passkeyButton(page).boundingBox())!;
+    expect((await alert.boundingBox())!.y, 'under its own button').toBeGreaterThanOrEqual(pk.y + pk.height);
   });
 });
