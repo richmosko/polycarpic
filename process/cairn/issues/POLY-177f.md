@@ -1,7 +1,7 @@
 ---
 id: POLY-177f
 title: Polish: security read and review
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-177
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-177/**, process/cairn/issues/POLY-177f.md, do
 stage: review
 estimate.cost_usd: "3.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "3.0045"
+actual.tokens: 7316823
+actual.gate_cycles: 6
+actual.wall_clock: 84
+ratio: "1.00"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

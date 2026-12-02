@@ -1,7 +1,7 @@
 ---
 id: POLY-177e
 title: Polish: tests and gate
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-177
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/tests/e2e/**, apps/web/src/**/*.test.ts, packages/mail/src/mail
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "7.9860"
+actual.tokens: 55755520
+actual.gate_cycles: 4
+actual.wall_clock: 83
+ratio: "1.00"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
