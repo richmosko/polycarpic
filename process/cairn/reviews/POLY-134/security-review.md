@@ -3,7 +3,7 @@
 Read from the code at origin's tip 273dad7c against the inventory's conditions B1–B8, B10, Addendum 1 (E1, E2) and the ruling's §3.
 Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8, and B1, B2, B5, B6, B7, B10 are pending.
 
-**Verdict: conditional pass.** Two conditions, below. Neither is a product-security regression; C1 is a gap in the new guard.
+**Verdict: unconditional pass at 32c3243d.** C1 and C2 are closed; see the re-checks at the end.
 
 ## Conditions
 
@@ -45,4 +45,16 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
 
 - **C1 closed.** `check-bidi.mjs` scans a file with a source or text extension, or none (dotfiles included), whatever bytes it holds.
   The NUL skip stays for the rest. The extension match is case-insensitive (red e4cf4add, green dcca7b5c).
-- **C2 open**: the red-run rows for B1, B2, B5 (E1, E2), B6 (C1), B7 and B10.
+- **C2**: see the re-check at 32c3243d below.
+
+## Re-check @ 32c3243d: C2 closed, unconditional pass
+
+- `red-run.md` has no pending row. Each build-now row has a red sha, a command and a failing message: B1 at e7c9b64b (10 fail
+  fixtures), B7 at e7c9b64b (4 quads), B5 at c093abf2 (18), E1 with ccbaf947's test against ea4b983d's source, E2 by two plants
+  (case, qualifier), B2 by two plants (echo, placeholder), B10 at 39fd977f (https cases), B6 at 353c5a6b plus the job red on
+  the tree before the rewrite. `gate.md` is green, and the extension-case red (e4cf4add) was reproduced there.
+- B6's first red is the missing script, not a fault in a finished guard. The later reds cover the finished guard's skip logic:
+  C1 at 0c8d8fd0 (reported by devops-engineer, not reproduced in `red-run.md`) and the case fix at e4cf4add. The per-code-point
+  cases cover the range. Accepted.
+- The ruling's B6 cases are in `check-bidi.test.ts`: a temporary repository, and `.md`, `.sql` and no-extension files refused
+  with path:line.
