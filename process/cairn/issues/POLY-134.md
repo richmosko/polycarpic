@@ -23,6 +23,14 @@ Non-blocking follow-ups from the POLY-128 loop, batched: seceng's pre-merge revi
 - [ ] `hooks.server.test.ts` covers the `sidebar:state` cookie as it covers `poly-theme`: hostile values are never echoed into the page, and the placeholder is never left in it.
 - [ ] The test for SvelteKit's cross-origin form check (a forged form post is refused, SECURITY C-06) exists; it lands with the first route that changes data, and this criterion names that issue when it is known.
 - [ ] PRD says eight sidebar items, with Tax, matching DESIGN §5.10 and ARCH §2.4 (`docs/PRD/index.html` still says "seven nav items"). The product-manager owns that line.
+- [ ] The migration scan refuses an `EXECUTE` whose argument is not one plain literal, in plain SQL and dollar-quoted bodies; a literal `EXECUTE` still passes and is read by the role checks (POLY-91 AD7).
+- [ ] A CI check in the `guard` job fails any tracked text file holding a literal U+202A–U+202E or U+2066–U+2069, with path:line and no allowlist; U+200E, U+200F and U+061C pass; the tracked files holding them today are rewritten (POLY-129).
+- [ ] The offer mail leaves out a name holding a dotted IPv4 address; names such as "Fund 2.0" are kept (POLY-174 F2).
+- [ ] The held press, the client-address corpus, C5.3's returned press and SC 7.14's token-prefix case are each shown red by a planted fault, recorded in `process/cairn/reviews/POLY-134/red-run.md` (POLY-174 F6).
+- [ ] `sidebar:state` and `poly-theme` are written with `Secure` on https, tested in the form of `entity-hint.test.ts` (POLY-133).
+- [ ] SECURITY's C-06, C-07 and C-41 lines and the CI controls name what this loop built.
+
+Inventory and sort of every item: `process/cairn/reviews/POLY-134/inventory.md`. Decided elsewhere: `email_verified` at the first set-up code (its own issue), a sign-in as Confirm it's you (Principal), the in-memory rate limits as an Open Risk row (Principal); filed: `accept_offer`'s check order (POLY-112), R-38 (its own trigger).
 
 ## Comments
 
@@ -32,7 +40,7 @@ From POLY-91 (seceng Addendum 1, AD7): the migration scanner now refuses quoted 
 
 ### @team-lead — 2026-11-30
 
-From POLY-129 (seceng's re-check, `process/cairn/reviews/POLY-129/security-review.md` @ ef576e76; 2026-12-01). Add a CI guard against literal bidirectional control characters in source. A builder's editor wrote literal U+202A–U+202E / U+2066–U+2069 into source where escapes were typed, including a migration; it was caught by the builder and rewritten before merge. The guard: scan every tracked text file for U+202A–U+202E and U+2066–U+2069, fail with path:line, no allowlist, on every PR (the `guard` job). Test shown red first: a planted U+202E fails; the escape `‮` written as text passes. U+200E, U+200F and U+061C are allowed (marks; real Hebrew and Arabic names use them).
+From POLY-129 (seceng's re-check, `process/cairn/reviews/POLY-129/security-review.md` @ ef576e76; 2026-12-01). Add a CI guard against literal bidirectional control characters in source. A builder's editor wrote literal U+202A–U+202E / U+2066–U+2069 into source where escapes were typed, including a migration; it was caught by the builder and rewritten before merge. The guard: scan every tracked text file for U+202A–U+202E and U+2066–U+2069, fail with path:line, no allowlist, on every PR (the `guard` job). Test shown red first: a planted U+202E fails; the escape `\u202E` written as text passes. U+200E, U+200F and U+061C are allowed (marks; real Hebrew and Arabic names use them).
 
 ### @team-lead — 2026-12-01
 
