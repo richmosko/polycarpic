@@ -258,7 +258,7 @@ describe('POLY-174 M1: a link-shaped name never reaches the mail (R8.20)', () =>
 // uses alike. Case-sensitive, so a "/Polycarpic/i" check would pass a wrong build.
 describe('POLY-177 the name in every template', () => {
   it('no template kind carries the lowercase name in its subject or text, and each still names the product [red if: any of the 21 lowercase uses stays]', async () => {
-    const t = (await import('./templates.ts')) as Record<string, (o: any) => { subject: string; text: string }>;
+    const t = (await import('./templates.ts')) as unknown as Record<string, (o: any) => { subject: string; text: string }>;
     const at = '2026-11-21T18:04:00Z';
     const link = 'https://app.qa.test/invitation/x';
     const all = [
@@ -285,7 +285,7 @@ describe('POLY-177 the name in every template', () => {
     }
   });
   it('the exact subjects of the older emails [red if: a subject keeps the lowercase name]', async () => {
-    const t = (await import('./templates.ts')) as Record<string, (o: any) => { subject: string; text: string }>;
+    const t = (await import('./templates.ts')) as unknown as Record<string, (o: any) => { subject: string; text: string }>;
     const at = '2026-11-21T18:04:00Z';
     expect(t.magicLinkMail!({ url: 'u' }).subject).toBe('Your Polycarpic sign-in link');
     expect(t.secondStepCodeMail!({ code: '1' }).subject).toBe('Your Polycarpic confirmation code');
