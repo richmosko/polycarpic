@@ -1,7 +1,7 @@
 ---
 id: POLY-133
 title: Shell entity selector
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: [POLY-62, POLY-86]
@@ -63,3 +63,7 @@ Decision: the e2e step is split so it fits, in this PR, by devops-engineer (POLY
 ### @team-lead — 2026-12-01
 
 PR opened: https://github.com/richmosko/polycarpic/pull/178. Verdict pass at f73c95dc (verdict.md @ e9ce9947); security pass holds on fc20e86c; full CI green on fc20e86c (run 46770738848); head-match PASS. Awaiting the PR's own CI run.
+
+### @team-lead — 2026-12-01
+
+Validate passed (gate.md @ 7ff3861d, verdict pass, security pass on fc20e86c, PR CI run 46774037774 green on 26f9752a); merging via PR #178. Closing.

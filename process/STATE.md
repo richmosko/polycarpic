@@ -15,13 +15,8 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Shell entity selector
-- **Issue:** `POLY-133` (cairn)
-- **Milestone:** `POLY-M1`
-- **Branch:** `feature/poly-133-shell-entity-selector`
-- **Started:** 2026-12-01
-- **Goal:** finish the top-bar entity switcher against its acceptance criteria (trimmed to what POLY-129 and POLY-174 left unbuilt) and give the app shell a phone sidebar menu.
-- **Status:** In Review — PR https://github.com/richmosko/polycarpic/pull/178
+_None. POLY-133 (Shell entity selector) merged 2026-12-01 via PR [#178](https://github.com/richmosko/polycarpic/pull/178) — ARCH 1.42.0, SECURITY 1.31.1, DESIGN 0.32.0, INFRA 1.3.54; follow-ups are listed in the PR body and filed on a docs branch after the merge._
+
 - **Next:** the rest of POLY-M1: POLY-134, POLY-177, then POLY-106. POLY-143 after POLY-M1 closes.
 
 ## Releases
