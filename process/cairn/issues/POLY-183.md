@@ -1,7 +1,7 @@
 ---
 id: POLY-183
 title: Caddy image: busybox CVE
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -24,3 +24,9 @@ The `build` workflow on `main` fails since 2026-12-02 08:25Z (run 46840681756, c
 - [ ] seceng reviews the exact sha: the change adds nothing but the fixed packages, and says what the running Caddy on staging is exposed to until an edge tag is deployed.
 - [ ] After the merge the `build` run on `main` is green and staging deploys it; the lead reads `polycarpic-ops status` on the box.
 - [ ] Left for the Principal: the running edge keeps the old packages until a signed `edge-<n>` tag is cut and deployed (INFRA; the tag is cut in the Principal's own terminal).
+
+## Comments
+
+### @team-lead — 2026-12-02
+
+Feature started. Branch: `feature/poly-183-caddy-busybox-cve`.
