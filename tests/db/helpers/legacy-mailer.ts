@@ -7,10 +7,10 @@ export type LegacyCode = (m: { email: string; code: string }) => unknown;
 export function legacyMailer(o: { magic?: LegacyMagic; code?: LegacyCode }): { send(m: Sent): Promise<void> } {
   return {
     async send(m) {
-      if (m.subject === 'Your polycarpic confirmation code') {
+      if (m.subject.toLowerCase() === 'your polycarpic confirmation code') {
         const code = /\b(\d{6})\b/.exec(m.text)?.[1];
         if (code) await o.code?.({ email: m.to, code });
-      } else if (m.subject === 'Your polycarpic sign-in link') {
+      } else if (m.subject.toLowerCase() === 'your polycarpic sign-in link') {
         const url = /(https?:\/\/\S+)/.exec(m.text)?.[1];
         if (url) await o.magic?.({ email: m.to, token: new URL(url).searchParams.get('token') ?? '', url });
       }

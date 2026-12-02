@@ -192,8 +192,8 @@ test.describe('the owner', () => {
     await open(page);
     await page.getByRole('button', { name: 'New entity', exact: true }).click();
     const dlg = page.getByRole('dialog', { name: 'New entity' });
-    await expect(dlg).toContainText('Each entity keeps its own books.');
-    await expect(dlg).not.toContainText('You can share it with others');
+    // POLY-177 (was: only the first sentence, and "You can share it" absent): the exact two-sentence line.
+    await expect(dlg.getByText('Each entity keeps its own books. You can share it with others once it exists.', { exact: true })).toHaveCount(1);
     await expect(dlg.getByRole('radiogroup', { name: 'Type' }).getByRole('radio')).toHaveText([/^\s*Person/, /^\s*Trust/, /^\s*Business/, /^\s*Household/, /^\s*Holding/]);
     // It opens with no type chosen (part1-wording.md): no classification yet, and Create is unavailable with its reason.
     await expect(dlg.getByRole('radio', { checked: true })).toHaveCount(0);

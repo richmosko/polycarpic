@@ -27,7 +27,7 @@ const magic = (email: string, a = auth) => e.handle(post('/sign-in/magic-link', 
 const reset = (email: string, o: Record<string, unknown> = {}, a = auth) => e.handle(post('/request-password-reset', { email, ...o }), a);
 const advance = (ms: number) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + ms); };
 const unknown = () => `nobody-${Math.random().toString(36).slice(2, 8)}@qa.test`;
-const MAGIC_TEXT = (u: string) => `Use this link to sign in to polycarpic. It works once, for 5 minutes:\n\n${u}\n\nIf you did not ask for it, ignore this email. Nobody can sign in without the link.`;
+const MAGIC_TEXT = (u: string) => `Use this link to sign in to Polycarpic. It works once, for 5 minutes:\n\n${u}\n\nIf you did not ask for it, ignore this email. Nobody can sign in without the link.`;
 const RESET_TEXT = (t: string) => `Use this link to choose a new password. It works once, for 15 minutes:\n\n${BASE}/sign-in/reset#${t}\n\nChoosing a new password signs your account out on every device. If you did not ask for this, ignore this email: your password has not changed.`;
 
 const ageChallenges = (uid: string) => must(`UPDATE app.email_challenge SET created_at = created_at - interval '16 minutes' WHERE user_id = '${uid}'`, e.db);
@@ -49,7 +49,7 @@ describe('R1.9 the magic link goes only to an address with an account', () => {
     expect(await sentCount(mm, n + 1)).toBe(true);
     const m = lastTo(mm, u.email)!;
     expect(m, 'a mail to the member').toBeDefined();
-    expect(m.subject).toBe('Your polycarpic sign-in link');
+    expect(m.subject).toBe('Your Polycarpic sign-in link');
     expect(m.text).toBe(MAGIC_TEXT(magicUrlIn(m)));
     expect(magicUrlIn(m)).toMatch(/^https:\/\/app\.qa\.test\/api\/auth\/magic-link\/verify\?token=/);
     const v = await e.handle(new Request(magicUrlIn(m), { headers: { origin: BASE } }), auth);
@@ -196,7 +196,7 @@ describe('R2 password reset', () => {
 
   it('the mail: subject and text word for word, the link is origin/sign-in/reset#token and nothing else carries the token [red if: reset is off, or the link is a path or query]', async () => {
     const { mail, token } = await ask();
-    expect(mail.subject).toBe('Reset your polycarpic password');
+    expect(mail.subject).toBe('Reset your Polycarpic password');
     expect(mail.text).toBe(RESET_TEXT(token));
     expect(mail.text).not.toMatch(/\/api\/auth\/|\?token=|callbackURL/);
   });

@@ -53,7 +53,25 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(page.locator('main > :first-child')).toHaveAttribute('data-testid', 'top-row');
       const trigger = page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' });
       await trigger.click();
-      await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Notifications', 'Preferences', 'Shortcuts', 'Log out']);
+      await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Notifications', 'Preferences', 'Keyboard shortcuts', 'Log out']);
+    });
+
+    // POLY-178 (ruling R6; §5 rows 178-1, 178-2): the drawn colours, by computed value against the token, not by class name.
+    test(`the current nav item's label is --sidebar-accent-foreground, not the inherited near-black  [red if: the current item sets no text colour]`, async ({ page }) => {
+      const cur = page.getByTestId('sidebar').locator('[aria-current="page"]');
+      const colour = await cur.evaluate((e) => getComputedStyle(e).color);
+      expect(colour).toBe(token(mode, '--sidebar-accent-foreground'));
+      if (mode === 'light') expect(colour, 'light: the drawn blue, not the plain label ink').not.toBe(token(mode, '--sidebar-foreground'));
+      const other = await page.getByTestId('sidebar').getByRole('link', { name: 'Tax', exact: true }).evaluate((e) => getComputedStyle(e).color);
+      expect(other, 'the other items keep the plain label colour').toBe(token(mode, '--sidebar-foreground'));
+    });
+
+    test(`the avatar circle is filled --secondary with --secondary-foreground initials, not --sidebar-border  [red if: the circle keeps bg-sidebar-border]`, async ({ page }) => {
+      const circle = page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).locator('span', { hasText: /^A$/ }).first();
+      const [fill, ink] = await circle.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+      expect(fill).toBe(token(mode, '--secondary'));
+      expect(fill).not.toBe(token(mode, '--sidebar-border'));
+      expect(ink).toBe(token(mode, '--secondary-foreground'));
     });
 
     test(`axe: zero A/AA violations on sidebar and top row incl. contrast  [red if: a token pair fails 4.5:1/3:1 or a control lacks a name]`, async ({ page }) => {
@@ -130,4 +148,46 @@ test.describe('auto follows the OS scheme without inline script', () => {
       await ctx.close();
     });
   }
+});
+
+// POLY-178 (ruling R6; §5 row 178-3): the desktop account menu as drawn. Keyboard shortcuts with its icon; Theme one row, three choices
+// in one segmented control that stay menuitemradio, reachable by the arrow keys.
+test.describe('the desktop account menu, as drawn', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test('Keyboard shortcuts has an icon and is disabled; Theme is one row; the three choices share one top  [red if: the label stays "Shortcuts", no svg, or Theme is a heading over stacked rows]', async ({ page }) => {
+    await page.goto(`${base}/dashboard`);
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();
+    const shortcuts = page.getByRole('menuitem', { name: 'Keyboard shortcuts', exact: true });
+    await expect(shortcuts).toBeVisible();
+    await expect(shortcuts).toHaveAttribute('aria-disabled', 'true');
+    expect(await shortcuts.locator('svg').count(), 'an icon in the item').toBe(1);
+    const radios = page.getByRole('menuitemradio');
+    await expect(radios).toHaveText(['Light', 'Dark', 'Auto']);
+    const boxes = await radios.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    expect(new Set(boxes.map(Math.round)).size, `one top for the three choices: ${boxes}`).toBe(1);
+    const theme = page.getByText('Theme', { exact: true });
+    const t = (await theme.boundingBox())!;
+    const first = (await radios.first().boundingBox())!;
+    expect(Math.abs(t.y + t.height / 2 - (first.y + first.height / 2)), 'the word Theme sits on the choices\' row').toBeLessThan(first.height);
+  });
+  test('keyboard: open the menu, arrow to Dark, Enter sets the cookie and the class  [red if: the choices are not menu items, or the arrow keys skip them]', async ({ page, context }) => {
+    await page.goto(`${base}/dashboard`);
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible();
+    for (let i = 0; i < 12; i++) {
+      if ((await page.getByRole('menuitemradio', { name: 'Dark', exact: true }).evaluate((e) => e === document.activeElement || e.hasAttribute('data-highlighted')))) break;
+      await page.keyboard.press('ArrowDown');
+    }
+    await page.keyboard.press('Enter');
+    await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/);
+    expect((await context.cookies(base)).find((c) => c.name === 'poly-theme')?.value).toBe('dark');
+  });
+  test('1280: no "More actions" control while no page passes actions (178-4, R4)  [red if: the control renders empty]', async ({ page }) => {
+    await page.goto(`${base}/dashboard`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+  });
 });

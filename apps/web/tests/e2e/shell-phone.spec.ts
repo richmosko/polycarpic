@@ -40,6 +40,16 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(page.getByRole('button', { name: 'More actions' }), 'A3.2: no page passes actions, so nothing renders').toHaveCount(0);
     });
 
+    // POLY-178 (row 178-2): the sheet's avatar circle is the drawn fill too.
+    test('the sheet\'s avatar circle is --secondary, not --sidebar-border  [red if: the circle keeps bg-sidebar-border]', async ({ page }) => {
+      await openButton(page).click();
+      const circle = sheet(page).getByRole('button', { name: 'Mona Owner' }).locator('span', { hasText: /^M$/ }).first();
+      const fill = await circle.evaluate((e) => getComputedStyle(e).backgroundColor);
+      const resolve = (token: string) => page.evaluate((t) => { const p = document.createElement('div'); p.style.backgroundColor = `var(${t})`; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; }, token);
+      expect(fill).toBe(await resolve('--secondary'));
+      expect(fill).not.toBe(await resolve('--sidebar-border'));
+    });
+
     test('the selector trigger and its open list fit the width (several entities)  [red if: the trigger or the list runs past 390]', async ({ page }) => {
       const t = (await switcher(page).boundingBox())!;
       expect(t.x + t.width).toBeLessThanOrEqual(WIDTH);

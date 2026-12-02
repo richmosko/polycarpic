@@ -77,7 +77,7 @@ describe('R1.2 the Resend adapter', () => {
 // POLY-171 R2.4 (seceng M1 to M3): the notice of an operator's second-step reset. Fixed text; the time is the only thing that varies.
 describe("POLY-171 secondStepResetMail: the owner's notice of an operator reset", () => {
   // POLY-169 (mfa-inventory B, passed by seceng): M2's fixed text renamed.
-  const body = (at: string) => `The person who runs this polycarpic reset multi-factor authentication on this account at ${at}. Every passkey, authenticator app and backup code on it was removed, and every device was signed out.\n\nIf you asked for this, sign in and set up multi-factor authentication again.\n\nIf you did not ask for it, contact the person who runs polycarpic at once, by a phone number or in person, not by replying to this email.`;
+  const body = (at: string) => `The person who runs this Polycarpic reset multi-factor authentication on this account at ${at}. Every passkey, authenticator app and backup code on it was removed, and every device was signed out.\n\nIf you asked for this, sign in and set up multi-factor authentication again.\n\nIf you did not ask for it, contact the person who runs Polycarpic at once, by a phone number or in person, not by replying to this email.`;
   it('M1, M2: the subject and the exact body, with the time in UTC [red if: a word of the notice changes, or the time is not the reset\'s in UTC]', async () => {
     const { secondStepResetMail } = await mod();
     expect(secondStepResetMail({ at: '2026-11-30T11:04:09.123456-07:00' })).toEqual({ subject: 'Your multi-factor authentication was reset', text: body('2026-11-30 18:04 UTC') });
@@ -251,5 +251,47 @@ describe('POLY-174 M1: a link-shaped name never reaches the mail (R8.20)', () =>
     const m = invitationMail({ inviterName: name, entityName: name, role: 'viewer', link });
     expect(m.subject).toBe(`${name} invited you to ${name} on Polycarpic`);
     expect(m.text).not.toContain('left out');
+  });
+});
+
+// POLY-177 criterion 6 (ruling §5 row 177-6): the product's name is "Polycarpic" in every template; the sentence-initial and mid-sentence
+// uses alike. Case-sensitive, so a "/Polycarpic/i" check would pass a wrong build.
+describe('POLY-177 the name in every template', () => {
+  it('no template kind carries the lowercase name in its subject or text, and each still names the product [red if: any of the 21 lowercase uses stays]', async () => {
+    const t = (await import('./templates.ts')) as Record<string, (o: any) => { subject: string; text: string }>;
+    const at = '2026-11-21T18:04:00Z';
+    const link = 'https://app.qa.test/invitation/x';
+    const all = [
+      t.magicLinkMail!({ url: 'https://app.qa.test/m/x' }),
+      t.secondStepCodeMail!({ code: '123456' }),
+      t.resetPasswordMail!({ origin: 'https://app.qa.test', token: 't' }),
+      t.methodAddedHeldMail!({ methods: ['passkey'], at, until: '2026-11-22T18:04:00Z', origin: 'https://app.qa.test', cancelToken: 'c' }),
+      t.methodAddedFirstMail!({ methods: ['totp'], at }),
+      t.methodRemovedMail!({ methods: ['totp'], at }),
+      t.secondStepResetMail!({ at }),
+      t.backupCodesReplacedMail!({ at }),
+      t.backupCodeUsedMail!({ at }),
+      t.passwordChangedMail!({ at, origin: 'https://app.qa.test' }),
+      t.providerLinkedMail!({ providers: ['google'], at }),
+      t.providerUnlinkedMail!({ providers: ['github'], at }),
+      t.invitationMail!({ inviterName: 'Ada', entityName: 'Books', role: 'viewer', link }),
+      t.roleOfferMail!({ inviterName: 'Ada', entityName: 'Books', role: 'owner', currentRole: 'viewer', link }),
+    ];
+    expect(all).toHaveLength(14);
+    for (const m of all) {
+      const s = `${m.subject}\n${m.text}`;
+      expect(s, m.subject).not.toMatch(/polycarpic/);
+      expect(s, m.subject).toContain('Polycarpic');
+    }
+  });
+  it('the exact subjects of the older emails [red if: a subject keeps the lowercase name]', async () => {
+    const t = (await import('./templates.ts')) as Record<string, (o: any) => { subject: string; text: string }>;
+    const at = '2026-11-21T18:04:00Z';
+    expect(t.magicLinkMail!({ url: 'u' }).subject).toBe('Your Polycarpic sign-in link');
+    expect(t.secondStepCodeMail!({ code: '1' }).subject).toBe('Your Polycarpic confirmation code');
+    expect(t.resetPasswordMail!({ origin: 'o', token: 't' }).subject).toBe('Reset your Polycarpic password');
+    expect(t.passwordChangedMail!({ at, origin: 'o' }).subject).toBe('Your Polycarpic password was changed');
+    expect(t.providerLinkedMail!({ providers: ['google'], at }).subject).toBe('A way to sign in was added to your Polycarpic account');
+    expect(t.providerUnlinkedMail!({ providers: ['google'], at }).subject).toBe('A way to sign in was removed from your Polycarpic account');
   });
 });
