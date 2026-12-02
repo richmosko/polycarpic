@@ -25,3 +25,4 @@ One batch of small items left by POLY-177 and POLY-178 (PR #182), none of them a
 - [ ] Every modal uses one scrim, the phone sheet's, so dark content behind it reads as covered; the scrim test also proves it sits on top.
 - [ ] Removed: the stale comment in `waiting.ts` and the leftover guard in `MembersList.svelte` for the waiting role-offer state.
 - [ ] The error page shows a reference once the server gives an error an id (`handleError` returns none today).
+- [ ] **The deployed version is shown to a signed-in user** (Principal, 2026-12-02): the short commit and the build time (for example `c36da2e · 2 Dec 08:22 UTC`), at the foot of Settings or the account menu; DESIGN says where. The build passes the commit into the image and the page reads it; a PR number is not available to the build and is not shown. Signed-out pages, error pages and the health answer never carry it, with a test that they do not; seceng reviews where it appears.
