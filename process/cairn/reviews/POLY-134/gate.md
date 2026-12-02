@@ -46,7 +46,7 @@ battery and the rest of e2e were not re-run: no file they read changed after 7f1
 ## Re-run at 99edfe87 (V1 fix 57d7db80 in the tree)
 
 V1 red reproduced on 852cf08a (4 of 80), green 57d7db80. At 99edfe87: eslint pass; `pnpm --filter @poly/db check-migrations` pass; `turbo run test --force` pass (14 s);
-`tests/ci` 978 (90 s); `tests/layers` 586 (22 s); `cairn check` ok; the `db_migrate` area, 11 files, 138 passed (43 s). The F1 reorder of C5.3 was gated at dbca8439 above.
+`tests/ci` 978 (90 s); `tests/layers` 586 (22 s); `cairn check` ok; the `db_migrate` area, 11 files, 138 passed (43 s). The `@poly/db` package suite (`migrations-check.test.ts`, 80 tests) ran inside that forced `turbo run test` at 99edfe87, and `git merge-base --is-ancestor 57d7db80 99edfe87` holds: the run is at a tip that holds the V1 fix. The F1 reorder of C5.3 was gated at dbca8439 above.
 
 ## Records
 
