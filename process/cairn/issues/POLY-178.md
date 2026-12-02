@@ -22,7 +22,7 @@ One batch of small items left by POLY-133 (PR #178), none of them a fault in wha
 - [ ] The desktop account menu matches the drawing: "Keyboard shortcuts" with its icon, and Theme as one row.
 - [ ] The wide-screen "more" control follows DESIGN's rule once a page has actions, or DESIGN is changed to say it shows only when a page has any (left unbuilt in POLY-133, ruling Addendum 3).
 - [ ] The not-found page inside the shell is designed and built; today it is a bare "404 Not Found" under the top row.
-- [ ] Built screenshots exist for the drawn states POLY-133 could not capture: no entity, the drill-down back link, and the open "More actions" menu.
+- [ ] A built screenshot exists for the "no entity" state (or, if no fixture can reach it, it rests on `entity-selector.ssr.test.ts`). The drill-down back link and the open "More actions" menu are shot by the first issue that builds a page with one.
 
 ## Comments
 
