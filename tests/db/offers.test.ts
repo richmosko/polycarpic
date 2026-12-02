@@ -1,8 +1,12 @@
 // POLY-174 (ruling process/cairn/reviews/POLY-174/ruling.md R1, R8; seceng-conditions.md §7; seceng-ruling-review.md O1, O2): the
 // offer definers, guards and triggers on a real database, as poly_app. Every refusal asserts its SQLSTATE AND message, and has a
 // positive case. Titles end [red if: <mutation>].
+import { randomUUID } from 'node:crypto';
+import { cpSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cloneMigrated } from './helpers/api';
+import { REAL_MIGRATIONS, cloneMigrated, freshDb, journalOf, migrateCli, setJournal } from './helpers/api';
 import { tx } from './helpers/auth-tx';
 import { business, businessOf, caught, claimAsSuper, enrol, expectAt, newUser, open, pidOf, seat, stage, twoOwners, waitingOnLock } from './helpers/founder';
 import { sessionWithHandle } from './helpers/handle';
@@ -948,5 +952,142 @@ describe('A1: app.my_notices, the inviter\'s own notices while they still own th
     const rows = await read(h.owner);
     expect(rows).toHaveLength(20);
     expect(rows.map((r) => r.id)).not.toContain(row.id);
+  });
+});
+
+// POLY-177 (ruling R1 with Addenda 1 and 2; inventory §5 row 177-7): app.my_notices() tells an offer's accepted, declined and cancelled
+// notices from an invitation's, and names the offered member, not an address, while that member holds a seat. The positive and the
+// negative case sit in the same test, so a CASE that maps every row of a type to the offer kind fails it.
+describe('POLY-177 0032: app.my_notices() offer kinds', () => {
+  const readOf = async (database: string, user: string): Promise<any[]> => {
+    const c = await open(database, appSession(database, user, { fresh: false }));
+    try { return (await c.q('SELECT * FROM app.my_notices()')).rows; } finally { await c.end(); }
+  };
+  const read = (user: string) => readOf(db, user);
+  const rename = (user: string, name: string) => must(`UPDATE public."user" SET name = '${name}' WHERE id = '${user}'`, db);
+  const shape = (rows: any[]) => rows.map((r) => `${r.kind}|${r.subject}|${r.role}`).sort();
+  const plant = (recipient: string, invitation: string, entity: string, kind: string, extra = '') =>
+    must(`INSERT INTO public.notification (recipient_user_id, kind, payload) VALUES ('${recipient}', '${kind}', jsonb_build_object('invitation_id', '${invitation}', 'entity_id', '${entity}'${extra}))`, db);
+
+  it('one invitation row and one offer row for each of joined, declined and cancelled, each with its exact kind and subject; cap_reached stays cap_reached [red if: a kind is mapped for every row of a type, the subject of an offer is the address, or an invitation row reads as an offer]', async () => {
+    const h = household(db);
+    const [v1, v2, v3] = [newUser(db).id, newUser(db).id, newUser(db).id];
+    for (const [u, name] of [[v1, 'Vera Accepts'], [v2, 'Vic Declines'], [v3, 'Val Cancelled'], [h.manager, 'Mary Manager']] as const) rename(u, name);
+    for (const u of [v1, v2, v3]) seat(db, h.entity, u, 'viewer');
+    const [ia, ib] = [newUser(db), newUser(db)];
+    rename(ia.id, 'Ines Joined');
+    // joined: an invitation the stranger accepts, and an offer the seated member accepts
+    expect(await accept(db, ia.id, (await sent(db, h.owner, h.entity, ia.email, 'viewer')).id)).toBe('joined');
+    expect(await accept(db, v1, (await offered(db, h.owner, h.entity, v1, 'manager')).id)).toBe('raised');
+    // declined: an invitation to an address and an offer to a seated member
+    expect(await tryDecline(db, ib.id, (await sent(db, h.owner, h.entity, ib.email, 'manager')).id)).toEqual(PASSED);
+    expect(await tryDecline(db, v2, (await offered(db, h.owner, h.entity, v2, 'manager')).id)).toEqual(PASSED);
+    // cap_reached: one on an invitation, one planted on an offer row; neither is ever an offer kind
+    const capInv = await sent(db, h.owner, h.entity, address(), 'viewer');
+    plant(h.owner, capInv.id, h.entity, 'invitation.cap_reached');
+    const capOffer = await offered(db, h.owner, h.entity, h.viewer, 'manager');
+    plant(h.owner, capOffer.id, h.entity, 'invitation.cap_reached');
+    // cancelled: an open invitation and an open offer, both ended by the owner count going from 1 to 2
+    const open1 = await sent(db, h.owner, h.entity, address(), 'viewer');
+    await offered(db, h.owner, h.entity, v3, 'manager');
+    expect(await accept(db, h.manager, (await offered(db, h.owner, h.entity, h.manager, 'owner')).id)).toBe('raised');
+    const emailOfRow = (id: string) => must(`SELECT email FROM public.invitation WHERE id = '${id}'`, db).rows[0]![0]!;
+    expect(shape(await read(h.owner))).toEqual([
+      `cancelled|${emailOfRow(open1.id)}|viewer`,
+      `cancelled|${emailOfRow(capInv.id)}|viewer`, // the capped invitation is still open at the 1 -> 2 transition, so it is cancelled as well
+      `cap_reached|${emailOfRow(capInv.id)}|viewer`,
+      `cap_reached|${emailOfRow(capOffer.id)}|manager`,
+      `declined|${ib.email}|manager`,
+      'joined|Ines Joined|viewer',
+      'offer_accepted|Mary Manager|owner',
+      'offer_accepted|Vera Accepts|manager',
+      'offer_cancelled|U|manager', // the capped offer to the household's viewer (name "U"): open at the transition, so cancelled by name
+      'offer_cancelled|Val Cancelled|manager',
+      'offer_declined|Vic Declines|manager',
+    ].sort());
+  });
+
+  /** An offer row and its notice, planted as superuser with triggers off: the notice's kind and the member's seat are the inputs. */
+  function plantOffer(h: { owner: string; entity: string }, kind: 'invitation.joined' | 'invitation.declined' | 'invitation.revoked', member: { id: string; email: string }, seatedAs: 'viewer' | null, name: string) {
+    must(`UPDATE public."user" SET name = ${name} WHERE id = '${member.id}'`, db);
+    if (seatedAs) seat(db, h.entity, member.id, seatedAs);
+    const ends = kind === 'invitation.joined' ? ['claimed_user_id, claimed_at, consented_at, accepted_at', `'${member.id}', now(), now(), now()`]
+      : kind === 'invitation.declined' ? ['claimed_user_id, claimed_at, declined_at', `'${member.id}', now(), now()`]
+      : ['revoked_at, revoked_reason', `now(), 'owner_transition'`];
+    const id = randomUUID();
+    must(`BEGIN; SET LOCAL session_replication_role = replica;
+      INSERT INTO public.invitation (id, entity_id, email, role, inviter_user_id, expires_at, issued_via, offer_user_id, ${ends[0]})
+      VALUES ('${id}', '${h.entity}', '${member.email}', 'manager', '${h.owner}', now() + interval '7 days', 'owner', '${member.id}', ${ends[1]}); COMMIT;`, db);
+    plant(h.owner, id, h.entity, kind, kind === 'invitation.revoked' ? `, 'reason', 'owner_transition'` : '');
+  }
+
+  it.each([['invitation.joined', 'offer_accepted'], ['invitation.declined', 'offer_declined'], ['invitation.revoked', 'offer_cancelled']] as const)('%s on an offer: the member\'s name while they hold a seat; once they have left, the address; a name that strips to nothing gives the address; the name is stripped and capped [red if: the subject is read from the wrong column, the seat is not asked, or the name is returned as stored]', async (kind, want) => {
+    const h = household(db);
+    const [seatedM, left, blank, noisy] = [newUser(db), newUser(db), newUser(db), newUser(db)];
+    plantOffer(h, kind, seatedM, 'viewer', `'Sam Seated'`);
+    plantOffer(h, kind, left, null, `'Lee Left'`);
+    plantOffer(h, kind, blank, 'viewer', `E'\\u0007\\u202E'`);
+    plantOffer(h, kind, noisy, 'viewer', `E'No\\u202Eis\\u2066y ${'z'.repeat(100)}'`);
+    const rows = await read(h.owner);
+    expect(rows.map((r) => r.kind)).toEqual([want, want, want, want]);
+    const subjects = rows.map((r) => r.subject as string);
+    expect(subjects).toContain('Sam Seated');
+    expect(subjects, 'a member who has left is shown by the address, never the name').toContain(left.email);
+    expect(subjects).not.toContain('Lee Left');
+    expect(subjects, 'a name that strips to empty falls back to the address').toContain(blank.email);
+    expect(subjects).toContain(`Noisy ${'z'.repeat(100)}`.slice(0, 80));
+    const BAD = new RegExp(String.raw`[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]`);
+    expect(subjects.filter((x) => BAD.test(x))).toEqual([]);
+  });
+
+  it('0032 over rows that exist before it runs: a declined invitation and a declined, an accepted and a cancelled role offer, each read through the replaced function; the grants, the signature and the schema CREATE are unchanged [red if: 0032 changes a row, a grant or the signature, or leaves CREATE on app with poly_govern]', async () => {
+    const U = '00000000-0000-4000-8000-000000932001';
+    const E = '00000000-0000-4000-8000-000000932002';
+    const [V1, V2, V3, V4] = [3, 4, 5, 6].map((k) => `00000000-0000-4000-8000-00000093200${k}`);
+    const inv = (k: number) => `00000000-0000-4000-8000-0000009321${String(k).padStart(2, '0')}`;
+    const T = `timestamptz '2026-06-01 00:00:00+00'`;
+    const notice = (k: number, kind: string, extra = '') => `INSERT INTO public.notification (recipient_user_id, kind, payload) VALUES ('${U}', '${kind}', jsonb_build_object('invitation_id', '${inv(k)}', 'entity_id', '${E}'${extra}));`;
+    const offerRow = (k: number, v: string, ends: string) => `INSERT INTO public.invitation (id, entity_id, email, role, inviter_user_id, expires_at, issued_via, offer_user_id, ${ends}) VALUES ('${inv(k)}', '${E}', 'v${k}@qa.test', 'manager', '${U}', ${T} + interval '7 days', 'owner', '${v}', %VALS%);`;
+    const claimed = (v: string) => `'${v}', ${T}`; // claimed_user_id, claimed_at
+    const seed = [
+      `INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'Old Owner', 'old.owner@qa.test'), ('${V1}', 'Ola Declined', 'v1@qa.test'), ('${V2}', 'Ana Accepted', 'v2@qa.test'), ('${V3}', 'Cy Cancelled', 'v3@qa.test'), ('${V4}', 'Ida Invited', 'ida@qa.test');`,
+      `INSERT INTO public.entity (id, type_id, name, tax_classification, self_user_id, founding_owner_user_id) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'person'), 'Old Books', 'individual', '${U}', '${U}');`,
+      `INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${U}', 'owner'), ('${E}', '${V1}', 'viewer'), ('${E}', '${V2}', 'manager'), ('${E}', '${V3}', 'viewer');`,
+      `INSERT INTO public.invitation (id, entity_id, email, role, inviter_user_id, expires_at, issued_via, claimed_user_id, claimed_at, declined_at) VALUES ('${inv(0)}', '${E}', 'ida@qa.test', 'viewer', '${U}', ${T} + interval '7 days', 'owner', '${V4}', ${T}, ${T});`,
+      offerRow(1, V1, 'claimed_user_id, claimed_at, declined_at').replace('%VALS%', claimed(V1) + `, ${T}`),
+      offerRow(2, V2, 'claimed_user_id, claimed_at, consented_at, accepted_at').replace('%VALS%', claimed(V2) + `, ${T}, ${T}`),
+      offerRow(3, V3, 'revoked_at, revoked_reason').replace('%VALS%', `${T}, 'owner_transition'`),
+      notice(0, 'invitation.declined'), notice(1, 'invitation.declined'), notice(2, 'invitation.joined', `, 'user_id', '${V2}'`), notice(3, 'invitation.revoked', `, 'reason', 'owner_transition'`),
+    ].join('\n');
+    const dir = mkdtempSync(join(tmpdir(), 'poly177-mig-'));
+    cpSync(REAL_MIGRATIONS, dir, { recursive: true });
+    const full = journalOf(dir);
+    const tags: string[] = full.entries.map((e: { tag: string }) => e.tag);
+    expect(tags.some((x) => x.startsWith('0032_')), 'the chain has 0032').toBe(true);
+    const to31 = { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0032') };
+    expect(to31.entries.at(-1).tag).toMatch(/^0031_/);
+    const old = freshDb();
+    setJournal(dir, to31);
+    const first = migrateCli(old, dir);
+    expect(first.code, first.err + first.out).toBe(0);
+    must(`BEGIN; SET LOCAL session_replication_role = replica;\n${seed}\nCOMMIT;`, old);
+    const fn = () => must(`SELECT pg_get_function_result(p.oid), p.proacl::text, pg_get_userbyid(p.proowner), p.prosecdef, p.proconfig::text FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname = 'my_notices'`, old).rows;
+    const execs = () => must(`SELECT r, has_function_privilege(r, 'app.my_notices()', 'EXECUTE') FROM unnest(ARRAY['poly_app','poly_worker','poly_operator','poly_auth','poly_backup','poly_govern','poly_migrator']) r ORDER BY 1`, old).rows;
+    const before = { fn: fn(), execs: execs() };
+    expect(shape(await readOf(old, U)), 'at 0031 every end reads as an invitation').toEqual([
+      'cancelled|v3@qa.test|manager', 'declined|ida@qa.test|viewer', 'declined|v1@qa.test|manager', 'joined|Ana Accepted|manager',
+    ].sort());
+    setJournal(dir, full);
+    const run = migrateCli(old, dir);
+    expect(run.code, run.err + run.out).toBe(0);
+    expect(shape(await readOf(old, U)), 'the same four rows now read as they happened').toEqual([
+      'declined|ida@qa.test|viewer', 'offer_accepted|Ana Accepted|manager', 'offer_cancelled|Cy Cancelled|manager', 'offer_declined|Ola Declined|manager',
+    ].sort());
+    expect(fn(), 'result type, ACL, owner, definer flag and search_path are as they were').toEqual(before.fn);
+    expect(execs(), 'who may execute it is as it was').toEqual(before.execs);
+    expect(before.execs.filter((r) => r[1] === 't').map((r) => r[0]), 'poly_app and the owner poly_govern hold EXECUTE, no one else').toEqual(['poly_app', 'poly_govern']);
+    expect(must(`SELECT has_schema_privilege('poly_govern', 'app', 'CREATE')`, old).rows[0]![0], 'the schema CREATE 0032 borrowed is given back').toBe('f');
+    expect(must(`SELECT count(*) FROM public.invitation`, old).rows[0]![0], 'no row was changed or added').toBe('4');
+    expect(must(`SELECT count(*) FROM public.notification`, old).rows[0]![0]).toBe('4');
   });
 });
