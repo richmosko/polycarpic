@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-11-24
+updated: 2026-12-01
 ---
 
 PRD §4 Story 2. Depends on the entity/membership schema and on the GL existing enough to show balances. Source: docs/PRD/index.html
@@ -29,3 +29,7 @@ Scope addition (team-lead ruling, 2026-10-02): header Search folds into this iss
 ### @architect — 2026-11-08
 
 Decomposition 2026-11-08: a parent entity holding its own accounts gets this ordinary dashboard from the first slice; consolidation is POLY-118. Blocked by the ledger core POLY-107.
+
+### @team-lead — 2026-12-01
+
+From POLY-177 and POLY-178 (PR #182, 2026-12-02). (1) Built screenshots for two drawn shell states wait for the first page that has them: the drill-down back link and the open "More actions" menu (the control shows only when a page passes actions; no page does yet). (2) From seceng's review (`process/cairn/reviews/POLY-177/security-review.md`): the not-found page renders the same for a 403 and a 404, but the status codes differ, so a page that hides another entity's data must answer 404, never 403. This issue builds the first page of an entity's data.

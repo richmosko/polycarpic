@@ -158,3 +158,7 @@ From POLY-133 (PR #178, 2026-12-01). (1) The web e2e suite now runs as its own `
 ### @team-lead — 2026-12-01
 
 From POLY-134 (PR #180, 2026-12-02; verdict.md F3, F4). (1) The bidi guard (`infra/ci/check-bidi.mjs`) reads a UTF-16 text file as UTF-8, so control characters in it are missed; decode on a UTF-16 byte-order mark. Whether the build reads such a file is unmeasured. (2) The mail's link-shaped-name filter keeps a dotted quad written in full-width digits (U+FF10–U+FF19); whether any mail client links it is unmeasured. (3) INFRA's version was not moved when the guard's lines were added (1.3.54 before and after).
+
+### @team-lead — 2026-12-01
+
+From POLY-177 (PR #182, 2026-12-02). (1) `tests/db/auth-service-main.test.ts` › "the database lost under the auth service (POLY-160 R5) › a request that needs the database fails with a logged auth.request_failed, then works again" failed once in CI (run 46802904931, branch tip af201a58) and passed on the next two runs and in qa's local battery; nothing in that loop touched it and main's history was not checked. Treat a second failure as a flake to fix. (2) In that loop every builder pushed before qa's tests existed, so each red was shown against the parent sha; the architect's verdict reads three reds as "the code did not exist yet". (3) Three teammates' file writes turned typed escapes into literal bidirectional characters in one day (a migration, a verdict, an earlier CI script); the guard caught each.
