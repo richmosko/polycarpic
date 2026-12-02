@@ -315,8 +315,10 @@ test('SC C5.3, R8.14: back from a Lower, the confirmation reopens with its note 
   const writes = await comeBack(ownerPage, { key: 'entities', action: 'lower', entity, member: users.keep, role: 'viewer', user: users.owner, at: Date.now() });
   await ownerPage.waitForURL((u) => u.pathname === '/entities');
   const dlg = ownerPage.getByRole('dialog', { name: 'Lower Kim Keep to viewer?' });
-  await expect(dlg).toContainText('signed in again');
+  // The writes come first: a return that applies the change sends it as the page mounts, and that is what this line names.
+  await ownerPage.waitForLoadState('networkidle');
   expect(writes, 'nothing is sent on arrival').toEqual([]);
+  await expect(dlg).toContainText('signed in again');
   await slot('/second-step/reauth/begin');
   await dlg.getByRole('button', { name: 'Lower to viewer', exact: true }).click();
   await expect(confirmDialog(ownerPage)).toBeVisible();
