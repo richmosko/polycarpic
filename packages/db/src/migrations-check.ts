@@ -72,7 +72,9 @@ export function checkSql(file: string, raw: string): Problem[] {
   let pinSpent = false;
   for (const m of sql.matchAll(/\bEXECUTE\b/gi)) {
     const rest = sql.slice(m.index);
-    if (/^EXECUTE\s+(?:FUNCTION|PROCEDURE|ON)\b/i.test(rest)) continue;
+    if (/^EXECUTE\s+ON\b/i.test(rest)) continue;
+    // FUNCTION and PROCEDURE are unreserved: a PL/pgSQL variable may carry either name (V1), so the trigger form needs a name and '('.
+    if (/^EXECUTE\s+(?:FUNCTION|PROCEDURE)\s+(?:(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")\s*\.\s*)?(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")\s*\(/i.test(rest)) continue;
     if (/^EXECUTE\s+'(?:[^']|'')*'\s*;/i.test(rest)) continue;
     const pin = PINNED_EXECUTE[file];
     const flat = rest.replace(/\s+/g, ' ');
