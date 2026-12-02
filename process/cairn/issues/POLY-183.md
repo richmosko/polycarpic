@@ -40,3 +40,7 @@ seceng's verdict (`process/cairn/reviews/POLY-183/security-review.md` @ ffd071c6
 ### @team-lead — 2026-12-02
 
 Checks green on 275df889 (run 46843686855); seceng passed 43146051. Merging via PR #189 on the Principal's word (2026-12-02). Closing; the build on main and the box are read under POLY-106.
+
+### @team-lead — 2026-12-02
+
+After the merge (2026-12-02): the `build` run on `main` for 55f3b054 (46846080075) is green, the Caddy scan included. Staging deployed it at 09:05Z and was healthy at 09:07Z (`polycarpic-ops status`: app `549f4742bb8e`, deploy `55f3b05`). Criterion 5 is met; `edge-4` stays with the Principal, tracked on POLY-106.
