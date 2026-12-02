@@ -98,3 +98,28 @@ one re-check: about 2 gate cycles, seceng review about $10–15.
 - `docs/SECURITY/index.html` is touched by B9 only, after the builds.
 - B6's guard reads every file the others write: a builder writing an escape sequence in a test or note must check that it
   landed as ASCII. The three existing violations were written this way.
+
+## Addendum 1: B5's exemption for 0019 (seceng ruling)
+
+**What the statement does.** `0019_step_up.sql:81`, in a `DO $do$` body:
+`EXECUTE pg_catalog.format('ALTER TABLE app.sign_in_record DROP CONSTRAINT %I', c.conname)`. The template is a fixed literal; the
+only input is `c.conname`, read from `pg_catalog.pg_constraint` for check constraints of `app.sign_in_record` whose definition
+matches the loop's pattern. `%I` quotes the name as an identifier (doubling any `"`), so the input cannot end the statement or
+add a clause. Every string it can build is `ALTER TABLE app.sign_in_record DROP CONSTRAINT "<name>"`. That cannot switch the role,
+set a setting, call `set_config`, or reach session authorization: nothing the scan exists to see. Its worst effect is dropping a
+check constraint of one table, and naming a constraint there already takes the table's owner.
+
+**Ruling: the exemption stands, in the architect's form, with two conditions.** An exact-text pin bound to the file name exempts one
+statement; any other dynamic `EXECUTE`, in 0019 or anywhere, is still refused, and the role checks still read the rest of 0019.
+- **E1** The pinned statement is exempt **once** in `0019_step_up.sql`: a second copy in that file is refused `dynamic-execute`.
+- **E2** The comparison is made after comments are removed, with whitespace runs collapsed and nothing else normalised: case,
+  quoting and the `pg_catalog.` qualifier must match exactly.
+
+**Why not a hash of the file.** A file hash would also fail closed on any edit, but it exempts the whole file as one unit, so it
+says nothing about which statement is trusted, and the runner already refuses an edit to an applied file on every existing
+database. The text pin is narrower: it trusts one statement whose effect is read above. Adding an entry to `PINNED_EXECUTE` is
+an ARCH and SECURITY change.
+
+**Tests B5 must carry beyond the ruling's §3:** E1 (0019's text with the statement doubled is refused) and E2 (the pinned text
+lower-cased, and without `pg_catalog.`, inside a file named `0019_step_up.sql`, are each refused). Each shown red on a pin that
+ignores the condition.
