@@ -434,30 +434,32 @@ Thumb reach: Open menu sits top-left, where a phone's nav button is expected; on
 
 **Entity list rows** (every width): a `menuitemradio` row, 52px tall: the entity's initial in a 32px `--secondary` circle, the name over a muted line with the entity type and the user's own role ("Trust · Owner"; the type is omitted when the entity has none), then a `--primary` check on the current entity, whose row also takes the `--accent` fill. A row carries no member cluster: members are loaded for the current entity only. Order: the user's own Person first, then every other entity by name, ignoring case. `#switcher-open` draws the flat list, one row per entity. Where parents exist, § Entities & membership's rule applies: a parent's included entities sit under it (`.entity-children`, indented on a 1px `--border` guide line, to any depth; an entity in two parents under both), and an included entity the user holds no membership on shows a lock and "No access" at the row's end (`.entity-row-lock`) and opens the boundary panel. **Manage entities** closes the list after a divider. Selecting an entity closes the list and re-renders the current screen for it (flow 5.7).
 
-### Page status: not found and page error
+### Page status: not found and server error
 
-What a signed-in user sees inside the shell when an address leads nowhere (404) or a page fails with any other status. One error page serves both and branches on the status alone. Drawn in `styled-screens/not-found.html` (`#not-found`, `#error`; `?dark` for dark; 1280 and 390).
+What a user sees when an address leads nowhere or a page fails. One error page branches on the status alone: **every status below 500 renders the not-found state** (404, 403 and the rest read the same, so the page never reveals that something exists); **500 and above render the server-error state**. Drawn in `styled-screens/not-found.html` (`#not-found`, `#error`, `#signed-out`; `?dark` for dark; 1280 and 390).
 
-**The shell stays whole.** Sidebar (or Open menu on a phone), top row and entity selector render as on any page, so every way on stays in view. The page has no actions, so the "more" control is absent (§ Header).
+**Never shown:** any part of the URL (path, query or fragment, in text or a `title`) and the error's own message. The address bar already shows the address; echoing it inside the app's frame would let a crafted link put its own text there. The words are fixed per state.
 
-**Never shown:** the address asked for, any part of the URL, and the error's own message. The words are fixed per branch.
+**Signed in, the shell stays whole.** Sidebar (or Open menu on a phone), top row and entity selector render as on any page, so every way on stays in view. No sidebar item is current. The page has no actions, so the "more" control is absent (§ Header).
 
 **The block** (`.page-status`), one centred column, max 480px, no card: the page itself is the message.
 
-| Part | Class | Not found (404) | Any other status |
+| Part | Class | Not found (below 500) | Server error (500 and above) |
 |---|---|---|---|
-| Top-row title (and tab title "<title> · Polycarpic") | `.breadcrumbs` | Page not found; no sidebar item current | The page's own title as usual (its sidebar item stays current; "Settings" under `/settings`; else "Polycarpic") |
+| Top-row title (tab title "<title> · Polycarpic") | `.breadcrumbs` | Page not found | Something went wrong |
 | Mark | `.page-status-mark`: 64px tile, `--radius-xl`, `--accent` fill, `--accent-foreground` icon, faint `--border` rings behind it that fade out (decoration, `aria-hidden`) | Lucide `signpost` | Lucide `circle-alert` |
 | Code line | `.page-status-code`: mono, 12px, caps, `--muted-foreground` | Error 404 | none |
 | Heading (`h1`) | `.page-status-title`: `--font-heading`, 30px (24px on a phone), semibold | There’s nothing at this address | This page didn’t load |
-| Body | `.page-status-body`: 15px, `--muted-foreground` | The link may be mistyped or out of date, or the page has moved. Nothing in your books has changed. | Something went wrong while loading it. Try again in a moment, or go to your Dashboard. |
+| Body | `.page-status-body`: 15px, `--muted-foreground` | The link may be mistyped or out of date, or the page has moved. Nothing in your books has changed. | Something went wrong on our side, not in anything you did. Try again in a moment. |
 | Way on | `.page-status-actions` | **Go to Dashboard** (`btn-default`, to `/dashboard`) | **Try again** (`btn-default`, Lucide `rotate-cw`; reloads the same address), then **Go to Dashboard** (`btn-outline`) |
 
 The heading is the message, not a repeat of the top-row title; this is the one place a screen carries an on-page heading beside its title (§ Header → "Breadcrumbs are the only place a page's title renders"), because an error has no content of its own to sit under the title. On a phone the column starts 48px under the large title and the buttons stretch to full width, 44px tall, stacked in the same order.
 
-**Focus and announcement.** After the navigation, focus goes to the `h1`, as on any new page (§ Phone shell).
+**Signed out** (`#signed-out`; a public or optional-session route that fails, since every other path sends a signed-out visitor to sign-in first): the bare layout (`.auth-form-pane.page-status-bare`), the wordmark top-left (`.auth-logo`), no sidebar or top row, and the not-found block without its last sentence ("Nothing in your books has changed." assumes an account), with **Sign in** as the way on. A server error signed out shows the server-error block with Try again only.
 
-**Outside the shell.** On a bare path, or signed out, the same block renders on the bare layout with the same words; Go to Dashboard leads a signed-out visitor to sign-in through the usual redirect. When the shell itself cannot load, the framework's static fallback page shows the other-status block alone, with Try again only.
+**Static fallback** (the framework's `error.html`, when the shell itself cannot load): the bare layout with the server-error block and **Try again** only; no script, and the status number is the only variable.
+
+**Focus and announcement.** After the navigation, focus goes to the `h1`, as on any new page (§ Phone shell).
 
 ### Sidebar information architecture
 
@@ -740,13 +742,13 @@ See `styled-screens/entities.html`.
 - **Row menu.** **Offer a role** (`arrow-up`, only roles above the member's), **Lower to …** (`arrow-down`), **Remove from <entity>** (`user-x`, destructive). Lower and Remove confirm once, then open Confirm it's you ("Lowering <member> to <role> on <entity> needs a fresh check.", **Confirm and lower**; "Removing <member> from <entity> needs a fresh check.", **Confirm and remove**, destructive), skipped after a check in the last 5 minutes; Cancel at either step changes nothing and shows nothing. Then the change applies at once, withdraws any open offer to that member, and a `role="status"` line confirms it ("<member> is now a viewer of <entity>." / "<member> was removed from <entity>."). On an entity with two or more owners, Invite member, Offer a role on every row, and owner-row actions are `aria-disabled` with their reason as a visible line; Lower and Remove on a non-owner row stay available. A Google- or GitHub-only account that has to sign in again for the check comes back to Entities with the same confirmation open (§ Invitations and role offers → Accepting, `#lower-returned`).
 - **Dialogs.** Invite member: Email, Role as three stacked cards (`.factor-choice.role-choice`), the next-step sentence; Send invite → Confirm it's you → "Invitation sent to <address>. It expires after 7 days." (`.inline-confirm`, `mail-check`, `role="status"`). Offer role: the roles above the member's, "They’ll be asked to accept, by email and in Polycarpic. Until then they stay <role>. The offer expires after 7 days."; an owner offer adds the caution note on shared ownership before Send. Withdraw confirms once.
 - **Statuses** (owner only, words not colour): Sent · expires <date>; Accepted, waiting for multi-factor authentication; Declined <date>; Expired <date>; Cancelled: the entity now has two owners; Couldn’t join: the new-account limit is reached. A member's open offer: Offered <role> · expires <date>; Accepted <role>, waiting for multi-factor authentication. The offer line is shown to owners, and to the member on their own row; managers and other viewers do not see it.
-- **Notices to the owner who sent it** name the person by address, the only name the record carries, and say whether an invitation or a role offer was meant:
+- **Notices to the owner who sent it** say whether an invitation or a role offer was meant. An invitation names the invitee by address (they are not a member); a role offer names the member as the members list does:
 
 | Event | Invitation | Role offer | Meta | Action |
 |---|---|---|---|---|
-| Accepted | <address> joined <entity> as a <role>. | <address> accepted your offer of the <role> role on <entity>. | Joined · <date> / Accepted · <date> | none |
-| Declined | <address> declined your invitation to <entity>. | <address> declined your offer of the <role> role on <entity>. | Declined · <date> | Open Entities |
-| Cancelled (two owners) | Your invitation to <address> for <entity> was cancelled: <entity> now has two owners. | Your offer of the <role> role to <address> on <entity> was cancelled: <entity> now has two owners. | Cancelled · <date> | none |
+| Accepted | <address> joined <entity> as a <role>. | <name> accepted your offer of the <role> role on <entity>. | Joined · <date> / Accepted · <date> | none |
+| Declined | <address> declined your invitation to <entity>. | <name> declined your offer of the <role> role on <entity>. | Declined · <date> | Open Entities |
+| Cancelled (two owners) | Your invitation to <address> for <entity> was cancelled: <entity> now has two owners. | Your offer of the <role> role to <name> on <entity> was cancelled: <entity> now has two owners. | Cancelled · <date> | none |
 | Couldn’t join | <address> couldn’t join <entity>: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite. | does not occur (a member already has an account) | Couldn’t join · <date> | Open Entities |
 
 - **Finding an offer in the app.** Notifications (`.notif-panel`, opened from the avatar popover; full width less 12px on a phone, as a bottom sheet; on the waiting page, which has no avatar, "Decline one" opens it centred in the viewport at desktop as a modal over a scrim, Esc or a click outside closing it and returning focus to "Decline one"): one notice per open invitation or offer with View offer, Accept, Decline. Banners (`.link-health-banner.second-step-banner`): on the person's own dashboard for an invitation, on the entity's dashboard for a role offer, and for an accepted invitation waiting for set-up. The member's own row: "Offered <role> by <inviter> · expires <date>". Nothing before sign-in.
@@ -1049,7 +1051,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Entities: members, invitations and offers | `entities-access.html` | sidebar | states `#only-person`, `#new-entity`, `#new-entity-error`, `#setup-first`, `#entities`, `#switcher`, `#row-menu`, `#lower-confirm`, `#lower-confirm-you`, `#lowered`, `#remove-confirm`, `#remove-confirm-you`, `#removed`, `#multi-owner`, `#multi-owner-owner-row`, `#invite`, `#invite-confirm`, `#invite-sent`, `#invite-member`, `#invite-limit`, `#offer-role`, `#offer-owner`, `#pending`, `#withdraw-confirm`, `#offer-withdrawn`, `#notices-owner`, `#member-view`, `#notices-member` |
 | Invitation (`/invitation`) | `invitation.html` | none (split screen, wider pane) | states `#signed-out`, `#invite-new`, `#invite-setup`, `#invite`, `#invite-confirm`, `#invite-provider`, `#offer`, `#offer-confirm`, `#offer-owner`, `#decline-confirm`, `#invite-declined`, `#offer-decline-confirm`, `#offer-declined`, `#already-joined`, `#no-change`, `#unavailable`, `#link-dead`, `#wrong-account`, `#too-many` |
 | Invitation emails | `invitation-email.html` | none (mail mock) | states `#invite`, `#offer` |
-| Page not found, page error | `not-found.html` | sidebar (no nav item active on a 404); open at 390px too, `?dark` for dark | states `#not-found`, `#error` |
+| Page not found, server error | `not-found.html` | sidebar, no nav item active; bare when signed out; open at 390px too, `?dark` for dark | states `#not-found`, `#error`, `#signed-out` |
 | Settings | `settings.html` | sidebar, no nav item active | avatar popover with Settings current; export receipt with ledger fingerprint; Sign-in and multi-factor authentication; Change password, and its too-common refusal (`#change-password`, `#change-password-common`); Delete account; step-up prompt, export receipt with no posted entries, account-deletion choices with the transfer select, Sign-in and multi-factor authentication with none set up, and the emailed-code check before deleting with no multi-factor authentication (references); Confirm it's you with a wrong code, codes paused, a backup code, passkey only and passkey not accepted; a method row while codes are paused |
 | Home | `home.html` | none (public) | — |
 | Login | `login.html` | none (split screen) | states `#invitation-held`, `#in-flight`, `#provider-error`, `#timeout`, `#no-providers`, `#local`, `#busy`, `#passkey-wait`, `#passkey-none`, `#passkey-refused`, `#passkey-held`, `#signed-out` |

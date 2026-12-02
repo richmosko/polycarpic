@@ -1089,6 +1089,9 @@ table.data-table td.amount.negative { color: var(--destructive); }
 }
 .page-status-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .page-status-actions .btn { min-height: 40px; padding: 9px 20px; }
+/* Signed out: the bare layout; the block sits in the pane's upper third. */
+.page-status-bare { min-height: 100vh; min-height: 100dvh; background: var(--background); }
+.page-status-bare .page-status { margin-top: 12vh; }
 @media (max-width: 760px) {
   .page-status { margin-top: 48px; padding: 0 4px; }
   .page-status-mark::before { inset: -76px; }
