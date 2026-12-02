@@ -15,9 +15,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-183 (Caddy image: busybox CVE) merged 2026-12-02 via PR [#189](https://github.com/richmosko/polycarpic/pull/189) — INFRA 1.3.55, SECURITY 1.33.3; no migration; the running edge keeps the old packages until the Principal cuts `edge-4` (due by 2026-12-09), tracked on POLY-106._
-
-- **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
+- **Feature:** M1 integration check
+- **Issue:** `POLY-106` (cairn)
+- **Milestone:** `POLY-M1`
+- **Branch:** `feature/poly-106-m1-integration-check`
+- **Started:** 2026-12-02
+- **Goal:** The ARCH §11 close check for POLY-M1, run on staging through the real deploy path; it closes the milestone.
+- **Status:** In Progress — the read-only evidence is collected; the sign-in walks, the iPhone check and `edge-4` (due by 2026-12-09) wait for the Principal.
+- **Next:** POLY-143 after POLY-M1 closes.
 
 ## Releases
 

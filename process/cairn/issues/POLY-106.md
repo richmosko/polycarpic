@@ -1,14 +1,14 @@
 ---
 id: POLY-106
 title: M1 integration check
-status: backlog
+status: in-progress
 milestone: POLY-M1
 parent: null
 blocked_by: [POLY-62, POLY-90, POLY-86, POLY-87, POLY-88, POLY-89, POLY-91, POLY-104, POLY-128, POLY-129, POLY-133, POLY-134]
 assignee: qa-engineer
-paths: [tests/integration/**, apps/web/tests/**]
+paths: [process/cairn/issues/POLY-106.md, process/cairn/issues/POLY-183.md, process/cairn/milestones/POLY-M1.md, process/cairn/reviews/POLY-106/**, process/STATE.md, tests/integration/**, apps/web/tests/**]
 labels: [qa]
-priority: null
+priority: P1
 pr: null
 created: 2026-11-08
 updated: 2026-12-02
@@ -34,3 +34,7 @@ From POLY-133 (PR #178, 2026-12-01): the phone shell (menu sheet, two-tier top r
 ### @team-lead — 2026-12-02
 
 From POLY-183 (2026-12-02). Two items land in this issue's run. (1) After POLY-183 merges, read the `build` run on `main` and `polycarpic-ops status` on the box: staging should carry POLY-181 (PR #187). (2) The running edge Caddy keeps busybox 1.37.0-r31 (CVE-2026-140044) until the Principal cuts and deploys a signed `edge-4`; seceng found nothing reaches the flaw (`process/cairn/reviews/POLY-183/security-review.md` §3), and INFRA's patch rule puts the latest date at 2026-12-09.
+
+### @team-lead — 2026-12-02
+
+Feature started. Branch: `feature/poly-106-m1-integration-check`. Tonight: the parts that can be read without the Principal (CI evidence and read-only checks on the staging box); the sign-in walks and the iPhone check wait for the Principal, with a runbook.
