@@ -18,11 +18,11 @@ The ARCH §11 POLY-M1 close check, run end to end on staging through the real de
 
 ## Acceptance criteria
 
-- [ ] A user invited by the operator signs in (email and one OAuth provider), creates an entity after the second-step gate, and grants another user a viewer membership; the viewer sees exactly that entity. — waits for the Principal: `process/cairn/reviews/POLY-106/m1-close-check.md` Part 2, steps 1 to 3
+- [x] A user invited by the operator signs in (email and one OAuth provider), creates an entity after the second-step gate, and grants another user a viewer membership; the viewer sees exactly that entity. — the Principal's run on staging, 2026-12-02 (`process/cairn/reviews/POLY-106/m1-close-check.md` Part 2 steps 1 to 3, comment of 2026-12-02): reported as behaving properly; the findings went to POLY-180
 - [x] The RLS battery is green in CI, inversion self-test and pool-reuse test included. — CI run 46838744448, job `db`: `tests/db/battery.test.ts` 8 passed (inversion self-test, pool reuse), pgTAP 14 of 14; `process/cairn/reviews/POLY-106/m1-close-check.md` Part 1
-- [ ] On a two-owner entity, a direct invite, a role raise and a co-owner removal are refused, and the founder cannot drop owner (ARCH §3.1b). — waits for the Principal: `process/cairn/reviews/POLY-106/m1-close-check.md` Part 2, step 5
-- [ ] An owner raise of an unenrolled viewer is held, and promoted on enrolment (ARCH §3.1c). — superseded: POLY-91 replaced the held raise with a refusal (`tests/db/role-raise-refusal.test.ts`) and POLY-169 made a second step a condition of joining; the Principal saw on staging, 2026-12-02, that C could not accept without a second step and that a raise waits for the member's acceptance. The criterion's wording is left as written.
-- [ ] Migrations apply in CI and on staging through the real runner as poly_migrator; the app shell renders DESIGN tokens. — migrations: met, `process/cairn/reviews/POLY-106/m1-close-check.md` Part 1 (33 of 33 on staging, runner logs in as `poly_migrator`); the shell seen by a person: Part 2 step 1, waits for the Principal
+- [x] On a two-owner entity, a direct invite, a role raise and a co-owner removal are refused, and the founder cannot drop owner (ARCH §3.1b). — the Principal's run on staging, 2026-12-02 (`process/cairn/reviews/POLY-106/m1-close-check.md` Part 2 step 5): reported as behaving properly; the refusals themselves are pinned by the POLY-90 database tests
+- [x] An owner raise of an unenrolled viewer is held, and promoted on enrolment (ARCH §3.1c). — met in the form the rule now has: POLY-91 replaced the held raise with a refusal (`tests/db/role-raise-refusal.test.ts`) and POLY-169 made a second step a condition of joining; on staging, 2026-12-02, the Principal saw that C could not accept without a second step and that a raise waits for the member's acceptance
+- [x] Migrations apply in CI and on staging through the real runner as poly_migrator; the app shell renders DESIGN tokens. — migrations: `process/cairn/reviews/POLY-106/m1-close-check.md` Part 1 (33 of 33 on staging, runner logs in as `poly_migrator`); the shell: the deployed stylesheet carries the DESIGN token values (Part 1), and the Principal looked at it on the laptop and on an iPhone on 2026-12-02 and reported it fine
 - [x] Release condition: POLY-91 (held raise) and POLY-90 (the 1 → 2 revocation) have landed before any release with real users. Until then a sole owner can raise an existing member to manager or owner with no second step (seceng F3, POLY-62 review). — POLY-90 done (PR #163), POLY-91 done (PR #174)
 
 ## Comments
@@ -61,3 +61,7 @@ Correction to finding 2 of the Principal's run: it is the rule as built, not a d
 ### @team-lead — 2026-12-02
 
 Box status pasted by the Principal, 2026-12-02 20:02Z: `STATUS GREEN`; `OK deploy edge edge-4 549f4742bb8e, 36 m old`; staging app and deploy `OK` at 55f3b05. The six WAIT lines are prod, which is not deployed. `edge-4` is on the running edge, a week ahead of the 2026-12-09 date; POLY-183's last criterion is met.
+
+### @team-lead — 2026-12-02
+
+The Principal, 2026-12-02: the office address reaches staging after `edge-4`; the iPhone check (Safari, office Wi-Fi with "Limit IP Address Tracking" off for that network, since Private Relay hides the allowed address) looks fine. Every step of the runbook is reported. Runbook note for next time: the staging prompt takes the user name `staging`.
