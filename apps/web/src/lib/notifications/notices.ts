@@ -7,7 +7,7 @@ import { inviter, isRoleOffer, type MyOffer } from './offer';
 
 export const NO_NOTIFICATIONS = 'No notifications.';
 
-/** A decline reads the same for an invitation and an offer. A notice sends nothing: its button only opens Entities, whose row offers the send. */
+/** Each kind has its own line for an invitation and for a role offer (DESIGN § Invitations, Notices to the owner). A notice sends nothing: its button only opens Entities, whose row offers the send. */
 export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Open Entities' | null } | null {
   const who = n.subject;
   if (!who) return null;
@@ -19,9 +19,14 @@ export function noticeCopy(n: Notice): { text: string; meta: string; button: 'Op
       return { text: `${who} declined your invitation to ${n.entityName}.`, meta: `Declined · ${when}`, button: 'Open Entities' };
     case 'cap_reached':
       return { text: `${who} couldn’t join ${n.entityName}: the new-account limit is reached. Ask the person who runs Polycarpic to raise it, then re-invite.`, meta: `Couldn’t join · ${when}`, button: 'Open Entities' };
-    // The record carries the address only, so a cancelled or declined offer reads as the invitation line does (wording.md §1).
     case 'cancelled':
       return { text: `Your invitation to ${who} for ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, button: null };
+    case 'offer_accepted':
+      return { text: `${who} accepted your offer of the ${n.role} role on ${n.entityName}.`, meta: `Accepted · ${when}`, button: null };
+    case 'offer_declined':
+      return { text: `${who} declined your offer of the ${n.role} role on ${n.entityName}.`, meta: `Declined · ${when}`, button: 'Open Entities' };
+    case 'offer_cancelled':
+      return { text: `Your offer of the ${n.role} role to ${who} on ${n.entityName} was cancelled: ${n.entityName} now has two owners.`, meta: `Cancelled · ${when}`, button: null };
   }
 }
 

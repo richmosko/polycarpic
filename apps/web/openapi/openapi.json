@@ -2391,7 +2391,10 @@
                           "joined",
                           "declined",
                           "cap_reached",
-                          "cancelled"
+                          "cancelled",
+                          "offer_accepted",
+                          "offer_declined",
+                          "offer_cancelled"
                         ],
                         "type": "string"
                       },
