@@ -16,25 +16,25 @@ const was = (ms: readonly Method[], verb: 'added' | 'removed'): string =>
   ms.length === 1 ? `${one(ms[0]!)} was ${verb}` : `${ms.length} sign-in methods were ${verb}`;
 
 export const magicLinkMail = (o: { url: string }): Body => ({
-  subject: 'Your polycarpic sign-in link',
-  text: `Use this link to sign in to polycarpic. It works once, for 5 minutes:\n\n${o.url}\n\nIf you did not ask for it, ignore this email. Nobody can sign in without the link.`,
+  subject: 'Your Polycarpic sign-in link',
+  text: `Use this link to sign in to Polycarpic. It works once, for 5 minutes:\n\n${o.url}\n\nIf you did not ask for it, ignore this email. Nobody can sign in without the link.`,
 });
 
 export const secondStepCodeMail = (o: { code: string }): Body => ({
-  subject: 'Your polycarpic confirmation code',
-  text: `Your code is ${o.code}. It works once, for 10 minutes, to set up multi-factor authentication on your polycarpic account.\n\nNobody from polycarpic will ask you for this code. If you did not ask for it, someone may know your password: change it.`,
+  subject: 'Your Polycarpic confirmation code',
+  text: `Your code is ${o.code}. It works once, for 10 minutes, to set up multi-factor authentication on your Polycarpic account.\n\nNobody from Polycarpic will ask you for this code. If you did not ask for it, someone may know your password: change it.`,
 });
 
 export const resetPasswordMail = (o: { origin: string; token: string }): Body => ({
-  subject: 'Reset your polycarpic password',
+  subject: 'Reset your Polycarpic password',
   text: `Use this link to choose a new password. It works once, for 15 minutes:\n\n${o.origin}/sign-in/reset#${o.token}\n\nChoosing a new password signs your account out on every device. If you did not ask for this, ignore this email: your password has not changed.`,
 });
 
-const ADDED_SUBJECT = 'A sign-in method was added to your polycarpic account';
+const ADDED_SUBJECT = 'A sign-in method was added to your Polycarpic account';
 
 /** A held add. `cancelToken` null = the link is not armed (after a cancel). */
 export const methodAddedHeldMail = (o: { methods: readonly Method[]; at: Date | string; until: Date | string; origin: string; cancelToken: string | null }): Body => {
-  const head = `${was(o.methods, 'added')} for multi-factor authentication on your polycarpic account on ${utc(o.at)}.\n\nIt will not work until ${utc(o.until)}, at least 24 hours from this email.\n\nIf you added it, you need do nothing.\n\n`;
+  const head = `${was(o.methods, 'added')} for multi-factor authentication on your Polycarpic account on ${utc(o.at)}.\n\nIt will not work until ${utc(o.until)}, at least 24 hours from this email.\n\nIf you added it, you need do nothing.\n\n`;
   const tail = o.cancelToken === null
     ? 'If you did not add it, someone else may be signed in as you. Sign in, remove it under Settings, Sign-in and multi-factor authentication, change your password, and tell your operator.'
     : `If you did not add it, someone else may be signed in as you. Cancel it before ${utc(o.until)}:\n\n${o.origin}/sign-in/cancel-method#${o.cancelToken}\n\nCancelling removes the new method and signs your account out on every device. Then change your password.`;
@@ -43,33 +43,33 @@ export const methodAddedHeldMail = (o: { methods: readonly Method[]; at: Date | 
 
 export const methodAddedFirstMail = (o: { methods: readonly Method[]; at: Date | string }): Body => ({
   subject: ADDED_SUBJECT,
-  text: `${was(o.methods, 'added')} for multi-factor authentication on your polycarpic account on ${utc(o.at)}. It is your first method, so it works now.\n\nIf you did not add it, someone else may be signed in as you: change your password at once and ask your operator to reset your multi-factor authentication.`,
+  text: `${was(o.methods, 'added')} for multi-factor authentication on your Polycarpic account on ${utc(o.at)}. It is your first method, so it works now.\n\nIf you did not add it, someone else may be signed in as you: change your password at once and ask your operator to reset your multi-factor authentication.`,
 });
 
 export const methodRemovedMail = (o: { methods: readonly Method[]; at: Date | string }): Body => ({
-  subject: 'A sign-in method was removed from your polycarpic account',
-  text: `${was(o.methods, 'removed')} from multi-factor authentication on your polycarpic account on ${utc(o.at)}.\n\nIf you did not remove ${o.methods.length === 1 ? 'it' : 'them'}, someone else may be signed in as you: change your password and tell your operator.`,
+  subject: 'A sign-in method was removed from your Polycarpic account',
+  text: `${was(o.methods, 'removed')} from multi-factor authentication on your Polycarpic account on ${utc(o.at)}.\n\nIf you did not remove ${o.methods.length === 1 ? 'it' : 'them'}, someone else may be signed in as you: change your password and tell your operator.`,
 });
 
 /** The operator's reset of a second step. No link, name or address: the time is the only thing that varies. */
 export const secondStepResetMail = (o: { at: Date | string }): Body => ({
   subject: 'Your multi-factor authentication was reset',
-  text: `The person who runs this polycarpic reset multi-factor authentication on this account at ${utc(o.at)}. Every passkey, authenticator app and backup code on it was removed, and every device was signed out.\n\nIf you asked for this, sign in and set up multi-factor authentication again.\n\nIf you did not ask for it, contact the person who runs polycarpic at once, by a phone number or in person, not by replying to this email.`,
+  text: `The person who runs this Polycarpic reset multi-factor authentication on this account at ${utc(o.at)}. Every passkey, authenticator app and backup code on it was removed, and every device was signed out.\n\nIf you asked for this, sign in and set up multi-factor authentication again.\n\nIf you did not ask for it, contact the person who runs Polycarpic at once, by a phone number or in person, not by replying to this email.`,
 });
 
 export const backupCodesReplacedMail = (o: { at: Date | string }): Body => ({
-  subject: 'New backup codes were made for your polycarpic account',
-  text: `New backup codes were made for your polycarpic account on ${utc(o.at)}. Your old backup codes no longer work.\n\nIf you did not make them, someone else may be signed in as you: change your password and tell your operator.`,
+  subject: 'New backup codes were made for your Polycarpic account',
+  text: `New backup codes were made for your Polycarpic account on ${utc(o.at)}. Your old backup codes no longer work.\n\nIf you did not make them, someone else may be signed in as you: change your password and tell your operator.`,
 });
 
 export const backupCodeUsedMail = (o: { at: Date | string }): Body => ({
-  subject: 'A backup code was used on your polycarpic account',
-  text: `A backup code was used to sign in to your polycarpic account on ${utc(o.at)}.\n\nIf it was not you, someone has your password and one of your backup codes: change your password and make new codes.`,
+  subject: 'A backup code was used on your Polycarpic account',
+  text: `A backup code was used to sign in to your Polycarpic account on ${utc(o.at)}.\n\nIf it was not you, someone has your password and one of your backup codes: change your password and make new codes.`,
 });
 
 export const passwordChangedMail = (o: { at: Date | string; origin: string }): Body => ({
-  subject: 'Your polycarpic password was changed',
-  text: `The password for your polycarpic account was changed on ${utc(o.at)}.\n\nIf you did not change it, someone else may be signed in as you: reset your password at ${o.origin}/sign-in/forgot and tell your operator.`,
+  subject: 'Your Polycarpic password was changed',
+  text: `The password for your Polycarpic account was changed on ${utc(o.at)}.\n\nIf you did not change it, someone else may be signed in as you: reset your password at ${o.origin}/sign-in/forgot and tell your operator.`,
 });
 
 export type LinkedProvider = 'google' | 'github';
@@ -78,13 +78,13 @@ const PROVIDER_NAMES: Record<LinkedProvider, string> = { google: 'Google', githu
 const named = (ps: readonly LinkedProvider[]): string => ps.map((p) => PROVIDER_NAMES[p]).join(' and ');
 
 export const providerLinkedMail = (o: { providers: readonly LinkedProvider[]; at: Date | string }): Body => ({
-  subject: 'A way to sign in was added to your polycarpic account',
-  text: `Sign-in with ${named(o.providers)} was added to your polycarpic account on ${utc(o.at)}. It keeps working if you change your password.\n\nIf you did not add it, someone else may be signed in as you: remove it under Settings, Sign-in and multi-factor authentication, change your password, and tell your operator.`,
+  subject: 'A way to sign in was added to your Polycarpic account',
+  text: `Sign-in with ${named(o.providers)} was added to your Polycarpic account on ${utc(o.at)}. It keeps working if you change your password.\n\nIf you did not add it, someone else may be signed in as you: remove it under Settings, Sign-in and multi-factor authentication, change your password, and tell your operator.`,
 });
 
 export const providerUnlinkedMail = (o: { providers: readonly LinkedProvider[]; at: Date | string }): Body => ({
-  subject: 'A way to sign in was removed from your polycarpic account',
-  text: `Sign-in with ${named(o.providers)} was removed from your polycarpic account on ${utc(o.at)}.\n\nIf you did not remove it, someone else may be signed in as you: change your password and tell your operator.`,
+  subject: 'A way to sign in was removed from your Polycarpic account',
+  text: `Sign-in with ${named(o.providers)} was removed from your Polycarpic account on ${utc(o.at)}.\n\nIf you did not remove it, someone else may be signed in as you: change your password and tell your operator.`,
 });
 
 export type OfferedRole = 'viewer' | 'manager' | 'owner';
