@@ -53,3 +53,12 @@ From POLY-133 (seceng, `process/cairn/reviews/POLY-133/security-conditions.md`, 
 ### @team-lead — 2026-12-01
 
 Feature started. Branch: `feature/poly-134-shell-security-follow-ups`. This umbrella holds five criteria from POLY-128 and about twelve items added from POLY-91, POLY-129, POLY-174 and POLY-133. First step is seceng's inventory (POLY-134a): each item checked against the tree as it is now, then sorted into build in this loop, needs its own review or a Principal decision, or stays filed. Nothing is built before that sort; the estimate follows it.
+
+### @team-lead — 2026-12-01
+
+Lead decisions after the inventory (`reviews/POLY-134/inventory.md` @ e90178f1), under the Principal's per-loop grant.
+1. **This loop builds the nine build-now rows (B1–B8, B10) and seceng's SECURITY lines (B9), as sorted.** Owners and paths are the inventory's sub-issue table; no migration, no definer, no policy change.
+2. **B5 (the migration scan refuses a built `EXECUTE`) waits for the architect's one-line confirmation** (POLY-134g); backend-lead builds B1 and B7 first.
+3. **Not built here:** 174.1 (`email_verified` from the first set-up code) becomes its own issue with a seceng review before any build; 174.3 (`accept_offer` order) becomes a note on POLY-112; 174.5 stays on risk R-38's trigger.
+4. **Left for the Principal, not decided by me:** 174.6 (whether a sign-in counts as Confirm it's you) stays as DECISIONS 2026-12-01 has it, theirs to reverse; 174.7 (rate limits held in memory reset on a restart) needs their approval before it is written as an accepted risk. seceng drafts the R-row text; it lands in SECURITY only as they approve it.
+5. Estimate: $35–45 across six sub-issues.
