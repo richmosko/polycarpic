@@ -55,17 +55,17 @@ test.describe('the Settings section row', () => {
       await expect(row.getByRole('link')).toHaveText(['Sign-in', 'Sessions']);
       await expect(row.getByRole('link', { name: here, exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(row.getByRole('link', { name: other, exact: true })).not.toHaveAttribute('aria-current', /.*/);
-      await expect(row.getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute('href', SIGN_IN);
-      await expect(row.getByRole('link', { name: 'Sessions', exact: true })).toHaveAttribute('href', SESSIONS);
+      await expect(row.getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute('href', new RegExp('^' + SIGN_IN + '(\\?entity=[0-9a-f-]+)?$'));
+      await expect(row.getByRole('link', { name: 'Sessions', exact: true })).toHaveAttribute('href', new RegExp('^' + SESSIONS + '(\\?entity=[0-9a-f-]+)?$'));
     });
   }
 
   test('the row links go between the pages  [red if: the links are dead]', async ({ page }) => {
     await page.goto(`${base}${SIGN_IN}`, { waitUntil: 'networkidle' });
     await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sessions', exact: true }).click();
-    await page.waitForURL(`**${SESSIONS}`);
+    await page.waitForURL(`**${SESSIONS}**`);
     await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sign-in', exact: true }).click();
-    await page.waitForURL(`**${SIGN_IN}`);
+    await page.waitForURL(`**${SIGN_IN}**`);
   });
 
   test('on any /settings page the account menu\'s Settings item is current  [red if: the item has no aria-current there]', async ({ page }) => {
