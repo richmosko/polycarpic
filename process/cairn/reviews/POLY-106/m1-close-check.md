@@ -20,27 +20,102 @@ Other facts read on the box at the same time:
 
 ## Part 2: for the Principal
 
-Each step needs a real person: staging's password, real sign-ins, one-time links and a phone. Commands that print a one-time link are run in the Principal's own terminal, so the link never enters the agent's session. Expect about 40 minutes.
+Each step needs a real person: staging's password, real sign-ins, one-time links and a phone. Every command is run in your own terminal, so no link, passphrase or key enters the agent's session. Expect about 40 minutes.
 
-Two accounts are needed. Account A is the one that exists. Account B needs a second email address the Principal can read (the Principal's Google and GitHub accounts share one address, so they count as one).
+Two accounts are needed. Account A is the one that exists. Account B needs a second email address you can read (your Google and GitHub accounts share one address, so they count as one). Step 4 needs a third address, C.
 
-**Reaching the box** (steps 2 and 6), from your own terminal:
+Every command that starts with `ssh -i` asks for the operator key's passphrase.
 
-`ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com`
+### 1. Sign in and look (account A)
 
-It asks for the key's passphrase. The login is `polyops`, never root. `staging.polycarpic.com` points straight at the box (167.235.205.75, read 2026-12-02); if the name ever stops resolving, use the address. Once in, `sudo polycarpic-ops status` shows what is running.
+Open `https://staging.polycarpic.com` from home (either location), pass the password prompt, and sign in by email. Sign out, then sign in with Google or GitHub.
 
-1. **Sign in and look (A).** Open `https://staging.polycarpic.com` from an allowed address, pass the password prompt, sign in by email, then sign out and sign in with Google or GitHub. Check: the held sign-in page offers "Use a passkey" and the code field as drawn; the account menu's Settings opens the second-step page; in the dark theme the sidebar is dark grey and popovers have a visible edge. This also covers POLY-181.
-2. **Invite B, enrol, create an entity.** On the box: `sudo polycarpic-ops cli user invite <B's address>` (INFRA §7's operator table; confirm there whether staging needs `--staging`). Open the link in a private window, sign up as B, and set up a second step when asked. As A, create an entity after the second-step gate.
-3. **Viewer membership.** As A, invite B to that entity as a viewer. As B, accept. Check: B sees exactly that entity and nothing else of A's.
-4. **Held raise (ARCH §3.1c).** This needs a member with no second step, so run it with a third address or before B enrols in step 2. As A (owner), raise the unenrolled viewer to manager. Check: the raise is held, not applied; after that member sets up a second step, it is promoted.
-5. **Two owners (ARCH §3.1b).** Make B an owner of the entity. Then, as either owner alone, try: a direct invite, a role raise, and removing the other owner. Check: each is refused or becomes a request the other owner must approve. As A (the founder), try to drop to a lower role. Check: refused.
-6. **`edge-4`.** The running Caddy keeps busybox 1.37.0-r31 (CVE-2026-140044) until a signed edge tag is deployed. seceng found nothing reaches the flaw (`process/cairn/reviews/POLY-183/security-review.md` §3). Due by 2026-12-09. In your own terminal, on `main` at 55f3b054 or later with a green build:
-   `git fetch origin`
-   `git -c gpg.format=ssh -c user.signingkey=~/.ssh/polycarpic_release_ed25519 tag -s edge-4 -m edge-4 origin/main`
-   `git -c gpg.ssh.allowedSignersFile=~/.config/polycarpic/allowed_signers tag -v edge-4`
-   `git push origin edge-4`
-   then on the box, the edge deploy for `edge-4` as INFRA's runbook gives it. Expect a brief restart of staging's front door.
-7. **iPhone.** On a real iPhone, on an allowed network, open staging and sign in. Check at phone width: nothing sits under the notch or the home bar; the menu sheet closes with a swipe; the account menu opens upward; the entity switcher works.
+Check:
+- The held sign-in page offers "Use a passkey" and a code field labelled "Code from an authenticator app".
+- The account menu's Settings opens the second-step page, and each menu item highlights under the pointer.
+- In the dark theme the sidebar is dark grey and popovers have a visible edge.
+
+### 2. Invite B, enrol, create an entity
+
+Print B's one-time sign-up link (nothing is emailed; the link works only for that address):
+
+```
+ssh -i ~/.ssh/polycarpic_ed25519 -t polyops@staging.polycarpic.com 'sudo polycarpic-ops cli --staging user invite B@example.com'
+```
+
+Replace `B@example.com` with B's address. Expect the link on one line, then `invitation recorded (operator), expires <time>`. Open the link in a private browser window, sign up as B, and set up a second step when asked. Then clear the terminal screen and its scrollback.
+
+In the normal window, as A, create an entity. Check: A is asked for a second step before the entity is created.
+
+### 3. Viewer membership
+
+As A, invite B to that entity as a viewer. As B (private window), accept.
+
+Check: B sees exactly that entity and nothing else of A's.
+
+### 4. Held raise (ARCH §3.1c)
+
+Print C's sign-up link:
+
+```
+ssh -i ~/.ssh/polycarpic_ed25519 -t polyops@staging.polycarpic.com 'sudo polycarpic-ops cli --staging user invite C@example.com'
+```
+
+Sign up as C in another private window. If the app lets C in without a second step, leave C without one; if it insists on one before anything else, tell the lead, because this step then needs another route. As A, invite C to the entity as a viewer; as C, accept. As A, raise C to manager.
+
+Check: the raise is held, not applied. Then, as C, set up a second step. Check: C is now a manager.
+
+### 5. Two owners (ARCH §3.1b)
+
+As A, make B an owner of the entity (B accepts if asked). Then try each of these as one owner alone:
+- invite someone directly,
+- raise a member's role,
+- remove the other owner.
+
+Check: each is refused, or becomes a request the other owner must approve. Then, as A (the founder), try to lower your own role. Check: refused.
+
+### 6. `edge-4`
+
+The running Caddy keeps busybox 1.37.0-r31 (CVE-2026-140044) until a signed edge tag is deployed. seceng found nothing reaches the flaw (`process/cairn/reviews/POLY-183/security-review.md` §3). Due by 2026-12-09.
+
+Cut and push the tag, in the repo on your laptop (the second command asks for the release key's passphrase):
+
+```
+cd ~/Projects/polycarpic
+git fetch origin
+git -c gpg.format=ssh -c user.signingkey=~/.ssh/polycarpic_release_ed25519 tag -s edge-4 -m edge-4 origin/main
+git -c gpg.ssh.allowedSignersFile=~/.config/polycarpic/allowed_signers tag -v edge-4
+git push origin edge-4
+```
+
+Expect the fourth command to print `Good "git" signature`. `origin/main` must be 55f3b054 or later with a green build; it was both on 2026-12-02 09:01Z.
+
+Deploy it on the box (runs in the foreground; staging's front door restarts briefly):
+
+```
+ssh -i ~/.ssh/polycarpic_ed25519 -t polyops@staging.polycarpic.com 'sudo polycarpic-ops edge-deploy edge-4'
+```
+
+Then confirm:
+
+```
+ssh -i ~/.ssh/polycarpic_ed25519 -t polyops@staging.polycarpic.com 'sudo polycarpic-ops status'
+```
+
+Check: every staging line reads `OK`, and `https://staging.polycarpic.com` still asks for the password.
+
+### 7. iPhone
+
+On a real iPhone on your home Wi-Fi (staging refuses other networks with a bare 403), open `https://staging.polycarpic.com` and sign in.
+
+Check:
+- nothing sits under the notch or the home bar,
+- the menu sheet closes with a swipe,
+- the account menu opens upward,
+- the entity switcher works.
+
+### When done
 
 Tell the lead what each step showed. A step that fails becomes a finding on this issue; the milestone closes when steps 1 to 5 and 7 pass.
+
+The invite and edge-deploy commands are as INFRA §7 and §4.4 give them; the lead has not run either.
