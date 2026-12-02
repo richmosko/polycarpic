@@ -7,7 +7,7 @@ GRANT CREATE ON SCHEMA app TO poly_govern;--> statement-breakpoint
 SET ROLE poly_govern;--> statement-breakpoint
 
 -- 0031's body with two changes: a row whose invitation is an offer (offer_user_id set) maps joined, declined and the owner-transition
--- revoke to offer_accepted, offer_declined and offer_cancelled, and its subject is the offered member's name. The signature, the
+-- revoke to offer_accepted, offer_declined and offer_cancelled, and its subject is the offered member's name while that member still holds a seat on the entity, else the address (seceng S1.3). The signature, the
 -- owner, the joins, N1, N2 and the grants are kept (CREATE OR REPLACE).
 CREATE OR REPLACE FUNCTION app.my_notices()
   RETURNS TABLE (id uuid, kind text, entity_id uuid, entity_name text, subject text, role text, created_at timestamptz, read_at timestamptz)
@@ -26,10 +26,13 @@ CREATE OR REPLACE FUNCTION app.my_notices()
            pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
            pg_catalog.left(pg_catalog.regexp_replace(
              CASE WHEN i.offer_user_id IS NOT NULL AND n.kind <> 'invitation.cap_reached'
-                    THEN (SELECT u.name FROM public."user" u WHERE u.id = i.offer_user_id)
-                  WHEN n.kind = 'invitation.joined' THEN (SELECT u.name FROM public."user" u WHERE u.id = i.claimed_user_id)
+                       AND app.member_role(i.entity_id, i.offer_user_id) IS NOT NULL
+                    THEN coalesce(pg_catalog.nullif(pg_catalog.regexp_replace(
+                           (SELECT u.name FROM public."user" u WHERE u.id = i.offer_user_id),
+                           '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), ''), i.email)
+                  WHEN n.kind = 'invitation.joined' AND i.offer_user_id IS NULL THEN (SELECT u.name FROM public."user" u WHERE u.id = i.claimed_user_id)
                   ELSE i.email END,
-             '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+             '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            i.role, n.created_at, n.read_at
     FROM public.notification n
     -- Compared as text: a payload that is not a uuid matches nothing and never raises.
