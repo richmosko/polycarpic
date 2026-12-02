@@ -262,6 +262,27 @@ describe('S4: the form-origin check (C-06) on the built server', () => {
   });
 });
 
+describe('POLY-134 B3: a forged post to the revoke action of /settings/sessions (C-06 on the first route that changes data)', () => {
+  const uid = '11111111-2222-4333-8444-66666666b3b3';
+  const count = (id: string) => Number(must(`SELECT count(*) FROM public.session WHERE id = '${id}'`, web.db).rows[0]![0]);
+  const post = (origin: string | undefined, id: string, h: string) =>
+    ask('/settings/sessions?/revoke', { method: 'POST', headers: { ...FORM, cookie: `${HANDLE_COOKIE}=${h}`, ...(origin === undefined ? {} : { origin }) }, body: `id=${id}` });
+
+  it('a foreign Origin and a missing Origin are Kit\'s 403 and both sessions stay in the database; our Origin revokes the other one  [red if: the origin check is off, or the revoke runs before it]', async () => {
+    must(`INSERT INTO public."user" (id, name, email, email_verified) VALUES ('${uid}', 'Qa Person B3', 'qa134b3@qa.test', true)`, web.db);
+    const mine = sessionWithHandle(web.db, uid, { fresh: true }); // revoking another session asks for a fresh Confirm it's you
+    const other = sessionWithHandle(web.db, uid);
+    for (const [label, origin] of [['foreign', 'https://evil.example'], ['missing', undefined], ['null', 'null'], ['http scheme', `http://${ORIGIN_HOST}`]] as const) {
+      const r = await post(origin, other.id, mine.handle);
+      expect([r.status, r.body.trim()], label).toEqual([403, 'Cross-site POST form submissions are forbidden']);
+      expect([count(mine.id), count(other.id)], `${label}: both sessions still there`).toEqual([1, 1]);
+    }
+    const ok = await post(OURS, other.id, mine.handle);
+    expect([ok.status, ok.body.slice(0, 300)], 'ours').toEqual([200, expect.stringContaining('"type":"success"')]);
+    expect([count(mine.id), count(other.id)], 'ours: the other session is gone, mine stays').toEqual([1, 0]);
+  });
+});
+
 describe('health on the real server (B21)', () => {
   it('GET is 200 with byte-equal body and the ruled headers, a query is ignored, HEAD has no body  [red if: any page answers 200]', async () => {
     const a = await ask('/api/v1/health');
