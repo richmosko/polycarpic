@@ -11,7 +11,7 @@ labels: [enabler]
 priority: P3
 pr: null
 created: 2026-11-09
-updated: 2026-11-24
+updated: 2026-12-01
 ---
 
 Umbrella for the non-blocking findings from the architect's POLY-82 review (verdict comment on POLY-82 @ 173952f). One loop for the batch, not one issue each; add later layer-lint nits here.
@@ -31,3 +31,7 @@ Add to the batch: delete `spikes/poly-76/` once POLY-83 has merged. It is the th
 ### @team-lead — 2026-11-09
 
 Add to the batch, from the POLY-83 reviews (architect review 1 N3; seceng verdict L-1, L-2 @ b126ce4): **N3** `configure()` on the `@poly/db` index lets any package re-point the pools — revisit when POLY-85 lands, consider moving it to the apps-only `db/startup` subpath. **L-1** the migration file check misses SQL hidden after a comment marker inside a `$tag$…$tag$` body or a `"quoted identifier"` (seceng reproduced it; the DB-side privilege backstop still rolls such a file back). **L-2** the runner's `release(err)` path when ROLLBACK itself fails. This umbrella now covers both the layer lint (POLY-82) and the db checks (POLY-83).
+
+### @team-lead — 2026-12-01
+
+From POLY-134 (PR #180, 2026-12-02; verdict.md F2, F5 and security-review.md F1). The HTML-injection lint added there (`poly/svelte` block in `scripts/layers/generate.mjs`) covers the forms seceng listed, in `.svelte` files only. Not refused: `window.document.write(…)`, `Object.assign(el, { innerHTML })`, a computed key such as `el['inner' + 'HTML']` or a template-literal key, and any of the forms in a `.ts` file. None is in the source today, and the script policy still blocks injected script. Also a format nit: `const GLOBALS =Object` in generate.mjs is missing a space.
