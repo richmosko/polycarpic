@@ -1,8 +1,8 @@
-# POLY-177 + POLY-178: architect verdict (build at 81e330fd)
+# POLY-177 + POLY-178: architect verdict (code at 7c61b7b5, tests at e67f2c9a, head 9539704e)
 
-Read at origin's tip `81e330fd`: backend `5c54a4a0`, frontend `ac9e485e`, qa's `gate.md`/`red-run.md` @ `89213633` + `385651af`, seceng's pass @ `81e330fd`. I read the code against `inventory.md` (R1–R6, Addenda 1–2); I ran nothing. The visual leg is ux-177's `design-review.md`, which had not landed when this was written. The lead cites it.
+First read at `81e330fd` (backend `5c54a4a0`, frontend `ac9e485e`), then brought to origin's head `9539704e`: frontend's `7c61b7b5`, qa's tests `e67f2c9a` and re-gate @ `32c46aa5`, ux-177's `design-review.md` @ `224e80f9`, seceng's pass held @ `9539704e`. I read the code against `inventory.md` (R1–R6, Addenda 1–2); I ran nothing but `check-bidi.mjs`. I tick nothing.
 
-**Verdict: passes.** No blocking delta. Three test-strength notes (T1–T3) and the follow-ups below.
+**Verdict: passes at `9539704e`.** No blocking delta. Three test-strength notes (T1–T3) and the follow-ups below.
 
 ## Rulings → result → evidence
 
@@ -30,11 +30,11 @@ Read at origin's tip `81e330fd`: backend `5c54a4a0`, frontend `ac9e485e`, qa's `
 | 177-6 | met | `templates.ts` has no lowercase `polycarpic`; pins as was/now in `mail.test.ts`, `jobs.test.ts`, `tests/db/*mail*`, `legacy-mailer.ts` |
 | 177-7 | met | `tests/db/offers.test.ts` "POLY-177 0032" (an invitation and an offer row per kind; seated/left/blank/noisy `it.each`; rows already in place before 0032 runs; catalog and schema CREATE pins); `notices.test.ts` |
 | 177-8 | met | grep at 81e330fd: `email_not_verified` absent from `apps/web/src`; no `offer-waiting` kind (only in a test's `not.toBe` and a stale comment in `waiting.ts:1`); no `mine?.waiting` line; `holdRaised(` only at `OfferView.svelte:42`, the raised path; `setUpCopy`/`waitingCopy`/`severalCopy` have no role-offer branch; ARCH carries the fixture-only note |
-| 177-9 | shots taken, check open | `temp/poly-177-built/` (main checkout): 10–13, 15 and `emails-rendered.txt`. Ticking waits on ux's design-review |
+| 177-9 | met | `temp/poly-177-built/` (main checkout): 10–13, 15 and `emails-rendered.txt`; `design-review.md` @ 224e80f9: 0 fix before merge left, 4 of 4 emails match; row 12's icon fixed by 7c61b7b5 |
 | 178-1/2/3 | met | `shell.spec.ts`, `shell-phone.spec.ts` (computed colour = token) |
 | 178-4 | met | DESIGN adopts "only with actions" (ux @ 68620781); shell.spec at 1280 |
 | 178-5 | met | `error-page.test.ts`, `error-html.test.ts`, shell.spec "signed-in 404" (status, sidebar, no current item, title, `no-store`, no `set-cookie`) |
-| 178-6 | open → rests on the SSR test | the README in the shots folder: a fixture that deletes memberships still shows the own Person, so the state is not reachable; rests on `entity-selector.ssr.test.ts` as the restated criterion allows. The lead ticks it on that basis |
+| 178-6 | met as restated | no fixture reaches "no entity" (the own Person always shows; shots README and `design-review.md`), so it rests on `entity-selector.ssr.test.ts`, as the restated criterion allows |
 
 ## Reading 1: pins changed as was/now
 
@@ -56,6 +56,13 @@ None proves less than its §5 line in a way a wrong build could pass, apart from
 ## Reading 3: 0032 as it merges
 
 `5c54a4a0` fixed the first push (`NULLIF` as syntax; the regex back to escapes). At 81e330fd the file holds no literal U+202A..U+202E or U+2066..U+2069: a byte grep finds none and `check-bidi.mjs` is clean. Every range is written as the backslash-u escapes for U+202A..U+202E and U+2066..U+2069, as in 0031. qa's gate ran all 77 `tests/db` files with 0032 applied; `migrations-check` is clean (seceng).
+
+## Late changes (7c61b7b5, e67f2c9a, 224e80f9)
+
+- **7c61b7b5** (`routes/entities/+page.svelte`): a line that applied nothing (changed meanwhile, named or unnamed; signed in again) draws `info` in `--muted-foreground`; applied lines keep `check` in `--primary`. Display only: no data, no route, no state outside the page. It matches DESIGN @ fa8c5e58.
+- **e67f2c9a**: `iconIn()` reads the drawn icon from its shapes. offers.spec A2 expects `info`, entities.spec keeps `check`; red with the parent's page restored. The scrim case asserts the box equals the 1280x800 viewport and is topmost at four corners; red on a half-width overlay. A `z-0` mutation stayed green (nothing sits above it), so the case discriminates coverage, not stacking. Residual small; qa records it.
+- **ux re-check @ 224e80f9**: 0 fix before merge. The scrim row was withdrawn on frontend's measurement (topmost, 40 % black, the art's mean RGB x0.6). The phone-sheet shot for 178-1/2 at 390 matches. Five follow-ups (doubled page title, the sessions page, 404 placement and mark edge, dark disabled primary, the shared modal scrim), plus F1 below for ux.
+- **Re-gate @ 32c46aa5**: offers, entities and passkey-offer specs 38 passed; typecheck 20/20; eslint clean. Its one failure (`check-bidi` on this file) was fixed at `da58659f`; `check-bidi.mjs` is clean at `9539704e`.
 
 ## Follow-ups (not fixed here)
 
