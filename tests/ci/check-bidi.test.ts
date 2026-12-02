@@ -99,6 +99,14 @@ describe('check-bidi.mjs CLI', () => {
     expect(r.code, r.stdout + r.stderr).toBe(1);
     expect(r.stdout + r.stderr).toContain('tests/ci/x.test.ts:1');
   });
+  for (const name of ['notes.md', 'db/0001.sql', 'LICENSE']) {
+    it(`a UTF-8 file ${name} is refused with path:line  [red if: binary-skip drops text files or the name decides]`, () => {
+      const d = repo({ [name]: `héllo é\nline ${ch(0x2068 + 1)}\n`, 'ok.md': 'clean\n' });
+      const r = node('check-bidi.mjs', { cwd: d });
+      expect(r.code, r.stdout + r.stderr).toBe(1);
+      expect(r.stdout + r.stderr).toContain(`${name}:2:6 U+2069`);
+    });
+  }
   it('a binary file (NUL byte) is skipped  [red if: binaries are scanned as text]', () => {
     const d = repo({ 'a.bin': Buffer.concat([Buffer.from([0]), Buffer.from(ch(0x202e))]) });
     const r = node('check-bidi.mjs', { cwd: d });
