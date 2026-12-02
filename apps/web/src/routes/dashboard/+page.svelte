@@ -6,7 +6,7 @@
   import EmptyState from '../../lib/shell/EmptyState.svelte';
   import Icon from '../../lib/shell/Icon.svelte';
   import OfferBanner from '../../lib/notifications/OfferBanner.svelte';
-  import { holdRaised, isRoleOffer, type MyOffer } from '../../lib/notifications/offer';
+  import type { MyOffer } from '../../lib/notifications/offer';
   import SecondStepSetup from '../../lib/second-step/SecondStepSetup.svelte';
   import { setUpCopy } from '../invitation/[id]/offer-page';
 
@@ -42,7 +42,6 @@
     hasPassword={data.hasPassword}
     resetCodeNeeded={data.resetCodeNeeded}
     onfinish={() => {
-      if (settingUp && isRoleOffer(settingUp)) holdRaised(settingUp.entityId);
       settingUp = null;
     }}
     onclose={() => (settingUp = null)}

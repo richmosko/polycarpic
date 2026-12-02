@@ -87,7 +87,7 @@
             onclick={sheet ? onnavigate : undefined}
             class="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring flex items-center rounded-md focus-visible:ring-2 focus-visible:outline-none
               {sheet ? 'min-h-[46px] gap-3.5 px-3 text-[15px]' : 'gap-3 p-2 text-sm'}
-              {current ? 'bg-sidebar-accent font-semibold' : ''}"
+              {current ? 'bg-sidebar-accent text-sidebar-accent-foreground font-semibold' : ''}"
           >
             <Icon name={item.icon} class="size-5 shrink-0" />
             <span class="truncate {sheet ? '' : 'rail:hidden'}">{item.label}</span>

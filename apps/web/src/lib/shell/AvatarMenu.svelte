@@ -80,31 +80,23 @@
         </div>
       </div>
     {:else}
-      <DropdownMenu.Group>
-        <DropdownMenu.GroupHeading class="text-muted-foreground flex items-center gap-2.5 px-3 py-1 text-xs"
-          ><Icon name="moon" class={ic} />Theme</DropdownMenu.GroupHeading
-        >
-        <DropdownMenu.RadioGroup value={theme} onValueChange={setTheme}>
+      <div class="flex items-center gap-2.5 py-1 pr-1 pl-3 text-sm">
+        <Icon name="moon" class={ic} />
+        <span id="theme-label" class="flex-1">Theme</span>
+        <DropdownMenu.RadioGroup value={theme} onValueChange={setTheme} aria-labelledby="theme-label" class="bg-muted flex rounded-md p-0.5">
           {#each themes as [option, text] (option)}
             <DropdownMenu.RadioItem
               value={option}
               closeOnSelect={false}
-              class="data-highlighted:bg-accent rounded px-3 py-1.5 text-sm data-[state=checked]:font-semibold"
-            >
-              {#snippet children({ checked })}
-                <span class="inline-flex w-4 shrink-0 items-center" data-testid="theme-check">
-                  {#if checked}<Icon name="check" class="size-4" />{/if}
-                </span>
-                {text}
-              {/snippet}
-            </DropdownMenu.RadioItem>
+              class="data-highlighted:bg-accent text-muted-foreground data-[state=checked]:bg-card data-[state=checked]:text-card-foreground rounded px-2.5 py-1.5 text-xs data-[state=checked]:font-semibold data-[state=checked]:shadow-sm"
+            >{text}</DropdownMenu.RadioItem>
           {/each}
         </DropdownMenu.RadioGroup>
-      </DropdownMenu.Group>
+      </div>
       <DropdownMenu.Item
         disabled
         aria-disabled="true"
-        class="text-muted-foreground rounded px-3 py-1.5 text-sm">Shortcuts</DropdownMenu.Item
+        class="text-muted-foreground gap-2.5 rounded px-3 py-1.5 text-sm {row}"><Icon name="keyboard" class={ic} />Keyboard shortcuts</DropdownMenu.Item
       >
     {/if}
     {#if session}
@@ -120,7 +112,7 @@
   >
     <span
       aria-hidden="true"
-      class="bg-sidebar-border flex shrink-0 items-center justify-center rounded-full font-medium {up ? 'size-[34px] text-[13px]' : 'size-8 text-xs'}"
+      class="bg-secondary text-secondary-foreground flex shrink-0 items-center justify-center rounded-full font-medium {up ? 'size-[34px] text-[13px]' : 'size-8 text-xs'}"
       >{initial}</span
     >
     <span class="sr-only">{name}</span>

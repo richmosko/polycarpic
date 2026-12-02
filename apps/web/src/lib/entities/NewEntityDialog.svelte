@@ -134,7 +134,7 @@
         class="bg-card text-card-foreground dark:border-border fixed top-1/2 left-1/2 z-50 max-h-[calc(100svh-1.5rem)] w-[min(520px,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg p-5 shadow-lg md:p-7 dark:border"
       >
         <Dialog.Title class="text-lg font-semibold">New entity</Dialog.Title>
-        <Dialog.Description class="text-muted-foreground mb-5 text-[13px]">Each entity keeps its own books.</Dialog.Description>
+        <Dialog.Description class="text-muted-foreground mb-5 text-[13px]">Each entity keeps its own books. You can share it with others once it exists.</Dialog.Description>
         <form onsubmit={submit} class="flex flex-col gap-4">
           <div class="flex flex-col gap-1">
             <label for="ne-name" class="text-[13px] font-medium">Name</label>
