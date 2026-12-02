@@ -76,9 +76,32 @@ As A, make B an owner of the entity (B accepts if asked). Then try each of these
 
 Check: each is refused, or becomes a request the other owner must approve. Then, as A (the founder), try to lower your own role. Check: refused.
 
-### 6. `edge-4`
+### 6. `edge-4`: the office address and the busybox fix
 
-The running Caddy keeps busybox 1.37.0-r31 (CVE-2026-140044) until a signed edge tag is deployed. seceng found nothing reaches the flaw (`process/cairn/reviews/POLY-183/security-review.md` §3). Due by 2026-12-09.
+One signed edge tag does two things. It moves the running Caddy onto the rebuilt image (busybox 1.37.0-r31, CVE-2026-140044, is fixed there; seceng found nothing reaches the flaw, `process/cairn/reviews/POLY-183/security-review.md` §3; due by 2026-12-09). And it makes Caddy read the staging allowlist again, which is the only way a new address takes effect.
+
+First add the office address to the allowlist. Log in to the box and print the address you are connecting from:
+
+```
+ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com
+echo ${SSH_CONNECTION%% *}
+```
+
+Still on the box, read the current list and the ACME email:
+
+```
+sudo grep -E '^POLY_(STAGING_ALLOW|TLS)=' /etc/polycarpic/edge.env
+```
+
+Rewrite the file with every address already in the list plus the office's. Replace `<current list>` with the value of `POLY_STAGING_ALLOW` as printed, `<office>` with the address from the first step, and `<POLY_TLS value>` with the email as printed:
+
+```
+sudo polycarpic-ops provision --stage host --target hetzner --domain polycarpic.com --bind-addr 167.235.205.75 --staging-allow <current list>,<office>/32 --acme-email <POLY_TLS value>
+```
+
+Run the `grep` again. Check: the list holds the old addresses and the new one. Nothing changes for visitors yet.
+
+An office address is shared by everyone behind that connection; they still meet staging's password and then the app's own sign-in. If the office's address is not fixed, access stops when it moves.
 
 Cut and push the tag, in the repo on your laptop (the second command asks for the release key's passphrase):
 
@@ -104,7 +127,7 @@ Then confirm:
 ssh -i ~/.ssh/polycarpic_ed25519 -t polyops@staging.polycarpic.com 'sudo polycarpic-ops status'
 ```
 
-Check: every staging line reads `OK`, and `https://staging.polycarpic.com` still asks for the password.
+Check: every staging line reads `OK`, and from the office `https://staging.polycarpic.com` asks for the password (a bare 403 means the address is not on the list).
 
 ### 7. iPhone
 
@@ -120,4 +143,4 @@ Check:
 
 Tell the lead what each step showed. A step that fails becomes a finding on this issue; the milestone closes when steps 1 to 5 and 7 pass.
 
-The invite and edge-deploy commands are as INFRA §7 and §4.4 give them; the lead has not run either.
+The invite and edge-deploy commands are as INFRA §7 and §4.4 give them, and the provision command is as it was run on 2026-11-30; the lead has run none of them.
