@@ -116,6 +116,15 @@ describe('check-bidi.mjs CLI', () => {
       expect(r.stdout + r.stderr).toContain(`${name}:2:`);
     });
   }
+  for (const name of ['A.TS', 'B.Md', 'db/C.SQL', 'D.Svelte']) {
+    it(`${name} holding a NUL byte is still scanned  [red if: the extension match is case-sensitive]`, () => {
+      const body = Buffer.concat([Buffer.from('// x\n'), Buffer.from([0]), Buffer.from(`y${ch(0x202e)}\n`)]);
+      const d = repo({ [name]: body });
+      const r = node('check-bidi.mjs', { cwd: d });
+      expect(r.code, r.stdout + r.stderr).toBe(1);
+      expect(r.stdout + r.stderr).toContain(`${name}:2:`);
+    });
+  }
   it('a PNG holding the bytes of a bidi control is still skipped  [red if: real binaries are scanned]', () => {
     const body = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0]), Buffer.from(ch(0x202e))]);
     const d = repo({ 'a.png': body });
