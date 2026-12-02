@@ -62,7 +62,7 @@
     z-index: -1;
     border-radius: 50%;
     background: repeating-radial-gradient(circle at center, transparent 0 35px, var(--border) 35px 36px);
-    mask-image: radial-gradient(circle at center, #000 20%, transparent 72%), linear-gradient(to bottom, #000 46%, transparent 60%);
+    mask-image: radial-gradient(circle at center, var(--foreground) 20%, transparent 72%), linear-gradient(to bottom, var(--foreground) 46%, transparent 60%);
     mask-composite: intersect;
     pointer-events: none;
   }
