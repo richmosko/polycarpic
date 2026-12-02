@@ -1,7 +1,7 @@
 ---
 id: POLY-106
 title: M1 integration check
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: [POLY-62, POLY-90, POLY-86, POLY-87, POLY-88, POLY-89, POLY-91, POLY-104, POLY-128, POLY-129, POLY-133, POLY-134]
@@ -9,7 +9,7 @@ assignee: qa-engineer
 paths: [process/cairn/issues/POLY-106.md, process/cairn/issues/POLY-183.md, process/cairn/issues/POLY-180.md, process/cairn/milestones/POLY-M1.md, process/cairn/reviews/POLY-106/**, process/STATE.md, tests/integration/**, apps/web/tests/**]
 labels: [qa]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/190
 created: 2026-11-08
 updated: 2026-12-02
 ---
@@ -65,3 +65,7 @@ Box status pasted by the Principal, 2026-12-02 20:02Z: `STATUS GREEN`; `OK deplo
 ### @team-lead — 2026-12-02
 
 The Principal, 2026-12-02: the office address reaches staging after `edge-4`; the iPhone check (Safari, office Wi-Fi with "Limit IP Address Tracking" off for that network, since Private Relay hides the allowed address) looks fine. Every step of the runbook is reported. Runbook note for next time: the staging prompt takes the user name `staging`.
+
+### @team-lead — 2026-12-02
+
+Every criterion met; merging via PR #190 on the Principal's word (2026-12-02). Closing, and POLY-M1 with it.
