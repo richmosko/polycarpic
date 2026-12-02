@@ -1,7 +1,7 @@
 ---
 id: POLY-134f
 title: Follow-ups: PRD sidebar count
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-134
 blocked_by: []
@@ -10,6 +10,10 @@ paths: [docs/PRD/**, process/cairn/issues/POLY-134f.md]
 stage: execute
 estimate.cost_usd: "2.00"
 estimate.gate_cycles: 2
+actual.cost_usd: null
+actual.tokens: null
+actual.gate_cycles: 1
+actual.wall_clock: 7
 labels: []
 priority: null
 pr: null
