@@ -21,5 +21,5 @@ A read of ruling R1 and R5 before the build, then the review of the built sha.
 
 ## Acceptance criteria
 
-- [ ] Conditions on 0032 and the error page are stated before the build.
-- [ ] `security-review.md` records the result on the exact built sha.
+- [x] Conditions on 0032 and the error page are stated before the build.
+- [x] `security-review.md` records the result on the exact built sha.
