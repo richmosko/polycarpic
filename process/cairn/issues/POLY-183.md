@@ -18,7 +18,7 @@ The `build` workflow on `main` fails since 2026-12-02 08:25Z (run 46840681756, c
 
 ## Acceptance criteria
 
-- [ ] The Caddy image's final stage carries busybox, busybox-binsh and ssl_client at 1.37.0-r32 or later, by the same means the Dockerfile already uses for `libcrypto3` and `libssl3` (or a newer pinned base digest, if one carries the fix; devops says which and why).
+- [x] The Caddy image's final stage carries busybox, busybox-binsh and ssl_client at 1.37.0-r32 or later, by the same means the Dockerfile already uses for `libcrypto3` and `libssl3` (or a newer pinned base digest, if one carries the fix; devops says which and why). — `apk info -v` on the rebuilt image shows all three at 1.37.0-r32; the pinned base digest is still the registry's 2.11.9, so the floor line is the route.
 - [ ] Trivy on the built Caddy image reports no fixable critical or high finding; shown locally with the pinned Trivy before the PR, and by the `build` run on `main` after the merge.
 - [ ] Every guard that reads the Dockerfile still passes (`check-pins`, the infra lint fixtures, `tests/ci`), and any test that pins the `apk add` line is updated, not removed.
 - [ ] seceng reviews the exact sha: the change adds nothing but the fixed packages, and says what the running Caddy on staging is exposed to until an edge tag is deployed.
