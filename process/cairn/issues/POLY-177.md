@@ -18,14 +18,14 @@ One batch of small items left by POLY-174 (PR #176), none of them a fault in wha
 
 ## Acceptance criteria
 
-- [ ] New entity dialog: the subtitle carries its second sentence, "You can share it with others once it exists."
-- [ ] The Settings set-up page shows its own title in the top bar, not the fallback.
-- [ ] At 390 px a member's own row gives "Offered <role> by … · expires …" the row's full width.
-- [ ] On the waiting page, Notifications opens from the avatar.
-- [ ] "Use a passkey instead" on the provider sign-in-again dialog: confirmed shown when the account has a passkey.
-- [ ] The older emails say "Polycarpic" (capital P), with their test pins updated as was/now.
-- [ ] A decline notice says whether an invitation or a role offer was declined (the notices reader gains the kind; architect and seceng read the change).
-- [ ] Unused code removed: the `email_not_verified` branch in `SecondStepSetup.svelte`; the screens' offer-no-mfa rendering; `accept_offer`'s not-enrolled path for a caller who already holds a seat is noted in ARCH as fixture-only or removed in a new migration.
+- [x] New entity dialog: the subtitle carries its second sentence, "You can share it with others once it exists." — apps/web/tests/e2e/entities.spec.ts: "create: the five types…" (exact two-sentence line)
+- [x] The Settings set-up page shows its own title in the top bar, not the fallback. — apps/web/src/lib/shell/nav.test.ts: "pageTitle" (any path under /settings reads "Settings")
+- [x] At 390 px a member's own row gives "Offered <role> by … · expires …" the row's full width. — apps/web/tests/e2e/offers.spec.ts: "the owner offers a viewer the manager role…" (line under the name, at most 2 lines, at least 60 % of the row)
+- [x] On the waiting page, Notifications opens from the avatar. — apps/web/tests/e2e/passkey-offer.spec.ts: "several accepted invitations wait" (R3: centred at 1280, bottom sheet at 390; the page has no avatar)
+- [x] "Use a passkey instead" on the provider sign-in-again dialog: confirmed shown when the account has a passkey. — apps/web/tests/e2e/providers.spec.ts: "the provider sign-in-again dialog offers…" (absent with no passkey, shown with one)
+- [x] The older emails say "Polycarpic" (capital P), with their test pins updated as was/now. — packages/mail/src/mail.test.ts: "POLY-177 the name in every template" + pins in apps/worker jobs.test.ts, tests/db auth-mail-flows and worker-mail-jobs
+- [x] A decline notice says whether an invitation or a role offer was declined (the notices reader gains the kind; architect and seceng read the change). — tests/db/offers.test.ts: "POLY-177 0032" (six rows, subject rule, pre-existing rows, catalog) + apps/web/src/lib/notifications/notices.test.ts
+- [x] Unused code removed: the `email_not_verified` branch in `SecondStepSetup.svelte`; the screens' offer-no-mfa rendering; `accept_offer`'s not-enrolled path for a caller who already holds a seat is noted in ARCH as fixture-only or removed in a new migration. — no test by ruling; grep at 9ab58c7a: no `email_not_verified` in apps/web/src, no `offer-waiting` kind, no `mine?.waiting`; ARCH note at c1f60f10; pins as was/now in banner, waiting, offer-page tests
 - [ ] Screens never looked at as built are shot and checked: both emails (the link-shaped-name fallback included), Confirm it's you for Lower and Remove with the rows afterwards, the unnamed "changed while you were signing in" line, and the "now an owner" banner.
 
 ## Comments

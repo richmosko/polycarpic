@@ -17,11 +17,11 @@ One batch of small items left by POLY-133 (PR #178), none of them a fault in wha
 
 ## Acceptance criteria
 
-- [ ] In dark mode the current nav item's label uses the drawn colour (it reads near-black today; predates POLY-133).
-- [ ] The account avatar circle in the sidebar and the phone sheet uses the drawn fill (grey today; predates POLY-133).
-- [ ] The desktop account menu matches the drawing: "Keyboard shortcuts" with its icon, and Theme as one row.
-- [ ] The wide-screen "more" control follows DESIGN's rule once a page has actions, or DESIGN is changed to say it shows only when a page has any (left unbuilt in POLY-133, ruling Addendum 3).
-- [ ] The not-found page inside the shell is designed and built; today it is a bare "404 Not Found" under the top row.
+- [x] In dark mode the current nav item's label uses the drawn colour (it reads near-black today; predates POLY-133). — apps/web/tests/e2e/shell.spec.ts: "the current nav item's label is --sidebar-accent-foreground" (light and dark)
+- [x] The account avatar circle in the sidebar and the phone sheet uses the drawn fill (grey today; predates POLY-133). — apps/web/tests/e2e/shell.spec.ts: "the avatar circle is filled --secondary…"; shell-phone.spec.ts: "the sheet's avatar circle…"
+- [x] The desktop account menu matches the drawing: "Keyboard shortcuts" with its icon, and Theme as one row. — apps/web/tests/e2e/shell.spec.ts: "the desktop account menu, as drawn" (icon, one row, one top, keyboard)
+- [x] The wide-screen "more" control follows DESIGN's rule once a page has actions, or DESIGN is changed to say it shows only when a page has any (left unbuilt in POLY-133, ruling Addendum 3). — apps/web/tests/e2e/shell.spec.ts: "1280: no More actions control…" (rule: shown only when a page has actions; nothing built)
+- [x] The not-found page inside the shell is designed and built; today it is a bare "404 Not Found" under the top row. — apps/web/src/routes/error-page.test.ts, apps/web/src/error-html.test.ts, shell.spec.ts "a signed-in 404"
 - [ ] A built screenshot exists for the "no entity" state (or, if no fixture can reach it, it rests on `entity-selector.ssr.test.ts`). The drill-down back link and the open "More actions" menu are shot by the first issue that builds a page with one.
 
 ## Comments

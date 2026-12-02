@@ -21,6 +21,6 @@ Every test of the ruling's §5, red first, the migration's test over existing ro
 
 ## Acceptance criteria
 
-- [ ] Each §5 row's required assertion exists and was shown red.
-- [ ] Every `tests/db` file runs green on the tip with 0032.
-- [ ] `gate.md` names the sha, the commands and the e2e leg times against main.
+- [x] Each §5 row's required assertion exists and was shown red. — process/cairn/reviews/POLY-177/red-run.md @ 3b22c036
+- [x] Every `tests/db` file runs green on the tip with 0032. — process/cairn/reviews/POLY-177/gate.md (offers.test.ts 82/82 at 9ab58c7a)
+- [x] `gate.md` names the sha, the commands and the e2e leg times against main. — process/cairn/reviews/POLY-177/gate.md
