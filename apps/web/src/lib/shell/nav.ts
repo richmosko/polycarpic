@@ -11,9 +11,10 @@ export const NAV: readonly { label: string; href: string; icon: IconName }[] = [
   { label: 'Entities', href: '/entities', icon: 'entities' },
 ];
 
-// The top bar's page title: a 4xx status names the not-found state (any other error keeps the page's own title), an exact nav match its label, anything under /settings "Settings".
+// The top bar's page title: an error status names its state, an exact nav match its label, anything under /settings "Settings".
 export function pageTitle(pathname: string, status: number): string {
-  if (status >= 400 && status < 500) return 'Page not found';
+  if (status >= 500) return 'Something went wrong';
+  if (status >= 400) return 'Page not found';
   const hit = NAV.find((n) => n.href === pathname);
   if (hit) return hit.label;
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return 'Settings';

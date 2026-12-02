@@ -78,7 +78,7 @@
   <nav aria-label="Main" class="flex-1 overflow-y-auto {sheet ? 'pt-1' : 'p-2'}">
     <ul class="flex flex-col {sheet ? 'gap-0.5' : 'gap-1'}">
       {#each NAV as item (item.href)}
-        {@const current = page.url.pathname === item.href && !(page.status >= 400 && page.status < 500)}
+        {@const current = page.url.pathname === item.href && page.status < 400}
         <li>
           <a
             href={withEntity(item.href, page.data.current ?? null)}
