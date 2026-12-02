@@ -44,6 +44,5 @@ Red-first evidence is qa-engineer's `red-run.md`; at 273dad7c it holds B3 and B8
 ## Re-check @ 3c0adabc
 
 - **C1 closed.** `check-bidi.mjs` scans a file with a source or text extension, or none (dotfiles included), whatever bytes it holds.
-  The NUL skip stays for the rest. The extension test is case-sensitive, so a `.TS` or `.MD` file with a NUL byte is still
-  skipped. No such file is tracked, and the toolchain does not load an upper-case `.TS` or `.SQL` file. Note only.
+  The NUL skip stays for the rest. The extension match is case-insensitive (red e4cf4add, green dcca7b5c).
 - **C2 open**: the red-run rows for B1, B2, B5 (E1, E2), B6 (C1), B7 and B10.
