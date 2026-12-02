@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: devops-engineer
-paths: [process/cairn/issues/POLY-183.md, infra/caddy/**, infra/lint/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/*/*.pdf, process/STATE.md, process/cairn/reviews/POLY-183/**]
+paths: [process/cairn/issues/POLY-183.md, process/cairn/issues/POLY-180.md, infra/caddy/**, infra/lint/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/*/*.pdf, process/STATE.md, process/cairn/reviews/POLY-183/**]
 labels: [infra, security]
 priority: P1
 pr: null
