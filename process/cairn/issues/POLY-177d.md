@@ -1,7 +1,7 @@
 ---
 id: POLY-177d
 title: Polish: screens, error page, cleanup
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-177
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/src/**, apps/web/openapi/**, process/cairn/issues/POLY-177d.md]
 stage: execute
 estimate.cost_usd: "12.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "3.5235"
+actual.tokens: 20316653
+actual.gate_cycles: 4
+actual.wall_clock: 75
+ratio: "0.29"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

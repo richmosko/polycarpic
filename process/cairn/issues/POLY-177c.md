@@ -1,7 +1,7 @@
 ---
 id: POLY-177c
 title: Polish: notice kinds and mail wording
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-177
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [packages/db/migrations/**, packages/tenancy/src/offers.ts, packages/mail
 stage: execute
 estimate.cost_usd: "4.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "0.5840"
+actual.tokens: 2502778
+actual.gate_cycles: 3
+actual.wall_clock: 17
+ratio: "0.15"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01

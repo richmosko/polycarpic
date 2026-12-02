@@ -1,7 +1,7 @@
 ---
 id: POLY-177b
 title: Polish: not-found page and shell rules, design
-status: in-progress
+status: done
 milestone: POLY-M1
 parent: POLY-177
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [docs/DESIGN/**, process/cairn/reviews/POLY-177/**, process/cairn/issues/
 stage: plan
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "9.4149"
+actual.tokens: 21553313
+actual.gate_cycles: 4
+actual.wall_clock: 80
+ratio: "1.18"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-01
