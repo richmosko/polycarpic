@@ -34,4 +34,18 @@ Every product file was restored by `git checkout` after its plant; `git status` 
 
 ## Build-now rows (builders' red commits, reproduced by qa-engineer)
 
-_pending: B1, B2, B5, B6, B7, B10_
+Each reproduced by detaching this worktree at the red sha and running the command shown; green is the builder's commit.
+
+| B | Red sha | Command | Red (count, failing assertion) | Green sha |
+|---|---|---|---|---|
+| B1 | e7c9b64b | `pnpm exec vitest run tests/layers/lint.test.ts` | 10 of 373 fail, one per fail fixture in `24-svelte-html` (assign innerHTML, computed innerHTML, outerHTML, `bind:innerHTML`, createContextualFragment, document.write, writeln, insertAdjacentHTML, setHTMLUnsafe, innerHTML under a disable comment): `expected rule no-restricted-syntax: expected [] to include 'no-restricted-syntax'` | a1e4f9fa |
+| B7 | e7c9b64b | `pnpm --filter @poly/mail exec vitest run` | 4 of 54: `1.2.3.4`, `10.0.0.1`, the U+3002 quad, `Host 192.168.0.1 now`: `expected '1.2.3.4 invited you to Family Trust…' not to match /\d{1,3}([.。…` (the kept names `Fund 2.0`, `v1.2.3`, `Trust 2024.1` pass) | a1e4f9fa |
+| B5 | c093abf2 | `pnpm --filter @poly/db exec vitest run src/migrations-check.test.ts` | 18 of 69 fail, all "B5: …": 11 refused forms (concatenation, format, variable, USING, INTO, two literals across a line, E-prefix, dollar-quoted, lower case, plain SQL, no closing semicolon) `expected [] to include 'dynamic-execute'`; pin exactness (0019 only, 6 one-character variants) | ea4b983d |
+| B5 E1 | none (test and fix share ccbaf947) | `migrations-check.test.ts` from ccbaf947 against `migrations-check.ts` from ea4b983d | 1 of 72: `B5 E1: the pinned statement twice in 0019 is refused, once [red if: the pin exempts every copy]`: `expected [] to have a length of 1 but got +0` | ccbaf947 |
+| B5 E2 | plants on ccbaf947's source | same file | compare made case-insensitive: 2 red (`a case change`, `B5 E2: the pinned text in another case is refused [red if: the pin compare ignores case]`). `pg_catalog.` stripped from both sides of the compare: 1 red (`no schema on the call`). Both restored, 72 pass | ccbaf947 |
+| B2 | 39fd977f (the cases pass on real code, as the builder said) | `cd apps/web && npx vitest run src/hooks.server.test.ts` | plant 1, cookie echoed (`?? 'expanded'`): 2 red, `expected '<html data-sidebar="false">' to be '<html data-sidebar="collapsed">'` and `true: expected '<html data-sidebar="true">' to be '<html data-sidebar="expanded">'`. Plant 2, `%poly.sidebar%` replace dropped: 3 red, incl. `false: expected '<html data-sidebar="%poly.sidebar%">' not to contain '%poly.'`. Both restored | n/a (test only) |
+| B10 | 39fd977f | `cd apps/web && npx vitest run src/lib/shell` | 2 of 52, `sidebar-state.test.ts` and `theme.test.ts` "on https adds Secure and nothing else [red if: Secure is dropped]": `expected [ Array(1) ] to deeply equal [ Array(1) ]` | 71b0ec88 |
+| B6 | 353c5a6b | `pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/check-bidi.test.ts` | 28 of 28 fail, one per refused character, kept character and path:line case: the script does not exist (`infra/ci/check-bidi.mjs does not exist`, `expected [] to have a length of 1 but got +0`). The job-red-on-the-current-tree row was not shown: the review files were rewritten in the same commit as the job (eb123845) | eb123845, 13f235ed |
+
+Notes. B6's red is the missing script, not a planted fault in a finished guard; the ruling's "a plain directory rather than a temp repo" and "UTF-8 file skipped" cases are for the verdict to read in the test. B8's C5.3 plant is red on the dialog assertion (line 318), not on the `writes` assertion the ruling asks for: with Confirm it's you expired the applied press is refused and the check step replaces the dialog.
+
