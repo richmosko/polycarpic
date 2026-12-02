@@ -47,3 +47,10 @@ NOT decided: the wide-screen "more" rule and the waiting page's panel placement,
 ### @team-lead — 2026-12-01
 
 Lead decision on the not-found page (design @ 3d38cf4a, ruling Addendum 1 @ 8b1802b0), under the Principal's per-loop grant: **the requested path is not shown on the page.** The design drew it as a chip and Addendum 1 allowed it percent-encoded as text. What it buys: nothing the address bar does not already show. What it costs: anyone can send a signed-in user a link whose path reads as a message ("/your-account-is-locked-call-…"), and that text then appears inside the app's own frame, under its name and the user's entity. R5 returns to its first form: the page renders no part of the URL. The ux-designer redraws the two states without the chip, and draws the signed-out dead-link state (bare layout, Sign in), which is built in this loop and so is drawn first. The rest of the design and of Addendum 1 stands.
+
+### @team-lead — 2026-12-01
+
+Lead picks, once each, where the design @ 68620781 and the frozen ruling @ 61b6e81a cross (under the Principal's per-loop grant):
+(a) **Offer notices name the member, not the address** (the ruling's Addendum 2 and 0032 as built at f096eb0c stand). A role offer goes to someone who already holds a seat, whose name the owner already sees in the member list, and today's accepted notice already names the person; the address form would make that one worse. Invitation notices keep the address, since an invited person may have no account. seceng-177 rules whether the name may pass through the reader; if it may not, all three fall back to the address. The ux-designer changes the three offer lines in DESIGN to the name.
+(b) **Every status below 500 shows the not-found state; 500 and above the "This page didn't load" state** (Addendum 1 stands). A page that says "didn't load" for a 403 tells the reader something is there. The ux-designer changes § Page status back to that.
+R3 (centred modal) and R4 (no wide-screen "more") already agree. Nothing else is open between the design and the ruling.
