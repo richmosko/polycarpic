@@ -280,7 +280,7 @@ test('on a two-owner entity Invite member and Offer a role are unavailable with 
   await expect(button).toHaveAccessibleDescription('With two owners, invitations need co-owner approval, which isn’t available yet.');
   await button.click({ force: true });
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Actions for Kai Mosko', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Kai Mosko', exact: true }).first().click(); // .first(): Zulu Crowd repeats Kai
   const offer = page.getByRole('menuitem', { name: /Offer a role|Offer the .* role/ });
   await expect(offer).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByRole('menu')).toContainText('With two owners, offers need co-owner approval, which isn’t available yet.');

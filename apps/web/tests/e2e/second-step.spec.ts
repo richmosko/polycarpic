@@ -106,7 +106,7 @@ test.describe('C5 spec 1: enrol by authenticator app from the gate (Enid)', () =
     await expect(page.getByText(/leave|discard|before you go|not saved/i).first()).toBeVisible();
     expect(new URL(page.url()).pathname, 'not followed yet').toBe('/settings/second-step');
     await page.getByRole('button', { name: /leave|discard|yes/i }).first().click();
-    await page.waitForURL('**/dashboard');
+    await page.waitForURL((u) => u.pathname === '/dashboard');
     await noCodes('new codes after the link', fresh10);
     await page.goBack();
     await noCodes('new codes after back', fresh10);

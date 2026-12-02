@@ -177,6 +177,8 @@ for (const key of ['mona', 'jolee', 'alexr'] as const) {
   if (key === 'mona') writeSecret('ent-mona-secrets.json', { secret: f.secret }); // Confirm it's you before a remove (S13)
 }
 writeFileSync(join(here, '.auth', 'ent-nora.json'), JSON.stringify(state(need(await auth.signIn('ent-nora@e2e.test', PASSWORD), 'nora sign-in'))));
+// POLY-133: one entity and no shared state: the phone and selector specs read this user, since Nora's session ends when her spec enrols.
+writeFileSync(join(here, '.auth', 'ent-solo.json'), JSON.stringify(state(need(await auth.signIn('ent-solo@e2e.test', PASSWORD), 'solo sign-in'))));
 writeSecret('entities.json', seedEntities({ db, must, asUserSql, users: entUsers }));
 // POLY-174 (offers.spec.ts): an owner and a member, each enrolled and signed in here, so the spec signs in through no page.
 const { seedOfferUsers, seedOfferEntity } = await import('./offers-fixtures.ts');

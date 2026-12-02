@@ -336,7 +336,11 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 **Avatar cluster.** Overlapping circles representing the entity's membership:
 - 24px diameter, `-8px` overlap (each circle's `margin-left`), a 2px border in whatever surface color it sits on to cut a visible ring between overlapping circles.
 - **Fallback is always initials** on a `--secondary` fill — no avatar-image asset exists for this product, so this isn't a "fallback for the rare case," it's the only case.
-- **Max 3 shown**; a 4th+ member folds into a "+N" chip in the same slot and style, continuing the overlap. Not shown live in a styled screen (every shown entity has ≤2 members); the rule is stated here for frontend-lead to implement against a real membership count.
+- **Max 3 shown**; a 4th+ member folds into a "+N" chip in the same slot, continuing the overlap: N is the members not drawn, so 5 members draw 3 circles and "+2". The chip is a quiet outlined circle (`--card` fill, 1px `--input` ring, `--muted-foreground` text), so it reads as a count, not a member.
+- **Whose circles.** The current entity's members as the signed-in user can see them on Entities, the user first: an owner or manager sees every seated member; a viewer sees only themselves, so a viewer's cluster is their own circle, never "+N". The cluster never reveals a member, or a count, that the members list would hide; pending invitations and offers are never counted.
+- **Only in the trigger.** The cluster belongs to the current entity; the switcher's list rows carry each entity's initial instead (§ Phone shell, Entity list rows).
+- **Accessible name.** The cluster is `aria-hidden` and the trigger states no count: "Entity: <name>. Switch entity".
+- Drawn in `styled-screens/phone-shell.html` (`#closed` three members, `#several` "+2").
 
 ### Sidebar
 
@@ -360,7 +364,7 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 | Collapsed, at rest | Mark alone, centred in the rail | `.sidebar-expand` — the mark *is* the button, `aria-label` "Expand sidebar", `aria-expanded="false"` |
 | Collapsed, hover **or** keyboard focus | Mark swaps to Lucide `panel-left-open` on a `--sidebar-accent` fill; tooltip "Expand sidebar" opens to the right (`.sidebar-tooltip`, shadcn Tooltip look: `--foreground` fill, `--background` ink) | Same button; `:focus-visible` adds the `--sidebar-ring` outline. The swap is a hover/focus *affordance* only — a click on the mark expands whether or not the swap is showing, so touch devices (no hover) still work |
 
-Why here rather than in the top row: the control sits on the thing it controls, the top row stays short, and the collapsed rail stays at three permanent elements (mark, nav, avatar) with no extra icon. Mockups render both buttons and toggle them with `.collapsed`; the real app renders one or the other from the sidebar's collapsed store (shadcn `Sidebar`'s `open` state; the block's `SidebarTrigger` is replaced by these two buttons calling the same `toggleSidebar()`). Never the hamburger `menu` icon: the glyphs are Lucide `panel-left-close` / `panel-left-open`.
+Why here rather than in the top row: the control sits on the thing it controls, the top row stays short, and the collapsed rail stays at three permanent elements (mark, nav, avatar) with no extra icon. Mockups render both buttons and toggle them with `.collapsed`; the real app renders one or the other from the sidebar's collapsed store (shadcn `Sidebar`'s `open` state; the block's `SidebarTrigger` is replaced by these two buttons calling the same `toggleSidebar()`). The collapse control is never the hamburger `menu` icon: its glyphs are Lucide `panel-left-close` / `panel-left-open`. The hamburger belongs only to the phone's Open menu button (§ Phone shell).
 
 **Full viewport height.** "The entire vertical *screen* space. Not the vertical *page* space." `position: sticky` against the shell's flex row tracks the **page's** scroll position, not the **viewport**: any content above the shell in the DOM pushes a sticky sidebar's bottom edge below the visible viewport. `position: fixed` pins it to the viewport itself. `top`/`left`/`bottom` are all `var(--shell-gutter)`, so the card's height is implicit (the gap between the top and bottom insets) rather than a literal `100vh` — which is what allows a gutter on every side, including the bottom. `.shell-main` carries a `margin-left` of `2 × gutter + sidebar width` to avoid being covered.
 
@@ -373,11 +377,50 @@ Why here rather than in the top row: the control sits on the thing it controls, 
 | 3 | **Notifications** | **proposed** — same caveat |
 | 4 | Preferences | decided |
 | 5 | Theme | decided |
-| 6 | Keyboard shortcuts | decided |
+| 6 | Keyboard shortcuts (not offered at 760px and below) | decided |
 | — | divider | |
 | 7 | **Log out** (last, `--destructive`-styled) | decided |
 
 Settings/Notifications carry a `.proposed-tag` badge in the styled screens — visually distinct from the decided items, so a reviewer can tell at a glance which parts of this popover are still open questions. Shown "open" as the built reference on `styled-screens/dashboard.html` and `styled-screens/settings.html` (there with Settings marked current, to show its own proposed entry point); every other screen shows the trigger closed. This is a Popover, not a Sheet or Dialog — it doesn't block the rest of the screen and dismisses on outside click (see § shadcn-svelte reuse map for the exact primitive).
+
+### Phone shell
+
+At **760px and below** the docked sidebar folds away and the app shell becomes a phone layout. 760px is the single fold point for the whole product (every phone rule in `screen.css` uses `max-width: 760px`); at 761px the docked sidebar and the one-line top row return. The design is drawn at 390px wide, an iPhone's width, in `styled-screens/phone-shell.html`. The page's viewport meta carries `viewport-fit=cover`, and every edge that meets the screen edge is inset by `env(safe-area-inset-*)`.
+
+**Top row, two tiers.** Both tiers scroll away with the page, as the top row always does; nothing is sticky.
+
+| Tier | Contents |
+|---|---|
+| 1 (48px) | **Open menu** button left (Lucide `menu`, 44×44 target). Right: entity selector, then the **More actions** button (44×44) when the page has actions. The vertical separator is dropped. |
+| 2 | The page title as a large title: `--font-heading`, 26/34px, semibold, truncating on one line. A drill-down page shows only its last crumb as the title; the crumb above it becomes a back link over the title (`.crumb-back`: Lucide `chevron-left` + the parent's name, `--secondary-foreground`). |
+
+Room at 390px: menu button 44 + entity selector at most 252 (name capped at 136px, a cluster of 3 + "+N", chevron) + "more" 44, inside 12px side padding, is 364px of the 390px. The page title cannot share that line, which is why it takes its own tier.
+
+**More actions, phone.** The "more" control opens the same per-page actions as on a wide screen (§ Header → "Top row", the per-screen table), and nothing else: no navigation, no account items, no entity actions. On a phone it renders only when the page has at least one action; a page with none shows no button, so the entity selector gets the room. Its accessible name is "More actions", with `aria-haspopup="menu"` and `aria-expanded`. The menu opens right-aligned under tier 1 (`.page-actions`: 12px from the right edge, up to 260px wide, 44px items); Esc or a tap outside closes it and returns focus to the button. Each item runs the action itself, exactly as on a wide screen. Drawn: `#more-open` (Dashboard: Refresh).
+
+**The menu sheet.** The Open menu button opens the sidebar itself as a modal sheet from the left: the same inverted card, brand row, eight items and avatar trigger, not a second component.
+
+- **Geometry:** fixed, 12px from the left and inside the top and bottom safe areas plus 12px; `min(304px, 100vw − 72px)` wide, so at 390px a 74px strip of scrim stays visible on the right; `--radius-xl` corners and a deep shadow. Behind it a scrim (`oklch(0.12 0.01 230 / 48%)`, 3px backdrop blur) dims the page.
+- **Always expanded.** The icon rail is a docked-sidebar state only; opening the sheet never changes the remembered expanded or collapsed choice, and the sheet is closed on every page load.
+- **Brand row:** mark + wordmark (18px) and a **Close menu** button (Lucide `x`, 44×44) in place of the collapse control.
+- **Nav items:** 46px tall, 15px labels, 20px icons; the current item carries the `--sidebar-accent` fill and semibold weight, as on the docked sidebar.
+- **Avatar trigger:** 56px tall, a 34px avatar and the name only, as on the docked sidebar (the shell carries no email). Its menu opens **upward**, the sheet's width, overlaying the lower nav items, with 44px items; Profile and Preferences show disabled (`aria-disabled`, muted) while their pages do not exist; Theme is a Light / Dark / Auto segmented control in its row; Keyboard shortcuts is not offered on a phone. The chevron points up while closed and down while open.
+- **Motion:** the sheet slides in from the left in 240ms (`cubic-bezier(0.32, 0.72, 0, 1)`) as the scrim fades in over 180ms; with reduced motion it fades in over 120ms and does not slide.
+
+**Opening and closing.** The Open menu button carries `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls` naming the sheet. The sheet is `role="dialog"`, `aria-modal="true"`, `aria-label="Menu"`; the page behind is inert and does not scroll. On open, focus goes to the current page's nav item and stays inside the sheet. It closes on Close menu, Esc, a tap on the scrim, or a swipe to the left on the sheet; focus then returns to Open menu. Choosing a nav item navigates and closes the sheet, and focus goes to the new page's title. A left-edge swipe never opens it, since iOS Safari reserves that gesture for Back. Widening the window past 760px while it is open closes it and shows the docked sidebar in its remembered state.
+
+Thumb reach: Open menu sits top-left, where a phone's nav button is expected; once the sheet is open, closing it never needs the top of the screen (the scrim strip runs the full height and a swipe works anywhere on the sheet), and the avatar trigger sits at the bottom, in the thumb's natural zone.
+
+**Entity selector, phone.** Name (14px, truncated at 136px), avatar cluster, then a Lucide `chevron-down` that turns up while the list is open; 44px tall; `--accent` fill while open. The list opens as a full-width menu under tier 1 (12px from each edge, `max-height` to the bottom safe area, scrolling inside), with no scrim.
+
+| State | Trigger | Screen |
+|---|---|---|
+| No entity | Disabled button, dashed `--input` outline, "No entity" in `--muted-foreground`, no cluster, no chevron; accessible name "No entity" | `#no-entity` |
+| One entity | The user's own Person and their one-circle cluster; still opens, so Manage entities stays reachable | `#one-entity` |
+| Several entities | The current entity's name and its cluster (3 members: three circles; 5 members: three and "+2") | `#closed`, `#several` |
+| Open | The list below | `#switcher-open` |
+
+**Entity list rows** (every width): a `menuitemradio` row, 52px tall: the entity's initial in a 32px `--secondary` circle, the name over a muted line with the entity type and the user's own role ("Trust · Owner"; the type is omitted when the entity has none), then a `--primary` check on the current entity, whose row also takes the `--accent` fill. A row carries no member cluster: members are loaded for the current entity only. Order: the user's own Person first, then every other entity by name, ignoring case. `#switcher-open` draws the flat list, one row per entity. Where parents exist, § Entities & membership's rule applies: a parent's included entities sit under it (`.entity-children`, indented on a 1px `--border` guide line, to any depth; an entity in two parents under both), and an included entity the user holds no membership on shows a lock and "No access" at the row's end (`.entity-row-lock`) and opens the boundary panel. **Manage entities** closes the list after a divider. Selecting an entity closes the list and re-renders the current screen for it (flow 5.7).
 
 ### Sidebar information architecture
 
@@ -943,10 +986,11 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 
 ## Screen list
 
-**One fidelity tier.** Every page is a styled screen in `styled-screens/`, on `tokens.css` + `screen.css` and the sidebar-07 shell. Each screen supports light and dark (`.dark` on `<html>`) and must render with no console errors and no overflow at 960px and 1280px. That is the review check, run headless in both modes.
+**One fidelity tier.** Every page is a styled screen in `styled-screens/`, on `tokens.css` + `screen.css` and the sidebar-07 shell. Each screen supports light and dark (`.dark` on `<html>`) and must render with no console errors and no overflow at 960px and 1280px; `phone-shell.html` is checked at 390px and 760px instead. That is the review check, run headless in both modes.
 
 | Screen | File | Shell | Shown open as reference |
 |---|---|---|---|
+| Phone shell (760px and below) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#more-open`, `#drill-down` |
 | Dashboard | `dashboard.html` | sidebar | "more" menu, avatar popover; banner states `#invitation-open`, `#offer-open`, `#invitation-waiting`, `#joined`, `#role-now` |
 | Transactions | `transactions.html` | sidebar | "more" menu, tabs with count badges, expanded Pending row, cross-entity transfer draft, unmapped and mapped trade drafts, split grid, bulk bar, journal-entry modal |
 | General Ledger | `general-ledger.html` | sidebar | three tabs, expanded Journal entries row, date range popover |

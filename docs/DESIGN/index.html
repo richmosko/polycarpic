@@ -28,7 +28,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.31.0</span>
+    <span><strong>Version:</strong> 0.32.0</span>
     <span><strong>Last updated:</strong> 2026-12-01</span>
   </div>
 </header>
@@ -578,14 +578,21 @@ flowchart TD
   pop -- Settings --> settings([Settings:\nno nav item active])
   header([Header entity selector:\nname + avatar cluster]) --> switcher[Entity switcher:\nentities by membership]
   switcher --> rescope([Current screen re-renders\nfor the chosen entity])
+  load --> width{760px\nor narrower?}
+  width -- yes --> phone[Phone: sidebar folded away,\nOpen menu button in the top row]
+  phone -- Open menu --> sheet[Menu sheet from the left:\nthe sidebar, always expanded,\nover a scrim]
+  sheet -- "Close menu, Esc,\nscrim tap, swipe left" --> phone
+  sheet --> nav
+  sheet --> avatar
   </pre>
   <ul>
     <li><strong>Eight flat items, no nesting</strong> (design-system-spec.md § Sidebar information architecture). Flat is what makes the icon rail work.</li>
     <li><strong>Collapse to an icon rail.</strong> The cue sits in the brand row: expanded shows a <code>panel-left-close</code> button right of the wordmark; collapsed shows the mark alone, which is itself the expand button and swaps to <code>panel-left-open</code> on hover or keyboard focus.</li>
     <li><strong>Remembered state:</strong> the expanded or collapsed choice persists per user across screens and reloads (shadcn <code>Sidebar</code>'s stored <code>open</code> state).</li>
-    <li><strong>Header entity selector:</strong> the current entity's name and its member avatar cluster (max 3 + "+N"); it opens the entity switcher, and the current screen re-renders for the chosen entity (flow 5.7).</li>
+    <li><strong>Header entity selector:</strong> the current entity's name and its member avatar cluster (max 3, then a "+N" chip for the rest; only the members the user can see on Entities, so a viewer's cluster is themselves and never shows "+N"); it opens the entity switcher, and the current screen re-renders for the chosen entity (flow 5.7). With no entity it is a disabled "No entity" button. Each list row shows the entity's initial, name, type and the user's own role ("Trust · Owner"); the current entity is checked. The cluster belongs to the current entity only, and the trigger's accessible name states no count.</li>
+    <li><strong>Phone (760px and below):</strong> the sidebar folds away; the top row's first tier holds an <strong>Open menu</strong> button (hamburger) left and the entity selector and "more" right, and the page title becomes a large title on its own tier, since all three do not fit one 390px line. Open menu opens the sidebar itself as a modal menu sheet from the left, always expanded, leaving a strip of scrim that closes it; Close menu, Esc and a swipe left also close it, and choosing an item navigates and closes it. The avatar menu opens upward inside the sheet. "More actions" opens the page's own actions, as on a wide screen, and shows only on a page that has some. Touch targets are 44px or more, and the layout keeps inside the safe areas. Rules: design-system-spec.md § Phone shell; screens: <a href="styled-screens/phone-shell.html">phone-shell.html</a> (open at 390px wide; <code>?dark</code> for dark).</li>
     <li><strong>Avatar popover</strong> opens to the right of the trigger, in both widths. Settings and Notifications are proposed entry points (<code>.proposed-tag</code>); Log out is last, <code>--destructive</code>-styled.</li>
-    <li><strong>Keyboard:</strong> Tab order is brand-row button → nav items → avatar trigger; the header follows in the main region. Enter or Space activates; Esc closes the popover and returns focus to its trigger. Every control shows the <code>--sidebar-ring</code> focus outline.</li>
+    <li><strong>Keyboard:</strong> Tab order is brand-row button → nav items → avatar trigger; the header follows in the main region (on a phone, Open menu is first in the header and the open sheet holds focus until it closes). Enter or Space activates; Esc closes the popover and returns focus to its trigger. Every control shows the <code>--sidebar-ring</code> focus outline.</li>
   </ul>
   <h3 id="flow-second-step">5.11 Multi-factor authentication &amp; step-up</h3>
   <p class="section-hint"><strong>Story (PRD §5, access):</strong> Everyone who shares an entity confirms sign-ins with a second factor, viewers included; risky actions ask again. Source: <a href="flows/second-step-flow.md">flows/second-step-flow.md</a>.</p>

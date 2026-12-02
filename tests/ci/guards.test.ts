@@ -66,7 +66,7 @@ describe('job-report REPORT_ONLY split', () => {
   });
   it('in each job: record step -> artifact upload -> summary step, summary last with if: always()  [red if: upload precedes the record or summary moves]', () => {
     const w = wf('ci.yml');
-    for (const id of ['lint', 'unit', 'db', 'image']) {
+    for (const id of ['lint', 'unit', 'e2e', 'db', 'image']) {
       const ss = steps(w.jobs[id]!);
       const rec = ss.findIndex((s) => s.env?.REPORT_ONLY === 'jsonl');
       const up = ss.findIndex((s) => s.uses?.startsWith('actions/upload-artifact@'));

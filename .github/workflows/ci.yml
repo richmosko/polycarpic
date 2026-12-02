@@ -397,7 +397,7 @@ jobs:
   unit:
     name: unit
     needs: changes
-    if: needs.changes.outputs.node == 'true' || needs.changes.outputs.image == 'true' || needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.node == 'true' || needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -444,46 +444,6 @@ jobs:
             pnpm exec turbo run test --summarize
           fi
 
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Web e2e (Chromium, affected only, or forced by the e2e key)
-        # POLY-169g. Measured: 115 tests took 6.0 min here (run 46375598383, step 6m07s); 151 tests took 7.7 min locally
-        # (qa-169, 2 workers) and were cut off here at 8 min (run 46386237791). 115 -> 151 scales 6.0 to about 7.9 min (an
-        # estimate). 10 is the most tests/ci allows. Workers stay 2 (playwright.config.ts: a third password request gets AUTH_BUSY).
-        timeout-minutes: 10
-        # E2E_FORCE: the db harness and apps/migrate are not workspace dependencies of @poly/web, so turbo cannot see them.
-        env:
-          E2E_FORCE: ${{ needs.changes.outputs.e2e }}
-        run: |
-          if [ -n "$TURBO_SCM_BASE" ]; then
-            pnpm exec turbo ls --affected > affected.txt
-          else
-            pnpm exec turbo ls > affected.txt
-          fi
-          if ! grep -q '@poly/web' affected.txt && [ "$E2E_FORCE" != "true" ]; then echo "no e2e task affected"; exit 0; fi
-          # Browser download comes from the Playwright CDN (a cache hit is a no-op), bounded. System libraries are used as
-          # the runner image has them: apt runs only when a launch probe fails, bounded and non-fatal, then the probe
-          # runs again and a second failure fails the step.
-          timeout -k 10 180 pnpm --filter @poly/web exec playwright install chromium
-          probe='require("@playwright/test").chromium.launch().then((b) => b.close())'
-          if ! timeout -k 10 60 pnpm --filter @poly/web exec node -e "$probe" >/dev/null 2>&1; then
-            timeout -k 10 120 pnpm --filter @poly/web exec playwright install-deps chromium \
-              || echo "::warning::playwright install-deps failed or timed out"
-            timeout -k 10 60 pnpm --filter @poly/web exec node -e "$probe" || { echo "::error::Chromium cannot launch"; exit 1; }
-          fi
-          # Streamed, one line per test with its time: turbo's grouped log prints only when the task ends, so a step killed
-          # at its limit showed nothing, and a slow run looked like a hang.
-          if [ -n "$TURBO_SCM_BASE" ] && [ "$E2E_FORCE" != "true" ]; then
-            pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list
-          else
-            pnpm exec turbo run e2e --log-order=stream -- --reporter=list
-          fi
-
       - name: Cross-package suite (config, image, log)
         run: pnpm exec vitest run -c tests/config/vitest.config.ts
 
@@ -512,6 +472,129 @@ jobs:
         env:
           REPORT_ONLY: summary
           JOB_NAME: unit
+          JOB_STATUS: ${{ job.status }}
+          CI_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.base == '' }}
+          TURBO_RUNS_DIR: ${{ github.workspace }}/.turbo/runs
+
+  e2e:
+    name: e2e
+    needs: changes
+    if: needs.changes.outputs.node == 'true' || needs.changes.outputs.image == 'true' || needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { leg: chromium-1, args: '--project=chromium --shard=1/2' }
+          - { leg: chromium-2, args: '--project=chromium --shard=2/2' }
+          - { leg: rate-limit, args: '--project=rate-limit --no-deps' }
+    permissions:
+      contents: read
+    env:
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26"
+
+      - name: Install pnpm
+        run: npm i -g --allow-scripts=pnpm pnpm@12.18.0
+
+      - name: Locate pnpm store
+        id: store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install (lockfile frozen, lifecycle scripts blocked)
+        # Scripts stay blocked (C-80); esbuild's build is declined by name in pnpm-workspace.yaml.
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Web e2e (Chromium, affected only, or forced by the e2e key)
+        # POLY-169g. Measured: 115 tests took 6.0 min here (run 46375598383, step 6m07s); 151 tests took 7.7 min locally
+        # (qa-169, 2 workers) and were cut off here at 8 min (run 46386237791). 115 -> 151 scales 6.0 to about 7.9 min (an
+        # estimate). 10 is the most tests/ci allows. Workers stay 2 (playwright.config.ts: a third password request gets AUTH_BUSY).
+        # POLY-133g: 203 tests on one runner hit the cap (172 run, run 46759908927), so the suite runs as three legs (the chromium project in two Playwright shards, and the rate-limit spec alone: the config makes
+        # it depend on the whole chromium project, which a shard cannot split), one runner each; every shard keeps this cap and has its own database and server (serve.ts).
+        timeout-minutes: 10
+        # E2E_FORCE: the db harness and apps/migrate are not workspace dependencies of @poly/web, so turbo cannot see them.
+        env:
+          E2E_FORCE: ${{ needs.changes.outputs.e2e }}
+          PW_ARGS: ${{ matrix.args }}
+        run: |
+          if [ -n "$TURBO_SCM_BASE" ]; then
+            pnpm exec turbo ls --affected > affected.txt
+          else
+            pnpm exec turbo ls > affected.txt
+          fi
+          if ! grep -q '@poly/web' affected.txt && [ "$E2E_FORCE" != "true" ]; then echo "no e2e task affected"; exit 0; fi
+          # Browser download comes from the Playwright CDN (a cache hit is a no-op), bounded. System libraries are used as
+          # the runner image has them: apt runs only when a launch probe fails, bounded and non-fatal, then the probe
+          # runs again and a second failure fails the step.
+          timeout -k 10 180 pnpm --filter @poly/web exec playwright install chromium
+          probe='require("@playwright/test").chromium.launch().then((b) => b.close())'
+          if ! timeout -k 10 60 pnpm --filter @poly/web exec node -e "$probe" >/dev/null 2>&1; then
+            timeout -k 10 120 pnpm --filter @poly/web exec playwright install-deps chromium \
+              || echo "::warning::playwright install-deps failed or timed out"
+            timeout -k 10 60 pnpm --filter @poly/web exec node -e "$probe" || { echo "::error::Chromium cannot launch"; exit 1; }
+          fi
+          # Streamed, one line per test with its time: turbo's grouped log prints only when the task ends, so a step killed
+          # at its limit showed nothing, and a slow run looked like a hang.
+          # The leg's arguments (matrix.args) split into words here, quoted at the call.
+          read -r -a pw <<< "$PW_ARGS"
+          if [ -n "$TURBO_SCM_BASE" ] && [ "$E2E_FORCE" != "true" ]; then
+            pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list "${pw[@]}"
+          else
+            pnpm exec turbo run e2e --log-order=stream -- --reporter=list "${pw[@]}"
+          fi
+
+      - name: Record timing
+        if: always()
+        run: node infra/ci/job-report.mjs
+        env:
+          REPORT_ONLY: jsonl
+          JOB_NAME: e2e
+          JOB_STATUS: ${{ job.status }}
+          CI_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.base == '' }}
+          TURBO_RUNS_DIR: ${{ github.workspace }}/.turbo/runs
+
+      - name: Upload CI timing
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-test-runs-e2e-${{ matrix.leg }}
+          path: ${{ runner.temp }}/ci-test-runs.jsonl
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Job report
+        if: always()
+        run: node infra/ci/job-report.mjs
+        env:
+          REPORT_ONLY: summary
+          JOB_NAME: e2e
           JOB_STATUS: ${{ job.status }}
           CI_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.base == '' }}
           TURBO_RUNS_DIR: ${{ github.workspace }}/.turbo/runs
@@ -972,7 +1055,7 @@ jobs:
 
   app:
     name: app
-    needs: [changes, guard, lint, unit, db, image, provision, deploy-real]
+    needs: [changes, guard, lint, unit, e2e, db, image, provision, deploy-real]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

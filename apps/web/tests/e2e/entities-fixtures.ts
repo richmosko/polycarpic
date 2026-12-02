@@ -1,11 +1,11 @@
 // POLY-129: the users and entities entities.spec.ts drives. Superuser fixtures, but each entity is its owner's insert as poly_app
 // under the identity marker.
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
-export type EntityUsers = Record<'mona' | 'jolee' | 'alexr' | 'sam' | 'kai' | 'lee' | 'remy' | 'nora', string>;
+export type EntityUsers = Record<'mona' | 'jolee' | 'alexr' | 'sam' | 'kai' | 'lee' | 'remy' | 'nora' | 'solo', string>;
 
 const PEOPLE: [key: keyof EntityUsers, name: string][] = [
   ['mona', 'Mona Owner'], ['jolee', 'Jo Lee'], ['alexr', 'Alex Rivera'], ['sam', 'Sam Mosko'], ['kai', 'Kai Mosko'],
-  ['lee', 'Lee Lower'], ['remy', 'Remy Remove'], ['nora', 'Nora New'],
+  ['lee', 'Lee Lower'], ['remy', 'Remy Remove'], ['nora', 'Nora New'], ['solo', 'Solo Sam'],
 ];
 
 export function seedEntityUsers(o: { db: string; hash: string; must: Must }): EntityUsers {
@@ -16,7 +16,7 @@ export function seedEntityUsers(o: { db: string; hash: string; must: Must }): En
   })) as EntityUsers;
 }
 
-export type SeededEntities = { familyTrust: string; moskos: string; ledgerTrust: string };
+export type SeededEntities = { familyTrust: string; moskos: string; ledgerTrust: string; crowdTrust: string };
 
 export function seedEntities(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: EntityUsers }): SeededEntities {
   const { db, must, users: u } = o;
@@ -40,5 +40,10 @@ export function seedEntities(o: { db: string; must: Must; asUserSql: (uid: strin
   const ledgerTrust = create('Ledger Trust', 'trust', 'trust_grantor');
   seat(ledgerTrust, u.lee, 'manager');
   seat(ledgerTrust, u.remy, 'viewer');
-  return { familyTrust, moskos, ledgerTrust };
+  // POLY-133: four members (owner, a manager, two viewers), so the owner's selector draws 3 circles and a "+1" chip and a viewer's draws one.
+  const crowdTrust = create('Zulu Crowd', 'trust', 'trust_non_grantor');
+  seat(crowdTrust, u.jolee, 'manager');
+  seat(crowdTrust, u.alexr, 'viewer');
+  seat(crowdTrust, u.kai, 'viewer');
+  return { familyTrust, moskos, ledgerTrust, crowdTrust };
 }

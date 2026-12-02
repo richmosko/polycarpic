@@ -69,7 +69,7 @@ test.describe('signed in', () => {
     await page.waitForLoadState('networkidle');
     await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();
     await page.getByRole('menuitem', { name: 'Settings' }).click();
-    await page.waitForURL('**/settings/sessions');
+    await page.waitForURL((u) => u.pathname === '/settings/sessions');
     const rows = page.locator('tbody tr');
     const before = await rows.count(); // other specs may have left a session of their own
     expect(before).toBeGreaterThanOrEqual(2);

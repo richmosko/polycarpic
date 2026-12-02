@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
 
 const w = wf('ci.yml');
-const NEW = ['changes', 'guard', 'lint', 'unit', 'db', 'image', 'provision', 'deploy-real'];
+const NEW = ['changes', 'guard', 'lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real'];
 const all = (j: Job) => JSON.stringify(j);
 const runOf = (j: Job) => steps(j).map((s) => s.run ?? '').join('\n');
 
 describe('ci.yml: shape and the untouched cairn check', () => {
-  it('job ids equal names: cairn, changes, guard, lint, unit, db, image, app  [red if: a job renamed or missing]', () => {
+  it('job ids equal names: cairn, changes, guard, lint, unit, e2e, db, image, app  [red if: a job renamed or missing]', () => {
     expect(Object.keys(w.jobs).sort()).toEqual(['app', 'cairn', ...NEW].sort());
     for (const [id, j] of Object.entries(w.jobs)) expect(j.name, id).toBe(id);
   });
@@ -55,8 +55,8 @@ describe('ci.yml: hardening every job (S96-3..7)', () => {
       for (const [k, v] of Object.entries(j.permissions!)) expect(['contents', 'actions'], `${id}.${k}`).toContain(k), expect(v).toBe('read');
     }
   });
-  it('timeouts: lint 10, unit 15, db 15, image 20, others 5', () => {
-    const t = { lint: 10, unit: 15, db: 15, image: 20, changes: 5, guard: 5, app: 5 } as Record<string, number>;
+  it('timeouts: lint 10, unit 15, e2e 15, db 15, image 20, others 5', () => {
+    const t = { lint: 10, unit: 15, e2e: 15, db: 15, image: 20, changes: 5, guard: 5, app: 5 } as Record<string, number>;
     for (const [id, m] of Object.entries(t)) expect(w.jobs[id]!['timeout-minutes'], id).toBe(m);
   });
   it('no write scope, id-token, or attest anywhere in ci.yml (S96-8)  [red if: image job gains id-token/packages]', () => {
@@ -64,7 +64,7 @@ describe('ci.yml: hardening every job (S96-3..7)', () => {
     expect(wfText('ci.yml')).not.toMatch(/(:\s*write\b|id-token|attest-)/);
   });
   it('install blocks lifecycle scripts: frozen lockfile, pnpm 12.18.0 via --allow-scripts=pnpm; no node_modules/.turbo cache (S96-20)', () => {
-    for (const id of ['lint', 'unit', 'db', 'image']) {
+    for (const id of ['lint', 'unit', 'e2e', 'db', 'image']) {
       const j = w.jobs[id]!;
       if (/pnpm install/.test(runOf(j))) expect(runOf(j), id).toMatch(/pnpm install --frozen-lockfile/);
     }
@@ -99,7 +99,7 @@ describe('ci.yml: changes + guard (criteria 1, 4)', () => {
 describe('ci.yml: the work jobs (criteria 2, 5, 6, 10)', () => {
   it('lint, unit, db, image each need changes and are gated on their outputs', () => {
     const cond = (id: string) => w.jobs[id]!.if ?? '';
-    for (const id of ['lint', 'unit', 'db', 'image']) expect(needsOf(w.jobs[id]!), id).toContain('changes');
+    for (const id of ['lint', 'unit', 'e2e', 'db', 'image']) expect(needsOf(w.jobs[id]!), id).toContain('changes');
     for (const k of ['node', 'layers', 'image', 'ci']) expect(cond('lint')).toContain(`needs.changes.outputs.${k}`);
     expect(cond('lint')).not.toContain('outputs.db');
     expect(cond('unit')).toContain('needs.changes.outputs.node');
@@ -167,7 +167,7 @@ describe('ci.yml: the work jobs (criteria 2, 5, 6, 10)', () => {
     expect(JSON.stringify(w.jobs.image)).not.toMatch(/login-action/);
   });
   it('lint, unit, db, image end with an `if: always()` job-report step (criteria 8, 9, 11)  [red if: report skipped on failure]', () => {
-    for (const id of ['lint', 'unit', 'db', 'image']) {
+    for (const id of ['lint', 'unit', 'e2e', 'db', 'image']) {
       const ss = steps(w.jobs[id]!);
       const last = ss.at(-1)!;
       expect(last.run, id).toMatch(/infra\/ci\/job-report\.mjs/);
@@ -176,7 +176,7 @@ describe('ci.yml: the work jobs (criteria 2, 5, 6, 10)', () => {
     }
   });
   it('the CI timing artifact is uploaded per job: ci-test-runs-<job>, 30 days', () => {
-    for (const id of ['lint', 'unit', 'db', 'image']) {
+    for (const id of ['lint', 'unit', 'e2e', 'db', 'image']) {
       const up = steps(w.jobs[id]!).find((s) => s.uses?.startsWith('actions/upload-artifact@'));
       expect(up, id).toBeDefined();
       expect(String(up!.with?.name)).toMatch(new RegExp(`ci-test-runs-${id}`));
@@ -398,9 +398,10 @@ describe('ci.yml: db areas (POLY-141 C8, C11, S7)', () => {
   });
 
   // POLY-141 E1: the web e2e step is keyed to `e2e`, which the db harness and apps/migrate set.
-  it('E1: the unit job runs on the e2e key too, and the e2e step reads E2E_FORCE (from that output) through env: with no ${{ }} in run  [red while absent]', () => {
-    expect(w.jobs.unit!.if ?? '').toContain("needs.changes.outputs.e2e == 'true'");
-    const st = steps(w.jobs.unit!).find((s) => /playwright|turbo run e2e/.test(s.run ?? ''))!;
+  it('E1: the e2e job runs on the e2e key, and the e2e step reads E2E_FORCE (from that output) through env: with no ${{ }} in run  [red while absent]', () => {
+    expect(w.jobs.e2e!.if ?? '').toContain("needs.changes.outputs.e2e == 'true'");
+    expect(w.jobs.unit!.if ?? '').not.toContain('outputs.e2e');
+    const st = steps(w.jobs.e2e!).find((s) => /playwright|turbo run e2e/.test(s.run ?? ''))!;
     expect(st.name).toMatch(/e2e/i);
     expect(st.env?.E2E_FORCE ?? '').toMatch(/needs\.changes\.outputs\.e2e/);
     expect(st.run).toContain('E2E_FORCE');
