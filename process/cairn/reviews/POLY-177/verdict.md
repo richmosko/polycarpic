@@ -55,7 +55,7 @@ None proves less than its §5 line in a way a wrong build could pass, apart from
 
 ## Reading 3: 0032 as it merges
 
-`5c54a4a0` fixed the first push (`NULLIF` as syntax; the regex back to escapes). At 81e330fd the file holds no literal U+202A..U+202E or U+2066..U+2069: a byte grep finds none and `check-bidi.mjs` is clean. Every range is the escape text `‪-‮⁦-⁩`, as in 0031. qa's gate ran all 77 `tests/db` files with 0032 applied; `migrations-check` is clean (seceng).
+`5c54a4a0` fixed the first push (`NULLIF` as syntax; the regex back to escapes). At 81e330fd the file holds no literal U+202A..U+202E or U+2066..U+2069: a byte grep finds none and `check-bidi.mjs` is clean. Every range is written as the backslash-u escapes for U+202A..U+202E and U+2066..U+2069, as in 0031. qa's gate ran all 77 `tests/db` files with 0032 applied; `migrations-check` is clean (seceng).
 
 ## Follow-ups (not fixed here)
 
