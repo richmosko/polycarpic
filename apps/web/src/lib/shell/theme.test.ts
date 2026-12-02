@@ -23,7 +23,7 @@ describe('applyTheme', () => {
   it('on https adds Secure and nothing else  [red if: Secure is dropped]', () => {
     expect(write('https:')).toEqual(['poly-theme=dark; Path=/; SameSite=Lax; Max-Age=31536000; Secure']);
   });
-  it('never sets a Domain, HttpOnly or a lifetime over 400 days (S3)', () => {
+  it('never sets a Domain, HttpOnly or a lifetime over 400 days (S3)  [red if: an attribute is added]', () => {
     for (const p of ['http:', 'https:']) {
       const [c] = write(p);
       expect(c).not.toMatch(/domain/i);
