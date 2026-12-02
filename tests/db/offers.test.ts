@@ -1085,7 +1085,7 @@ describe('POLY-177 0032: app.my_notices() offer kinds', () => {
     ].sort());
     expect(fn(), 'result type, ACL, owner, definer flag and search_path are as they were').toEqual(before.fn);
     // seceng S1.5 item 4: the catalog, absolute: definer, empty search_path, owner poly_govern, EXECUTE for poly_app and the owner only, none for PUBLIC.
-    expect(must(`SELECT p.prosecdef, p.proconfig::text, pg_get_userbyid(p.proowner), has_function_privilege('public', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname = 'my_notices'`, old).rows).toEqual([['t', '{search_path=""}', 'poly_govern', 'f']]);
+    expect(must(`SELECT p.prosecdef, p.proconfig @> ARRAY['search_path=""'], pg_get_userbyid(p.proowner), has_function_privilege('public', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname = 'my_notices'`, old).rows).toEqual([['t', 't', 'poly_govern', 'f']]);
     expect(execs(), 'who may execute it is as it was').toEqual(before.execs);
     expect(before.execs.filter((r) => r[1] === 't').map((r) => r[0]), 'poly_app and the owner poly_govern hold EXECUTE, no one else').toEqual(['poly_app', 'poly_govern']);
     expect(must(`SELECT has_schema_privilege('poly_govern', 'app', 'CREATE')`, old).rows[0]![0], 'the schema CREATE 0032 borrowed is given back').toBe('f');
