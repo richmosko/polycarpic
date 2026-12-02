@@ -60,13 +60,6 @@ test.describe('the Settings section row', () => {
     });
   }
 
-  test('the row carries nothing from the current URL: no next, no link (B10)  [red if: the row copies the query]', async ({ page }) => {
-    await page.goto(`${base}${SIGN_IN}?link=ok&next=%2Fentities`, { waitUntil: 'networkidle' });
-    const links = page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link');
-    expect(await links.count()).toBe(2);
-    for (const a of await links.all()) expect(await a.getAttribute('href')).toMatch(/^\/settings\/(second-step|sessions)$/);
-  });
-
   test('the row links go between the pages  [red if: the links are dead]', async ({ page }) => {
     await page.goto(`${base}${SIGN_IN}`, { waitUntil: 'networkidle' });
     await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sessions', exact: true }).click();
@@ -105,5 +98,33 @@ test.describe('/settings itself (B8, B9)', () => {
   test('POST /settings is 405: it has no action  [red if: an action was added]', async ({ request }) => {
     const res = await request.post(`${base}/settings`, { maxRedirects: 0, form: { a: 'b' }, headers: { origin: base } });
     expect(res.status()).toBe(405);
+  });
+});
+
+// B10 as ruled by the lead: each row href is withEntity of its fixed path: the literal path and, at most, the one entity key the shell validated.
+test.describe('the row keeps the entity and nothing else (B10)', () => {
+  test.use({ storageState: 'tests/e2e/.auth/ent-mona.json', viewport: { width: 1409, height: 840 } });
+  const hrefs = async (page: Page) => page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').evaluateAll((as) => as.map((a) => [a.textContent?.trim(), a.getAttribute('href')]));
+
+  test('with an entity: both links carry exactly ?entity=, though the URL also has link and next  [red if: the row drops the entity or copies another key]', async ({ page }) => {
+    const { familyTrust } = seed<SeededEntities>('entities.json');
+    await page.goto(`${base}${SIGN_IN}?entity=${familyTrust}&link=ok&next=%2Fentities`, { waitUntil: 'networkidle' });
+    expect(await hrefs(page)).toEqual([['Sign-in', `${SIGN_IN}?entity=${familyTrust}`], ['Sessions', `${SESSIONS}?entity=${familyTrust}`]]);
+  });
+
+  test('with no entity: both links are the bare literal paths, though the URL has link and next  [red if: link or next is copied]', async ({ page }) => {
+    await page.goto(`${base}${SIGN_IN}?link=ok&next=%2Fentities`, { waitUntil: 'networkidle' });
+    const rows = await hrefs(page);
+    expect(rows.map((r) => r[0])).toEqual(['Sign-in', 'Sessions']);
+    for (const [, href] of rows) expect(href).toMatch(/^\/settings\/(second-step|sessions)(\?entity=[0-9a-f-]+)?$/);
+    expect(rows.map((r) => String(r[1]).includes('link=') || String(r[1]).includes('next='))).toEqual([false, false]);
+  });
+
+  test('Sessions via the row keeps the entity on the Sessions page too  [red if: the entity is lost between settings pages]', async ({ page }) => {
+    const { familyTrust } = seed<SeededEntities>('entities.json');
+    await page.goto(`${base}${SIGN_IN}?entity=${familyTrust}`, { waitUntil: 'networkidle' });
+    await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sessions', exact: true }).click();
+    await page.waitForURL('**/settings/sessions**');
+    expect(new URL(page.url()).searchParams.get('entity')).toBe(familyTrust);
   });
 });
