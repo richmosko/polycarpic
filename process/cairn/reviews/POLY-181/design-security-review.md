@@ -72,3 +72,28 @@ No change is required for questions 1, 2 and 4. For question 3, two edits are pr
 
 - **§7 Controls, C-03, "The held sign-in."** After "`/sign-in/second-step` has no server code and is the same page for every caller." add: "The answers that lead to it are not yet the same: they show whether the account has an authenticator app (R-NN)."
 - **§11 Open Risks**, new row R-NN: Risk — the held sign-in's redirect, sign-in body, hold cookie and the answer to a typed code differ between an account with an authenticator app and a passkey-only one. Why acceptable — seen only by a caller who has passed the first factor, reveals one bit, grants nothing. Compensating control — the page reads no parameter (B1). Re-evaluate by — POLY-155. Approved by — the Principal (a risk acceptance is theirs).
+
+## Build check at 51c36c87
+
+Read: `apps/web/src/routes/sign-in/second-step/+page.svelte` and `held-page-files.test.ts`, `lib/shell/SettingsNav.svelte`, `lib/shell/AvatarMenu.svelte`, `tests/e2e/second-step-held-page.spec.ts` (as rewritten at e559eca5), `tests/e2e/settings-landing.spec.ts`, `src/hooks.server.gate.test.ts` (the exemption case), and the built screenshots `04-held-*`. No suite run. `hooks.server.ts`, `settings-target.ts` and `routes/settings/+page.server.ts` have no diff from 698a2110.
+
+| B | Result | Held by a test |
+|---|---|---|
+| B1 page reads only `next` | **Met.** `next()` is the only read of `location.search`. | Yes: Tess and Kay, each as sent and with `?with=passkey`, `?with=code` and no hint, compared on body text, first form's HTML, aria tree and title; Kay is compared with Tess. **Gap G1:** the rendering does not record focus or prompt starts, so a page that focused a control or started the prompt only under `?with=passkey` and then fell back to the same view would not be caught. |
+| B2 no prompt on its own | **Met.** `usePasskey` runs only from the two buttons' `onclick`; `getCredential` sets no `mediation`. | Yes, on Tess's URL as sent (no `with`): no `/passkey/` request, `credentials.get` count 0, no `autocomplete*=webauthn`. The same check under `?with=` is G1. |
+| B3 no autofocus | **Met.** | Yes, as sent: no `[autofocus]`, `activeElement` is BODY. Under `?with=` see G1. |
+| B4 no server code | **Met.** | Yes: the directory holds exactly `+page.svelte`. **Note G2:** a `+layout.server.ts` or `+layout.ts` added in `routes/sign-in/` (one level up) would also run for this page and is not caught. Low: that load sees no hold and no handle for the held account. |
+| B5 one passkey text; 401 on options is expired | **Met.** Every non-success, a thrown error included, sets `PASSKEY_FAILED`. | Yes: browser refusal; options 400, 403, 429, 500; verify 403, 429; options 401 → "Sign in again". Each fault (another text, or the text on the code field) turns a case red. |
+| B6 two error states | **Met.** `pkError` and `error` are separate; a passkey failure never sets `aria-invalid` or the field's `aria-describedby`; every switch clears both; the locked view shows the same text under its own button. | Yes: both orders, the method switch, the locked view (position checked). |
+| B7 exemption exactly two paths | **Met** (unchanged). | Yes: `hooks.server.gate.test.ts` R1.3 walks `/settings`, `/settings/sessions`, its `__data.json` and the near-miss spellings. |
+| B8 `settingsTarget` unchanged | **Met.** The menu goes straight to `withEntity('/settings/second-step', current)`, the form allowed. | Yes: `/settings?entity=x&next=/evil` → 303 to the bare target; the menu keeps `?entity=`; `settings-target.test.ts` pins `link`. |
+| B9 `/settings` bare redirect, no action | **Met.** | Yes: 303 and POST 405. |
+| B10 row links fixed, nothing from the URL | **Met.** Literal paths through `withEntity`; `page.data.current` is `resolveEntity` over the user's own entities, so it is a member entity id or null, and `URLSearchParams` encodes it. | Yes: with `link` and `next` in the URL, the hrefs are exactly the literal path plus `?entity=`, or the literal path alone. |
+
+**The lead's ruling on the form** (`withEntity(fixed path, page.data.current)` for the row and the menu): accepted. The path is a literal, so `withEntity`'s origin guard is never relied on, and the one added key is server-resolved, not copied from the request.
+
+**Tests that would pass on the fault they guard:** only G1. Fix, one line in the spec: `render()` also returns `document.activeElement` (tag and id) and, where the init script is present, `window.__gets`. Then the B1 comparisons hold B2 and B3 under every hint too. I recommend it before the merge; it changes no product code. G2 is optional: widen `held-page-files.test.ts` to refuse `+layout*` in `routes/sign-in/`.
+
+**Screens.** The first view, wrong code, passkey failure, backup and locked views match the drawing and the strings. Equal weight here means the same for every caller, which holds. The green Continue is more prominent than the dark passkey button, but that is a design matter, not an R7 one.
+
+**Verdict:** criterion 1 is signed off for security once G1 lands. B1–B10 are met in the code.
