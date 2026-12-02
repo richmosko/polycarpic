@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-181-staging-ux-fixes`
 - **Started:** 2026-12-02
 - **Goal:** Fix the defects the Principal found on staging (held sign-in page wording, account menu, Settings landing, dark-theme sidebar and popover) before POLY-M1 closes.
-- **Status:** In Progress
+- **Status:** In Review, PR [#187](https://github.com/richmosko/polycarpic/pull/187)
 - **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
 
 ## Releases

@@ -1,7 +1,7 @@
 ---
 id: POLY-181
 title: Staging UX fixes
-status: in-progress
+status: in-review
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -9,9 +9,9 @@ assignee: frontend-lead
 paths: [process/cairn/issues/POLY-181.md, process/cairn/issues/POLY-155.md, process/cairn/issues/POLY-143.md, process/cairn/milestones/POLY-1.0.md, apps/web/src/lib/**, apps/web/src/routes/sign-in/second-step/**, apps/web/src/routes/settings/**, apps/web/src/app.css, apps/web/tests/**, apps/web/package.json, apps/web/eslint.config.js, tests/layers/**, docs/DESIGN/**, docs/SECURITY/**, docs/*/*.pdf, process/cairn/reviews/POLY-181/**, process/STATE.md, process/DECISIONS.md]
 labels: [frontend, polish]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/187
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 One batch of defects the Principal found using staging on 2026-12-01, fixed before POLY-M1 closes (POLY-106). Rows that change what a user sees go to the ux-designer before any build; seceng reviews the wording of the held sign-in page.
@@ -30,3 +30,7 @@ One batch of defects the Principal found using staging on 2026-12-01, fixed befo
 ### @team-lead — 2026-12-01
 
 Feature started. Branch: `feature/poly-181-staging-ux-fixes`.
+
+### @team-lead — 2026-12-02
+
+PR opened: https://github.com/richmosko/polycarpic/pull/187. Awaiting Validate.
