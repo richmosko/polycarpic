@@ -202,8 +202,14 @@ describe('POLY-174 M1: a link-shaped name never reaches the mail (R8.20)', () =>
     'http://evil.example', 'HTTPS://EVIL.EXAMPLE/x', 'ftp://files', 'javascript://x', 'www.evil', 'WWW.EVIL.EXAMPLE', 'pay@evil', 'a@b.co',
     'evil.example', 'a.b.co', 'Go to evil.com now', 'bank.xn--p1ai', 'пример.рф', 'evil\u3002com', 'evil\uFF0Ecom', 'evil\uFF61com',
     'ht\u0000tp://evil', 'ht\ntp://evil', 'www\u202E.evil', 'evil.\u2066com', 'evil\r.com', 'a\u200B@b',
+    // B7 (POLY-134): a bare dotted quad, in the plain dot and the ideographic full stop
+    '1.2.3.4', '10.0.0.1', '1\u30022\u30023\u30024', 'Host 192.168.0.1 now',
   ];
-  const PLAIN = ['Rich Mosko', 'Family Trust', 'St. John Holdings', 'J. R. Smith', 'Acme, Inc.', 'Plan 2.0', 'Smith & Co.'];
+  const PLAIN = [
+    'Rich Mosko', 'Family Trust', 'St. John Holdings', 'J. R. Smith', 'Acme, Inc.', 'Plan 2.0', 'Smith & Co.',
+    // B7: version-like and number-like names stay
+    'Fund 2.0', 'v1.2.3', 'Trust 2024.1',
+  ];
 
   /** What a mail client could turn into a link, once our own one link is set aside. */
   const check = (m: { subject: string; text: string }, why: string) => {
@@ -213,6 +219,7 @@ describe('POLY-174 M1: a link-shaped name never reaches the mail (R8.20)', () =>
     const rest = all.replace(link, '');
     expect(rest, why).not.toMatch(/:\/\/|www\.|@/i);
     expect(rest, why).not.toMatch(/[\p{L}\p{N}][.\u3002\uFF0E\uFF61]\p{L}{2,}/u);
+    expect(rest, why).not.toMatch(/\d{1,3}([.\u3002\uFF0E\uFF61]\d{1,3}){3}/u);
   };
 
   it.each(SHAPED)('neither mail carries %j, as the inviter or the entity  [red if: a link-shaped name is mailed]', async (shaped) => {
