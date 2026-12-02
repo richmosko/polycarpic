@@ -24,6 +24,12 @@ Each step needs a real person: staging's password, real sign-ins, one-time links
 
 Two accounts are needed. Account A is the one that exists. Account B needs a second email address the Principal can read (the Principal's Google and GitHub accounts share one address, so they count as one).
 
+**Reaching the box** (steps 2 and 6), from your own terminal:
+
+`ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com`
+
+It asks for the key's passphrase. The login is `polyops`, never root. `staging.polycarpic.com` points straight at the box (167.235.205.75, read 2026-12-02); if the name ever stops resolving, use the address. Once in, `sudo polycarpic-ops status` shows what is running.
+
 1. **Sign in and look (A).** Open `https://staging.polycarpic.com` from an allowed address, pass the password prompt, sign in by email, then sign out and sign in with Google or GitHub. Check: the held sign-in page offers "Use a passkey" and the code field as drawn; the account menu's Settings opens the second-step page; in the dark theme the sidebar is dark grey and popovers have a visible edge. This also covers POLY-181.
 2. **Invite B, enrol, create an entity.** On the box: `sudo polycarpic-ops cli user invite <B's address>` (INFRA §7's operator table; confirm there whether staging needs `--staging`). Open the link in a private window, sign up as B, and set up a second step when asked. As A, create an entity after the second-step gate.
 3. **Viewer membership.** As A, invite B to that entity as a viewer. As B, accept. Check: B sees exactly that entity and nothing else of A's.
