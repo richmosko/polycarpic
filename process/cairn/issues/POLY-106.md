@@ -11,7 +11,7 @@ labels: [qa]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 The ARCH §11 POLY-M1 close check, run end to end on staging through the real deploy path. It closes the milestone and does not re-test what the feature issues prove.
@@ -30,3 +30,7 @@ The ARCH §11 POLY-M1 close check, run end to end on staging through the real de
 ### @team-lead — 2026-12-01
 
 From POLY-133 (PR #178, 2026-12-01): the phone shell (menu sheet, two-tier top row, entity switcher at 390px) was verified by Playwright at 390×844 and by built screenshots, never by hand on a phone. Add a check on a real iPhone against staging to this issue's run: safe areas, the swipe that closes the sheet, and the account menu opening upward.
+
+### @team-lead — 2026-12-02
+
+From POLY-183 (2026-12-02). Two items land in this issue's run. (1) After POLY-183 merges, read the `build` run on `main` and `polycarpic-ops status` on the box: staging should carry POLY-181 (PR #187). (2) The running edge Caddy keeps busybox 1.37.0-r31 (CVE-2026-140044) until the Principal cuts and deploys a signed `edge-4`; seceng found nothing reaches the flaw (`process/cairn/reviews/POLY-183/security-review.md` §3), and INFRA's patch rule puts the latest date at 2026-12-09.

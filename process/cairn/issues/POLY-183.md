@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: null
 blocked_by: []
 assignee: devops-engineer
-paths: [process/cairn/issues/POLY-183.md, process/cairn/issues/POLY-180.md, infra/caddy/**, infra/lint/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/SECURITY/**, docs/*/*.pdf, process/STATE.md, process/cairn/reviews/POLY-183/**]
+paths: [process/cairn/issues/POLY-183.md, process/cairn/issues/POLY-180.md, process/cairn/issues/POLY-106.md, infra/caddy/**, infra/lint/**, tests/infra/**, tests/ci/**, docs/INFRA/**, docs/SECURITY/**, docs/*/*.pdf, process/STATE.md, process/cairn/reviews/POLY-183/**]
 labels: [infra, security]
 priority: P1
 pr: null
@@ -19,11 +19,11 @@ The `build` workflow on `main` fails since 2026-12-02 08:25Z (run 46840681756, c
 ## Acceptance criteria
 
 - [x] The Caddy image's final stage carries busybox, busybox-binsh and ssl_client at 1.37.0-r32 or later, by the same means the Dockerfile already uses for `libcrypto3` and `libssl3` (or a newer pinned base digest, if one carries the fix; devops says which and why). — `apk info -v` on the rebuilt image shows all three at 1.37.0-r32; the pinned base digest is still the registry's 2.11.9, so the floor line is the route.
-- [ ] Trivy on the built Caddy image reports no fixable critical or high finding; shown locally with the pinned Trivy before the PR, and by the `build` run on `main` after the merge.
-- [ ] Every guard that reads the Dockerfile still passes (`check-pins`, the infra lint fixtures, `tests/ci`), and any test that pins the `apk add` line is updated, not removed.
-- [ ] seceng reviews the exact sha: the change adds nothing but the fixed packages, and says what the running Caddy on staging is exposed to until an edge tag is deployed.
-- [ ] After the merge the `build` run on `main` is green and staging deploys it; the lead reads `polycarpic-ops status` on the box.
-- [ ] Left for the Principal: the running edge keeps the old packages until a signed `edge-<n>` tag is cut and deployed (INFRA; the tag is cut in the Principal's own terminal).
+- [x] Trivy on the built Caddy image reports no fixable critical or high finding; shown locally with the pinned Trivy before the PR, and by the `build` run on `main` after the merge. — local: pinned Trivy 0.76.2, 3 HIGH before and exit 0 after (devops hand-off, recorded in `process/cairn/reviews/POLY-183/security-review.md` §2); the `build` run on `main` after the merge is read under POLY-106 and noted in a comment here
+- [x] Every guard that reads the Dockerfile still passes (`check-pins`, the infra lint fixtures, `tests/ci`), and any test that pins the `apk add` line is updated, not removed. — `node infra/ci/check-pins.mjs .github infra/ci`: all uses pinned (lead, main checkout); `vitest run -c tests/infra/vitest.config.ts`: 731 pass; `vitest run -c tests/ci/vitest.config.ts`: 978 pass; `tests/infra/edge-static.test.ts`: the WANT line updated, one new red case
+- [x] seceng reviews the exact sha: the change adds nothing but the fixed packages, and says what the running Caddy on staging is exposed to until an edge tag is deployed. — `process/cairn/reviews/POLY-183/security-review.md` @ ffd071c6: four verdicts on 43146051; the box fact is in the comment of 2026-12-02
+- [ ] After the merge the `build` run on `main` is green and staging deploys it; the lead reads `polycarpic-ops status` on the box. — deferred to POLY-106 (it can only be read after the merge; the lead reads it at once and notes it here)
+- [ ] Left for the Principal: the running edge keeps the old packages until a signed `edge-<n>` tag is cut and deployed (INFRA; the tag is cut in the Principal's own terminal). — deferred to POLY-106 (the Principal cuts `edge-4`; due by 2026-12-09 under INFRA's patch rule)
 
 ## Comments
 
