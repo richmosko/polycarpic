@@ -18,8 +18,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>product-manager</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.6.2</span>
-    <span><strong>Last updated:</strong> 2026-11-30</span>
+    <span><strong>Version:</strong> 1.6.3</span>
+    <span><strong>Last updated:</strong> 2026-12-02</span>
   </div>
 </header>
 
@@ -204,7 +204,7 @@
   <ul>
     <li><strong>Brand identity is neon green (`#2CFF05`, the Principal's own choice — "the project name relates to fruiting plants"), used honestly rather than forced onto every surface.</strong> It measures 1.36:1 against white, far below AA. So it stays the literal accent wherever it clears AA (dark surfaces, dark-mode primary), and a darkened same-hue green (`#148100`) serves as the light-mode primary instead. Both choices are stated with measured ratios, not silently substituted. A secondary sky blue (`#05A9FF`) supplies the chart ramp and informational accents. The light-mode canvas is a near-neutral warm off-white (`#F9F8F8`), and every hover fill uses one token (`--accent`). Full derivation: <a href="../DESIGN/design-system-spec.md#foundations">design-system-spec.md § Foundations</a>.</li>
     <li><strong>Visual identity built from measured references (Monarch Money, Origin at `useorigin.com`), deliberately diverging from polycarpic's own cairn tooling</strong> — one grotesque sans family confirmed against both products' actual app UI (their serif accent is marketing-only), Origin's uppercase mono labels for section headers, and a three-tier status vocabulary (normal/caution/danger). Full rationale: <a href="../DESIGN/design-system-spec.md#inspiration-monarch--origin">design-system-spec.md § Inspiration</a>.</li>
-    <li><strong>The app shell is shadcn's sidebar-07 block: a floating sidebar card that inverts relative to the page mode</strong> (dark card in light mode, light card in dark mode). It has a 16px gutter on every side, the brand on top, seven nav items, and an avatar menu at the bottom that opens to the right. There is no persistent header. A top row scrolls with the page: breadcrumb on the left, entity selector and a per-page "more" menu on the right. <strong>The sidebar collapses to an icon rail, and the expand/collapse control lives in the sidebar's own brand row</strong> (the gemini.google.com pattern):
+    <li><strong>The app shell is shadcn's sidebar-07 block: a floating sidebar card that inverts relative to the page mode</strong> (dark card in light mode, light card in dark mode). It has a 16px gutter on every side, the brand on top, eight nav items, and an avatar menu at the bottom that opens to the right. There is no persistent header. A top row scrolls with the page: breadcrumb on the left, entity selector and a per-page "more" menu on the right. <strong>The sidebar collapses to an icon rail, and the expand/collapse control lives in the sidebar's own brand row</strong> (the gemini.google.com pattern):
       <ul>
         <li>Expanded: a `panel-left-close` icon sits right-aligned beside the logo.</li>
         <li>Collapsed: the logo mark itself is the expand button. It swaps to `panel-left-open` with an "Expand sidebar" tooltip on hover or keyboard focus.</li>
