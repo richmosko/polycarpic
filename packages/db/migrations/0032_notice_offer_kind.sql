@@ -23,11 +23,11 @@ CREATE OR REPLACE FUNCTION app.my_notices()
                 WHEN n.kind = 'invitation.cap_reached' THEN 'cap_reached'
                 ELSE 'cancelled' END,
            e.id,
-           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            pg_catalog.left(pg_catalog.regexp_replace(
              CASE WHEN i.offer_user_id IS NOT NULL AND n.kind <> 'invitation.cap_reached'
                        AND app.member_role(i.entity_id, i.offer_user_id) IS NOT NULL
-                    THEN coalesce(pg_catalog.nullif(pg_catalog.regexp_replace(
+                    THEN coalesce(nullif(pg_catalog.regexp_replace(
                            (SELECT u.name FROM public."user" u WHERE u.id = i.offer_user_id),
                            '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), ''), i.email)
                   WHEN n.kind = 'invitation.joined' AND i.offer_user_id IS NULL THEN (SELECT u.name FROM public."user" u WHERE u.id = i.claimed_user_id)
