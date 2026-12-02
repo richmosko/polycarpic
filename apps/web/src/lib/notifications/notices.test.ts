@@ -23,6 +23,14 @@ describe('an owner’s notice', () => {
     for (const kind of ['offer_accepted', 'offer_declined', 'offer_cancelled'] as const) expect(noticeCopy(notice({ kind, subject: 'x' }))?.text, kind).not.toMatch(/invitation/);
     for (const kind of ['joined', 'declined', 'cancelled'] as const) expect(noticeCopy(notice({ kind, subject: 'x' }))?.text, kind).not.toMatch(/offer/);
   });
+  // seceng S4: a member's or an entity's name is data. It comes back inside the sentence as literal text, never as markup.
+  it('a name holding a tag is returned as literal text in each offer line  [red if: a name is turned into markup or escaped away]', () => {
+    for (const kind of ['offer_accepted', 'offer_declined', 'offer_cancelled'] as const) {
+      const c = noticeCopy(notice({ kind, subject: '<b>Ana</b>', entityName: '<i>Trust</i>' }))!;
+      expect(c.text, kind).toContain('<b>Ana</b>');
+      expect(c.text, kind).toContain('<i>Trust</i>');
+    }
+  });
   it('the notices route\u2019s strict body accepts the three offer kinds and refuses an unknown one [red if: the enum lacks a kind, so the reader\u2019s new value fails the response]', () => {
     const row = { id: '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6e', entityId: '0b7c1d52-6a0e-4c4b-9d55-1f2a3b4c5d6f', entityName: 'T', subject: 'S', role: 'viewer', createdAt: '2026-12-01T12:00:00.000Z', read: false };
     for (const kind of ['joined', 'declined', 'cap_reached', 'cancelled', 'offer_accepted', 'offer_declined', 'offer_cancelled']) expect(noticeSchema.safeParse({ ...row, kind }).success, kind).toBe(true);
