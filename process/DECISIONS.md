@@ -1360,3 +1360,11 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** counters in the database (a migration and its own security review, and the rollback problem above has to be solved first).
 **Revisit when:** POLY-121 (Vercel and Neon) starts, where every instance has its own memory and each limit is multiplied by the number of instances.
 **Approved by:** Principal (2026-12-02).
+
+### 2026-12-02 — The accepted rate-limit risk covers the web process's offer limits too (POLY-134, widening the entry above)
+**Decision:** the risk accepted earlier today ("Rate limits held in memory reset on a restart") covers both sets of in-memory limits, and is recorded as SECURITY R-39 in that form. Besides the sign-in service's limits (C-04, in the one `auth` process), it covers the offer routes' limits in the one `web` process: Send, Accept, Decline and the link lookup, 10 a minute per account and 30 per client address (`apps/web/src/lib/server/rate-limit.ts`).
+**Why:** the finding this came from (POLY-174 security review, F5) was about the web process's limits; the first entry named only `auth` because the lead described it that way, and seceng held the risk row until the scope was put to the Principal. The web limits count one minute at a time, so a restart gives at most one more minute's allowance.
+**Cost accepted:** as the entry above, plus at most one extra minute of offer requests per restart of `web`. The invitation mail caps (R-38) and the second-step lock (C-88) are held in the database and do not reset.
+**Alternatives considered:** recording the `auth` limits only and filing the web limits for a separate decision.
+**Revisit when:** POLY-121 (Vercel and Neon) starts, as above.
+**Approved by:** Principal (2026-12-02: "both").
