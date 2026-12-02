@@ -64,11 +64,13 @@ test.describe('signed in', () => {
     await expect(page.getByText('(this device)')).toBeVisible();
   });
 
-  test('Settings links to Sessions, which revokes another session after a step-up  [red if: the menu has no route to Sessions, or revoke-by-id does not delete]', async ({ page }) => {
+  test('Settings lands on Sign-in, and its Sessions link revokes another session after a step-up  [red if: the menu has no route to Sessions, or revoke-by-id does not delete]', async ({ page }) => {
     await page.goto(`${base}/dashboard`);
     await page.waitForLoadState('networkidle');
     await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();
     await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await page.waitForURL((u) => u.pathname === '/settings/second-step'); // POLY-181: the menu lands on Sign-in
+    await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sessions', exact: true }).click();
     await page.waitForURL((u) => u.pathname === '/settings/sessions');
     const rows = page.locator('tbody tr');
     const before = await rows.count(); // other specs may have left a session of their own

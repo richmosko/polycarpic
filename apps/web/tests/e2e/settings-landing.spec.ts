@@ -1,0 +1,75 @@
+// POLY-181 criterion 4 (design: § Settings landing and its sections): the account menu's Settings item goes to /settings and lands on Sign-in;
+// each settings page has one h1 ("Settings", the top bar's) and a "Settings" section row with Sign-in and Sessions, the current one aria-current.
+// The enrol hold and settingsTarget's single valid link stay covered by viewer-gate.spec.ts (the walk includes /settings: a user who must enrol is
+// sent to /settings/second-step?setup=1) and src/lib/auth/settings-target.test.ts. Titles end [red if: <mutation>].
+import { expect, test, type Page } from '@playwright/test';
+import { base } from './support.ts';
+
+const SIGN_IN = '/settings/second-step';
+const SESSIONS = '/settings/sessions';
+
+/** Every path the browser's navigations were answered for: Settings must go through /settings, not straight to a section. */
+function watchDocuments(page: Page): string[] {
+  const seen: string[] = [];
+  page.on('response', (r) => { if (r.request().isNavigationRequest() || r.request().url().includes('__data.json')) seen.push(new URL(r.url()).pathname.replace(/\/__data\.json$/, '')); });
+  return seen;
+}
+
+const targets = [
+  { name: 'desktop popover', user: null, viewport: { width: 1409, height: 840 }, account: 'Ada Lovelace', open: async (_: Page) => {} },
+  { name: 'phone sheet', user: 'mona', viewport: { width: 390, height: 844 }, account: 'Mona Owner', open: async (p: Page) => { await p.getByRole('button', { name: 'Open menu', exact: true }).click(); } },
+];
+
+for (const t of targets) {
+  test.describe(`Settings from the ${t.name}`, () => {
+    test.use({ viewport: t.viewport, ...(t.user ? { storageState: `tests/e2e/.auth/ent-${t.user}.json` } : {}) });
+
+    test('the menu item goes through /settings and lands on Sign-in, which reads as Settings  [red if: the item goes to /settings/sessions, or skips /settings]', async ({ page }) => {
+      await page.goto(`${base}/dashboard`);
+      await page.waitForLoadState('networkidle');
+      const documents = watchDocuments(page);
+      await t.open(page);
+      const scope = t.user ? page.getByRole('dialog', { name: 'Menu', exact: true }) : page.getByTestId('sidebar');
+      await scope.getByRole('button', { name: t.account }).click();
+      await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+      await page.waitForURL('**/settings/**');
+      await page.waitForLoadState('networkidle');
+      expect(new URL(page.url()).pathname, 'the landing').toBe(SIGN_IN);
+      expect(documents, 'the click asked for /settings').toContain('/settings');
+      expect(documents, 'and never for Sessions').not.toContain(SESSIONS);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+      await expect(page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute('aria-current', 'page');
+    });
+  });
+}
+
+test.describe('the Settings section row', () => {
+  test.use({ viewport: { width: 1409, height: 840 } });
+  for (const [path, here, other] of [[SIGN_IN, 'Sign-in', 'Sessions'], [SESSIONS, 'Sessions', 'Sign-in']] as const) {
+    test(`${path}: one h1 "Settings"; the row has Sign-in and Sessions and marks ${here} current  [red if: no row, a second h1, or the wrong link current]`, async ({ page }) => {
+      await page.goto(`${base}${path}`, { waitUntil: 'networkidle' });
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+      const row = page.getByRole('navigation', { name: 'Settings', exact: true });
+      await expect(row.getByRole('link')).toHaveText(['Sign-in', 'Sessions']);
+      await expect(row.getByRole('link', { name: here, exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(row.getByRole('link', { name: other, exact: true })).not.toHaveAttribute('aria-current', /.*/);
+      await expect(row.getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute('href', SIGN_IN);
+      await expect(row.getByRole('link', { name: 'Sessions', exact: true })).toHaveAttribute('href', SESSIONS);
+    });
+  }
+
+  test('the row links go between the pages  [red if: the links are dead]', async ({ page }) => {
+    await page.goto(`${base}${SIGN_IN}`, { waitUntil: 'networkidle' });
+    await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sessions', exact: true }).click();
+    await page.waitForURL(`**${SESSIONS}`);
+    await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'Sign-in', exact: true }).click();
+    await page.waitForURL(`**${SIGN_IN}`);
+  });
+
+  test('on any /settings page the account menu\'s Settings item is current  [red if: the item has no aria-current there]', async ({ page }) => {
+    await page.goto(`${base}${SESSIONS}`, { waitUntil: 'networkidle' });
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Ada Lovelace' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+});

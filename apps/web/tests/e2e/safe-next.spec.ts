@@ -58,7 +58,7 @@ test('through /sign-in/second-step: a held user whose page is opened with next=/
   // The hold cookie is set. The crafted value arrives the way a crafted link would: in the page's own URL.
   await page.goto(`${base}/sign-in/second-step?next=${encodeURIComponent(CRAFTED)}`);
   await page.waitForLoadState('networkidle');
-  await page.getByLabel('6-digit code').fill(totp(s.secret));
+  await page.getByLabel('Code from an authenticator app', { exact: true }).fill(totp(s.secret));
   await slot('/two-factor/verify-totp');
   await page.getByRole('button', { name: 'Continue' }).click();
   await pastOffer(page);

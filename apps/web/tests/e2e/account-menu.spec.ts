@@ -3,21 +3,8 @@
 // not-allowed. Desktop popover (Ada, 1409px) and phone sheet (Mona, 390px), light and dark. Colours come from src/app.css through token(); no hex.
 // Titles end [red if: <mutation>].
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { base } from './support.ts';
-
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-export function token(mode: 'light' | 'dark', name: string): string {
-  const sel = mode === 'dark' ? '\\.dark' : ':root';
-  const block = [...css.matchAll(new RegExp(`(?:^|\\})\\s*${sel}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('\n');
-  const v = block.match(new RegExp(`${name}\\s*:\\s*([^;]+);`))?.[1]?.trim();
-  if (!v) throw new Error(`token ${name} missing in ${mode}`);
-  const h = v.match(/^#([0-9a-f]{6})$/i)?.[1];
-  if (!h) return v.replace(/\s+/g, ' ').replace(/,(\S)/g, ', $1');
-  return `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`;
-}
+import { token } from './tokens.ts';
 
 type Surface = 'popover' | 'sheet';
 const surfaces: { name: Surface; user: string | null; viewport: { width: number; height: number }; account: string }[] = [

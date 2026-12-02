@@ -27,7 +27,7 @@ test.describe('an expired hold on a locked account', () => {
     const id = decodeURIComponent(hold.value).split('.')[0]!;
     const hit = must(`UPDATE public.verification SET expires_at = now() - interval '1 second' WHERE identifier = '${createHash('sha256').update(id).digest('base64url')}' RETURNING 1`, s.db).rows.length;
     expect(hit, 'the hold row was expired').toBe(1);
-    await page.getByLabel('6-digit code').fill(totp(u.secret));
+    await page.getByLabel('Code from an authenticator app', { exact: true }).fill(totp(u.secret));
     await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByText(/codes are paused for this account/i)).toBeVisible();
     await expect(page.locator('body')).toContainText(/try again later/i);
