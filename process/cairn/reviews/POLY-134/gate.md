@@ -31,6 +31,12 @@ Not run: the `db_auth` and `db_migrate` areas (no change to a file they select),
 
 Two runs, not a control series: the +4 s on tests/ci is one measurement and not a finding.
 
+## After the gate: dcca7b5c
+
+The tip moved to 07e701dc (dcca7b5c: the bidi guard matches extensions case-insensitively; test e4cf4add). Re-run at that tip: `node infra/ci/check-bidi.mjs` exit 0,
+`vitest run -c tests/ci/vitest.config.ts` 978 passed (30 files), `cairn check` ok. Red reproduced on e4cf4add: 4 of 43 in `check-bidi.test.ts`
+(`A.TS`, `B.Md`, `db/C.SQL`, `D.Svelte` holding a NUL byte "is still scanned" `[red if: the extension match is case-sensitive]`). Nothing else changed after 7f1f00ae.
+
 ## Records
 
 Red runs: `red-run.md` (every build-now row and the two seceng conditions on B5, with sha, command and failing message). The web build used by
