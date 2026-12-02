@@ -99,7 +99,7 @@ const shownName = (s: string): string =>
  * M1 (C8, C9: exactly one link): a name a mail client could turn into a link is left out, whole. A scheme, "www.", an "@", or a
  * dot (or an ideographic full stop) followed by two or more letters. No look-alike defanging; the app's pages keep the real name.
  */
-const LINK_SHAPED = /:\/\/|www\.|@|[\p{L}\p{N}\p{M}_-][.\u3002\uFF0E\uFF61][\p{L}\p{M}]{2,}/iu;
+const LINK_SHAPED = /:\/\/|www\.|@|[\p{L}\p{N}\p{M}_-][.\u3002\uFF0E\uFF61][\p{L}\p{M}]{2,}|\d{1,3}(?:[.\u3002\uFF0E\uFF61]\d{1,3}){3}/iu;
 const mailedName = (s: string, fallback: 'Someone' | 'an entity'): { name: string; left: boolean } => {
   const name = shownName(s);
   return LINK_SHAPED.test(name) ? { name: fallback, left: true } : { name, left: false };
