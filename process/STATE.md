@@ -6,7 +6,7 @@
 
 ## Current Phase
 
-**Phase:** Implement — milestone `POLY-M1` Foundations (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
+**Phase:** Implement — milestone `POLY-M1` Foundations closed 2026-12-02 by POLY-106 (PR [#190](https://github.com/richmosko/polycarpic/pull/190)); the next milestone is not started (`POLY-M2` is next in order; POLY-143 comes first). POLY-M1 was (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
 **Started:** 2026-11-09  
 **Driver agent:** backend-lead (qa-engineer drives Validate)  
 **Gate criteria:** _see [`WORKFLOW.md`](WORKFLOW.md)_
@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-183 (Caddy image: busybox CVE) merged 2026-12-02 via PR [#189](https://github.com/richmosko/polycarpic/pull/189) — INFRA 1.3.55, SECURITY 1.33.3; no migration; the running edge keeps the old packages until the Principal cuts `edge-4` (due by 2026-12-09), tracked on POLY-106._
+_None. POLY-106 (M1 integration check) merged 2026-12-02 via PR [#190](https://github.com/richmosko/polycarpic/pull/190) — closes POLY-M1; no doc or code change; staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180._
 
-- **Next:** POLY-106 closes POLY-M1. POLY-143 after POLY-M1 closes.
+- **Next:** POLY-143 (CI and test-time follow-ups), then the start of POLY-M2.
 
 ## Releases
 
