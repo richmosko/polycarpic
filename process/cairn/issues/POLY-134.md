@@ -1,7 +1,7 @@
 ---
 id: POLY-134
 title: Shell security follow-ups
-status: in-review
+status: done
 milestone: POLY-M1
 parent: null
 blocked_by: []
@@ -66,3 +66,7 @@ Lead decisions after the inventory (`reviews/POLY-134/inventory.md` @ e90178f1),
 ### @team-lead — 2026-12-01
 
 PR opened: https://github.com/richmosko/polycarpic/pull/180. Verdict pass (verdict.md @ ff53bb80, V1 closed at 57d7db80); security pass unconditional at 57d7db80; gate green (gate.md @ a4fb63d4); head-match PASS from 99edfe87. Awaiting the PR's own CI run.
+
+### @team-lead — 2026-12-01
+
+Validate passed (gate.md @ a4fb63d4, verdict pass @ f853ea07, security pass unconditional at 57d7db80, PR CI run 46790526575 green on 27ef992c); merging via PR #180. Closing. Open after the merge: the rate-limit risk row (R-39) waits for the Principal's answer on the web limits; seceng's draft in both forms is held in temp/.

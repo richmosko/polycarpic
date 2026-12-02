@@ -15,13 +15,8 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Shell security follow-ups
-- **Issue:** `POLY-134` (cairn)
-- **Milestone:** `POLY-M1`
-- **Branch:** `feature/poly-134-shell-security-follow-ups`
-- **Started:** 2026-12-02
-- **Goal:** close the batched security follow-ups from POLY-128, POLY-91, POLY-129, POLY-174 and POLY-133 that are small enough to build now, and file the rest where they will be decided.
-- **Status:** In Review — PR https://github.com/richmosko/polycarpic/pull/180
+_None. POLY-134 (Shell security follow-ups) merged 2026-12-02 via PR [#180](https://github.com/richmosko/polycarpic/pull/180) — ARCH 1.42.1, SECURITY 1.32.0, PRD 1.6.3, INFRA 1.3.54; follow-ups are listed in the PR body and filed on a docs branch after the merge. Open with the Principal: whether risk R-39 (rate limits in memory) also covers the web process's offer limits._
+
 - **Next:** the rest of POLY-M1: POLY-177, POLY-178, then POLY-106. POLY-143 after POLY-M1 closes.
 
 ## Releases
