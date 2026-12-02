@@ -6,7 +6,7 @@ milestone: POLY-M1
 parent: null
 blocked_by: [POLY-62, POLY-90, POLY-86, POLY-87, POLY-88, POLY-89, POLY-91, POLY-104, POLY-128, POLY-129, POLY-133, POLY-134]
 assignee: qa-engineer
-paths: [process/cairn/issues/POLY-106.md, process/cairn/issues/POLY-183.md, process/cairn/milestones/POLY-M1.md, process/cairn/reviews/POLY-106/**, process/STATE.md, tests/integration/**, apps/web/tests/**]
+paths: [process/cairn/issues/POLY-106.md, process/cairn/issues/POLY-183.md, process/cairn/issues/POLY-180.md, process/cairn/milestones/POLY-M1.md, process/cairn/reviews/POLY-106/**, process/STATE.md, tests/integration/**, apps/web/tests/**]
 labels: [qa]
 priority: P1
 pr: null
@@ -49,3 +49,7 @@ The Principal's run on staging, 2026-12-02 (steps 1 to 5 of `process/cairn/revie
 4. Criterion 4 (held raise) described a rule that POLY-91 and POLY-169 replaced; the lead did not test the issue's premise against what had merged. Runbook step 4 is rewritten.
 
 Not yet reported: step 6 (`edge-4`) and step 7 (iPhone).
+
+### @team-lead — 2026-12-02
+
+Correction to finding 2 of the Principal's run: it is the rule as built, not a defect. `app.my_entity_members` (0029) admits a row only when it is the caller's own or the caller holds manager or above, so a viewer sees themselves alone; the Principal confirmed the Entities page showed B no other member. The Principal wants a viewer to see co-members; that is a ruling and a migration, filed with findings 1 and 3 on POLY-180. The Principal agreed on 2026-12-02 that none of the three blocks the POLY-M1 close.
