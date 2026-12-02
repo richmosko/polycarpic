@@ -86,6 +86,11 @@ test.describe('several accepted invitations wait', () => {
     const b = (await panel.boundingBox())!;
     expect(Math.abs(b.x + b.width / 2 - 640), `centre x of ${JSON.stringify(b)}`).toBeLessThanOrEqual(8);
     expect(Math.abs(b.y + b.height / 2 - 400), `centre y of ${JSON.stringify(b)}`).toBeLessThanOrEqual(8);
+    // ux-177's re-check: the scrim of a centred modal covers the whole viewport, not a column or the page behind a shell.
+    const scrim = (await page.locator('[data-dialog-overlay]').boundingBox())!;
+    expect([scrim.x, scrim.y, scrim.width, scrim.height], 'the scrim box equals the 1280x800 viewport').toEqual([0, 0, 1280, 800]);
+    // A box the size of the viewport can still sit under the page's art pane: the topmost element at both ends of the page must be the scrim.
+    for (const [x, y] of [[40, 40], [1240, 40], [40, 760], [1240, 760]]) expect(await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.hasAttribute('data-dialog-overlay') ?? false, [x, y]), `the scrim is topmost at ${x},${y}`).toBe(true);
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });

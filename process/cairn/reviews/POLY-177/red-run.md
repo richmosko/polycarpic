@@ -23,3 +23,8 @@ Shot-only rows (177-9, 178-6): no test; `ux-177` compares the folder.
 ## Addition (seceng S2.3, 89213633 +)
 
 shell.spec "a signed-in 404": no `set-cookie` on the response (`await res.headersArray()`; `headers()` omits it). Mutation: `res.headers.append('set-cookie', ...)` in `signedInPage()` (apps/web/src/hooks.server.ts) -> `a signed-in 404 sets no cookie`, 6 added lines in the diff. Reverted (`git diff --stat` shows only the spec); clean tree green.
+
+## Late frontend fixes (7c61b7b5; ux-177 design review rows 12 and 07)
+
+- Icon: `iconIn()` (support.ts) reads which named icon a line draws from its svg shapes. offers.spec A2 expects `info` on the signed-in-again line; entities.spec keeps `check` on "is now a viewer" and "was removed". Red with `7c61b7b5^`'s entities/+page.svelte restored: offers.spec A2 "a line that says nothing was done carries info": expected info, received check. Reverted, diff clean.
+- Scrim: passkey-offer.spec "several accepted": scrim box equals 0,0,1280,800 and is topmost at the four corners. Red with the overlay set to `inset-y-0 left-0 w-1/2`: "the scrim box equals the 1280x800 viewport". A mutation to `z-0` stayed green (nothing sits above it), so stacking is not what the test discriminates; the tip has the full-viewport scrim. Reverted, diff clean.

@@ -19,3 +19,7 @@ e2e legs against `main`: no local baseline for main was run; CI's longest step b
 Stale pins changed as was/now (each with its reason in the commit): `banner.test.ts`, `waiting.test.ts` x2, `offer-page.test.ts` (R2's removed role-offer branches); `shell.spec.ts` "Shortcuts" label and the first-link colour (the first link is the current item, which now has its own colour); `shell-cues.spec.ts` V7 (Theme is a segmented control, selection is the segment's fill, no check icon).
 
 Not tested by design: 177-8 (verdict greps: `email_not_verified` absent from `apps/web/src`; no `offer-waiting` kind; no `mine?.waiting` line; `holdRaised` only on the raised path), 177-9 and 178-6 (shots).
+
+## Re-gate @ 7c61b7b5 + tests
+
+offers, entities and passkey-offer specs 38 passed (56 s); typecheck 20/20; eslint on apps/web clean. `check-bidi` fails on process/cairn/reviews/POLY-177/verdict.md:58 (literal U+202A, U+202E, U+2066, U+2069: architect-177 to write them as text).

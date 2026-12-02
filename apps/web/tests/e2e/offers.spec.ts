@@ -7,7 +7,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, enrolByAppToCodes, PASSWORD, seed, slot, stampStepUp, watchUrls } from './support.ts';
+import { base, enrolByAppToCodes, iconIn, PASSWORD, seed, slot, stampStepUp, watchUrls } from './support.ts';
 import type { SeededOffers } from './offers-fixtures.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -312,6 +312,7 @@ test('A2: back from a send, the owner lands on Entities with one line, no dialog
   const writes = await comeBack(ownerPage, { key: 'entities', user: users.owner, at: Date.now() });
   await ownerPage.waitForURL((u) => u.pathname === '/entities');
   await expect(ownerPage.getByRole('status').filter({ hasText: 'signed in again' })).toHaveText('You’re signed in again. Nothing has been sent yet.');
+  expect(await iconIn(ownerPage.getByRole('status').filter({ hasText: 'signed in again' })), 'a line that says nothing was done carries info, not the success check').toBe('info');
   await expect(ownerPage.getByRole('dialog')).toHaveCount(0);
   expect(writes).toEqual([]);
   expect(await keptItem(ownerPage), 'used once').toBeNull();
