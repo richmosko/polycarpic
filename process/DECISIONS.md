@@ -1352,3 +1352,11 @@ Add new decisions ABOVE this comment, newest first.
 **Cost accepted:** a day's delay to an invitation, repeatable for as long as the insider keeps it up. The instance-wide case (five accounts sending 10 each) is the lead's reading and has not been tested.
 **Alternatives considered:** telling the owner the mail was not sent (reveals other senders); exempting a first invitation from the per-address cap (reopens the flood); queueing the mail for the next day (closes it, more to build; to be filed if it is ever seen in use).
 **Approved by:** Principal (2026-12-01).
+
+### 2026-12-02 — Rate limits held in memory reset on a restart; accepted (POLY-134)
+**Decision:** accepted as a known residual and recorded in SECURITY as an Open Risk row. The limits on sign-in attempts and mail sends (SECURITY C-04) are counted in the memory of the one `auth` process, so a restart of that process (a deploy, a crash) sets every counter back to zero.
+**Why:** the counters were put in memory by design: a counter written inside a database transaction that rolls back would erase itself. An attacker cannot cause a restart; what they gain is one fresh allowance of attempts after each restart that happens for other reasons.
+**Cost accepted:** one extra allowance of guesses or sends per restart, for as long as there is one `auth` process.
+**Alternatives considered:** counters in the database (a migration and its own security review, and the rollback problem above has to be solved first).
+**Revisit when:** POLY-121 (Vercel and Neon) starts, where every instance has its own memory and each limit is multiplied by the number of instances.
+**Approved by:** Principal (2026-12-02).
