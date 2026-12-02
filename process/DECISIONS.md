@@ -1368,3 +1368,11 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** recording the `auth` limits only and filing the web limits for a separate decision.
 **Revisit when:** POLY-121 (Vercel and Neon) starts, as above.
 **Approved by:** Principal (2026-12-02: "both").
+
+### 2026-12-02 — The answers around the held sign-in show whether an account has an authenticator app; accepted until POLY-155 (POLY-181)
+**Decision:** accepted as an open risk and recorded as SECURITY R-40. After the first sign-in step, the redirect, the sign-in body, the hold cookie and the answer to a typed code differ between an account with an authenticator app and a passkey-only one. The fix is a named acceptance criterion of POLY-155, in POLY-M6, which blocks the first prod deploy (POLY-164).
+**Why:** only a caller who has already passed the account's first step (its password, its mailbox, or its Google or GitHub login) sees the difference. It reveals one fact, whether a relayed authenticator code could work on the account, and grants no factor and no session. Staging holds one account, the Principal's. The fix belongs to the sign-in service and its own tests, review and redeploy, which POLY-181 (a UX batch) does not otherwise touch.
+**Cost accepted:** an attacker past the first step can tell which accounts a code-phishing page could work on, until POLY-155 lands. The held page itself reads no such hint, which is tested.
+**Alternatives considered:** removing only the `with` parameter from the redirect (refused by seceng: the body, the cookie and a typed code still answer the question, and SECURITY would read truer than the system); fixing it inside POLY-181 (roughly doubles the loop; the lead's guess, $50–90, not measured); its own loop before POLY-M1 closes (same work, one more merge cycle).
+**Revisit when:** POLY-155 starts; R-40 closes with it.
+**Approved by:** Principal (2026-12-02: "option 1").
