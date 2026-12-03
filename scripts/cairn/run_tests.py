@@ -196,6 +196,17 @@ def build_argv(python_exe: str, file_name, start_dir: str = "tests") -> List[str
     return [python_exe, "-m", "unittest", "discover", "-s", start_dir, "-p", str(file_name)]
 
 
+# unittest -v prints `test_x (mod.Class.test_x) ... skipped 'reason'` (a test
+# with a docstring prints the docstring line between name and `...`).
+_SKIP_LINE_RE = re.compile(r"^(?P<test>.+?) \.\.\. skipped '(?P<reason>.*)'\s*$", re.MULTILINE)
+
+
+def parse_skips(stderr: str) -> List[Tuple[str, str]]:
+    """POLY-79h: every skipped test of a `-v` child run as (test, reason), so a
+    skip says why in the log instead of only counting in `OK (skipped=N)`."""
+    return [(m.group("test"), m.group("reason")) for m in _SKIP_LINE_RE.finditer(_strip_ansi(stderr))]
+
+
 def _last_match(pattern: "re.Pattern", text: str):
     last = None
     for last in pattern.finditer(text):
@@ -303,6 +314,7 @@ def _run_one(file: Path, cwd: Path, runner) -> Dict[str, object]:
     else:
         child_cwd = cwd
         argv = build_argv(sys.executable, file.name)
+    argv = argv + ["-v"]  # verbose, so a skipped test's reason reaches the report
     t0 = time.time()
     completed = runner(argv, cwd=str(child_cwd),
                         capture_output=True, text=True)
@@ -322,6 +334,7 @@ def _run_one(file: Path, cwd: Path, runner) -> Dict[str, object]:
         "failures": failures,
         "errors": errors,
         "skipped": skipped,
+        "skips": parse_skips(completed.stderr) if skipped else [],
         "failed": failed,
         "output": (completed.stdout or "") + (completed.stderr or ""),
     }
@@ -350,6 +363,8 @@ def _aggregate(results: List[Dict[str, object]], jobs: int, wall: float) -> Dict
         # stderr, then a FAIL <name> (<s>s) line") that this dict's
         # earlier shape silently dropped.
         "outputs": {r["name"]: r["output"] for r in results if r["failed"]},
+        # POLY-79h: (test, reason) per skipped test, for files that skipped any.
+        "skips": {r["name"]: r["skips"] for r in results if r.get("skips")},
     }
 
 
@@ -559,6 +574,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if output:
             print(output, end="" if output.endswith("\n") else "\n")
         print(f"FAIL {name} ({agg['times'].get(name, 0.0):.2f}s)")
+
+    for name, skips in sorted(agg.get("skips", {}).items()):
+        for test, reason in skips:
+            print(f"SKIP {name}: {test}: {reason}")
 
     print(f"Ran {agg['tests']} tests in {agg['wall']:.3f}s ({agg['files']} files, {agg['jobs']} workers)")
     if exit_code(agg) == 0:
