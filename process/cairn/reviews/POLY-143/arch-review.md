@@ -110,9 +110,9 @@ I read the code only; nothing was run. **Verdict: accept.** Findings 7 to 10 are
 
 ---
 
-# Build review: frontend-143's rebuild, read at e25eb002 (POLY-143e)
+# Build review: frontend-143's rebuild at 3e287faa (POLY-143e)
 
-Read against item 2 as ruled at 46c6bc30. I read the code only; nothing was run. **Verdict: accept.**
+Read against item 2 as ruled at 46c6bc30. The `apps/` tree at 3e287faa is identical to the e25eb002 I read (`git diff e25eb002 3e287faa -- apps` is empty). I read the code only; nothing was run. **Verdict: accept.**
 
 26. **The base config.** `apps/web/vite.config.ts` has an empty diff against `origin/main`. Nothing on the shipped path names the header, the address range, the variable or `tests/`. A `git grep` of `apps`, `infra` and `.github` at e25eb002 finds no `POLY_E2E` and no load counter. This is what F13 and the empty-diff pin require.
 27. **The e2e preview config.** `tests/e2e/vite.preview.config.ts` is exactly `mergeConfig(base, { preview: { proxy: { '/api/auth': e2eAuthProxy(target) } } })`. Its `target` is read from the base config's own `/api/auth` entry, never built (seceng 4, F11). It sets no `host`, `port` or `strictPort`, and touches no other key (seceng's F11 equality).
