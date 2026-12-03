@@ -19,14 +19,15 @@ const authProxy = {
 };
 
 // POLY-143: e2e only. serve.ts sets this on `vite preview`; the exact value "1" loads the test module that lets each test pick its own client address.
-// The module lives under tests/ (never in the image) and is imported only here, only for preview, never by `vite dev`.
-const previewProxy = process.env.POLY_E2E_CLIENT_ADDRESS_HEADER === '1' ? { '/api/auth': (await import('./tests/e2e/client-address.ts')).e2eAuthProxy(authTarget) } : authProxy;
+// The module lives under tests/ (never in the image) and is imported only when Vite runs preview with the variable at "1": never by `vite build` or `vite dev`.
+const previewProxy = async (isPreview: boolean) =>
+  isPreview && process.env.POLY_E2E_CLIENT_ADDRESS_HEADER === '1' ? { '/api/auth': (await import('./tests/e2e/client-address.ts')).e2eAuthProxy(authTarget) } : authProxy;
 
 // Kit 3 takes its configuration here; there is no svelte.config.js.
 // kit.csp is SECURITY C-07's home.
-export default defineConfig({
+export default defineConfig(async ({ isPreview }) => ({
   server: { proxy: authProxy },
-  preview: { proxy: previewProxy },
+  preview: { proxy: await previewProxy(isPreview === true) },
   plugins: [
     tailwindcss(),
     bundlePackages(),
@@ -36,4 +37,4 @@ export default defineConfig({
       csp: { mode: 'auto', directives: Object.fromEntries(Object.entries(CSP_DIRECTIVES).map(([k, v]) => [k, [...v]])) },
     }),
   ],
-});
+}));

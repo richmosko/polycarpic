@@ -31,10 +31,12 @@ export const test = playwrightTest.extend<{ e2eAddress: string; e2eClientAddress
   }, { auto: true }],
 });
 
-/** The tests that wait on a limiter slot on purpose, with the reason; any other wait recorded in slot-waits.jsonl is a finding (S2). */
-export const EXPECTED_WAITS: Record<string, string> = {
-  'R3.5 closing (Una)': 'one test makes six /second-step/reauth/begin calls from its one address, so the sixth waits out the real window',
-};
+/** The running test's full title (file › describe › test), for the wait record; null outside a test (the leg check fails a line with no title). */
+const currentTitle = (): string | null => { try { return playwrightTest.info().titlePath.join(' › '); } catch { return null; } };
+
+/** The tests that wait on a limiter slot on purpose (R3.5 closing makes six begin calls from one address), keyed by full title, with the reason: expected-waits.json.
+ *  infra/ci/slot-waits.mjs fails the leg on a wait line whose title is missing or not a key (S2). */
+export { default as EXPECTED_WAITS } from './expected-waits.json' with { type: 'json' };
 
 export const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 export const PASSWORD = 'e2e correct horse battery staple';
@@ -85,7 +87,7 @@ export async function slot(path: string, max = 5, address = currentAddress): Pro
       writeFileSync(LEDGER, JSON.stringify(all));
       return 0;
     });
-    if (wait <= 0) { if (waited > 0) appendFlow('slot-waits.jsonl', { path, waitedMs: waited }); appendFlow('slot-calls.jsonl', { path, at: Date.now() }); return; }
+    if (wait <= 0) { if (waited > 0) appendFlow('slot-waits.jsonl', { title: currentTitle(), address, path, waitedMs: waited }); appendFlow('slot-calls.jsonl', { path, at: Date.now() }); return; }
     waited += Math.min(wait, 5000);
     await sleep(Math.min(wait, 5000));
   }

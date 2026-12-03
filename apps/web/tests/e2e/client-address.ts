@@ -1,5 +1,9 @@
 // POLY-143 ruling §2 (form A): the e2e client address. Plain node ESM, loaded only by a dynamic import from vite.config.ts when
 // serve.ts set POLY_E2E_CLIENT_ADDRESS_HEADER=1 on `vite preview`. It lives under apps/web/tests, which .dockerignore keeps out of the image.
+// A load counter, so a test can prove that `vite build` and `vite dev` never load this module (F12).
+const counter = globalThis as { __polyE2eClientAddressLoads?: number };
+counter.__polyE2eClientAddressLoads = (counter.__polyE2eClientAddressLoads ?? 0) + 1;
+
 export const E2E_ADDRESS_HEADER = 'x-e2e-client-address';
 
 const BASE = (198 << 24) | (18 << 16); // 198.18.0.0; the /15 runs to 198.19.255.255
