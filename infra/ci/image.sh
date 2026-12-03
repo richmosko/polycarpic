@@ -122,7 +122,7 @@ case "$cmd" in
       [ -n "$(grep -rIl -e AUTH_ROUTES /app/packages 2>/dev/null)" ] || { echo "image check: the e2e search cannot see a file it must see" >&2; exit 1; }
       [ -n "$(grep -rIl -e x-sveltekit-version /app/apps/web/build/server 2>/dev/null)" ] || { echo "image check: the e2e search cannot read the web bundle (x-sveltekit-version is not found under /app/apps/web/build/server)" >&2; exit 1; }
       [ ! -e /app/apps/web/tests ] || { echo "image check: /app/apps/web/tests is in the image" >&2; bad=1; }
-      hdr="$(grep -rIl -e x-e2e-client-address /app 2>/dev/null)"
+      hdr="$(grep -rIl -e x-e2e-client-""address /app 2>/dev/null)"
       [ -z "$hdr" ] || { echo "image check: the e2e client-address header is named in:" >&2; echo "$hdr" >&2; bad=1; }
       rng="$(grep -rIl -e "198\.18\." /app/apps /app/packages /app/bin 2>/dev/null)"
       [ -z "$rng" ] || { echo "image check: the e2e address range 198.18. is named in:" >&2; echo "$rng" >&2; bad=1; }
