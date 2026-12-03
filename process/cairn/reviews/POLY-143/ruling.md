@@ -196,6 +196,25 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
     - a list whose `byPrefix` entry has an address other than `shared`, an empty prefix, a prefix without a trailing `/`, or no reason fails.
 
     Red: treat a missing title as allowed, match titles by substring, match the prefix at any address, or accept a prefix entry naming another address.
+  - **Addendum: the positive control and the list's own keys** (seceng).
+    - **(a) A missing waits file cannot pass blind.** `slot()` in `support.ts` already appends one `{path, at}` line to `.auth/slot-calls.jsonl` on every call it completes, whether or not it waited. `slot-waits.mjs` takes that file as a third argument:
+      - with `E2E_STEP_SKIPPED=1` in its environment, it passes, and no files are needed. This is the same marker the leg guard reads, and only the value `1` counts.
+      - Otherwise `slot-calls.jsonl` must exist and hold at least one line that parses as JSON with a non-empty string `path`; a line in it that does not parse also fails the check, as in the waits file (seceng). Otherwise the check fails ("no slot calls recorded: the wait record is not being written").
+      - An absent `slot-waits.jsonl` still means zero waits, but only once that control has passed.
+
+      Every leg today makes slot calls; the rate-limit spec calls `slot()` at its lines 24 and 47. So no leg needs an exemption, and none is provided: a future leg that makes no call has to add one in this ruling first. The `ci.yml` step passes the calls file and `E2E_STEP_SKIPPED` from the job environment. Owners: devops-143 for `slot-waits.mjs` and the step. frontend-143 owns `support.ts`, which needs no change; the calls file's name is pinned in the red test.
+    - **(b) The list's own keys.** A blank or whitespace `byTitle` key, or a `byTitle` reason that is not a non-empty string, refuses the whole list, even when there are no waits. Owner: devops-143.
+    - **Red tests** in `tests/ci/slot-waits.test.ts` (qa-143):
+      - no calls file and no marker fails;
+      - an empty calls file fails;
+      - a calls file holding only `\n`, or only `x`, fails;
+      - no calls file with `E2E_STEP_SKIPPED=1` passes;
+      - `E2E_STEP_SKIPPED=true` with no calls file fails;
+      - a calls file plus no waits file passes;
+      - a byTitle key of `""` or `"  "` fails;
+      - a byTitle reason of `""` or `null` fails.
+
+      A static test pins that `support.ts`'s `slot()` writes `slot-calls.jsonl` and that the `ci.yml` step passes that same path. Red: drop the control, accept any marker value, or accept a blank key or reason.
   - *Run-time proof.* On the first dispatch run, every chromium leg's file holds only R3.5's lines.
 
 **Shards.** Playwright splits by test count in file order, not by time: chromium-1 and chromium-2 each ran 129 tests and took 8.7 min and 2.9 min. The 12 tests that wait for a sign-in slot (666 s of chromium-1's 821 s) are the whole imbalance. Once those waits are gone, chromium-1 is about 155 s of test time `(unmeasured)`. So:
