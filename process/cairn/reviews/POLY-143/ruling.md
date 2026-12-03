@@ -43,6 +43,15 @@ The pre-PR check therefore runs the step "The running Compose is the pinned one"
 
 **Left to CI on purpose:** gitleaks (it needs the PR range and its binary), `unit`, `db`, `e2e`, `image`, `provision`, `backup` and `deploy-real` (containers, browsers or a real host). The output ends by listing which of these CI will run for this diff, from the same keys.
 
+**The cairn suite's tier.** CI runs `python3 scripts/cairn/run_tests.py` bare. Inside a Claude Code session, `run_tests.py` refuses an un-tiered full run. The pre-PR check does not get around that refusal by changing the environment.
+- It declares the tier: a second `SUBSTITUTE` entry, for the cairn job's "Run cairn Python suite" step only, runs CI's command plus exactly ` --gate finish`, and nothing else is changed.
+- `pnpm pre-pr` is the lead's command at the pre-PR gate (the WORKFLOW text), which comes at the finish stage. That run **is** the lead's finish-tier full run under PT-94 C9, recorded under the HEAD sha, not an extra one. `/finish-feature` does not run the cairn suite again on the same sha when `pre-pr` is green on it.
+- Teammates do not run a full `pnpm pre-pr`. A builder of `pre-pr` checks it with `--plan`, the fixture tests, or `--jobs` limited to its own job; the full run is the lead's.
+- Test P8: the plan marks that step `sub`, and its command equals the workflow's `run:` plus ` --gate finish`. Red: any other change to the command, or the substitution applied to the ledger-only step, which is already narrowed by `-p`.
+
+**Every step runs.** In each group, a failed step does not stop the steps after it. The check runs every planned step, then reports every failure at the end, each with its log tail, and exits 1 if any failed. CI stops a job at its first failure. Here one pass should show everything that would need a fix, so a cascade (a later step failing because an earlier one did) is noise worth accepting.
+- Test P9: a fixture plan with two failing steps in one job reports both, and the step between them still runs. Red: stop at the first failure.
+
 **Time.** Two groups run at once, `lint` and `cairn`, each logging to a file in the temporary checkout that is printed when its group fails. Each step's seconds are printed. Budget: 6 min on the reference Mac when every key is on, 3 min typical `(unmeasured)`. The builder records three runs in the PR. The budget is not enforced by a test.
 
 **Tests (tests/ci/pre-pr.test.ts), each shown red:**

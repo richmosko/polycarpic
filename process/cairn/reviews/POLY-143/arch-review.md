@@ -78,3 +78,8 @@ Scope: items 1 and 5, D1, D2 and the leg guard, read against `ruling.md`. I read
 12. **Item 5.** `gateClass` gives full on the `deploy` or `ci` keys, or on any of the ruled paths, including seceng 9's paths and `tests/workflow/`. `package.json` counts at any depth. An empty or non-NUL diff exits 1. The WORKFLOW text is the ruled text, with seceng 10's clause.
 13. **D1.** `cairn-changes.sh` is the one detector for CI and the check. On a dispatch an empty `base` runs everything; a `base` is otherwise diffed. A `base` that is not 40-hex, not an ancestor of HEAD, or missing from the repository exits 1 and writes nothing (seceng 8). The anchor rule runs only on pull requests. The fixture tests cover each case.
 14. **D2.** `Start clock` is the first step of every job that sets `JOB_START`.
+
+## The lead's two points, ruled in `ruling.md` item 1
+
+15. **The cairn suite's tier.** `pre-pr` declares `--gate finish` through a second, named `SUBSTITUTE` entry, for that one step only. That run is the lead's finish-tier full run under PT-94 C9, not an extra one, and `/finish-feature` does not repeat it on the same sha. The check never changes the environment to get around `run_tests.py`'s refusal. Teammates do not run a full `pnpm pre-pr`. Test: P8.
+16. **Every step runs and all failures are reported at the end.** Accepted, and recorded in item 1. The cost is cascade noise; the gain is one pass that shows every fix needed. Test: P9.
