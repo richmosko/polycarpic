@@ -37,4 +37,10 @@ Commands (no server, no browser): `pnpm exec vitest run -c tests/ci/vitest.confi
 - tests/ci/e2e-address.test.ts (F6, F8, F9, F10, the support.ts contract): 8 red, 3 pass. Red: support.ts exports no `test`, no per-address ledger, no wait list; image.sh has no vite/header/198.18/module search; no db-job build-parity step; Dockerfile `--prod` and F8's "every spec that calls slot() imports test from support.ts" fail. Passing controls: rate-limit.spec.ts takes Playwright's own `test`, second-step-misc 7b has its own request context and no e2e header, the Dockerfile's last stage names no vite.
 - apps/web/tests/e2e/client-address.spec.ts (F2 recorded under 198.18.0.x with a forged x-forwarded-for, F3 sixth call 429 and a second address answered, F7 passkey and send-code fetches carry the header): written, NOT run (no seam to run against, and no browser run was called). They need the build; show them red by running the spec with `POLY_E2E_CLIENT_ADDRESS` unset in serve.ts.
 
+## Gate 4: items 4b and 4c (static reds, shown before the fix)
+
+- `tests/ci/db-areas.test.ts` (4b): `web-server-timers` added to the ops row of the pinned table first: 4 red (the area table and the three selector unions), green once `infra/ci/changes.mjs` lists the new file and the file exists.
+- `tests/ci/db-harness.test.ts` R1 (4c): 2 red on the old tree: `no file under tests/db assigns process.pid arithmetic to a port name` (named auth-service-main.test.ts and second-step-screens.test.ts) and `helpers/free-port.ts does not exist`; the detector's own self-check (flags the old forms, leaves `pid % 90` ids alone) passes. After the fix: tests/ci db-harness, db-areas, db-filter-imports 146 passed.
+- Note found on the way: tests/ci's C5 detector reads every parallel tests/db file for the cluster-wide setting command, so the converted gate-check test spells it in two parts.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.

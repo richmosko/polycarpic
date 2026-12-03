@@ -2,8 +2,9 @@
 // A check that guards a decision is shown to fail: it passes on the migrated, revoked schema, and every line of R5's table has a
 // planted fault on a clone that it refuses (exit 1, the broken object named). Needs Postgres (the tests/db harness) and 0016, 0017.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 // `must` is the psql one (a connection per call, closed): helpers/sql keeps one pg.Client open per database, and one clone per plant
 // (over a hundred) exhausted the server's max_connections.
@@ -198,15 +199,109 @@ const plants137: Plant[] = [
   // 21. poly_auth's idle timeout: its two plants alter a CLUSTER-wide role setting, so they run serially in gate-check-role-setting.test.ts
   // 22-24. the purges' footprint: a row the purge would have deleted
   ['a tx_identity row 7 hours old, its transaction over', `INSERT INTO app.tx_identity (xid, user_id, kind, created_at) VALUES ('1'::xid8, gen_random_uuid(), 'session', now() - interval '7 hours')`, /tx_identity.*6 hours/],
-  ['a sign_in_record row 402 days old', `BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO app.sign_in_record (kind, user_id, session_id, created_at) VALUES ('session', gen_random_uuid(), gen_random_uuid(), now() - interval '402 days'); COMMIT`, /sign_in_record.*401 days/],
+  ['a sign_in_record row 402 days old', `SET LOCAL session_replication_role = replica; INSERT INTO app.sign_in_record (kind, user_id, session_id, created_at) VALUES ('session', gen_random_uuid(), gen_random_uuid(), now() - interval '402 days')`, /sign_in_record.*401 days/], // POLY-143: no BEGIN/COMMIT of its own; the batch's transaction holds the SET LOCAL
   ['a SENT outbox row 32 days old', `INSERT INTO public."user" (name, email, email_verified) VALUES ('G', 'g@qa.test', true); INSERT INTO app.mail_outbox (user_id, kind, to_address, payload, created_at, sent_at) SELECT id, 'password_changed', email, '{}'::jsonb, now() - interval '32 days', now() - interval '32 days' FROM public."user" LIMIT 1`, /mail_outbox.*31 days/],
 ];
 plants.push(...plants137);
 
-describe('the gate refuses each planted fault: exit 1, the broken object named', () => {
-  it.each(plants)('%s', (_name, sql, expected) => {
+// POLY-143 item 4a (ruling §4a): one clone, each plant applied and rolled back in a transaction of one psql process that also runs the
+// gate's own SQL (read from infra/postgres/gate-check.sql at run time, never copied). The output is parsed by marker. gate-check.sh's exit
+// mapping is not on this path: it stays proven by the own-clone tests below, and by one plant per class sent through the real script.
+const PLANT_COUNT = 284; // the count before the restructure: 293 tests less the 9 that are not plants. A plant cannot drop out of the table silently.
+const SENTINEL_EVERY = 25;
+const GATE_SQL = readFileSync(join(ROOT, 'infra', 'postgres', 'gate-check.sql'), 'utf8').trim().replace(/;\s*$/, '');
+/** A plant must not end, nest or escape the transaction the batch rolls back (dollar-quoted bodies are text for the server, not statements). */
+export const ESCAPES = /\b(COMMIT|END|ROLLBACK|BEGIN|ALTER\s+SYSTEM|CONCURRENTLY|VACUUM)\b/i;
+export const outsideDollarQuotes = (sql: string): string => sql.replace(/\$\$[\s\S]*?\$\$/g, '$$$$');
+/** The psql the harness reaches the database with, as gate() does: inside the container, or the host's. */
+function runPsql(db: string, script: string): { code: number; out: string; err: string } {
+  const s = server();
+  const argv = s.container
+    ? ['docker', ['exec', '-i', s.container, 'psql', '-X', '-tA', '-v', 'ON_ERROR_STOP=0', '-U', 'postgres', '-d', db, '-f', '-']] as const
+    : ['psql', ['-X', '-tA', '-v', 'ON_ERROR_STOP=0', s.superUrl.replace(/\/[^/]*$/, `/${db}`), '-f', '-']] as const;
+  const r = spawnSync(argv[0], [...argv[1]], { encoding: 'utf8', input: script, timeout: 280_000, maxBuffer: 64 * 1024 * 1024 });
+  return { code: r.status ?? 127, out: r.stdout ?? '', err: r.stderr ?? '' };
+}
+const plantScript = (i: number, sql: string) => `\\echo @@${i}\nBEGIN;\n${sql};\nSELECT 'applied:${i}';\n${GATE_SQL};\nROLLBACK;\n`;
+const sentinelScript = (k: number) => `\\echo @@S${k}\n${GATE_SQL};\n`;
+/** Runs every plant in `chunks` psql calls on one clone. Returns each plant's output lines by index, each sentinel's, and the last gate. */
+function runBatch(db: string, list: Plant[], chunks: number): { plants: Map<number, string[]>; sentinels: Map<number, string[]>; last: string[]; stderr: string } {
+  const plantsOut = new Map<number, string[]>(); const sentinels = new Map<number, string[]>(); let last: string[] = []; let stderr = '';
+  const per = Math.ceil(list.length / chunks);
+  for (let c = 0; c < chunks; c++) {
+    const lo = c * per; const hi = Math.min(list.length, lo + per);
+    let script = '';
+    for (let i = lo; i < hi; i++) { script += plantScript(i, list[i]![1]); if ((i + 1) % SENTINEL_EVERY === 0) script += sentinelScript(i + 1); }
+    script += `\\echo @@END\n${GATE_SQL};\n`;
+    const r = runPsql(db, script);
+    if (r.code !== 0 && !r.out) throw new Error(`psql failed (${r.code}): ${r.err.slice(0, 400)}`);
+    stderr += r.err;
+    for (const seg of r.out.split(/^@@/m).slice(1)) {
+      const [head, ...body] = seg.split('\n'); const lines = body.filter(Boolean);
+      if (head === 'END') last = lines;
+      else if (head!.startsWith('S')) sentinels.set(Number(head!.slice(1)), lines);
+      else plantsOut.set(Number(head), lines);
+    }
+  }
+  return { plants: plantsOut, sentinels, last, stderr };
+}
+
+describe('the gate refuses each planted fault: the broken object named (one clone, each plant rolled back)', () => {
+  let batch: ReturnType<typeof runBatch>;
+  beforeAll(() => { batch = runBatch(cloneMigrated(), plants, 3); }, 280_000);
+
+  it(`the table holds exactly ${PLANT_COUNT} plants  [red if: a plant drops out of the table, so its fault is no longer shown]`, () => {
+    expect(plants).toHaveLength(PLANT_COUNT);
+  });
+  it('no plant ends, nests or escapes the transaction (COMMIT, END, ROLLBACK, BEGIN, the cluster-wide setting command, CONCURRENTLY, VACUUM)  [red if: a plant commits and leaks into the plants after it (G3)]', () => {
+    const bad = plants.filter(([, sql]) => ESCAPES.test(outsideDollarQuotes(sql))).map(([n]) => n);
+    expect(bad).toEqual([]);
+  });
+  it('the static refusal itself works: each word is refused outside a dollar-quoted body and allowed inside one  [red if: the pattern is loosened or ignores dollar quotes in the wrong direction]', () => {
+    for (const w of ['COMMIT', 'end', 'ROLLBACK', 'BEGIN', ['ALTER', 'SYSTEM SET x = 1'].join(' '), // spelled in two parts: tests/ci's cluster-write detector (C5) reads this file's text
+ 'CREATE INDEX CONCURRENTLY i ON t(c)', 'vacuum t']) expect(ESCAPES.test(outsideDollarQuotes(`SELECT 1; ${w}`)), w).toBe(true);
+    expect(ESCAPES.test(outsideDollarQuotes('DO $$ BEGIN PERFORM 1; END $$')), 'plpgsql inside a body').toBe(false);
+    expect(ESCAPES.test(outsideDollarQuotes('GRANT SELECT ON app.sign_in_record TO poly_app')), 'an ordinary plant').toBe(false);
+  });
+  it('after every 25 plants and after the last, the gate on the shared clone prints exactly `gate: pass`  [red if: a plant leaked out of its transaction (G4)]', () => {
+    const want = Array.from({ length: Math.floor(PLANT_COUNT / SENTINEL_EVERY) }, (_, k) => (k + 1) * SENTINEL_EVERY);
+    expect([...batch.sentinels.keys()].sort((a, b) => a - b)).toEqual(want);
+    for (const [k, lines] of batch.sentinels) expect(lines, `after plant ${k}`).toEqual(['gate: pass']);
+    expect(batch.last).toEqual(['gate: pass']);
+  });
+  it.each(plants.map((p, i) => [i, ...p] as const))('%i: %s', (i, _name, _sql, expected) => {
+    const lines = batch.plants.get(i);
+    expect(lines, `plant ${i} produced no output`).toBeDefined();
+    expect(lines, `plant ${i} did not apply (a plant that fails to apply fails its own test): ${batch.stderr.slice(0, 300)}`).toContain(`applied:${i}`);
+    const out = lines!.join('\n');
+    expect(out).toContain('FAIL');
+    if (typeof expected === 'string') expect(out).toContain(expected); else expect(out).toMatch(expected);
+    expect(out).not.toContain('gate: pass');
+  });
+});
+
+// One plant per class goes through the real script on a clone of its own: gate-check.sh's exit 1 and its FAIL output, per class of fault.
+describe('one plant per class through gate-check.sh itself: exit 1, the object named', () => {
+  const CLASSES: [label: string, plant: string][] = [
+    ['object missing', 'app.sign_in_record dropped'],
+    ['RLS off', 'second_step_streak: ROW LEVEL SECURITY off'],
+    ['trigger dropped', 'trigger two_factor_15_lock dropped'],
+    ['trigger disabled', 'trigger two_factor_15_lock disabled'],
+    ['table grant', 'poly_app SELECT on sign_in_record'],
+    ['column grant', 'poly_auth column SELECT on sign_in_record'],
+    ['EXECUTE to PUBLIC', 'purge EXECUTE to PUBLIC'],
+    ['SECURITY INVOKER', 'purge made an invoker'],
+    ['owner', 'purge owned by poly_owner'],
+    ['pg_proc body edit', 'sync_second_step body no longer writes method_added'],
+    ['the mail row', 'an unsent outbox row 2 hours old'],
+    ['the purge footprint', 'a tx_identity row 7 hours old, its transaction over'],
+  ];
+  it.each(CLASSES)('%s (%s)', (_label, name) => {
+    const hits = plants.filter((p) => p[0] === name);
+    expect(hits, `exactly one plant named "${name}"`).toHaveLength(1);
+    const [, sql, expected] = hits[0]!;
     const db = cloneMigrated();
-    must(sql, db);
+    must(/^SET LOCAL/.test(sql) ? `BEGIN; ${sql}; COMMIT` : sql, db); // the one SET LOCAL plant needs its own transaction here
     const g = gate(db);
     expect(g.code, g.out).toBe(1);
     expect(g.out).toContain('FAIL');

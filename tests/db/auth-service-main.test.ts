@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated, dbEnv, freshDb } from './helpers/api';
+import { freePort } from './helpers/free-port';
 import net from 'node:net';
 
 // the service's JSON log lines, collected (pino writes to the descriptor, not process.stdout.write); the real stream is kept so the output stays visible
@@ -34,14 +35,21 @@ const SECRET = 'qa-auth-main-secret-0123456789abcdef0123456789abcdef';
 const dir = mkdtempSync(join(tmpdir(), 'poly152-main-'));
 const file = (n: string, c: string) => { const p = join(dir, n); writeFileSync(p, c); return p; };
 let db: string;
-let port = 41000 + (process.pid % 500) * 4;
 type Svc = { publicOrigin: string; internalOrigin?: string; close(): Promise<void> };
-const start = async (env: Record<string, string>): Promise<Svc> => ((await import('../../apps/auth/src/main.ts')) as any).startAuthService(env);
+// POLY-143 4c: the port is taken from the OS on the address the service binds (0.0.0.0), at start time; a start that loses the race to another
+// process (EADDRINUSE) is retried once with a new port. `AUTH_PUBLIC_PORT: 'auto'` in an env means "pick one".
+const AUTO = 'auto';
+const withPort = async (env: Record<string, string>): Promise<Record<string, string>> => (env.AUTH_PUBLIC_PORT === AUTO ? { ...env, AUTH_PUBLIC_PORT: String(await freePort('0.0.0.0')) } : env);
+const startOn = async (env: Record<string, string>): Promise<Svc> => {
+  const { startAuthService } = (await import('../../apps/auth/src/main.ts')) as any;
+  try { return await startAuthService(await withPort(env)); } catch (e) { if (!/EADDRINUSE/.test(String(e))) throw e; return startAuthService(await withPort(env)); }
+};
+const start = startOn;
 const envFor = (database: string, over: Record<string, string> = {}): Record<string, string> => ({
   ...(process.env as Record<string, string>),
   APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'https://app.qa.test',
   ...dbEnv('poly_auth', database), AUTH_SECRET_FILE: file('secret', `${SECRET}\n`),
-  AUTH_PUBLIC_PORT: String(++port), // R9: no AUTH_INTERNAL_HOST / AUTH_INTERNAL_PORT
+  AUTH_PUBLIC_PORT: AUTO, // R9: no AUTH_INTERNAL_HOST / AUTH_INTERNAL_PORT
   ...over,
 });
 beforeAll(() => { db = cloneMigrated(); });
@@ -70,7 +78,7 @@ describe('R1.1 / R9 the one listener', () => {
   });
   it('R9: the service exposes one origin; startAuthService returns no internalOrigin and the env cannot ask for one [red if: a second listener exists]', async () => {
     expect(ready().internalOrigin).toBeUndefined();
-    const x = await (async () => { try { const s = await start(envFor(db, { AUTH_INTERNAL_HOST: '127.0.0.1', AUTH_INTERNAL_PORT: String(++port) })); await s.close(); return null; } catch (e) { return e as Error; } })();
+    const x = await (async () => { try { const s = await start(envFor(db, { AUTH_INTERNAL_HOST: '127.0.0.1', AUTH_INTERNAL_PORT: String(await freePort('0.0.0.0')) })); await s.close(); return null; } catch (e) { return e as Error; } })();
     expect(x, 'AUTH_INTERNAL_* is forbidden config for auth (R9)').not.toBeNull();
   });
   it('D2: the auth secret appears in no log line from startup or from a request [red if: the service logs its secret]', async () => {
@@ -80,7 +88,7 @@ describe('R1.1 / R9 the one listener', () => {
 });
 
 describe('R1.2 startup checks: exit unless current_user is poly_auth, the secret reads, and migrations are at head', () => {
-  const rejects = async (env: Record<string, string>) => { const f = (await import('../../apps/auth/src/main.ts')) as any; try { const s = await f.startAuthService(env); await s.close(); return null; } catch (x) { return x as Error; } };
+  const rejects = async (env: Record<string, string>) => { try { const s = await start(env); await s.close(); return null; } catch (x) { return x as Error; } };
   it('connected as poly_app (not poly_auth): refused [red if: current_user is not checked]', async () => {
     expect(await rejects(envFor(db, dbEnv('poly_app', db)))).not.toBeNull();
   });
@@ -93,8 +101,7 @@ describe('R1.2 startup checks: exit unless current_user is poly_auth, the secret
     expect(await rejects(envFor(freshDb()))).not.toBeNull();
   });
   it('control: the same env against the migrated database starts [red if: the controls above are refused for another reason]', async () => {
-    const f = (await import('../../apps/auth/src/main.ts')) as any;
-    const s = await f.startAuthService(envFor(db));
+    const s = await start(envFor(db));
     await s.close();
   });
 });

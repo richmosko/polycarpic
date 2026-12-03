@@ -314,3 +314,34 @@ describe('every harness caller outside tests/db/*.test.ts sets the lock dir thro
     withEnv({ POLY_TEST_LOCK_DIR: keep }, () => expect(m.ensureBootstrapLockDir()).toBe(keep));
   });
 });
+
+// POLY-143 item 4c (ruling §4c, R1): a port in tests/db is never derived from the pid. Two of those collided with a live socket on CI
+// (EADDRINUSE 0.0.0.0:41620, :41368, :42508), because the range sits inside Linux's ephemeral range; the OS picks it now.
+describe('POLY-143 R1: no tests/db port is derived from process.pid', () => {
+  const PID_PORT = /\b\w*port\w*\s*(?::\s*[\w<>[\]| ]+)?=[^;\n]*process\.pid/i; // a name matching /port/i assigned an expression with process.pid
+  const files = (d: string): string[] => readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${d}/${e.name}`) : /\.(ts|mjs)$/.test(e.name) ? [`${d}/${e.name}`] : []));
+  it('the detector can fail: it flags the old forms and leaves id arithmetic alone  [red if: the pattern matches nothing, so the test below is vacuous]', () => {
+    for (const s of ['let port = 41000 + (process.pid % 500) * 4;', 'let port = 42100 + (process.pid % 300);', 'const authPort: number = 40000 + process.pid % 99;']) expect(PID_PORT.test(s), s).toBe(true);
+    for (const s of ['const uid = 1000 + (process.pid % 90);', 'const port = await freePort("0.0.0.0");', 'const seed = process.pid; const x = report(seed)']) expect(PID_PORT.test(s), s).toBe(false);
+  });
+  it('no file under tests/db assigns process.pid arithmetic to a port name  [red on auth-service-main.test.ts and second-step-screens.test.ts before the fix]', () => {
+    const bad = files('tests/db').filter((f) => PID_PORT.test(readFileSync(join(ROOT, f), 'utf8')));
+    expect(bad).toEqual([]);
+  });
+  it('helpers/free-port.ts takes a free port on the address the service binds, not only on 127.0.0.1  [red if: the helper probes loopback only, which is not where the service listens]', async () => {
+    const f = join(ROOT, 'tests/db/helpers/free-port.ts');
+    if (!existsSync(f)) throw new Error('tests/db/helpers/free-port.ts does not exist');
+    const m = (await import(pathToFileURL(f).href)) as { freePort: (host?: string) => Promise<number> };
+    const net = await import('node:net');
+    const p = await m.freePort('0.0.0.0');
+    expect(p).toBeGreaterThan(1023);
+    // a port held on 0.0.0.0 must not be handed out: hold one, ask for many, and bind each answer on 0.0.0.0
+    const held = net.createServer(); await new Promise<void>((r) => held.listen(0, '0.0.0.0', () => r()));
+    const heldPort = (held.address() as import('node:net').AddressInfo).port;
+    try {
+      const got = await Promise.all(Array.from({ length: 20 }, () => m.freePort('0.0.0.0')));
+      expect(got).not.toContain(heldPort);
+      for (const g of got) await new Promise<void>((r, j) => { const s = net.createServer().once('error', j).listen(g, '0.0.0.0', () => s.close(() => r())); });
+    } finally { await new Promise<void>((r) => held.close(() => r())); }
+  });
+});
