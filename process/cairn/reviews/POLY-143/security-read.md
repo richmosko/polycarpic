@@ -202,3 +202,42 @@ The proof is still CI's audit step, green on this branch. If it reports GHSA-fc5
 
 ### Not verified
 - That CI's `pnpm audit` passes without the exemption. I did not run it, and no CI run on da19b1ef was read.
+
+---
+
+## Build review: 143e at 2f51db95
+
+**Accept.** Read against A1 to A8 and conditions 1, 4 and 5.
+- **A1, A2 (the address).** `e2eClientAddress` accepts only a string: one dotted quad, no leading zeros, inside 198.18.0.0/15.
+  - The arithmetic is signed 32-bit, but both sides are signed alike and the difference is taken in floating point, so only the /15 lands in `[0, 2^17)`.
+  - An array, or a duplicated header (Node joins duplicates as `a, b`), is refused.
+  - `x-forwarded-for` is always set, from the valid header or else from the socket. The e2e header is always removed.
+- **A3, condition 5 (switching it on).** Honoured only when the variable is exactly `"1"`. `serve.ts` passes it to the `vite preview` spawn alone, not to its own environment, the build or the provider stacks. `vite dev` keeps `authProxy`.
+- **A4, condition 1.** `vite.config.ts` holds only the variable's name and the dynamic import. The header name and the range live in `tests/e2e/client-address.ts`.
+- **Condition 4 (loopback).** `e2eAuthProxy(authTarget)` takes the same `http://127.0.0.1:<AUTH_PUBLIC_PORT>` as `authProxy` and has no host of its own.
+- **A5.** `rate-limit.spec.ts` is untouched: Playwright's own `test`, the shared address, and `quiet()` on the shared ledger key.
+- **A6.** See (b).
+- **A7.** One address per test, held for the whole test, with R3.5 the single entry in `EXPECTED_WAITS`.
+- **A8.** The ledger is keyed `address|path`. `quiet()` and `noteCall()` use the shared key.
+
+**(a) The top-level `await import` when the variable is `"1"`: it stands.**
+- A `vite build` with the variable set loads the module into the config process only. The module shapes `preview.proxy`, which takes no part in a build, and F9 proves the output is the same.
+- In the image build, `apps/web/tests` is not in the context, so the import throws and the build fails. It cannot quietly carry the variant.
+- Gating on `isPreview` (Vite's `defineConfig(({ isPreview }) => …)`) would be tighter but buys no reach against production. Not required.
+
+**(b) The patched `browser.newContext`: 7b still sends no e2e header.**
+- 7b's request goes through `request.newContext` (Playwright's API request context, imported as `pwRequest`), which the patch does not touch. Its only headers are `origin` and the forged `x-forwarded-for`.
+- It takes its slot with `SHARED`, so its recorded address is still loopback, as A6 requires.
+- The patch is restored in `finally`, and tests in one worker run one at a time, so it cannot leak into the next test.
+
+**(c) The provider specs on the shared address: accepted.**
+- Their stack runs its own `vite preview` without the variable, behind a TLS proxy, so their recorded address is that proxy's socket. `slot(…, SHARED)` matches what the service sees.
+- They import `test` from `support.ts` only so that F8's rule holds.
+
+Findings (none blocks):
+1. In the provider stack the browser still sends `x-e2e-client-address`, and the plain `authProxy` forwards it to that stack's sign-in service unstripped. The service ignores unknown headers, and nothing is recorded from it, so the reach is nil. F4 ("the header never reaches the service") is proven on the main stack only. Recorded, not to fix.
+2. `addressFor` gives each worker 4096 addresses before it runs into the next worker's range. A leg runs about 130 tests, so this is far off. If a worker ever runs more than 4096 tests, two tests could share an address and wait, which costs time, not security.
+
+### Not verified
+- That http-proxy's `proxyReq` `removeHeader` takes effect before the request leaves. F4 on the main stack is the proof, and I have not seen that run.
+- The other 12 spec diffs, beyond the `test` import and the `slot` signature.
