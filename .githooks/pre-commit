@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Foreign-hunk guard (PT-94 E15). Installed by `git config core.hooksPath .githooks`
 # (the SessionStart hook does this idempotently). Body lives in
-# `cairn guard-commit`; this shim only locates cairn.py relative to itself so
-# the same hook works from any checkout that points core.hooksPath here.
+# `cairn guard-commit`. The shim runs the cairn.py of the worktree the hook
+# runs in, so an absolute core.hooksPath pointing at the main checkout still
+# runs each linked worktree's own copy; a tree with none falls back to the
+# cairn.py beside the shim.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
-cairn_py="$here/../scripts/cairn/cairn.py"
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
+cairn_py="$top/scripts/cairn/cairn.py"
+[ -n "$top" ] && [ -f "$cairn_py" ] || cairn_py="$here/../scripts/cairn/cairn.py"
 [ -f "$cairn_py" ] || exit 0
 exec python3 "$cairn_py" guard-commit

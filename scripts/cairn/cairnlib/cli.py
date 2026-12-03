@@ -668,6 +668,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
     p_guard_push = sub.add_parser("guard-push", parents=[common], help="push-time check (POLY-2): fail if the issue's assignee touched a file outside its declared paths:")
     p_guard_push.add_argument("id")
+    p_guard_push.add_argument("--head", default=None, help="judge this sha instead of HEAD (range: merge-base(main, sha)..sha)")
     p_guard_push.set_defaults(func=cmd_guard_push)
 
     p_close = sub.add_parser("close", parents=[common], help="close a sub-issue (POLY-3): pull actuals, write ratio/bloat, append a calibration record")

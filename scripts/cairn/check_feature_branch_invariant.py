@@ -51,7 +51,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-_FEATURE_BRANCH_RE = re.compile(r"^feature/([A-Za-z]+-\d+)-")
+_FEATURE_BRANCH_RE = re.compile(r"^feature/([A-Za-z]+-\d+[a-z]?)-")
 
 
 def _run(repo_root: Path, *args: str, timeout: float = 15) -> Optional[subprocess.CompletedProcess]:

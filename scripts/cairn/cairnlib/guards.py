@@ -17,6 +17,7 @@ from cairnlib.errors import CairnError
 from cairnlib.records import _description_before_ac, parse_frontmatter, split_comments
 from cairnlib.config import _glob_to_regex, resolve_data_dir, validate_path_glob
 from cairnlib.store import _dir_glob, find_record_path
+from worktree_root import is_linked_worktree
 
 __all__ = [
     "COMMENT_LINE_CAP",
@@ -267,6 +268,68 @@ def uncommitted_comment_authors(path: Path) -> Set[str]:
     return _added_comment_authors(r.stdout)
 
 
+def _header_lines(text: str) -> List[str]:
+    return [l for l in text.split("\n") if _COMMENT_HEADER_RE.match(l)]
+
+
+def _git_show(root: Path, spec: str) -> str:
+    r = subprocess.run(["git", "show", spec], cwd=root, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def _accepted_merge_parents(root: Path) -> List[str]:
+    """POLY-79 ruling Q3: the MERGE_HEAD parents (one line each; octopus has
+    several) that are reachable from a remote-tracking ref. An unaccepted
+    parent is ignored, so a forged MERGE_HEAD buys nothing."""
+    r = subprocess.run(["git", "rev-parse", "--git-path", "MERGE_HEAD"], cwd=root, capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        return []
+    mh = Path(r.stdout.strip())
+    if not mh.is_absolute():
+        mh = root / mh
+    try:
+        lines = [l.strip() for l in mh.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except OSError:
+        return []
+    accepted = []
+    for sha in lines:
+        if not re.fullmatch(r"[0-9a-f]{40,64}", sha):
+            continue
+        c = subprocess.run(["git", "for-each-ref", "--contains", sha, "refs/remotes/origin"], cwd=root, capture_output=True, text=True)
+        if c.returncode == 0 and c.stdout.strip():
+            accepted.append(sha)
+    return accepted
+
+
+def _merge_added_authors(root: Path, dst: str, parents: List[str]) -> Set[str]:
+    """Authors of header lines staged in `dst` beyond the per-line maximum
+    over HEAD and each accepted merge parent (multiset subtraction)."""
+    baseline = collections.Counter(_header_lines(_git_show(root, f"HEAD:{dst}")))
+    for par in parents:
+        baseline |= collections.Counter(_header_lines(_git_show(root, f"{par}:{dst}")))
+    staged = collections.Counter(_header_lines(_git_show(root, f":{dst}")))
+    return {_COMMENT_HEADER_RE.match(l).group(1) for l in (staged - baseline).elements()}
+
+
+_STATUS_RE = re.compile(r"^status:\s*(\S+)", re.M)
+
+
+def _status_of(text: str) -> Optional[str]:
+    m = _STATUS_RE.search(text)
+    return m.group(1) if m else None
+
+
+def _done_flips(root: Path, entries) -> List[str]:
+    """Staged issue files whose status becomes `done` (POLY-79 ruling Q4)."""
+    out = []
+    for status, src, dst in entries:
+        if status.startswith("D") or not dst.endswith(".md") or "/cairn/" not in ("/" + dst) or "/issues/" not in dst:
+            continue
+        if _status_of(_git_show(root, f":{dst}")) == "done" and _status_of(_git_show(root, f"HEAD:{src or dst}")) != "done":
+            out.append(dst)
+    return out
+
+
 def cmd_guard_commit(args: argparse.Namespace) -> int:
     """`cairn guard-commit` (E15, the pre-commit hook's body): refuse when a
     staged tracker file adds comments by more than one author -- someone
@@ -322,6 +385,9 @@ def cmd_guard_commit(args: argparse.Namespace) -> int:
             if status.startswith("R") and src is not None:
                 rename_of[dst] = src
 
+    parents = _accepted_merge_parents(root)
+    linked = is_linked_worktree(root)
+    done_flips: List[str] = []
     bad = []
     for status, src, dst in entries:
         if not dst.endswith(".md") or "/cairn/" not in ("/" + dst):
@@ -341,13 +407,20 @@ def cmd_guard_commit(args: argparse.Namespace) -> int:
             src_headers = [l for l in src_content.split("\n") if _COMMENT_HEADER_RE.match(l)]
             surplus = collections.Counter(dst_headers) - collections.Counter(src_headers)
             authors = {_COMMENT_HEADER_RE.match(l).group(1) for l in surplus.elements()}
+        elif parents:
+            authors = _merge_added_authors(root, dst, parents)
         else:
             diff = subprocess.run(["git", "diff", "--cached", "--", dst], cwd=root, capture_output=True, text=True).stdout
             authors = _added_comment_authors(diff)
         if len(authors) > 1:
             bad.append((dst, sorted(authors)))
-    if not bad:
+    if linked:
+        for dst in _done_flips(root, entries):
+            done_flips.append(dst)
+    if not bad and not done_flips:
         return 0
+    for rel in done_flips:
+        print(f"guard-commit: {rel} sets status: done in a linked worktree -- the done-flip is committed by the lead from the main checkout, not under a teammate's identity", file=sys.stderr)
     for rel, authors in bad:
         print(f"guard-commit: {rel} stages comments by {', '.join('@' + a for a in authors)} -- a pathspec commit carries every uncommitted hunk in the file; commit your own comment only (the other author commits theirs)", file=sys.stderr)
     return 1
@@ -369,7 +442,39 @@ def _resolve_push_base_ref(root: Path) -> Optional[str]:
     return None
 
 
-def _files_touched_by_author(root: Path, base: str, assignee: str) -> Set[str]:
+def _merge_commit_paths(root: Path, base: str, head: str, assignee: str) -> Tuple[Set[str], Set[str]]:
+    """POLY-79 ruling Q2 item 2: paths a merge commit authored by `assignee`
+    carries beyond what its parents already had -- `git log --merges --cc
+    --name-only` lists only files that differ from EVERY parent, so a clean
+    merge of `main` (and a conflict resolved verbatim from one side) lists
+    nothing. Returns (touched, added); a path is added when no parent has it."""
+    result = subprocess.run(
+        ["git", "log", "--merges", "--cc", "--name-only", "--format=%x01%an%x02%P", f"{base}..{head}"],
+        cwd=root, capture_output=True, text=True, check=True,
+    )
+    touched: Set[str] = set()
+    added: Set[str] = set()
+    for block in result.stdout.split("\x01"):
+        if not block:
+            continue
+        lines = block.split("\n")
+        author, _, parents = lines[0].partition("\x02")
+        if author != assignee:
+            continue
+        for line in lines[1:]:
+            if not line:
+                continue
+            touched.add(line)
+            in_a_parent = any(
+                subprocess.run(["git", "cat-file", "-e", f"{par}:{line}"], cwd=root, capture_output=True).returncode == 0
+                for par in parents.split()
+            )
+            if not in_a_parent:
+                added.add(line)
+    return touched, added
+
+
+def _files_touched_by_author(root: Path, base: str, assignee: str, head: str = "HEAD") -> Set[str]:
     """Files changed by commits authored by `assignee` (git `%an`, exact
     match) in `base..HEAD` -- `--no-merges` (a merge of `main` into the
     feature branch must never count, POLY-2 ruling § 1) and `--no-renames`
@@ -387,7 +492,7 @@ def _files_touched_by_author(root: Path, base: str, assignee: str) -> Set[str]:
     command produces, unambiguously.
     """
     result = subprocess.run(
-        ["git", "log", "--no-merges", "--no-renames", "--format=%x01%an", "--name-only", f"{base}..HEAD"],
+        ["git", "log", "--no-merges", "--no-renames", "--format=%x01%an", "--name-only", f"{base}..{head}"],
         cwd=root, capture_output=True, text=True, check=True,
     )
     files: Set[str] = set()
@@ -404,6 +509,7 @@ def _files_touched_by_author(root: Path, base: str, assignee: str) -> Set[str]:
         for line in lines[2:]:
             if line:
                 files.add(line)
+    files |= _merge_commit_paths(root, base, head, assignee)[0]
     return files
 
 
@@ -441,7 +547,7 @@ def _is_allowed_process_path(path: str) -> bool:
     return False
 
 
-def _files_added_by_author(root: Path, base: str, assignee: str) -> Set[str]:
+def _files_added_by_author(root: Path, base: str, assignee: str, head: str = "HEAD") -> Set[str]:
     """Like `_files_touched_by_author`, but only files a commit authored by
     `assignee` ADDED (git `--name-status` filter `A`) in `base..HEAD` --
     POLY-80's principle-3 guard cares about a new file appearing, not an
@@ -449,7 +555,7 @@ def _files_added_by_author(root: Path, base: str, assignee: str) -> Set[str]:
     rationale as the sibling function; the same `\\x01`-prefixed-author
     format sidesteps the same empty-commit-body ambiguity."""
     result = subprocess.run(
-        ["git", "log", "--no-merges", "--no-renames", "--format=%x01%an", "--name-status", f"{base}..HEAD"],
+        ["git", "log", "--no-merges", "--no-renames", "--format=%x01%an", "--name-status", f"{base}..{head}"],
         cwd=root, capture_output=True, text=True, check=True,
     )
     files: Set[str] = set()
@@ -463,6 +569,7 @@ def _files_added_by_author(root: Path, base: str, assignee: str) -> Set[str]:
         for line in lines[2:]:
             if line.startswith("A\t"):
                 files.add(line[2:])
+    files |= _merge_commit_paths(root, base, head, assignee)[1]
     return files
 
 
@@ -502,6 +609,30 @@ def _sibling_guard_paths(data_dir: Path, issue_id: str, parent: str, assignee: s
                 raise CairnError(f"{p.stem}'s paths[{idx}] {entry!r} invalid -- {reason}")
         globs.extend(sib_paths)
     return globs
+
+
+def _issue_rel_path(root: Path, data_dir: Path, issue_id: str) -> Optional[str]:
+    """Repo-relative path of a live issue's file, or None if outside the repo."""
+    p = Path(data_dir) / "issues" / f"{issue_id}.md"
+    try:
+        return p.resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return None
+
+
+def _sibling_ids(data_dir: Path, issue_id: str, parent: str, assignee: str) -> List[str]:
+    """Ids of every other live issue with this parent and assignee."""
+    ids: List[str] = []
+    for p in _dir_glob(Path(data_dir) / "issues"):
+        if p.stem == issue_id:
+            continue
+        try:
+            sib_fm, _ = parse_frontmatter(p.read_text(encoding="utf-8"))
+        except CairnError:
+            continue
+        if sib_fm.get("parent") == parent and sib_fm.get("assignee") == assignee:
+            ids.append(p.stem)
+    return ids
 
 
 def cmd_guard_push(args: argparse.Namespace) -> int:
@@ -566,11 +697,24 @@ def cmd_guard_push(args: argparse.Namespace) -> int:
     if root is None:
         print("guard-push: not inside a git repository", file=sys.stderr)
         return 2
+    # POLY-79 ruling Q2 item 3: the assignee's own issue file, and each
+    # same-parent, same-assignee sibling's own file, are always allowed;
+    # the parent's file and archive/issues/<ID>.md are not.
+    own_files = {_issue_rel_path(root, data_dir, args.id)}
+    if parent is not None:
+        own_files |= {_issue_rel_path(root, data_dir, sid) for sid in _sibling_ids(data_dir, args.id, parent, assignee)}
+    own_files.discard(None)
+    head = getattr(args, "head", None) or "HEAD"
+    resolved = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}"], cwd=root, capture_output=True, text=True)
+    if resolved.returncode != 0:
+        print(f"guard-push: --head {head!r} does not name a commit", file=sys.stderr)
+        return 2
+    head = resolved.stdout.strip()
     base_ref = _resolve_push_base_ref(root)
     if base_ref is None:
         print("guard-push: cannot resolve origin/main or main as a base ref", file=sys.stderr)
         return 2
-    merge_base = subprocess.run(["git", "merge-base", base_ref, "HEAD"], cwd=root, capture_output=True, text=True)
+    merge_base = subprocess.run(["git", "merge-base", base_ref, head], cwd=root, capture_output=True, text=True)
     if merge_base.returncode != 0:
         print(f"guard-push: cannot compute merge-base against {base_ref}: {merge_base.stderr.strip()}", file=sys.stderr)
         return 2
@@ -583,7 +727,7 @@ def cmd_guard_push(args: argparse.Namespace) -> int:
     # happens to fall inside the issue's declared paths, since a `paths:`
     # glob like `process/cairn/**` was never meant to license an arbitrary
     # new file the moment it's a prefix match.
-    added = _files_added_by_author(root, base, assignee)
+    added = _files_added_by_author(root, base, assignee, head)
     leaked = sorted(f for f in added if not _is_allowed_process_path(f))
     failed = False
     for f in leaked:
@@ -596,12 +740,28 @@ def cmd_guard_push(args: argparse.Namespace) -> int:
         )
         failed = True
 
-    touched = _files_touched_by_author(root, base, assignee)
+    touched = _files_touched_by_author(root, base, assignee, head)
     if touched:
         matchers = [_glob_to_regex(p) for p in allowed_globs]
-        stray = sorted(f for f in touched if not any(m.match(f) for m in matchers) and f not in leaked)
-        for f in stray:
-            print(f, file=sys.stderr)
+        stray = sorted(f for f in touched if f not in own_files and not any(m.match(f) for m in matchers) and f not in leaked)
+        if stray:
+            # Merges are not squashed, so a path added then reverted is still
+            # in main's history: split what the push leaves in the tree from
+            # what only history keeps (POLY-79 ruling Q2 item 1).
+            net = set(subprocess.run(
+                ["git", "diff", "--name-only", "--no-renames", base, head],
+                cwd=root, capture_output=True, text=True, check=True,
+            ).stdout.split("\n"))
+            in_net = [f for f in stray if f in net]
+            reverted = [f for f in stray if f not in net]
+            if in_net:
+                print("guard-push: outside paths: -- in the net diff:", file=sys.stderr)
+                for f in in_net:
+                    print(f, file=sys.stderr)
+            if reverted:
+                print("guard-push: outside paths: -- touched, then reverted -- still in history:", file=sys.stderr)
+                for f in reverted:
+                    print(f, file=sys.stderr)
             failed = True
 
     return 1 if failed else 0
