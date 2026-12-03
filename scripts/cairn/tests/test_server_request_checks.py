@@ -86,6 +86,15 @@ class BoardRequestChecks(ServerTestCase):
         status_line, _, _ = test_server._sse_read_headers(s)
         self.assertIn(" 421 ", status_line)
 
+    def test_rebinding_host_with_the_right_port_is_421(self):
+        self.assertEqual(self.req("GET", "/api/board", host=f"attacker.example:{self.port}"), 421)
+
+    def test_trailing_dot_origin_is_403(self):
+        before = self.issue_files()
+        for origin in (f"http://127.0.0.1.:{self.port}", f"http://localhost.:{self.port}"):
+            self.assertEqual(self.post(headers={"Origin": origin}), 403, origin)
+        self.assertEqual(self.issue_files(), before)
+
     def test_same_origin_json_post_creates_issue(self):
         before = self.issue_files()
         status = self.post(headers={"Origin": f"http://127.0.0.1:{self.port}"})

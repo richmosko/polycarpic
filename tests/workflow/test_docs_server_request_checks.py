@@ -97,6 +97,18 @@ class DocsRequestChecks(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/comments?doc=PRD", host="evil.example"), 421)
         self.assertEqual(self.req("GET", "/PRD/", host=f"rebind.example:{self.port}"), 421)
 
+    def test_foreign_host_head_is_421(self):
+        self.assertEqual(self.req("HEAD", "/PRD/", host="evil.example"), 421)
+
+    def test_rebinding_host_with_the_right_port_is_421_on_get_and_head(self):
+        for method in ("GET", "HEAD"):
+            self.assertEqual(self.req(method, "/api/comments?doc=PRD", host=f"attacker.example:{self.port}"), 421, method)
+
+    def test_trailing_dot_origin_is_403(self):
+        for origin in (f"http://127.0.0.1.:{self.port}", f"http://localhost.:{self.port}"):
+            self.assertEqual(self.post(headers={"Origin": origin}), 403, origin)
+        self.assertFalse(self.comments.exists())
+
     def test_same_origin_json_post_succeeds(self):
         for origin in (f"http://127.0.0.1:{self.port}", f"http://localhost:{self.port}"):
             self.assertEqual(self.post(headers={"Origin": origin}), 200, origin)

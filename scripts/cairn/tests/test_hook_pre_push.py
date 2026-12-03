@@ -125,6 +125,12 @@ class AuditedPushTests(PushRepo):
         self.commit(self.root, "backend-lead", "src/x.py")
         self.assertRefused(self.push(self.root), "backend-lead", "you hold no issue")
 
+    def test_a_suffixed_author_touching_a_stray_file_is_refused(self):
+        """A teammate whose git name carries a mailbox suffix (`qa-engineer-79`)
+        matches no assignee; it must not slip through unchecked."""
+        self.commit(self.root, "qa-engineer-79", "lib/stray.py")
+        self.assertRefused(self.push(self.root), "qa-engineer-79")
+
     def test_a_pushed_sha_other_than_head_is_judged(self):
         stray = self.commit(self.root, "qa-engineer", "lib/stray.py")
         git(self.root, "checkout", "-q", "-b", "clean", "origin/" + BRANCH)

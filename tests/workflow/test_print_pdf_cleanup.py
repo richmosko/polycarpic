@@ -18,7 +18,13 @@ import time
 import unittest
 from pathlib import Path
 
+import functools
+import glob
+import http.server
+import threading
+
 import workflow_helpers
+from test_docs_mermaid_linebreaks import find_chrome
 
 SCRIPT = workflow_helpers.REPO_ROOT / "scripts" / "print-pdf.mjs"
 FAKE_CHROME = """#!/bin/sh
@@ -119,6 +125,65 @@ class PrintPdfCleanupTests(unittest.TestCase):
         profile = Path(record.read_text().split()[0])
         self.addCleanup(shutil.rmtree, profile, ignore_errors=True)
         self.assertFalse(profile.exists(), f"the failure path left {profile}")
+
+
+SLOW_CHROME = """#!/bin/sh
+# Real headless Chrome behind a wrapper that shuts down slowly and recreates its
+# cache dir on the way out: the measured behaviour, made deterministic.
+for a in "$@"; do
+  case "$a" in --user-data-dir=*) d="${a#--user-data-dir=}";; esac
+done
+"$REAL_CHROME" "$@" &
+child=$!
+trap 'sleep 1; kill $child 2>/dev/null; wait $child 2>/dev/null; mkdir -p "$d/Default/Cache"; exit 0' TERM
+wait $child
+"""
+
+
+@unittest.skipUnless(node_available() and find_chrome(), "node or headless Chrome is not installed")
+class PrintPdfNormalRunTests(unittest.TestCase):
+    """devops measured (poly-79h exporter-leak note): even a run that finishes
+    normally leaves /tmp/print-pdf-<pid>-<ms> behind, because Chrome recreates
+    Default/Cache after the same-tick delete. Real headless Chrome, a one-page
+    static site (no Mermaid, so no mmdc), exit 0, then no folder for that pid."""
+
+    def test_a_normal_export_leaves_no_profile_dir(self):
+        site = Path(tempfile.mkdtemp(prefix="print-pdf-site-"))
+        self.addCleanup(shutil.rmtree, site, ignore_errors=True)
+        (site / "index.html").write_text("<html><body><h1>Probe</h1></body></html>", encoding="utf-8")
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
+        handler.log_message = lambda *a, **k: None
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close(), t.join(5)))
+        out = site / "out.pdf"
+        bases = {"/tmp", tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir())}
+
+        def profiles():
+            return {d for base in bases for d in glob.glob(os.path.join(base, "print-pdf-*"))}
+
+        before = profiles()
+        wrapper = site / "slow-chrome"
+        wrapper.write_text(SLOW_CHROME, encoding="utf-8")
+        wrapper.chmod(0o755)
+        proc = subprocess.Popen(
+            ["node", str(SCRIPT), str(wrapper), f"http://127.0.0.1:{srv.server_address[1]}/index.html", str(out)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+            env=dict(os.environ, REAL_CHROME=find_chrome()),
+        )
+        try:
+            _, err = proc.communicate(timeout=90)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            self.fail("print-pdf.mjs did not finish")
+        time.sleep(2.5)  # a still-shutting-down Chrome recreates its cache dir after the exporter exits
+        left = sorted(d for d in profiles() - before if "print-pdf-site-" not in d and "print-pdf-test-" not in d)
+        for d in left:
+            self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertTrue(out.exists() and out.stat().st_size > 0, "the export must still write the PDF")
+        self.assertEqual(left, [], f"a normal export left its Chrome profile: {left}")
 
 
 if __name__ == "__main__":
