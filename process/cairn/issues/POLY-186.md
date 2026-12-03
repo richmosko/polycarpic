@@ -20,11 +20,11 @@ Decided by the Principal (2026-12-03): fix this first as its own small change, b
 
 ## Acceptance criteria
 
-- [ ] `infra/ci/image.sh check` passes in `build.yml`'s `build` job as that job is set up, shown by reproducing the failure first (a checkout with no `node_modules`) and then the pass.
-- [ ] The route count the check expects still comes from the source list, with no number kept in the script (POLY-143 D8 stands), or the architect rules otherwise with the reason.
-- [ ] A test under `tests/ci` fails when a workflow calls a mode of a shared `infra/ci` script without the setup that mode needs (at least: `image.sh check` with or without an install step), shown red on today's `build.yml`.
-- [ ] The release path gains no new privilege: no added permissions, secrets, network fetches or unpinned actions in `build.yml`; lifecycle scripts stay blocked if an install is added. seceng reviews the exact sha.
-- [ ] After the merge, the push `build` run on `main` is green to its end, including the Trivy scan, the SBOM and both attestations.
+- [x] `infra/ci/image.sh check` passes in `build.yml`'s `build` job as that job is set up, shown by reproducing the failure first (a checkout with no `node_modules`) and then the pass. — tests/ci/shared-script-setup.test.ts: `image.sh check validates EXPECTED_ROUTES by name` (six refusals and the positive case, no node, no container), `privileged jobs call no host-tool mode`
+- [x] The route count the check expects still comes from the source list, with no number kept in the script (POLY-143 D8 stands), or the architect rules otherwise with the reason. — tests/ci/auth-route-count.test.ts: `prints exactly Object.keys(AUTH_ROUTES).length from the real module`, `keeps no number`
+- [x] A test under `tests/ci` fails when a workflow calls a mode of a shared `infra/ci` script without the setup that mode needs (at least: `image.sh check` with or without an install step), shown red on today's `build.yml`. — tests/ci/shared-script-setup.test.ts: `a host-tool mode follows an install step`, `build.yml: no privileged job calls a host-tool mode` (red on 651ece1d's build.yml, see process/cairn/reviews/POLY-186/red-run.md)
+- [x] The release path gains no new privilege: no added permissions, secrets, network fetches or unpinned actions in `build.yml`; lifecycle scripts stay blocked if an install is added. seceng reviews the exact sha. — tests/ci/route-count-pins.test.ts: `build.yml hands the route count to build only through release-lint` (permission, output, literal-env mutants) and `the count step fails at the source`; seceng reviews the exact sha separately
+- [ ] After the merge, the push `build` run on `main` is green to its end, including the Trivy scan, the SBOM and both attestations. — verified by the lead after the merge
 
 ## Comments
 

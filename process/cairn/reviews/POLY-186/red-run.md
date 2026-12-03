@@ -21,4 +21,9 @@ The earlier `image-check-no-modules.test.ts` (red with `Cannot find package 'bet
 
 ## Green
 
-(to be filled after devops-186's build)
+Build at 5fb82a75 (devops-186; the count step assigns first, then echoes).
+
+Command: `pnpm vitest run --config tests/ci/vitest.config.ts tests/ci/shared-script-setup.test.ts tests/ci/auth-route-count.test.ts tests/ci/route-count-pins.test.ts --exclude '.claude/**'`
+Result: 3 files, 48 tests, 48 pass (36 + 12 = shared-script-setup 33, auth-route-count 3, route-count-pins 12).
+
+Between the reds and the green, one more red was found by the lead and pinned: `echo "count=$(failing)"` exits 0 under `bash -e` and writes an empty count (route-count-pins, ee89bd8b: 2 red of 12). Fixed in 5fb82a75.
