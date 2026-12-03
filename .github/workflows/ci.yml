@@ -259,14 +259,14 @@ jobs:
     env:
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -408,14 +408,14 @@ jobs:
     env:
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -497,14 +497,14 @@ jobs:
     env:
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -611,13 +611,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Build the pgtap test image in the background (overlaps the setup steps; the battery step waits for it)
         shell: bash
@@ -742,13 +742,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         if: needs.changes.outputs.image == 'true'
@@ -870,13 +870,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -985,13 +985,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
