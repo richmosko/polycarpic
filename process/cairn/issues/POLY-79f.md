@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-79
 blocked_by: []
 assignee: implementation-lead
-paths: [scripts/cairn/cairnlib/guards.py, .githooks/**, scripts/cairn/check_feature_branch_invariant.py, scripts/cairn/worktree_root.py, scripts/cairn/cairnlib/cli.py, process/cairn/issues/POLY-79f.md]
+paths: [scripts/cairn/cairnlib/guards.py, scripts/cairn/cairnlib/worktree.py, scripts/cairn/cairnlib/branch.py, .githooks/**, scripts/cairn/check_feature_branch_invariant.py, scripts/cairn/worktree_root.py, scripts/cairn/cairnlib/cli.py, process/cairn/issues/POLY-79f.md]
 stage: execute
 estimate.cost_usd: "16.00"
 estimate.gate_cycles: 2
