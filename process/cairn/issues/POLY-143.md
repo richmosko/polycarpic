@@ -17,15 +17,15 @@ An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 l
 
 ## Acceptance criteria
 
-- [ ] The sign-up test seeds run through the `sql.ts` worker, not one `docker exec psql` per statement, with one owner and entity shared per describe block; `tests/db/auth-signup-invite.test.ts` loses about 3 s of CI file time and no condition (qa-87's analysis, 26.0 s on run 43342512609).
-- [ ] The `ci:db` timing record reads the job's wall time; today its clock starts after checkout and reads about 9 s short.
-- [ ] A `workflow_dispatch` run with a `base` input runs the cairn filter, so a timing or area run does not pay the full cairn suite (about 110 s) each time.
-- [ ] If the `db` job's same-day median on `main` passes 100 s: the serial group runs beside the parallel one on a second Postgres cluster (POLY-141 ruling, criterion-1 tuning), with `ops-hardening`'s timing test re-measured under contention.
-- [ ] The host-psql fallback in `tests/db/helpers/pg.ts` either checks for psql >= 16 or is removed: the POLY-147 helpers use `\bind`, CI runs psql inside the Postgres image (17.x), and a developer's host psql can be older (14 on the Principal's machine).
-- [ ] `tests/infra/image` is explained on macOS: on 2026-11-15 two local runs on the POLY-148 branch (which changes nothing those tests read) failed different tests each time (a 10 s hook timeout in `postgres.test.ts` and a 5 s timeout in `caddy.test.ts`; then three permission and `archive_command` assertions in `postgres.test.ts`). No control was run on `main`, and CI skipped the `image` job for that PR. Either the suite is made reliable locally or the difference from Linux is written down.
+- [ ] The sign-up test seeds run through the `sql.ts` worker, not one `docker exec psql` per statement, with one owner and entity shared per describe block; `tests/db/auth-signup-invite.test.ts` loses about 3 s of CI file time and no condition (qa-87's analysis, 26.0 s on run 43342512609). — deferred to POLY-184
+- [x] The `ci:db` timing record reads the job's wall time; today its clock starts after checkout and reads about 9 s short. — tests/ci/ci-workflow.test.ts: `POLY-143 D2: in every job that sets JOB_START the `Start clock` step is steps[0], ahead of Checkout`
+- [x] A `workflow_dispatch` run with a `base` input runs the cairn filter, so a timing or area run does not pay the full cairn suite (about 110 s) each time. — tests/ci/cairn-changes.test.ts: `a dispatch with a base whose diff touches only apps/ gives run=false`, `a dispatch passes its base input to the script`
+- [ ] If the `db` job's same-day median on `main` passes 100 s: the serial group runs beside the parallel one on a second Postgres cluster (POLY-141 ruling, criterion-1 tuning), with `ops-hardening`'s timing test re-measured under contention. — deferred to POLY-184
+- [ ] The host-psql fallback in `tests/db/helpers/pg.ts` either checks for psql >= 16 or is removed: the POLY-147 helpers use `\bind`, CI runs psql inside the Postgres image (17.x), and a developer's host psql can be older (14 on the Principal's machine). — deferred to POLY-184
+- [ ] `tests/infra/image` is explained on macOS: on 2026-11-15 two local runs on the POLY-148 branch (which changes nothing those tests read) failed different tests each time (a 10 s hook timeout in `postgres.test.ts` and a 5 s timeout in `caddy.test.ts`; then three permission and `archive_command` assertions in `postgres.test.ts`). No control was run on `main`, and CI skipped the `image` job for that PR. Either the suite is made reliable locally or the difference from Linux is written down. — deferred to POLY-184
 - [ ] **A lighter gate for loops that change only the web UI** (Principal, 2026-12-02, from POLY-181). The local gate runs CI's exact commands and so repeats the PR's CI run. For a loop with no migration, no `packages/auth` change and no infra or workflow change, WORKFLOW names a lighter gate: the affected test files locally, then one `workflow_dispatch` CI run on the branch before the PR, in place of the full local run. The full local gate stays for loops that add a migration or touch deploy code. Before it becomes the rule: measure what a dispatch run costs in GitHub minutes, and state how a loop is classified so the choice is not a judgment made mid-loop. Numbers from POLY-181 (commit times): design 13 min, build about 35 min elapsed, the local gate over 20 min, CI on a feature PR about 13 min (last three feature PRs).
-- [ ] **Two runners can use the browser suite at once on one machine**, or WORKFLOW gives the slot to one named runner per stage. On POLY-181 qa and frontend queued for the single slot three times and twice sat idle waiting on each other (fixed subnets, one container suite at a time).
-- [ ] **The first browser shard has room again.** On PR #187 (POLY-181, run on 2bc231dc) the `chromium-1` e2e step took 512 s against its 600 s cap; the whole job took 563 s, against 460 to 491 s on four runs the day before (POLY-134, POLY-177). `chromium-2` took 237 s. Rebalance the split (a third chromium shard, or shard by measured time) so no leg is within two minutes of the cap, and have `tests/ci` fail a leg that passes a stated share of it.
+- [ ] **Two runners can use the browser suite at once on one machine**, or WORKFLOW gives the slot to one named runner per stage. On POLY-181 qa and frontend queued for the single slot three times and twice sat idle waiting on each other (fixed subnets, one container suite at a time). — deferred to POLY-184
+- [x] **The first browser shard has room again.** On PR #187 (POLY-181, run on 2bc231dc) the `chromium-1` e2e step took 512 s against its 600 s cap; the whole job took 563 s, against 460 to 491 s on four runs the day before (POLY-134, POLY-177). `chromium-2` took 237 s. Rebalance the split (a third chromium shard, or shard by measured time) so no leg is within two minutes of the cap, and have `tests/ci` fail a leg that passes a stated share of it. — tests/ci/leg-budget.test.ts (`481 s fails the leg`, `the shipped budgets.json holds e2eLeg {cap 600, warn 0.6, fail 0.8}`) and tests/ci/ci-e2e.test.ts (`the step after the e2e step runs infra/ci/leg-budget.mjs`); measured: CI run 47193564807, chromium-1 261 s of 600 s
 
 ## Comments
 
@@ -62,13 +62,13 @@ Diagnosis, from reading the code (not yet reproduced):
 - The name is random and the container carries no label, so nothing can tell a live run's container from an orphan, and nothing reaps.
 
 Criteria for the fix (one change in `tests/db/helpers/pg.ts` plus its callers; qa-engineer owns the harness):
-- [ ] Every harness container carries labels: a fixed marker, the owner's pid and start time, and the checkout path.
-- [ ] `startServer()` first removes labelled containers whose owner pid is no longer alive on this host; a test starts an orphan (owner pid dead) and shows the next start removes it, and shows a container with a live owner is left alone.
-- [ ] The container ends on its own when its owner dies, even on SIGKILL: either a hard lifetime (for example 2 hours) or a lifeline the container watches. A test kills the owner with SIGKILL and shows the container gone within the stated time.
-- [ ] `stop()` is registered for exit, SIGINT and SIGTERM as soon as the container starts, and `serve.ts` cannot throw past it; a test makes the seed check throw and shows no container left.
-- [ ] `poly147-bench` and any other fixed-name container get the same treatment.
-- [ ] A one-line `pnpm` script removes every labelled orphan; the team-lead runs it at loop close.
-- [ ] CI is unaffected (`POLY_TEST_PG_URL` path starts no container).
+- [ ] Every harness container carries labels: a fixed marker, the owner's pid and start time, and the checkout path. — deferred to POLY-184
+- [ ] `startServer()` first removes labelled containers whose owner pid is no longer alive on this host; a test starts an orphan (owner pid dead) and shows the next start removes it, and shows a container with a live owner is left alone. — deferred to POLY-184
+- [ ] The container ends on its own when its owner dies, even on SIGKILL: either a hard lifetime (for example 2 hours) or a lifeline the container watches. A test kills the owner with SIGKILL and shows the container gone within the stated time. — deferred to POLY-184
+- [ ] `stop()` is registered for exit, SIGINT and SIGTERM as soon as the container starts, and `serve.ts` cannot throw past it; a test makes the seed check throw and shows no container left. — deferred to POLY-184
+- [ ] `poly147-bench` and any other fixed-name container get the same treatment. — deferred to POLY-184
+- [ ] A one-line `pnpm` script removes every labelled orphan; the team-lead runs it at loop close. — deferred to POLY-184
+- [ ] CI is unaffected (`POLY_TEST_PG_URL` path starts no container). — deferred to POLY-184
 
 ### @team-lead — 2026-11-19
 
