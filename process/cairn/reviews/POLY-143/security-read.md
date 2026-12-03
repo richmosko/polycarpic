@@ -377,3 +377,16 @@ Red by mutation: comment out `removeHeader`, and the upstream sees the header (`
 ### Not verified
 - Run 4's artifacts and logs (taken from the lead's report).
 - That Vite's dev-server proxy, used by the F4 test, and the preview proxy share the same proxy code path. Both take `proxy` options through Vite's proxy middleware; I did not trace it.
+
+---
+
+## Build review: the record's positive control (09728fe4..2a38c27e)
+
+**Accept.** Finding 1 of the final read is closed. Read only; run 5 (calls lines 76, 44 and 3 per leg; slot-waits exit 0; exit 1 on real leg output with the calls file removed) is the lead's report.
+- **The control.** `slot-waits.mjs` needs at least one JSON line with a non-empty `path` in `slot-calls.jsonl`. A line that does not parse fails. A missing calls argument or file counts as zero calls and fails, naming "no slot calls recorded". So the argument is optional in syntax only and fails closed in effect.
+- **The marker** (`E2E_STEP_SKIPPED` exactly `1`) skips only this control. The list's validity and every wait line are still checked, and a step that skipped has no waits to check.
+- **List hygiene, my two points.** A blank or whitespace `byTitle` key, or a reason that is not a non-empty string, refuses the whole list.
+- **The explicit title check** is now redundant defence (Gate 21), and is recorded as such, not as a guard with teeth. With blank keys refused, a blank title cannot match by title. Without its title check, a `null` title would throw in the prefix match and still exit 1. Keeping it is right: it names the line instead of crashing.
+- **Pins.** `tests/ci/slot-waits.test.ts` holds that `support.ts` writes `slot-calls.jsonl` and that the `ci.yml` step passes exactly that file as the third argument. It is shown red on a dropped or renamed argument.
+
+Cosmetic, not a finding: line 2 of `slot-waits.mjs` still shows the two-argument usage. Line 15's usage message is correct.
