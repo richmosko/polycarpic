@@ -70,6 +70,8 @@ If tests are red, **do not proceed**. Surface the failure and let the user (or Q
 
 ```bash
 if [ -f process/cairn/metrics/.git ]; then
+  # CI timings: append the branch's `ci-test-runs-*` artifacts to test-runs.jsonl (deduped; a gh failure is a warning, never a stop).
+  python3 scripts/cairn/ingest_ci_runs.py --branch "$(git branch --show-current)" || echo "warning: CI timings not ingested"
   git -C process/cairn/metrics commit -q -m "metrics: finish-feature sync" -- test-runs.jsonl token-usage.jsonl || true
   # --no-rebase: *.jsonl merge=union resolves any concurrent-append conflict automatically.
   git -C process/cairn/metrics pull -q --no-rebase origin metrics
