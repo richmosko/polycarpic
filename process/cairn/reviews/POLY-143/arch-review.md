@@ -189,3 +189,22 @@ I read the code only; nothing was run. **Verdict: accept.** The built addendum m
     The static pin matches `support.ts`'s `appendFlow('slot-calls.jsonl', { path` and the step's exact three-argument command. A self-check shows that pin rejects both the two-argument call and a renamed file.
 38. **Run 5.** All three legs were green, with 76, 44 and 3 calls lines, and `slot-waits` exited 0 on each. The control is live on every leg, the rate-limit leg included, so no exemption is needed.
 39. **The `/finish-feature` skip clause (item 1/P8)** is deferred to a follow-up issue, by the Principal's decision. Tests pin its text, so it is not lost; until the issue lands, `/finish-feature` still runs the cairn suite after `pre-pr`.
+
+---
+
+# The cairn boundary pins after D1: 274405c3
+
+I read the code only; nothing was run. **Verdict: accept.** D1's check is a different thing from what C19 forbade, qa's new assertion is the right pin, and no assertion in 274405c3 is looser.
+
+40. **What C19 forbade.** POLY-141's ruling, condition 19 ("One anchor implementation"), says `ci.yml` contains no `merge-base --is-ancestor`. Its purpose is that the anchor, "did only ledger files change since the last green run", has a single implementation, in `anchor.mjs` (`isAncestor`), and no second copy in shell that could drift from it.
+41. **D1's check is a different thing.** `cairn-changes.sh` line 24, `git merge-base --is-ancestor "$BASE" HEAD`, checks the input: a dispatch's `base` must be a 40-hex sha and an ancestor of HEAD, or the step exits 1. It is not about the last green run. It never decides `ledger`; it only refuses. The anchor's question is still asked only through `node infra/ci/anchor.mjs` (script line 45). The ci.yml step still holds no ancestry check.
+42. **qa's pin is right, and tighter than the old one.**
+    - The ci.yml step must hold none, which is C19's own wording, kept.
+    - The script must hold exactly one, and its arguments must be exactly `"$BASE" HEAD`.
+
+    Any second ancestry call in the script, a copy of the anchor among them, fails the pin, and so does a change to this one's arguments. The old test could not see the script at all.
+43. **The rest of 274405c3: no assertion is looser.**
+    - Every pin now reads the step's text plus the script, through `changes_detector_text`. So each literal pin is satisfied only where the detector really lives, and each forbidden-pattern pin is checked in both places: a pipe into grep, `|| true`, `gh api`.
+    - The count of `run=false` writes still requires exactly one. It now also counts `emit false`, and the script has exactly one of those (line 74); a second `echo "run=false"` or `emit false` would fail it.
+    - The step still runs exactly that script, pinned by `tests/ci/cairn-token-step.test.ts`.
+    - qa showed the new reading has teeth: dropping `.githooks/` from PATTERN turns two tests red. C19's companion literal test in `tests/ci/anchor.test.ts` already reads `cairn-changes.sh` (lines 65–75).
