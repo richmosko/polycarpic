@@ -1,7 +1,7 @@
 ---
 id: POLY-79h
 title: Tooling: test guard and ingest
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
