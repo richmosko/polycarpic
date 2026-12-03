@@ -1,7 +1,7 @@
 ---
 id: POLY-143
 title: CI and test-time follow-ups
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: null
 pr: null
 created: 2026-11-12
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 loops. None blocks a feature; each is taken when the `db` job's same-day median on `main` nears its 100 s warning budget, or when a loop is already in the files concerned. The timing rule these serve: a loop's cost is the branch's battery-step median minus `main`'s at the merge base, same session, at least three runs each (POLY-87 ruling, "Timing guard").
@@ -169,3 +169,7 @@ From POLY-177 (PR #182, 2026-12-02). (1) `tests/db/auth-service-main.test.ts` �
 ### @team-lead — 2026-12-02
 
 From POLY-79 (Principal, 2026-12-02: deferred here). `cairn close` under-counts cost. Measured cause: the telemetry receiver files each flush under one issue, read from the main checkout's branch at flush time (`scripts/cairn/otel_receiver.py`, `_current_branch` and `resolve_issue`: "one resolution per flush"). So a parallel loop's tokens, spent in worktrees on another branch, are filed under the main checkout's issue. Roles are recorded plain in `token-usage.jsonl`; a suffixed teammate name is not the cause. Not explained: POLY-137 has no ux-designer rows at all; find that cause before building. Fix to rule on: attribute each row by its own session's worktree branch. Until then, treat recorded actuals as a floor.
+
+### @team-lead — 2026-12-03
+
+Feature started. Branch: `feature/poly-143-ci-test-time-follow-ups`.
