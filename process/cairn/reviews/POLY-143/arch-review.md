@@ -38,3 +38,43 @@ Read against `ruling.md` item 2. I read the code only; nothing was run.
    - The variant uses the same `authTarget` expression as `authProxy` (F11).
    - The config names only the variable and the import path (seceng 1), and only the exact value `1` turns it on (seceng 5).
    - Minor, no change asked: `addressFor` uses `workerIndex`, which grows each time a worker restarts. A run with more than 31 restarts throws "address outside the range" and fails loudly.
+
+---
+
+# Build review: devops-143's batch, read at 7d4c85e3 (POLY-143d)
+
+Scope: items 1 and 5, D1, D2 and the leg guard, read against `ruling.md`. I read the code only; nothing was run.
+
+**Verdict: accept, once findings 7 and 8 are fixed.** Findings 9 and 10 are to be fixed in the same pass. 11 to 14 accept the build as it stands.
+
+## Must fix
+
+7. **The leg guard fails every leg where no e2e test is affected.** The e2e step returns early (`echo "no e2e task affected"; exit 0`) before it writes `E2E_STEP_START`. The guard runs on `success()`, finds no start, and exits 1 by design. So any run whose change keys start the e2e job but whose turbo filter leaves `@poly/web` out goes red.
+   - Fix: on the early exit, the step writes `E2E_STEP_SKIPPED=1` and no clock. `leg-budget.mjs` exits 0 on exactly that marker when start and end are both absent, and fails on every other missing value.
+   - Red tests in `tests/ci/leg-budget.test.ts`: the marker with no clock passes; the marker together with a clock that is over budget still fails; the marker at `true` or `0` fails.
+8. **The clock starts after the browser install, but the cap covers the whole step.** `E2E_STEP_START` is written just before `turbo run e2e`. The step's 10-minute `timeout-minutes` also covers the Playwright install and the launch probe, which can take minutes (they are bounded at 180, 60, 120 and 60 s). So a leg can pass the guard and still be killed at the cap.
+   - The ruling put the clock around the e2e command, and was wrong to. It now says: the start is the step's first line; the end is immediately after the e2e command.
+   - Red: a `ci-e2e.test.ts` assertion that the start line is the first line of the step's `run:` body.
+
+## To fix in the same pass
+
+9. **`pre-pr.mjs` reuses a cached actionlint binary without checking it again.** The binary sits under `tmpdir()/polycarpic-actionlint-<v>-<platform>/`, and when it exists it runs with no sha check. On Linux `tmpdir()` is the shared `/tmp`, so another local user could plant the binary first.
+   - Fix: cache only the tarball, check its sha256 against the pin on every run, and unpack into the run's own scratch directory.
+   - Red test: a cached tarball whose bytes do not match the pin is refused, and its binary is never run.
+10. **A missing `run=` line reads as `false`.** `pre-pr.mjs` does `cairnRun = …?.[1] ?? 'false'` after `cairn-changes.sh` exits 0. The script always writes the line, so this cannot happen today. But the fallback is the silent `run=false` that the script's own header forbids.
+    - Fix: refuse, with exit 2, when the output holds no `run=true|false|ledger` line.
+    - Red test: a stub detector that exits 0 and writes nothing makes `pre-pr` refuse.
+
+## Accepted
+
+11. **Item 1, `pre-pr.mjs`.**
+    - The steps are derived from `ci.yml` for `lint`, `cairn` and `guard`, and the three classes (run, skip, refuse) are as ruled.
+    - The `if:` grammar is closed: anything else is refused. A secret or `github.token` is refused by name, and a `${{ }}` in a `run:` body is refused.
+    - A stale `SKIP` entry is refused. The gitleaks entry reads "CI runs it over the PR range" (P7).
+    - The check runs on the committed HEAD, in a worktree under `tmpdir()`, which is removed in `finally` and on a signal.
+    - Compose is checked through CI's own pin step, which runs here, with the named pin message on failure.
+    - actionlint's version and sha come from one pin file, read by both CI and the check (P5).
+    - Its one gap, stricter than CI and so accepted: job-level `if:`s are not evaluated, so the lint job's unconditional "Auth row" step runs here even on a diff where CI would skip the lint job.
+12. **Item 5.** `gateClass` gives full on the `deploy` or `ci` keys, or on any of the ruled paths, including seceng 9's paths and `tests/workflow/`. `package.json` counts at any depth. An empty or non-NUL diff exits 1. The WORKFLOW text is the ruled text, with seceng 10's clause.
+13. **D1.** `cairn-changes.sh` is the one detector for CI and the check. On a dispatch an empty `base` runs everything; a `base` is otherwise diffed. A `base` that is not 40-hex, not an ancestor of HEAD, or missing from the repository exits 1 and writes nothing (seceng 8). The anchor rule runs only on pull requests. The fixture tests cover each case.
+14. **D2.** `Start clock` is the first step of every job that sets `JOB_START`.
