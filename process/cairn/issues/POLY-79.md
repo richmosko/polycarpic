@@ -1,7 +1,7 @@
 ---
 id: POLY-79
 title: Tracker and worktree tooling follow-ups
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [scripts/cairn/**, .claude/hooks/**, .claude/skills/**, .claude/agents/**, scripts/serve-docs.py, scripts/serve-docs.sh, scripts/export-pdf.sh, tests/workflow/**, process/TRACKER.md, process/WORKFLOW.md, process/cairn/issues/POLY-79*.md]
 labels: [tooling]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/191
 created: 2026-09-28
 updated: 2026-12-02
 ---
@@ -102,3 +102,7 @@ Found on the way: both local servers accept a POST from any website (servers sto
 ### @team-lead — 2026-12-02
 
 Decision 8 (Principal, 2026-12-02): the close-cost under-count is not fixed in this loop; the measured cause is recorded on POLY-143.
+
+### @team-lead — 2026-12-02
+
+PR opened: https://github.com/richmosko/polycarpic/pull/191. Awaiting Validate.

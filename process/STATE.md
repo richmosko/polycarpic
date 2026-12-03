@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-79-tracker-worktree-tooling`
 - **Started:** 2026-12-02
 - **Goal:** close the open tracker, guard, metrics and hook items on the POLY-79 umbrella.
-- **Status:** In Progress
+- **Status:** In Review — PR [#191](https://github.com/richmosko/polycarpic/pull/191)
 
 - **Next:** the other POLY-D issues (POLY-131, POLY-143), then the start of POLY-M2. Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
