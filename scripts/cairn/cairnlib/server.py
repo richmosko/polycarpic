@@ -151,6 +151,38 @@ def make_server(
             status = fmt_args[1] if len(fmt_args) >= 2 else "-"
             sys.stderr.write("  %s %s %s\n" % (self.command, self.path, status))
 
+        def _refuse(self, status: int, message: str) -> None:
+            # POLY-79: refuse before any body is read or any file is touched;
+            # close the connection so an unread body cannot desync a kept-alive one.
+            self.close_connection = True
+            self._send_json(status, {"error": "refused", "message": message})
+
+        def _loopback_names(self) -> set:
+            port = self.server.server_address[1]
+            return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+        def _host_ok(self) -> bool:
+            # DNS-rebinding guard, every GET (SSE stream included) and POST:
+            # Host must be this server's own loopback name and bound port.
+            if self.headers.get("Host", "") in self._loopback_names():
+                return True
+            self._refuse(421, "misdirected request: unexpected Host")
+            return False
+
+        def _post_checks_ok(self) -> bool:
+            # Cross-site POST guard: a present Origin must be our own loopback
+            # origin (403); the body must be application/json (415), which
+            # forces a CORS preflight this server never answers.
+            origin = self.headers.get("Origin")
+            if origin is not None and origin not in {f"http://{n}" for n in self._loopback_names()}:
+                self._refuse(403, "forbidden: cross-origin request")
+                return False
+            ctype = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                self._refuse(415, "unsupported media type: application/json required")
+                return False
+            return True
+
         def _send_json(self, status: int, payload: Any) -> None:
             body = json.dumps(payload).encode("utf-8")
             self.send_response(status)
@@ -263,6 +295,8 @@ def make_server(
                 broadcaster.unsubscribe(q)
 
         def do_GET(self):  # noqa: N802
+            if not self._host_ok():
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             if path == "/api/board":
@@ -493,6 +527,8 @@ def make_server(
             self.send_error(404)
 
         def do_POST(self):  # noqa: N802
+            if not (self._host_ok() and self._post_checks_ok()):
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             length = int(self.headers.get("Content-Length", "0"))
