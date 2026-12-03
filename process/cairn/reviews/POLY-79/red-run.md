@@ -163,3 +163,12 @@ followed by the same passes (`0 != 2`); `discover -s tests/infra/ops -vstests` p
 positives that follow from per-line segments: two allowed runs on two lines are refused, and a heredoc body
 quoting a full-suite command is treated as a command. Green: an allowed run on line 1 followed by a full run
 is refused; a narrowed run then `git status`, and a newline inside quotes, pass.
+
+## Slice 8: literal runner buckets (POLY-79h, architect review F1/F2), base 991f38c1
+
+`cd scripts/cairn/tests && python3 -m unittest test_loop_stats_per_runner`: 14 ran, 6 red against the build,
+which folds every non-`ci:` runner into "local". Red: `{'local': -6.0, ...} != {'run_tests': -6.0, ...}`; a
+`unittest` runner lands in the same bucket as `run_tests` (`{'local': 230.0}`, the cross-suite subtraction);
+the scalar reads all non-ci records (`-5.0 is not None` for runner-less records, `30.0 is not None` for
+`unittest`-only); the jobs-group test errors on the missing `run_tests` key. Green: ci runners never diffed
+against each other, counts, empty file, text lines.
