@@ -116,3 +116,25 @@ early cleans up. The test removes anything it leaves.
 
 Not yet written (79h): loop-stats per-runner comparison, CI-artifact ingest in finish-feature, and the load-sensitive
 watchdog test. The ruling gives no seam for them; asking the lead below.
+
+## Slice 5: pre-push hook (POLY-79i), base c2e582de (`.githooks/pre-push` does not exist)
+
+`test_hook_pre_push.py` (28 tests, real `git push` to a bare origin through the shim and the real engine).
+Because the shim does not exist, the red run uses a permissive stand-in so the failures are the refusal
+assertions and not a missing file: `PRE_PUSH_SHIM=<scratchpad>/permissive-pre-push` (`#!/bin/sh`, `exit 0`),
+`cd scripts/cairn/tests && python3 -m unittest test_hook_pre_push`: 28 ran, 18 red (`0 == 0`: the push
+succeeded where it must be refused, or the warning / "merge main" / engine marker text is absent), 10 green.
+
+Red: stray file by a role author; lead pushing a teammate's stray commit; agent-email author with no family
+issue; pushed sha other than HEAD; suffixed, non-role and missing worktree identity; local-scope `user.name`;
+`paths:` widened in the working tree only; issue absent from the remote copy; linked worktree without a
+remote-tracking ref; no-ref fallback warning in the main checkout; `worktree-*` remote ref, also through
+`push.default=current`; non-fast-forward; the hook running the linked worktree's own `cairn.py` under an
+absolute `core.hooksPath`; "merge main" for a missing subcommand and a missing `cairn.py` in a linked worktree.
+
+Green positives: clean push, the lead's own commits, two assignees, role-named worktree identity, tag, delete,
+`phase/*`, main checkout without `cairn.py`, `phase/*` from a tree without the subcommand, non-feature
+pushes never call cairn.
+
+Message contract: refusals name the stray path, the author name or worktree name, "you hold no issue",
+"git fetch origin", "fast-forward", "user.name", "identity", "merge main", and the `worktree-*` ref.
