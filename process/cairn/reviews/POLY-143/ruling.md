@@ -21,7 +21,10 @@ Rule for every section: each rule names the test that proves it. That test must 
 **Change keys.** `git diff --no-renames -z --name-only $(git merge-base origin/main HEAD) HEAD`, piped to `node infra/ci/changes.mjs` (the same classifier the `changes` job uses), gives the `needs.changes.outputs.*` values. The `cairn` job's own detector moves out of `ci.yml` into `infra/ci/cairn-changes.sh` (see D1). CI and the pre-PR check both call that script. The pre-PR check calls it with the anchor rule off: locally there is no "last green run", so the check never treats a push as ledger-only.
 
 **Staying equal to `ci.yml`: the steps are derived, not listed.** The script parses `.github/workflows/ci.yml` with `yaml` (already a dev dependency), takes `jobs.lint.steps` and `jobs.cairn.steps` in order, and puts each step into exactly one of three classes:
-- **run**: a `run:` step whose `if:` is true for the computed keys. It runs with the step's own `env:`, plus `CI=true` and `TURBO_SCM_BASE=<merge-base>`.
+- **run**: a `run:` step whose `if:` is true for the computed keys. It runs with the step's own `env:`, plus `TURBO_SCM_BASE=<merge-base>`.
+  - The check does **not** set `CI`, and it removes any `CI` it inherits. It is not a CI runner. In this repository `CI=true` is read only by guards that turn "this host lacks the tool" from a skip into a failure, so that CI can never skip silently: `render-isolation`, `render-cwd`, `release-bundle` and the `deploy-real` harness.
+  - On a host without the tools, for example `render-isolation` on macOS, which needs Linux and root, those cases skip with their printed reason. They run in CI's lint job, which is still the merge check. No step is skipped as a whole: the step's other tests (the Compose fixtures among them) still run.
+  - Test P10: the environment of every run step has no `CI`, even when the parent has `CI=true`. Red: set it, or pass it through.
 - **skip**: a step named in the script's `SKIP` table. Each entry is the exact step name plus a one-line reason (for example: Checkout, Set up Node/Python, Install pnpm, Locate/Cache pnpm store, Start clock, Record timing, Upload CI timing, Job report, Install the pinned Compose).
 - **refuse**: anything else. That covers a `uses:` step that is not in `SKIP`, an `if:` the evaluator cannot read, or a `${{ }}` in `env:` that the script cannot resolve. A refusal exits 2 and names the step. A new CI step therefore either runs locally or makes the check fail loudly until someone classifies it. It never drops out silently.
 
@@ -72,20 +75,30 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 **One mechanism: form A.** Minted sessions are not used. Of the 12 waiting tests, 5 have a sign-in as their subject, 3 do no sign-in at all (they wait on `/second-step/reauth/begin`), and only 4 use the sign-in as setup. So minted sessions would remove at most 4 waits, and form A is needed either way. Every test keeps its real sign-in through the UI. Form B is not ruled. If form A fails its conditions, the item returns to the lead.
 
 **Form A: a per-test client address, in the Vite preview proxy only.**
-- *Where it lives.* `apps/web/vite.config.ts` keeps today's `authProxy` for `server` (`vite dev`) unchanged. `preview` uses an e2e variant only when the variable `serve.ts` sets on the preview's environment is present (A3). The config loads the e2e code by a dynamic import of a module under `apps/web/tests/e2e/`, so neither `vite dev` nor `vite build` ever loads it. Nothing under `apps/web/src` changes.
-  - The import is gated on the preview command, not on the variable alone. `vite.config.ts` uses the function form of `defineConfig` and loads the module only when `isPreview` is true **and** the variable is exactly `1`. A top-level `await import` on the variable alone does not stand. With the variable set it would load the module under `vite build` and `vite dev` too. In the release image that fails closed, because there is no `tests/` folder. But it breaks the rule that a build never loads e2e code, and F9's B build would then run with the module loaded.
-    - Test F12 (a unit test of the config function): with the variable at `1`, calling it for `{command: 'build', isPreview: false}` and for `{command: 'serve', isPreview: false}` leaves the module unloaded (a load counter the module sets stays 0) and returns the plain `authProxy`. Positive case: `{command: 'serve', isPreview: true}` loads it and returns the variant. Red: the top-level import.
-  - `vite.config.ts` names neither the header nor the address range. It holds only the variable's name and the dynamic import. The header name, the range check and the overwrite live in the module (seceng 1). The config ships as text in `/app`, so F10 would otherwise be red from the start.
-  - The variable is `POLY_E2E_CLIENT_ADDRESS_HEADER`. Only the exact value `1` turns the variant on; any other value is off (seceng 5).
-  - The variant uses the same `target` as `authProxy`, `http://127.0.0.1:<AUTH_PUBLIC_PORT>`, and adds no way to set the host (seceng 4).
+- *Where it lives: a separate preview config under `tests/`.*
+  - `apps/web/vite.config.ts` stays exactly as it is on `main`: it names nothing e2e, it reads no variable, and it imports nothing under `tests/`.
+  - The e2e preview runs with its own config, `apps/web/tests/e2e/vite.preview.config.ts`. `serve.ts` starts it as `vite preview --config tests/e2e/vite.preview.config.ts`, from `apps/web`, so Vite's root is still `apps/web`.
+  - That file is `mergeConfig(base, { preview: { proxy: { '/api/auth': e2eAuthProxy(target) } } })`, importing `../../vite.config.ts`. Nothing else is overridden: the plugins, SvelteKit's configuration and the dev proxy come from the base config unchanged.
+    - Measured by frontend-143, in a scratch copy: the merged config loads under SvelteKit with all 5 plugins kept. The merged `/api/auth` preview entry is the e2e handler: it turned the header `198.18.0.9` into `x-forwarded-for`, and its target is `http://127.0.0.1:<port>`. The dev proxy is unchanged.
+    - The merge's result is pinned by F11, below.
+  - Chosen over starting the preview through Vite's JS API with the proxy inline, because this form is measured and that one is not, and the JS API has no advantage that outweighs that. Both keep the base config untouched.
+  - The e2e module (`client-address.ts`) is imported only by that file and by `support.ts`. Both live under `apps/web/tests`, which `.dockerignore` keeps out of the image.
+  - `vite build` and `vite dev` use the base config, so they never load e2e code. A tree without `tests/`, such as the image's build stage, builds as `main` does.
+  - Why not the alternatives frontend-143 listed:
+    - (a) a computed import path plus a lint exemption keeps e2e code named in shipped config;
+    - (b) a stub module in the image breaks F10;
+    - (c) copying `tests/` into the build stage breaks the `.dockerignore` pin.
+  - `vite preview --config` running as a server is not yet measured. The first `serve.ts` run is the proof: F2 and F7 green through the new config, recorded in the build-green note.
+  - Without the variable, seceng 5's variable condition has nothing to apply to. A3 holds by structure: only `serve.ts` passes `--config`. Seceng 1 is met in a stronger form, because the base config names nothing e2e at all.
+  - The variant's `target` is read from the imported base config's own `preview.proxy['/api/auth'].target`, never built anew, so it cannot point anywhere the base does not (seceng 4).
 - *What the variant does.* Inside `proxyReq` it reads `x-e2e-client-address`. If the value is one dotted-quad IPv4 address (no leading zeros) in 198.18.0.0/15, it becomes `x-forwarded-for`. Any other value, or no header, means the socket address, as today. The e2e header is always removed before forwarding. A browser-sent `x-forwarded-for` is always overwritten. (A1, A2.)
 - *How a test gets its address.* `support.ts` exports a Playwright `test` with an automatic fixture. The fixture calls `page.setExtraHTTPHeaders({'x-e2e-client-address': …})` with an address unique per test within the run: 198.18.0.0 plus `workerIndex × 4096 + the worker's test counter`. (A7.) Specs import `test` from `support.ts`. A test keeps one address for its whole run.
   - Reauth R3.5 makes 6 `begin` calls in one test. It keeps its one address and its single wait (seceng, A7), and it is the S2 list's only entry. Expected: 11 of the 12 waits are gone.
 - *Specs that keep the shared address.* `rate-limit.spec.ts` imports `test` from `@playwright/test` and sends no header (A5). The forged-address test in `second-step-misc.spec.ts` (7b) depends on the recorded address, so it sends no header and keeps its own request context (A6).
 - *The ledger.* `slot()` keys its ledger by address and path. `quiet()` and the rate-limit spec keep the shared key (A8).
 - *The release image.* Vite is a dev dependency, the final stage installs with `--prod`, and the entry runs no Vite. A test pins all three (A4).
-- *The production build.* `vite.config.ts` also drives `vite build`, which makes the release's web bundle. The e2e variant touches only `preview.proxy`, which takes no part in a build, and its module is loaded only on the preview path when the variable is set. F9 and F10 show that the build output does not change.
-- *Gate.* `apps/web/vite.config.ts` is a `deploy`-key path, so this loop takes the full gate (item 5) and its CI runs `deploy-real`.
+- *The production build.* `vite build` reads only `apps/web/vite.config.ts`, which this loop does not change. F13 holds that, and F10 checks the image.
+- *Gate.* `apps/web/vite.config.ts` is no longer a changed path. The loop still takes the full gate through its other paths (the CI workflow among them).
 
 **What the build must prove. Each is shown red on its fault, asserts the code and message, and has a positive case:**
 - F1. Values outside the range (`1.2.3.4`, `127.0.0.2`, two comma-separated entries, `198.018.0.1`) are ignored, and the sign-in record shows the socket address. `198.18.0.5` is recorded. Red: remove the range check.
@@ -93,49 +106,48 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 - F2. A sign-in that carries both a forged `x-forwarded-for` and `x-e2e-client-address: 198.18.0.7` is recorded in `app.sign_in_record` as 198.18.0.7, never as the forged value. Red: the proxy passes the browser's value through, or appends to it.
 - F3. Six limited calls from one e2e address in a minute: the sixth answers 429. A call from a second e2e address in the same minute answers normally. Red: the limiter changed instead of the address.
 - F4. The e2e header never reaches the sign-in service (its request log shows no such header). Red: remove the strip.
-- F5. The header is ignored when the variable is unset, and also when it is set to `true`, `0` or ` 1`. It is honoured only at exactly `1`. Red: accept any truthy value.
+- F5. Withdrawn. There is no variable left to test, and F13 now pins that the base config honours nothing.
 - F6. The release image has no `vite` binary, its production install has no `vite`, and its entry runs no Vite.
 - F7. One passkey sign-in test and one emailed-code test are recorded under their 198.18 address. This proves Chromium sends the extra header on the fetches those pages make, including WebAuthn ones.
-- F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does.
-- F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable (A) and once with it at `1` (B). It then runs `node infra/ci/build-compare.mjs A B`.
-  - *Why normalisation is needed.* Two plain builds differ in 7 of 458 files. Three per-build tokens explain every difference (devops-143's measurement):
-    - A, the build time, which SvelteKit uses as the app version;
-    - B, a random global name in `server/chunks/instance.js`;
-    - C, random file-URL ids in one source map's `sourcesContent`.
-
-    No shipped config changes to avoid them: `kit.version.name` stays as it is.
-  - *How tokens are handled.* Each token is found per build. Its exact values are then replaced, with each value counted. No pattern is ever replaced blindly.
-    - **A, the stamp.** It is the `version` field of the build's own `client/_app/version.json`, and must be present, all digits, and at least 10 characters. In every file (all of them, not only the 7), each exact occurrence of it becomes `@@BUILD_VERSION@@`. The token must then appear in `version.json`.
-    - **A, derived values.** `adapter-node.js`'s asset-manifest entry for `_app/version.json` holds values computed from that file's bytes: its `etag` and its `.br` size. Inside that one entry only, and in no other entry or file, those exact values become `@@VERSION_ETAG@@` and `@@VERSION_SIZE@@`. `version.json` itself is compared after normalisation, so these values carry no information of their own. If the entry is missing, or holds other fields that differ, the step fails.
-    - **B, the global name.** The build's one distinct `__sveltekit_[a-z0-9]{6}` value is found. It must occur in `server/chunks/instance.js`. That exact value is replaced everywhere with `@@SVELTEKIT_GLOBAL@@`. Zero distinct values, or more than one, fails the step.
-    - **C, the file-URL ids.** In `.map` files only, the distinct `ROLLDOWN_FILE_URL_[A-Za-z0-9_-]{22}` values are numbered in order of first appearance and replaced with `@@ROLLDOWN_<n>@@`. So the count and order of the ids must match between builds. An occurrence in any file other than a `.map` fails the step.
-    - Nothing else is rewritten. A difference of any other kind, a new kind of token included, fails the step and comes back to the architect.
-  - *Why no normalised token can hide a planted difference.* Every replacement is a counted exact value, never a pattern, so all the code around a token is still compared byte for byte. One case per token:
-    - **A.** A build-time string of 10 or more digits. A planted `define` cannot know it in advance, so any value a plant introduces is outside the replaced string. The two derived fields describe `version.json`'s bytes, and those bytes are compared.
-    - **B.** One identifier string, the same at every place it is used. Swapping that one value for a token changes no code around it. A plant that adds a use, or a second name, leaves a byte difference or a second distinct value, and either fails.
-    - **C.** These ids sit only in `.map` source text, which is never executed. The `.js` beside each map is compared with no rewriting at all.
-  - *The comparison.* Both builds must list the same relative paths, or the step fails. Every file is compared by sha256 after normalisation, and none is left out. The server sends a precompressed `.br` or `.gz` file to browsers that accept it, so those bytes ship too. Each such file is therefore decompressed first (`zlib.brotliDecompressSync`, `zlib.gunzipSync`), then normalised and compared like any other file. A file that fails to decompress fails the step.
-  - *Result.* Any remaining difference fails the step, which lists each differing path.
-  - *Precheck, before F9 is trusted.* Two builds without the variable must pass `build-compare.mjs`. If any file still differs for a reason other than tokens A to C, the form comes back to the architect. No path is excluded to make it pass.
-  - *Tests (tests/ci/build-compare.test.ts, on fixture trees), each shown red:*
-    - a planted `define` keyed on the variable (an extra literal in a server chunk of B) fails. Also shown once on a real build: the `define` is planted in a local working tree and reverted, never committed to the branch. The record is the command and its output in `process/cairn/reviews/POLY-143/red-run.md`;
-    - a second, non-stamp difference in a file that carries the stamp (`server/internal.js`) fails, even though its stamp is normalised;
-    - `X` identical in A and B, but B's `X.br` decompresses to different content, fails;
-    - a path present in one tree only fails;
-    - a `version.json` without a `version` fails;
-    - a second, different `__sveltekit_` value planted in B fails, and so does B with none;
-    - a `ROLLDOWN_FILE_URL_` id outside a `.map` fails, and so do maps whose ids differ in count;
-    - a difference in another field of `adapter-node.js`'s `_app/version.json` entry, or in any other manifest entry's `etag`, fails.
-
-    Red: skip the files that carry a token, replace a token's pattern everywhere instead of its counted exact values, widen the etag rule past the one entry, or skip compressed files.
+- F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does. (As built, 7b's call goes through `request.newContext` with `SHARED`. The pin asserts that, as recorded in arch-review finding 3.)
+- F9. Withdrawn. The build config does not change, and no variable reaches a build, so a build comparison has no difference to look for. F13 and F10 take its place.
 - F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) asserts four things:
   - no `x-e2e-client-address` anywhere under `/app`;
   - no `198.18.` under `/app/apps`, `/app/packages` or `/app/bin`. Third-party code under `node_modules` is outside this search. Any file added to it later goes in an exact-file allowlist that seceng reviews, never a directory exclusion;
   - no copy of the e2e proxy module;
   - no `/app/apps/web/tests` directory, which pins the `.dockerignore` line by test (seceng 2, 3).
 
-  Red: import the module from a file under `apps/web/src`, put the header name in `vite.config.ts`, or remove `apps/web/tests` from `.dockerignore`.
-- F11. The variant's target is the same expression as `authProxy`'s (seceng 4). Red: build the target host from a variable.
+  Red: import the module from a file under `apps/web/src`, put the header name in `vite.config.ts` or any file under `apps/web/src`, or remove `apps/web/tests` from `.dockerignore`.
+- F11. Kept, now as a unit test of the e2e config, because it carries seceng 4 (the target stays loopback) and F13 cannot check a file under `tests/`. The test loads both configs and asserts four things:
+  - the merged `/api/auth` preview target equals the base config's target;
+  - the merged entry's `configure` is the e2e one, not the base one;
+  - the merged dev proxy equals the base's;
+  - the plugin count is unchanged.
+
+  It also asserts that the e2e config equals the base in everything else (seceng). The two resolved objects are compared with only `preview.proxy['/api/auth']` removed. In particular no `preview.host`, `preview.port` or other proxy key may change, because a preview bound beyond localhost would hand the choice of address to the LAN.
+
+  Red: build the target in the e2e config, or set `preview.host: true` in it.
+- F12. Withdrawn, with the gate it tested: the base config has no preview branch left to test.
+- F13. The base config names nothing e2e. A static test of `apps/web/vite.config.ts` finds none of:
+  - `tests/`,
+  - `client-address`,
+  - `x-e2e-client-address`,
+  - `198.18`,
+  - `POLY_E2E`,
+  - and no dynamic `import(`.
+
+  At build-green, `git diff origin/main -- apps/web/vite.config.ts` is empty. Red: reintroduce d41a0279's import.
+- F14. A tree without `apps/web/tests` builds. The image job's build is that proof: the Docker build stage has no `tests/`. Red: d41a0279's config, which frontend-143 measured failing with `UNRESOLVED_IMPORT`. Measured green on the base config (`vite build` exit 0 with `tests/` removed).
+
+**What is withdrawn, so that qa deletes it rather than leaving it red:**
+- **F5, F9 and F12.** Their test cases go:
+  - in `apps/web/tests/unit/client-address.test.ts`: every case that sets `POLY_E2E_CLIENT_ADDRESS_HEADER`, calls the base config's function form, or reads the `__polyE2eClientAddressLoads` counter;
+  - in `tests/ci/e2e-address.test.ts`: the case that asserts a `db`-job step building `apps/web` with and without the variable;
+  - all of `tests/ci/build-compare.test.ts`.
+- **devops' `infra/ci/build-compare.mjs`**, and any `ci.yml` step for it. They are withdrawn unbuilt; if either exists, it is deleted.
+- **The load counter** at the top of `client-address.ts`, along with the `POLY_E2E_CLIENT_ADDRESS_HEADER` comments in it and in `serve.ts`.
+
+**Gate.** `apps/web/vite.config.ts` is no longer a changed deploy path, so it no longer makes this loop's gate class full. The class stays full through the loop's other paths (`.github/workflows/`, `infra/ci/`, `tests/workflow/`, `pnpm-workspace.yaml`). The lead runs the full gate either way.
 
 **What keeps the real limit, in every form:**
 - `rate-limit.spec.ts`, with its present assertions, the real 60 s window and the shared address.
