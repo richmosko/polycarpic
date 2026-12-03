@@ -709,14 +709,12 @@ Add new decisions ABOVE this comment, newest first.
 **Why failed tries and 400 days:** the per-address limit lives in memory and sees one address at a time, so nothing durable shows a guessing attack or one address trying several people; alerts and any later blocking need that data. Addresses are personal data, so the record has a retention period: 400 days covers a full year plus a margin (the lead's reading of seceng's proposal); a shorter period was offered and not taken.
 **Approved by:** the Principal (2026-11-17), on seceng's recommendation.
 
-### 2026-11-17 — The picomatch advisory is exempted from the dependency audit until 2026-12-17
-**Decision:** CI's dependency audit ignores GHSA-fc5q-39xc-vjpf (`picomatch`, high, no patched release) and nothing else, through `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` (PR #134). `tests/ci/audit-exemption.test.ts` fails if the ignore list is anything but that one advisory, if the date is after 2026-12-17, or if `picomatch` appears in the production install. On or before that date someone checks for a fixed release and either removes the entry or moves the date.
-**Why:** the advisory failed the `lint` job on every pull request and on `main`. `picomatch` is in development and CI tools only; the app image installs production dependencies and has none (`pnpm audit --prod --audit-level high` exits 0, checked by the lead and seceng). The attack needs an attacker-written pattern, and ours are in our own config files, so the worst case is a hung CI job.
-**Alternatives considered:**
-- Force a fixed version — none exists; an unreleased patch would run unreviewed code in CI.
-- Audit production dependencies only — hides every future advisory in the tools that build the images.
-- Wait for a fix — every pull request stays blocked with no date known.
-**Approved by:** the Principal (2026-11-17), on seceng's brief.
+### 2026-12-03 — The dependency audit runs with no exemption; the picomatch exemption is removed (POLY-143)
+**Decision:** `pnpm audit --audit-level high` runs in CI with an empty ignore list. The 2026-11-17 exemption for GHSA-fc5q-39xc-vjpf (`picomatch`) is removed ahead of its 2026-12-17 date. `tests/ci/audit-exemption.test.ts` now fails if any advisory is ignored in `pnpm-workspace.yaml` or `package.json`, and still fails if `picomatch` reaches the production install or the web bundle.
+**Why:** the advisory was withdrawn on 2026-11-18, the day after the exemption was written ("not a security issue", per the GitHub advisory page and OSV; seceng's read, `process/cairn/reviews/POLY-143/security-read.md` §3). No patched release exists and none is needed: the lockfile still holds `picomatch` 4.0.7, in development and CI tools only. The audit passed without the exemption on CI runs 47193564807, 47196043311 and 47200667417. An exemption that is no longer needed only hides the next advisory.
+**Alternatives considered:** leaving the entry until its date (a dated exemption nobody needs still silences the audit for that advisory).
+**Approved by:** the Principal (2026-12-03, in the POLY-143 scope), on seceng's review.
+**Supersedes:** the 2026-11-17 entry that exempted the advisory until 2026-12-17.
 
 ### 2026-11-19 — Only `app` and `staging` live under the app's domain; a DNS check enforces it before real data
 **Decision:** the risk that a sibling address under the app's domain plants a sign-in cookie is accepted, with a rule and a check. The rule: under the domain there are only `app` and `staging`, no wildcard record and no alias to an outside service. The check: before the first deploy that holds real household data, a step lists the domain's DNS records through Cloudflare's API and stops if it finds anything else. The rule and the check are built in POLY-97 and the check joins the deploy gate. SECURITY carries the remaining risk as an Open Risks row.
@@ -1376,3 +1374,9 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** removing only the `with` parameter from the redirect (refused by seceng: the body, the cookie and a typed code still answer the question, and SECURITY would read truer than the system); fixing it inside POLY-181 (roughly doubles the loop; the lead's guess, $50–90, not measured); its own loop before POLY-M1 closes (same work, one more merge cycle).
 **Revisit when:** POLY-155 starts; R-40 closes with it.
 **Approved by:** Principal (2026-12-02: "option 1").
+
+### 2026-12-03 — `pnpm pre-pr` runs the dependency audit and the secret scan on the developer's machine (POLY-143)
+**Decision:** the pre-PR check runs `pnpm audit --audit-level high` and the gitleaks scan of the branch locally, as CI does. The scan uses the installed `gitleaks` only at the version CI's step pins (read from `ci.yml`), with CI's arguments, `--redact`, and every `GITLEAKS_*` variable removed; a missing or different version fails the step by name and nothing is downloaded. The installed binary's checksum is not verified; CI's checksummed scan remains the control that blocks a merge.
+**Why:** the audit sends the lockfile's package names and versions to the registry, and the repository is public, so it discloses nothing new. The scan was left to CI until CI run 47193564807 failed on a finding that a 0.2 s local scan would have caught.
+**Alternatives considered:** leaving both to CI (each miss costs a 15-minute run); downloading the pinned scanner locally (a check that downloads and runs a binary is a larger risk than the one it removes); skipping the step when the version differs (a skip reports green without having scanned).
+**Approved by:** the Principal (2026-12-03: "keep running it"; "yes, add the secret scan to pre-pr"), on seceng's review.
