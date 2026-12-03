@@ -11,18 +11,14 @@
 // vite.config.ts is the function form of defineConfig; it loads the module (a dynamic import) only for isPreview === true AND the variable exactly '1'.
 // vite.config.ts: with env POLY_E2E_CLIENT_ADDRESS_HEADER=1 the preview's '/api/auth' entry is e2eAuthProxy; without it, today's authProxy
 // (the e2e header is not read). `server.proxy` (vite dev) is today's authProxy in both cases.
-import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfigFromFile } from 'vite';
+import * as addr from '../e2e/client-address.ts'; // static: the poly/no-computed-import rule; the module exists since the seam landed
 import { describe, expect, it } from 'vitest';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MOD = join(WEB, 'tests', 'e2e', 'client-address.ts');
-const mod = async () => {
-  if (!existsSync(MOD)) throw new Error('apps/web/tests/e2e/client-address.ts does not exist');
-  return (await import(MOD)) as { E2E_ADDRESS_HEADER: string; e2eClientAddress(v: unknown): string | undefined; addressFor(w: number, n: number): string; e2eAuthProxy(t: string): { configure(p: unknown): void } };
-};
+const mod = async () => addr as unknown as { E2E_ADDRESS_HEADER: string; e2eClientAddress(v: unknown): string | undefined; addressFor(w: number, n: number): string; e2eAuthProxy(t: string): { configure(p: unknown): void } };
 
 type Out = { headers: Map<string, string>; setHeader(k: string, v: string): void; removeHeader(k: string): void };
 const outbound = (): Out => { const headers = new Map<string, string>(); return { headers, setHeader: (k, v) => void headers.set(k.toLowerCase(), v), removeHeader: (k) => void headers.delete(k.toLowerCase()) }; };

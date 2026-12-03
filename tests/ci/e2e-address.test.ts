@@ -53,8 +53,18 @@ describe('support.ts: the fixture, the per-address ledger (A7, A8)', () => {
     expect(src()).toMatch(/quiet\([^)]*\)[\s\S]{0,400}(shared|SHARED)/);
   });
   it('lists the tests that wait on purpose in one place, with a reason each (S2)  [red if: a wait from an unlisted test cannot be told from a listed one]', () => {
-    expect(src()).toMatch(/(EXPECTED_WAITS|WAITS_ALLOWED|ALLOWED_WAITS)\s*[:=]/);
-    expect(src()).toMatch(/R3\.5/);
+    // ruling at 62e88c9f: the list is apps/web/tests/e2e/expected-waits.json ({ "<exact title path>": "<reason>" }); support.ts imports it and holds no copy
+    const list = JSON.parse(read('apps/web/tests/e2e/expected-waits.json')) as Record<string, unknown>;
+    const entries = Object.entries(list);
+    expect(Array.isArray(list)).toBe(false);
+    expect(entries.length, 'at least the R3.5 test').toBeGreaterThan(0);
+    for (const [title, reason] of entries) {
+      expect(title.trim(), 'a title').not.toBe('');
+      expect(typeof reason === 'string' && reason.trim() !== '', `a reason for ${title}`).toBe(true);
+    }
+    expect(entries.some(([, r]) => /R3\.5/.test(String(r))), 'the R3.5 entry names its rule').toBe(true);
+    expect(src()).toMatch(/expected-waits\.json/);
+    expect(src()).not.toMatch(/EXPECTED_WAITS\s*(:\s*[^=]+)?=\s*\{\s*['"`]/); // no inline copy of the list
   });
 });
 
