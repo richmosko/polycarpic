@@ -69,8 +69,10 @@ class ServedHeaderAndStateSwitcherTests(unittest.TestCase):
     def test_the_csp_header_closes_object_base_and_framing(self):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/DESIGN/", timeout=10) as r:
             csp = r.headers.get("Content-Security-Policy", "")
-        for directive in ("script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"):
+        for directive in ("script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'"):
             self.assertIn(directive, csp, f"CSP is {csp!r}")
+        for weakening in ("'unsafe-inline'", "'unsafe-eval'"):
+            self.assertNotIn(weakening, csp, f"CSP is {csp!r}")
 
     def test_a_styled_screen_state_switcher_works_under_the_csp(self):
         chrome = find_chrome()
