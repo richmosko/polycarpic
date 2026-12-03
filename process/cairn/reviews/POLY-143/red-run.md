@@ -147,4 +147,11 @@ Mutations on the built script, each in the working tree only, restored after (`g
 - empty byTitle reason accepted: 1 red (the bad-reason case).
 - explicit title check dropped (`if (false) bad.push`): 0 red beyond the pin. Redundant defence, as expected once blank keys are refused: a blank-titled wait cannot match any key or spec, so the check is unreachable. Its cases stay covered by addendum (b)'s tests; it is not a guard with teeth.
 
+## Gate 22: run 5, all three legs on 2a38c27e (Docker 29.10.1, caffeinate; files temp/e2e-run/run5/), calls file passed as the third argument
+
+- chromium-1: 167 s (tests 2.8 min), 133 passed; slot-calls.jsonl 76 lines; one wait, R3.5 (198.18.0.54, 67.9 s) by title; slot-waits.mjs exit 0.
+- chromium-2: 104 s (1.7 min), 129 passed; 44 calls lines; one wait, viewer-gate.spec.ts V3 Google at `shared`, `B/sign-in/social`, 21.8 s, by prefix; exit 0.
+- rate-limit: 30 s, 3 passed; 3 calls lines (the fewest, and enough: the control passes); no waits; exit 0.
+Control by hand, no container: chromium-2's and rate-limit's real waits files with the calls path pointed at a missing file: both exit 1 with "no slot calls recorded: the wait record is not being written (<path> holds no slot call with a path), so an empty waits file proves nothing". docker ps empty and 4173 free afterwards.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
