@@ -69,6 +69,13 @@ describe('pre-pr reports every failure in one run', () => {
     expect(tail).toMatch(/B bad/);
     expect(tail).not.toMatch(/C good/);
   });
+  it('P10: a step sees no CI variable, even when the caller has CI=true  [red if: CI is set or inherited, so Linux-only suites throw instead of skipping on a Mac]', () => {
+    const d = repo([{ name: 'Show CI', run: '[ -z "${CI+x}" ]' }]);
+    const r = spawnSync('node', [SCRIPT, '--repo', d, '--workflow', join(d, '.github', 'workflows', 'ci.yml'), '--keys', 'node', '--cairn-run', 'false', '--no-install'],
+      { cwd: d, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', CI: 'true' } });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(r.stdout).toMatch(/pre-pr: green/);
+  });
   it('an all-green run still exits 0 and prints green  [red if: the continue-on-failure change breaks the passing path]', () => {
     const d = repo([{ name: 'Fine', run: 'true' }, { name: 'Also fine', run: 'true' }]);
     const r = run(d);

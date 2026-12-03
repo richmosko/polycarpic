@@ -554,6 +554,20 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+      # POLY-143 S2: a sign-in wait recorded by any test not named in expected-waits.json fails the leg (no file means no waits).
+      - name: Slot waits (only listed tests may wait on a sign-in slot)
+        if: always()
+        run: node infra/ci/slot-waits.mjs apps/web/tests/e2e/.auth/slot-waits.jsonl apps/web/tests/e2e/expected-waits.json
+
+      - name: Upload slot waits
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slot-waits-e2e-${{ matrix.leg }}
+          path: apps/web/tests/e2e/.auth/slot-waits.jsonl
+          retention-days: 30
+          if-no-files-found: ignore
+
       - name: Job report
         if: always()
         run: node infra/ci/job-report.mjs

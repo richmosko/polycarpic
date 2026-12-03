@@ -323,8 +323,10 @@ async function main() {
       console.log(`pre-pr: pnpm install ok (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
     }
 
+    // This check is not CI: CI is never set, and an inherited one is dropped, so suites that must run on Linux in CI skip with their printed reason here.
+    const { CI: _inheritedCi, ...hostEnv } = process.env;
     const baseEnv = {
-      ...process.env, CI: 'true', RUNNER_TEMP: runnerTemp, GITHUB_WORKSPACE: checkout,
+      ...hostEnv, RUNNER_TEMP: runnerTemp, GITHUB_WORKSPACE: checkout,
       GITHUB_OUTPUT: join(scratch, 'github-output'), GITHUB_ENV: join(scratch, 'github-env'), GITHUB_STEP_SUMMARY: join(scratch, 'github-summary'),
     };
     for (const f of [baseEnv.GITHUB_OUTPUT, baseEnv.GITHUB_ENV, baseEnv.GITHUB_STEP_SUMMARY]) writeFileSync(f, '');
