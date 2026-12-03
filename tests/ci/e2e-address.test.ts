@@ -185,7 +185,8 @@ describe('F6 the release image has no Vite', () => {
 describe('F10 nothing e2e reaches the release', () => {
   const image = () => read('infra/ci/image.sh');
   it('image.sh check searches the header name over all of /app, the 198.18. range only in /app/apps, /app/packages and /app/bin, and the proxy module  [red if: any search is removed, or the range search covers node_modules]', () => {
-    expect(image()).toMatch(/x-e2e-client-address/);
+    // The header name is written split in image.sh (so the check does not match its own script): that the search finds it is shown by image-f10.test.ts.
+    expect(image()).toMatch(/\bhdr="\$\(grep -rIl -e \S+ \/app\b/);
     expect(image()).toMatch(/198\\?\.18\\?\./);
     expect(image()).toMatch(/client-address(\.ts|\.js|\b)/);
     const range = image().split('\n').filter((l) => /198\\?\.18\\?\./.test(l)).join('\n');
