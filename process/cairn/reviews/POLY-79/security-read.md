@@ -674,3 +674,50 @@ A diagram's source lives in a committed doc, so injecting one needs a merged PR,
 - Which of the 15 styled screens other than `sign-in-second-step.html` lose behaviour that matters. All 15 carry an inline `<script>`; I tested one.
 - The proposed `default-src` set has not been rendered.
 
+## Build review: 79i hook fixes (F6, filing rule, parent exclusion)
+
+Reviewed bee3eb8a (F6: the union of an author's issues), c8c44303 (the filing rule, plus a format check on `also_held` paths) and 5001680c (parent excluded), all by implementation-lead, against qa's b39493eb. **Verdict: accepted.** qa's `test_hook_pre_push` ran 42 OK here.
+
+### The union and the parent
+
+- **The union never takes in another author's paths.** Issues are grouped by assignee name. The hook passes `also_held` only from the pushing commit-author's own group, and qa tests that another author's sibling is not in the union.
+- **The parent is excluded once the author holds any sub-issue.** 5001680c keeps only the author's ids that have a `parent`, and falls back to the parent only when the parent is all they hold.
+- **An issue without `paths:` does not drop the check to warn-only.** The primary issue is the first one with `paths:`. An `also_held` issue with no `paths:` adds nothing. Since c8c44303, a malformed `also_held` `paths:` exits 2, as a sibling's already does, so it is never silently skipped.
+- **Plain `cairn guard-push <ID>` by hand** never receives `also_held`, which is not a CLI option. It unions same-parent, same-assignee siblings only, and the parent is not a sibling.
+- Defense in depth, not blocking: `cmd_guard_push` trusts that `also_held` belongs to the same assignee. One line checking `other_fm["assignee"] == assignee` would keep a future caller from widening the scope.
+
+**Hand checks.** I ran a throwaway script in the seceng worktree's `temp/`, reusing qa's `PushRepo` harness: real pushes to a bare origin through the real shim and engine. The script was deleted afterwards. Setup: devops-engineer holds the parent `PT-79` (`docs/**`, `lib/**`) and the sub-issues `PT-79e` (`src/**`) and `PT-79h` (`scripts/**`).
+- E. Hook: devops commits `lib/guards.py`, a parent-only path → **refused**, path named.
+- F. Hook: devops commits inside `src/**` and `scripts/**` → passes.
+- G. **By hand**, `cairn guard-push PT-79e` over the same `lib/guards.py` commit → **refused**, path named.
+- H. By hand, `cairn guard-push PT-79` (the parent alone) → passes on the parent's scope.
+
+### The filing rule, judged as a rule
+
+**Rule:** an issue present in the working tree but absent from origin's copy counts as a *filing*, not as stale scope, only when all of these hold:
+- the push comes from the main checkout;
+- a commit **in the pushed range** adds the file;
+- that commit's author email is not an agent's;
+- (the builder's addition) **no** commit in the range is an agent's.
+
+**What it gives up: nothing that the staleness check protected.**
+- That check exists so an agent's commits are never judged against a scope copy that lacks the agent's issue.
+- Under the rule, the range has no agent commit to judge. The lead's own commits were never judged by name.
+- So the exemption only lets through the lead's routine "file a sub-issue and push" flow, which was a false refusal before.
+- **I would not have loosened it differently, and the builder's stricter "no agent commit anywhere in the range" is the right form.** Without it, a lead push that also carries a teammate's commits would judge those commits against a scope missing the new issue.
+
+**Hand-checked, including the case qa could not write red:**
+- A. Main checkout, the new issue file **left uncommitted** (no commit in the range adds it), alongside a lead commit → **refused** with `git fetch origin`.
+- B. Main checkout, the filing commit made **after** the pushed sha (pushing `<earlier sha>:feature/…`), so the adding commit is outside the range → **refused** with `git fetch origin`.
+- C. Main checkout, the lead's filing commit plus a qa-engineer commit in the same range → **refused** (mixed range).
+- D. A linked worktree whose filing commit carries a forged non-agent author (`richmosko`) → **refused**. The exemption is main-checkout-only, so forging the email gains nothing from a worktree.
+
+**What the rule still trusts:**
+- The main-checkout test (`--git-dir` = `--git-common-dir`). A teammate's tooling is confined to its worktree.
+- The local remote-tracking ref used for `tracking..sha`. A stale ref widens the range, which can only add agent commits and so refuse: it fails closed. A forged ref is the known Q3 limit.
+
+### Not verified
+
+- E–H and A–D ran in throwaway repos built by qa's harness, not against this repository's real tracker.
+- I did not run E and G against bee3eb8a (before 5001680c) to see them red. qa's b39493eb corrected test covers the fault direction.
+
