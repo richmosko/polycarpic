@@ -406,3 +406,12 @@ Cosmetic, not a finding: line 2 of `slot-waits.mjs` still shows the two-argument
 
 ### Not verified
 - The exact request pnpm 12 sends (the endpoint and the body's fields), beyond package names and versions.
+
+---
+
+## Follow-ups (the lead files them at close)
+
+- **`infra/ci` ships in the runtime image (P3).** `Dockerfile` copies the build stage's whole `/app` into the runtime, and `.dockerignore` does not drop `infra/`. So the CI scripts are in the production image: the deploy-real sweep, the image checks and the pre-PR check. The app runs none of them.
+  - This is least privilege and SBOM noise, not a hole: the files hold no secrets, and reading them needs code execution in the container.
+  - Fix: copy into the runtime stage only what `bin/polycarpic` needs, or exclude `infra/ci` in `.dockerignore` after checking that nothing in the image calls it.
+- **`process/cairn/reviews/POLY-150/build-review.md:157` quotes the dummy auth-secret fixture.** It is the same value as the POLY-150 and POLY-143 `.gitleaksignore` entries. gitleaks does not flag that line today, since it has no keyword context. Reword it so the fixture is named, not quoted, so that a rule update cannot turn it into a new finding.
