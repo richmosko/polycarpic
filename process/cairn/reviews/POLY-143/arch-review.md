@@ -107,3 +107,17 @@ I read the code only; nothing was run. **Verdict: accept.** Findings 7 to 10 are
     - The ci.yml step runs `if: always()` and is followed by an upload of the file per leg (`if-no-files-found: ignore`). This matches the ruling.
     - One thing to watch on the first dispatch, not a finding: the `rate-limit` leg runs the same check. If any of its specs reaches `slot()` and waits, those lines carry titles that are not in the list, and the leg fails. The list, or the spec, is then the fix.
 25. **The loosened `ci-e2e.test.ts` exit rule.** The allowed `exit 0` line may now carry one exact prefix, `echo "E2E_STEP_SKIPPED=1" >> "$GITHUB_ENV"; `, which is optional and anchored, before the echo. Nothing else is admitted. The rule still requires `grep -q '@poly/web'` and that the line sits before the install. Accepted.
+
+---
+
+# Build review: frontend-143's rebuild, read at e25eb002 (POLY-143e)
+
+Read against item 2 as ruled at 46c6bc30. I read the code only; nothing was run. **Verdict: accept.**
+
+26. **The base config.** `apps/web/vite.config.ts` has an empty diff against `origin/main`. Nothing on the shipped path names the header, the address range, the variable or `tests/`. A `git grep` of `apps`, `infra` and `.github` at e25eb002 finds no `POLY_E2E` and no load counter. This is what F13 and the empty-diff pin require.
+27. **The e2e preview config.** `tests/e2e/vite.preview.config.ts` is exactly `mergeConfig(base, { preview: { proxy: { '/api/auth': e2eAuthProxy(target) } } })`. Its `target` is read from the base config's own `/api/auth` entry, never built (seceng 4, F11). It sets no `host`, `port` or `strictPort`, and touches no other key (seceng's F11 equality).
+28. **`serve.ts`.** Only the main preview runs `vite preview --config tests/e2e/vite.preview.config.ts`. It passes `--port <port> --strictPort` on the command line, as it did before this loop, and no `--host`. The build and the provider stacks use the shipped config. A3 holds by structure: no environment variable is involved.
+29. **`client-address.ts`.** The load counter and the variable comments are gone, and the header comment names its one importer.
+30. **`expected-waits.json`.** It holds three entries: R3.5 and the rate-limit spec's two tests, each keyed by its full title path with a reason. This matches item 2. Whether the keys equal Playwright's reported titles exactly is proven on the first dispatch run, where a mismatch fails that leg.
+
+Proof still owed at build-green: the first `serve.ts` run through `--config` with F2 and F7 green, and F11 and F14 green.
