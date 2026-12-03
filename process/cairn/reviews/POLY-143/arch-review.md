@@ -241,3 +241,41 @@ I read the code only; nothing was run. **Verdict: accept.** Nothing here conflic
 
     - The leg guard and the slot-wait check passed on all three legs. Every leg is under the 360 s warn, so the shard split stays at two.
     - `guard` (a quoted fixture) and `image` (F10 matched its own script) failed. Both are fixed above, and the image fix is shown on a real image.
+
+---
+
+# The receiver race fix and the local secret scan, at a7c02d79
+
+I read the code only; nothing was run. **Verdict: accept.** No findings.
+
+48. **The receiver fix: 7f615fea, with `test_otel_receiver_session_vanish.py`.**
+    - `live_session_ids` treats a session file that vanishes between the listing and the read as no longer recorded. It treats a sessions directory that vanishes between `is_dir()` and the listing as empty.
+    - Only `FileNotFoundError` is swallowed, plus `NotADirectoryError` on the directory. A permission error still raises, and a test pins that.
+    - A session that has just ended is in fact absent, so the answer is true, not a guess.
+    - The tests cover:
+      - a control with no vanish;
+      - one entry vanishing;
+      - all entries vanishing;
+      - the directory vanishing;
+      - the permission error;
+      - the reap continuing past a vanished session;
+      - a session ending between its probe and its removal.
+    - No ruling covers the receiver. The fix matches the race in run 47196043311 and nothing wider.
+49. **The local secret scan, P11: a7c02d79 against item 1's addendum.**
+
+    | Ruled | Built |
+    |---|---|
+    | Pin from the step's `V=` line, never restated | `/^V=(\d+\.\d+\.\d+)$/` over the step's lines; exactly one, or refused (exit 2) |
+    | CI's invocation line exact, or refuse | The literal line must occur exactly once, or refused (exit 2) |
+    | A missing binary, or another version, fails by name, with no skip and no download | Both FAIL, naming the pin and what is installed; no `curl` or `wget` in the path |
+    | `v` removed once, then an exact compare | `.replace(/^v/, '')` and then `!==`. Tests show a lower patch fails, a longer string that starts with the pin fails, and `vv` fails |
+    | CI's exact arguments, in the clean checkout | `['git','--redact','--no-banner','--log-opts', '<merge-base>..HEAD', '.']`, run in `checkout` |
+    | No report file | No report flag; a test shows the repository is untouched |
+    | `GITLEAKS_*` removed | Filtered from the scan's environment, with a positive control showing the recorder sees one when it is passed directly |
+    | A finding fails this step only | P9 holds; a test shows the next step and the other jobs still run |
+    | "left to CI" drops gitleaks | Yes, and it says "nothing else" when the list is empty |
+
+    - P1 and P7 now list the step as run, with `--redact`. The CI step itself is unchanged.
+    - The step's own `env:` (event, PR base, dispatch base) is not passed to the scan, which is correct because the code it feeds does not run here.
+    - An empty merge base fails the step, naming `git fetch origin main`.
+    - `gitleaks version` runs with the unfiltered environment. Only the scan is filtered, which is what was ruled. No `GITLEAKS_*` variable changes the version output. Not a finding.
