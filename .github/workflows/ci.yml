@@ -760,7 +760,9 @@ jobs:
 
       - name: Sign-in route count from the source list (the image check's expected value; POLY-186)
         id: routes
-        run: echo "count=$(node infra/ci/auth-route-count.mjs)" >> "$GITHUB_OUTPUT"
+        run: |
+          count="$(node infra/ci/auth-route-count.mjs)"
+          echo "count=${count}" >> "$GITHUB_OUTPUT"
 
       - name: Built-image check (no package manager, non-root)
         env:
