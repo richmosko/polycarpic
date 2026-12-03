@@ -223,3 +223,15 @@ inside a word is not a comment; a backslash-newline does not hide a second start
 1 red at f3f0a513. With `user.name architect` in the worktree and `GIT_AUTHOR_NAME=seceng` in the environment, a
 staged architect comment commits (`0 == 0`); the guard reads `git config user.name`, not the author the commit
 will carry. Green: config and environment agreeing on the comment's author passes.
+
+## Slice 13: author holding several issues in the family (architect F6), hook at f78a5b25
+
+`cd scripts/cairn/tests && python3 -m unittest test_hook_pre_push.AuthorHoldingSeveralIssuesTests`: 3 ran, 1 red.
+devops-engineer holds PT-79 (docs/**), PT-79e (src/**) and PT-79h (scripts/**); one commit in each: refused
+today (`1 != 0`, "guard-push: outside paths", each issue judged on its own scope). Green and held: a commit
+outside all three is refused and named (`lib/stray.py`), and qa-engineer's `tests/**` is not in the union.
+The family sits in the seed commit (`seed_extra`): see the finding below.
+
+Finding at f78a5b25 (not covered by a test): a push whose commits FILE a new sub-issue is refused, even
+for the lead (`pre-push: PT-79h is in your working tree but not in origin's copy ... run git fetch`), because the
+new issue file is not yet in the remote-tracking copy. Filing sub-issues on the feature branch is the lead's normal move.

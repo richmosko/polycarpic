@@ -41,6 +41,9 @@ def author_env(name):
 
 
 class PushRepo(unittest.TestCase):
+    def seed_extra(self):
+        """Hook for subclasses: more issue files in the seed commit."""
+
     def setUp(self):
         tmp = helpers.make_empty_tmp_dir(self)
         self.tmp = tmp
@@ -64,6 +67,7 @@ class PushRepo(unittest.TestCase):
         write_issue(self.data_dir, "PT-79", "team-lead", paths=("process/**",), title="Umbrella")
         write_issue(self.data_dir, "PT-79c", "qa-engineer", paths=("tests/**",), parent="PT-79")
         write_issue(self.data_dir, "PT-79e", "devops-engineer", paths=("src/**",), parent="PT-79")
+        self.seed_extra()
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "seed", env=author_env("richmosko"))
         self.hooks_path = ".githooks"
@@ -142,6 +146,39 @@ class AuditedPushTests(PushRepo):
         self.commit(self.root, "qa-engineer", "tests/ok.py")
         r = self.push(self.root)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class AuthorHoldingSeveralIssuesTests(PushRepo):
+    """Architect's F6: devops-engineer holds the parent (PT-79) and two
+    sub-issues (PT-79e, PT-79h). Each push is judged against the union of the
+    author's issues in the family, not against any one of them."""
+
+    def seed_extra(self):
+        # the family is on origin from the first push (a push that files a new
+        # sub-issue is a separate question, see the hand-off)
+        write_issue(self.data_dir, "PT-79", "devops-engineer", paths=("docs/**",), title="Umbrella")
+        write_issue(self.data_dir, "PT-79e", "devops-engineer", paths=("src/**",), parent="PT-79")
+        write_issue(self.data_dir, "PT-79h", "devops-engineer", paths=("scripts/**",), parent="PT-79")
+
+    def test_commits_inside_a_sub_issue_and_inside_the_parent_only_pass(self):
+        self.commit(self.root, "devops-engineer", "src/a.py")
+        self.commit(self.root, "devops-engineer", "docs/x.md")
+        self.commit(self.root, "devops-engineer", "scripts/b.sh")
+        r = self.push(self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_a_commit_outside_every_issue_of_the_author_is_refused_and_named(self):
+        self.commit(self.root, "devops-engineer", "src/a.py")
+        self.commit(self.root, "devops-engineer", "lib/stray.py")
+        r = self.push(self.root)
+        self.assertRefused(r, "lib/stray.py")
+        self.assertNotIn("src/a.py", r.stderr)
+
+    def test_another_authors_sibling_paths_are_not_in_the_union(self):
+        """qa-engineer's PT-79c owns tests/**; devops-engineer touching it is a stray."""
+        self.commit(self.root, "devops-engineer", "tests/x.py")
+        r = self.push(self.root)
+        self.assertRefused(r, "tests/x.py")
 
 
 class ScopeSourceTests(PushRepo):
