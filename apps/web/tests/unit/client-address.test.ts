@@ -7,7 +7,7 @@
 //   export function e2eAuthProxy(target: string): the preview's '/api/auth' proxy entry; its `configure(proxy)` registers a 'proxyReq'
 //       handler (outbound, incoming) that sets x-forwarded-for from the e2e header when it is valid, else from the socket address
 //       (an ::ffff: prefix stripped, as authProxy does today), and ALWAYS removes the e2e header from the outbound request.
-// vite.config.ts: with env POLY_E2E_CLIENT_ADDRESS=1 the preview's '/api/auth' entry is e2eAuthProxy; without it, today's authProxy
+// vite.config.ts: with env POLY_E2E_CLIENT_ADDRESS_HEADER=1 the preview's '/api/auth' entry is e2eAuthProxy; without it, today's authProxy
 // (the e2e header is not read). `server.proxy` (vite dev) is today's authProxy in both cases.
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -78,6 +78,24 @@ describe('F2 / F4 the proxy handler: the e2e address replaces the forwarded one,
   });
 });
 
+describe('F11 the variant\'s target is loopback and the same expression as authProxy\'s (seceng 4)', () => {
+  it('e2eAuthProxy keeps the target it is given and has no host of its own  [red if: the host is built from a variable]', async () => {
+    const m = await mod();
+    const e = m.e2eAuthProxy('http://127.0.0.1:3456') as unknown as { target: string; changeOrigin?: boolean };
+    expect(e.target).toBe('http://127.0.0.1:3456');
+  });
+  it('with the variable set the preview target is http://127.0.0.1:<AUTH_PUBLIC_PORT>, whatever other host-like variables say  [red if: a variable other than the port reaches the host]', async () => {
+    const saved = { ...process.env };
+    Object.assign(process.env, { POLY_E2E_CLIENT_ADDRESS_HEADER: '1', AUTH_PUBLIC_PORT: '4567', AUTH_PUBLIC_HOST: 'evil.example', AUTH_HOST: 'evil.example', E2E_AUTH_HOST: 'evil.example' });
+    try {
+      const r = await loadConfigFromFile({ command: 'serve', mode: 'production' }, join(WEB, 'vite.config.ts'), WEB);
+      const entry = r!.config.preview!.proxy!['/api/auth'] as { target: string };
+      expect(entry.target).toBe('http://127.0.0.1:4567');
+      expect((r!.config.server!.proxy!['/api/auth'] as { target: string }).target).toBe('http://127.0.0.1:4567');
+    } finally { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); }
+  });
+});
+
 describe('F5 vite.config.ts: the preview honours the header only when serve.ts set its variable', () => {
   async function previewConfigure(env: Record<string, string | undefined>): Promise<(p: unknown) => void> {
     const before = { ...process.env };
@@ -89,22 +107,22 @@ describe('F5 vite.config.ts: the preview honours the header only when serve.ts s
     } finally { for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k]; Object.assign(process.env, before); }
   }
   const incoming = { headers: { 'x-e2e-client-address': '198.18.0.9' }, socket: { remoteAddress: '127.0.0.1' } };
-  it('with POLY_E2E_CLIENT_ADDRESS=1 the header is honoured  [red if: the variable does not switch the seam on]', async () => {
-    expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS: '1' }), incoming).headers.get('x-forwarded-for')).toBe('198.18.0.9');
+  it('with POLY_E2E_CLIENT_ADDRESS_HEADER=1 the header is honoured  [red if: the variable does not switch the seam on]', async () => {
+    expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS_HEADER: '1' }), incoming).headers.get('x-forwarded-for')).toBe('198.18.0.9');
   });
   it('without the variable the header is ignored and the socket address is used  [red if: the seam is on by default]', async () => {
-    expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS: undefined }), incoming).headers.get('x-forwarded-for')).toBe('127.0.0.1');
+    expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS_HEADER: undefined }), incoming).headers.get('x-forwarded-for')).toBe('127.0.0.1');
   });
-  it('any value but "1" leaves it off (0, true, empty)  [red if: any set value turns it on]', async () => {
-    for (const v of ['0', 'true', '']) expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS: v }), incoming).headers.get('x-forwarded-for'), v).toBe('127.0.0.1');
+  it('any value but exactly "1" leaves it off (0, true, " 1", "1 ", yes, empty)  [red if: any truthy value turns it on]', async () => {
+    for (const v of ['0', 'true', ' 1', '1 ', 'yes', '11', '']) expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS_HEADER: v }), incoming).headers.get('x-forwarded-for'), v).toBe('127.0.0.1');
   });
   it('vite dev (server.proxy) never honours it, with the variable set  [red if: the dev server shares the e2e variant]', async () => {
-    const before = process.env.POLY_E2E_CLIENT_ADDRESS;
-    process.env.POLY_E2E_CLIENT_ADDRESS = '1';
+    const before = process.env.POLY_E2E_CLIENT_ADDRESS_HEADER;
+    process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = '1';
     try {
       const r = await loadConfigFromFile({ command: 'serve', mode: 'development' }, join(WEB, 'vite.config.ts'), WEB);
       const dev = (r!.config.server!.proxy!['/api/auth'] as { configure: (p: unknown) => void }).configure;
       expect(pass(dev, incoming).headers.get('x-forwarded-for')).toBe('127.0.0.1');
-    } finally { if (before === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS; else process.env.POLY_E2E_CLIENT_ADDRESS = before; }
+    } finally { if (before === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS_HEADER; else process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = before; }
   });
 });

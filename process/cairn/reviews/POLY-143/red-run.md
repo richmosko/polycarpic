@@ -33,14 +33,25 @@ Result: Test Files 6 failed, Tests 52 failed | 174 passed (226). The 174 are the
 ## Gate 3: item 2, F1 to F10 (held back from the push until seceng-143 agrees the ruling)
 
 Commands (no server, no browser): `pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/e2e-address.test.ts` and, from apps/web, `pnpm exec vitest run tests/unit/client-address.test.ts` (apps/web/vitest.config.ts now also includes `tests/unit/*.test.ts`; Playwright's testDir is tests/e2e and its default pattern also matches `*.test.ts`, so vitest files must not live there).
-- tests/unit/client-address.test.ts (F1, F2 and F4 against the proxy handler with a fake outbound request, F5 through `loadConfigFromFile` of vite.config.ts): 8 red, 3 pass. Red: `apps/web/tests/e2e/client-address.ts does not exist` (7), the preview does not honour the header with POLY_E2E_CLIENT_ADDRESS=1 (1). Passing controls: no variable means the header is ignored, a value other than "1" leaves it off, vite dev never honours it.
+- tests/unit/client-address.test.ts (F1, F2 and F4 against the proxy handler with a fake outbound request, F5 through `loadConfigFromFile` of vite.config.ts): 8 red, 3 pass. Red: `apps/web/tests/e2e/client-address.ts does not exist` (7), the preview does not honour the header with POLY_E2E_CLIENT_ADDRESS_HEADER=1 (1). Passing controls: no variable means the header is ignored, a value other than "1" leaves it off, vite dev never honours it.
 - tests/ci/e2e-address.test.ts (F6, F8, F9, F10, the support.ts contract): 8 red, 3 pass. Red: support.ts exports no `test`, no per-address ledger, no wait list; image.sh has no vite/header/198.18/module search; no db-job build-parity step; Dockerfile `--prod` and F8's "every spec that calls slot() imports test from support.ts" fail. Passing controls: rate-limit.spec.ts takes Playwright's own `test`, second-step-misc 7b has its own request context and no e2e header, the Dockerfile's last stage names no vite.
-- apps/web/tests/e2e/client-address.spec.ts (F2 recorded under 198.18.0.x with a forged x-forwarded-for, F3 sixth call 429 and a second address answered, F7 passkey and send-code fetches carry the header): written, NOT run (no seam to run against, and no browser run was called). They need the build; show them red by running the spec with `POLY_E2E_CLIENT_ADDRESS` unset in serve.ts.
+- apps/web/tests/e2e/client-address.spec.ts (F2 recorded under 198.18.0.x with a forged x-forwarded-for, F3 sixth call 429 and a second address answered, F7 passkey and send-code fetches carry the header): written, NOT run (no seam to run against, and no browser run was called). They need the build; show them red by running the spec with `POLY_E2E_CLIENT_ADDRESS_HEADER` unset in serve.ts.
 
 ## Gate 4: items 4b and 4c (static reds, shown before the fix)
 
 - `tests/ci/db-areas.test.ts` (4b): `web-server-timers` added to the ops row of the pinned table first: 4 red (the area table and the three selector unions), green once `infra/ci/changes.mjs` lists the new file and the file exists.
 - `tests/ci/db-harness.test.ts` R1 (4c): 2 red on the old tree: `no file under tests/db assigns process.pid arithmetic to a port name` (named auth-service-main.test.ts and second-step-screens.test.ts) and `helpers/free-port.ts does not exist`; the detector's own self-check (flags the old forms, leaves `pid % 90` ids alone) passes. After the fix: tests/ci db-harness, db-areas, db-filter-imports 146 passed.
 - Note found on the way: tests/ci's C5 detector reads every parallel tests/db file for the cluster-wide setting command, so the converted gate-check test spells it in two parts.
+
+## Gate 5: seceng's 11 conditions (security-read.md § "Ruling review at fd439baa"), added after the ruling was agreed
+
+Variable renamed to `POLY_E2E_CLIENT_ADDRESS_HEADER` in every test and in this file. Added, all red on the parent sha:
+- F5: set to `true`, `0`, ` 1`, `1 `, `yes`, `11` leaves it off (unit). F11: the variant's target is `http://127.0.0.1:<AUTH_PUBLIC_PORT>` whatever host-like variables say (unit, 1 red).
+- F10 (tests/ci/e2e-address.test.ts): the 198.18. search names /app/apps, /app/packages, /app/bin and not node_modules; `image.sh` asserts /app/apps/web/tests is absent and `.dockerignore` lists apps/web/tests; `vite.config.ts` names neither the header nor 198.18 and holds the variable name and a dynamic import.
+- P3 (pre-pr): four secret / github.token fixtures refused with exit 2, the value never filled from the environment; P7: gitleaks listed as skip with "CI runs it over the PR range".
+- D1: a dispatch base that exists but is not an ancestor of HEAD exits 1, writes nothing; the true ancestor still gives run=false.
+- Item 5: eight more full-gate paths (packages/config, packages/db/src, hooks.server.ts, lib/server, .gitleaksignore, pnpm-workspace.yaml, pnpm-lock.yaml, a nested package.json), one case each; red now because `--gate` does not exist, and each case names the rule whose deletion turns it red.
+- F9's byte-stability precondition (two builds without the variable hash the same) is the builder's to show before F9 is trusted; it is not a static test.
+- Counts now: cairn-changes, pre-pr, e2e-address 35 red of 39; client-address unit 9 red of 13; changes.test.ts 25 red of 118.
 
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.

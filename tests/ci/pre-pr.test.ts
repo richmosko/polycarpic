@@ -88,6 +88,27 @@ describe('pre-pr --plan: derived from ci.yml, never listed (P1 to P3)', () => {
     expect(r.code).toBe(2);
     expect(r.err).toMatch(/Some new action/);
   });
+  it('P3 a step whose env or run holds a secret or the github token is refused by name, never filled from the local environment (seceng 7)  [red if: the secret is taken from process.env, or the step runs]', () => {
+    for (const [what, step] of [
+      ['env secret', { name: 'Uses a secret', env: { T: '${{ secrets.DEPLOY_KEY }}' }, run: 'echo s' }],
+      ['run secret', { name: 'Run secret', run: 'echo ${{ secrets.DEPLOY_KEY }}' }],
+      ['env github.token', { name: 'Token env', env: { GH_TOKEN: '${{ github.token }}' }, run: 'echo t' }],
+      ['run github.token', { name: 'Token run', run: 'curl -H "Authorization: ${{ github.token }}" x' }],
+    ] as const) {
+      const f = fixture((w) => { w.jobs.lint!.steps!.push({ ...step }); });
+      const r = spawnSync('node', [SCRIPT, '--plan', '--keys', ALL, '--cairn-run', 'true', '--workflow', f], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', DEPLOY_KEY: 'LEAKED', GITHUB_TOKEN: 'LEAKED', GH_TOKEN: 'LEAKED' } });
+      expect([what, r.status]).toEqual([what, 2]);
+      expect(r.stderr).toContain(step.name);
+      expect(r.stdout + r.stderr).not.toContain('LEAKED');
+    }
+  });
+  it('P7 the gitleaks step is listed as skip with the reason "CI runs it over the PR range"; its step in ci.yml is untouched  [red if: the SKIP entry is dropped, or the reason changes (seceng 6)]', () => {
+    const p = plan();
+    const row = p.out.split('\n').map((l) => l.split('\t')).find((r) => r[1] === 'guard' && /gitleaks/i.test(r[2] ?? ''));
+    expect(row, 'a gitleaks row in the guard plan').toBeDefined();
+    expect(row![0]).toBe('skip');
+    expect(row![3]).toContain('CI runs it over the PR range');
+  });
   it('P3 an unresolvable `${{ }}` in a step env is refused  [red if: the expression is passed through as text]', () => {
     const f = fixture((w) => { w.jobs.lint!.steps!.push({ name: 'Secret env', env: { X: '${{ secrets.NOPE }}' }, run: 'echo s' }); });
     const r = exec(['--plan', '--keys', ALL, '--cairn-run', 'true', '--workflow', f]);

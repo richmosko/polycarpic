@@ -63,6 +63,15 @@ describe('cairn-changes.sh (D1)', () => {
       expect(r.err).toMatch(/base/i);
     }
   });
+  it('a dispatch base that is an unrelated commit (not an ancestor of HEAD) exits 1 and writes nothing, never run=false  [red if: any 40-hex sha that exists is accepted (seceng 8)]', () => {
+    const { dir, base } = repo(['apps/web/a.ts']);
+    const unrelated = git(dir, 'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'unrelated'); // a root commit on no branch: exists, not an ancestor of HEAD
+    const r = detect(dir, { EVENT_NAME: 'workflow_dispatch', BASE: unrelated });
+    expect(r.code).toBe(1);
+    expect(r.wrote).toBe('');
+    expect(r.err).toMatch(/ancestor|base/i);
+    expect(detect(dir, { EVENT_NAME: 'workflow_dispatch', BASE: base }).wrote, 'control: a true ancestor still works').toBe('run=false');
+  });
   it('a 40-hex base that is not in the repository exits 1, never run=false  [red if: a failed diff falls through to false]', () => {
     const { dir } = repo(['apps/web/a.ts']);
     const r = detect(dir, { EVENT_NAME: 'workflow_dispatch', BASE: 'e'.repeat(40) });

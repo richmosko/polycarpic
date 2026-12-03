@@ -202,6 +202,15 @@ describe('changes.mjs --gate: the lighter-gate classifier (POLY-143 item 5)', ()
     ['process/WORKFLOW.md', 'process/WORKFLOW.md dropped (workflow loops means the process workflow too)'],
     ['process/TRACKER.md', 'process/TRACKER.md dropped'],
     ['.githooks/pre-push', '.githooks/ dropped'],
+    // seceng 9: security-relevant code outside the listed paths; delete the rule to see its case red
+    ['packages/config/src/index.ts', 'packages/config/ dropped (the loader that refuses development mode in a release image)'],
+    ['packages/db/src/pool.ts', 'packages/db/src dropped (roles, pools, startup checks)'],
+    ['apps/web/src/hooks.server.ts', 'web\'s security gate dropped'],
+    ['apps/web/src/lib/server/limiter.ts', 'web\'s server-side limiter dropped'],
+    ['.gitleaksignore', 'the secret scanner\'s ignore list dropped'],
+    ['pnpm-workspace.yaml', 'pnpm-workspace.yaml dropped (dependency policy)'],
+    ['pnpm-lock.yaml', 'pnpm-lock.yaml dropped (dependency changes)'],
+    ['packages/ui/package.json', '**/package.json dropped (a nested manifest)'],
   ];
   for (const [p, mutation] of FULL) {
     it(`${p} -> gate=full  [red if: ${mutation}]`, () => {

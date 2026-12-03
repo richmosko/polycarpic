@@ -74,28 +74,42 @@ describe('F6 the release image has no Vite', () => {
 });
 
 describe('F9 the build is the same with and without the e2e variable', () => {
-  it('a step in the db job builds apps/web with and without POLY_E2E_CLIENT_ADDRESS and compares a sha256 over apps/web/build  [red if: the step is removed, or builds once]', () => {
-    const s = steps(wf('ci.yml').jobs.db!).find((x) => /POLY_E2E_CLIENT_ADDRESS/.test(x.run ?? '') && /sha256/.test(x.run ?? ''));
+  it('a step in the db job builds apps/web with and without POLY_E2E_CLIENT_ADDRESS_HEADER and compares a sha256 over apps/web/build  [red if: the step is removed, or builds once]', () => {
+    const s = steps(wf('ci.yml').jobs.db!).find((x) => /POLY_E2E_CLIENT_ADDRESS_HEADER/.test(x.run ?? '') && /sha256/.test(x.run ?? ''));
     expect(s, 'a db-job step comparing the two builds').toBeDefined();
     const run = s!.run!;
     expect(run).toMatch(/apps\/web\/build/);
     expect(run.match(/(vite build|--filter @poly\/web (exec )?build|turbo run build)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(run).toMatch(/POLY_E2E_CLIENT_ADDRESS=1/);
+    expect(run).toMatch(/POLY_E2E_CLIENT_ADDRESS_HEADER=1/);
   });
 });
 
 describe('F10 nothing e2e reaches the release', () => {
-  it('image.sh check looks for the header name, the 198.18. test range and the proxy module under /app  [red if: any of the three searches is removed]', () => {
-    const src = read('infra/ci/image.sh');
-    expect(src).toMatch(/x-e2e-client-address/);
-    expect(src).toMatch(/198\\?\.18\\?\./);
-    expect(src).toMatch(/client-address(\.ts|\.js|\b)/);
+  const image = () => read('infra/ci/image.sh');
+  it('image.sh check searches the header name over all of /app, the 198.18. range only in /app/apps, /app/packages and /app/bin, and the proxy module  [red if: any search is removed, or the range search covers node_modules]', () => {
+    expect(image()).toMatch(/x-e2e-client-address/);
+    expect(image()).toMatch(/198\\?\.18\\?\./);
+    expect(image()).toMatch(/client-address(\.ts|\.js|\b)/);
+    const range = image().split('\n').filter((l) => /198\\?\.18\\?\./.test(l)).join('\n');
+    for (const d of ['/app/apps', '/app/packages', '/app/bin']) expect(range, d).toContain(d);
+    expect(range).not.toMatch(/node_modules/);
+  });
+  it('image.sh check asserts /app/apps/web/tests does not exist, and .dockerignore excludes apps/web/tests  [red if: the .dockerignore line is removed, or the existence check is dropped (seceng 2)]', () => {
+    expect(image()).toMatch(/\/app\/apps\/web\/tests/);
+    expect(read('.dockerignore').split('\n').map((l) => l.trim().replace(/\/$/, ''))).toContain('apps/web/tests');
+  });
+  it('vite.config.ts names neither the header nor the address range  [red if: the config that ships as text in /app carries them, so F10 is red from the start (seceng 1)]', () => {
+    const cfg = read('apps/web/vite.config.ts');
+    expect(cfg).not.toMatch(/x-e2e-client-address/i);
+    expect(cfg).not.toMatch(/198\.1[89]/);
+    expect(cfg).toMatch(/POLY_E2E_CLIENT_ADDRESS_HEADER/);
+    expect(cfg).toMatch(/import\(/);
   });
   it('no file under apps/web/src names the e2e module or its header  [red if: product code imports the e2e proxy module]', () => {
     const walk = (d: string): string[] => readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
     for (const f of walk('apps/web/src').filter((p) => /\.(ts|js|svelte)$/.test(p))) {
       const src = read(f);
-      expect(src, f).not.toMatch(/x-e2e-client-address|tests\/e2e|client-address\.ts|POLY_E2E_CLIENT_ADDRESS/);
+      expect(src, f).not.toMatch(/x-e2e-client-address|tests\/e2e|client-address\.ts|POLY_E2E_CLIENT_ADDRESS_HEADER/);
     }
   });
 });
