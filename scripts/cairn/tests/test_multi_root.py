@@ -668,7 +668,7 @@ class MultiRootSSETests(MultiRootServerTestCase):
         self.addCleanup(sock.close)
         sock.settimeout(5)
         sock.sendall(
-            b"GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+            f"GET /api/events HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nConnection: close\r\n\r\n".encode("ascii")
         )
         buf = b""
         while b"\r\n\r\n" not in buf:
