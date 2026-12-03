@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-143
 blocked_by: []
 assignee: devops-engineer
-paths: [.github/workflows/**, infra/ci/**, scripts/**, package.json, pnpm-lock.yaml, process/WORKFLOW.md, docs/INFRA/**, tests/ci/**, tests/infra/**, process/cairn/reviews/POLY-143/**]
+paths: [.github/workflows/**, infra/ci/**, scripts/**, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, process/WORKFLOW.md, docs/INFRA/**, tests/ci/**, tests/infra/**, tests/workflow/**, process/cairn/reviews/POLY-143/**]
 stage: execute
 estimate.cost_usd: "35.00"
 estimate.gate_cycles: 3
