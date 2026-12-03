@@ -71,7 +71,7 @@ A shim plus a `cairn hook-pre-push` subcommand. Git passes one stdin line per re
    - In a linked worktree, refuse when `git config --worktree user.name` is unset, or is not a role stem in `.claude/agents/*.md`.
 7. `--no-verify` needs the Principal's word, asked through the lead, each time; the lead does not hold that authority. The protocol text says so (79h).
 
-**`core.hooksPath`.** The shared `.git/config` holds an absolute path today. Resolving `cairn.py` per worktree (item 1) makes the absolute and relative values behave alike, so `.claude/settings.json` is unchanged. The `pre-commit` shim gets the same resolution (79f).
+**`core.hooksPath`.** The shared `.git/config` holds the relative `.githooks`, written by the SessionStart hook, so each worktree runs its own checkout's hooks. Resolving `cairn.py` per worktree (item 1) keeps the hook and the code it calls from one checkout, under either value. `.claude/settings.json` is unchanged. The `pre-commit` shim gets the same resolution (79f).
 
 **Tests (red on the fault unless marked positive):**
 - A role-named author touching a stray file → refused.
@@ -203,5 +203,5 @@ Tests:
 - The `--cc --name-only` output on a real evil merge.
 - Why the Mermaid test skips on CI.
 - Whether gitleaks flags the bundle, and whether `<br/>` survives strict mode.
-- What wrote the absolute `core.hooksPath`.
+- What wrote the absolute `core.hooksPath` seen at the start of the loop. It reads relative now.
 - Line and test counts in the draft were estimates.
