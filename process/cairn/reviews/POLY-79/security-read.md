@@ -476,3 +476,58 @@ So the rule stops the careless case: a teammate's pathspec commit sweeping up so
 - Whether git passes an `--author` override to the pre-commit hook's environment.
 - That the renaming scenario passes. It follows from the code (`committer` is read from config, and any role name is accepted). I did not run it.
 
+## Build review: 79i
+
+Reviewed the pre-push hook at f78a5b25 (implementation-lead): `.githooks/pre-push` and `scripts/cairn/cairnlib/hooks_push.py`. Also the GIT_AUTHOR_IDENT hardening at cca21205 and the helper move at 9557b2e2.
+
+**Verdict: accepted.** Part 3's conditions 1–4 and the force-push refusal are met, and all ten red-on-fault cases have tests. qa's `test_hook_pre_push` ran 29 OK here.
+
+### Part 3 conditions
+
+| Condition | Result |
+|---|---|
+| 1: one name rule (rule (a)), enforced at the identity check | Met. In a linked worktree, the worktree-scope `user.name` must equal a stem in `.claude/agents/`. A suffixed name, a non-role name, and an unset name are each refused. Authors are matched to assignees by exact name. |
+| 2: select by the commits' authors, not the pusher; refuse an agent author with no family issue | Met. Every distinct `%an`/`%ae` in `merge-base(origin/main, sha)..sha` is judged against the issue that author holds in the branch's family. An `@agents.polycarpic.local` author holding no issue there is refused. The lead's `richmosko` commits select nothing, and the lead pushing a teammate's stray commit is refused. |
+| 3a: an issue in the working tree but missing from the remote copy → refuse | Met. The message says to fetch. |
+| 3b: linked worktree with no remote-tracking ref → refuse; working-tree fallback only in the main checkout | Met. Scope (`config.yml` plus every family issue) is copied out of `refs/remotes/origin/<branch>` into a temp dir and judged from there. A `paths:` widened only in the working tree is therefore refused. |
+| 4a: a shared-config `user.name` → refuse | Met, in every checkout. |
+| 4b: the shim filters out non-`feature/*` refs before calling cairn; a feature push from a linked worktree with no `cairn.py`, or a cairn without the subcommand, refuses | Met. The main checkout exits 0 in both cases. |
+| Force-push | Met. A remote sha that is not an ancestor of the pushed sha is refused, and so is a remote sha whose object is missing locally. |
+| Linked-worktree detection | `--git-dir` vs `--git-common-dir`, both resolved with `pwd -P` in the shim, and the shared `is_linked_worktree` in the body. Not a path match. |
+| A Python exception in the hook body | The shim passes on the non-zero exit, so the push is refused: it fails closed. |
+
+**GIT_AUTHOR_IDENT (cca21205).** guard-commit now takes the committer name from `git var GIT_AUTHOR_IDENT`. That is the name the commit records, and it honours `GIT_AUTHOR_NAME`. So the config-versus-environment split I raised in "79f fixes" is closed. An unset identity yields an empty name, which refuses every header: it fails closed.
+
+### Live run in the seceng worktree
+
+I drove the real `.githooks/pre-push`, feeding git's stdin lines by hand. Nothing was pushed, and no ref, config or file was left changed: `git status` was clean afterwards.
+
+| Input | Result |
+|---|---|
+| Fast-forward `feature/poly-79-…` line (bcfc8071 → e2a8d6d2), seceng identity | rc 0 |
+| Non-fast-forward: local f78a5b25 over remote e2a8d6d2 | rc 1, "not a fast-forward … never force-push" |
+| Remote ref `refs/heads/worktree-seceng-79` | rc 1, refused by the shim before cairn runs |
+| `phase/probe` | rc 0, passed without calling cairn |
+| `feature/poly-999-nobody`, no remote-tracking ref, linked worktree | rc 1, "scope is never read from your working tree here" |
+| **`scripts/cairn/cairn.py` moved aside, feature push line** | **rc 1, "cairn.py is missing in this linked worktree -- merge main". It fails closed.** The file was restored at once. |
+
+I did not run the shared-config `user.name` case live, because setting it would change the lead's checkout. qa's `test_a_local_scope_user_name_is_refused` covers it.
+
+### What the hook still does not stop
+
+1. **`git push --no-verify`**, or `-c core.hooksPath=/dev/null`. The hook is skipped entirely.
+2. **A forged author.** A teammate can set its git name to another role, or commit with a forged `--author` or environment. The commit is then judged against that role's `paths:`. A non-agent email (for example the Principal's) is never judged at all.
+3. **A forged remote-tracking ref.** `git update-ref refs/remotes/origin/<branch> <sha>` makes any committed scope the "published" scope. The hook never fetches, so it cannot tell.
+4. **Editing the worktree's own `cairn.py`.** The body runs from the branch under work, so a teammate can rewrite it. The shim lives in the lead's checkout, but it executes the worktree's cairn.
+5. **Pushes outside `refs/heads/feature/`.** `phase/*`, `fix/x`, `Feature/…` and any other name pass unchecked. Finish-time `check_feature_branch_invariant.py` catches an extra branch on origin; it does not audit its contents.
+6. **The lead's own commits, and human-assigned issues.** Neither is ever audited by name, as before.
+7. **A push from any other path.** The GitHub web UI, `gh api`, or another clone without the hooks.
+8. **Stale scope that is narrower or wider at origin than at the last fetch.** The hook judges the last-fetched copy. A narrower origin gives a false pass until the next fetch; a wider origin gives a false refusal.
+
+Against all eight, the controls that hold are server-side: branch protection on `main`, the required `cairn` check, gitleaks over every commit, and review of the PR diff. The hook makes the careless path, a push that ignores a refusal (POLY-150), impossible without a deliberate `--no-verify`. It does not make the hostile path any harder.
+
+### Not verified
+
+- That git exposes a `git commit --author` override to the pre-commit hook's `git var`. If it does not, guard-commit judges against the configured name for that one form.
+- The forged remote-tracking ref case. It was not run, because it would write a ref into the shared store; it is reasoned from the code.
+
