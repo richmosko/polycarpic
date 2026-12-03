@@ -207,7 +207,7 @@ const tee = (child: ReturnType<typeof spawn>, file: string) => {
   for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]] as const) stream?.on('data', (d: Buffer) => { appendFileSync(path, d); out.write(d); });
   return child;
 };
-const run = (args: string[], extra: Record<string, string> = {}) => tee(spawn('pnpm', ['exec', ...args], { cwd: web, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...appEnv, ...extra } }), 'web.log');
+const run = (args: string[]) => tee(spawn('pnpm', ['exec', ...args], { cwd: web, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...appEnv } }), 'web.log');
 // The sign-in service starts before `vite preview` and is waited for on /api/auth/ok (R1.7).
 // POLY-150 R4: through auth-entry.ts, the real service with the delivery stand-in as its one injected dependency.
 const service = tee(spawn('node', [join(here, '..', '..', '..', '..', 'tests', 'db', 'helpers', 'auth-entry.ts')], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...authEnv } }), 'auth.log');
@@ -223,8 +223,8 @@ const build = run(['vite', 'build']);
 build.on('exit', (code) => {
   if (code !== 0) { service.kill(); providerStacks.stop(); stop(); process.exit(code ?? 1); }
   providerStacks.startWeb();
-  // POLY-143: only this preview takes the per-test client address (vite.config.ts); the build and the provider stacks never do.
-  const preview = run(['vite', 'preview', '--port', String(port), '--strictPort'], { POLY_E2E_CLIENT_ADDRESS_HEADER: '1' });
+  // POLY-143: only this preview runs the e2e config that takes the per-test client address; the build and the provider stacks use the shipped config.
+  const preview = run(['vite', 'preview', '--config', 'tests/e2e/vite.preview.config.ts', '--port', String(port), '--strictPort']);
   const done = () => { preview.kill(); service.kill(); providerStacks.stop(); stop(); process.exit(0); };
   process.removeListener('SIGTERM', early);
   process.removeListener('SIGINT', early);
