@@ -52,6 +52,35 @@ if devops shows (c) costs more than one output and one env line. Either costs no
    `build` or `siblings` calls runs `node`, `pnpm`, `npm`, `npx` or `corepack`, read from the script, not only the
    workflow text. Red on today's `image.sh`.
 
-## Review of the build
+## Review of the build @ `3556c9c0`
 
-_Part 2: pending the sha._
+**Verdict: accept with one must-fix (F1) and one should-fix (F2).** Read: the diff `1d26a4fb..3556c9c0` in full. Run in a
+clean install of this worktree: `tests/ci` shared-script-setup, auth-route-count, image-job-gating, build-main-only,
+build-workflow (67 pass) and `tests/infra/build-pins-poly100.test.ts` (18 pass). One mutant run (F1). No container suite.
+
+**Criterion 4 met.** `build` gains one `env:` entry and nothing else: no permission, secret, action, `run:`, network
+fetch or install. `release-lint` gains one `run:` step and one output, stays `permissions: {contents: read}`, frozen
+lockfile, no new action. No install is added anywhere, so lifecycle-script blocking is unchanged. `image.sh check` runs no
+host `node` and validates `EXPECTED_ROUTES` against `^[1-9][0-9]*$` before any `docker` call; the value reaches the
+container only after that. Conditions 1 to 4 met; condition 5 met except F1. The `ci.yml` `image` job's setup is now
+ungated: a `contents: read` PR job with the lockfile-keyed store cache C-81 allows. Cost only, accepted.
+
+**F1 (must-fix): the wiring of the count is not pinned.** `countViolations` accepts any `needs.*.outputs.*` reference.
+Mutant run: the `auth_routes` line deleted from `release-lint`'s `outputs:` leaves all 70 tests green; on `main` the
+check then gets an empty value and fails after the push, which is this issue's incident again. By reading the regex,
+`needs.siblings.outputs.postgres` or a renamed step id pass too. Required, each shown red on its mutant: `build`'s check
+step reads exactly `needs.release-lint.outputs.<k>`; `release-lint` is in `build.needs`; `release-lint.outputs.<k>` is
+`steps.<s>.outputs.count`; step `<s>` exists, runs `infra/ci/auth-route-count.mjs`, and comes after the install.
+
+**F2 (should-fix): the count step hides its own failure.** `echo "count=$(node infra/ci/auth-route-count.mjs)"` exits 0
+when node fails, so `release-lint` passes and `build` fails later, after the push, naming `EXPECTED_ROUTES` instead of
+the cause. Assign first, then echo (`n="$(node …)"` fails the step under the default `bash -e`), in both workflows.
+
+**Note (accepted, no change needed):** `runsHostTool` sees a tool after `^ ; & | ( $(` only, not after `then`, `do`,
+`exec`, `env` or `xargs`. It is a guard against mistakes, not a boundary; the review of `build` and `siblings` is.
+
+**What ran in run 47208645349.** The failed step's log shows the runner's preinstalled Node (v24) stopping with
+`ERR_MODULE_NOT_FOUND` for `better-auth` inside `ModuleJob.syncLink`, the linking phase. ES modules resolve and link the
+whole graph before any module body is evaluated, so nothing ran: no third-party code, and not the body of
+`route-policy.ts` either. No `node_modules` existed in the checkout. The app digest was pushed (the step before), but it
+has no scan, SBOM or attestation, so C-83's verify refuses it.
