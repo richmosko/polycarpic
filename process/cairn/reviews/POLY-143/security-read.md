@@ -241,3 +241,54 @@ Findings (none blocks):
 ### Not verified
 - That http-proxy's `proxyReq` `removeHeader` takes effect before the request leaves. F4 on the main stack is the proof, and I have not seen that run.
 - The other 12 spec diffs, beyond the `test` import and the `slot` signature.
+
+---
+
+## Build review: 143d at 7d4c85e3
+
+**Accept, with one finding to fix before the verdict (1) and two test pins (2).**
+
+### C21: the token step now runs `infra/ci/cairn-changes.sh`
+
+**What the token is.** The job's `github.token`: `contents: read` and `actions: read` on this repository, expiring with the job.
+
+**Where it is.** It sits in the environment of the whole step, so every process the script starts inherits it: `git`, `grep`, `tr` and `node infra/ci/anchor.mjs`. That holds on every path, including a dispatch. build-notes.md's "a dispatch never reaches the token" is true of `anchor.mjs` (called only for `pull_request` with `ANCHOR=1`), but not of the token itself.
+
+**What is new: nothing an attacker could not already reach.**
+- Before, the step's code was inline in `ci.yml`; now it is a script file. Both come from the same checked-out commit, so whoever can change one can change the other, and the token's reach is the same.
+- `inputs.base` reaches the script only as an environment variable, never as `${{ }}` in the `run:` body, so it cannot inject shell.
+- Inside the script it is used only for the emptiness test and the error message. It must then pass `^[0-9a-f]{40}$` before the first `git` command, and after that it appears only quoted.
+- Only someone with write access can dispatch, and they can already push code.
+
+So C21's change is acceptable. But the test pins only the caller's name, and the safety rests on three facts it does not hold:
+
+2. **Pin these in `tests/ci` (ci-workflow or cairn-changes), each shown red:**
+   - (a) The token step's `run:` is exactly `bash infra/ci/cairn-changes.sh`, with no `${{` in it. Red if: `${{ inputs.base }}` is interpolated into the body.
+   - (b) `cairn-changes.sh` names `GH_TOKEN` nowhere and runs no network client (`curl`, `wget`, `gh`, `nc`). Its only `node` call is `node infra/ci/anchor.mjs`. Red if: a `curl` line is added.
+   - (c) In the script, the 40-hex check and the ancestor check both come before the first `git diff` that uses `$BASE`. Red if: the regex check is moved below the diff.
+
+### C19: one `merge-base --is-ancestor "$BASE" HEAD`: accepted
+
+It is condition 8's base check, not a second anchor rule. It validates the base and never decides ledger-only. The anchor lookup is still only in `anchor.mjs`, and `ci.yml` holds no ancestry check. Not loosened in substance.
+
+### Conditions 7 to 10
+- **7, met.** `pre-pr.mjs` `resolveEnv` resolves only `runner.temp` and the one base expression; any other `${{ }}`, `secrets.*` and `github.token` included, is refused by name. A `${{` in a `run:` body is refused. The token step is in `SKIP`, and locally the script runs with `ANCHOR=0`, so `anchor.mjs` is never called.
+- **8, met.** A base that is not 40 lowercase hex exits 1; so does one that is not an ancestor of `HEAD`, or not in the repository. Neither writes to `GITHUB_OUTPUT`.
+- **9, met.** `GATE_FULL` holds all eight paths. `(^|/)package\.json$` matches every `package.json`.
+- **10, met.** WORKFLOW → Pre-PR gate carries the sentence word for word.
+
+### F10 in `infra/ci/image.sh`
+It meets conditions 1 to 3:
+- `/app/apps/web/tests` must be absent;
+- the header name is searched over all of `/app`;
+- `198.18.` is searched only in `/app/apps`, `/app/packages` and `/app/bin`;
+- no `client-address*` file is allowed;
+- the container runs with no network, no capabilities and `no-new-privileges`.
+
+1. **The control does not prove the search sees the web bundle.** It finds `AUTH_ROUTES` under `/app/packages` only. Every search sends its errors to `/dev/null`. So a `/app/apps/web/build` the image user cannot read, or that grep skips, would make all three searches pass blind. The bundle is the most likely place for the seam to leak.
+
+   Fix: add a second control that finds a string known to be in the server bundle, for example `grep -rIl -e x-sveltekit-version /app/apps/web/build/server` must be non-empty, or exit 1. Shown red by pointing the control at a string that is absent.
+
+### Not verified
+- That `classify()`'s `deploy` key covers `Dockerfile` and `.dockerignore` (gate=full). Not re-read here.
+- That the new tests for P3 and condition 8 pass on this sha. I read the code, not a run.
