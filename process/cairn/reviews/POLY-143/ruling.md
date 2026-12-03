@@ -77,29 +77,66 @@ This guard is a **failing** budget. That is a deliberate exception to POLY-96's 
 
 ## 3. The deploy check's 600-second step
 
-The ruling for this item waits for devops-143's reading of the cause of the 595 to 605 s "Real deploy" step. A fix is in scope only if it is cheap and sits outside the security-sensitive parts of the deploy path (scope.md). This section is filled in by an addendum once the finding is on the branch.
+**Cause.** The 605 s is real work and real waits (devops finding, run 46790526575):
+- 266 s: one `2-rollback` case waiting out the production rollback window (`HEALTH_WAIT = 120`, `infra/ops/lib/stack.py:12`), then the restore's health wait. The test asserts that the window was at least 120 s.
+- 124 s: two kill/restore cases (C28, B7).
+- 213 s: part 1 (first deploy, the web served by the real app, the auth memory burst).
+
+**No change in this loop.** The rollback window is **not** made configurable for tests. An override of `HEALTH_WAIT` would be a knob in the deploy path that could shorten the production rollback window. The test's 120 s floor is the proof that the window holds. `deploy-real` runs only when deploy paths change, and on those runs any saving below about 560 s (where `db` and `e2e chromium-1` end) buys nothing.
+
+**The one option that needs no ruling: share the Postgres and Caddy derivative build with the `image` job (about 100 s).** It is worth a follow-up issue, but not this loop. It is not trivial in either form:
+- A `needs: image` dependency with the images handed over as an artifact would put `deploy-real` behind the `image` job's 12 minutes, which is worse than today.
+- The workable form is a shared Buildx layer cache (`type=gha`) that both jobs read. That brings cache scope and cache poisoning into an image a real deploy test runs, and needs seceng's look at the cache's trust boundary.
+
+It becomes worth doing once item 2 lands. With the sign-in waits gone, `deploy-real`'s 760 s would be the critical path by about 3 min on deploy-touching runs, so 100 s off it is visible `(unmeasured)`. Proposed as a P3 follow-up under the area umbrella.
 
 ---
 
 ## 4. The database job
 
-**4a. `gate-check.test.ts` (150 s, 293 tests, one clone each).** The gate prints one `FAIL` line per broken control and exits 1 on any `FAIL`. So plants that touch different objects can share a clone:
-- Each `Plant` gains a `target` field (the object the plant alters). Plants are grouped into batches with no target in common. Each batch gets one clone, all its plants are applied, the gate runs once, and the test asserts **set equality** between the batch's `FAIL` lines and the expected lines. Extra lines fail the batch, and so do missing ones. A plant that breaks a second control therefore fails its batch and has to move to a batch of its own. The rule polices itself.
-- Each plant **class** (object missing, RLS off, trigger dropped, trigger disabled, grant, definer, and so on) keeps one single-plant test on its own clone that asserts exit 1 and exactly that line. That proves the exit code per class, which a batch cannot.
-- The two pass tests stay as they are.
-- Rejected: applying plants inside a rolled-back transaction on one clone. `gate-check.sh` owns the psql call, so the plant would have to ride into the gate's session, which tests an invocation production never makes.
-- Target: about −80 to −100 s of worker time, about −30 s of wall (qa estimate, `(unmeasured)`).
+**4a. `gate-check.test.ts` (150 s, 293 tests, one clone each): one clone, each plant in a rolled-back transaction.**
 
-Proof, each shown red:
-- G1. Delete one check from a scratch copy of `gate-check.sql`. The batch holding its plant fails and names the plant.
-- G2. Replace one plant's SQL with `SELECT 1`. Set equality fails on the missing line.
-- G3. A static assertion in the file: no two plants in a batch share a target. Red: give two plants the same target.
+**The form.** The file clones one database. A single psql process (`-X -tA -v ON_ERROR_STOP=0`, so one failing plant does not stop the rest) is fed a generated script. For each plant the script runs:
+
+`\echo @@N`, `BEGIN;`, the plant, `SELECT 'applied:N';`, the text of `infra/postgres/gate-check.sql`, `ROLLBACK;`
+
+- The script is split into about three chunks so that no single psql call comes near the test timeout.
+- `beforeAll` parses the output by marker. `it.each(plants)` keeps every named test, and each asserts:
+  - `applied:N` is present (a plant that fails to apply fails its own test),
+  - a `FAIL` line is present,
+  - the plant's expected string is present,
+  - and `gate: pass` is absent.
+- The gate text is read from the file at run time and is never copied into the test.
+- Estimate: 150 s down to 25 to 45 s of file time (qa, `(unmeasured)`).
+
+**Is this equal proof? Yes, with five conditions.**
+
+What does not change:
+- The gate reads the catalog and the data through the same SQL, so a plant made earlier on the connection is visible to it. That is the claim the prototype must show.
+- `now()` is the same in the plant and the gate, as it is per plant today.
+
+What this form leaves unproven, and how each gap is covered:
+1. *Exit code.* `gate-check.sh` is not on the batch path, so its exit mapping is not checked per plant. It stays proven end to end by the about 9 own-clone tests qa lists (the pass case, poly_backup, the three positive twins, the two poly_owner tests, the two script tests). In addition, **one plant per class** goes through the real script on its own clone and asserts exit 1. The classes are: object missing, RLS off, trigger dropped, trigger disabled, table grant, column grant, EXECUTE to PUBLIC or a role, SECURITY INVOKER, owner, the `pg_proc` body edit, the mail row and the purge rows. That is about 12, not qa's 3: a class that never reaches the script's exit mapping is a class whose refusal the deploy never shows.
+2. *No plant escapes the rollback.* A static assertion refuses any plant containing `COMMIT`, `END`, `ROLLBACK`, `ALTER SYSTEM`, `CONCURRENTLY` or `VACUUM` (case-insensitive, on word boundaries). The `402 days old` plant is rewritten without its own `BEGIN`/`COMMIT`.
+3. *State is restored after every plant.* The script ends with one more gate run outside any transaction. The test asserts it prints exactly `gate: pass`. A sentinel `gate: pass` after every 25 plants localises a leak.
+4. *Every plant still runs.* The test asserts the plant count equals the count before the restructure (284). A plant cannot drop out of the table silently.
+5. *Same output as today.* Each plant's `FAIL` lines are compared with the per-clone run, in the prototype below.
+
+**What the prototype must show, before the full conversion.** It uses 10 plants covering at least: trigger drop, trigger disable, table grant, column grant, EXECUTE to PUBLIC, SECURITY INVOKER, the `pg_proc` body edit, RLS off, the unsent mail row, and the rewritten 402-day row.
+- Pr1. Each plant's `FAIL` lines from the transactional batch are byte-identical to its lines from today's per-clone path. The diff is recorded in the build-green comment.
+- Pr2. After the batch, the gate on the shared clone prints `gate: pass`.
+- Pr3. A plant with a syntax error fails its own test (no `applied:N`), and the next plant still passes.
+- If Pr1 differs for any plant, that plant keeps a clone of its own, and the build-green comment says which plants and why.
+
+**Proof after the conversion, each shown red:**
+- G1. Delete one check from a scratch copy of `gate-check.sql`. Its plant fails.
+- G2. Replace one plant's SQL with `SELECT 1`. Its test fails on the missing `FAIL` line.
+- G3. Add `COMMIT;` to one plant. The static assertion refuses it.
+- G4. Make one plant leak, by running it outside the transaction in a scratch copy. The final `gate: pass` assertion fails.
 
 **4b. The 60 s hung-handler wait.** No test-only deadline. The `R4: the timers, driven (B16)` describe needs no database and no cluster state: it starts the product's `startWebServer` on port 0 with a fake handler. It moves out of `web-server-limits.test.ts`, which is in `SERIAL`, into a new `tests/db/web-server-timers.test.ts` in the parallel project. The new file is added to `DB_AREAS.ops.tests`. The real 10, 30 and 60 s timers and their bounds stay unchanged.
 
-The 512-socket and RSS test stays in `SERIAL`, which is the reason that file is serial. Effect: about −60 s off the serial tail (timing-rank row 2: 67.7 s file, 60 s test), and 60 s more on one parallel worker `(unmeasured)`.
-
-This removes the need for seceng to review a test-only deadline in this item.
+S7 (the 512-socket and RSS test, on port 3000) keeps `web-server-limits.test.ts` in `SERIAL`, so the serial list that `tests/ci/db-harness.test.ts` pins does not change. Effect: about −40 to −45 s of db wall time `(unmeasured)`: −60 s off the serial tail, and 60 s more on one parallel worker. Test-only scaled deadlines are deferred, and nothing is built for them in this loop.
 
 Proof:
 - T1. Set the hung-handler timer to 120 s in a scratch copy of `apps/web/src/ops/server.ts`. The moved test goes red.
@@ -160,5 +197,6 @@ In every job that sets `JOB_START`, the `Start clock` step is `steps[0]`, ahead 
 2. Item 2: should the leg guard **fail** at 80% of the cap, departing from POLY-96's warn-only budgets? I rule yes. This needs the lead's acceptance.
 3. Item 1: should the `guard` job's three node-only steps (pins, no experiments, bidi) also run in `pre-pr`? They take seconds. I left them out because they are outside the scope as written.
 4. Item 1: does "Infra lint fixtures" need `docker compose` on the host? `(unmeasured)`. If it does, the local Compose version must equal the pin, or the check fails with that message.
-5. Item 4b: moving the timers test makes seceng's review of a test-only deadline unnecessary for this item. Please confirm the requirements seceng is writing cover item 2 only.
-6. `second-step-gates.test.ts` and `helpers/second-step.ts` derive ids from `pid % 90` and `pid % 97`, so two workers can collide. This is not a port, and I left it out of scope. Should it go to the deferred list?
+5. Item 4a: I ask for about 12 end-to-end class plants, not the 3 qa proposed. Each one costs a clone, about 6 s in total `(unmeasured)`.
+6. Item 3: should the shared derivative-build cache be filed as a P3 follow-up under the area umbrella?
+7. `second-step-gates.test.ts` and `helpers/second-step.ts` derive ids from `pid % 90` and `pid % 97`, so two workers can collide. This is not a port, and I left it out of scope. Should it go to the deferred list?
