@@ -129,7 +129,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
-            "frame-ancestors 'none'; img-src 'self' data:; font-src 'self'",
+            "frame-ancestors 'none'; img-src 'self' data:; font-src 'self'; form-action 'self'",
         )
         super().end_headers()
 
