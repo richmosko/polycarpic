@@ -531,3 +531,41 @@ Against all eight, the controls that hold are server-side: branch protection on 
 - That git exposes a `git commit --author` override to the pre-commit hook's `git var`. If it does not, guard-commit judges against the configured name for that one form.
 - The forged remote-tracking ref case. It was not run, because it would write a ref into the shared store; it is reasoned from the code.
 
+**Pre-push hook in use.** The push of this review (6eee3fcb) ran the hook (`GIT_TRACE` shows `run_command: .githooks/pre-push origin …`) and passed.
+
+`core.hooksPath` in the shared `.git/config` is now the **relative** `.githooks`, so each worktree runs its own branch's shim. A worktree whose branch predates the hook has no `pre-push` file and pushes unchecked. The absolute value did not have this fail-open. It goes away once every branch carries the hook after the merge.
+
+## Build review: 79h comment and backslash fixes, skip reasons
+
+Reviewed 53b48249 (`.claude/hooks/_test_run_shared.py`) and bb07ced5 (`scripts/cairn/run_tests.py`), both by devops-engineer. **Verdict: accepted.** The two gaps ruled into this loop in "79h newline fix" are closed.
+
+**53b48249.** One scanner pass now:
+- drops a `#` comment that starts a word (after whitespace, `;`, `|`, `&` or `(`), up to the newline, so an apostrophe inside it opens no quote;
+- joins an unquoted backslash-newline as a line continuation;
+- when quotes do not balance at the end, re-scans with every newline ending any open quote, so the result fails closed.
+
+I probed the build's `is_unsanctioned_full_run` with 15 shapes. As before, the command strings were read from a file, because the live hook matches them on the command line. All 15 gave the expected result.
+- **Refused:**
+  - the apostrophe-in-comment shape, and the same with a comment-only first line;
+  - `;# it's fine` before the cairn run;
+  - a stray apostrophe in an `echo` line before the cairn run;
+  - `a#b`: a mid-word `#` is not a comment;
+  - the earlier dotted, `-p` and `-vstests` shapes, and the plain cairn run.
+- **Passed:**
+  - a sanctioned run split with backslash-newline (the false refusal is gone);
+  - a sanctioned run with a trailing `# don't worry`;
+  - a quoted newline;
+  - a quoted `#`;
+  - the `'don'\''t'` idiom.
+
+The `#` rule matches the shell's own: a comment starts only at the start of a word. So dropping it cannot hide text the shell would run. The fallback can falsely refuse a command whose quotes really are unbalanced; that fails closed and needs no change.
+
+**bb07ced5.**
+- Child runs gain `-v`, and `SKIP <file>: <test>: <reason>` lines are printed before the summary. The counts are still parsed from the same summary lines.
+- The new output is test names and skip reasons that test authors wrote, so it adds nothing sensitive to CI logs.
+- It makes a skip that hides a check, such as the Mermaid line-break test on CI, visible. That is the point of it.
+
+**Unchanged:** heredoc and `-c` bodies fed to a shell remain the known limit recorded in "79h newline fix".
+
+**Tests run here:** `test_test_run_guard_discover` plus `test_run_tests_skip_report`, 42 OK, run from `scripts/cairn/tests` at the branch tip.
+
