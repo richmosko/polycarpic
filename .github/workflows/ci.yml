@@ -501,12 +501,14 @@ jobs:
           E2E_FORCE: ${{ needs.changes.outputs.e2e }}
           PW_ARGS: ${{ matrix.args }}
         run: |
+          # POLY-143 §2: the clock lines the leg guard below reads. The clock starts on the step's first line: the cap covers the browser install too.
+          echo "E2E_STEP_START=$(date +%s)" >> "$GITHUB_ENV"
           if [ -n "$TURBO_SCM_BASE" ]; then
             pnpm exec turbo ls --affected > affected.txt
           else
             pnpm exec turbo ls > affected.txt
           fi
-          if ! grep -q '@poly/web' affected.txt && [ "$E2E_FORCE" != "true" ]; then echo "no e2e task affected"; exit 0; fi
+          if ! grep -q '@poly/web' affected.txt && [ "$E2E_FORCE" != "true" ]; then echo "E2E_STEP_SKIPPED=1" >> "$GITHUB_ENV"; echo "no e2e task affected"; exit 0; fi
           # Browser download comes from the Playwright CDN (a cache hit is a no-op), bounded. System libraries are used as
           # the runner image has them: apt runs only when a launch probe fails, bounded and non-fatal, then the probe
           # runs again and a second failure fails the step.
@@ -521,8 +523,6 @@ jobs:
           # at its limit showed nothing, and a slow run looked like a hang.
           # The leg's arguments (matrix.args) split into words here, quoted at the call.
           read -r -a pw <<< "$PW_ARGS"
-          # POLY-143 §2: the clock lines the leg guard below reads.
-          echo "E2E_STEP_START=$(date +%s)" >> "$GITHUB_ENV"
           if [ -n "$TURBO_SCM_BASE" ] && [ "$E2E_FORCE" != "true" ]; then
             pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list "${pw[@]}"
             echo "E2E_STEP_END=$(date +%s)" >> "$GITHUB_ENV"

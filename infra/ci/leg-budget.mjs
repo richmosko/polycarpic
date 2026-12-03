@@ -4,6 +4,7 @@
 // Env: E2E_STEP_START and E2E_STEP_END (epoch seconds, written to $GITHUB_ENV around the e2e command), BUDGETS_FILE (default
 // infra/ci/budgets.json; key `e2eLeg: {cap, warn, fail}`, cap in seconds, warn and fail as shares of it).
 //   elapsed > fail*cap -> exit 1;  elapsed > warn*cap -> exit 0 with a ::warning:: line;  otherwise exit 0, no output.
+// E2E_STEP_SKIPPED=1 with no E2E_STEP_END is the one exception: the step skipped itself. Any other value of the marker excuses nothing.
 // A missing, empty or non-numeric START or END, END < START, or a missing or invalid e2eLeg entry exits 1: it never reads as "fine".
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,6 +17,8 @@ const epoch = (name) => {
   return Number(v.trim());
 };
 
+// The step writes E2E_STEP_SKIPPED=1 (and no end) on its early exit when no e2e test is affected: that exact marker, with no end clock, passes.
+if (process.env.E2E_STEP_SKIPPED === '1' && process.env.E2E_STEP_END === undefined) process.exit(0);
 const start = epoch('E2E_STEP_START');
 const end = epoch('E2E_STEP_END');
 if (end < start) die(`E2E_STEP_END (${end}) is before E2E_STEP_START (${start})`);

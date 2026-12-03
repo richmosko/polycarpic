@@ -16,8 +16,8 @@
 // A `${{ secrets.* }}` or `${{ github.token }}` is refused by name; nothing is ever filled in from the local environment.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -54,6 +54,9 @@ export const SKIP = {
 // The one step whose body is replaced: CI's runner downloads the linux build, this host needs its own. Same pin file, same sha256 check.
 export const SUBSTITUTE = {
   lint: { actionlint: "downloads the pinned actionlint for this host's platform (infra/ci/actionlint.json), same version and sha256 check as CI" },
+  // The finish tier is the cairn suite's own declared tier for a full run (run_tests.py refuses an un-tiered one). Only this one flag is added, and only to
+  // this exact command: any other body for the step is refused, so nothing else is swallowed.
+  cairn: { 'Run cairn Python suite': { expect: 'python3 scripts/cairn/run_tests.py', append: ' --gate finish', why: 'runs at the declared finish tier (run_tests.py refuses an un-tiered full run)' } },
 };
 const DEFAULT_JOBS = ['lint', 'cairn', 'guard'];
 
@@ -138,8 +141,18 @@ export function makePlan(workflowText, { jobs, keys, cairnRun, validateSkip, ctx
         const on = evalIf(s.if, keys, cairnRun);
         if (!on) { rows.push({ cls: 'skip', job, name, why: 'its if: is false for these change keys' }); reasons.push(`skip  ${job}: ${name}: its if: is false for these change keys`); return; }
         const sub = SUBSTITUTE[job]?.[name];
-        if (sub) reasons.push(`sub   ${job}: ${name}: ${sub}`);
-        rows.push({ cls: 'run', job, name, run: s.run, env: { ...jobEnv, ...env }, substitute: Boolean(sub) });
+        let run = s.run;
+        let subText;
+        if (typeof sub === 'object') {
+          if (s.run.trim() !== sub.expect) throw new Refusal(`the command of this step is not \`${sub.expect}\` any more; the finish-tier flag is added to that exact command only`);
+          run = `${s.run.trim()}${sub.append}`;
+          subText = `sub: ${run}`;
+          reasons.push(`sub   ${job}: ${name}: ${sub.why}`);
+        } else if (sub) {
+          subText = `sub: ${sub}`;
+          reasons.push(`sub   ${job}: ${name}: ${sub}`);
+        }
+        rows.push({ cls: 'run', job, name, run, env: { ...jobEnv, ...env }, substitute: typeof sub === 'string', subText });
       } catch (e) {
         if (!(e instanceof Refusal)) throw e;
         rows.push({ cls: 'refuse', job, name });
@@ -153,26 +166,52 @@ export function makePlan(workflowText, { jobs, keys, cairnRun, validateSkip, ctx
 const sh = (cmd, args, opt = {}) => spawnSync(cmd, args, { encoding: 'utf8', ...opt });
 const git = (repo, ...args) => sh('git', ['-C', repo, ...args]);
 
-function actionlintPath(pinFile) {
+/** Where the downloaded tarballs are kept: the user's cache directory, never the shared temporary directory. */
+export function actionlintCacheDir() {
+  const base = process.env.XDG_CACHE_HOME || (process.platform === 'darwin' ? join(homedir(), 'Library', 'Caches') : join(homedir(), '.cache'));
+  return join(base, 'polycarpic', 'actionlint');
+}
+
+const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+const curlDownload = (url, dest) => {
+  const dl = sh('curl', ['-fsSL', '-o', dest, url]);
+  if (dl.status !== 0) throw new Error(`actionlint download failed: ${dl.stderr}`);
+};
+
+/**
+ * The pinned actionlint binary. Only the tarball is cached; its sha256 is checked against the pin on every run, a cached file that does not match is
+ * discarded and downloaded again, and the binary is unpacked into this run's own scratch directory, so nothing unchecked is ever run.
+ */
+export function prepareActionlint(pinFile, { cacheDir = actionlintCacheDir(), scratch, download = curlDownload, platformKey } = {}) {
   const pin = JSON.parse(readFileSync(pinFile, 'utf8'));
   const plat = process.platform === 'darwin' ? 'darwin' : process.platform === 'linux' ? 'linux' : process.platform;
   const arch = process.arch === 'x64' ? 'amd64' : process.arch;
-  const key = `${plat}_${arch}`;
+  const key = platformKey ?? `${plat}_${arch}`;
   const want = pin.sha256?.[key];
   if (!want) throw new Error(`infra/ci/actionlint.json has no sha256 for ${key}; add the platform's entry from the release's checksums file`);
-  const dir = join(tmpdir(), `polycarpic-actionlint-${pin.version}-${key}`);
-  const bin = join(dir, 'actionlint');
-  if (existsSync(bin)) return bin;
-  mkdirSync(dir, { recursive: true });
-  const tgz = join(dir, 'actionlint.tgz');
-  const dl = sh('curl', ['-fsSL', '-o', tgz, `https://github.com/rhysd/actionlint/releases/download/v${pin.version}/actionlint_${pin.version}_${key}.tar.gz`]);
-  if (dl.status !== 0) throw new Error(`actionlint download failed: ${dl.stderr}`);
-  const got = createHash('sha256').update(readFileSync(tgz)).digest('hex');
-  if (got !== want) { rmSync(tgz, { force: true }); throw new Error(`actionlint sha256 mismatch for ${key}: pinned ${want}, downloaded ${got}`); }
-  const x = sh('tar', ['-xzf', tgz, '-C', dir, 'actionlint']);
+  mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
+  const tgz = join(cacheDir, `actionlint-${pin.version}-${key}.tgz`);
+  if (!(existsSync(tgz) && sha256(tgz) === want)) {
+    rmSync(tgz, { force: true });
+    const part = `${tgz}.${process.pid}.part`;
+    download(`https://github.com/rhysd/actionlint/releases/download/v${pin.version}/actionlint_${pin.version}_${key}.tar.gz`, part);
+    const got = sha256(part);
+    if (got !== want) { rmSync(part, { force: true }); throw new Error(`actionlint sha256 mismatch for ${key}: pinned ${want}, downloaded ${got}`); }
+    renameSync(part, tgz);
+  }
+  mkdirSync(scratch, { recursive: true });
+  const x = sh('tar', ['-xzf', tgz, '-C', scratch, 'actionlint']);
   if (x.status !== 0) throw new Error(`actionlint unpack failed: ${x.stderr}`);
+  const bin = join(scratch, 'actionlint');
   chmodSync(bin, 0o755);
   return bin;
+}
+
+/** The `run=` value cairn-changes.sh wrote; a missing or unreadable line is a refusal, never `false`. */
+export function readCairnRun(text) {
+  const m = /^run=(true|false|ledger)$/m.exec(text);
+  if (!m) throw new Refusal('cairn-changes.sh wrote no run=true|false|ledger line; refusing to read that as run=false');
+  return m[1];
 }
 
 const tail = (file, n) => { try { return readFileSync(file, 'utf8').split('\n').slice(-n).join('\n'); } catch { return ''; } };
@@ -186,7 +225,7 @@ function runStep(step, env, cwd, log) {
     let child;
     if (step.substitute) {
       try {
-        const bin = actionlintPath(join(cwd, 'infra', 'ci', 'actionlint.json'));
+        const bin = prepareActionlint(join(cwd, 'infra', 'ci', 'actionlint.json'), { scratch: join(dirname(log), 'actionlint-bin') });
         child = spawn(bin, [], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
       } catch (e) {
         out.write(`${e.message}\n`);
@@ -211,7 +250,7 @@ async function main() {
     const wfPath = a.workflow ?? join(a.repo ?? SCRIPT_ROOT, '.github', 'workflows', 'ci.yml');
     const ctx = { runnerTemp: '<runner.temp>', mergeBase: '<merge-base>' };
     const p = makePlan(readFileSync(wfPath, 'utf8'), { jobs: a.jobs, keys: keysFromArg ?? new Set(), cairnRun: a.cairnRun ?? 'false', validateSkip: true, ctx });
-    for (const r of p.rows) console.log(`${r.cls}\t${r.job}\t${r.name}${r.why ? `\t${r.why}` : ''}`);
+    for (const r of p.rows) console.log(`${r.cls}\t${r.job}\t${r.name}${r.why ? `\t${r.why}` : r.subText ? `\t${r.subText}` : ''}`);
     for (const l of p.reasons) console.error(l);
     for (const l of p.refused) console.error(`refused: ${l}`);
     process.exit(p.refused.length ? 2 : 0);
@@ -260,7 +299,7 @@ async function main() {
         writeFileSync(go, '');
         const r = sh('bash', [join(checkout, 'infra', 'ci', 'cairn-changes.sh')], { cwd: checkout, env: { ...process.env, EVENT_NAME: 'pull_request', BASE: mergeBase, ANCHOR: '0', GITHUB_OUTPUT: go } });
         if (r.status !== 0) throw new Refusal(`cairn-changes.sh failed: ${r.stderr.trim()}`);
-        cairnRun = /^run=(true|false|ledger)$/m.exec(readFileSync(go, 'utf8'))?.[1] ?? 'false';
+        cairnRun = readCairnRun(readFileSync(go, 'utf8'));
       }
     }
     console.log(`pre-pr: change keys on: ${[...keys].sort().join(', ') || 'none'}; cairn run=${cairnRun}`);
@@ -325,7 +364,7 @@ async function main() {
   }
 }
 
-main().catch((e) => {
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch((e) => {
   console.error(`pre-pr: ${e instanceof Refusal ? e.message : e.stack ?? e}`);
   process.exit(e instanceof Refusal ? 2 : 1);
 });

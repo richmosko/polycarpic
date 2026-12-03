@@ -18,7 +18,7 @@ function exitViolations(run: string): string[] {
       if (m[1] === 'return' || !lit) out.push(`line ${i}: ${m[1]} without a nonzero literal`);
       else if (Number(lit[1]) === 0) {
         zero += 1;
-        const ok = l.includes("grep -q '@poly/web' affected.txt") && install >= 0 && i < install && /; then echo "[^"]*"; exit 0; fi\s*$/.test(l);
+        const ok = l.includes("grep -q '@poly/web' affected.txt") && install >= 0 && i < install && /; then (echo "E2E_STEP_SKIPPED=1" >> "\$GITHUB_ENV"; )?echo "[^"]*"; exit 0; fi\s*$/.test(l);
         if (!ok) out.push(`line ${i}: exit 0 outside the affected-only skip`);
       }
     }
