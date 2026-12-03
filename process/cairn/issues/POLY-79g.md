@@ -1,12 +1,12 @@
 ---
 id: POLY-79g
 title: Tooling: tracker write path
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
 assignee: implementation-lead
-paths: [scripts/cairn/cairnlib/store.py, scripts/cairn/cairnlib/records.py, scripts/cairn/cairnlib/cli.py, scripts/cairn/cairnlib/lint.py, scripts/cairn/cairnlib/estimate.py, scripts/cairn/cairnlib/flow.py, scripts/cairn/worktree_root.py, process/cairn/issues/POLY-79g.md]
+paths: [scripts/cairn/cairnlib/store.py, scripts/cairn/cairnlib/records.py, scripts/cairn/cairnlib/cli.py, scripts/cairn/cairnlib/lint.py, scripts/cairn/cairnlib/estimate.py, scripts/cairn/cairnlib/flow.py, scripts/cairn/cairnlib/server.py, scripts/cairn/worktree_root.py, process/cairn/issues/POLY-79g.md]
 stage: execute
 estimate.cost_usd: "14.00"
 estimate.gate_cycles: 2
