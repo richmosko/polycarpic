@@ -392,3 +392,46 @@ The cwd-outside-git case stands in for "the lead in the main checkout with `--da
 
 **Tests run here.** `test_tracker_write_path` 23 OK, run from `scripts/cairn/tests` at 01c7a917. Not run: `test_estimation`, whose 6 failures at this sha the lead attributes to qa's fixture data (an archived PT-9 that the tests recreate). I did not check that attribution. When the fixed fixtures land, read `test_estimation` green against this build before the verdict.
 
+## Build review: 79h newline fix
+
+Reviewed at e39dab6c (devops-engineer), against qa's tests in c699aafc.
+
+**How the probes were run.** I called the build's `is_unsanctioned_full_run` directly, from a script that read the command strings from a file. The live hook judges the text of a Bash command line. My probe command contained the very strings under test, so the hook refused it, rightly. Feeding the strings to the parser from a file runs no test suite and does not get around the hook. The lead confirmed this method is acceptable.
+
+**Verdict: both 79h follow-ups are closed.**
+- **Fixed in this loop (lead's call):** the comment gap and the backslash-newline false refusal. qa writes them red, devops fixes.
+- **Recorded as a known limit, not built:** heredoc and `-c` bodies fed to a shell.
+
+| Shape | Result |
+|---|---|
+| Follow-up 1: dotted target on line 1, then `cd scripts/cairn` and the cairn `discover` on later lines | refused (closed) |
+| Follow-up 1: `-p` on line 1, the same later lines | refused (closed) |
+| Follow-up 2: `discover -s tests/infra/ops -vstests` | refused (closed) |
+| Sanctioned run on line 2 of a multi-line command | pass |
+| Newline inside double quotes | one command (pass) |
+| Unquoted apostrophe in plain text on a line before the cairn run | refused |
+| Backslash-newline continuation inside a sanctioned `discover` | **refused**. A false refusal: shlex keeps the escaped newline as a token, which counts as a second start dir. This fails closed, CI's commands are single-line, so it does not block. |
+
+**Gap: an apostrophe in a `#` comment reopens follow-up 1.**
+- `<dotted run>  # don't care`, then the cairn `discover` on lines 2–3: this **passes**.
+- The scanner has no notion of comments. So the `'` in `don't` opens a quote that never closes. Every later newline counts as quoted, shlex fails on the unbalanced quote, and the whitespace fallback yields one segment, which the first (dotted) invocation exempts.
+- An English contraction in a comment is an ordinary accidental shape.
+- Fix:
+  - treat `#` at the start of a word, outside quotes, as a comment to end of line;
+  - when quotes are unbalanced at the end, re-split with **every** newline as a break, so the result fails closed.
+- **Test, red on the fault:** the comment shape above → refused.
+
+**Known limit, not built (lead's call): heredoc and `-c` bodies fed to a shell.** Stripping does hide a real invocation, and this was already true before the build: d3cfc471's `tokenize` stripped heredoc bodies the same way.
+- `bash <<'EOF'` or `sh -s <<EOF` whose body runs the cairn `discover` **passes**. So does `bash -c "cd scripts/cairn && … discover -s tests"`.
+- `cat > x <<EOF` is data, and stripping it is right.
+- **Correction to the stated reason:** `run_tests.py`'s runner-side backstop covers a wrapped `run_tests.py` run. It does **not** cover a wrapped `python3 -m unittest discover -s tests` run from `scripts/cairn`, because that run never enters `run_tests.py`. So for the `discover` shape, nothing catches the heredoc or `-c` form.
+- I accept the limit anyway:
+  - this is a cost guard, not a security control;
+  - feeding a run to a shell is a wrapper, which the draft's Q5 already counts as evasion;
+  - the shape is uncommon.
+- If it is ever built, the fix is to judge the body or `-c` string as commands when the command word is a shell. The tests would be: `bash <<'EOF'` with the cairn run → refused; `cat <<EOF` with the same body → pass.
+
+These guards control cost; they are not security controls. A wrapper script still evades them, as the draft's Q5 said.
+
+**Tests run here:** `test_test_run_guard_discover` 31 OK, run from `scripts/cairn/tests` at the branch tip, which contains e39dab6c and c699aafc.
+
