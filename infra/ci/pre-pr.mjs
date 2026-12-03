@@ -129,14 +129,14 @@ export function makePlan(workflowText, { jobs, keys, cairnRun, validateSkip, ctx
     steps.forEach((s, i) => {
       const name = s.name ?? `#${i}`;
       const skipReason = SKIP[job]?.[name];
-      if (skipReason !== undefined) { rows.push({ cls: 'skip', job, name }); reasons.push(`skip  ${job}: ${name}: ${skipReason}`); return; }
+      if (skipReason !== undefined) { rows.push({ cls: 'skip', job, name, why: skipReason }); reasons.push(`skip  ${job}: ${name}: ${skipReason}`); return; }
       try {
         if (s.uses) throw new Refusal('a `uses:` step that is not in SKIP');
         if (typeof s.run !== 'string') throw new Refusal('a step with neither `run:` nor a classified `uses:`');
         if (s.run.includes('${{')) throw new Refusal('a `${{ }}` in the run body');
         const env = resolveEnv(s.env, ctx);
         const on = evalIf(s.if, keys, cairnRun);
-        if (!on) { rows.push({ cls: 'skip', job, name }); reasons.push(`skip  ${job}: ${name}: its if: is false for these change keys`); return; }
+        if (!on) { rows.push({ cls: 'skip', job, name, why: 'its if: is false for these change keys' }); reasons.push(`skip  ${job}: ${name}: its if: is false for these change keys`); return; }
         const sub = SUBSTITUTE[job]?.[name];
         if (sub) reasons.push(`sub   ${job}: ${name}: ${sub}`);
         rows.push({ cls: 'run', job, name, run: s.run, env: { ...jobEnv, ...env }, substitute: Boolean(sub) });
@@ -211,7 +211,7 @@ async function main() {
     const wfPath = a.workflow ?? join(a.repo ?? SCRIPT_ROOT, '.github', 'workflows', 'ci.yml');
     const ctx = { runnerTemp: '<runner.temp>', mergeBase: '<merge-base>' };
     const p = makePlan(readFileSync(wfPath, 'utf8'), { jobs: a.jobs, keys: keysFromArg ?? new Set(), cairnRun: a.cairnRun ?? 'false', validateSkip: true, ctx });
-    for (const r of p.rows) console.log(`${r.cls}\t${r.job}\t${r.name}`);
+    for (const r of p.rows) console.log(`${r.cls}\t${r.job}\t${r.name}${r.why ? `\t${r.why}` : ''}`);
     for (const l of p.reasons) console.error(l);
     for (const l of p.refused) console.error(`refused: ${l}`);
     process.exit(p.refused.length ? 2 : 0);
