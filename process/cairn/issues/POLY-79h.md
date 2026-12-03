@@ -1,7 +1,7 @@
 ---
 id: POLY-79h
 title: Tooling: test guard and ingest
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [.claude/hooks/**, scripts/cairn/loop_stats.py, scripts/cairn/ingest_ci_r
 stage: execute
 estimate.cost_usd: "13.00"
 estimate.gate_cycles: 2
-labels: [tooling]
+actual.cost_usd: "5.3628"
+actual.tokens: 34995248
+actual.gate_cycles: 6
+actual.wall_clock: 77
+ratio: "0.41"
+labels: [tooling, bloat]
 priority: P2
 pr: null
 created: 2026-12-02
