@@ -182,3 +182,13 @@ Mutation, never committed: in `guards.py` `_accepted_merge_parents`, the reachab
 2 red. `test_merge_head_forged_to_an_unreachable_sha_is_refused`: `0 == 0` (the commit with a forged parent
 went through). `test_octopus_with_one_unreachable_parent_is_refused`: `0 == 0`. The reachable-parent octopus
 test stays green. The edit was reverted by hand; `git status` clean and the three tests green again.
+
+## Slice 9: false refusals of a real merge of main (POLY-79f, architect review F3 and F4), build 694b12b4
+
+`cd scripts/cairn/tests && python3 -m unittest test_guard_commit_merge.MergesBringingRenamesAndDoneFlipsTests`:
+4 ran, 4 red. F3: a clean merge of `main` that archived PT-1 with comments by @C and @D is refused
+(`1 != 0`, "stages comments by @C, @D"); the paired case (foreign @E, @F typed into that merge) is refused
+but also accuses @C. F4: in a linked worktree a clean merge of `main` carrying `status: done` for PT-1 is
+refused (`1 != 0`, "sets status: done in a linked worktree"); the paired case (PT-2 flipped to done in the
+merge, done in no parent) is refused but also names PT-1. The fixes must keep both paired refusals and drop
+the accusation of what `main` brought in.

@@ -116,6 +116,88 @@ class ConflictedMergeOfMainTests(MergeBase):
         self.assertNotIn("@C", r.stderr, "main's own authors are in the baseline, not accused")
 
 
+class MergesBringingRenamesAndDoneFlipsTests(MergeBase):
+    """Architect review of 694b12b4, F3 and F4: both are real merges of `main`
+    that were falsely refused."""
+
+    ARCHIVE_REL = "process/cairn/archive/issues/PT-1.md"
+
+    def main_commit(self, message, edit):
+        git(self.root, "checkout", "-q", "main")
+        edit()
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", message, "--no-verify")
+        git(self.root, "push", "-q", "origin", "main")
+
+    def feature_commit_elsewhere(self, where):
+        git(where, "checkout", "-q", "feature") if where == self.root else None
+        (where / "other.txt").write_text("feature work\n", encoding="utf-8")
+        git(where, "add", "-A")
+        git(where, "commit", "-q", "-m", "feature work", "--no-verify")
+
+    def test_f3_a_merge_bringing_an_archived_issue_with_two_authors_comments_passes(self):
+        def archive_with_comments():
+            (self.root / "process/cairn/archive/issues").mkdir(parents=True)
+            git(self.root, "mv", ISSUE_REL, self.ARCHIVE_REL)
+            with (self.root / self.ARCHIVE_REL).open("a", encoding="utf-8") as f:
+                f.write(comment("C") + comment("D"))
+        self.main_commit("main archives PT-1 with two authors' comments", archive_with_comments)
+        git(self.root, "checkout", "-q", "feature")
+        self.feature_commit_elsewhere(self.root)
+        merged = git(self.root, "merge", "--no-ff", "--no-commit", "main", check=False)
+        self.assertEqual(merged.returncode, 0, "setup: the merge must be clean\n" + merged.stdout + merged.stderr)
+        r = self.commit(self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_f3_foreign_headers_typed_into_the_same_merge_are_still_refused(self):
+        def archive_with_comments():
+            (self.root / "process/cairn/archive/issues").mkdir(parents=True)
+            git(self.root, "mv", ISSUE_REL, self.ARCHIVE_REL)
+            with (self.root / self.ARCHIVE_REL).open("a", encoding="utf-8") as f:
+                f.write(comment("C"))
+        self.main_commit("main archives PT-1", archive_with_comments)
+        git(self.root, "checkout", "-q", "feature")
+        self.feature_commit_elsewhere(self.root)
+        git(self.root, "merge", "--no-ff", "--no-commit", "main")
+        with (self.root / self.ARCHIVE_REL).open("a", encoding="utf-8") as f:
+            f.write(comment("E") + comment("F"))
+        git(self.root, "add", "-A")
+        r = self.commit(self.root)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("@E", r.stderr)
+        self.assertIn("@F", r.stderr)
+        self.assertNotIn("@C", r.stderr)
+
+    def merge_main_with_a_done_flip_in_a_linked_worktree(self):
+        def flip_and_add_second_issue():
+            issue = self.root / ISSUE_REL
+            issue.write_text(issue.read_text(encoding="utf-8").replace("status: todo", "status: done"), encoding="utf-8")
+            (self.root / "process/cairn/issues/PT-2.md").write_text(BASE.replace("PT-1", "PT-2"), encoding="utf-8")
+        self.main_commit("main flips PT-1 to done and adds PT-2", flip_and_add_second_issue)
+        wt = self.tmp / "linked"
+        git(self.root, "worktree", "add", "-q", str(wt), "feature")
+        self.feature_commit_elsewhere(wt)
+        merged = git(wt, "merge", "--no-ff", "--no-commit", "main", check=False)
+        self.assertEqual(merged.returncode, 0, "setup: the merge must be clean\n" + merged.stdout + merged.stderr)
+        return wt
+
+    def test_f4_a_merge_of_main_carrying_a_done_flip_passes_in_a_linked_worktree(self):
+        wt = self.merge_main_with_a_done_flip_in_a_linked_worktree()
+        r = self.commit(wt)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_f4_a_done_flip_typed_into_that_merge_for_an_issue_not_done_in_any_parent_is_refused(self):
+        wt = self.merge_main_with_a_done_flip_in_a_linked_worktree()
+        second = wt / "process/cairn/issues/PT-2.md"
+        second.write_text(second.read_text(encoding="utf-8").replace("status: todo", "status: done"), encoding="utf-8")
+        git(wt, "add", "-A")
+        r = self.commit(wt)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("process/cairn/issues/PT-2.md", r.stderr)
+        self.assertIn("main checkout", r.stderr)
+        self.assertNotIn("process/cairn/issues/PT-1.md", r.stderr)
+
+
 class ForgedOrUnreachableParentTests(MergeBase):
     def local_only_commit(self, *authors):
         """A commit carrying `authors`' comments that no remote-tracking ref contains."""
