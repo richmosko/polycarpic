@@ -20,7 +20,7 @@ The controls that hold against a hostile actor are branch protection, the strict
 
 ## Q1. Issue-ID allocation across worktrees — 79g (`lint.py`, `store.py`, `cli.py`)
 
-1. Allocation (`cairn new`, sub-issue letters, the board's `POST /api/issue`) refuses when the data dir is in a linked worktree. The message tells the agent to hand the draft to the lead. Outside git, allocation is allowed. The refusal lives in the shared allocation path (`store.py`), so the board inherits it. The board returns its existing error shape, with no new handling in `server.py`.
+1. Allocation (`cairn new`, sub-issue letters, the board's `POST /api/issue`) refuses when the data dir is in a linked worktree. The message tells the agent to hand the draft to the lead. Outside git, allocation is allowed. The refusal lives in the shared allocation path (`store.py`), so the board inherits it. The refusal is a `LinkedWorktreeError` (a `CairnError` subclass), which the board answers with 403 `refused`.
 2. A cross-branch duplicate **warning** in `cairn check` and after `cairn new`. For each `refs/remotes/origin/*`, run `git ls-tree --name-only <ref> process/cairn/issues/ process/cairn/archive/issues/`. Warn on a stem present on two refs and absent from `origin/main`, whose `title:` differs. It is never an error, because it would fail one PR on another branch's push.
 3. An **error** in `cairn check` for one stem present in both `issues/` and `archive/issues/`, if not already enforced.
 4. Git's add/add conflict at merge stays the backstop.
@@ -58,12 +58,12 @@ A shim plus a `cairn hook-pre-push` subcommand. Git passes one stdin line per re
 2. **Non-fast-forward.** For `feature/*`, a remote sha that is not all zeros and is not an ancestor of the local sha (`git merge-base --is-ancestor`) → refused.
 3. **Family.** The family id comes from the remote ref (`feature/poly-79-…` → `POLY-79`). Lettered branch names use the one parser in `scripts/cairn/cairnlib/branch.py`, which `check_feature_branch_invariant.py` and the hook both import.
 4. **Selection by commit author, not pusher.** Collect the distinct `%an` in `merge-base(origin/main, <local sha>)..<local sha>`.
-   - Each author equal to a family issue's `assignee:` → run `guard-push --head <local sha>` for that issue.
+   - Each author who is the `assignee:` of family issues → one `guard-push --head <local sha>`, against the union of the `paths:` and own files of every family **sub-issue** that author holds. The parent's `paths:` count only when the parent is all the author holds.
    - An author whose email is `*@agents.polycarpic.local` and who holds no family issue → refused: "you hold no issue on feature/<id>".
    - Other authors (the Principal's `richmosko`) select nothing.
    - So the lead's push of a teammate's commits is audited, and the lead's and the Principal's own commits pass.
 5. **Scope source.** Read `paths:`, `assignee:` and the siblings from `refs/remotes/origin/<feature-branch>`.
-   - Issue present in the working tree, with a matching assignee, but absent from that ref → refused: "run `git fetch origin <branch>` and push again".
+   - Issue present in the working tree, with a matching assignee, but absent from that ref → refused: "run `git fetch origin <branch>` and push again". The exception is a **filing**: a push from the main checkout in which the commit adding that issue file is in `origin/<branch>..<local sha>`, its author is not an agent, and no commit in that range is an agent's.
    - Ref missing, in a linked worktree → refused.
    - Ref missing, in the main checkout → working tree, with a warning.
 6. **Identity.**
@@ -92,7 +92,8 @@ A shim plus a `cairn hook-pre-push` subcommand. Git passes one stdin line per re
 
 1. Find the merge state with `git rev-parse --git-path MERGE_HEAD`. Parse every line (an octopus merge has several) and judge each parent on its own.
 2. Accept a parent only if it is **reachable from a remote-tracking ref** (`git for-each-ref --contains <sha> refs/remotes/origin` returns at least one line). Code and docs say "reachable from a remote-tracking ref", never "pushed". An unaccepted parent is ignored, and today's HEAD-only rule applies.
-3. Per staged tracker file, the baseline header multiset is the per-line **maximum** over `HEAD:<path>` and each accepted `<parent>:<path>`. Added headers are the staged headers minus the baseline, both as multisets. More than one author → refuse, as today.
+3. Per staged tracker file, the baseline header multiset is the per-line **maximum** over `HEAD:<path>` and each accepted `<parent>:<path>`. For a rename, the `HEAD` copy of the source joins the baseline. Added headers are the staged headers minus the baseline, both as multisets. More than one author → refuse, as today.
+   In a linked worktree the rule is stricter: any added header whose author is not the committer's `git config user.name` is refused, even alone. The main checkout keeps the more-than-one-author rule.
 4. MERGE_HEAD only. `CHERRY_PICK_HEAD`, `REVERT_HEAD` and `merge --squash` keep the HEAD-only rule.
 5. Known limit, unchanged: edits to the **body** of another author's existing comment are not seen.
 
@@ -105,7 +106,7 @@ Tests:
 ## Q4. Lead identity and the done-flip — 79g (write path), 79f (`guard-commit`), 79h (skills)
 
 1. Any write of `status: done` refuses when the data dir is in a linked worktree. The refusal is in the shared frontmatter write path, so it covers `cairn set`, `cairn close` (`estimate.py`), `flow.py` and the board's `POST /api/issue/<id>`.
-2. `guard-commit` refuses a commit in a linked worktree whose staged diff changes `status:` to `done` in any issue file.
+2. `guard-commit` refuses a commit in a linked worktree whose staged diff changes `status:` to `done` in any issue file, unless an accepted merge parent already has that file `done`.
 3. `merge-pr` and `finish-feature` state it: the lead commits from the main checkout. `git -C <worktree>` takes that worktree's identity and does not count as the main checkout.
 
 Tests:
@@ -130,7 +131,7 @@ Tests:
 - `..` → refused; an absolute path → refused.
 - `discover -s tests` → refused; `run_tests.py` → refused.
 - Two `-s` → refused; a positional dir plus `-s` → refused.
-- An allowed run chained with `&& cd scripts/cairn && python3 -m unittest discover -s tests` → refused.
+- An allowed run chained with `&& cd scripts/cairn && python3 -m unittest discover -s tests` → refused. An unquoted newline separates commands the same way `&&`, `||`, `;` and `|` do.
 - The coupling test.
 
 ## Q6. Mermaid and the two local servers — 79e
@@ -144,7 +145,7 @@ In build order:
 2. **One dispatch run** (`gh workflow run ci.yml --ref <branch>`), with `test_docs_mermaid_linebreaks.py` printing why it skipped. It runs **before step 4 lands on the branch**.
 3. **Vendored Mermaid.**
    - Commit the UMD build pinned to one exact version at `docs/_assets/vendor/mermaid.min.js`, un-ignored for that one file.
-   - `vendor-mermaid.sh` checks the download against a committed sha256 derived from npm's `dist.integrity` for that version before writing. It no longer overwrites `mermaid-init.js`.
+   - `vendor-mermaid.sh` downloads the npm tarball for the pinned version and checks it against the committed `MERMAID_INTEGRITY` (npm's `dist.integrity`, sha512 over the tarball) before extracting the bundle. It writes the bundle's own sha256 to the committed `docs/_assets/vendor/mermaid.min.js.sha256`, and a test fails when the committed bundle no longer matches it. It no longer overwrites `mermaid-init.js`.
    - The **current** loader is ported to `window.mermaid`.
    - If step 2 shows Chrome missing on the runner, add an install step to the job.
 4. **CSP** on every docs-server response: `Content-Security-Policy: script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' data:; font-src 'self'; form-action 'self'`. It lands with or after step 3. There is no `default-src`: `style-src` would fall back to it and block the docs' inline styles. No served page carries an inline `<script>` or an `on…=` attribute; the styled screens load theirs from `docs/DESIGN/styled-screens/js/`.
