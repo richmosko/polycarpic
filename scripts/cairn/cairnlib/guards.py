@@ -705,6 +705,18 @@ def cmd_guard_push(args: argparse.Namespace) -> int:
             print(f"guard-push: {e}", file=sys.stderr)
             return 2
 
+    # POLY-79i (F6): an author who holds several family issues is judged
+    # against the union of the paths of all of them (the pre-push hook passes
+    # the others as `also_held`); never another author's.
+    also_held = list(getattr(args, "also_held", None) or [])
+    for other in also_held:
+        other_path = find_record_path(data_dir, other)
+        if other_path is None:
+            continue
+        other_fm, _ = parse_frontmatter(other_path.read_text(encoding="utf-8"))
+        if isinstance(other_fm.get("paths"), list):
+            allowed_globs += other_fm["paths"]
+
     root = _git_toplevel(Path.cwd())
     if root is None:
         print("guard-push: not inside a git repository", file=sys.stderr)
@@ -719,6 +731,7 @@ def cmd_guard_push(args: argparse.Namespace) -> int:
     own_files = {own_path(args.id)}
     if parent is not None:
         own_files |= {own_path(sid) for sid in _sibling_ids(data_dir, args.id, parent, assignee)}
+    own_files |= {own_path(sid) for sid in also_held}
     own_files.discard(None)
     head = getattr(args, "head", None) or "HEAD"
     resolved = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}"], cwd=root, capture_output=True, text=True)

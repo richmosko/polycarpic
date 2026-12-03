@@ -157,7 +157,10 @@ def _judge_ref(root: Path, data_dir: Path, rel: str, linked: bool, local_sha: st
         scope_family = work_family
         scope_source = None
 
-    held: Dict[str, str] = {str(fm["assignee"]): iid for iid, fm in sorted(scope_family.items()) if fm.get("assignee")}
+    held: Dict[str, List[str]] = {}
+    for iid, fm in sorted(scope_family.items()):
+        if fm.get("assignee"):
+            held.setdefault(str(fm["assignee"]), []).append(iid)
     with tempfile.TemporaryDirectory() as tmp:
         scope_dir = Path(tmp) / "cairn"
         (scope_dir / "issues").mkdir(parents=True)
@@ -172,18 +175,21 @@ def _judge_ref(root: Path, data_dir: Path, rel: str, linked: bool, local_sha: st
             use_dir = data_dir
         judged = set()
         for name, email in _authors(root, local_sha):
-            issue_id = held.get(name)
-            if issue_id is None:
+            ids = held.get(name)
+            if not ids:
                 if email.endswith(AGENT_EMAIL_SUFFIX):
                     _err(f"{name!r} authored commits on {branch} but you hold no issue on {branch} -- file one with the lead, or use your role name")
                     ok = False
                 continue
-            if issue_id in judged:
+            if name in judged:
                 continue
-            judged.add(issue_id)
-            ns = argparse.Namespace(id=issue_id, head=local_sha, data_dir=str(use_dir), scope_rel_dir=rel)
+            judged.add(name)
+            # one judgment per author, against the union of every family issue it holds
+            primary = next((i for i in ids if scope_family[i].get("paths") is not None), ids[0])
+            others = [i for i in ids if i != primary]
+            ns = argparse.Namespace(id=primary, head=local_sha, data_dir=str(use_dir), scope_rel_dir=rel, also_held=others)
             if cmd_guard_push(ns) != 0:
-                _err(f"guard-push {issue_id} refused the commits by {name!r} on {branch}")
+                _err(f"guard-push {primary} refused the commits by {name!r} on {branch}")
                 ok = False
     return ok
 
