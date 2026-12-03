@@ -149,23 +149,31 @@ class AuditedPushTests(PushRepo):
 
 
 class AuthorHoldingSeveralIssuesTests(PushRepo):
-    """Architect's F6: devops-engineer holds the parent (PT-79) and two
-    sub-issues (PT-79e, PT-79h). Each push is judged against the union of the
-    author's issues in the family, not against any one of them."""
+    """Architect's F6, as corrected: devops-engineer holds the parent (PT-79,
+    docs/**) and two sub-issues (PT-79e src/**, PT-79h scripts/**). An author
+    holding any sub-issue is judged against the union of its OWN sub-issues
+    only -- the parent's paths are not unioned in (that would widen every
+    sub-issue holder to the whole loop). The parent alone is the scope only
+    when it is all the author holds."""
 
     def seed_extra(self):
-        # the family is on origin from the first push (a push that files a new
-        # sub-issue is a separate question, see the hand-off)
+        # the family is on origin from the first push
         write_issue(self.data_dir, "PT-79", "devops-engineer", paths=("docs/**",), title="Umbrella")
         write_issue(self.data_dir, "PT-79e", "devops-engineer", paths=("src/**",), parent="PT-79")
         write_issue(self.data_dir, "PT-79h", "devops-engineer", paths=("scripts/**",), parent="PT-79")
 
-    def test_commits_inside_a_sub_issue_and_inside_the_parent_only_pass(self):
+    def test_commits_inside_two_sub_issues_pass(self):
         self.commit(self.root, "devops-engineer", "src/a.py")
-        self.commit(self.root, "devops-engineer", "docs/x.md")
         self.commit(self.root, "devops-engineer", "scripts/b.sh")
         r = self.push(self.root)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_a_commit_inside_the_parents_paths_only_is_refused_and_named(self):
+        self.commit(self.root, "devops-engineer", "src/a.py")
+        self.commit(self.root, "devops-engineer", "docs/x.md")
+        r = self.push(self.root)
+        self.assertRefused(r, "docs/x.md")
+        self.assertNotIn("src/a.py", r.stderr)
 
     def test_a_commit_outside_every_issue_of_the_author_is_refused_and_named(self):
         self.commit(self.root, "devops-engineer", "src/a.py")
@@ -179,6 +187,54 @@ class AuthorHoldingSeveralIssuesTests(PushRepo):
         self.commit(self.root, "devops-engineer", "tests/x.py")
         r = self.push(self.root)
         self.assertRefused(r, "tests/x.py")
+
+
+class AuthorHoldingOnlyTheParentTests(PushRepo):
+    def seed_extra(self):
+        write_issue(self.data_dir, "PT-79", "backend-lead", paths=("docs/**",), title="Umbrella")
+
+    def test_the_parent_is_the_scope_when_it_is_all_the_author_holds(self):
+        self.commit(self.root, "backend-lead", "docs/x.md")
+        r = self.push(self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_a_stray_is_still_refused_for_a_parent_only_holder(self):
+        self.commit(self.root, "backend-lead", "lib/stray.py")
+        self.assertRefused(self.push(self.root), "lib/stray.py")
+
+
+class MalformedPathsInAHeldIssueTests(PushRepo):
+    """A second issue held by the pushing author has a malformed `paths:`: the
+    push is refused with a clean message naming that issue, no traceback."""
+
+    def seed_extra(self):
+        write_issue(self.data_dir, "PT-79h", "devops-engineer", paths=("scripts/**",), parent="PT-79")
+
+    def check_shape(self, line):
+        path = self.data_dir / "issues" / "PT-79h.md"
+        lines = [line if l.startswith("paths:") else l for l in path.read_text(encoding="utf-8").splitlines(keepends=True)]
+        path.write_text("".join(lines), encoding="utf-8")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "break paths", "--no-verify", env=author_env("richmosko"))
+        git(self.root, "update-ref", f"refs/remotes/origin/{BRANCH}", "HEAD")  # the broken copy is the published one
+        self.commit(self.root, "devops-engineer", "src/new.py")  # inside PT-79e, so only PT-79h can refuse
+        r = self.push(self.root)
+        self.assertRefused(r, "PT-79h")
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_a_scalar_paths_is_refused_cleanly_and_names_the_issue(self):
+        self.check_shape("paths: scripts\n")
+
+    def test_a_non_string_paths_entry_is_refused_cleanly_and_names_the_issue(self):
+        self.check_shape("paths: [scripts/**, 5]\n")
+
+    def test_an_invalid_glob_is_refused_cleanly_and_names_the_issue(self):
+        self.check_shape("paths: [scripts/a**b]\n")  # `**` fused to other characters in one segment
+
+    def test_a_well_formed_second_issue_passes(self):
+        self.commit(self.root, "devops-engineer", "scripts/ok.sh")
+        r = self.push(self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
 
 
 class FilingANewIssueTests(PushRepo):

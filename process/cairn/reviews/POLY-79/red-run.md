@@ -242,3 +242,11 @@ new issue file is not yet in the remote-tracking copy. Filing sub-issues on the 
 filing PT-79d from the main checkout is refused today (`1 != 0`, "PT-79d ... run git fetch origin"); red. Green and
 held: the same push from a linked worktree, and an agent-authored commit adding an issue file pushed from the main
 checkout, are both refused naming PT-79d and "git fetch origin".
+
+## Slice 15: F6 corrected, parent paths not unioned; malformed paths in a held issue (hook at c8c44303)
+
+`cd scripts/cairn/tests && python3 -m unittest test_hook_pre_push`: 42 ran, 1 red. A sub-issue holder's commit
+inside only the parent's `docs/**` passes today (`0 == 0`): the parent is unioned in. Green and held: two
+sub-issues' paths pass, a stray and another author's paths are refused and named, a parent-only holder is judged
+on the parent, and a scalar, a non-string entry and an invalid glob (`a**b`) in a second held issue are each refused with a
+message naming PT-79h and no traceback (that build, c8c44303, is already in).
