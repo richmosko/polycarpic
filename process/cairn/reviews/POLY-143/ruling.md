@@ -48,7 +48,8 @@ The pre-PR check therefore runs the step "The running Compose is the pinned one"
 **Tests (tests/ci/pre-pr.test.ts), each shown red:**
 - P1. With `--plan` and a set of keys, every `run:` step of `lint` and `cairn` is listed as run or skip. Red: delete a step's name from the derived list (a hard-coded list), or add a step to a fixture copy of ci.yml and see it missing.
 - P2. A `SKIP` name that is not in ci.yml exits non-zero. Red: rename a step in the fixture.
-- P3. A fixture step with `if: github.actor == 'x'` and an unknown `uses:` step are both refused, with exit 2. Red: make the evaluator default to false.
+- P3. Each of these fixture steps is refused with exit 2: one with `if: github.actor == 'x'`, one with an unknown `uses:`, and one whose `env:` or `run:` holds `${{ secrets.* }}` or `${{ github.token }}`. A secret is refused by name; it is never filled in from the local environment (seceng 7). Red: make the evaluator default to false, or fill the secret from `process.env`.
+- P7. gitleaks: the step, its pin and `.gitleaksignore` do not change in this loop. In `SKIP`, the gitleaks step's reason reads "CI runs it over the PR range" (seceng 6). Test: P1's plan lists the gitleaks step as skip with that reason. Red: drop the entry or change the reason.
 - P4. The checkout is clean: a fixture repository with an untracked file that a test imports fails under `pre-pr` and passes in the working tree. Red: run in place instead of in a worktree.
 - P5. `infra/ci/actionlint.json`'s version equals the version the CI step uses, and the step reads the pin file. Red: change one of the two.
 - P6 (D8). `image.sh` has no numeric literal compared with the route count. Red: put `54` back.
@@ -63,6 +64,9 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 
 **Form A: a per-test client address, in the Vite preview proxy only.**
 - *Where it lives.* `apps/web/vite.config.ts` keeps today's `authProxy` for `server` (`vite dev`) unchanged. `preview` uses an e2e variant only when the variable `serve.ts` sets on the preview's environment is present (A3). The config loads the e2e code by a dynamic import of a module under `apps/web/tests/e2e/`, so neither `vite dev` nor `vite build` ever loads it. Nothing under `apps/web/src` changes.
+  - `vite.config.ts` names neither the header nor the address range. It holds only the variable's name and the dynamic import. The header name, the range check and the overwrite live in the module (seceng 1). The config ships as text in `/app`, so F10 would otherwise be red from the start.
+  - The variable is `POLY_E2E_CLIENT_ADDRESS_HEADER`. Only the exact value `1` turns the variant on; any other value is off (seceng 5).
+  - The variant uses the same `target` as `authProxy`, `http://127.0.0.1:<AUTH_PUBLIC_PORT>`, and adds no way to set the host (seceng 4).
 - *What the variant does.* Inside `proxyReq` it reads `x-e2e-client-address`. If the value is one dotted-quad IPv4 address (no leading zeros) in 198.18.0.0/15, it becomes `x-forwarded-for`. Any other value, or no header, means the socket address, as today. The e2e header is always removed before forwarding. A browser-sent `x-forwarded-for` is always overwritten. (A1, A2.)
 - *How a test gets its address.* `support.ts` exports a Playwright `test` with an automatic fixture. The fixture calls `page.setExtraHTTPHeaders({'x-e2e-client-address': …})` with an address unique per test within the run: 198.18.0.0 plus `workerIndex × 4096 + the worker's test counter`. (A7.) Specs import `test` from `support.ts`. A test keeps one address for its whole run.
   - Reauth R3.5 makes 6 `begin` calls in one test. It keeps its one address and its single wait (seceng, A7), and it is the S2 list's only entry. Expected: 11 of the 12 waits are gone.
@@ -78,12 +82,19 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 - F2. A sign-in that carries both a forged `x-forwarded-for` and `x-e2e-client-address: 198.18.0.7` is recorded in `app.sign_in_record` as 198.18.0.7, never as the forged value. Red: the proxy passes the browser's value through, or appends to it.
 - F3. Six limited calls from one e2e address in a minute: the sixth answers 429. A call from a second e2e address in the same minute answers normally. Red: the limiter changed instead of the address.
 - F4. The e2e header never reaches the sign-in service (its request log shows no such header). Red: remove the strip.
-- F5. Without `serve.ts`'s variable the header is ignored. With it, the header is honoured.
+- F5. The header is ignored when the variable is unset, and also when it is set to `true`, `0` or ` 1`. It is honoured only at exactly `1`. Red: accept any truthy value.
 - F6. The release image has no `vite` binary, its production install has no `vite`, and its entry runs no Vite.
 - F7. One passkey sign-in test and one emailed-code test are recorded under their 198.18 address. This proves Chromium sends the extra header on the fetches those pages make, including WebAuthn ones.
 - F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does.
-- F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable and once with it set. It compares a sha256 over every file in `apps/web/build/`. Red: the config adds a `define` or plugin when the variable is set.
-- F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) finds no `x-e2e-client-address` string, no `198.18.` string and no copy of the e2e proxy module anywhere under the image's `/app`. Red: import the module from a file under `apps/web/src`.
+- F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable and once with it set. It compares a sha256 over every file in `apps/web/build/`. Red: the config adds a `define` or plugin when the variable is set. Before trusting F9, the builder shows that two builds without the variable hash the same; if they do not, the build is not byte-stable and F9 needs a different comparison, which comes back to the architect.
+- F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) asserts four things:
+  - no `x-e2e-client-address` anywhere under `/app`;
+  - no `198.18.` under `/app/apps`, `/app/packages` or `/app/bin`. Third-party code under `node_modules` is outside this search. Any file added to it later goes in an exact-file allowlist that seceng reviews, never a directory exclusion;
+  - no copy of the e2e proxy module;
+  - no `/app/apps/web/tests` directory, which pins the `.dockerignore` line by test (seceng 2, 3).
+
+  Red: import the module from a file under `apps/web/src`, put the header name in `vite.config.ts`, or remove `apps/web/tests` from `.dockerignore`.
+- F11. The variant's target is the same expression as `authProxy`'s (seceng 4). Red: build the target host from a variable.
 
 **What keeps the real limit, in every form:**
 - `rate-limit.spec.ts`, with its present assertions, the real 60 s window and the shared address.
@@ -162,6 +173,13 @@ What this form leaves unproven, and how each gap is covered:
 - Pr3. A plant with a syntax error fails its own test (no `applied:N`), and the next plant still passes.
 - If Pr1 differs for any plant, that plant keeps a clone of its own, and the build-green comment says which plants and why.
 
+**Prototype result (qa).** 12 plants ran in one batch in 200 ms, 17 ms each. Per clone, the same plants took about 105 to 132 ms to clone, 66 to 79 ms to plant and 93 to 125 ms to run the gate.
+- Pr1: 0 plants differ; all 10 classes are byte-identical to the per-clone output.
+- Pr2: after the batch, the shared clone prints `gate: pass` (exit 0).
+- Pr3: the syntax-error plant shows no `applied:N` and no `FAIL` line, and the trigger-drop plant after it applies and matches.
+
+The full conversion proceeds.
+
 **Proof after the conversion, each shown red:**
 - G1. Delete one check from a scratch copy of `gate-check.sql`. Its plant fails.
 - G2. Replace one plant's SQL with `SELECT 1`. Its test fails on the missing `FAIL` line.
@@ -197,6 +215,11 @@ Proof:
 - sets the `deploy` key,
 - sets the `ci` key (`.github/workflows/`, `infra/ci/`, `tests/ci/`),
 - or matches the `cairn` detector's own pattern (`scripts/cairn/`, `.claude/`, `process/WORKFLOW.md`, `process/TRACKER.md`, `.githooks/`). "Workflow loops" means both the CI workflow and the process workflow.
+- or is security-relevant code outside those paths (seceng 9):
+  - `packages/config/`, `packages/db/src/`,
+  - `apps/web/src/hooks.server.ts`, `apps/web/src/lib/server/`,
+  - `.gitleaksignore`,
+  - `pnpm-workspace.yaml`, `pnpm-lock.yaml`, and any `package.json` at any depth.
 
 Anything else is **light**. An empty diff exits 1, like the existing mode.
 
@@ -208,16 +231,29 @@ Classing an unknown path as light is safe here: a light loop still gets one full
 
 > - **Pre-PR gate.** Before the PR, the lead runs `node infra/ci/changes.mjs --gate` on the branch diff (`git diff --no-renames -z --name-only $(git merge-base origin/main HEAD) HEAD`).
 >   - `gate=light`: `pnpm pre-pr` green on the build-green sha, then one `gh workflow run ci.yml --ref <branch>` run green on the same sha, then the PR. No local container suites beyond the touched module's.
->   - `gate=full` (a migration, `packages/auth`, a deploy path, the CI workflow, or the process workflow): the full local gate as before, `pnpm pre-pr`, the dispatch run, then the PR.
+>   - `gate=full` (a migration, auth, a deploy path, configuration, database code, web's security gate, secrets scanning, dependencies, the CI workflow, or the process workflow; the full list is `gateClass` in `infra/ci/changes.mjs`): the full local gate as before, `pnpm pre-pr`, the dispatch run, then the PR.
 >   - Either way, the PR's own run is the merge check, and a push after the PR opens follows the one-pusher rule.
+>   - The gate class does not decide the security review: a diff touching auth, data flow, secrets or a third-party integration gets seceng's review whatever its class.
 
 ---
 
 ## D1. The `cairn` job and a dispatch `base`
 
-`infra/ci/cairn-changes.sh` (moved out of the inline `ci.yml` step, with the same logic) takes `EVENT_NAME`, `BASE` (the PR base, or the dispatch `base` input) and `ANCHOR=1|0`. A dispatch with an empty `base` gives `run=true`, as today. A dispatch with a 40-hex `base` diffs `base..HEAD` like a PR. A `base` that is not 40-hex exits 1.
+`infra/ci/cairn-changes.sh` (moved out of the inline `ci.yml` step, with the same logic) takes `EVENT_NAME`, `BASE` (the PR base, or the dispatch `base` input) and `ANCHOR=1|0`. A dispatch with an empty `base` gives `run=true`, as today. A dispatch with a 40-hex `base` diffs `base..HEAD` like a PR. A `base` that is not 40-hex, or is not an ancestor of `HEAD`, exits 1 (seceng 8). The `pull_request` path never reads the dispatch input.
 
-Test (tests/ci/cairn-changes.test.ts, on a fixture repository): a dispatch with a `base` whose diff touches only `apps/` gives `run=false`, and one that touches `scripts/cairn/` gives `run=true`. Red on today's logic, which gives `run=true` for both. A further case: a malformed `base` exits 1.
+Test (tests/ci/cairn-changes.test.ts, on a fixture repository):
+- A dispatch with a `base` whose diff touches only `apps/` gives `run=false`. One that touches `scripts/cairn/` gives `run=true`. Red on today's logic, which gives `run=true` for both.
+- A malformed `base` exits 1.
+- A `base` set to an unrelated commit exits 1. Red: it gives `run=false`.
+
+## D25. The picomatch audit exemption (devops builds, seceng reviews the sha)
+
+The advisory GHSA-fc5q-39xc-vjpf was withdrawn on 2026-11-18 (`security-read.md` §3), so the exemption goes (seceng 11).
+- The `auditConfig` block and its comment are deleted from `pnpm-workspace.yaml`.
+- `tests/ci/audit-exemption.test.ts` asserts there is no `ignoreGhsas`, and its date test goes. Red: add any advisory back. The production-install check may stay.
+- The proof is CI's `pnpm audit --audit-level high` step, green on the PR.
+- If that step still reports the advisory, the change stops and returns to the lead: moving the date would then be the Principal's risk acceptance.
+- The lead writes the `process/DECISIONS.md` entry that closes the 2026-11-17 one.
 
 ## D2. The job clock starts first
 
