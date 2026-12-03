@@ -52,5 +52,9 @@ tar -xzf "$WORK/mermaid.tgz" -C "$WORK" package/dist/mermaid.min.js
 mkdir -p "$VENDOR_DIR"
 cp "$WORK/package/dist/mermaid.min.js" "$VENDOR_DIR/mermaid.min.js"
 
+# The bundle's own sha256, committed beside it: a test fails on a hand edit.
+BUNDLE_SHA256="$(openssl dgst -sha256 -r "$VENDOR_DIR/mermaid.min.js" | cut -d' ' -f1)"
+echo "$BUNDLE_SHA256  mermaid.min.js" > "$VENDOR_DIR/mermaid.min.js.sha256"
+
 BUNDLE_SIZE=$(wc -c < "$VENDOR_DIR/mermaid.min.js" | tr -d ' ')
 echo "✓ $VENDOR_DIR/mermaid.min.js ($BUNDLE_SIZE bytes), mermaid@${MERMAID_VERSION}"

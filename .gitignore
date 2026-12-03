@@ -70,6 +70,7 @@ process/cairn/metrics/
 # which the docs load (scripts/vendor-mermaid.sh checks it against npm's integrity).
 docs/_assets/vendor/*
 !docs/_assets/vendor/mermaid.min.js
+!docs/_assets/vendor/mermaid.min.js.sha256
 
 # Doc review notes (sidecar comments addressed by /refine-doc).
 # In-process working artifacts; the resolution is the doc edits committed via PR.
