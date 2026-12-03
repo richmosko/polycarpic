@@ -1,0 +1,207 @@
+# POLY-79 — security read of the draft ruling
+
+Author: seceng. Base: d3cfc471. Three reads of the architect's draft ruling, each against the draft text named by its sha256:
+
+| Part | Questions | Draft sha256 |
+|---|---|---|
+| 1 | §0, Q2, Q3, Q4 | ca804b4a01c79df4dbb1a9022f0edc47dad0fca0730b4f5868a05fd0c8ee8ff6 |
+| 2 | Q5, Q6 | ca804b4a01c79df4dbb1a9022f0edc47dad0fca0730b4f5868a05fd0c8ee8ff6 |
+| 3 | Q2 option: the pre-push hook | b947b3016169e6a2683f62f17f85e153956c31d66dd26cfefa2224769008d21d |
+
+## Part 1 — §0, Q2, Q3, Q4
+
+Read against the code at d3cfc471: `scripts/cairn/cairnlib/guards.py`, `.githooks/pre-commit`, `.github/workflows/ci.yml`, plus `estimate.py`/`flow.py` for Q4.
+
+### §0 — Agree. One addition.
+
+- Confirmed: `.githooks/` holds only `pre-commit`, which execs `cairn guard-commit`; `--no-verify` skips it. No workflow under `.github/` names `guard-push` or `guard-commit` (grep, zero hits). The `cairn` job runs `cairn check`; the `guard` job runs pins, run-expr, experiments, bidi, gitleaks.
+- Confirmed: both `_files_touched_by_author` and `_files_added_by_author` match `%an` exactly. A commit made under any other name is never attributed to the assignee.
+- **SECURITY does not rely on either guard.** No mention of `guard-push`, `guard-commit`, the pre-commit hook or `hooksPath` in `docs/SECURITY/index.html`. Nothing there needs to change.
+- **Addition the draft misses:** `guard-push` reads `paths:`, `assignee:` and the sibling set from the **working tree it is auditing**. The assignee can edit their own issue file (TRACKER already puts it in `paths:`) to widen `paths:`, delete `paths:` (guard drops to warn-only, exit 0), or set `assignee: "@x"` (guard exits 0 as "human"). A hand-written sibling file with the same `parent`/`assignee` and `paths: ["**"]` widens the union to everything. So the guard is self-scoped by the party it audits. This is harmless for a careless actor and decisive for a hostile one. It matters for Q2's CI option (below).
+
+### Q2 — Agree with keeping the per-commit rule and adding the merge check. Two conditions apply.
+
+1. **The combined-diff check must also feed `_files_added_by_author`, not only the touched set.** That function is also `--no-merges`. A hand-off added inside a merge resolution escapes the POLY-80 principle-3 check today, by the same hole.
+2. **Tests that must be shown red on the fault before the build is accepted:** (a) an evil merge by the assignee that adds an out-of-scope file neither parent had → `guard-push` exit 1; (b) the same with a new file under `process/` that is not a tracker record → refused as a leaked hand-off; (c) a conflicted merge of `main` whose resolution takes one side verbatim → passes. Assert the exit code and the path named in stderr, not just "fails".
+
+**What CI would buy.** It makes the check impossible to *forget*: a careless agent that never runs `guard-push`, and the lead's own commits, get audited on every PR. It buys nothing against a hostile agent, for two reasons. The author name is forgeable, and the scope comes from the tree under audit (§0 addition). An agent can neuter the check in the same PR by editing its own issue file.
+
+**Condition if the Principal takes the CI option:** CI must read `paths:`, `assignee:` and the sibling set from the **merge-base** version of `process/cairn/` (`git show <base>:<path>`), never from the PR head. Otherwise the CI check is as skippable as the local one. A new issue that does not exist at base then has no scope and is warn-only, so the build has to decide that case explicitly.
+
+**Can attribution be made to hold? Not between agents on this machine.**
+- The pusher's GitHub identity does not separate agents. Every agent and the lead push with the same deploy key, so GitHub sees one actor.
+- Per-agent commit signing (SSH signing keys, a committed `allowed_signers` file, CI checking `%G?` = `G` and mapping key → agent) would need each agent's private key to be unreadable by the others. All agents run as the same OS user, so any agent can read every key and sign as anyone.
+- The one split that *can* hold is Principal vs machine: a key that needs the Principal's presence (hardware key, or ssh-agent confirm) for the Principal's commits.
+- None of this is worth building for POLY-79. The controls that hold against a hostile agent remain branch protection, the strict required check, gitleaks over every commit, and review.
+
+### Q3 — MERGE_HEAD baseline: agree, with three conditions. Own-file and sibling allowance: agree.
+
+Tried to break it:
+
+- **Forged MERGE_HEAD.** Holds as the draft says. `git commit` makes the forged sha a real parent. The exempted headers are only those already present in an accepted parent. A teammate's uncommitted hunk is in no commit, so it stays counted.
+- **"Pushed" is not verified — condition 1.** `git for-each-ref --contains <sha> refs/remotes/origin` checks **local** refs. Any actor can create `refs/remotes/origin/anything` with `git update-ref` or `git fetch . <sha>:refs/remotes/origin/x` without pushing, and refs are shared across all worktrees. A teammate's committed-but-unpushed commit can be made "pushed" in one command. That needs intent, not carelessness, and the same actor could use `--no-verify` anyway, so it gives a hostile actor nothing new. The ruling and TRACKER text must say "reachable from a remote-tracking ref", not "pushed". The guard must not be described as checking publication.
+- **Parent pushed to a throwaway remote branch by the same actor.** To get a foreign comment into a pushed commit, the actor must first commit it, and that commit runs `guard-commit` (or uses `--no-verify`). A careless actor does not do this by accident. Nothing new for a hostile actor. Branch protection does not cover non-`main` branches, so the throwaway push is possible. It leaves a visible remote branch.
+- **Stale remote-tracking ref.** A stale ref only points at a commit that was fetched from origin at some point. The only risk is a branch deleted on origin whose local ref survives. Its headers were published once. Acceptable.
+- **Octopus.** Fine if every line of MERGE_HEAD is parsed and each is checked on its own. **Test (red on fault):** an octopus merge where one parent is unreachable from any remote-tracking ref, and the foreign header exists only in that parent → refused.
+- **Condition 2 — read MERGE_HEAD via `git rev-parse --git-path MERGE_HEAD`, never `.git/MERGE_HEAD`.** In a linked worktree `.git` is a file, and MERGE_HEAD lives in `.git/worktrees/<name>/`. A literal path fails open to "no merge" in every teammate worktree. That fails closed here (refuse), so it is not a hole, but the fix would silently not work where teammates merge. **Test:** the conflicted-merge-of-main case run inside a **linked worktree**, not only the main checkout.
+- **Condition 3 — scope.** The correction is keyed on MERGE_HEAD only. `CHERRY_PICK_HEAD`, `REVERT_HEAD` and `--squash` keep today's HEAD-only rule. Say so in the ruling, so nobody extends the exemption by analogy later without a review.
+- **Existing limit, unchanged by this design:** the guard counts comment **headers** only. Editing the body of another author's existing comment is invisible to it. This is not introduced here, and I am not asking for it in POLY-79.
+- **Tests that must be shown red on the fault:** (a) a foreign header that is in neither parent, typed into the conflict resolution → refused, assert the author named; (b) MERGE_HEAD forged to a local-only sha that carries a foreign header → refused; (c) the octopus case above; (d) the conflicted merge of `main` in a linked worktree → passes (the positive case).
+
+**Own-issue-file and sibling allowance — agree.** It adds nothing a careless or hostile actor did not already have, because TRACKER puts the own file in `paths:` already. The real exposure is the §0 addition (self-scoping through that same file), which the allowance neither creates nor fixes. Keep the draft's exclusions: no parent file, no `archive/issues/<ID>.md`. **Test:** a commit by the assignee touching the **parent's** issue file still fails, as the positive case for the exclusion.
+
+### Q4 — `status: done` refuses in a linked worktree; no done-flip exemption: agree, with conditions.
+
+- **Agree there should be no done-flip exemption.** Any teammate can make a status-only commit, so the exemption is a hole in an attribution guard, and the history would still be false.
+- **Condition 1 — refuse in the shared write path, not only `cairn set`.** `status: done` is also written by `cairn close` (`estimate.py:533`) and through `flow.py:459`, and the board server's `POST /api/issue` may reach the same path (not verified). Put the refusal where the frontmatter write happens, or in each of those entry points, with one test per entry point.
+- **Condition 2 — test the location of the data dir, not the cwd.** `--data-dir` exists. Two failure cases:
+  - The lead in the main checkout runs `cairn set --data-dir <worktree>/process/cairn …` and then commits with `git -C <worktree>`. The cwd check passes, and the commit is made under the teammate's name: the exact a771961 failure.
+  - The reverse case (a worktree cwd with the main checkout's data dir) writes to the main checkout, which is harmless for identity.
+  - So run `--git-dir` vs `--git-common-dir` with `cwd=data_dir`.
+- **Stronger option, same cost class:** in `guard-commit`, refuse a commit in a linked worktree whose staged diff changes `status:` to `done` in any issue file. That catches a hand-edit committed with `git -C`, which no cairn-side refusal can see. It is skippable like every hook, so it guards against slips only. I recommend it over the skill-text `-c` identity, which the draft rightly calls redundant.
+- **Tests that must be shown red on the fault:** `cairn set status=done` and `cairn close` in a linked worktree → non-zero, file unchanged; the `--data-dir`-into-a-worktree case → non-zero; the main checkout → passes.
+
+### Not verified
+
+- Whether the board server's `POST /api/issue` can set `status: done`, and whether `flow.py:459` is reachable from an entry point other than `cairn set`.
+- That `git log --cc --name-only` lists a file added only in a merge. That is git's documented behaviour; I did not run it.
+- That `git cherry-pick --continue` runs `pre-commit`. This only matters for Q3 condition 3's wording.
+- The draft's claim that clean merges run `pre-merge-commit` and not `pre-commit` matches git's hook documentation. I did not measure it.
+- I did not review Q1, Q5 or Q6 here; Q5 and Q6 are in Part 2.
+
+## Part 2 — Q5, Q6
+
+Read against the code at d3cfc471: `.claude/hooks/_test_run_shared.py`, `.claude/hooks/test_run_guard.py`, `docs/_assets/mermaid-init.js`, `scripts/serve-docs.py`, `scripts/cairn/cairnlib/server.py`. The draft's sha256 was re-taken after re-reading and is unchanged from the §0–Q4 read.
+
+### Q5 — allow-list of `discover` start dirs: agree, with two conditions
+
+This hook limits test-run cost. It is not a security control. A hostile teammate can still run the cairn suite through a wrapper script, a symlink or `bash -c`. So the test is whether a careless command can reach the cairn suite by accident. Read against `_test_run_shared.py` at d3cfc471.
+
+- **Condition 1: check every runner invocation on the line, not only the first.** `find_runner_invocation` returns the **first** match, and `is_full_suite_run` judges only that one. Today that is safe, because any `discover` refuses. With an allow-list, `python3 -m unittest discover -s tests/infra/ops && cd scripts/cairn && python3 -m unittest discover -s tests` passes on the first invocation, and the second (the cairn suite) is never looked at. **Test that must be shown red on the fault:** that chained line → refused.
+- **Condition 2: exactly one start dir.** argparse keeps the **last** `-s`. `discover -s tests/infra/ops -s tests` from `scripts/cairn` would pass a first-match parser and run the cairn suite. A positional start dir together with `-s` is the same problem; I did not check which one unittest uses. Refuse any command that gives more than one start dir, in any mix of forms. **Test (red on fault):** both the two-`-s` shape and the positional-plus-`-s` shape → refused.
+- Agree with the draft's rules for `..`, absolute paths and exact match after normalising. `$VAR`, globs and `-s=x` give tokens that match no entry, so they are refused: the hook fails closed. The `run_tests.py` backstop is not affected. A symlinked `tests/infra/ops` is deliberate evasion, as the draft says.
+
+### Q6 — CDN Mermaid: confirmed. The bigger problem is that the docs server takes any cross-site POST.
+
+**Confirmed from the code.**
+- `docs/_assets/mermaid-init.js` builds a module that imports `https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs`. That is a floating major version with no integrity check, set to `securityLevel: "loose"`. It is the only third-party URL anywhere in `docs/`.
+- `scripts/serve-docs.py` serves `docs/` on `127.0.0.1:8765` and sends no Content-Security-Policy. `POST /api/comments` appends `## §<section>\n\n<body>` to `docs/<DOC>/comments.md`, for PRD, ARCH, SECURITY or DESIGN.
+- The comment files are **not tracked** (`.gitignore:75`). The draft left this open.
+
+**What a hostile Mermaid release, or a compromised jsdelivr, could reach.** Its script runs as same-origin code on every doc page.
+- It can read everything under `docs/`, the SECURITY threat model included, and send it anywhere. No CSP limits where scripts can connect.
+- It can write any text into a `comments.md`. `/refine-doc` hands that file to an agent as instructions to apply to the doc. So a hostile comment is a **prompt injection into an agent that has write access to the repo**. Review of the resulting doc PR is the only control after that.
+- It cannot leave `docs/`: the `doc` whitelist and the section-id pattern hold, and nothing in the docs server writes code.
+
+**Finding beyond the draft: the CDN is not needed for this attack.**
+- `do_POST` checks no `Origin`, no `Host` and no `Content-Type`. It runs `json.loads` on any body.
+- Any website open in the Principal's browser while `/serve` runs can send a no-preflight `fetch("http://127.0.0.1:8765/api/comments", {method:"POST", mode:"no-cors", body:'{"doc":"SECURITY",…}'})`. That reaches the same prompt-injection path.
+- The cairn board (`server.py` `do_POST` → `/api/issue`, `/api/issue/<id>`, `/api/record/<id>`) parses bodies the same way. I saw no Origin or Host check, though I did not read the full handler. So a web page could create or change tracker issues, which agents then read as assignments.
+- No Host check also leaves both servers open to DNS rebinding, which lets a site **read** the docs and the board as well.
+- Chrome's newer local-network-access prompt may block some of this. I did not verify that, and other browsers do not have it.
+
+**Weighing the two fixes.**
+- **Pinned, vendored bundle (draft's A): agree,** on one condition: `vendor-mermaid.sh` checks the download against a committed sha256, taken from npm's published `dist.integrity` for that exact version, before writing the file. A bump is then a reviewed diff with a provable source. This removes the third-party fetch, for `file://` viewing too.
+- **CSP `script-src 'self'` on the docs server:** take it as well, but not instead of vendoring. On its own it just breaks rendering while the CDN import exists. Add `connect-src 'self'` so a bad script cannot send data out. It covers served pages only, not `file://`. It is about 5 lines plus one test.
+- **The fix that closes the larger hole:**
+  - Both local servers refuse a POST whose `Origin` is present and is not their own loopback origin, or whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>`.
+  - They require `Content-Type: application/json`, which forces a CORS preflight that neither server answers.
+  - That is about 10 lines per server. Tests that must be shown red: a POST with a foreign `Origin` → 403; a `text/plain` body → 415; a foreign `Host` → 421; the same-origin POST still → 200.
+  - My recommendation: do this in POLY-79 for the docs server, and file the board server's fix as its own issue unless its `paths:` are already in this loop.
+- `securityLevel: "loose"` lets diagram source attach click handlers. Our diagram sources are our own docs, so this is low risk. Switch to `"strict"` unless a doc uses `click` (not checked).
+
+### Not verified
+
+- Q5: whether unittest prefers the positional start dir or `-s` when both are given; condition 2 refuses both, so it does not matter.
+- Q6: no cross-site POST was actually sent; this is from reading the handler code. Not checked: whether Chrome's local-network-access prompt blocks it, the board server's full request path for an Origin/Host check elsewhere, whether any doc uses Mermaid `click`.
+
+## Part 3 — the `pre-push` hook option (Q2)
+
+Verdict: **agree with building it, with conditions 1–4 below.** Condition 1 is not optional. Without it, the hook checks almost nothing on today's loops.
+
+What the hook can and cannot do: it stops a careless push that went ahead despite a refusal, which is the POLY-150 case. It does nothing against an actor who uses `--no-verify`, forges the author name, or forges a remote-tracking ref. The draft says the same.
+
+### 1. Pusher and author names do not match assignees today — blocking
+
+The assignee field in the tracker holds **role names**: `seceng`, `qa-engineer`, `architect` and so on. Every assignee value in `process/cairn/issues/` is a role name or `null`. Commits on the current suffixed loops carry **suffixed** author names: `qa-100`, `qa-engineer-150`, `seceng-97`, `architect-149` (`git log --since=2026-11-15 --format=%an`). My own worktree identity is `seceng-79`, set as the lead's brief told me.
+
+`guard-push` matches `%an == assignee` **exactly**. So the commits of a suffixed teammate are never attributed to anyone, and `guard-push` passes them **today**, whether run by hand or from a hook. The draft's step 2 selects issues by `pusher == assignee`. For a suffixed pusher it finds none, and the push passes. The hook as drafted would be a no-op for every suffixed teammate, which is how this project runs parallel loops.
+
+**Condition 1: one name rule, enforced at the identity check and used for matching.**
+- **Option (a):** the git identity is the role name exactly, as the worktree protocol text says (`name:` field). The suffix lives only in the teammate's mailbox name.
+- **Option (b):** an author `X` matches assignee `A` iff `X == A`, or `X` is `A-<digits>[<letter>]`. `qa-100` and `qa-160` match no role under that rule, so they are refused at the identity step.
+- Either way, the identity check (step 5) refuses a worktree `user.name` that is not a role in `.claude/agents/*.md` (or a role plus a suffix, under (b)). That also catches a typo, which today passes silently.
+- The choice is the lead's. Option (b) keeps per-loop authorship in the log. Option (a) is simpler.
+- **Red-on-fault test:** a commit by `seceng-79` (or `qa-100`) touching a file outside `paths:` → refused. Today this passes, so the test is red against the current code by construction.
+
+### 2. Select by the commits' authors, not by the pusher's name
+
+Step 2 keys issue selection on `git config user.name` at push time. Two failures follow:
+- The lead pushing a teammate's commits (from the main checkout as `richmosko`) checks nothing.
+- A teammate whose identity is wrong (unset and caught, or set and wrong under condition 1) checks nothing.
+
+**Condition 2:** collect the distinct `%an` values in `base..<pushed sha>`. For each one that matches a family issue's assignee under condition 1, judge that issue. The lead and Principal pass-through then follows from the data: `richmosko` commits match no issue. That needs no special case, and the lead's push of a teammate's work gets audited too. Cost: about the same as the drafted selection.
+
+**Fail closed for an agent author with no issue in the family.** A commit whose author email is `*@agents.polycarpic.local` but whose name matches no family issue is refused: "you hold no issue on feature/<id>". It covers a teammate pushing onto another loop's branch in parallel loops, and an issue assigned under a different name. Today both pass unchecked.
+
+This is a judgment call: some loops may have agents commit with no sub-issue (a reviewer's note, say). If so, make it a loud warning instead, and say which in the ruling.
+
+### 3. Scope from `refs/remotes/origin/<branch>`: fix the stale-ref and first-push cases
+
+- **Stale ref, fail-open.** The lead files a sub-issue, or widens a sub-issue's `paths:`, and pushes. The teammate has not fetched since. In the teammate's remote-tracking copy, the issue is either missing (so nothing is checked: fail open) or has its old `paths:` (a false refusal).
+  - **Condition 3a:** an issue that exists in the working tree with a matching assignee but is absent from the remote copy → refuse with "run `git fetch origin <branch>` and push again".
+  - The stronger option: the hook runs `git fetch origin <branch>` itself before reading scope. Pre-push already needs the network. That removes staleness, though not forgeability.
+- **First push.** The first push of a `feature/*` branch is the lead's `chore: feature started` from the main checkout, so a teammate never makes it.
+  - **Condition 3b:** in a linked worktree, a missing remote-tracking ref → refuse. Do not fall back to the working tree.
+  - The working-tree fallback with a warning stays for the main checkout only. That removes the one place where self-scoping returns.
+
+### 4. Identity check and hooks-path
+
+- **Detect a linked worktree with `git rev-parse --git-dir` ≠ `--git-common-dir`,** not a `.claude/worktrees/` path match. A worktree made elsewhere is still a worktree.
+- **Shared-config identity.** A careless `git config user.name seceng-79` without `--worktree` writes the **shared** `.git/config`. From then on, the lead's main-checkout commits carry the agent's name. That is the a771961 failure in reverse, and the draft's check, which looks only at `--worktree` scope, does not see it.
+  - **Condition 4a:** the hook refuses when `git config --local user.name` (the shared repo config) is set at all. Today it is unset; I measured it. The SessionStart hook could warn on the same thing.
+  - **Red-on-fault test:** a local-scope `user.name` set → refused.
+- **Shim resolves `cairn.py` from `--show-toplevel`: agree.** A teammate editing their own worktree's copy gains nothing over `--no-verify`. Two edges:
+  - **A branch older than the merge.** Its `cairn.py` has no `hook-pre-push` subcommand, so argparse exits 2 and **every** push from it is refused, `phase/*` included. That fails closed but blocks work.
+    - **Condition 4b:** the shim filters out non-`refs/heads/feature/` remote refs itself before calling cairn, and passes those through.
+    - For a feature push on an old branch, the refusal message names the cause: "merge main". It is transitional.
+    - **Test:** a `phase/*` push from a tree without the subcommand → passes.
+  - **A tree with `cairn.py` deleted.** The shim exits 0, so a branch that deletes `scripts/cairn/cairn.py` disables its own guard. For a `feature/*` push from a linked worktree, refuse instead. It is cheap and closes a careless fail-open.
+- **`core.hooksPath` value.** I measured the absolute path in the shared `.git/config`, which agrees with the draft. Agree that with the shim fix no `.claude/settings.json` edit is needed.
+
+### 5. Other attempts to break it
+
+- **Remote-ref filter.** A push to `refs/heads/Feature/…`, `fix/…` or any name outside `feature/` is skipped. That is harmless for the merge path (the PR comes from the one `feature/*` branch, and `check_feature_branch_invariant.py` catches extra branches at finish), so it is acceptable.
+  - `worktree-*` refusal: `git push origin HEAD` with `push.default=current` from a `worktree-*` branch yields remote ref `refs/heads/worktree-*` and is refused. Good.
+  - **Test (red on fault):** `git push origin HEAD` from a `worktree-x` branch → refused.
+- **Force-push.** Branch protection covers `main` only. A teammate's `git push --force origin HEAD:feature/…` can wipe others' commits from the feature branch, and the protocol forbids it, but nothing checks it.
+  - **Stronger option, about 5 lines:** refuse when the remote sha is not all zeros and is not an ancestor of the local sha (`git merge-base --is-ancestor`).
+  - **Test:** a non-fast-forward push to `feature/*` → refused.
+  - I recommend adding it. It is the same hook, the same stdin line and the same failure class.
+- **Judging the pushed sha (`--head`): agree.** The range must be `merge-base(origin/main, <sha>)..<sha>`, not mixed with HEAD anywhere. **Test:** pushing a sha other than HEAD, where HEAD is clean and the pushed sha has a stray → refused.
+- **Multiple refs in one push.** Each line is judged, and one refusal cancels the push. Agree.
+- **`--no-verify`.** It stays visible only in the transcript. Git records nothing. That is acceptable for a carelessness guard.
+- **Not unioning the parent's `paths:` into a sub-issue's: agree.** The union would widen every sub-issue to the whole loop's scope.
+
+### Red-on-fault tests (must be shown failing before the fix, then green)
+
+1. A suffixed author (`seceng-79`) touching a stray file → refused (condition 1; red today by construction).
+2. The lead (`richmosko`) pushing a teammate's stray commit → refused (condition 2).
+3. An agent-email author with no family issue → refused, or warned if the lead picks warn (condition 2).
+4. Issue present locally, absent from the stale remote-tracking copy → refused (condition 3a).
+5. Linked worktree, no remote-tracking ref → refused (condition 3b).
+6. Shared local-scope `user.name` set → refused (condition 4a).
+7. A `worktree-*` remote ref, including through `push.default=current` → refused.
+8. Widened `paths:` in the working tree only → judged on the remote copy → refused.
+9. Non-fast-forward to `feature/*` → refused (if the stronger option is taken).
+10. A pushed sha other than HEAD carrying a stray → refused.
+
+Positive cases: a clean push passes; a `phase/*` push from a tree without the subcommand passes; a tag push and a delete pass. Every refusal test asserts the exit code and the path or name in stderr.
+
+### Not verified
+
+- That git runs `pre-push` with the cwd at the worktree root, and that `--show-toplevel` inside the hook names the pushing worktree. That is documented git behaviour; I did not run it.
+- That `git pull --rebase origin <branch>` updates `refs/remotes/origin/<branch>`. Opportunistic remote-tracking updates are documented since git 1.8.4; I did not run it here.
+- Whether any loop has an agent commit with no sub-issue. That decides refuse versus warn in condition 2.
+- Why suffixed identities were adopted, and whether `cairn close` cost attribution depends on them. POLY-79.md:73 suggests it does; that bears on choosing option (a) or (b) in condition 1.
+
