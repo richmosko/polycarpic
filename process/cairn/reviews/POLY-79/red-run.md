@@ -207,3 +207,12 @@ The shared fixture archives PT-9, and six test_estimation tests write a live PT-
 stem in both `issues/` and `archive/issues/` refuses that. `drop_archived_pt9` removes the archived copy from
 each affected test's own copy of the fixture (CheckEstimationFieldsTests, CostAxisCheckTests,
 CloseCommandTestBase). `python3 -m unittest test_estimation`: 81 ran, OK, at the pre-79g code too.
+
+## Slice 11: comments and line continuations in the test-run guard (seceng review of e39dab6c), hooks at d00beac2
+
+`cd scripts/cairn/tests && python3 -m unittest test_test_run_guard_discover`: 37 ran, 4 red (`.claude/hooks`
+identical at d00beac2 and the tree under test). An apostrophe in a `#` comment on line 1 followed by the full
+run on a later line passes (`0 != 2`), likewise a double quote; a backslash-newline inside a sanctioned
+discover is refused (`2 != 0`), and so is a sanctioned run followed by a `# comment`. Green and held: a `#`
+inside a word is not a comment; a backslash-newline does not hide a second start dir. Heredoc bodies and
+`-c` strings are not tested (recorded known limit).

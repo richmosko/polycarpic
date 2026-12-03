@@ -151,6 +151,37 @@ class NewlineIsAChainBreakTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class CommentsAndContinuationsTests(unittest.TestCase):
+    """seceng's review of e39dab6c: a `#` comment is not shell syntax to shlex, so
+    an apostrophe in it opens a quote that swallows later newlines; and a
+    backslash-newline is a line continuation, not a break."""
+
+    def test_an_apostrophe_in_a_comment_on_line_one_does_not_hide_a_full_run_below(self):
+        r = guard("python3 -m unittest test_foo  # don't care\ncd scripts/cairn\npython3 -m unittest discover -s tests")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--gate", r.stderr)
+
+    def test_a_double_quote_in_a_comment_does_not_hide_a_full_run_below(self):
+        r = guard('python3 run_tests.py -p "test_x*.py"  # the "odd one\npython3 -m unittest discover -s tests')
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_a_hash_inside_a_word_is_not_a_comment(self):
+        r = guard(f"python3 -m unittest discover -s {OPS} -k a#b\npython3 -m unittest discover -s tests")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_a_backslash_newline_inside_a_sanctioned_discover_passes(self):
+        r = guard(f"python3 -m unittest discover \\\n  -s {OPS} \\\n  -t {OPS}")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_backslash_newline_does_not_hide_a_second_start_dir(self):
+        r = guard(f"python3 -m unittest discover -s {OPS} \\\n  -s tests")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_a_comment_after_a_sanctioned_run_passes(self):
+        r = guard(f"python3 -m unittest discover -s {OPS}  # the ops suite\ngit status")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 class ShortOptionClusterTests(unittest.TestCase):
     """seceng's follow-up 2: argparse reads `-vstests` as `-v -s tests`."""
 
