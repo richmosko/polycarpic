@@ -16,9 +16,9 @@
 // A `${{ secrets.* }}` or `${{ github.token }}` is refused by name; nothing is ever filled in from the local environment.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
@@ -345,8 +345,13 @@ async function main() {
         if (!res.ok) failures.push({ job, name: r.name, log, run: r.run });
       }
     }));
+    // The scratch directory (with every step's log) is removed when the run ends, so a failed step's whole log is copied to the cache directory first.
+    const keepDir = failures.length ? join(dirname(actionlintCacheDir()), 'pre-pr-logs', `${head.slice(0, 8)}-${Date.now()}`) : '';
+    if (keepDir) mkdirSync(keepDir, { recursive: true, mode: 0o700 });
     for (const f of failures) {
-      console.log(`\npre-pr: step FAILED: ${f.job}: ${f.name}\n${tail(f.log, 60)}`);
+      const kept = join(keepDir, basename(f.log));
+      try { copyFileSync(f.log, kept); } catch { /* the path below says so */ }
+      console.log(`\npre-pr: step FAILED: ${f.job}: ${f.name}\npre-pr: full log: ${existsSync(kept) ? kept : '(could not be kept)'}\n${tail(f.log, 60)}`);
       if (/infra\/deploy\/compose-version/.test(f.run)) {
         const pin = existsSync(join(checkout, 'infra', 'deploy', 'compose-version')) ? readFileSync(join(checkout, 'infra', 'deploy', 'compose-version'), 'utf8').trim() : '(no pin file)';
         const have = sh('docker', ['compose', 'version', '--short']);
