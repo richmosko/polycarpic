@@ -178,14 +178,15 @@ Ingest tests:
 - No file outside `--metrics-dir` changes.
 
 **`loop-stats` per runner** (`loop_stats.full_run_stats`):
-- Records are bucketed by `runner`, and a record with no `runner` goes in `"local"`.
+- Records are bucketed by the literal `runner` (`run_tests`, `unittest`, `ci:<job>`), and a record with no `runner` goes in `"local"`. Non-`ci:` runners are never merged into one bucket.
 - Inside each bucket, today's rule applies unchanged: largest `jobs` group, last minus first, None under two records.
 - New key `suite_seconds_added_by_runner: {runner: float|None}`, and `full_suite_runs_by_runner: {runner: int}`.
-- The existing scalar `suite_seconds_added` is computed over the **non-`ci:`** records only. Its only consumer is `loop_stats.py`.
+- The existing scalar `suite_seconds_added` is the **`run_tests` bucket's** delta: the cairn suite, which the soft cap reads. Its only consumer is `loop_stats.py`.
 - The text output prints one line per runner, sorted: `suite_seconds_added[ci:unit]: 12.0`.
 
 Tests:
-- Two local and two `ci:unit` full runs → each bucket's delta; the scalar equals the local delta. This is red today, because the scalar mixes them.
+- Two `run_tests` and two `ci:unit` full runs → each bucket's delta; the scalar equals the `run_tests` delta. This is red today, because the scalar mixes them.
+- A `unittest` full run between them → its own bucket; the scalar and the `run_tests` bucket are unchanged.
 - One local and one CI run → the scalar is None and both buckets are None.
 - `ci:unit` and `ci:db` are never diffed against each other.
 - A record without `runner` → `"local"`.
