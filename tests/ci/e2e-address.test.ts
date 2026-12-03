@@ -105,11 +105,23 @@ describe('F10 nothing e2e reaches the release', () => {
     expect(cfg).toMatch(/POLY_E2E_CLIENT_ADDRESS_HEADER/);
     expect(cfg).toMatch(/import\(/);
   });
-  it('no file under apps/web/src names the e2e module or its header  [red if: product code imports the e2e proxy module]', () => {
+  // The fault: SHIPPED src importing the e2e module or carrying its header. Unit-test files (*.test.ts, *.spec.ts) are not shipped and may name them
+  // (auth-busy.test.ts does); a non-test file is checked for an import of the module and for the header name and the variable name.
+  const IMPORTS_E2E = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)['"][^'"]*(?:tests\/e2e|client-address)[^'"]*['"]/;
+  const NAMES_SEAM = /x-e2e-client-address|POLY_E2E_CLIENT_ADDRESS_HEADER/;
+  const shipped = (p: string) => /\.(ts|js|svelte)$/.test(p) && !/\.(test|spec)\.(ts|js)$/.test(p);
+  const offending = (files: Record<string, string>) => Object.keys(files).filter((f) => shipped(f) && (IMPORTS_E2E.test(files[f]!) || NAMES_SEAM.test(files[f]!)));
+  it('the narrowed detector can fail: a planted import or header name in a non-test src file is flagged, a test file naming the path is not  [red if: the pattern matches nothing]', () => {
+    expect(offending({ 'apps/web/src/hooks.ts': "import { e2eAuthProxy } from '../tests/e2e/client-address';" })).toEqual(['apps/web/src/hooks.ts']);
+    expect(offending({ 'apps/web/src/a.ts': "const m = await import('../../tests/e2e/client-address.ts');" })).toEqual(['apps/web/src/a.ts']);
+    expect(offending({ 'apps/web/src/a.svelte': "const h = 'x-e2e-client-address';" })).toEqual(['apps/web/src/a.svelte']);
+    expect(offending({ 'apps/web/src/auth-busy.test.ts': "// see tests/e2e/auth-busy.spec.ts\nimport x from '../tests/e2e/client-address';" })).toEqual([]);
+    expect(offending({ 'apps/web/src/b.ts': '// the e2e specs live in tests/e2e' })).toEqual([]);
+  });
+  it('no shipped (non-test) file under apps/web/src imports the e2e module or names its header or variable  [red if: product code imports the e2e proxy module]', () => {
     const walk = (d: string): string[] => readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
-    for (const f of walk('apps/web/src').filter((p) => /\.(ts|js|svelte)$/.test(p))) {
-      const src = read(f);
-      expect(src, f).not.toMatch(/x-e2e-client-address|tests\/e2e|client-address\.ts|POLY_E2E_CLIENT_ADDRESS_HEADER/);
-    }
+    const files = Object.fromEntries(walk('apps/web/src').filter(shipped).map((f) => [f, read(f)]));
+    expect(Object.keys(files).length).toBeGreaterThan(10);
+    expect(offending(files)).toEqual([]);
   });
 });

@@ -61,4 +61,11 @@ Variable renamed to `POLY_E2E_CLIENT_ADDRESS_HEADER` in every test and in this f
 - web-server-timers.test.ts, three runs alone: 63.03, 63.02, 62.97 s, passing. T1 (hung-handler timer 60_000 to 120_000 in apps/web/src/ops/server.ts, reverted): red, `hung handler closed: expected false to be true`. web-server-limits.test.ts (serial, after `pnpm --filter @poly/web build`, which it requires): passes, 10.5 s.
 - auth-service-main + second-step-screens (OS-probed ports): 46 passed, 10 s.
 
+## Gate 7: F12, F5 as preview, conditions 6 and 10, the src narrowing (against frontend's 2f51db95)
+
+- F12 (apps/web/tests/unit/client-address.test.ts, 4 new): 3 red, 1 green. Build and dev with the variable at 1 are red (the top-level import puts the variant in place); preview-loads-once is red (the module sets no `globalThis.__polyE2eClientAddressLoads` counter yet; contract in the file's header). Green control: preview with `undefined`, `0`, `true`, ` 1`, empty loads nothing. F5, F11 and the dev case now load the config with `isPreview` set (true for preview, false for dev): 14 of 17 pass.
+- Condition 6 (tests/ci/gitleaks-pin.test.ts, 5 tests): GREEN from the start, a pin on existing behaviour. Red by mutation on copies of ci.yml's text, each asserted in the file: a changed sha256, a dropped `sha256sum -c -` line, the range narrowed, the step moved out of `guard`.
+- Condition 10 (tests/workflow/test_poly143_gate_class_text.py, 3 tests): green, devops-143's WORKFLOW text (7d4c85e3) is already there. Red on a copy without the clause or with it weakened (asserted in the file).
+- Src narrowing (tests/ci/e2e-address.test.ts): now checks non-test files under apps/web/src for an import of the module (static, dynamic, require) and for the header and variable names; test files are skipped. The detector self-check passes; planting `import '../../tests/e2e/client-address'` in apps/web/src/lib/csp.ts (reverted) turns the test red naming that file.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.

@@ -7,6 +7,8 @@
 //   export function e2eAuthProxy(target: string): the preview's '/api/auth' proxy entry; its `configure(proxy)` registers a 'proxyReq'
 //       handler (outbound, incoming) that sets x-forwarded-for from the e2e header when it is valid, else from the socket address
 //       (an ::ffff: prefix stripped, as authProxy does today), and ALWAYS removes the e2e header from the outbound request.
+// Counter contract (F12): the module's top level does `globalThis.__polyE2eClientAddressLoads = ((globalThis as any).__polyE2eClientAddressLoads ?? 0) + 1`.
+// vite.config.ts is the function form of defineConfig; it loads the module (a dynamic import) only for isPreview === true AND the variable exactly '1'.
 // vite.config.ts: with env POLY_E2E_CLIENT_ADDRESS_HEADER=1 the preview's '/api/auth' entry is e2eAuthProxy; without it, today's authProxy
 // (the e2e header is not read). `server.proxy` (vite dev) is today's authProxy in both cases.
 import { existsSync } from 'node:fs';
@@ -88,7 +90,7 @@ describe('F11 the variant\'s target is loopback and the same expression as authP
     const saved = { ...process.env };
     Object.assign(process.env, { POLY_E2E_CLIENT_ADDRESS_HEADER: '1', AUTH_PUBLIC_PORT: '4567', AUTH_PUBLIC_HOST: 'evil.example', AUTH_HOST: 'evil.example', E2E_AUTH_HOST: 'evil.example' });
     try {
-      const r = await loadConfigFromFile({ command: 'serve', mode: 'production' }, join(WEB, 'vite.config.ts'), WEB);
+      const r = await loadConfigFromFile({ command: 'serve', mode: 'production', isPreview: true }, join(WEB, 'vite.config.ts'), WEB);
       const entry = r!.config.preview!.proxy!['/api/auth'] as { target: string };
       expect(entry.target).toBe('http://127.0.0.1:4567');
       expect((r!.config.server!.proxy!['/api/auth'] as { target: string }).target).toBe('http://127.0.0.1:4567');
@@ -102,7 +104,7 @@ describe('F5 vite.config.ts: the preview honours the header only when serve.ts s
     Object.assign(process.env, env);
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
     try {
-      const r = await loadConfigFromFile({ command: 'serve', mode: 'production' }, join(WEB, 'vite.config.ts'), WEB);
+      const r = await loadConfigFromFile({ command: 'serve', mode: 'production', isPreview: true }, join(WEB, 'vite.config.ts'), WEB);
       return (r!.config.preview!.proxy!['/api/auth'] as { configure: (p: unknown) => void }).configure;
     } finally { for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k]; Object.assign(process.env, before); }
   }
@@ -120,9 +122,49 @@ describe('F5 vite.config.ts: the preview honours the header only when serve.ts s
     const before = process.env.POLY_E2E_CLIENT_ADDRESS_HEADER;
     process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = '1';
     try {
-      const r = await loadConfigFromFile({ command: 'serve', mode: 'development' }, join(WEB, 'vite.config.ts'), WEB);
+      const r = await loadConfigFromFile({ command: 'serve', mode: 'development', isPreview: false }, join(WEB, 'vite.config.ts'), WEB);
       const dev = (r!.config.server!.proxy!['/api/auth'] as { configure: (p: unknown) => void }).configure;
       expect(pass(dev, incoming).headers.get('x-forwarded-for')).toBe('127.0.0.1');
     } finally { if (before === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS_HEADER; else process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = before; }
+  });
+});
+
+// F12 (ruling item 2, architect): the module is loaded by preview and by nothing else. Red against a top-level import, which loads it
+// for `vite build` and `vite dev` whenever the variable is set. Each case reads the counter before and after the config is loaded.
+describe('F12 vite.config.ts loads the e2e module only for preview with the variable at exactly 1', () => {
+  const KEY = '__polyE2eClientAddressLoads';
+  const loadsOf = async (env: { command: 'build' | 'serve'; mode: string; isPreview: boolean }, variable: string | undefined) => {
+    const before = process.env.POLY_E2E_CLIENT_ADDRESS_HEADER;
+    if (variable === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS_HEADER; else process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = variable;
+    const g = globalThis as unknown as Record<string, number | undefined>;
+    const n0 = g[KEY] ?? 0;
+    try {
+      const r = await loadConfigFromFile(env, join(WEB, 'vite.config.ts'), WEB);
+      return { loaded: (g[KEY] ?? 0) - n0, config: r!.config };
+    } finally { if (before === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS_HEADER; else process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = before; }
+  };
+  const incoming = { headers: { 'x-e2e-client-address': '198.18.0.9' }, socket: { remoteAddress: '127.0.0.1' } };
+  const plain = (c: Awaited<ReturnType<typeof loadsOf>>['config']) => pass((c.preview!.proxy!['/api/auth'] as { configure: (p: unknown) => void }).configure, incoming).headers.get('x-forwarded-for');
+  it('vite build with the variable at 1: the module is not loaded and the preview entry is the plain proxy  [red if: a top-level import loads it]', async () => {
+    const r = await loadsOf({ command: 'build', mode: 'production', isPreview: false }, '1');
+    expect(r.loaded, 'module loads').toBe(0);
+    expect(plain(r.config)).toBe('127.0.0.1');
+  });
+  it('vite dev with the variable at 1: the module is not loaded and the plain proxy is in place  [red if: a top-level import loads it]', async () => {
+    const r = await loadsOf({ command: 'serve', mode: 'development', isPreview: false }, '1');
+    expect(r.loaded, 'module loads').toBe(0);
+    expect(plain(r.config)).toBe('127.0.0.1');
+  });
+  it('preview with the variable at 1: the module loads once and the variant is in place  [red if: preview does not load it]', async () => {
+    const r = await loadsOf({ command: 'serve', mode: 'production', isPreview: true }, '1');
+    expect(r.loaded, 'module loads').toBe(1);
+    expect(plain(r.config)).toBe('198.18.0.9');
+  });
+  it('preview with any other value, or none: the module is not loaded  [red if: the variable is read loosely]', async () => {
+    for (const v of [undefined, '0', 'true', ' 1', '']) {
+      const r = await loadsOf({ command: 'serve', mode: 'production', isPreview: true }, v);
+      expect(r.loaded, `value ${JSON.stringify(v)}`).toBe(0);
+      expect(plain(r.config)).toBe('127.0.0.1');
+    }
   });
 });
