@@ -64,6 +64,8 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 
 **Form A: a per-test client address, in the Vite preview proxy only.**
 - *Where it lives.* `apps/web/vite.config.ts` keeps today's `authProxy` for `server` (`vite dev`) unchanged. `preview` uses an e2e variant only when the variable `serve.ts` sets on the preview's environment is present (A3). The config loads the e2e code by a dynamic import of a module under `apps/web/tests/e2e/`, so neither `vite dev` nor `vite build` ever loads it. Nothing under `apps/web/src` changes.
+  - The import is gated on the preview command, not on the variable alone. `vite.config.ts` uses the function form of `defineConfig` and loads the module only when `isPreview` is true **and** the variable is exactly `1`. A top-level `await import` on the variable alone does not stand. With the variable set it would load the module under `vite build` and `vite dev` too. In the release image that fails closed, because there is no `tests/` folder. But it breaks the rule that a build never loads e2e code, and F9's B build would then run with the module loaded.
+    - Test F12 (a unit test of the config function): with the variable at `1`, calling it for `{command: 'build', isPreview: false}` and for `{command: 'serve', isPreview: false}` leaves the module unloaded (a load counter the module sets stays 0) and returns the plain `authProxy`. Positive case: `{command: 'serve', isPreview: true}` loads it and returns the variant. Red: the top-level import.
   - `vite.config.ts` names neither the header nor the address range. It holds only the variable's name and the dynamic import. The header name, the range check and the overwrite live in the module (seceng 1). The config ships as text in `/app`, so F10 would otherwise be red from the start.
   - The variable is `POLY_E2E_CLIENT_ADDRESS_HEADER`. Only the exact value `1` turns the variant on; any other value is off (seceng 5).
   - The variant uses the same `target` as `authProxy`, `http://127.0.0.1:<AUTH_PUBLIC_PORT>`, and adds no way to set the host (seceng 4).
@@ -94,7 +96,7 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
   - *Result.* Any remaining difference fails the step, which lists each differing path.
   - *Precheck, before F9 is trusted.* Two builds without the variable must pass `build-compare.mjs`. If one of the 7 files still differs for a reason other than the stamp (the source map, for example), the form comes back to the architect. No path is excluded to make it pass.
   - *Tests (tests/ci/build-compare.test.ts, on fixture trees), each shown red:*
-    - a planted `define` keyed on the variable (an extra literal in a server chunk of B) fails. Also shown once on a real build, at build-green, by a throwaway commit;
+    - a planted `define` keyed on the variable (an extra literal in a server chunk of B) fails. Also shown once on a real build: the `define` is planted in a local working tree and reverted, never committed to the branch. The record is the command and its output in `process/cairn/reviews/POLY-143/red-run.md`;
     - a second, non-stamp difference in a file that carries the stamp (`server/internal.js`) fails, even though its stamp is normalised;
     - `X` identical in A and B, but B's `X.br` decompresses to different content, fails;
     - a path present in one tree only fails;
