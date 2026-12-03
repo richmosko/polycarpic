@@ -55,12 +55,14 @@ describe('pre-pr --plan: derived from ci.yml, never listed (P1 to P3)', () => {
     expect(p.code, p.err).toBe(0);
     expect(p.rows).toContainEqual(['run', 'lint', 'Brand new check']);
   });
-  it('P1 the guard job\'s node checks are run steps, gitleaks is not  [red if: guard steps are not derived, or gitleaks is run locally]', () => {
+  it('P1 the guard job\'s node checks and its gitleaks step are run steps, and there is exactly one gitleaks row  [red if: guard steps are not derived, or the secret scan is skipped (ruling item 1: it runs locally with the pinned gitleaks)]', () => {
     const p = plan();
     const guard = p.rows.filter((r) => r[1] === 'guard');
     const runs = guard.filter((r) => r[0] === 'run').map((r) => r[2]).join('|');
     expect(runs).toMatch(/pins|check-pins/i);
-    expect(guard.filter((r) => /gitleaks/i.test(r[2])).every((r) => r[0] === 'skip')).toBe(true);
+    const gl = guard.filter((r) => /gitleaks/i.test(r[2]));
+    expect(gl, 'one gitleaks row in the guard plan').toHaveLength(1);
+    expect(gl.every((r) => r[0] === 'run'), JSON.stringify(gl)).toBe(true);
   });
   it('P1 a step whose `if:` is false for the keys is skipped; with the key on it runs  [red if: `if:` is ignored]', () => {
     const f = fixture((w) => { w.jobs.lint!.steps!.push({ name: 'Layers only', if: "needs.changes.outputs.layers == 'true'", run: 'echo l' }); });
