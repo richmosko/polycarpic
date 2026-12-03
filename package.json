@@ -6,6 +6,7 @@
   "scripts": {
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
+    "pre-pr": "node infra/ci/pre-pr.mjs",
     "lint": "node scripts/layers/check.mjs && eslint packages apps scripts/layers && pnpm --filter @poly/db check-migrations"
   },
   "devDependencies": {

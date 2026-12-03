@@ -313,9 +313,11 @@ jobs:
         if: needs.changes.outputs.ci == 'true'
         run: |
           set -euo pipefail
-          V=1.7.12
+          # The version and the sha256 per platform are infra/ci/actionlint.json, shared with the pre-PR check (infra/ci/pre-pr.mjs).
+          V="$(node -p "require('./infra/ci/actionlint.json').version")"
+          SHA="$(node -p "require('./infra/ci/actionlint.json').sha256.linux_amd64")"
           curl -fsSL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${V}/actionlint_${V}_linux_amd64.tar.gz"
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tgz" | sha256sum -c -
+          echo "${SHA}  actionlint.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/al"
           tar -xzf actionlint.tgz -C "$RUNNER_TEMP/al" actionlint
           "$RUNNER_TEMP/al/actionlint"
