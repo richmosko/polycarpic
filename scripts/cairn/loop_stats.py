@@ -100,6 +100,26 @@ def records(path: Path, since: datetime.datetime, until: datetime.datetime) -> I
                 yield t, r
 
 
+def _group_delta(full: List[Tuple[datetime.datetime, Dict[str, Any]]]) -> Optional[float]:
+    """Last minus first `seconds` within the largest `jobs` group of `full`
+    (chronological), None under two records in that group. See full_run_stats."""
+    if len(full) < 2:
+        return None
+    groups: Dict[Any, List[Tuple[datetime.datetime, Dict[str, Any]]]] = {}
+    for t, rec in full:
+        groups.setdefault(rec.get("jobs"), []).append((t, rec))
+    # Largest group wins; ties broken toward more workers (an
+    # arbitrary but deterministic tiebreak -- no test exercises a tie).
+    best_jobs = max(groups, key=lambda j: (len(groups[j]), j if isinstance(j, int) else -1))
+    group = groups[best_jobs]
+    if len(group) >= 2:
+        first_seconds = group[0][1].get("seconds")
+        last_seconds = group[-1][1].get("seconds")
+        if isinstance(first_seconds, (int, float)) and isinstance(last_seconds, (int, float)):
+            return round(last_seconds - first_seconds, 3)
+    return None
+
+
 def full_run_stats(path: Path, since: datetime.datetime, until: datetime.datetime) -> Dict[str, Any]:
     """PT-97 guard 9: `full_suite_runs`/`suite_seconds_added` derived from
     `process/cairn/metrics/test-runs.jsonl` (PostToolUse-recorded, `ts`
@@ -140,21 +160,26 @@ def full_run_stats(path: Path, since: datetime.datetime, until: datetime.datetim
                     full.append((t, rec))
     full.sort(key=lambda pair: pair[0])
 
-    seconds_added = None
-    if len(full) >= 2:
-        groups: Dict[Any, List[Tuple[datetime.datetime, Dict[str, Any]]]] = {}
-        for t, rec in full:
-            groups.setdefault(rec.get("jobs"), []).append((t, rec))
-        # Largest group wins; ties broken toward more workers (an
-        # arbitrary but deterministic tiebreak -- no test exercises a tie).
-        best_jobs = max(groups, key=lambda j: (len(groups[j]), j if isinstance(j, int) else -1))
-        group = groups[best_jobs]
-        if len(group) >= 2:
-            first_seconds = group[0][1].get("seconds")
-            last_seconds = group[-1][1].get("seconds")
-            if isinstance(first_seconds, (int, float)) and isinstance(last_seconds, (int, float)):
-                seconds_added = round(last_seconds - first_seconds, 3)
-    return {"full_suite_runs": len(full), "suite_seconds_added": seconds_added}
+    # POLY-79 addendum 1: bucket by runner (no runner -> "local") so a CI full
+    # run is compared with CI full runs of the same job, never with a local one.
+    buckets: Dict[str, List[Tuple[datetime.datetime, Dict[str, Any]]]] = {}
+    for t, rec in full:
+        runner = rec.get("runner")
+        # The LITERAL runner name is the bucket (`run_tests`, `unittest`,
+        # `ci:unit`, ...): a product-directory `unittest discover` must never be
+        # subtracted from the cairn suite's time. "local" only when absent/empty.
+        buckets.setdefault(runner if isinstance(runner, str) and runner else "local", []).append((t, rec))
+    by_runner = {name: _group_delta(recs) for name, recs in buckets.items()}
+    counts = {name: len(recs) for name, recs in buckets.items()}
+    # The scalar is the `run_tests` bucket's delta: the cairn-suite number the
+    # soft cap reads (its sole consumer is loop_stats).
+    seconds_added = by_runner.get("run_tests")
+    return {
+        "full_suite_runs": len(full),
+        "suite_seconds_added": seconds_added,
+        "suite_seconds_added_by_runner": by_runner,
+        "full_suite_runs_by_runner": counts,
+    }
 
 
 def text_of(content: Any) -> str:
@@ -742,6 +767,8 @@ def scorecard(repo_root: Path, data_dir: Path, issue_id: str, base: str = "main"
         "comments": comments, "ruling_sections": rulings,
         "issue_kb_added": kb_added, "tests_added": tests_added,
         "suite_seconds_added": suite_seconds_added,
+        "suite_seconds_added_by_runner": run_stats["suite_seconds_added_by_runner"],
+        "full_suite_runs_by_runner": run_stats["full_suite_runs_by_runner"],
         "full_suite_runs": full_runs, "full_run_blocked": full_blocked, "msgs_to_lead": msgs_to_lead,
         "idle_notifications": idle, "idle_dup_of_direct": idle_dup,
         "cost_usd": cost, "per_agent": per_agent,
@@ -775,6 +802,10 @@ def format_scorecard(card: Dict[str, Any]) -> str:
             out.append(f"| {label} | {shown} | — | — |")
         if k == "full_suite_runs" and blocked:
             out.append(f"| full_run_blocked | {blocked} | — | — |")
+    by_runner = card.get("suite_seconds_added_by_runner") or {}
+    if by_runner:
+        out += [""]
+        out += [f"suite_seconds_added[{name}]: {by_runner[name]}" for name in sorted(by_runner)]
     if card.get("per_agent"):
         # PT-97 gate-4 verdict delta 4: the per-agent breakdown is a
         # transcript-derived heuristic, distinct from the records-based

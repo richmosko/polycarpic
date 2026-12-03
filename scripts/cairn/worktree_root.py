@@ -63,3 +63,6 @@ def main_checkout_root(p: Path) -> Path:
     `_resolve_worktree_main_checkout` alone requires."""
     resolved = _resolve_worktree_main_checkout(p)
     return resolved if resolved is not None else p
+
+
+from cairnlib.worktree import is_linked_worktree  # noqa: E402,F401 -- the one copy lives in cairnlib

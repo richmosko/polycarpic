@@ -40,6 +40,8 @@ A `worktree-*` branch reaching origin between `/finish-feature` and now is the f
 
 The status flip rides the PR itself — it's the branch's **final commit**, so the merge lands the feature and its `done` status atomically. (If the merge aborts, the flip dies with the branch — nothing to unwind.)
 
+**The lead commits only from the main checkout, never inside a teammate's worktree.** A worktree's `config.worktree` holds that teammate's `user.name`, so any commit made there is authored as the teammate: `git -C <worktree> commit` takes that worktree's identity, so it does not count as committing from the main checkout. This is how the POLY-80 done-flip came to be authored `devops-engineer`. Run every command below from the main checkout. If a done-flip lands under another name, stop and tell the Principal.
+
 ```bash
 git checkout feature/<id>-<slug>       # or gh pr checkout <pr-num>
 scripts/cairn/cairn set <ID> status=done

@@ -1,117 +1,60 @@
 #!/usr/bin/env bash
 #
-# vendor-mermaid.sh — download Mermaid locally so HTML docs render without
-# CDN access. Use when the default CDN-backed loader is undesired (regulated
-# environments, offline workflows, air-gapped deployments, etc.).
+# vendor-mermaid.sh — fetch the pinned Mermaid UMD bundle into
+# docs/_assets/vendor/mermaid.min.js, checking it against the sha512 that npm
+# publishes as `dist.integrity` for that exact version. The docs load this file
+# (docs/_assets/mermaid-init.js), never a CDN, so a hostile release or a
+# compromised CDN cannot reach the docs pages; a version bump is a reviewed
+# diff of the two pins below plus the bundle.
 #
 # Run from the repo root:
 #     ./scripts/vendor-mermaid.sh
 #
-# Pin a specific Mermaid version:
-#     MERMAID_VERSION=11.4.0 ./scripts/vendor-mermaid.sh
+# Bump the pin: read the new version's integrity from npm
+#     curl -fsS https://registry.npmjs.org/mermaid/<version> | python3 -c 'import sys,json; print(json.load(sys.stdin)["dist"]["integrity"])'
+# then run with both values (and commit them below):
+#     MERMAID_VERSION=<version> MERMAID_INTEGRITY=<sha512-...> ./scripts/vendor-mermaid.sh
 #
-# Revert to CDN:
-#     git checkout docs/_assets/mermaid-init.js
-#     rm -rf docs/_assets/vendor/
-#
-# See README.md → External integrations → Mermaid loading: CDN vs vendored.
+# The UMD build (mermaid.min.js) is used instead of ESM so file:// URLs work —
+# the HTML docs can be opened from Finder.
 
 set -euo pipefail
 
-MERMAID_VERSION="${MERMAID_VERSION:-11}"
+MERMAID_VERSION="${MERMAID_VERSION:-11.17.2}"
+MERMAID_INTEGRITY="${MERMAID_INTEGRITY:-sha512-V6K3C8EBdEsPFZXSKMJe6ppQOENxuHARr9GvHX4hh47lAbhMRD9qf4oEK7LoaRQxULMa80/qt5gHO73aCleBBg==}"
 VENDOR_DIR="docs/_assets/vendor"
-INIT_JS="docs/_assets/mermaid-init.js"
-BUNDLE_URL="https://cdn.jsdelivr.net/npm/mermaid@${MERMAID_VERSION}/dist/mermaid.min.js"
+TARBALL_URL="https://registry.npmjs.org/mermaid/-/mermaid-${MERMAID_VERSION}.tgz"
 
 if [ ! -d "docs/_assets" ]; then
   echo "Error: docs/_assets/ not found. Run this script from the repo root." >&2
   exit 1
 fi
+for tool in curl openssl tar; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "Error: $tool is required but not found in PATH." >&2; exit 1; }
+done
 
-if ! command -v curl >/dev/null 2>&1; then
-  echo "Error: curl is required but not found in PATH." >&2
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+echo "→ Downloading mermaid@${MERMAID_VERSION} from the npm registry…"
+curl -fsSL "$TARBALL_URL" -o "$WORK/mermaid.tgz"
+
+ACTUAL="sha512-$(openssl dgst -sha512 -binary "$WORK/mermaid.tgz" | openssl base64 -A)"
+if [ "$ACTUAL" != "$MERMAID_INTEGRITY" ]; then
+  echo "Error: integrity mismatch for mermaid@${MERMAID_VERSION}; nothing written." >&2
+  echo "  expected $MERMAID_INTEGRITY" >&2
+  echo "  actual   $ACTUAL" >&2
   exit 1
 fi
+echo "  integrity ok ($MERMAID_INTEGRITY)"
 
+tar -xzf "$WORK/mermaid.tgz" -C "$WORK" package/dist/mermaid.min.js
 mkdir -p "$VENDOR_DIR"
+cp "$WORK/package/dist/mermaid.min.js" "$VENDOR_DIR/mermaid.min.js"
 
-echo "→ Downloading Mermaid @ $MERMAID_VERSION (UMD bundle) from jsdelivr…"
-curl -fsSL "$BUNDLE_URL" -o "$VENDOR_DIR/mermaid.min.js"
+# The bundle's own sha256, committed beside it: a test fails on a hand edit.
+BUNDLE_SHA256="$(openssl dgst -sha256 -r "$VENDOR_DIR/mermaid.min.js" | cut -d' ' -f1)"
+echo "$BUNDLE_SHA256  mermaid.min.js" > "$VENDOR_DIR/mermaid.min.js.sha256"
 
 BUNDLE_SIZE=$(wc -c < "$VENDOR_DIR/mermaid.min.js" | tr -d ' ')
-echo "  saved → $VENDOR_DIR/mermaid.min.js ($BUNDLE_SIZE bytes)"
-
-echo "→ Rewriting $INIT_JS to load from vendor/ instead of CDN…"
-cat > "$INIT_JS" <<'EOF'
-// Loads Mermaid from a local vendored bundle and initializes it.
-// Vendored variant — created by scripts/vendor-mermaid.sh for projects
-// that can't rely on a CDN at doc-view time (regulated, offline, etc.).
-// To revert to the CDN variant: `git checkout docs/_assets/mermaid-init.js`.
-
-(function () {
-  // Authors write <br/> inside <pre class="mermaid">; the HTML parser turns it
-  // into a real <br> element, which textContent (ours and Mermaid's) drops.
-  // Rebuild each as the literal text "<br/>" so Mermaid sees the line break.
-  function restoreBr() {
-    document.querySelectorAll(".mermaid br").forEach(function (br) {
-      br.replaceWith(document.createTextNode("<br/>"));
-    });
-  }
-  restoreBr();
-  var bundle = document.createElement("script");
-  bundle.src = "../_assets/vendor/mermaid.min.js";
-  bundle.onload = function () {
-    var darkMode = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    window.mermaid.initialize({
-      startOnLoad: true,
-      theme: darkMode ? "dark" : "default",
-      securityLevel: "loose",
-      flowchart: { curve: "basis" },
-      themeVariables: {
-        fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
-      }
-    });
-    window.mermaid.run();
-    if (window.matchMedia) {
-      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
-        document.querySelectorAll(".mermaid").forEach(function (el) {
-          el.removeAttribute("data-processed");
-          el.innerHTML = el.dataset.source || el.textContent;
-        });
-        location.reload();
-      });
-    }
-  };
-  document.head.appendChild(bundle);
-
-  // Cache raw mermaid source before mermaid mutates it (used on theme switch).
-  window.addEventListener("DOMContentLoaded", function () {
-    restoreBr();
-    document.querySelectorAll(".mermaid").forEach(function (el) {
-      if (!el.dataset.source) el.dataset.source = el.textContent;
-    });
-  });
-})();
-EOF
-
-cat <<MSG
-
-✓ Done. Mermaid now loads from $VENDOR_DIR/ instead of the CDN.
-
-Verify:
-  - Open docs/PRD/index.html (or ARCH / SECURITY) in a browser
-  - Disconnect from the internet — diagrams should still render
-
-Notes:
-  - $VENDOR_DIR/ is gitignored by default (template-level). If your
-    project should commit the bundle, edit your project's .gitignore
-    to un-ignore it. Re-running this script regenerates the bundle.
-  - The UMD build (mermaid.min.js) is used instead of ESM so file://
-    URLs work — you can double-click the HTML docs from Finder.
-  - Pin a specific version via MERMAID_VERSION=11.4.0 (or similar).
-
-Revert to CDN:
-  git checkout $INIT_JS
-  rm -rf $VENDOR_DIR
-
-MSG
+echo "✓ $VENDOR_DIR/mermaid.min.js ($BUNDLE_SIZE bytes), mermaid@${MERMAID_VERSION}"

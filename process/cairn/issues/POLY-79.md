@@ -1,17 +1,17 @@
 ---
 id: POLY-79
 title: Tracker and worktree tooling follow-ups
-status: backlog
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
-paths: [scripts/cairn/**, .claude/hooks/**, scripts/serve-docs.py, scripts/serve-docs.sh]
+paths: [scripts/cairn/**, .claude/hooks/**, .claude/skills/**, .claude/agents/**, scripts/serve-docs.py, scripts/serve-docs.sh, scripts/export-pdf.sh, tests/workflow/**, process/TRACKER.md, process/WORKFLOW.md, process/cairn/issues/POLY-79*.md]
 labels: [tooling]
-priority: null
-pr: null
+priority: P2
+pr: https://github.com/richmosko/polycarpic/pull/191
 created: 2026-09-28
-updated: 2026-11-23
+updated: 2026-12-03
 ---
 
 Umbrella for tooling gaps found while running the Plan team in parallel worktrees on 2026-09-28: issue-ID collisions, the hand-off location rule, priority validation at creation, and guard-push counting add-then-remove as a touch. Add further items here rather than filing one issue each.
@@ -22,11 +22,11 @@ Umbrella for tooling gaps surfaced 2026-09-28 while running the Plan team in par
 
 ## Items
 
-- [ ] **Issue-ID allocation collides across worktrees.** `cairnlib.store._next_id_candidate` scans the local `process/cairn/issues/` directory, so two agents in separate worktrees both allocate the same next ID (team-lead and architect both created POLY-76 on 2026-09-28; the lead's was renumbered to POLY-78 by hand). Options: reserve IDs through a shared counter file on `main`, scan every worktree in `git worktree list`, or make the lead the only allocator and have teammates request IDs. Decide and implement; add a `cairn check` rule that flags duplicate IDs across branches if cheap.
-- [ ] **Teammates in worktrees cannot reach the shared `temp/` or their agent memory.** Not a project hook: the harness's worktree isolation blocks writes outside the worktree, and both dirs live in the main checkout. Consequence seen 2026-09-28: the architect committed a hand-off under `process/reviews/POLY-C/`, which is tracked and triggers the full CI suite (POLY-74). Rule, to be written into `process/WORKFLOW.md` and every agent brief: hand-offs go to `temp/` **inside the teammate's own worktree** (gitignored there too) and the pointer sent to the lead is the absolute path; `process/reviews/<milestone>/` is only for rulings that are meant to be committed. Agent memory for worktree-bound teammates is a harness limitation to record, not fix here.
-- [ ] **`cairn guard-push` counts a path added and removed within the range as touched.** A feature branch that briefly committed an out-of-scope file and then removed it is blocked even though the net diff against `main` is clean (POLY-78, 2026-09-28; fixed by rewriting unpushed commits). Decide whether the guard should judge the net diff, the per-commit touches, or both, and document it in TRACKER.md.
-- [ ] **Lead commits made from a teammate's worktree carry the teammate's git identity.** The lead's POLY-80 tracker done-flip (a771961) was authored as devops-engineer because it was committed inside that worktree, and guard-push attributes by author name, so it tripped the same check a real leak would. Either set the lead's identity explicitly (`git -c user.name=... commit`) in the merge flow, or have guard-push exempt the tracker done-flip commit shape. Document in the merge-pr skill.
-- [ ] **`cairn new` accepted `--priority high` and only failed at `cairn check`.** Validate the P0–P3 vocabulary at creation time.
+- [x] **Issue-ID allocation collides across worktrees.** `cairnlib.store._next_id_candidate` scans the local `process/cairn/issues/` directory, so two agents in separate worktrees both allocate the same next ID (team-lead and architect both created POLY-76 on 2026-09-28; the lead's was renumbered to POLY-78 by hand). Options: reserve IDs through a shared counter file on `main`, scan every worktree in `git worktree list`, or make the lead the only allocator and have teammates request IDs. Decide and implement; add a `cairn check` rule that flags duplicate IDs across branches if cheap. — scripts/cairn/tests/test_tracker_write_path.py: AllocationInALinkedWorktreeTests, DuplicateStemTests
+- [ ] **Teammates in worktrees cannot reach the shared `temp/` or their agent memory.** Not a project hook: the harness's worktree isolation blocks writes outside the worktree, and both dirs live in the main checkout. Consequence seen 2026-09-28: the architect committed a hand-off under `process/reviews/POLY-C/`, which is tracked and triggers the full CI suite (POLY-74). Rule, to be written into `process/WORKFLOW.md` and every agent brief: hand-offs go to `temp/` **inside the teammate's own worktree** (gitignored there too) and the pointer sent to the lead is the absolute path; `process/reviews/<milestone>/` is only for rulings that are meant to be committed. Agent memory for worktree-bound teammates is a harness limitation to record, not fix here. — not fixed and not deferred: the cause is the harness's worktree isolation, which no project file controls. `temp/` is per-worktree by rule (process/WORKFLOW.md); agent memory for worktree teammates stays a recorded limit.
+- [x] **`cairn guard-push` counts a path added and removed within the range as touched.** A feature branch that briefly committed an out-of-scope file and then removed it is blocked even though the net diff against `main` is clean (POLY-78, 2026-09-28; fixed by rewriting unpushed commits). Decide whether the guard should judge the net diff, the per-commit touches, or both, and document it in TRACKER.md. — scripts/cairn/tests/test_guard_push_poly79.py: RevertedInHistoryTests (per-commit rule kept by the Principal's decision 2; reverted paths are reported separately)
+- [x] **Lead commits made from a teammate's worktree carry the teammate's git identity.** The lead's POLY-80 tracker done-flip (a771961) was authored as devops-engineer because it was committed inside that worktree, and guard-push attributes by author name, so it tripped the same check a real leak would. Either set the lead's identity explicitly (`git -c user.name=... commit`) in the merge flow, or have guard-push exempt the tracker done-flip commit shape. Document in the merge-pr skill. — tests/workflow/test_poly79_skill_and_brief_text.py: LeadCommitsFromMainCheckoutTests, GitNameIsTheRoleNameTests
+- [x] **`cairn new` accepted `--priority high` and only failed at `cairn check`.** Validate the P0–P3 vocabulary at creation time. — scripts/cairn/tests/test_tracker_write_path.py: PriorityAtCreationTests
 
 ## Comments
 
@@ -83,3 +83,30 @@ From the POLY-99 loop (PR #150): the PreToolUse `test_run_guard` hook refuses `p
 ### @team-lead — 2026-11-23
 
 From the POLY-100 loop (2026-11-23): the worktree guard refuses compound commands that contain "git" anywhere, including inside "github" (a `cd … && curl https://api.github.com/…`, an `eval` around `gh`). Two teammates (seceng, architect) answered a refusal by moving the command into a script file or splitting the word, and disclosed it themselves (`process/cairn/reviews/POLY-100/build-review.md`, ruling §M). The commands were GitHub reads. Two follow-ups: (1) the pattern should match git as a command word, not a substring, so `gh` and `curl` to GitHub are not refused; (2) every spawn brief says a refused command is run in the plain form the hook asks for or goes to the lead. The hook is the Principal's to change; the lead does not edit hooks or settings.
+
+### @team-lead — 2026-12-02
+
+Feature started. Branch: `feature/poly-79-tracker-worktree-tooling`.
+
+### @team-lead — 2026-12-02
+
+Principal's decisions, 2026-12-02 (draft ruling by architect-79, security reads by seceng-79; the ruling is filed under POLY-79b):
+1. ID allocation: the lead is the only allocator; `cairn new` refuses in a linked worktree; cross-branch duplicate check as a warning.
+2. guard-push: per-commit rule kept, merge commits checked; not run in CI in this loop. A pre-push hook is built, with seceng's conditions; the git name is the role name exactly; an agent author holding no issue on the branch is refused; non-fast-forward pushes to feature branches are refused.
+3. guard-commit: merge baseline against both parents, as designed with seceng's conditions; own and sibling issue files allowed in guard-push.
+4. Done-flip: refused in the write path when the data dir is in a linked worktree, plus a guard-commit check.
+5. test_run_guard: fixed allow-list of the two start dirs CI runs, with seceng's two conditions.
+6. Local servers and Mermaid: request checks on both servers (built first), script rule on the docs server, pinned vendored Mermaid, strict mode.
+Found on the way: both local servers accept a POST from any website (servers stopped until the fix lands); guard-push matches author to assignee exactly, so suffixed teammates' commits were never checked. Estimate: $132 across sub-issues b to i (devops-79's range $107–157). Out of this loop, left on POLY-143: `svelte-kit sync` in fresh worktrees, three macOS `postgres.test.ts` cases. The worktree guard that refuses "git" as a substring is the harness's own; no project change can fix it.
+
+### @team-lead — 2026-12-02
+
+Decision 8 (Principal, 2026-12-02): the close-cost under-count is not fixed in this loop; the measured cause is recorded on POLY-143.
+
+### @team-lead — 2026-12-02
+
+PR opened: https://github.com/richmosko/polycarpic/pull/191. Awaiting Validate.
+
+### @team-lead — 2026-12-03
+
+Validate passed; merging via PR #191 on the Principal's word ("merge, leave the criterion as written"). Closing. The unticked criterion (worktree teammates cannot reach shared temp/ or agent memory) stays as written: a harness limit.

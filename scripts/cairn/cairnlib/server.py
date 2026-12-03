@@ -21,7 +21,7 @@ from cairnlib.constants import CAIRNLIB_DIR, BOARD_DIR, DASHBOARD_DIR, DEFAULT_P
 from cairnlib.errors import BadParentError, CairnError, LegacyArchiveError
 from cairnlib.records import append_comment, apply_patch, get_seen
 from cairnlib.config import load_config
-from cairnlib.store import allocate_and_create_issue, find_issue_path, find_record_path, is_archived_path, _record_schema_for_path
+from cairnlib.store import LinkedWorktreeError, allocate_and_create_issue, find_issue_path, find_record_path, is_archived_path, _record_schema_for_path
 from cairnlib.flow import build_flow_payload
 from cairnlib.tokens import build_tokens_payload_cached
 from cairnlib.payloads import (
@@ -151,6 +151,38 @@ def make_server(
             status = fmt_args[1] if len(fmt_args) >= 2 else "-"
             sys.stderr.write("  %s %s %s\n" % (self.command, self.path, status))
 
+        def _refuse(self, status: int, message: str) -> None:
+            # POLY-79: refuse before any body is read or any file is touched;
+            # close the connection so an unread body cannot desync a kept-alive one.
+            self.close_connection = True
+            self._send_json(status, {"error": "refused", "message": message})
+
+        def _loopback_names(self) -> set:
+            port = self.server.server_address[1]
+            return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+        def _host_ok(self) -> bool:
+            # DNS-rebinding guard, every GET (SSE stream included) and POST:
+            # Host must be this server's own loopback name and bound port.
+            if self.headers.get("Host", "") in self._loopback_names():
+                return True
+            self._refuse(421, "misdirected request: unexpected Host")
+            return False
+
+        def _post_checks_ok(self) -> bool:
+            # Cross-site POST guard: a present Origin must be our own loopback
+            # origin (403); the body must be application/json (415), which
+            # forces a CORS preflight this server never answers.
+            origin = self.headers.get("Origin")
+            if origin is not None and origin not in {f"http://{n}" for n in self._loopback_names()}:
+                self._refuse(403, "forbidden: cross-origin request")
+                return False
+            ctype = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                self._refuse(415, "unsupported media type: application/json required")
+                return False
+            return True
+
         def _send_json(self, status: int, payload: Any) -> None:
             body = json.dumps(payload).encode("utf-8")
             self.send_response(status)
@@ -263,6 +295,8 @@ def make_server(
                 broadcaster.unsubscribe(q)
 
         def do_GET(self):  # noqa: N802
+            if not self._host_ok():
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             if path == "/api/board":
@@ -493,6 +527,8 @@ def make_server(
             self.send_error(404)
 
         def do_POST(self):  # noqa: N802
+            if not (self._host_ok() and self._post_checks_ok()):
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             length = int(self.headers.get("Content-Length", "0"))
@@ -554,6 +590,9 @@ def make_server(
                 return
             except BadParentError as e:
                 self._send_json(400, {"error": "bad_parent", "message": str(e)})
+                return
+            except LinkedWorktreeError as e:
+                self._send_json(403, {"error": "refused", "message": str(e)})
                 return
             except CairnError as e:
                 self._send_json(409, {"error": "allocation_failed", "message": str(e)})
@@ -622,7 +661,11 @@ def make_server(
 
                 patch = payload.get("patch")
                 if patch:
-                    apply_patch(issue_path, patch)
+                    try:
+                        apply_patch(issue_path, patch)
+                    except CairnError as e:
+                        self._send_json(403, {"error": "refused", "message": str(e)})
+                        return
                 comment = payload.get("comment")
                 if comment:
                     append_comment(issue_path, comment.get("author", "board"), comment.get("body", ""))
@@ -715,7 +758,11 @@ def make_server(
                     if error is not None:
                         self._send_json(400, error)
                         return
-                    apply_patch(record_path, patch)
+                    try:
+                        apply_patch(record_path, patch)
+                    except CairnError as e:
+                        self._send_json(403, {"error": "refused", "message": str(e)})
+                        return
                 comment = payload.get("comment")
                 if comment:
                     append_comment(record_path, comment.get("author", "board"), comment.get("body", ""))

@@ -635,6 +635,12 @@ def check_repo(data_dir: Path) -> List[str]:
             f"(dangling-reference errors below may be caused by this)."
         )
 
+    # POLY-79 ruling Q1 item 3: one stem in both issues/ and archive/issues/.
+    live_stems = {p.stem for p in _dir_glob(data_dir / "issues")}
+    for p in archived_issue_paths(data_dir):
+        if p.stem in live_stems:
+            errors.append(f"{p.stem}: present in both issues/ and archive/issues/ -- one id, one file")
+
     # PT-94 D13: the operative docs are linted with the data dir.
     errors.extend(check_docs(data_dir))
     return errors

@@ -43,6 +43,8 @@ import sys
 
 import cairnlib
 from cairnlib.enginesrc import *  # noqa: F401,F403 (POLY-60 step 0: leaf, no cairnlib deps)
+from cairnlib.worktree import *  # noqa: F401,F403 (POLY-79: leaf, no cairnlib deps)
+from cairnlib.branch import *  # noqa: F401,F403 (POLY-79: leaf, no cairnlib deps)
 from cairnlib.constants import *  # noqa: F401,F403 (POLY-58 step 1)
 from cairnlib.errors import *  # noqa: F401,F403 (POLY-58 step 2)
 from cairnlib.yamlsub import *  # noqa: F401,F403 (POLY-58 step 3)
@@ -50,6 +52,7 @@ from cairnlib.records import *  # noqa: F401,F403 (POLY-58 step 4)
 from cairnlib.config import *  # noqa: F401,F403 (POLY-58 step 5)
 from cairnlib.store import *  # noqa: F401,F403 (POLY-58 step 6)
 from cairnlib.guards import *  # noqa: F401,F403 (POLY-58 step 7)
+from cairnlib.hooks_push import *  # noqa: F401,F403 (POLY-79: after guards)
 from cairnlib.lint import *  # noqa: F401,F403 (POLY-58 step 8)
 from cairnlib.snapshot import *  # noqa: F401,F403 (POLY-58 step 9)
 from cairnlib.roster import *  # noqa: F401,F403 (POLY-58 step 10)
@@ -67,6 +70,8 @@ from cairnlib.cli import *  # noqa: F401,F403 (POLY-58 step 21)
 
 __all__ = (
     cairnlib.enginesrc.__all__
+    + cairnlib.worktree.__all__
+    + cairnlib.branch.__all__
     + cairnlib.constants.__all__
     + cairnlib.errors.__all__
     + cairnlib.yamlsub.__all__
@@ -74,6 +79,7 @@ __all__ = (
     + cairnlib.config.__all__
     + cairnlib.store.__all__
     + cairnlib.guards.__all__
+    + cairnlib.hooks_push.__all__
     + cairnlib.lint.__all__
     + cairnlib.snapshot.__all__
     + cairnlib.roster.__all__

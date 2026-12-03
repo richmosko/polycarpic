@@ -120,7 +120,50 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         belt-and-suspenders for any HTTP/1.0-era cache still in the path."""
         self.send_header("Cache-Control", "no-store")
         self.send_header("Pragma", "no-cache")
+        # The docs load only same-origin script (the pinned, vendored Mermaid)
+        # and talk only to this server: a hostile script can neither be
+        # injected inline nor send what it reads anywhere else.
+        # Also: no plugins, no re-pointed relative URLs, no framing (a framed
+        # comment form would post same-origin), and images/fonts only from here
+        # or inline data (closes CSS-driven fetches to another host).
+        self.send_header(
+            "Content-Security-Policy",
+            "script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+            "frame-ancestors 'none'; img-src 'self' data:; font-src 'self'; form-action 'self'",
+        )
         super().end_headers()
+
+    def _refuse(self, status: int, message: str) -> None:
+        """Refuse before any body is read or any file is touched; close the
+        connection so an unread request body cannot desync a kept-alive one."""
+        self.close_connection = True
+        self._send_json(status, {"error": message})
+
+    def _loopback_names(self) -> set:
+        port = self.server.server_address[1]
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _host_ok(self) -> bool:
+        """DNS-rebinding guard, GET and POST: Host must be this server's own
+        loopback name and bound port (a missing Host is refused too)."""
+        if self.headers.get("Host", "") in self._loopback_names():
+            return True
+        self._refuse(421, "misdirected request: unexpected Host")
+        return False
+
+    def _post_checks_ok(self) -> bool:
+        """Cross-site POST guard: a present Origin must be our own loopback
+        origin (403); the body must be declared application/json (415), which
+        forces a CORS preflight this server never answers."""
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in {f"http://{n}" for n in self._loopback_names()}:
+            self._refuse(403, "forbidden: cross-origin request")
+            return False
+        ctype = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            self._refuse(415, "unsupported media type: application/json required")
+            return False
+        return True
 
     def _send_json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -130,7 +173,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_HEAD(self):  # noqa: N802
+        if self._host_ok():
+            super().do_HEAD()
+
     def do_GET(self):  # noqa: N802
+        if not self._host_ok():
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/api/comments":
             qs = parse_qs(parsed.query)
@@ -148,6 +197,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):  # noqa: N802
+        if not (self._host_ok() and self._post_checks_ok()):
+            return
         if urlparse(self.path).path != "/api/comments":
             self.send_error(404)
             return

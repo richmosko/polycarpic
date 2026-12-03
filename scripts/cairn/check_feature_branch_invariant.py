@@ -51,7 +51,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-_FEATURE_BRANCH_RE = re.compile(r"^feature/([A-Za-z]+-\d+)-")
+from cairnlib.branch import FEATURE_BRANCH_RE as _FEATURE_BRANCH_RE  # noqa: E402
 
 
 def _run(repo_root: Path, *args: str, timeout: float = 15) -> Optional[subprocess.CompletedProcess]:

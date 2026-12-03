@@ -18,27 +18,7 @@ States by URL hash, in flow order:
 #more-open: the page's actions (Dashboard: Refresh) open under the More actions button.
 #drill-down: a drill-down page: the parent crumb becomes a back link over the title.
 Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does). -->
-<script>
-(function () {
-  if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['closed', 'menu-open', 'menu-avatar', 'no-entity', 'one-entity', 'several', 'switcher-open', 'more-open', 'drill-down'];
-  var set = function () {
-    var s = location.hash.slice(1);
-    if (states.indexOf(s) < 0) s = 'closed';
-    document.querySelectorAll('[data-in]').forEach(function (e) {
-      e.hidden = e.dataset.in.split(' ').indexOf(s) < 0;
-    });
-    var shell = document.querySelector('.shell');
-    var open = s === 'menu-open' || s === 'menu-avatar';
-    shell.classList.toggle('menu-open', open);
-    document.getElementById('menu-trigger').setAttribute('aria-expanded', String(open));
-    document.getElementById('avatar-trigger').setAttribute('aria-expanded', String(s === 'menu-avatar'));
-    document.getElementById('shell-main').inert = open;
-  };
-  addEventListener('DOMContentLoaded', set);
-  addEventListener('hashchange', set);
-})();
-</script>
+<script src="js/phone-shell.js"></script>
 </head>
 <body>
 <div class="shell">
@@ -50,8 +30,8 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
   <aside class="sidebar" id="app-sidebar" role="dialog" aria-modal="true" aria-label="Menu">
     <div class="sidebar-top">
       <div class="brand-lockup"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span class="sidebar-brand-label">Polycarpic</span></div>
-      <button class="sidebar-collapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true" aria-controls="app-sidebar" onclick="document.getElementById('app-sidebar').classList.add('collapsed')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
-      <button class="sidebar-expand" type="button" aria-label="Expand sidebar" aria-expanded="false" aria-controls="app-sidebar" onclick="document.getElementById('app-sidebar').classList.remove('collapsed')"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span class="sidebar-expand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg></span><span class="sidebar-tooltip" role="tooltip">Expand sidebar</span></button>
+      <button class="sidebar-collapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true" aria-controls="app-sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+      <button class="sidebar-expand" type="button" aria-label="Expand sidebar" aria-expanded="false" aria-controls="app-sidebar"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span class="sidebar-expand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg></span><span class="sidebar-tooltip" role="tooltip">Expand sidebar</span></button>
       <!-- Phone only: closes the sheet; focus returns to Open menu. -->
       <button class="sheet-close" type="button" aria-label="Close menu" aria-controls="app-sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
@@ -179,5 +159,6 @@ Dark: add ?dark to the URL (sets .dark on <html>, as every mock's dark mode does
     </main>
   </div>
 </div>
+<script src="js/sidebar.js"></script>
 </body>
 </html>

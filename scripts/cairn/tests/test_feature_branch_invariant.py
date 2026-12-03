@@ -321,5 +321,35 @@ class FinishAndMergePhasesMatchTheStrictDefaultTests(unittest.TestCase):
         self.assertNotEqual(two.returncode, 0, "--phase merge with two open PRs must fail")
 
 
+class LetteredSubIssueBranchTests(unittest.TestCase):
+    """POLY-79 (79f): a branch named for a lettered sub-issue
+    (`feature/PT-1a-<slug>`) is a feature branch; the id parser must not
+    stop at the digits."""
+
+    def test_a_lettered_sub_issue_branch_passes_the_clean_shape(self):
+        bare = make_bare_origin(self)
+        clone = make_feature_clone(self, bare, "PT-1a", "test-slug")
+        fake_gh_dir = make_fake_gh_dir(self)
+        r = run_invariant_check(clone, fake_gh_dir, open_pr_count=1, head_ref="feature/PT-1a-test-slug")
+        self.assertEqual(r.returncode, 0, f"{r.stdout!r} {r.stderr!r}")
+
+    def test_a_lettered_branch_with_a_second_branch_still_fails_naming_the_duplicate(self):
+        bare = make_bare_origin(self)
+        clone = make_feature_clone(self, bare, "PT-1a", "test-slug")
+        push_extra_branch(clone, "feature/PT-1a-other-slug")
+        fake_gh_dir = make_fake_gh_dir(self)
+        r = run_invariant_check(clone, fake_gh_dir, open_pr_count=1, head_ref="feature/PT-1a-test-slug")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("feature/PT-1a-other-slug", r.stdout + r.stderr)
+
+    def test_a_non_feature_branch_is_still_refused(self):
+        bare = make_bare_origin(self)
+        clone = make_feature_clone(self, bare, "PT-1", "test-slug")
+        _git(clone, "checkout", "-q", "-b", "scratch-1a", env=_git_env())
+        r = run_invariant_check(clone, make_fake_gh_dir(self), open_pr_count=1)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("does not look like feature/", r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

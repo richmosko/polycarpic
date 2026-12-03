@@ -803,7 +803,7 @@ class SmokeHttpExportLandsOtelLineTests(unittest.TestCase):
 
             os.kill(proc.pid, signal.SIGUSR1)  # --flush-now's target signal
 
-            deadline = time.time() + 5.0
+            deadline = time.time() + 30.0
             lines: list[dict] = []
             while time.time() < deadline:
                 if out_path.is_file():
@@ -811,7 +811,7 @@ class SmokeHttpExportLandsOtelLineTests(unittest.TestCase):
                     if lines:
                         break
                 time.sleep(0.1)
-            self.assertTrue(lines, f"the flush must land at least one line in --out-file within 5s -- got nothing at {out_path}")
+            self.assertTrue(lines, f"the flush must land at least one line in --out-file within 30s -- got nothing at {out_path}")
             otel_lines = [l for l in lines if l.get("source") == "otel"]
             self.assertEqual(len(otel_lines), 1, f"expected exactly one otel line -- got {lines}")
             self.assertEqual(otel_lines[0]["input"], 100, f"expected basic.json's fingerprint input=100 -- got {otel_lines[0]}")
@@ -963,8 +963,23 @@ class ForeignSessionFilterTests(unittest.TestCase):
         _wait_until_listening(port)
         return proc
 
-    def _flush_and_read(self, proc: subprocess.Popen, out_path: Path) -> list:
+    def _flush_and_read(self, proc: subprocess.Popen, out_path: Path, expect_rows: bool = False) -> list:
+        """SIGUSR1 a flush and read --out-file.
+
+        `expect_rows=True`: poll up to 30s (a loaded machine delays the flush
+        by seconds) and return the moment a row is present -- no fixed settle.
+        `expect_rows=False` (a dropped session writes no row, so absence has
+        to be given time to be real): the file appearing plus one settle."""
         os.kill(proc.pid, signal.SIGUSR1)
+        if expect_rows:
+            deadline = time.time() + 30.0
+            while time.time() < deadline:
+                if out_path.is_file():
+                    lines = read_jsonl(out_path)
+                    if lines:
+                        return lines
+                time.sleep(0.05)
+            return read_jsonl(out_path) if out_path.is_file() else []
         deadline = time.time() + 5.0
         while time.time() < deadline:
             if out_path.is_file():
@@ -1002,7 +1017,7 @@ class ForeignSessionFilterTests(unittest.TestCase):
 
         proc = self._spawn(out_path, pidfile, transcripts_dir, port)
         _post_payload(port, json.loads((FIXTURES / "basic.json").read_text(encoding="utf-8")))
-        lines = self._flush_and_read(proc, out_path)
+        lines = self._flush_and_read(proc, out_path, expect_rows=True)
         otel_lines = [l for l in lines if l.get("source") == "otel"]
         self.assertEqual(len(otel_lines), 1, f"a session with a transcript in this repo must be kept -- got {lines!r}")
 
@@ -1020,7 +1035,7 @@ class ForeignSessionFilterTests(unittest.TestCase):
 
         proc = self._spawn(out_path, pidfile, transcripts_dir, port)
         _post_payload(port, json.loads((FIXTURES / "basic.json").read_text(encoding="utf-8")))
-        lines = self._flush_and_read(proc, out_path)
+        lines = self._flush_and_read(proc, out_path, expect_rows=True)
         otel_lines = [l for l in lines if l.get("source") == "otel"]
         self.assertEqual(
             len(otel_lines), 1,
@@ -1038,7 +1053,7 @@ class ForeignSessionFilterTests(unittest.TestCase):
         proc = self._spawn(out_path, pidfile, transcripts_dir, port)
         payload = _strip_session_id(json.loads((FIXTURES / "basic.json").read_text(encoding="utf-8")))
         _post_payload(port, payload)
-        lines = self._flush_and_read(proc, out_path)
+        lines = self._flush_and_read(proc, out_path, expect_rows=True)
         otel_lines = [l for l in lines if l.get("source") == "otel"]
         self.assertEqual(
             len(otel_lines), 1,

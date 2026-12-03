@@ -260,6 +260,161 @@ def is_full_suite_run(command: str) -> bool:
     return True
 
 
+# POLY-79 ruling Q5: the product's own operator unit tests are run whole by CI
+# (`python3 -m unittest discover -s <dir>`), and nothing under these start dirs
+# reaches the cairn suite. A CLOSED list, equal to the `discover -s` lines in
+# .github/workflows/ci.yml (AllowListMatchesCITests); an entry is matched
+# exactly, after normalising, never by prefix.
+SANCTIONED_DISCOVER_DIRS = ("tests/infra/ops", "tests/infra/operator")
+
+# `discover` options that take a value and are not the start dir.
+_DISCOVER_VALUE_OPTS = ("-t", "--top-level-directory", "-p", "--pattern")
+
+
+def _discover_start_dirs(args: List[str]) -> List[str]:
+    """Every start dir a `discover` invocation names, in any of the forms
+    `-s X`, `-sX`, `--start-directory X`, `--start-directory=X`, or a
+    positional. `args` are the tokens after `discover`. More than one entry
+    in the result is itself a refusal (argparse keeps the last)."""
+    dirs: List[str] = []
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--start-directory":
+            dirs.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+            continue
+        if tok.startswith("--start-directory="):
+            dirs.append(tok[len("--start-directory="):])
+        elif tok in _DISCOVER_VALUE_OPTS:
+            i += 2
+            continue
+        elif tok.startswith("-") and not tok.startswith("--"):
+            # A short-option cluster: argparse reads `-vstests` as `-v -s tests`.
+            # Walk it; `s` names a start dir, `t`/`p`/`k` take a value; either
+            # way the value is the rest of the token or, if empty, the next one.
+            chars = tok[1:]
+            for j, c in enumerate(chars):
+                if c in "stpk":
+                    rest = chars[j + 1:]
+                    if not rest:
+                        rest = args[i + 1] if i + 1 < len(args) else ""
+                        i += 1
+                    if c == "s":
+                        dirs.append(rest)
+                    break
+        elif tok.startswith("-"):
+            pass  # --top-level-directory=X and other long options: no start dir
+        else:
+            dirs.append(tok)
+        i += 1
+    return dirs
+
+
+def _is_sanctioned_start_dir(raw: str) -> bool:
+    d = raw
+    while d.startswith("./"):
+        d = d[2:]
+    d = d.rstrip("/")
+    if not d or d.startswith("/") or ".." in d.split("/"):
+        return False
+    return d in SANCTIONED_DISCOVER_DIRS
+
+
+def _scan_line_breaks(text: str, reset_quotes_at_newline: bool) -> Tuple[str, bool]:
+    """One pass over `text`: an unquoted newline becomes ` ; `, an unquoted
+    backslash-newline is a line continuation (dropped), and an unquoted `#`
+    at the start of a word begins a comment (dropped up to the newline, so an
+    apostrophe inside it opens nothing). Returns (flattened text, quotes
+    balanced). With `reset_quotes_at_newline`, every newline ends any open
+    quote -- the fallback when the quotes do not balance."""
+    out: List[str] = []
+    quote: Optional[str] = None
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if quote:
+            if c == "\n" and reset_quotes_at_newline:
+                quote = None
+                out.append(" ; ")
+            else:
+                out.append(c)
+                if c == "\\" and quote == '"' and i + 1 < n:
+                    i += 1
+                    out.append(text[i])
+                elif c == quote:
+                    quote = None
+        elif c == "\\" and i + 1 < n:
+            i += 1
+            if text[i] != "\n":  # backslash-newline: a continuation, dropped
+                out.append("\\")
+                out.append(text[i])
+        elif c in "'\"":
+            quote = c
+            out.append(c)
+        elif c == "#" and (not out or out[-1][-1:] in " \t;|&("):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue  # the newline itself is handled on the next turn
+        elif c == "\n":
+            out.append(" ; ")
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out), quote is None
+
+
+def _tokenize_with_line_breaks(command: str) -> List[str]:
+    """`tokenize`, but an UNQUOTED newline becomes a `;` token: shlex treats it
+    as plain whitespace, so line 1's dotted target or `-p` would otherwise
+    exempt a full-suite run on line 3. A newline inside balanced quotes is not
+    a break; when the quotes do not balance (a stray apostrophe), every newline
+    breaks. `#` comments are dropped. Heredoc bodies are stripped first."""
+    text = _strip_heredocs(command)
+    flat, balanced = _scan_line_breaks(text, reset_quotes_at_newline=False)
+    if not balanced:
+        flat, _ = _scan_line_breaks(text, reset_quotes_at_newline=True)
+    try:
+        return shlex.split(flat, posix=True)
+    except ValueError:
+        return flat.split()
+
+
+def is_unsanctioned_full_run(command: str) -> bool:
+    """The guard's verdict: True iff ANY runner invocation on the line is a
+    full-suite run that is not a sanctioned `discover`. Every invocation is
+    judged (a chain break starts a new one), so an allowed run cannot carry a
+    refused one along. A `discover` is sanctioned only with exactly one start
+    dir, and that dir is an exact entry of SANCTIONED_DISCOVER_DIRS."""
+    tokens = _tokenize_with_line_breaks(command)
+    segments: List[List[str]] = [[]]
+    for tok in tokens:
+        if tok in _CHAIN_BREAKS:
+            segments.append([])
+        else:
+            segments[-1].append(tok)
+    for seg in segments:
+        found = find_runner_invocation(seg)
+        if found is None:
+            continue
+        runner, args_start = found
+        args = seg[args_start:]
+        if any(tok in _NARROW_FLAGS for tok in args):
+            continue
+        if runner == "unittest":
+            first = next((tok for tok in args if not tok.startswith("-")), None)
+            if first is not None and first != "discover":
+                continue
+            if first == "discover":
+                after = args[args.index("discover") + 1:]
+                dirs = _discover_start_dirs(after)
+                if len(dirs) == 1 and _is_sanctioned_start_dir(dirs[0]):
+                    continue
+        return True
+    return False
+
+
 def gate_of(command: str) -> Optional[str]:
     tokens = tokenize(command)
     for i, tok in enumerate(tokens):

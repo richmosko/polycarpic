@@ -422,7 +422,7 @@ sequenceDiagram
   BA->>DB: DELETE old session
   Note over DB: grant.session_id set null
   BA->>DB: UPDATE twoFactor SET verified = true
-  Note over DB: guard: grant consumed in this xid,<br/>then sync_second_step; at commit,<br/>flag = a verified row exists
+  Note over DB: guard: grant consumed in this xid,<br/>then sync_second_step. At commit,<br/>flag = a verified row exists
       </pre></li>
       <li><em>Not completed until confirmed: two guards.</em> (1) <em>App:</em> the global BetterAuth <code>hooks.before</code> (it sees the path and the session; when it throws nothing is written, measured), on its enrolment class (the allowlist below: <code>/two-factor/enable</code>, <code>/two-factor/verify-totp</code> with a session, <code>/passkey/generate-register-options</code> and <code>/passkey/verify-registration</code>), refuses a user with no <code>second_step_at</code> unless a live grant exists for that user <em>and the requesting session</em>, so no TOTP secret or backup code is shown and no passkey ceremony begins without it. The password (or fresh session) was checked when the code was sent, so the grant carries it. <code>databaseHooks</code> cannot be the gate: they never run for <code>twoFactor</code> or <code>passkey</code> (measured). (2) <em>Database</em>, all <code>poly_govern</code> definers that read the request's session (<code>app.current_session_id()</code>), refusing with <code>email_confirmation_required</code> for a user whose <code>second_step_at</code> is null:
         <ul>

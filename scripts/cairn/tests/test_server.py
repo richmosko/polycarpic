@@ -46,7 +46,7 @@ def _sse_connect(port: int, path: str = "/api/events", timeout: float = 5.0) -> 
     """
     sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
     sock.settimeout(timeout)
-    request = f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+    request = f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
     sock.sendall(request.encode("ascii"))
     return sock
 

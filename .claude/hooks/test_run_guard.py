@@ -40,7 +40,7 @@ from pathlib import Path
 # importlib.util.spec_from_file_location (qa's ShellPrefilterCouplingTests,
 # which does NOT). Make both work.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _test_run_shared import REFUSAL_MESSAGE, TEST_CMD_TOKENS, gate_of, is_full_suite_run  # noqa: E402,F401
+from _test_run_shared import REFUSAL_MESSAGE, TEST_CMD_TOKENS, gate_of, is_full_suite_run, is_unsanctioned_full_run  # noqa: E402,F401
 
 # PT-119 gate-1 ruling (PT-119.md @6cd7e44): moved into _test_run_shared
 # so run_tests.py's own runner-side backstop (the indirect-invocation
@@ -80,7 +80,7 @@ def main() -> int:
     if not isinstance(command, str):
         return 0
 
-    if not is_full_suite_run(command):
+    if not is_unsanctioned_full_run(command):
         return 0
     if gate_of(command) is not None:
         return 0
