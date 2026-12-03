@@ -1,7 +1,7 @@
 ---
 id: POLY-79c
 title: Tooling: tests and gate
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/cairn/tests/**, tests/workflow/**, process/cairn/reviews/POLY-79
 stage: execute
 estimate.cost_usd: "35.00"
 estimate.gate_cycles: 5
-labels: [tooling]
+actual.cost_usd: "11.1972"
+actual.tokens: 72308507
+actual.gate_cycles: 17
+actual.wall_clock: 126
+ratio: "0.32"
+labels: [tooling, bloat]
 priority: P2
 pr: null
 created: 2026-12-02

@@ -1,7 +1,7 @@
 ---
 id: POLY-79b
 title: Tooling: ruling
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-79/**, process/TRACKER.md, docs/ARCH/index.ht
 stage: plan
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
-labels: [tooling]
+actual.cost_usd: "20.5248"
+actual.tokens: 71477035
+actual.gate_cycles: 13
+actual.wall_clock: 115
+ratio: "2.57"
+labels: [tooling, bloat]
 priority: P2
 pr: null
 created: 2026-12-02
