@@ -89,20 +89,36 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 - F7. One passkey sign-in test and one emailed-code test are recorded under their 198.18 address. This proves Chromium sends the extra header on the fetches those pages make, including WebAuthn ones.
 - F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does.
 - F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable (A) and once with it at `1` (B). It then runs `node infra/ci/build-compare.mjs A B`.
-  - *Why normalisation is needed.* SvelteKit stamps each build with its build time as the app version, so two plain builds differ in 7 of 458 files. No shipped config changes to avoid that: `kit.version.name` stays as it is.
-  - *The stamp.* Each build's stamp is the `version` field of its own `client/_app/version.json`. It must be present, a string of digits, and at least 10 characters, or the step fails.
-  - *Normalisation.* In every file of that build (all of them, not only the 7 known ones), each exact occurrence of the stamp is replaced with the fixed token `@@BUILD_VERSION@@` before hashing. Nothing else is rewritten. In each build the token must then appear in `version.json`, or the step fails.
+  - *Why normalisation is needed.* Two plain builds differ in 7 of 458 files. Three per-build tokens explain every difference (devops-143's measurement):
+    - A, the build time, which SvelteKit uses as the app version;
+    - B, a random global name in `server/chunks/instance.js`;
+    - C, random file-URL ids in one source map's `sourcesContent`.
+
+    No shipped config changes to avoid them: `kit.version.name` stays as it is.
+  - *How tokens are handled.* Each token is found per build. Its exact values are then replaced, with each value counted. No pattern is ever replaced blindly.
+    - **A, the stamp.** It is the `version` field of the build's own `client/_app/version.json`, and must be present, all digits, and at least 10 characters. In every file (all of them, not only the 7), each exact occurrence of it becomes `@@BUILD_VERSION@@`. The token must then appear in `version.json`.
+    - **A, derived values.** `adapter-node.js`'s asset-manifest entry for `_app/version.json` holds values computed from that file's bytes: its `etag` and its `.br` size. Inside that one entry only, and in no other entry or file, those exact values become `@@VERSION_ETAG@@` and `@@VERSION_SIZE@@`. `version.json` itself is compared after normalisation, so these values carry no information of their own. If the entry is missing, or holds other fields that differ, the step fails.
+    - **B, the global name.** The build's one distinct `__sveltekit_[a-z0-9]{6}` value is found. It must occur in `server/chunks/instance.js`. That exact value is replaced everywhere with `@@SVELTEKIT_GLOBAL@@`. Zero distinct values, or more than one, fails the step.
+    - **C, the file-URL ids.** In `.map` files only, the distinct `ROLLDOWN_FILE_URL_[A-Za-z0-9_-]{22}` values are numbered in order of first appearance and replaced with `@@ROLLDOWN_<n>@@`. So the count and order of the ids must match between builds. An occurrence in any file other than a `.map` fails the step.
+    - Nothing else is rewritten. A difference of any other kind, a new kind of token included, fails the step and comes back to the architect.
+  - *Why no normalised token can hide a planted difference.* Every replacement is a counted exact value, never a pattern, so all the code around a token is still compared byte for byte. One case per token:
+    - **A.** A build-time string of 10 or more digits. A planted `define` cannot know it in advance, so any value a plant introduces is outside the replaced string. The two derived fields describe `version.json`'s bytes, and those bytes are compared.
+    - **B.** One identifier string, the same at every place it is used. Swapping that one value for a token changes no code around it. A plant that adds a use, or a second name, leaves a byte difference or a second distinct value, and either fails.
+    - **C.** These ids sit only in `.map` source text, which is never executed. The `.js` beside each map is compared with no rewriting at all.
   - *The comparison.* Both builds must list the same relative paths, or the step fails. Every file is compared by sha256 after normalisation, and none is left out. The server sends a precompressed `.br` or `.gz` file to browsers that accept it, so those bytes ship too. Each such file is therefore decompressed first (`zlib.brotliDecompressSync`, `zlib.gunzipSync`), then normalised and compared like any other file. A file that fails to decompress fails the step.
   - *Result.* Any remaining difference fails the step, which lists each differing path.
-  - *Precheck, before F9 is trusted.* Two builds without the variable must pass `build-compare.mjs`. If one of the 7 files still differs for a reason other than the stamp (the source map, for example), the form comes back to the architect. No path is excluded to make it pass.
+  - *Precheck, before F9 is trusted.* Two builds without the variable must pass `build-compare.mjs`. If any file still differs for a reason other than tokens A to C, the form comes back to the architect. No path is excluded to make it pass.
   - *Tests (tests/ci/build-compare.test.ts, on fixture trees), each shown red:*
     - a planted `define` keyed on the variable (an extra literal in a server chunk of B) fails. Also shown once on a real build: the `define` is planted in a local working tree and reverted, never committed to the branch. The record is the command and its output in `process/cairn/reviews/POLY-143/red-run.md`;
     - a second, non-stamp difference in a file that carries the stamp (`server/internal.js`) fails, even though its stamp is normalised;
     - `X` identical in A and B, but B's `X.br` decompresses to different content, fails;
     - a path present in one tree only fails;
-    - a `version.json` without a `version` fails.
+    - a `version.json` without a `version` fails;
+    - a second, different `__sveltekit_` value planted in B fails, and so does B with none;
+    - a `ROLLDOWN_FILE_URL_` id outside a `.map` fails, and so do maps whose ids differ in count;
+    - a difference in another field of `adapter-node.js`'s `_app/version.json` entry, or in any other manifest entry's `etag`, fails.
 
-    Red: skip the files that carry the stamp, normalise by pattern instead of the exact stamp, or skip compressed files.
+    Red: skip the files that carry a token, replace a token's pattern everywhere instead of its counted exact values, widen the etag rule past the one entry, or skip compressed files.
 - F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) asserts four things:
   - no `x-e2e-client-address` anywhere under `/app`;
   - no `198.18.` under `/app/apps`, `/app/packages` or `/app/bin`. Third-party code under `node_modules` is outside this search. Any file added to it later goes in an exact-file allowlist that seceng reviews, never a directory exclusion;
@@ -119,7 +135,18 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 
 **What the build must prove about the waits:**
 - S1. The 429 spec still sees the sixth call refused on the shared address.
-- S2. The chromium legs record no slot waits except from tests named, with their reason, in one list in `support.ts`. That list is for tests that themselves make more than 5 limited calls (A7). `slot-waits.jsonl` is uploaded with each leg's artifact (today it is not uploaded). A step fails the leg on a wait from any test not in the list. Red: a listed test removed from the list, or form A switched off.
+- S2. The chromium legs record no slot waits except from tests named, with their reason, in one list. That list is for tests that themselves make more than 5 limited calls (A7). It is split across files and owners as follows:
+  - **The list** is `apps/web/tests/e2e/expected-waits.json`: `{ "<full test title>": "<reason>" }`, keyed by the exact title Playwright reports. `support.ts` imports it rather than holding its own copy. Owner: frontend-143 (POLY-143e).
+  - **The wait lines.** `slot()` writes each line of `slot-waits.jsonl` as `{title, address, path, waitedMs}`, with `title` taken from `test.info().titlePath` joined by ` › `. Owner: frontend-143 (`support.ts`).
+  - **The leg check** is `infra/ci/slot-waits.mjs`. It reads the leg's `slot-waits.jsonl` and the JSON list, and exits 1 on any line whose `title` is missing, empty or not a key of the list. A missing file counts as zero waits. It runs as a step after the e2e step in `.github/workflows/ci.yml`, and `slot-waits.jsonl` is uploaded with the leg's artifact. Owner: devops-143 (POLY-143d holds `infra/ci/**` and `.github/workflows/**`).
+  - **Red test** `tests/ci/slot-waits.test.ts` (qa-143), on fixture files:
+    - an unlisted title fails;
+    - a line with a null or empty title fails;
+    - a listed title passes;
+    - no file passes.
+
+    Red: treat a missing title as allowed, or match titles by substring.
+  - *Run-time proof.* On the first dispatch run, every chromium leg's file holds only R3.5's lines.
 
 **Shards.** Playwright splits by test count in file order, not by time: chromium-1 and chromium-2 each ran 129 tests and took 8.7 min and 2.9 min. The 12 tests that wait for a sign-in slot (666 s of chromium-1's 821 s) are the whole imbalance. Once those waits are gone, chromium-1 is about 155 s of test time `(unmeasured)`. So:
 - **The two shards stay** if, after the seam lands, the dispatch run shows every leg's e2e step at 60% of the cap or less (360 s). Otherwise the matrix goes to `--shard=1/3..3/3`. The existing test already pins the `1..N of N` form, so adding a shard is a one-line matrix change.
@@ -230,7 +257,7 @@ Proof:
 - is under `packages/auth/` or `apps/auth/` (tests included),
 - sets the `deploy` key,
 - sets the `ci` key (`.github/workflows/`, `infra/ci/`, `tests/ci/`),
-- or matches the `cairn` detector's own pattern (`scripts/cairn/`, `.claude/`, `process/WORKFLOW.md`, `process/TRACKER.md`, `.githooks/`). "Workflow loops" means both the CI workflow and the process workflow.
+- or matches the `cairn` detector's own pattern (`scripts/cairn/`, `.claude/`, `process/WORKFLOW.md`, `process/TRACKER.md`, `.githooks/`, `tests/workflow/`). "Workflow loops" means both the CI workflow and the process workflow.
 - or is security-relevant code outside those paths (seceng 9):
   - `packages/config/`, `packages/db/src/`,
   - `apps/web/src/hooks.server.ts`, `apps/web/src/lib/server/`,
