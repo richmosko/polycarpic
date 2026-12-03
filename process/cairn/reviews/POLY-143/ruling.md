@@ -86,7 +86,21 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 - F6. The release image has no `vite` binary, its production install has no `vite`, and its entry runs no Vite.
 - F7. One passkey sign-in test and one emailed-code test are recorded under their 198.18 address. This proves Chromium sends the extra header on the fetches those pages make, including WebAuthn ones.
 - F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does.
-- F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable and once with it set. It compares a sha256 over every file in `apps/web/build/`. Red: the config adds a `define` or plugin when the variable is set. Before trusting F9, the builder shows that two builds without the variable hash the same; if they do not, the build is not byte-stable and F9 needs a different comparison, which comes back to the architect.
+- F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable (A) and once with it at `1` (B). It then runs `node infra/ci/build-compare.mjs A B`.
+  - *Why normalisation is needed.* SvelteKit stamps each build with its build time as the app version, so two plain builds differ in 7 of 458 files. No shipped config changes to avoid that: `kit.version.name` stays as it is.
+  - *The stamp.* Each build's stamp is the `version` field of its own `client/_app/version.json`. It must be present, a string of digits, and at least 10 characters, or the step fails.
+  - *Normalisation.* In every file of that build (all of them, not only the 7 known ones), each exact occurrence of the stamp is replaced with the fixed token `@@BUILD_VERSION@@` before hashing. Nothing else is rewritten. In each build the token must then appear in `version.json`, or the step fails.
+  - *The comparison.* Both builds must list the same relative paths, or the step fails. Every file is compared by sha256 after normalisation, and none is left out. The server sends a precompressed `.br` or `.gz` file to browsers that accept it, so those bytes ship too. Each such file is therefore decompressed first (`zlib.brotliDecompressSync`, `zlib.gunzipSync`), then normalised and compared like any other file. A file that fails to decompress fails the step.
+  - *Result.* Any remaining difference fails the step, which lists each differing path.
+  - *Precheck, before F9 is trusted.* Two builds without the variable must pass `build-compare.mjs`. If one of the 7 files still differs for a reason other than the stamp (the source map, for example), the form comes back to the architect. No path is excluded to make it pass.
+  - *Tests (tests/ci/build-compare.test.ts, on fixture trees), each shown red:*
+    - a planted `define` keyed on the variable (an extra literal in a server chunk of B) fails. Also shown once on a real build, at build-green, by a throwaway commit;
+    - a second, non-stamp difference in a file that carries the stamp (`server/internal.js`) fails, even though its stamp is normalised;
+    - `X` identical in A and B, but B's `X.br` decompresses to different content, fails;
+    - a path present in one tree only fails;
+    - a `version.json` without a `version` fails.
+
+    Red: skip the files that carry the stamp, normalise by pattern instead of the exact stamp, or skip compressed files.
 - F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) asserts four things:
   - no `x-e2e-client-address` anywhere under `/app`;
   - no `198.18.` under `/app/apps`, `/app/packages` or `/app/bin`. Third-party code under `node_modules` is outside this search. Any file added to it later goes in an exact-file allowlist that seceng reviews, never a directory exclusion;
