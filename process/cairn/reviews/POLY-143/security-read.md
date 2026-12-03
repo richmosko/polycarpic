@@ -415,3 +415,18 @@ Cosmetic, not a finding: line 2 of `slot-waits.mjs` still shows the two-argument
   - This is least privilege and SBOM noise, not a hole: the files hold no secrets, and reading them needs code execution in the container.
   - Fix: copy into the runtime stage only what `bin/polycarpic` needs, or exclude `infra/ci` in `.dockerignore` after checking that nothing in the image calls it.
 - **`process/cairn/reviews/POLY-150/build-review.md:157` quotes the dummy auth-secret fixture.** It is the same value as the POLY-150 and POLY-143 `.gitleaksignore` entries. gitleaks does not flag that line today, since it has no keyword context. Reword it so the fixture is named, not quoted, so that a rule update cannot turn it into a new finding.
+
+---
+
+## Build review: 86f26e54..828ad705
+
+**Accept.** Read only. The real-image runs (the clean image exits 0; a derived image with the full name planted under `/app/apps/web` exits 1 and names the file) and gitleaks over `origin/main..828ad705` ("no leaks") are the lead's and devops-143's reports.
+- **F10's self-match fix (ec521001 → 828ad705).** `image.sh` writes the header as `x-e2e-client-""address` inside the `sh -c '…'` block. The inner shell joins it into the full name before `grep` runs, so the script's own bytes no longer match its search. No path is excluded, and the search still covers all of `/app`.
+- **The tests (bc9b0975, `tests/ci/image-f10.test.ts`).** My condition is in:
+  - a positive case: the full name is found under `/app/apps` and elsewhere, and is still the only file named when the real script sits beside it;
+  - a fake tree holding the real `infra/ci/image.sh` passes clean;
+  - `image.sh` holds no contiguous name anywhere.
+  
+  A mis-split turns two cases red. `e2e-address.test.ts` now pins only the shape of the `hdr=` search line. That is a looser pin, but it is covered: image-f10 runs the real block and shows it finding the name.
+- **The `.gitleaksignore` pin (2154b953)** is the sha256 of the reviewed file (`a08a3535…12f4`), computed independently by qa-143 and the lead, and matching mine.
+- **d7fc9c33** changes a test file only (a bounded wait for the otel count line). No security bearing.
