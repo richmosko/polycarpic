@@ -11,7 +11,9 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
-import { loadConfigFromFile } from 'vite';
+import { createServer as createHttpServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createServer, loadConfigFromFile } from 'vite';
 import * as addr from '../e2e/client-address.ts'; // static: the poly/no-computed-import rule; the module exists since the seam landed
 import { describe, expect, it } from 'vitest';
 
@@ -142,5 +144,38 @@ describe('F11 the e2e preview config is the base config with one preview entry r
     expect(await strip(wide)).not.toEqual(await strip(base));
     const more: Cfg = { ...base, preview: { ...(base.preview ?? {}), proxy: { ...base.preview!.proxy!, '/other': base.preview!.proxy!['/api/auth']! } } };
     expect(await strip(more)).not.toEqual(await strip(base));
+  });
+});
+
+// F4 closed by a test that sends a real request: Vite's own proxy (the one `vite preview` uses) runs the real e2eAuthProxy entry in front of a stub upstream
+// on an OS-assigned loopback port, and the stub records the headers it receives.
+describe('F4 through a real proxy: the sign-in service receives no e2e header, and x-forwarded-for is the test address', () => {
+  async function through(headers: Record<string, string>): Promise<Record<string, string | string[] | undefined>> {
+    const seen: Record<string, string | string[] | undefined>[] = [];
+    const upstream = createHttpServer((req, res) => { seen.push(req.headers); res.end('ok'); });
+    await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', () => r()));
+    const target = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const vite = await createServer({ configFile: false, root: WEB, logLevel: 'silent', appType: 'custom', server: { port: 0, host: '127.0.0.1', proxy: { '/api/auth': addr.e2eAuthProxy(target) as never } } });
+    try {
+      await vite.listen();
+      const port = (vite.httpServer!.address() as AddressInfo).port;
+      const res = await fetch(`http://127.0.0.1:${port}/api/auth/ok`, { headers });
+      expect(res.status).toBe(200);
+      expect(seen.length).toBe(1);
+      return seen[0]!;
+    } finally { await vite.close(); await new Promise<void>((r) => upstream.close(() => r())); upstream.closeAllConnections(); }
+  }
+  it('a valid e2e address: the header is absent upstream and x-forwarded-for is that address, whatever the browser sent  [red if: the header is left in, or the browser\'s x-forwarded-for is kept or appended to]', async () => {
+    const got = await through({ 'x-e2e-client-address': '198.18.0.9', 'x-forwarded-for': '1.2.3.4' });
+    expect(got['x-e2e-client-address'], 'the e2e header never reaches the service').toBeUndefined();
+    expect(got['x-forwarded-for']).toBe('198.18.0.9');
+  });
+  it('an invalid e2e address: the header is still absent and x-forwarded-for is the socket address  [red if: an invalid value is forwarded]', async () => {
+    const got = await through({ 'x-e2e-client-address': '10.0.0.1', 'x-forwarded-for': '1.2.3.4' });
+    expect(got['x-e2e-client-address']).toBeUndefined();
+    expect(got['x-forwarded-for']).toBe('127.0.0.1');
+  });
+  it('no e2e header: the browser\'s forwarded value is overwritten by the socket address  [red if: the browser may set its own address]', async () => {
+    expect((await through({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }))['x-forwarded-for']).toBe('127.0.0.1');
   });
 });

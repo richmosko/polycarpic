@@ -27,6 +27,68 @@ describe('F8 which specs take the per-test address', () => {
       expect(importsTestFrom(src, /^@playwright\/test$/), `${f} must not also import Playwright's own test`).toBe(false);
     }
   });
+  // A helper "reaches slot()" when its body calls slot( or another reaching helper (signInUi, freshHold, hold, ...). Declarations are split at top-level
+  // `function` / `const` / `export` lines of the non-spec e2e files; the fixpoint follows calls between them.
+  // Spec files count too: helpers such as freshHold and hold are declared inside the held-page spec itself.
+  const HELPER_FILES = () => readdirSync(join(ROOT, E2E)).filter((f) => f.endsWith('.ts') && !/\.spec\.ts$/.test(f) && !['serve.ts', 'client-address.ts', 'vite.preview.config.ts'].includes(f));
+  const declarations = (src: string): Record<string, string> => {
+    const out: Record<string, string> = {};
+    const heads = [...src.matchAll(/^(?:export\s+)?(?:async\s+)?(?:function\*?\s+(\w+)|const\s+(\w+)\s*=)/gm)];
+    heads.forEach((m, i) => { out[m[1] ?? m[2]!] = src.slice(m.index!, heads[i + 1]?.index ?? src.length); });
+    return out;
+  };
+  const reaching = (files: Record<string, string>): Set<string> => {
+    const decls = Object.assign({}, ...Object.values(files).map(declarations)) as Record<string, string>;
+    const hit = new Set<string>(Object.keys(decls).filter((n) => n !== 'slot' && /\bslot\(/.test(decls[n]!)));
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const [n, body] of Object.entries(decls)) if (!hit.has(n) && n !== 'slot' && [...hit].some((h) => new RegExp(`\\b${h}\\(`).test(body))) { hit.add(n); grew = true; }
+    }
+    return hit;
+  };
+  const callsOf = (src: string, names: string[]) => names.filter((n) => new RegExp(`\\b${n}\\(`).test(src));
+  /** The text of each `beforeAll(...)` call, found by matching its parentheses. */
+  const beforeAlls = (src: string): string[] => [...src.matchAll(/\bbeforeAll\(/g)].map((m) => {
+    let depth = 0, i = m.index! + m[0].length - 1;
+    for (; i < src.length; i++) { if (src[i] === '(') depth++; else if (src[i] === ')' && --depth === 0) break; }
+    return src.slice(m.index!, i + 1);
+  });
+  /** Calls in `body` to a reaching helper (or slot) whose argument list names no address. */
+  const unaddressed = (body: string, names: string[]): string[] => names.flatMap((n) => [...body.matchAll(new RegExp(`\\b${n}\\(`, 'g'))].flatMap((m) => {
+    let depth = 0, i = m.index! + m[0].length - 1;
+    for (; i < body.length; i++) { if (body[i] === '(') depth++; else if (body[i] === ')' && --depth === 0) break; }
+    return /address|SHARED|addressFor/i.test(body.slice(m.index!, i + 1)) ? [] : [n];
+  }));
+  const realFiles = (spec?: string) => Object.fromEntries([...HELPER_FILES().map((f) => [f, read(`${E2E}/${f}`)]), ...(spec ? [[spec, read(`${E2E}/${spec}`)]] : [])]); // a spec's own helpers apply to that spec only
+  it('the helper analysis can fail: a fixture helper calling slot() is found through two levels, and an addressed call is not flagged  [red if: the analysis finds nothing]', () => {
+    const r = reaching({ 'h.ts': 'export async function inner() { await slot("/x"); }\nexport async function outer() { await inner(); }\nexport function pure() { return 1; }\n' });
+    expect([...r].sort()).toEqual(['inner', 'outer']);
+    expect(unaddressed('test.beforeAll(async () => { await outer(); await inner(addressFor(0, 1)); });', ['outer', 'inner'])).toEqual(['outer']);
+  });
+  it('the real helpers reach slot(): signInUi at least  [red if: the analysis misses the helpers the specs use]', () => {
+    const r = reaching(realFiles());
+    expect(r.has('signInUi')).toBe(true);
+    expect(r.size).toBeGreaterThanOrEqual(2);
+  });
+  it('every chromium spec that reaches slot(), directly or through a helper, takes `test` from support.ts  [red if: a spec makes shared-address sign-ins from Playwright\'s own test (passkey-offer.spec.ts did four)]', () => {
+    const namesFor = (f: string) => ['slot', ...reaching(realFiles(f))];
+    for (const f of specs().filter((x) => x !== 'rate-limit.spec.ts')) {
+      const src = read(`${E2E}/${f}`);
+      const names = namesFor(f);
+      if (callsOf(src, names).length === 0) continue;
+      expect(importsTestFrom(src, /support/), `${f} reaches slot() through ${callsOf(src, names).join(', ')}`).toBe(true);
+      expect(importsTestFrom(src, /^@playwright\/test$/), `${f} must not also import Playwright's own test`).toBe(false);
+    }
+  });
+  it('no beforeAll in a spec reaches slot() without passing an address  [red if: a hook signs in on the shared address, since an automatic test fixture does not run in beforeAll (held-page Tess and Pk2 hooks)]', () => {
+    const namesFor = (f: string) => ['slot', ...reaching(realFiles(f))];
+    const bad: string[] = [];
+    for (const f of specs().filter((x) => x !== 'rate-limit.spec.ts')) for (const hook of beforeAlls(read(`${E2E}/${f}`))) {
+      const u = unaddressed(hook, namesFor(f));
+      if (u.length) bad.push(`${f}: ${[...new Set(u)].join(', ')}`);
+    }
+    expect(bad).toEqual([]);
+  });
   it('the forged-address test (second-step-misc 7b) sends no e2e header and keeps its own request context  [red if: the test gets the header and asserts the wrong address (A6)]', () => {
     const src = read(`${E2E}/second-step-misc.spec.ts`);
     const at = src.indexOf('spec 7b / R8');
