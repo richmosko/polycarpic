@@ -1,14 +1,14 @@
 ---
 id: POLY-143
 title: CI and test-time follow-ups
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: [ci, tooling]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/192
 created: 2026-11-12
 updated: 2026-12-03
 ---
@@ -123,3 +123,7 @@ Feature started. Branch: `feature/poly-143-ci-test-time-follow-ups`.
 ### @team-lead — 2026-12-03
 
 Scope decided by the Principal (2026-12-03): test time first, five items, recorded in `process/cairn/reviews/POLY-143/scope.md` with the two inventories (about 54 distinct items), the time-to-closure measurement and the timing rank. Sub-issues POLY-143a to POLY-143e filed; the estimate is $133 across them. Everything else on this umbrella is deferred to later loops. The POLY-79 notes are placed at `reviews/POLY-143/notes-from-poly-79.md`.
+
+### @team-lead — 2026-12-03
+
+PR opened: https://github.com/richmosko/polycarpic/pull/192. Awaiting Validate. CI run 47200667417 on a7c02d79 was fully green; the finish gate passed at b67d4f4e. Follow-ups are on POLY-184 and POLY-185.
