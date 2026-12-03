@@ -608,3 +608,69 @@ The `#` rule matches the shell's own: a comment starts only at the start of a wo
 
 Checked afterwards: 77a750b5 touches only `security-read.md`, and `guard-push POLY-79d` exits 0. Seceng now runs the guard and the push as separate sequential commands.
 
+## Build review: 79e stage 2 (vendored Mermaid, strict mode, CSP)
+
+Reviewed 32dc13e5 (devops-engineer):
+- `scripts/vendor-mermaid.sh`;
+- `docs/_assets/vendor/mermaid.min.js`, Mermaid 11.17.2;
+- `docs/_assets/mermaid-init.js`;
+- the CSP header in `scripts/serve-docs.py`;
+- `.gitignore`.
+
+**Verdict: accepted for the supply-chain fix, with one condition on the CSP.**
+- The CSP blocks the inline scripts in 15 DESIGN styled-screen pages when they are served. I measured this.
+- That is a functional break, not a hole. It must be fixed before the merge, by moving those scripts to files. Do not fix it with `'unsafe-inline'`.
+- Three cheap CSP additions are recommended below.
+
+### Part 2's Q6 conditions
+
+| Condition | Result |
+|---|---|
+| Pinned, vendored bundle, checked against npm's published integrity before writing | **Met.** `npm view`-equivalent check: `registry.npmjs.org/mermaid/11.17.2` publishes `dist.integrity` `sha512-V6K3C8EB…BBg==`, the same value pinned in the script. I re-ran `./scripts/vendor-mermaid.sh` and it exited 0. The bundle's sha256 is `581ed7d7…0eb8` both before and after the run, at 3,572,661 B: **byte-identical** to the committed file, and `git status` stayed clean. |
+| A wrong integrity fails and writes nothing | **Met.** With `MERMAID_INTEGRITY=sha512-AAAA` the script exits 1 ("integrity mismatch … nothing written"), and the bundle's sha256 is unchanged. The check runs on the tarball before extraction, and only `package/dist/mermaid.min.js` is extracted, into a `mktemp -d` that is removed on exit. |
+| No CDN reference left | **Met.** No `jsdelivr`, `unpkg`, `cdnjs`, `esm.sh`, external `<script src>`, external `<link href>`, CSS `@import`, web-font host or `import … from "https:` remains in `docs/` (outside the bundle itself) or in `scripts/print-pdf.mjs`. The external URLs left in `docs/` are plain `<a>` links in prose. Every doc page's scripts are `../_assets/{toc,comments,mermaid-init}.js`, and the loader injects `../_assets/vendor/mermaid.min.js`. |
+| `securityLevel: "strict"` | **Met**, with `htmlLabels: false`. |
+| CSP `script-src 'self'; connect-src 'self'` | **Present on every docs response.** Mermaid renders under it: `test_docs_mermaid_linebreaks` ran **without skipping** against `serve-docs.py` and passed, so the UMD bundle needs no `'unsafe-eval'`. |
+
+### Condition: the CSP breaks the styled screens' inline scripts
+
+15 files under `docs/DESIGN/styled-screens/` carry an inline `<script>` that switches the shown state from the URL hash. With `script-src 'self'` and no hash or nonce, the browser blocks it when the page is served. I measured it with headless Chrome, `sign-in-second-step.html#wrong`:
+- served from the docs server on spare port 18765: **no** `auth-state` element gets `is-shown`, so the script did not run;
+- the same file over `file://`, with no CSP: `data-state="wrong"` gets `is-shown`.
+
+The server was stopped afterwards, and the probe's Chrome profile was removed.
+
+**Fix:** move the state switcher into one shared `docs/_assets/styled-screens.js`, loaded with `<script defer src>`. Do **not** add `'unsafe-inline'`, which would undo `script-src`'s protection against injected inline script. A per-page `'sha256-…'` hash list also works, but it breaks on every edit.
+
+**Test, red on the fault:** a headless render of one styled screen at a non-default hash, through `serve-docs.py`, shows that state.
+
+### Is the CSP enough? Recommended additions
+
+The header sets only `script-src` and `connect-src`. There is no `default-src`, so images, fonts, frames, objects, forms and the base URL are unrestricted. Script injection and script-driven exfiltration are covered. Three cheap additions close what is left:
+- `object-src 'none'`: no plugin content.
+- `base-uri 'none'`: an injected `<base href>` cannot re-point relative URLs. Scripts are already pinned by `script-src`, but links and images are not.
+- `frame-ancestors 'none'`: another site cannot frame the docs pages. A framed page's comment form posts same-origin, so the 79e stage 1 Origin check would not stop a clickjacked Save.
+
+I do **not** recommend `default-src 'self'` as a blanket rule. It would fall back onto `style-src`, and Mermaid's SVG output and the docs' `style="…"` attributes need inline styles, so it would need `style-src 'self' 'unsafe-inline'` alongside. If it is wanted anyway, the full set is:
+
+`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`
+
+It would be verified by the same line-break render test plus the styled-screen test. The gain over the three additions is `img-src`/`font-src`, which block CSS-based exfiltration (below).
+
+### What an injected diagram can still do under strict
+
+A diagram's source lives in a committed doc, so injecting one needs a merged PR, and review is the first control.
+- Under `strict`, labels are HTML-encoded and `click` callbacks and links are disabled. `securityLevel` is one of Mermaid's secure keys, which an `%%{init: …}%%` directive cannot override.
+- **What is left:**
+  - misleading content: any shapes and text the diagram draws;
+  - a render-time denial of service: a huge diagram;
+  - CSS through directive-set theme values. With no `img-src` or `font-src` limit, injected CSS can still make the browser fetch an external URL. That is a beacon that the page was viewed, and a weak attribute-selector leak.
+- `default-src 'self'` (or `img-src 'self' data:; font-src 'self'`) closes the CSS fetch.
+- No script runs: script-src blocks inline and foreign script, and the comment sidecar renders with `textContent` (`comments.js:135`).
+
+### Not verified
+
+- That Mermaid 11.17.2's secure-key list includes `securityLevel`. This is from Mermaid's documented behaviour; I did not read the bundle.
+- Which of the 15 styled screens other than `sign-in-second-step.html` lose behaviour that matters. All 15 carry an inline `<script>`; I tested one.
+- The proposed `default-src` set has not been rendered.
+
