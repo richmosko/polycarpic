@@ -11,8 +11,9 @@ into a real <br> element, and mermaid-init.js captures `el.textContent`
 nodes, so the break vanishes before Mermaid sees it. The assertion is fix-agnostic
 (escape the source, or have the loader rebuild it).
 
-Skipped when no headless Chrome is installed, or when Mermaid never rendered
-(CDN-backed; unreachable/slow on CI). Fails only if it rendered AND ran together.
+Skipped only when no headless Chrome is installed. Mermaid is vendored and
+same-origin, so a Chrome that fails to launch or a page that does not render
+fails the test, as does a render that ran the labels together.
 """
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ class MermaidLineBreakTests(unittest.TestCase):
             self.assertTrue(wait_serving(srv, port), "docs server did not start")
             run = subprocess.run(
                 [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
-                 "--virtual-time-budget=15000", "--dump-dom",
+                 "--virtual-time-budget=20000", "--dump-dom",
                  f"http://127.0.0.1:{port}/ARCH/"],
                 capture_output=True, text=True, timeout=90,
             )
@@ -82,7 +83,9 @@ class MermaidLineBreakTests(unittest.TestCase):
             # not an environment that cannot reach the CDN: that must fail, not skip.
             if run.returncode != 0 or not dom.strip():
                 self.fail(f"chrome-launch-failed: {detail}")
-            self.skipTest(f"SKIP CASE chrome-ran-no-render: {detail}")
+            # Mermaid is vendored (docs/_assets/vendor/mermaid.min.js, same-origin):
+            # a render that did not happen has no network excuse.
+            self.fail(f"mermaid-did-not-render: {detail}")
         for run_together in ("Off-boxbackup", "Web app+ API", "Login IdPs,Resend"):
             self.assertFalse(run_together in dom, f"<br/> dropped: {run_together!r} rendered run together")
 
