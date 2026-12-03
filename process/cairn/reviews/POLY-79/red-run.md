@@ -65,3 +65,26 @@ Test-shape notes for the builder: the ruling refuses on more than one added
 author, so the foreign-header cases type in two authors (@E, @F); a single
 foreign author is not refused under that rule. The done-flip refusal message must
 contain the file path, "done" and "main checkout".
+
+## Slice 3: tracker write path (POLY-79g), base c2e582de (code unchanged)
+
+`cd scripts/cairn/tests && python3 -m unittest test_tracker_write_path`: 23 ran, 14 red, 9 green.
+
+Red (each assertion is the refusal that does not happen today, `0 == 0` = exit 0 with the file written):
+`cairn new` in a linked worktree, a sub-issue letter there, `--data-dir <worktree>` run from the main
+checkout, the board `POST /api/issue` on a worktree data dir (no HTTPError raised); `cairn set status=done`
+in a worktree, with the worktree data dir from main, on a milestone record; `cairn close` with the
+worktree data dir from main; the board issue and record POSTs of `status: done`; `--priority high`
+accepted; no cross-branch duplicate warning from `cairn check` or after `cairn new`; a stem in both
+issues/ and archive/issues/ gives `check` exit 0.
+
+Green (positives): main checkout allocates, no git allocates, `--priority P2`, `set status=done` in the
+main checkout, a non-done set in a worktree, the board done-POST in the main checkout, same-title refs and a
+stem already on origin/main give no warning, the fixture alone passes `check`.
+
+Message contract the tests assume (builder): allocation refusals contain "worktree" and "lead"; done-flip
+refusals contain "main checkout"; the duplicate warning contains "warning", the stem and both
+`origin/<branch>` names; the priority refusal names the value and "P1". Exit code is any non-zero.
+
+Not covered: the close-cost under-count has no test until its cause is measured (the 79g item allows
+"recorded as unexplained").
