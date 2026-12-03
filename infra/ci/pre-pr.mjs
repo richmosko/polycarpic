@@ -291,7 +291,7 @@ async function main() {
     for (const f of [baseEnv.GITHUB_OUTPUT, baseEnv.GITHUB_ENV, baseEnv.GITHUB_STEP_SUMMARY]) writeFileSync(f, '');
     if (mergeBase) baseEnv.TURBO_SCM_BASE = mergeBase;
 
-    // One group per job, run at once; each group's steps run in order and stop at its first failure.
+    // One group per job, run at once; each group's steps run in order, and a failed step does not stop the rest: every failure is reported at the end.
     const failures = [];
     await Promise.all(a.jobs.map(async (job) => {
       const log = join(scratch, `${job}.log`);
@@ -299,7 +299,7 @@ async function main() {
       for (const r of plan.rows.filter((x) => x.job === job && x.cls === 'run')) {
         const res = await runStep(r, { ...baseEnv, ...r.env }, checkout, log);
         console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} ${job}: ${r.name} (${res.secs.toFixed(0)}s)`);
-        if (!res.ok) { failures.push({ job, name: r.name, log, run: r.run }); break; }
+        if (!res.ok) failures.push({ job, name: r.name, log, run: r.run });
       }
     }));
     for (const f of failures) {
@@ -310,6 +310,7 @@ async function main() {
         console.log(`pre-pr: this step needs \`docker compose\` at exactly the pin infra/deploy/compose-version = ${pin}; installed: ${have.status === 0 ? have.stdout.trim() : 'none'}`);
       }
     }
+    if (failures.length) console.log(`\npre-pr: ${failures.length} step(s) failed: ${failures.map((f) => `${f.job}: ${f.name}`).join('; ')}`);
     const later = [];
     if (keys.has('node')) later.push('unit');
     for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['image', 'image'], ['provision', 'provision'], ['backup', 'image backup step'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
