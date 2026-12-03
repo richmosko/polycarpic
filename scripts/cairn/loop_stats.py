@@ -165,13 +165,15 @@ def full_run_stats(path: Path, since: datetime.datetime, until: datetime.datetim
     buckets: Dict[str, List[Tuple[datetime.datetime, Dict[str, Any]]]] = {}
     for t, rec in full:
         runner = rec.get("runner")
-        # A "ci:<job>" runner is its own bucket; every local runner label
-        # (`run_tests`, none) is the one "local" bucket.
-        buckets.setdefault(runner if isinstance(runner, str) and runner.startswith("ci:") else "local", []).append((t, rec))
+        # The LITERAL runner name is the bucket (`run_tests`, `unittest`,
+        # `ci:unit`, ...): a product-directory `unittest discover` must never be
+        # subtracted from the cairn suite's time. "local" only when absent/empty.
+        buckets.setdefault(runner if isinstance(runner, str) and runner else "local", []).append((t, rec))
     by_runner = {name: _group_delta(recs) for name, recs in buckets.items()}
     counts = {name: len(recs) for name, recs in buckets.items()}
-    # The scalar is the non-CI delta only (its sole consumer is loop_stats).
-    seconds_added = _group_delta([pair for pair in full if not str(pair[1].get("runner") or "").startswith("ci:")])
+    # The scalar is the `run_tests` bucket's delta: the cairn-suite number the
+    # soft cap reads (its sole consumer is loop_stats).
+    seconds_added = by_runner.get("run_tests")
     return {
         "full_suite_runs": len(full),
         "suite_seconds_added": seconds_added,
