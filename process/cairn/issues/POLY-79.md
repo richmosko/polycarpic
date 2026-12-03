@@ -87,3 +87,14 @@ From the POLY-100 loop (2026-11-23): the worktree guard refuses compound command
 ### @team-lead — 2026-12-02
 
 Feature started. Branch: `feature/poly-79-tracker-worktree-tooling`.
+
+### @team-lead — 2026-12-02
+
+Principal's decisions, 2026-12-02 (draft ruling by architect-79, security reads by seceng-79; the ruling is filed under POLY-79b):
+1. ID allocation: the lead is the only allocator; `cairn new` refuses in a linked worktree; cross-branch duplicate check as a warning.
+2. guard-push: per-commit rule kept, merge commits checked; not run in CI in this loop. A pre-push hook is built, with seceng's conditions; the git name is the role name exactly; an agent author holding no issue on the branch is refused; non-fast-forward pushes to feature branches are refused.
+3. guard-commit: merge baseline against both parents, as designed with seceng's conditions; own and sibling issue files allowed in guard-push.
+4. Done-flip: refused in the write path when the data dir is in a linked worktree, plus a guard-commit check.
+5. test_run_guard: fixed allow-list of the two start dirs CI runs, with seceng's two conditions.
+6. Local servers and Mermaid: request checks on both servers (built first), script rule on the docs server, pinned vendored Mermaid, strict mode.
+Found on the way: both local servers accept a POST from any website (servers stopped until the fix lands); guard-push matches author to assignee exactly, so suffixed teammates' commits were never checked. Estimate: $132 across sub-issues b to i (devops-79's range $107–157). Out of this loop, left on POLY-143: `svelte-kit sync` in fresh worktrees, three macOS `postgres.test.ts` cases. The worktree guard that refuses "git" as a substring is the harness's own; no project change can fix it.
