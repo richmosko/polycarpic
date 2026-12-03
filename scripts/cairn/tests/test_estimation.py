@@ -198,9 +198,18 @@ def write_jsonl(path: Path, records: list) -> None:
 # 1. `cairn check` — schema validation (design note §1)
 # --------------------------------------------------------------------------
 
+def drop_archived_pt9(data_dir) -> None:
+    """The shared fixture archives a PT-9; these tests write a LIVE PT-9, and
+    one stem in both issues/ and archive/issues/ is now a `cairn check` error
+    (POLY-79 ruling Q1.3). Remove the archived copy from the test's own copy of
+    the fixture; nothing the tests assert depends on it."""
+    (Path(data_dir) / "archive" / "issues" / "PT-9.md").unlink(missing_ok=True)
+
+
 class CheckEstimationFieldsTests(unittest.TestCase):
     def setUp(self):
         self.data_dir = helpers.make_tmp_data_dir(self)  # PT-1 already exists as a valid parent
+        drop_archived_pt9(self.data_dir)
 
     def test_unknown_stage_value_is_an_error(self):
         write_issue(self.data_dir, "PT-9", parent="PT-1", status="in-progress", stage="bogus", assignee="backend-lead")
@@ -461,6 +470,7 @@ class CloseCommandTestBase(unittest.TestCase):
         git(self.root, "config", "user.name", "seed")
         (self.root / "process").mkdir()
         self.data_dir = helpers.copy_fixture_data_dir(self.root / "process")
+        drop_archived_pt9(self.data_dir)
         commit_as(self.root, "seed", "seed: tracker + fixtures", when="2020-01-01T00:00:00+00:00")
         git(self.root, "checkout", "-q", "-b", "feature")
         write_file(self.root, "FEATURE_STARTED", "x\n")
@@ -1461,6 +1471,7 @@ class CostAxisCheckTests(unittest.TestCase):
 
     def setUp(self):
         self.data_dir = helpers.make_tmp_data_dir(self)
+        drop_archived_pt9(self.data_dir)
 
     def _write_raw(self, extra_line: str, **kwargs):
         p = Path(self.data_dir) / "issues" / "PT-9.md"

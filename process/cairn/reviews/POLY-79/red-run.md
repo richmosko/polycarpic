@@ -192,3 +192,18 @@ but also accuses @C. F4: in a linked worktree a clean merge of `main` carrying `
 refused (`1 != 0`, "sets status: done in a linked worktree"); the paired case (PT-2 flipped to done in the
 merge, done in no parent) is refused but also names PT-1. The fixes must keep both paired refusals and drop
 the accusation of what `main` brought in.
+
+## Slice 10: foreign header in a linked worktree (seceng 79f review), build 694b12b4
+
+`cd scripts/cairn/tests && python3 -m unittest test_guard_commit_merge.ForeignHeaderInALinkedWorktreeTests`:
+5 ran, 2 red. A teammate worktree (`git config --worktree user.name teammate`) committing a comment by
+`architect`: exits 0 today (`0 == 0`, must be refused naming @architect); a foreign `architect` header typed
+into a merge of main in a worktree: `0 == 0`. Green and held: the teammate's own header passes; the main
+checkout still accepts one foreign author; headers in an accepted merge parent do not count.
+
+## Test data change for 79g (no assertion weakened)
+
+The shared fixture archives PT-9, and six test_estimation tests write a live PT-9; the ruled error for one
+stem in both `issues/` and `archive/issues/` refuses that. `drop_archived_pt9` removes the archived copy from
+each affected test's own copy of the fixture (CheckEstimationFieldsTests, CostAxisCheckTests,
+CloseCommandTestBase). `python3 -m unittest test_estimation`: 81 ran, OK, at the pre-79g code too.

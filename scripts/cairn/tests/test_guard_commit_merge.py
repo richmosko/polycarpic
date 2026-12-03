@@ -198,6 +198,64 @@ class MergesBringingRenamesAndDoneFlipsTests(MergeBase):
         self.assertNotIn("process/cairn/issues/PT-1.md", r.stderr)
 
 
+class ForeignHeaderInALinkedWorktreeTests(MergeBase):
+    """seceng's 79f review: in a linked worktree a teammate may add only its OWN
+    comment headers (author == the committer's git name); one foreign author is
+    enough to refuse there. The main checkout keeps the more-than-one rule, and
+    headers already in an accepted merge parent never count."""
+
+    def teammate_worktree(self, name="teammate"):
+        git(self.root, "config", "extensions.worktreeConfig", "true")
+        wt = self.tmp / "linked"
+        git(self.root, "worktree", "add", "-q", str(wt), "feature")
+        git(wt, "config", "--worktree", "user.name", name)
+        git(wt, "config", "--worktree", "user.email", f"{name}@agents.polycarpic.local")
+        return wt
+
+    def add_comment_and_commit(self, where, author):
+        with (where / ISSUE_REL).open("a", encoding="utf-8") as f:
+            f.write(comment(author))
+        git(where, "add", "-A")
+        return git(where, "commit", "-q", "-m", f"comment by {author}", check=False)
+
+    def test_a_teammate_adding_its_own_comment_in_its_worktree_passes(self):
+        wt = self.teammate_worktree()
+        r = self.add_comment_and_commit(wt, "teammate")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_one_foreign_author_is_refused_in_a_linked_worktree_and_named(self):
+        wt = self.teammate_worktree()
+        r = self.add_comment_and_commit(wt, "architect")
+        self.assertNotEqual(r.returncode, 0, "a foreign header riding a teammate's commit must be refused")
+        self.assertIn("@architect", r.stderr)
+        self.assertIn(ISSUE_REL, r.stderr)
+
+    def test_the_main_checkout_keeps_the_more_than_one_author_rule(self):
+        git(self.root, "checkout", "-q", "feature")
+        r = self.add_comment_and_commit(self.root, "architect")
+        self.assertEqual(r.returncode, 0, "one foreign author alone is still allowed in the main checkout: " + r.stderr)
+
+    def test_a_header_already_in_an_accepted_merge_parent_does_not_count(self):
+        self.advance_main("C")
+        wt = self.teammate_worktree()
+        merged = git(wt, "merge", "--no-ff", "--no-commit", "main", check=False)
+        self.assertEqual(merged.returncode, 0, "setup: the merge must be clean\n" + merged.stdout + merged.stderr)
+        r = self.commit(wt)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_a_foreign_header_typed_into_a_merge_is_refused_in_a_worktree(self):
+        self.advance_main("C")
+        wt = self.teammate_worktree()
+        git(wt, "merge", "--no-ff", "--no-commit", "main")
+        with (wt / ISSUE_REL).open("a", encoding="utf-8") as f:
+            f.write(comment("architect"))
+        git(wt, "add", "-A")
+        r = self.commit(wt)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("@architect", r.stderr)
+        self.assertNotIn("@C", r.stderr)
+
+
 class ForgedOrUnreachableParentTests(MergeBase):
     def local_only_commit(self, *authors):
         """A commit carrying `authors`' comments that no remote-tracking ref contains."""
