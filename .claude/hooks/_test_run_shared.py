@@ -321,37 +321,60 @@ def _is_sanctioned_start_dir(raw: str) -> bool:
     return d in SANCTIONED_DISCOVER_DIRS
 
 
-def _tokenize_with_line_breaks(command: str) -> List[str]:
-    """`tokenize`, but an UNQUOTED newline becomes a `;` token: shlex treats it
-    as plain whitespace, so line 1's dotted target or `-p` would otherwise
-    exempt a full-suite run on line 3. A newline inside quotes (or after a
-    backslash) is not a break. Heredoc bodies are stripped first, as in tokenize."""
-    text = _strip_heredocs(command)
+def _scan_line_breaks(text: str, reset_quotes_at_newline: bool) -> Tuple[str, bool]:
+    """One pass over `text`: an unquoted newline becomes ` ; `, an unquoted
+    backslash-newline is a line continuation (dropped), and an unquoted `#`
+    at the start of a word begins a comment (dropped up to the newline, so an
+    apostrophe inside it opens nothing). Returns (flattened text, quotes
+    balanced). With `reset_quotes_at_newline`, every newline ends any open
+    quote -- the fallback when the quotes do not balance."""
     out: List[str] = []
     quote: Optional[str] = None
     i = 0
-    while i < len(text):
+    n = len(text)
+    while i < n:
         c = text[i]
         if quote:
-            out.append(c)
-            if c == "\\" and quote == '"' and i + 1 < len(text):
-                i += 1
-                out.append(text[i])
-            elif c == quote:
+            if c == "\n" and reset_quotes_at_newline:
                 quote = None
-        elif c == "\\" and i + 1 < len(text):
-            out.append(c)
+                out.append(" ; ")
+            else:
+                out.append(c)
+                if c == "\\" and quote == '"' and i + 1 < n:
+                    i += 1
+                    out.append(text[i])
+                elif c == quote:
+                    quote = None
+        elif c == "\\" and i + 1 < n:
             i += 1
-            out.append(text[i])
+            if text[i] != "\n":  # backslash-newline: a continuation, dropped
+                out.append("\\")
+                out.append(text[i])
         elif c in "'\"":
             quote = c
             out.append(c)
+        elif c == "#" and (not out or out[-1][-1:] in " \t;|&("):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue  # the newline itself is handled on the next turn
         elif c == "\n":
             out.append(" ; ")
         else:
             out.append(c)
         i += 1
-    flat = "".join(out)
+    return "".join(out), quote is None
+
+
+def _tokenize_with_line_breaks(command: str) -> List[str]:
+    """`tokenize`, but an UNQUOTED newline becomes a `;` token: shlex treats it
+    as plain whitespace, so line 1's dotted target or `-p` would otherwise
+    exempt a full-suite run on line 3. A newline inside balanced quotes is not
+    a break; when the quotes do not balance (a stray apostrophe), every newline
+    breaks. `#` comments are dropped. Heredoc bodies are stripped first."""
+    text = _strip_heredocs(command)
+    flat, balanced = _scan_line_breaks(text, reset_quotes_at_newline=False)
+    if not balanced:
+        flat, _ = _scan_line_breaks(text, reset_quotes_at_newline=True)
     try:
         return shlex.split(flat, posix=True)
     except ValueError:
