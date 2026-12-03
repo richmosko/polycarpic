@@ -66,7 +66,7 @@ function setupViolations(w: Workflow, scriptOf = realScript): string[] {
     if (privileged(j)) for (const c of hostCalls(runOf(j), scriptOf)) out.push(`${id}: privileged job calls infra/ci/${c}, which runs a host tool`);
     const ss = steps(j);
     ss.forEach((s, i) => {
-      if (hostCalls(s.run ?? '', scriptOf, true).length > 0 && !privileged(j) && !ss.slice(0, i).some((p) => provides(p.run ?? '')))
+      if (hostCalls(s.run ?? '', scriptOf, true).length > 0 && !privileged(j) && !ss.slice(0, i).some((p) => provides(p.run ?? '') && (p.if === undefined || p.if === s.if)))
         out.push(`${id}: step ${i + 1} calls a host-tool mode with no earlier install step`);
     });
   }
@@ -89,7 +89,7 @@ function countViolations(w: Workflow): string[] {
 }
 
 const parsed = (t: string) => parse(t) as Workflow;
-const fx = (o: { priv?: boolean; install?: boolean; call?: string; env?: string }) =>
+const fx = (o: { priv?: boolean; install?: boolean; installIf?: string; callIf?: string; call?: string; env?: string }) =>
   parsed(`
 on: push
 jobs:
@@ -98,7 +98,7 @@ jobs:
     permissions: { contents: read${o.priv ? ', packages: write' : ''} }
     steps:
       - uses: actions/checkout@x
-${o.install ? '      - run: pnpm install --frozen-lockfile\n' : ''}      - ${o.env ? `env: { EXPECTED_ROUTES: "${o.env}" }\n        ` : ''}run: ${o.call ?? 'bash infra/ci/image.sh check "$IMAGE@$DIGEST"'}
+${o.install ? `      - ${o.installIf ? `if: ${o.installIf}\n        ` : ''}run: pnpm install --frozen-lockfile\n` : ''}      - ${o.callIf ? `if: ${o.callIf}\n        ` : ''}${o.env ? `env: { EXPECTED_ROUTES: "${o.env}" }\n        ` : ''}run: ${o.call ?? 'bash infra/ci/image.sh check "$IMAGE@$DIGEST"'}
 `);
 // A fixture script set: image.sh whose check runs host node (the pre-fix shape) and one that does not (the ruled shape).
 const OLD = (f: string) => (f === 'image.sh' ? 'case "$1" in\n  check)\n    r="$(node --eval \"await import(\x27./packages/auth/src/route-policy.ts\x27)\")"\n    ;;\n  scan)\n    trivy image x\n    ;;\nesac\n' : undefined);
@@ -140,6 +140,12 @@ describe('a host-tool mode follows an install step (POLY-186 R3)', () => {
     [s[1], s[2]] = [s[2]!, s[1]!];
     expect(setupViolations(w, OLD)).toHaveLength(1);
   });
+  it('control (negative): an install gated by an `if:` the caller does not carry does not count  [red if: a narrower install gate is read as setup]', () =>
+    expect(setupViolations(fx({ install: true, installIf: "needs.changes.outputs.image == 'true'" }), OLD)).toHaveLength(1));
+  it('control (positive): an install with the identical `if:` as the caller counts', () =>
+    expect(setupViolations(fx({ install: true, installIf: "x == 'true'", callIf: "x == 'true'" }), OLD)).toEqual([]));
+  it('control (positive): an install with no `if:` counts when the caller has one', () =>
+    expect(setupViolations(fx({ install: true, callIf: "x == 'true'" }), OLD)).toEqual([]));
   for (const f of readdirSync(wfPath('')).filter((n) => /\.ya?ml$/.test(n)))
     it(`${f}: every unprivileged step that calls a host-tool mode has an earlier install`, () => {
       expect(setupViolations(parsed(readFileSync(wfPath(f), 'utf8'))).filter((v) => !v.includes('privileged'))).toEqual([]);
