@@ -33,6 +33,16 @@ An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 l
 
 Comments from 2026-11-12 to 2026-11-21 (the items collected on this umbrella before the loop) are in `process/cairn/reviews/POLY-143/issue-comments-2026-11.md`, moved verbatim at the finish gate to keep this file under its size cap.
 
+The seven acceptance criteria those comments added stay here, so the issue carries every criterion:
+
+- [ ] Every harness container carries labels: a fixed marker, the owner's pid and start time, and the checkout path. — deferred to POLY-184
+- [ ] `startServer()` first removes labelled containers whose owner pid is no longer alive on this host; a test starts an orphan (owner pid dead) and shows the next start removes it, and shows a container with a live owner is left alone. — deferred to POLY-184
+- [ ] The container ends on its own when its owner dies, even on SIGKILL: either a hard lifetime (for example 2 hours) or a lifeline the container watches. A test kills the owner with SIGKILL and shows the container gone within the stated time. — deferred to POLY-184
+- [ ] `stop()` is registered for exit, SIGINT and SIGTERM as soon as the container starts, and `serve.ts` cannot throw past it; a test makes the seed check throw and shows no container left. — deferred to POLY-184
+- [ ] `poly147-bench` and any other fixed-name container get the same treatment. — deferred to POLY-184
+- [ ] A one-line `pnpm` script removes every labelled orphan; the team-lead runs it at loop close. — deferred to POLY-184
+- [ ] CI is unaffected (`POLY_TEST_PG_URL` path starts no container). — deferred to POLY-184
+
 ### @team-lead — 2026-11-28
 
 From POLY-88 (verdict `process/cairn/reviews/POLY-88/verdict.md` @ 770cda5f). Three test-infrastructure items. (1) BetterAuth deletes every expired verification row on any lookup, so an e2e test that expires a row is order-dependent; any new expiry spec runs in the serial project, or the sweep is stubbed in e2e (qa's gate @ 5ffb505f, cause measured). (2) Each Playwright run leaves one Postgres test container behind (`poly83-qa-*`); the lead removed thirteen by name during this loop. (3) The db battery grew by 45 s (278 s to 323 s, +121 tests, one run each); about 25 s is the provider-deadline tests waiting out real 10 s deadlines, which a fake clock would remove.
