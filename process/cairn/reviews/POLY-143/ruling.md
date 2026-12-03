@@ -158,16 +158,44 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 **What the build must prove about the waits:**
 - S1. The 429 spec still sees the sixth call refused on the shared address.
 - S2. The chromium legs record no slot waits except from tests named, with their reason, in one list. That list is for tests that themselves make more than 5 limited calls (A7). It is split across files and owners as follows:
-  - **The list** is `apps/web/tests/e2e/expected-waits.json`: `{ "<full test title>": "<reason>" }`, keyed by the exact title Playwright reports. `support.ts` imports it rather than holding its own copy. Owner: frontend-143 (POLY-143e).
+  - **The list** is `apps/web/tests/e2e/expected-waits.json`, with two kinds of entry. `support.ts` imports it rather than holding its own copy. Owner: frontend-143 (POLY-143e).
+
+    ```
+    { "byTitle":  { "<full test title>": "<reason>" },
+      "byPrefix": [ { "pathPrefix": "B/", "address": "shared", "specs": ["providers.spec.ts", "viewer-gate.spec.ts"], "reason": "<reason>" } ] }
+    ```
+
+    - `byTitle` holds R3.5 and the rate-limit spec's two tests, keyed by the exact title Playwright reports.
+    - `byPrefix` has one entry. The provider stacks do not run the e2e preview config, so they do not honour the header, and every `slot('B/…')` call shares one real bucket: six in `providers.spec.ts` and one in `viewer-gate.spec.ts`. Which of those tests waits depends on run order, so a list of titles would be fragile.
+    - A `byPrefix` entry is valid only with:
+      - `address` exactly `shared`, the one address that cannot be chosen per test;
+      - a `pathPrefix` that is non-empty and ends in `/`;
+      - a `specs` list that is non-empty and names spec files (seceng);
+      - a non-empty `reason`.
+
+      `specs` names the two specs that call `slot('B/…')` today. Without it, any future spec that puts a `B/` key on the shared address would pass silently.
+
+      Any other entry makes the list invalid, and the check fails.
   - **The wait lines.** `slot()` writes each line of `slot-waits.jsonl` as `{title, address, path, waitedMs}`, with `title` taken from `test.info().titlePath` joined by ` › `. Owner: frontend-143 (`support.ts`).
-  - **The leg check** is `infra/ci/slot-waits.mjs`. It reads the leg's `slot-waits.jsonl` and the JSON list, and exits 1 on any line whose `title` is missing, empty or not a key of the list. A missing file counts as zero waits. It runs as a step after the e2e step in `.github/workflows/ci.yml`, and `slot-waits.jsonl` is uploaded with the leg's artifact. Owner: devops-143 (POLY-143d holds `infra/ci/**` and `.github/workflows/**`).
+  - **The leg check** is `infra/ci/slot-waits.mjs`. It reads the leg's `slot-waits.jsonl` and the JSON list, and exits 1 on any line that fails either of these:
+    - its `title` must be a non-empty string, always, including for a prefix match;
+    - and either the title is a key of `byTitle`, or the line's `address` is **exactly** `shared` and its `path` starts with a `byPrefix` entry's `pathPrefix`, and its title starts with one of that entry's `specs` followed by ` › `.
+
+    A `B/` wait at any address other than `shared` fails, and so does any non-`B/` wait that is not listed by title. A missing file counts as zero waits. It runs as a step after the e2e step in `.github/workflows/ci.yml`, and `slot-waits.jsonl` is uploaded with the leg's artifact. Owner: devops-143 (POLY-143d holds `infra/ci/**` and `.github/workflows/**`).
   - **Red test** `tests/ci/slot-waits.test.ts` (qa-143), on fixture files:
     - an unlisted title fails;
     - a line with a null or empty title fails;
     - a listed title passes;
-    - no file passes.
+    - no file passes;
+    - a `B/sign-in/social` wait at `shared` from an unlisted title passes;
+    - the same wait at `198.18.0.9` fails;
+    - a `/sign-in/email` wait at `shared` from an unlisted title fails;
+    - a `B/` wait at `shared` with a null title fails;
+    - a `B/` wait at `shared` whose title comes from a spec not in `specs`, for example `offers.spec.ts › …`, fails;
+    - a `byPrefix` entry with no `specs`, or an empty one, makes the list invalid;
+    - a list whose `byPrefix` entry has an address other than `shared`, an empty prefix, a prefix without a trailing `/`, or no reason fails.
 
-    Red: treat a missing title as allowed, or match titles by substring.
+    Red: treat a missing title as allowed, match titles by substring, match the prefix at any address, or accept a prefix entry naming another address.
   - *Run-time proof.* On the first dispatch run, every chromium leg's file holds only R3.5's lines.
 
 **Shards.** Playwright splits by test count in file order, not by time: chromium-1 and chromium-2 each ran 129 tests and took 8.7 min and 2.9 min. The 12 tests that wait for a sign-in slot (666 s of chromium-1's 821 s) are the whole imbalance. Once those waits are gone, chromium-1 is about 155 s of test time `(unmeasured)`. So:
