@@ -159,6 +159,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      auth_routes: ${{ steps.routes.outputs.count }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -175,6 +177,10 @@ jobs:
 
       - name: Install (lockfile frozen, lifecycle scripts blocked)
         run: pnpm install --frozen-lockfile
+
+      - name: Sign-in route count from the source list (the image check's expected value; POLY-186)
+        id: routes
+        run: echo "count=$(node infra/ci/auth-route-count.mjs)" >> "$GITHUB_OUTPUT"
 
       - name: Write the release's sibling image references
         env:
@@ -242,6 +248,7 @@ jobs:
       - name: Built-image check of the pushed digest (no package manager, non-root)
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
+          EXPECTED_ROUTES: ${{ needs.release-lint.outputs.auth_routes }}
         run: bash infra/ci/image.sh check "${IMAGE}@${DIGEST}"
 
       - name: Install Trivy
