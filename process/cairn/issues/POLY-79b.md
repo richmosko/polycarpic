@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-79
 blocked_by: []
 assignee: architect
-paths: [process/cairn/reviews/POLY-79/**, process/TRACKER.md, process/cairn/issues/POLY-79b.md]
+paths: [process/cairn/reviews/POLY-79/**, process/TRACKER.md, docs/ARCH/index.html, process/cairn/issues/POLY-79b.md]
 stage: plan
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
