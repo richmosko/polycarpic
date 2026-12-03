@@ -119,3 +119,61 @@ Scope: the same literal style is in nine files (`tests/image/dockerfile.test.ts`
 - How BetterAuth itself treats a 64-hex-character secret (`packages/config/src/registry.ts` gives `AUTH_SECRET_FILE` shape `line` only, which hex satisfies; BetterAuth's own length check not read).
 - Whether any CI job scans full history rather than the PR range (`ci.yml` line 249 scans `${BASE}..HEAD`; I did not read the other gitleaks invocations).
 - That none of the nine files compares the secret to a fixed expected string (for example a hash pinned from the literal).
+
+---
+
+## Ruling review at fd439baa
+
+Read `ruling.md` items 1, 2 and 5 and the picomatch removal against §1 to §4 above. **Agree with items 1, 2 and 5, on the numbered conditions below.** Each condition is a rule for the builder; none reopens the form.
+
+### Item 2: form A
+
+**Can production enable it? No, and F9 plus F10 are enough, with conditions 1 to 3.** The facts behind that:
+- The preview proxy needs Vite to run, and Vite is a dev dependency. The release image's `/app` comes from a `pnpm install --prod` stage, and its entry is `/app/bin/polycarpic`, never Vite (A4, F6).
+- The e2e module lives under `apps/web/tests/`, and `.dockerignore` already excludes `apps/web/tests` and `tests`. So the module never enters the build context, and no stage of the image can hold it.
+- `apps/web/vite.config.ts` itself does enter the context and sits in `/app` as an inert file, since nothing in the image runs it.
+- F9 proves the variable cannot change the shipped web bundle (no `define`, no plugin). F10 proves nothing of the e2e path reached the image.
+
+Conditions:
+1. **`vite.config.ts` names neither the header nor the address range.** It holds only the variable's name and the dynamic import of the e2e module; the header name, the 198.18.0.0/15 check and the overwrite logic live in the module. Otherwise F10 is red from the start, because the config file ships as text. Test: F10 itself, run against the first build commit.
+2. **F10 also asserts that `/app/apps/web/tests` does not exist** in the image, so the `.dockerignore` line is pinned by a test, not left to a comment. Red if: the line `apps/web/tests` is removed from `.dockerignore`.
+3. **F10's `198.18.` search is scoped to our own code:** `/app/apps`, `/app/packages` and `/app/bin`, not the third-party packages under `node_modules`. Address-range libraries carry the reserved ranges and would make the check red for a reason that is not ours. The header-name search stays over the whole of `/app`. If the builder wants `node_modules` in the `198.18.` search, an allowlist names exact files and seceng reviews each one; no directory is excluded.
+
+**Can `vite preview` reach the variant without `serve.ts`? Yes, and I accept that.** Anyone who runs `vite preview` with the variable set gets it: in practice, a developer on their own machine. The reach is that a client of that preview can pick a 198.18 address in front of the sign-in service the proxy targets. The target is fixed at `http://127.0.0.1:<AUTH_PUBLIC_PORT>`: a loopback service on the same machine, never a remote or production one.
+4. **The proxy target stays loopback.** The e2e variant uses the same `target` as `authProxy` and adds no way to set the host. Red if: the variant's target is built from a variable other than the port.
+5. **The variable's name says what it is** (for example `POLY_E2E_CLIENT_ADDRESS_HEADER=1`), so that nobody sets it for another reason. Only the exact value `1` turns it on; any other value is off. F5 includes a case with the variable set to another value.
+
+The rest of item 2 matches A1 to A8: R3.5 keeps one address, F2 to F4 and F7 hold the property, and S1/S2 hold the real limit. `apps/web/vite.config.ts` sits on the `deploy` key, so this loop takes the full gate. No further conditions.
+
+### Item 1: the pre-PR check
+
+It runs CI's checks earlier and changes nothing CI runs. gitleaks stays in the `guard` job, unchanged, over the PR range, and the PR run is still the merge check. So nothing here weakens gitleaks.
+6. **No change to the `guard` job's gitleaks step, the gitleaks pin or `.gitleaksignore` in this loop.** In `SKIP`, the gitleaks entry's reason reads "CI runs it over the PR range". Test: P1's plan lists the gitleaks step as skip with that reason.
+7. **A step whose `env:` or `run:` holds `${{ secrets.* }}` or `${{ github.token }}` is refused (exit 2), never filled in from the local environment.** The ruling's general `${{ }}` refusal covers this; this condition makes it a named case in P3.
+
+D1's dispatch `base` affects dispatch runs only.
+8. **A `base` that is not an ancestor of `HEAD` exits 1**, like a malformed one. The `pull_request` path never reads the dispatch input. Red if: a fixture dispatch with `base` equal to an unrelated commit gives `run=false`.
+
+### Item 5: the lighter gate
+
+Can a loop that touches auth, a migration, deploy or workflow files be classed light? **Not one under the listed paths.** Each of `packages/auth/`, `apps/auth/`, `packages/db/migrations/`, `packages/db/sql/`, the `deploy` key, the `ci` key and the cairn pattern gives `gate=full`.
+
+But security-relevant code also lives outside them, and today it would be classed light:
+- the configuration loader that refuses development mode in a release image and reads the secret files (`packages/config/`);
+- the database roles, pools and startup checks (`packages/db/src/`);
+- web's security gate (`apps/web/src/hooks.server.ts`) and its server-side limiter (`apps/web/src/lib/server/`);
+- the secret scanner's ignore list (`.gitleaksignore`);
+- dependency changes (`pnpm-workspace.yaml`, `pnpm-lock.yaml`, any `package.json`).
+
+A light loop still gets a full CI dispatch run and the PR run, so CI coverage does not shrink. What it loses is the local container runs before the PR, which is where a security regression is cheapest to find.
+9. **Add those paths to the full set**: `packages/config/`, `packages/db/src/`, `apps/web/src/hooks.server.ts`, `apps/web/src/lib/server/`, `.gitleaksignore`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `**/package.json`. One case each in `tests/ci/changes.test.ts`, each shown red by deleting its rule.
+10. **The gate class decides tests only, never whether seceng reviews.** The WORKFLOW text adds one clause: "The gate class does not decide the security review: a diff touching auth, data flow, secrets or a third-party integration gets seceng's review whatever its class."
+
+### Picomatch removal (devops-143 builds it; I review the sha)
+11. **Delete the `auditConfig` block and its comment from `pnpm-workspace.yaml`.** `tests/ci/audit-exemption.test.ts` then asserts that `auditConfig` has no `ignoreGhsas` (red if any advisory is added back without a review), and its date test goes. The production-install check may stay. The proof is CI's `pnpm audit --audit-level high` step, green on the PR. If that step reports GHSA-fc5q-39xc-vjpf after the removal, the change stops and returns to the lead (§3: moving the date is then the Principal's risk acceptance). The removal also gets a `process/DECISIONS.md` entry, closing the 2026-11-17 one; the lead writes it.
+
+### Not verified
+- That `vite build` output is byte-stable across two runs with no change. If it is not, F9's sha comparison goes red for a reason that is not the variable. The builder shows two runs without the variable match before trusting F9.
+- That no file under `/app/apps`, `/app/packages` or `/app/bin` already contains `198.18.`. I did not scan a built image.
+- That `changes.mjs`'s `deploy` key covers `Dockerfile` and `.dockerignore`. I read lines 84 to 97 only in part.
+- The other `ruling.md` items (3, 4, D1 beyond the `base` input, D2). They were read but not reviewed for security, except as noted above.
