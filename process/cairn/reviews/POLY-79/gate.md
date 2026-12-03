@@ -21,7 +21,9 @@ Skips in 2 (3 named lines in the log; the fourth is not printed as a SKIP line b
 Not run, and why:
 - guard `check-pins.mjs .github infra/ci` and `check-run-expr.mjs .github`: the worktree guard refuses any command whose
   arguments name `.github` ("names git in a form too complex"), in three spellings. I did not script around it. The loop changes
-  no workflow file and no infra/ci file; CI's guard job covers them. Lead can run them from the main checkout.
+  no workflow file and no infra/ci file. **Not run locally.** Evidence instead: CI run 47042341681, job `guard`, at
+  `dcbf7a8f`, ran both and passed (per the lead; the same run's `cairn` job passed too). The lead does not run a command
+  on my behalf that the guard refused to me.
 - lint job (pnpm install, eslint, layers, types, audit, tests/ci, infra lint, actionlint): no `node_modules` in the worktree and
   actionlint is not installed; the loop changes nothing under tests/ci, infra/, package.json or the workflow (diff against main empty).
 - `check_dist_freshness.py --ci`: exit 2, "cannot-run" (drizzle-kit and zod missing without pnpm install); generator sources untouched by this loop.
