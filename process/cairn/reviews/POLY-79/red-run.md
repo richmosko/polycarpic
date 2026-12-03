@@ -88,3 +88,31 @@ refusals contain "main checkout"; the duplicate warning contains "warning", the 
 
 Not covered: the close-cost under-count has no test until its cause is measured (the 79g item allows
 "recorded as unexplained").
+
+## Slice 4: test-run guard, skill text, PDF exporter (POLY-79h), base c2e582de (code unchanged)
+
+| Command | Ran | Red | Green |
+|---|---|---|---|
+| `cd scripts/cairn/tests && python3 -m unittest test_test_run_guard_discover` | 23 | 11 | 12 |
+| `cd tests/workflow && python3 -m unittest test_poly79_skill_and_brief_text` | 4 | 3 | 1 |
+| `cd tests/workflow && python3 -m unittest test_print_pdf_cleanup` | 3 | 2 | 1 |
+
+Guard: red are the eight allowed forms (`-s X`, `-sX`, `--start-directory X`, `--start-directory=X`,
+positional, CI's `-s X -t X`, `./X/`, a `cd` prefix) refused with exit 2 today, two chained allowed runs refused,
+every CI `discover -s` dir refused, and the coupling test (no closed list exists yet). Green today and
+held as mutation guards: `..`, absolute, prefix and sibling dirs, `discover -s tests`, `run_tests.py`,
+two `-s`, positional plus `-s`, and an allowed run chained with a full-suite run in either order.
+The coupling test finds the closed list by value (exactly one tuple, list or set module attribute containing
+`tests/infra/ops`) so the builder can name it freely.
+
+Skill text: red are merge-pr and finish-feature (no statement that the lead commits from the main checkout,
+nor that `git -C <worktree>` takes the worktree's identity) and WORKFLOW.md (no role-name-exactly rule with
+the mailbox-suffix exception). Green: start-feature has no suffixed git name.
+
+PDF exporter: with a fake Chrome that creates its `--user-data-dir`, SIGTERM and SIGINT sent to
+`print-pdf.mjs` leave `/tmp/print-pdf-<pid>-<ms>` behind (`True is not false`), and SIGTERM leaves the fake
+Chrome running is asserted too (not reached; the first assertion fails). Green control: Chrome exiting
+early cleans up. The test removes anything it leaves.
+
+Not yet written (79h): loop-stats per-runner comparison, CI-artifact ingest in finish-feature, and the load-sensitive
+watchdog test. The ruling gives no seam for them; asking the lead below.
