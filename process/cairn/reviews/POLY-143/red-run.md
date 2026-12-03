@@ -118,4 +118,13 @@ tests/ci/e2e-address.test.ts: every `vite preview` argument list in serve.ts and
 tests/ci/slot-waits.test.ts: 8 existing tests now use the new list shape, plus 8 new on the provider-stack prefix entry (a B/ wait at shared from a listed spec passes; at a private address, with a null/empty/missing title, from an unlisted spec or a spec name without the separator, or on a non-B/ path fails; byTitle still passes anywhere; 11 invalid byPrefix entries make the list invalid even with no waits; a list without byPrefix grants nothing). tests/ci/e2e-address.test.ts's list-shape test now expects { byTitle, byPrefix } with the two rate-limit titles, one entry `B/` / `shared` / the two specs / a reason.
 Run on 99817ba5 plus devops's flat-list slot-waits.mjs: 6 red, 34 pass. Red: the listed-title case, the prefix-passes case, the byTitle-anywhere case, the invalid-entry case, the empty-byPrefix case (all because the script reads a flat list), and the e2e-address shape test (the json is still flat). The negative cases (private address, unlisted spec, null title) pass today only because the flat script rejects everything; they get their teeth once the positive cases pass.
 
+## Gate 17: S2 negatives with teeth, on the built infra/ci/slot-waits.mjs (3669045c) and the list at 7307f3f5; run 4
+
+Mutations in the working tree only (file restored from a copy; `git status` clean for infra/):
+- the address check dropped (`rec.address === 'shared' &&` removed): 1 red, "the same wait at a private address fails".
+- the spec check dropped (`e.specs.some(...)` removed): 1 red, "a B/ wait at shared whose title comes from a spec not in `specs` fails".
+- the title check dropped (`if (!nonEmpty(t))` made `if (false)`): 0 red at first, so the title check had no test with teeth: a null title crashes the script (exit 1) and an empty one is simply not a key. Added: an empty or blank title fails even when the list has that key (`""` and `"  "` in byTitle): 1 red under the mutation, 17 of 17 pass without it.
+
+Run 4 (all three legs, caffeinate, Docker engine 29.10.1; files temp/e2e-run/run4/): chromium-1 165 s, tests 2.7 min, 133 passed, one wait (R3.5, 198.18.0.54, 67.9 s, by title), Pia passed (117); chromium-2 104 s, tests 1.7 min, 129 passed, one wait (viewer-gate.spec.ts V3 Google, address shared, B/sign-in/social, 21.8 s, by prefix), both V3 variants passed (128, 129); rate-limit 31 s, 3 passed, no waits. slot-waits.mjs exit 0 on all three. docker ps empty and 4173 free afterwards.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
