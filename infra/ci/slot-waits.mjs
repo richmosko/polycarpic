@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const [jsonl, listFile, callsFile] = process.argv.slice(2);
 const die = (m) => { console.error(`slot-waits: ${m}`); process.exit(1); };
-if (!jsonl || !listFile || !callsFile) die('usage: slot-waits.mjs <slot-waits.jsonl> <expected-waits.json> <slot-calls.jsonl>');
+if (!jsonl || !listFile) die('usage: slot-waits.mjs <slot-waits.jsonl> <expected-waits.json> [<slot-calls.jsonl>]');
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const nonEmpty = (x) => typeof x === 'string' && x.trim() !== '';
@@ -46,7 +46,7 @@ const allowedByPrefix = (rec) =>
 // The record's own control: every slot() call is written to slot-calls.jsonl. Unless the e2e step skipped itself (E2E_STEP_SKIPPED exactly "1"), that file must
 // hold at least one JSON line with a non-empty path, and no line of it may be unparsable; only then is a missing waits file zero waits.
 if (process.env.E2E_STEP_SKIPPED !== '1') {
-  const calls = existsSync(callsFile) ? readFileSync(callsFile, 'utf8').split('\n') : [];
+  const calls = callsFile && existsSync(callsFile) ? readFileSync(callsFile, 'utf8').split('\n') : [];
   let n = 0;
   calls.forEach((raw, i) => {
     if (!raw.trim()) return;
@@ -54,7 +54,7 @@ if (process.env.E2E_STEP_SKIPPED !== '1') {
     try { rec = JSON.parse(raw); } catch { die(`${callsFile} line ${i + 1} is not JSON`); }
     if (nonEmpty(rec?.path)) n += 1;
   });
-  if (n === 0) die(`${callsFile} holds no slot call with a path: the wait record may not be written at all, so an empty waits file proves nothing`);
+  if (n === 0) die(`no slot calls recorded: the wait record is not being written (${callsFile || "no calls file given"} holds no slot call with a path), so an empty waits file proves nothing`);
 }
 
 const lines = existsSync(jsonl) ? readFileSync(jsonl, 'utf8').split('\n') : [];
