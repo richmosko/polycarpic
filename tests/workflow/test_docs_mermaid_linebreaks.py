@@ -56,7 +56,8 @@ class MermaidLineBreakTests(unittest.TestCase):
         try:
             self.assertTrue(wait_serving(srv, port), "docs server did not start")
             run = subprocess.run(
-                [chrome, "--no-sandbox", "--virtual-time-budget=15000", "--dump-dom",
+                [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
+                 "--virtual-time-budget=15000", "--dump-dom",
                  f"http://127.0.0.1:{port}/ARCH/"],
                 capture_output=True, text=True, timeout=90,
             )
@@ -72,11 +73,16 @@ class MermaidLineBreakTests(unittest.TestCase):
             seen = [m for m in ("Syntax error", "Failed to fetch", "Failed to load", "ERR_", "net::", "Unable to", "is not defined")
                     if m in dom or m in run.stderr]
             err_tail = " | ".join(l.strip() for l in run.stderr.splitlines() if l.strip())[-300:]
-            self.skipTest(
-                f"SKIP CASE chrome-ran-no-render: chrome={chrome} exit={run.returncode} dom_bytes={len(dom)} "
+            detail = (
+                f"chrome={chrome} exit={run.returncode} dom_bytes={len(dom)} "
                 f"mermaid_svgs={svgs} off_box_label={'Off-box' in dom} visible_errors={seen or 'none'} "
                 f"chrome_stderr_tail={err_tail or 'empty'}"
             )
+            # Chrome that exits non-zero or dumps an empty DOM is a broken launch,
+            # not an environment that cannot reach the CDN: that must fail, not skip.
+            if run.returncode != 0 or not dom.strip():
+                self.fail(f"chrome-launch-failed: {detail}")
+            self.skipTest(f"SKIP CASE chrome-ran-no-render: {detail}")
         for run_together in ("Off-boxbackup", "Web app+ API", "Login IdPs,Resend"):
             self.assertFalse(run_together in dom, f"<br/> dropped: {run_together!r} rendered run together")
 
