@@ -14,7 +14,7 @@ The controls that hold against a hostile actor are branch protection, the strict
 
 **Git name rule (applies to Q2, Q4, the hook).** A teammate's git `user.name` is its **role name exactly**, the `name:` field of `.claude/agents/<role>.md`. It is set with `git config --worktree`. A suffix such as `-79` lives only in the mailbox name.
 
-**Linked-worktree test (shared by Q1, Q4, the hook).** A path is in a linked worktree iff `git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`, run with `cwd` set to that path. For cairn writes, the path tested is the **data dir**, never the process cwd. The helper is `is_linked_worktree(path)`, added to `scripts/cairn/worktree_root.py`. `cairnlib`, `guards.py` and the hook import that one helper; nobody writes a second copy.
+**Linked-worktree test (shared by Q1, Q4, the hook).** A path is in a linked worktree iff `git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`, run with `cwd` set to that path. For cairn writes, the path tested is the **data dir**, never the process cwd. The helper is `is_linked_worktree(path)` in `scripts/cairn/cairnlib/worktree.py`, together with the `--git-dir`/`--git-common-dir` discriminator it uses. `cairnlib` is the self-contained engine (POLY-58), so nothing in `cairnlib` imports a top-level script. Top-level scripts (`worktree_root.py`, `run_tests.py`, the hook) import from `cairnlib`, and `worktree_root.py` keeps re-exporting its existing names for its current callers. Nobody writes a second copy.
 
 **Refusal tests.** Every refusal test asserts the exit code **and** the path or name in stderr. Each is shown red against the code at `01153013` before the build, and each refusal has a positive case beside it.
 
@@ -56,7 +56,7 @@ A shim plus a `cairn hook-pre-push` subcommand. Git passes one stdin line per re
    - A remote ref `refs/heads/worktree-*` → refused.
    - On a `feature/*` push from a linked worktree, a missing `cairn.py` or a missing `hook-pre-push` subcommand → refused with "merge main". In the main checkout, the missing-`cairn.py` case exits 0, as `pre-commit` does.
 2. **Non-fast-forward.** For `feature/*`, a remote sha that is not all zeros and is not an ancestor of the local sha (`git merge-base --is-ancestor`) → refused.
-3. **Family.** The family id comes from the remote ref (`feature/poly-79-…` → `POLY-79`). Lettered branch names use the same parser as `check_feature_branch_invariant.py`, fixed there (79f) and imported.
+3. **Family.** The family id comes from the remote ref (`feature/poly-79-…` → `POLY-79`). Lettered branch names use the one parser in `scripts/cairn/cairnlib/branch.py`, which `check_feature_branch_invariant.py` and the hook both import.
 4. **Selection by commit author, not pusher.** Collect the distinct `%an` in `merge-base(origin/main, <local sha>)..<local sha>`.
    - Each author equal to a family issue's `assignee:` → run `guard-push --head <local sha>` for that issue.
    - An author whose email is `*@agents.polycarpic.local` and who holds no family issue → refused: "you hold no issue on feature/<id>".
@@ -192,7 +192,7 @@ Tests:
 - A record without `runner` → `"local"`.
 - The JSON carries both new keys; the text carries the sorted lines.
 
-**Close-cost under-count: measure before any fix.**
+**Close-cost under-count: deferred to POLY-143,** where the measured cause is recorded. POLY-79 makes no fix. The measurement method, kept for that issue:
 - `cairn close` counts only `token-usage.jsonl` lines with `source == "otel"`, `issue ==` the sub-issue id and `role ==` the assignee, inside its window (`actuals.py:79-84`).
 - For POLY-138a, take the window from `git show aaef2ee3:process/cairn/issues/POLY-138a.md`; do the same for POLY-137g at its close commit. Sum `process/cairn/metrics/token-usage.jsonl` otel lines in that window grouped by `(issue, role)`, and compare with the closed figure. The cause is whichever group holds the missing cost: a parent id, `main`, a suffixed role, or `subagent-unattributed`.
 

@@ -88,3 +88,27 @@ Verdict: **accept.** One minor finding (F5), which does not block.
 - An unset `user.name` refuses every added header in a worktree, which fails closed.
 - The main checkout keeps the more-than-one-author rule, so the lead's sweeps are unchanged.
 - Tests: `test_a_teammate_adding_its_own_comment_in_its_worktree_passes`, `test_one_foreign_author_is_refused_in_a_linked_worktree_and_named`, and `test_the_main_checkout_keeps_the_more_than_one_author_rule`.
+
+## POLY-79i at f78a5b25 (pre-push hook), with 9557b2e2 (helper move) and cca21205
+
+Verdict: **accept.** One minor finding (F6), which fails closed and does not block.
+
+| Ruling item (Q2b) | Result | Evidence |
+|---|---|---|
+| 1 Shim | Matches | `.githooks/pre-push`: `cairn.py` from `--show-toplevel`; non-`feature/` refs and deletions pass; `worktree-*` refused; a missing `cairn.py`, or `invalid choice` for the subcommand, refuses in a linked worktree and passes in the main checkout |
+| 2 Non-fast-forward | Matches | `hooks_push._judge_ref`: `merge-base --is-ancestor <remote> <local>` |
+| 3 Family | Matches | `cairnlib.branch.FEATURE_BRANCH_RE` and `family_id`; family = the id and its children |
+| 4 Selection by author | Matches, **F6** | `_authors` (merge-base..sha, `%an`/`%ae`); an agent email holding no issue is refused; others pass |
+| 5 Scope source | Matches | `_tree_issues` on `refs/remotes/origin/<branch>`, materialised with `config.yml` into a temp data dir; `guard-push` takes `scope_rel_dir` for the own-file allowance; present-locally-absent-remotely refused; no ref → refused when linked, warning in the main checkout |
+| 6 Identity | Matches | `_check_identity`: `--local user.name` refused; worktree `user.name` must be a role stem |
+| `cairnlib` self-contained | Holds for this loop | `cairnlib/worktree.py` and `cairnlib/branch.py` import only the standard library. This branch adds no import of a top-level script to `cairnlib`. Already true before the loop and outside its scope: `estimate.py` lazily imports `backfill_tokens`, `otel_receiver` and `loop_stats` |
+
+**F6 (minor, fails closed): an author holding several family issues is judged against only one.** `held` maps assignee → issue id, and the last id in sort order wins.
+- **Siblings under one parent:** equivalent, because `guard-push` unions same-parent, same-assignee siblings.
+- **An author who holds the parent and a sub-issue:** that author is judged against the sub-issue's scope only. Today devops-engineer holds `POLY-79` and `POLY-79e/h`. A commit inside the parent's `paths:` but outside the sub-issues' would be refused.
+- **Fix, when it bites:** judge against the union of every family issue the author holds.
+- No hole: the result is only ever stricter.
+
+**Notes:**
+- `_authors` depends on a fresh `origin/main`. After a merge of a newer `main` on a stale ref, `main`'s agent authors fall inside the range and are refused as holding no issue. That fails closed, and `git pull origin main` refreshes the ref.
+- The shim passes git's remote name and URL through to the subcommand, which accepts them.
