@@ -121,3 +121,47 @@ Read against item 2 as ruled at 46c6bc30. The `apps/` tree at 3e287faa is identi
 30. **`expected-waits.json`.** It holds three entries: R3.5 and the rate-limit spec's two tests, each keyed by its full title path with a reason. This matches item 2. Whether the keys equal Playwright's reported titles exactly is proven on the first dispatch run, where a mismatch fails that leg.
 
 Proof still owed at build-green: the first `serve.ts` run through `--config` with F2 and F7 green, and F11 and F14 green.
+
+---
+
+# Final architecture read: 4b96a6b1..d990e4b2
+
+I read the code only; nothing was run. **Verdict: accept.** The built S2 matches ruling S2 exactly, and every ruled item across 1 to 5, D1, D2 and D25 is built and pinned by a test. Three records are owed at the gates (item 33).
+
+31. **S2 as built, against S2 as ruled, at 3669045c and 7307f3f5.**
+    - `slot-waits.mjs` passes a line only when both hold:
+      - the title is a non-empty string;
+      - either the title is an own key of `byTitle`, or all three of these hold:
+        - the address is exactly `shared`;
+        - the path starts with a `byPrefix` entry's `pathPrefix`;
+        - the title starts with `<spec> › ` for one of that entry's specs.
+    - A `byPrefix` entry is refused, and with it the whole list even when there are no waits, unless all of these hold:
+      - its address is exactly `shared`;
+      - its `pathPrefix` is non-empty and ends in `/`;
+      - its `specs` is a non-empty list of `*.spec.ts` names;
+      - its `reason` is non-empty.
+    - An unreadable list, a list that is not an object, and a jsonl line that is not JSON all fail. An absent or empty jsonl means zero waits.
+    - `expected-waits.json` holds three `byTitle` entries (R3.5 and the rate-limit spec's two tests) and one `byPrefix` entry: `B/`, `shared`, `providers.spec.ts` and `viewer-gate.spec.ts`, with its reason.
+    - 85f3c326 pins that every `B/` slot passes `SHARED`. 99817ba5 moves V3's provider slot onto the shared bucket, and 2f6100db and d990e4b2 carry the red cases.
+    - Two small things, neither a finding. A list with no `byTitle` or no `byPrefix` key reads as empty, which only removes allowances, so it fails toward strictness. The comment `support.ts` carries on the check is worded loosely; the code is right.
+32. **Ruled items, built and pinned. I checked each in the tree at d990e4b2.**
+    - **Item 1:** P1 to P10, by their ids in `tests/ci/pre-pr*.test.ts`. D8: `image.sh` reads `AUTH_ROUTES` at check time and holds no number. The actionlint pin file is shared by CI and the check.
+    - **Item 2:**
+      - F1 to F4, F6 to F8, F10, F11, F13 and F14, plus S1 and S2, by id;
+      - F5, F9 and F12 withdrawn, with no counter and no `POLY_E2E` left;
+      - the leg guard with its skip marker and first-line clock (L1, L2).
+    - **Item 4:**
+      - gate-check: a pinned plant count of 284, the escape regex refusing COMMIT, END, ROLLBACK, BEGIN, ALTER SYSTEM, CONCURRENTLY and VACUUM, and G1 to G4 by id;
+      - the timers file in the parallel project (T1, T2);
+      - the static `process.pid` port guard in `db-harness.test.ts`, with no pid-derived port left in either file.
+    - **Item 5:** `gateClass` and the WORKFLOW text.
+    - **D1, D2:** the cairn detector script, and the `steps[0]` clock pin.
+    - **D25:** `pnpm-workspace.yaml` has no `auditConfig`, and `audit-exemption.test.ts` asserts that no advisory is ignored.
+33. **Owed at the gates, not unbuilt.**
+    - Item 1: three timed `pnpm pre-pr` runs recorded in the PR.
+    - Item 4b: three runs of `web-server-timers.test.ts` under the parallel project, showing it is stable.
+    - Item 1/P8: the `/finish-feature` clause "skip the cairn suite when `pre-pr` was green on this sha" is a `.claude/` path outside this loop. It is the lead's to place, or to file.
+34. **The shard split: confirmed not needed, with one caution.**
+    - Run 4's local leg walls were 165 s, 104 s and 31 s, against the 360 s warn and 480 s fail of the 600 s cap.
+    - The ruling's measure is the CI dispatch run's e2e step, browser install included, which a local wall does not show. The two shards stay unless that step passes 360 s.
+    - If it ever does, the leg guard warns on its own and fails at 480 s. No further check is needed for this loop.
