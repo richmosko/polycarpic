@@ -658,7 +658,11 @@ def make_server(
 
                 patch = payload.get("patch")
                 if patch:
-                    apply_patch(issue_path, patch)
+                    try:
+                        apply_patch(issue_path, patch)
+                    except CairnError as e:
+                        self._send_json(403, {"error": "refused", "message": str(e)})
+                        return
                 comment = payload.get("comment")
                 if comment:
                     append_comment(issue_path, comment.get("author", "board"), comment.get("body", ""))
@@ -751,7 +755,11 @@ def make_server(
                     if error is not None:
                         self._send_json(400, error)
                         return
-                    apply_patch(record_path, patch)
+                    try:
+                        apply_patch(record_path, patch)
+                    except CairnError as e:
+                        self._send_json(403, {"error": "refused", "message": str(e)})
+                        return
                 comment = payload.get("comment")
                 if comment:
                     append_comment(record_path, comment.get("author", "board"), comment.get("body", ""))

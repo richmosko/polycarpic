@@ -11,11 +11,11 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from cairnlib.constants import DEFAULT_STATUS, ISSUE_FIELD_ORDER, RECORD_STATUSES, STATUSES
+from cairnlib.constants import DEFAULT_STATUS, ISSUE_FIELD_ORDER, PRIORITIES, RECORD_STATUSES, STATUSES
 from cairnlib.errors import CairnError, ConflictError
 from cairnlib.records import LIST_FIELDS, NULLABLE_FIELDS, _split_csv, append_comment, apply_patch, checklist_items, parse_frontmatter, parse_issue, read_record, split_comments, write_record
 from cairnlib.config import load_config, resolve_data_dir
-from cairnlib.store import _dir_glob, _id_sort_key, _record_schema_for_path, _RECORD_FIELD_ORDER, allocate_and_create_issue, find_issue_path, find_record_path, is_archived_path
+from cairnlib.store import _dir_glob, _id_sort_key, _record_schema_for_path, _RECORD_FIELD_ORDER, allocate_and_create_issue, allocation_collision_warnings, cross_branch_duplicate_warnings, find_issue_path, find_record_path, is_archived_path
 from cairnlib.guards import TITLE_CHAR_CAP, check_budgets, cmd_gate, cmd_guard_commit, cmd_guard_push, uncommitted_comment_authors
 from cairnlib.lint import check_repo
 from cairnlib.snapshot import build_snapshot_markdown
@@ -141,6 +141,12 @@ def cmd_new(args: argparse.Namespace) -> int:
             "short label in the title, substance in the body",
             file=sys.stderr,
         )
+    if args.priority is not None and args.priority not in PRIORITIES:
+        print(
+            f"error: invalid priority {args.priority!r} -- expected one of {', '.join(sorted(PRIORITIES))}",
+            file=sys.stderr,
+        )
+        return 1
     fields = {
         "title": args.title,
         "status": args.status,
@@ -169,6 +175,8 @@ def cmd_new(args: argparse.Namespace) -> int:
         body = DEFAULT_ISSUE_BODY
     path = allocate_and_create_issue(data_dir, fields, body=body)
     frontmatter, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
+    for w in allocation_collision_warnings(data_dir, frontmatter["id"]):
+        print(f"warning: {w}", file=sys.stderr)
     print(frontmatter["id"])
     return 0
 
@@ -498,6 +506,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     # PT-94 B6 / D13 / D14: budgets warn, never fail -- the exit code is
     # the lint's, and the warning is what the lead acts on at the next gate.
     for w in check_budgets(data_dir):
+        print(f"warning: {w}", file=sys.stderr)
+    for w in cross_branch_duplicate_warnings(data_dir):
         print(f"warning: {w}", file=sys.stderr)
     if errors:
         for e in errors:

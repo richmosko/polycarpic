@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from cairnlib.constants import CAIRN_DIR, _STAGE_ORDER
 from cairnlib.errors import CairnError
 from cairnlib.records import apply_patch, parse_frontmatter
+from worktree_root import is_linked_worktree
 from cairnlib.config import load_config, resolve_data_dir
 from cairnlib.store import _dir_glob, find_record_path
 from cairnlib.guards import _git_toplevel
@@ -341,6 +342,13 @@ def cmd_close(args: argparse.Namespace) -> int:
         return 2
 
     data_dir = resolve_data_dir(args)
+    if is_linked_worktree(Path(data_dir)):
+        print(
+            f"close: {args.id}: {data_dir} is in a linked worktree -- run it from the main checkout "
+            "(the lead closes; a teammate's identity cannot write done); nothing written",
+            file=sys.stderr,
+        )
+        return 2
     path = find_record_path(data_dir, args.id)
     if path is None:
         print(f"close: no such issue: {args.id}", file=sys.stderr)

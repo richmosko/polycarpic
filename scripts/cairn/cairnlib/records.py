@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from cairnlib.constants import AC_HEADING_RE, COMMENTS_HEADING_RE, COMMENT_DELIM_RE, ISSUE_FIELD_ORDER, _CHECKLIST_ITEM_RE, _today
-from cairnlib.errors import ConflictError, FrontmatterError
+from cairnlib.errors import CairnError, ConflictError, FrontmatterError
+from worktree_root import is_linked_worktree
 from cairnlib.yamlsub import parse_yaml_subset
 
 __all__ = [
@@ -435,6 +436,11 @@ def apply_patch(path: Path, patch: Dict[str, Any]) -> Dict[str, Any]:
     of caller.
     """
     path = Path(path)
+    if patch.get("status") == "done" and is_linked_worktree(path.parent):
+        raise CairnError(
+            f"status: done refused: {path} is in a linked worktree -- the lead writes the done-flip "
+            "from the main checkout"
+        )
     record = read_record(path)
     coerced_patch = dict(patch)
     for field in NULLABLE_FIELDS:

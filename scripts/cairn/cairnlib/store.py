@@ -18,6 +18,7 @@ from cairnlib.constants import ID_RE, ISSUE_FIELD_ORDER, MAJOR_FIELD_ORDER, MILE
 from cairnlib.errors import BadParentError, CairnError, LegacyArchiveError
 from cairnlib.records import dump_frontmatter, parse_frontmatter
 from cairnlib.config import load_config
+from worktree_root import is_linked_worktree
 
 __all__ = [
     "_ID_SORT_RE",
@@ -37,6 +38,10 @@ __all__ = [
     "_repo_root_for",
     "_sub_issue_letter_re",
     "allocate_and_create_issue",
+    "allocation_collision_warnings",
+    "cross_branch_duplicate_warnings",
+    "origin_issue_stems",
+    "refuse_in_linked_worktree",
     "archived_issue_paths",
     "archived_milestone_paths",
     "find_issue_path",
@@ -413,6 +418,81 @@ def _allocate_sub_issue(
         raise BadParentError(f"parent {parent_id} has exhausted sub-issue letters a..z")
 
 
+def refuse_in_linked_worktree(data_dir: Path, what: str, remedy: str) -> None:
+    """POLY-79 ruling Q1/Q4: raise when `data_dir` (never the process cwd)
+    sits in a linked worktree. Outside git, `is_linked_worktree` is False."""
+    if Path(data_dir).exists() and is_linked_worktree(Path(data_dir)):
+        raise CairnError(f"{what} refused: {data_dir} is in a linked worktree -- {remedy}")
+
+
+def origin_issue_stems(data_dir: Path) -> Dict[str, List[Tuple[str, str]]]:
+    """POLY-79 ruling Q1 item 2: stem -> [(short ref, repo-relative path)]
+    over every `refs/remotes/origin/*` (bar `origin/HEAD`), read with `git
+    ls-tree --name-only` over issues/ and archive/issues/. Empty outside
+    git or with no remote-tracking refs. Never raises."""
+    data_dir = Path(data_dir)
+    root = _repo_root_for(data_dir)
+    try:
+        rel = data_dir.resolve().relative_to(root.resolve()).as_posix()
+        refs = subprocess.run(
+            ["git", "for-each-ref", "--format=%(refname)", "refs/remotes/origin"],
+            cwd=root, capture_output=True, text=True, timeout=15,
+        )
+        if refs.returncode != 0:
+            return {}
+        out: Dict[str, List[Tuple[str, str]]] = {}
+        for ref in refs.stdout.split():
+            if ref.endswith("/HEAD"):
+                continue
+            tree = subprocess.run(
+                ["git", "ls-tree", "--name-only", ref, f"{rel}/issues/", f"{rel}/archive/issues/"],
+                cwd=root, capture_output=True, text=True, timeout=15,
+            )
+            if tree.returncode != 0:
+                continue
+            short = ref[len("refs/remotes/"):]
+            for line in tree.stdout.split("\n"):
+                if line.endswith(".md"):
+                    out.setdefault(Path(line).stem, []).append((short, line))
+        return out
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
+
+
+def _title_on_ref(data_dir: Path, ref: str, relpath: str) -> Optional[str]:
+    root = _repo_root_for(Path(data_dir))
+    r = subprocess.run(["git", "show", f"refs/remotes/{ref}:{relpath}"], cwd=root, capture_output=True, text=True)
+    if r.returncode != 0:
+        return None
+    try:
+        fm, _ = parse_frontmatter(r.stdout)
+    except CairnError:
+        return None
+    return fm.get("title")
+
+
+def cross_branch_duplicate_warnings(data_dir: Path) -> List[str]:
+    """POLY-79 ruling Q1 item 2: a stem present on two or more origin refs,
+    absent from `origin/main`, whose `title:` differs. A warning only."""
+    held = origin_issue_stems(data_dir)
+    warnings: List[str] = []
+    for stem in sorted(held, key=_id_sort_key):
+        entries = held[stem]
+        if any(ref == "origin/main" for ref, _ in entries) or len(entries) < 2:
+            continue
+        titles = {ref: _title_on_ref(data_dir, ref, path) for ref, path in entries}
+        if len(set(titles.values())) > 1:
+            refs = " and ".join(ref for ref, _ in entries)
+            warnings.append(f"{stem} is held by {refs} with different titles -- one of them must take another id")
+    return warnings
+
+
+def allocation_collision_warnings(data_dir: Path, issue_id: str) -> List[str]:
+    """After `cairn new`: the refs that already hold the id just allocated."""
+    held = origin_issue_stems(data_dir).get(issue_id, [])
+    return [f"{issue_id} is already held by {ref} -- file the issue under another id before pushing" for ref, _ in held]
+
+
 def allocate_and_create_issue(
     data_dir: Path, fields: Dict[str, Any], max_attempts: int = 50, body: str = "",
 ) -> Path:
@@ -443,6 +523,10 @@ def allocate_and_create_issue(
     `migrate archive-issues` command is gone.
     """
     data_dir = Path(data_dir)
+    refuse_in_linked_worktree(
+        data_dir, "issue allocation",
+        "the lead files issues from the main checkout; hand the draft (title, parent, paths, body) to the lead",
+    )
     legacy = legacy_archived_issue_paths(data_dir)
     if legacy:
         raise LegacyArchiveError(
