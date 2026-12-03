@@ -28,3 +28,40 @@ rule: `scripts/cairn/tests/test_server.py:49` (`_sse_connect`, used by the SSE
 tests) and `scripts/cairn/tests/test_multi_root.py:671`. Fix: send
 `Host: 127.0.0.1:<port>`. Those files are outside POLY-79e's paths; the lead
 decides who edits them (qa can, once the fix lands).
+
+## Slice 2: guards (POLY-79f), base c2e582de (code unchanged since 01153013)
+
+Each file runs alone: `cd scripts/cairn/tests && python3 -m unittest <module>`.
+
+| Module | Ran | Red | Green (positives and mutation guards) |
+|---|---|---|---|
+| test_guard_push_poly79 | 13 | 8 | 5 |
+| test_guard_commit_merge | 11 | 7 | 4 |
+| test_feature_branch_invariant (new class) | 3 new | 2 | 1 |
+
+Red assertions: evil merge out of scope `0 != 1` (path asserted); evil merge leaked
+hand-off `0 != 1`; add-then-revert and mixed report lack "still in history" /
+"in the net diff"; own and sibling issue file `1 != 0` naming the file; `--head`
+`2 != 1` and `2 != 0` (flag unknown); conflicted merge of main `1 != 0` in the main
+checkout and in a linked worktree (guard names @C, @D, which main already holds);
+typed-in foreign headers: refused today but the message also accuses @C (the
+test asserts only @E, @F are named); octopus-reachable `1 != 0`; done-flip in a
+linked worktree committed with exit 0; the pre-commit shim under an absolute
+hooksPath runs the main checkout's cairn.py (`FROM-WORKTREE-CAIRN` not found);
+lettered branch `feature/PT-1a-*` "does not look like feature/<id>-<slug>".
+
+Green today and held as guards: parent issue file, other assignee's issue file and
+archived issue file still refused; merge of main with no changes passes; main
+checkout done-flip and non-done flip in a worktree pass; shim with no cairn.py
+exits 0; non-feature branch refused.
+
+Not red today, by construction: test_merge_head_forged_to_an_unreachable_sha_is_refused
+passes on today's code, which ignores MERGE_HEAD. The octopus-unreachable test is
+red today only through its `@C` assertion. Neither shows the fault (accepting a parent
+without the remote-tracking check). I will mutate the builder's fix (accept any
+MERGE_HEAD parent) and record both red once 79f lands.
+
+Test-shape notes for the builder: the ruling refuses on more than one added
+author, so the foreign-header cases type in two authors (@E, @F); a single
+foreign author is not refused under that rule. The done-flip refusal message must
+contain the file path, "done" and "main checkout".
