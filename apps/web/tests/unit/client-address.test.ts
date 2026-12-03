@@ -7,12 +7,10 @@
 //   export function e2eAuthProxy(target: string): the preview's '/api/auth' proxy entry; its `configure(proxy)` registers a 'proxyReq'
 //       handler (outbound, incoming) that sets x-forwarded-for from the e2e header when it is valid, else from the socket address
 //       (an ::ffff: prefix stripped, as authProxy does today), and ALWAYS removes the e2e header from the outbound request.
-// Counter contract (F12): the module's top level does `globalThis.__polyE2eClientAddressLoads = ((globalThis as any).__polyE2eClientAddressLoads ?? 0) + 1`.
-// vite.config.ts is the function form of defineConfig; it loads the module (a dynamic import) only for isPreview === true AND the variable exactly '1'.
-// vite.config.ts: with env POLY_E2E_CLIENT_ADDRESS_HEADER=1 the preview's '/api/auth' entry is e2eAuthProxy; without it, today's authProxy
-// (the e2e header is not read). `server.proxy` (vite dev) is today's authProxy in both cases.
+// apps/web/vite.config.ts is main's and names nothing e2e; the e2e preview uses apps/web/tests/e2e/vite.preview.config.ts (F11, F13).
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { loadConfigFromFile } from 'vite';
 import * as addr from '../e2e/client-address.ts'; // static: the poly/no-computed-import rule; the module exists since the seam landed
 import { describe, expect, it } from 'vitest';
@@ -76,91 +74,73 @@ describe('F2 / F4 the proxy handler: the e2e address replaces the forwarded one,
   });
 });
 
-describe('F11 the variant\'s target is loopback and the same expression as authProxy\'s (seceng 4)', () => {
-  it('e2eAuthProxy keeps the target it is given and has no host of its own  [red if: the host is built from a variable]', async () => {
-    const m = await mod();
-    const e = m.e2eAuthProxy('http://127.0.0.1:3456') as unknown as { target: string; changeOrigin?: boolean };
-    expect(e.target).toBe('http://127.0.0.1:3456');
+// F11 (ruling item 2, re-ruled): apps/web/tests/e2e/vite.preview.config.ts = mergeConfig(base, { preview: { proxy: { '/api/auth': e2eAuthProxy(target) } } }).
+// Both configs are loaded the way `vite preview` loads them. The e2e config may differ from the base in ONE place: preview.proxy['/api/auth'].
+const BASE = join(WEB, 'vite.config.ts');
+const E2E = join(WEB, 'tests', 'e2e', 'vite.preview.config.ts');
+type Proxy = { target: string; configure: (p: unknown) => void };
+type Cfg = { server?: { proxy?: Record<string, Proxy> }; preview?: Record<string, unknown> & { proxy?: Record<string, Proxy> }; plugins?: unknown[] } & Record<string, unknown>;
+async function load(file: string): Promise<Cfg> {
+  if (!existsSync(file)) throw new Error(`${file.slice(WEB.length + 1)} does not exist`);
+  const r = await loadConfigFromFile({ command: 'serve', mode: 'production', isPreview: true }, file, WEB);
+  if (!r) throw new Error(`${file} did not load`);
+  return r.config as Cfg;
+}
+/** A comparable form: functions by their source, plugins by name (sveltekit() is a promise of an array, so each is awaited and flattened). */
+async function norm(c: Cfg): Promise<unknown> {
+  const plugins = (await Promise.all((c.plugins ?? []) as unknown[])).flat(Infinity).map((p) => (p as { name?: string } | false | null)).filter(Boolean).map((p) => (p as { name?: string }).name);
+  const walk = (v: unknown): unknown => (typeof v === 'function' ? `fn:${v.toString()}` : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, walk(x)])) : v);
+  return { ...(walk({ ...c, plugins: undefined }) as object), plugins };
+}
+const withPort = async <T>(port: string, fn: () => Promise<T>): Promise<T> => {
+  const before = process.env.AUTH_PUBLIC_PORT;
+  process.env.AUTH_PUBLIC_PORT = port;
+  try { return await fn(); } finally { if (before === undefined) delete process.env.AUTH_PUBLIC_PORT; else process.env.AUTH_PUBLIC_PORT = before; }
+};
+const incomingE2e = { headers: { 'x-e2e-client-address': '198.18.0.9' }, socket: { remoteAddress: '127.0.0.1' } };
+
+describe('F11 the e2e preview config is the base config with one preview entry replaced (seceng 4)', () => {
+  it('the merged /api/auth preview target equals the base\'s, and follows AUTH_PUBLIC_PORT only  [red if: the e2e config builds its own target or host]', async () => {
+    await withPort('4567', async () => {
+      const [base, e2e] = [await load(BASE), await load(E2E)];
+      expect(base.preview!.proxy!['/api/auth']!.target).toBe('http://127.0.0.1:4567');
+      expect(e2e.preview!.proxy!['/api/auth']!.target).toBe(base.preview!.proxy!['/api/auth']!.target);
+    });
   });
-  it('with the variable set the preview target is http://127.0.0.1:<AUTH_PUBLIC_PORT>, whatever other host-like variables say  [red if: a variable other than the port reaches the host]', async () => {
+  it('host-like variables do not reach the target  [red if: a variable other than the port builds the host]', async () => {
     const saved = { ...process.env };
-    Object.assign(process.env, { POLY_E2E_CLIENT_ADDRESS_HEADER: '1', AUTH_PUBLIC_PORT: '4567', AUTH_PUBLIC_HOST: 'evil.example', AUTH_HOST: 'evil.example', E2E_AUTH_HOST: 'evil.example' });
-    try {
-      const r = await loadConfigFromFile({ command: 'serve', mode: 'production', isPreview: true }, join(WEB, 'vite.config.ts'), WEB);
-      const entry = r!.config.preview!.proxy!['/api/auth'] as { target: string };
-      expect(entry.target).toBe('http://127.0.0.1:4567');
-      expect((r!.config.server!.proxy!['/api/auth'] as { target: string }).target).toBe('http://127.0.0.1:4567');
-    } finally { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); }
+    Object.assign(process.env, { AUTH_PUBLIC_PORT: '4568', AUTH_PUBLIC_HOST: 'evil.example', AUTH_HOST: 'evil.example', E2E_AUTH_HOST: 'evil.example' });
+    try { expect((await load(E2E)).preview!.proxy!['/api/auth']!.target).toBe('http://127.0.0.1:4568'); }
+    finally { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); }
   });
-});
-
-describe('F5 vite.config.ts: the preview honours the header only when serve.ts set its variable', () => {
-  async function previewConfigure(env: Record<string, string | undefined>): Promise<(p: unknown) => void> {
-    const before = { ...process.env };
-    Object.assign(process.env, env);
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
-    try {
-      const r = await loadConfigFromFile({ command: 'serve', mode: 'production', isPreview: true }, join(WEB, 'vite.config.ts'), WEB);
-      return (r!.config.preview!.proxy!['/api/auth'] as { configure: (p: unknown) => void }).configure;
-    } finally { for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k]; Object.assign(process.env, before); }
-  }
-  const incoming = { headers: { 'x-e2e-client-address': '198.18.0.9' }, socket: { remoteAddress: '127.0.0.1' } };
-  it('with POLY_E2E_CLIENT_ADDRESS_HEADER=1 the header is honoured  [red if: the variable does not switch the seam on]', async () => {
-    expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS_HEADER: '1' }), incoming).headers.get('x-forwarded-for')).toBe('198.18.0.9');
+  it('the merged entry\'s configure is the e2e one (it honours the header), the base\'s is not  [red if: the base entry survives the merge]', async () => {
+    const [base, e2e] = [await load(BASE), await load(E2E)];
+    expect(pass(e2e.preview!.proxy!['/api/auth']!.configure, incomingE2e).headers.get('x-forwarded-for')).toBe('198.18.0.9');
+    expect(pass(base.preview!.proxy!['/api/auth']!.configure, incomingE2e).headers.get('x-forwarded-for')).toBe('127.0.0.1');
   });
-  it('without the variable the header is ignored and the socket address is used  [red if: the seam is on by default]', async () => {
-    expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS_HEADER: undefined }), incoming).headers.get('x-forwarded-for')).toBe('127.0.0.1');
+  it('the merged dev proxy equals the base\'s, and the plugin count is unchanged and at least 5  [red if: the dev proxy or a plugin is replaced]', async () => {
+    const [base, e2e] = [await load(BASE), await load(E2E)];
+    expect(await norm({ server: e2e.server })).toEqual(await norm({ server: base.server }));
+    const [bn, en] = [(await norm(base)) as { plugins: unknown[] }, (await norm(e2e)) as { plugins: unknown[] }];
+    expect(en.plugins).toEqual(bn.plugins);
+    expect(bn.plugins.length).toBeGreaterThanOrEqual(5);
   });
-  it('any value but exactly "1" leaves it off (0, true, " 1", "1 ", yes, empty)  [red if: any truthy value turns it on]', async () => {
-    for (const v of ['0', 'true', ' 1', '1 ', 'yes', '11', '']) expect(pass(await previewConfigure({ POLY_E2E_CLIENT_ADDRESS_HEADER: v }), incoming).headers.get('x-forwarded-for'), v).toBe('127.0.0.1');
+  it('the two resolved configs are equal in everything else: only preview.proxy[/api/auth] is removed before comparing  [red if: preview.host: true, a changed port, another proxy key or any other key is set in the e2e config]', async () => {
+    const strip = async (c: Cfg) => {
+      const n = (await norm(c)) as { preview?: { proxy?: Record<string, unknown> } };
+      delete n.preview?.proxy?.['/api/auth'];
+      return n;
+    };
+    const [base, e2e] = [await strip(await load(BASE)), await strip(await load(E2E))];
+    expect(e2e).toEqual(base);
+    expect((await load(E2E)).preview!.host, 'no preview.host beyond the base\'s').toBe((await load(BASE)).preview!.host);
   });
-  it('vite dev (server.proxy) never honours it, with the variable set  [red if: the dev server shares the e2e variant]', async () => {
-    const before = process.env.POLY_E2E_CLIENT_ADDRESS_HEADER;
-    process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = '1';
-    try {
-      const r = await loadConfigFromFile({ command: 'serve', mode: 'development', isPreview: false }, join(WEB, 'vite.config.ts'), WEB);
-      const dev = (r!.config.server!.proxy!['/api/auth'] as { configure: (p: unknown) => void }).configure;
-      expect(pass(dev, incoming).headers.get('x-forwarded-for')).toBe('127.0.0.1');
-    } finally { if (before === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS_HEADER; else process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = before; }
-  });
-});
-
-// F12 (ruling item 2, architect): the module is loaded by preview and by nothing else. Red against a top-level import, which loads it
-// for `vite build` and `vite dev` whenever the variable is set. Each case reads the counter before and after the config is loaded.
-describe('F12 vite.config.ts loads the e2e module only for preview with the variable at exactly 1', () => {
-  const KEY = '__polyE2eClientAddressLoads';
-  const loadsOf = async (env: { command: 'build' | 'serve'; mode: string; isPreview: boolean }, variable: string | undefined) => {
-    const before = process.env.POLY_E2E_CLIENT_ADDRESS_HEADER;
-    if (variable === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS_HEADER; else process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = variable;
-    const g = globalThis as unknown as Record<string, number | undefined>;
-    const n0 = g[KEY] ?? 0;
-    try {
-      const r = await loadConfigFromFile(env, join(WEB, 'vite.config.ts'), WEB);
-      return { loaded: (g[KEY] ?? 0) - n0, config: r!.config };
-    } finally { if (before === undefined) delete process.env.POLY_E2E_CLIENT_ADDRESS_HEADER; else process.env.POLY_E2E_CLIENT_ADDRESS_HEADER = before; }
-  };
-  const incoming = { headers: { 'x-e2e-client-address': '198.18.0.9' }, socket: { remoteAddress: '127.0.0.1' } };
-  const plain = (c: Awaited<ReturnType<typeof loadsOf>>['config']) => pass((c.preview!.proxy!['/api/auth'] as { configure: (p: unknown) => void }).configure, incoming).headers.get('x-forwarded-for');
-  it('vite build with the variable at 1: the module is not loaded and the preview entry is the plain proxy  [red if: a top-level import loads it]', async () => {
-    const r = await loadsOf({ command: 'build', mode: 'production', isPreview: false }, '1');
-    expect(r.loaded, 'module loads').toBe(0);
-    expect(plain(r.config)).toBe('127.0.0.1');
-  });
-  it('vite dev with the variable at 1: the module is not loaded and the plain proxy is in place  [red if: a top-level import loads it]', async () => {
-    const r = await loadsOf({ command: 'serve', mode: 'development', isPreview: false }, '1');
-    expect(r.loaded, 'module loads').toBe(0);
-    expect(plain(r.config)).toBe('127.0.0.1');
-  });
-  it('preview with the variable at 1: the module loads once and the variant is in place  [red if: preview does not load it]', async () => {
-    const r = await loadsOf({ command: 'serve', mode: 'production', isPreview: true }, '1');
-    expect(r.loaded, 'module loads').toBe(1);
-    expect(plain(r.config)).toBe('198.18.0.9');
-  });
-  it('preview with any other value, or none: the module is not loaded  [red if: the variable is read loosely]', async () => {
-    for (const v of [undefined, '0', 'true', ' 1', '']) {
-      const r = await loadsOf({ command: 'serve', mode: 'production', isPreview: true }, v);
-      expect(r.loaded, `value ${JSON.stringify(v)}`).toBe(0);
-      expect(plain(r.config)).toBe('127.0.0.1');
-    }
+  it('the comparison can fail: a preview.host or an extra proxy key in a copy is not equal  [red if: the equality is vacuous]', async () => {
+    const strip = async (c: Cfg) => { const n = (await norm(c)) as { preview?: { proxy?: Record<string, unknown> } }; delete n.preview?.proxy?.['/api/auth']; return n; };
+    const base = await load(BASE);
+    const wide: Cfg = { ...base, preview: { ...(base.preview ?? {}), host: true } };
+    expect(await strip(wide)).not.toEqual(await strip(base));
+    const more: Cfg = { ...base, preview: { ...(base.preview ?? {}), proxy: { ...base.preview!.proxy!, '/other': base.preview!.proxy!['/api/auth']! } } };
+    expect(await strip(more)).not.toEqual(await strip(base));
   });
 });

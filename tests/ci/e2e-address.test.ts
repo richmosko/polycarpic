@@ -2,8 +2,8 @@
 // apps/web/tests/unit/client-address.test.ts (F1, F2, F4, F5) and apps/web/tests/e2e/client-address.spec.ts (F2, F3, F7).
 // Static pins are not the proof of F6, F9 and F10: those are shown by the image job and the db job. These pin that the checks exist,
 // so a removal fails here first. Titles end [red if: ...].
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROOT, steps, wf } from './helpers.ts';
 
@@ -83,17 +83,6 @@ describe('F6 the release image has no Vite', () => {
   });
 });
 
-describe('F9 the build is the same with and without the e2e variable', () => {
-  it('a step in the db job builds apps/web with and without POLY_E2E_CLIENT_ADDRESS_HEADER and compares a sha256 over apps/web/build  [red if: the step is removed, or builds once]', () => {
-    const s = steps(wf('ci.yml').jobs.db!).find((x) => /POLY_E2E_CLIENT_ADDRESS_HEADER/.test(x.run ?? '') && /sha256/.test(x.run ?? ''));
-    expect(s, 'a db-job step comparing the two builds').toBeDefined();
-    const run = s!.run!;
-    expect(run).toMatch(/apps\/web\/build/);
-    expect(run.match(/(vite build|--filter @poly\/web (exec )?build|turbo run build)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(run).toMatch(/POLY_E2E_CLIENT_ADDRESS_HEADER=1/);
-  });
-});
-
 describe('F10 nothing e2e reaches the release', () => {
   const image = () => read('infra/ci/image.sh');
   it('image.sh check searches the header name over all of /app, the 198.18. range only in /app/apps, /app/packages and /app/bin, and the proxy module  [red if: any search is removed, or the range search covers node_modules]', () => {
@@ -108,17 +97,38 @@ describe('F10 nothing e2e reaches the release', () => {
     expect(image()).toMatch(/\/app\/apps\/web\/tests/);
     expect(read('.dockerignore').split('\n').map((l) => l.trim().replace(/\/$/, ''))).toContain('apps/web/tests');
   });
-  it('vite.config.ts names neither the header nor the address range  [red if: the config that ships as text in /app carries them, so F10 is red from the start (seceng 1)]', () => {
+  it('F13: apps/web/vite.config.ts names nothing e2e: no tests/, client-address, x-e2e-client-address, 198.18, POLY_E2E, and no dynamic import(  [red if: the import or variable of d41a0279 comes back]', () => {
     const cfg = read('apps/web/vite.config.ts');
-    expect(cfg).not.toMatch(/x-e2e-client-address/i);
-    expect(cfg).not.toMatch(/198\.1[89]/);
-    expect(cfg).toMatch(/POLY_E2E_CLIENT_ADDRESS_HEADER/);
-    expect(cfg).toMatch(/import\(/);
+    for (const [what, re] of [['tests/', /tests\//], ['client-address', /client-address/i], ['x-e2e-client-address', /x-e2e-client-address/i], ['198.18', /198\.1[89]/], ['POLY_E2E', /POLY_E2E/], ['a dynamic import(', /\bimport\s*\(/]] as const) expect(cfg, what).not.toMatch(re);
+  });
+  it('F13 detector can fail: each forbidden thing added to a copy of the config is found  [red if: the pattern matches nothing]', () => {
+    const cfg = read('apps/web/vite.config.ts');
+    for (const add of ["const m = await import('./tests/e2e/client-address.ts');", "const h = 'x-e2e-client-address';", "const r = '198.18.0.0';", 'const v = process.env.POLY_E2E_CLIENT_ADDRESS_HEADER;']) {
+      expect(/tests\/|client-address|198\.1[89]|POLY_E2E|\bimport\s*\(/i.test(`${cfg}\n${add}\n`), add).toBe(true);
+    }
+  });
+  it('F14: nothing the base config reads sits in a directory .dockerignore excludes, so a tree without apps/web/tests builds  [red if: the config or a file it imports names a path under tests/ (d41a0279 failed with UNRESOLVED_IMPORT)]', () => {
+    const ignored = read('.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('!') && !/[*]/.test(l));
+    const underIgnoredDir = (rel: string) => ignored.some((g) => rel === g || rel.startsWith(`${g.replace(/\/$/, '')}/`));
+    const seen = new Set<string>();
+    const walk = (rel: string) => {
+      if (seen.has(rel)) return;
+      seen.add(rel);
+      for (const m of read(rel).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) {
+        const target = join(dirname(rel), m[1]!);
+        expect(underIgnoredDir(target), `${rel} imports ${m[1]}, which .dockerignore keeps out of the build context`).toBe(false);
+        for (const ext of ['', '.ts', '.js']) {
+          try { if (statSync(join(ROOT, target + ext)).isFile()) { if (/\.(ts|js)$/.test(target + ext)) walk(target + ext); break; } } catch { /* try the next extension */ }
+        }
+      }
+    };
+    walk('apps/web/vite.config.ts');
+    expect(seen.size, 'the walk reached the config and the files it imports').toBeGreaterThan(2);
   });
   // The fault: SHIPPED src importing the e2e module or carrying its header. Unit-test files (*.test.ts, *.spec.ts) are not shipped and may name them
   // (auth-busy.test.ts does); a non-test file is checked for an import of the module and for the header name and the variable name.
   const IMPORTS_E2E = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)['"][^'"]*(?:tests\/e2e|client-address)[^'"]*['"]/;
-  const NAMES_SEAM = /x-e2e-client-address|POLY_E2E_CLIENT_ADDRESS_HEADER/;
+  const NAMES_SEAM = /x-e2e-client-address|POLY_E2E/;
   const shipped = (p: string) => /\.(ts|js|svelte)$/.test(p) && !/\.(test|spec)\.(ts|js)$/.test(p);
   const offending = (files: Record<string, string>) => Object.keys(files).filter((f) => shipped(f) && (IMPORTS_E2E.test(files[f]!) || NAMES_SEAM.test(files[f]!)));
   it('the narrowed detector can fail: a planted import or header name in a non-test src file is flagged, a test file naming the path is not  [red if: the pattern matches nothing]', () => {

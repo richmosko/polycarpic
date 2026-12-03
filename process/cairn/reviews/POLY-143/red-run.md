@@ -82,4 +82,14 @@ Command: `pnpm exec vitest run -c tests/ci/vitest.config.ts tests/ci/slot-waits.
 
 Pins the whole guard-job gitleaks step as one exact object (name, env, run text; no `if`, no `continue-on-error`, nothing else) and `.gitleaksignore` by sha256. Mutations on copies, each asserted to be found: `|| true`, `--exit-code 0`, `continue-on-error`, a step `if:`, `--config`, `GITLEAKS_CONFIG`, `BASE="HEAD"` in the pull_request branch, a changed sha256, a dropped sha256 check, a narrowed range; the step moved or duplicated outside `guard`; an appended `.gitleaksignore` entry. A change needs seceng's review (comment in the file).
 
+## Gate 11: item 2 re-ruled (separate preview config); F5, F9, F12 withdrawn
+
+Withdrawn and deleted, per ruling.md item 2: F5 (the variable cases), F12 (the config-function and load-counter cases) in apps/web/tests/unit/client-address.test.ts; F9's db-job build-parity case in tests/ci/e2e-address.test.ts; all of tests/ci/build-compare.test.ts (26 tests). The old F11 cases (variable set, vite.config.ts loaded) are replaced.
+New red, on the branch's vite.config.ts at d41a0279 (which still imports the e2e module):
+- F13 (tests/ci/e2e-address.test.ts): `vite.config.ts` names nothing e2e, no tests/, client-address, x-e2e-client-address, 198.18, POLY_E2E, dynamic import(: red on `tests/`. Its detector self-check (each forbidden thing added to a copy is found) passes.
+- F14 (same file): the config and the files it imports (walked through relative imports) name nothing under a directory `.dockerignore` excludes: red, `apps/web/vite.config.ts imports ./tests/e2e/client-address.ts, which .dockerignore keeps out of the build context`. The real proof stays the image job's build, which has no tests/.
+- F11 (apps/web/tests/unit/client-address.test.ts, 5 tests) on `tests/e2e/vite.preview.config.ts`: red, `does not exist`. Harness checked against a scratch `mergeConfig(base, { preview: { proxy: { '/api/auth': e2eAuthProxy(target) } } })` (deleted afterwards, untracked): 13 of 13 pass. Mutations on the scratch: `preview.host: true` gives 1 red (the equal-in-everything-else test); a target of `http://evil.example:1` gives 3 red (target, host variables, equality).
+- Still in place: F1, F2, F4 (unit, against client-address.ts), F8, F10, S2 (expected-waits.json red until frontend's file lands), F6, slot-waits.
+- Note for the L1 leg-budget tests: the ruling now has `E2E_STEP_SKIPPED=1` (no clock, passes) for a leg with no e2e task; tests/ci/leg-budget.test.ts does not cover it yet. Say if you want me to add it.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
