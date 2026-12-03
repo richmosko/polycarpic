@@ -200,7 +200,10 @@ def _judge_ref(root: Path, data_dir: Path, rel: str, linked: bool, local_sha: st
             if name in judged:
                 continue
             judged.add(name)
-            # one judgment per author, against the union of every family issue it holds
+            # one judgment per author, against the union of its own sub-issues;
+            # the parent counts only when it is all the author holds
+            subs = [i for i in ids if scope_family[i].get("parent") is not None]
+            ids = subs or ids
             primary = next((i for i in ids if scope_family[i].get("paths") is not None), ids[0])
             others = [i for i in ids if i != primary]
             ns = argparse.Namespace(id=primary, head=local_sha, data_dir=str(use_dir), scope_rel_dir=rel, also_held=others)
