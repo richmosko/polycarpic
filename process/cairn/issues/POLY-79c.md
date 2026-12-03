@@ -1,12 +1,12 @@
 ---
 id: POLY-79c
 title: Tooling: tests and gate
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
 assignee: qa-engineer
-paths: [scripts/cairn/tests/**, .claude/hooks/tests/**, tests/workflow/**, process/cairn/reviews/POLY-79/**, process/cairn/issues/POLY-79c.md]
+paths: [scripts/cairn/tests/**, tests/workflow/**, process/cairn/reviews/POLY-79/**, process/cairn/issues/POLY-79c.md]
 stage: execute
 estimate.cost_usd: "35.00"
 estimate.gate_cycles: 5
