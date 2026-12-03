@@ -62,13 +62,13 @@ describe('anchor.mjs: constants (C19)', () => {
     expect([...LEDGER_TESTS].sort()).toEqual(['test_check_budgets.py', 'test_dashboard_roster.py', 'test_ruling_archive_records.py', 'test_state_releases_bound.py']);
     for (const t of LEDGER_TESTS) expect(existsSync(join(ROOT, 'tests', 'workflow', t)) || existsSync(join(ROOT, 'scripts', 'cairn', 'tests', t)), t).toBe(true);
   });
-  it('the tracker leg of LEDGER and PINNED_RULINGS equal the EXCLUDE and PINNED_RULINGS literals kept in ci.yml  [red if: either drifts]', async () => {
+  it('the tracker leg of LEDGER and PINNED_RULINGS equal the EXCLUDE and PINNED_RULINGS literals kept in cairn-changes.sh  [red if: either drifts]', async () => {
     const { LEDGER, PINNED_RULINGS } = await mod();
-    const yml = wfText('ci.yml');
+    const yml = readFileSync(join(ROOT, 'infra', 'ci', 'cairn-changes.sh'), 'utf8'); // the cairn job's detector (POLY-143 D1)
     const ex = /EXCLUDE='([^']*)'/.exec(yml);
     const pin = /PINNED_RULINGS='([^']*)'/.exec(yml);
-    expect(ex, 'EXCLUDE literal in ci.yml').not.toBeNull();
-    expect(pin, 'PINNED_RULINGS literal in ci.yml').not.toBeNull();
+    expect(ex, 'EXCLUDE literal in cairn-changes.sh').not.toBeNull();
+    expect(pin, 'PINNED_RULINGS literal in cairn-changes.sh').not.toBeNull();
     expect((LEDGER as RegExp[]).map((r) => r.source)).toContain(new RegExp(ex![1]!).source);
     expect((PINNED_RULINGS as RegExp).source).toBe(new RegExp(pin![1]!).source);
   });

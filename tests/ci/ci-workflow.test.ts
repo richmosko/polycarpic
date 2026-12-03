@@ -1,12 +1,16 @@
 // POLY-96 stage 1 -- structure of .github/workflows/ci.yml (ruling §1): criteria 1, 2, 4, 5, 6, 8-11.
 // Real `needs`/`skipped` semantics and Docker on the runner are proven by the branch dispatch runs (ruling §6), not here.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
+import { ROOT, needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
 
 const w = wf('ci.yml');
 const NEW = ['changes', 'guard', 'lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real'];
 const all = (j: Job) => JSON.stringify(j);
 const runOf = (j: Job) => steps(j).map((s) => s.run ?? '').join('\n');
+// POLY-143 D1: the cairn job's path detector is infra/ci/cairn-changes.sh (shared with the pre-PR check); its text is read with the job's own steps.
+const cairnBody = () => runOf(w.jobs.cairn!) + '\n' + readFileSync(join(ROOT, 'infra', 'ci', 'cairn-changes.sh'), 'utf8');
 
 describe('ci.yml: shape and the untouched cairn check', () => {
   it('job ids equal names: cairn, changes, guard, lint, unit, e2e, db, image, app  [red if: a job renamed or missing]', () => {
@@ -29,7 +33,7 @@ describe('ci.yml: shape and the untouched cairn check', () => {
     for (const [id, j] of Object.entries(w.jobs)) if (id !== 'cairn') expect(needsOf(j), id).not.toContain('cairn');
   });
   it('cairn filter literals are byte-identical to 31d62ab  [red if: PATTERN/EXCLUDE/PINNED_RULINGS edited]', () => {
-    const body = runOf(w.jobs.cairn!);
+    const body = cairnBody();
     for (const lit of [
       String.raw`PATTERN='^(scripts/cairn/|\.claude/|process/WORKFLOW\.md$|process/TRACKER\.md$|process/cairn/|tests/workflow/|\.github/workflows/|\.githooks/)'`,
       `EXCLUDE='^process/cairn/(issues|milestones|majors|archive|reviews)/'`,
@@ -231,23 +235,24 @@ describe('ci.yml: the anchor skip (POLY-141 C15, C16, C18)', () => {
   });
   it('every git diff that feeds a filter passes --no-renames: changes, and both diffs in the cairn job (C16)  [red if: one lacks it]', () => {
     for (const id of ['changes', 'cairn']) {
-      const ls = gitDiffLines(runOf(w.jobs[id]!));
+      const ls = gitDiffLines(id === 'cairn' ? cairnBody() : runOf(w.jobs[id]!));
       expect(ls.length, `${id} has a git diff`).toBeGreaterThan(0);
       for (const l of ls) expect(l, `${id}: ${l}`).toContain('--no-renames');
     }
   });
   it('cairn: no shell ancestry check remains; the anchor comes from anchor.mjs (C19)', () => {
-    const body = runOf(w.jobs.cairn!);
-    expect(body).not.toContain('merge-base');
+    const body = cairnBody();
+    expect(body.match(/merge-base/g) ?? [], 'the only merge-base is the base-is-an-ancestor check (D1)').toHaveLength(1);
+    expect(body).toContain('merge-base --is-ancestor "$BASE" HEAD');
     expect(body).not.toContain('ANCHOR_RELEVANT');
     expect(body).toMatch(/infra\/ci\/anchor\.mjs/);
     expect(body).toContain('= "ledger_only=true"');
   });
   it('cairn: writes run=true, run=ledger and run=false; run=false once (C18)', () => {
-    const body = runOf(w.jobs.cairn!);
-    expect(body.match(/echo\s+"run=false"/g) ?? []).toHaveLength(1);
-    expect(body.match(/echo\s+"run=ledger"/g) ?? []).not.toHaveLength(0);
-    expect(body.match(/echo\s+"run=true"/g) ?? []).not.toHaveLength(0);
+    const body = cairnBody();
+    expect(body.match(/emit false\b/g) ?? []).toHaveLength(1);
+    expect(body.match(/emit ledger\b/g) ?? []).not.toHaveLength(0);
+    expect(body.match(/emit true\b/g) ?? []).not.toHaveLength(0);
   });
   it('cairn: run=ledger sets up Python and runs exactly the ledger tests with -p; Node and the JS suite stay on run=true only; run=true is unchanged (C18)', () => {
     const j = w.jobs.cairn!;
@@ -281,8 +286,8 @@ describe('ci.yml: the anchor skip (POLY-141 C15, C16, C18)', () => {
     expect(steps(w.jobs.cairn!).indexOf(chk[0]!), 'after Python is set up').toBeGreaterThan(py);
   });
   it('cairn: a BASE..HEAD of ledger paths only gives run=ledger  [red while the leg is absent]', () => {
-    expect(runOf(w.jobs.cairn!)).toMatch(/run=ledger/);
-    expect(runOf(w.jobs.cairn!)).toMatch(/LEDGER/);
+    expect(cairnBody()).toMatch(/emit ledger/);
+    expect(cairnBody()).toMatch(/LEDGER/);
   });
   it('C21: workflow permissions are exactly {contents: read}; actions: read only on the cairn and changes jobs  [red while it is workflow-level]', () => {
     expect(w.permissions).toEqual({ contents: 'read' });
@@ -297,7 +302,7 @@ describe('ci.yml: the anchor skip (POLY-141 C15, C16, C18)', () => {
     for (const [id, j] of Object.entries(w.jobs)) {
       expect(JSON.stringify({ ...j, steps: undefined }), `${id} job-level`).not.toContain('GH_TOKEN');
       for (const s of steps(j)) if (s.env && 'GH_TOKEN' in s.env) {
-        expect(s.run ?? '', `${id}: ${s.name}`).toMatch(/infra\/ci\/anchor\.mjs/);
+        expect(s.run ?? '', `${id}: ${s.name}`).toMatch(/infra\/ci\/(anchor\.mjs|cairn-changes\.sh)/); // cairn-changes.sh is the one caller of anchor.mjs in the cairn job (D1)
         holders.push(id);
       }
     }
@@ -305,9 +310,9 @@ describe('ci.yml: the anchor skip (POLY-141 C15, C16, C18)', () => {
   });
   it('C16: the filter diffs are NUL-separated: --no-renames -z, and the cairn shell converts with tr  [red while newline output is read]', () => {
     for (const id of ['changes', 'cairn']) {
-      for (const l of gitDiffLines(runOf(w.jobs[id]!))) expect(l, `${id}: ${l}`).toMatch(/--no-renames\s+-z/);
+      for (const l of gitDiffLines(id === 'cairn' ? cairnBody() : runOf(w.jobs[id]!))) expect(l, `${id}: ${l}`).toMatch(/--no-renames\s+-z/);
     }
-    expect(runOf(w.jobs.cairn!)).toMatch(/tr '\\0' '\\n'/);
+    expect(cairnBody()).toMatch(/tr '\\0' '\\n'/);
   });
   it('anchor.mjs is the only place the lookup is written: no `actions/workflows/ci.yml/runs` in ci.yml', () => {
     expect(wfText('ci.yml')).not.toContain('actions/workflows/ci.yml/runs');
