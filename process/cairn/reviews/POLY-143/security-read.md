@@ -1,7 +1,7 @@
 # POLY-143b security read: test-only seams, the picomatch exemption, the test secrets
 
 seceng, 2026-12-03, on `feature/poly-143-ci-test-time-follow-ups` at eb953958. Read-only: no test, container, browser, server or audit was run.
-Sections 1 and 2 are requirements the architect designs to; section 3 is a recommendation and a risk question for the Principal; section 4 is a ruling on Q24.
+Section 1 is the requirements the architect designs to; section 2 is a note for a later loop; section 3 is a recommendation and a risk question for the Principal; section 4 is a ruling on Q24.
 
 The Principal's bar, applied throughout: **production must not be able to turn it on**, not merely have it off by default.
 
@@ -39,9 +39,11 @@ It is one layer: the second-step lock, the hash limiter (two password checks in 
 - A1. The signal is a header of its own name (for example `x-e2e-client-address`), never `X-Forwarded-For`. The proxy still overwrites any `X-Forwarded-For` the browser sent, and strips the e2e header before forwarding.
 - A2. The proxy honours the value only if it is one IPv4 address inside 198.18.0.0/15 (reserved for test networks, never a real client); any other value falls back to the socket address.
 - A3. The proxy honours it only when `serve.ts` started the preview (a variable `serve.ts` sets on the preview's environment). `vite dev` on a developer's machine does not honour it.
-- A4. The release image never runs Vite: the final stage of `Dockerfile` copies only `apps/web/build`, and the image has no `vite` binary. A test pins this (the image test that lists the final stage, or a new assertion beside it).
+- A4. The release image never runs Vite. Today: `vite` is a `devDependencies` entry of `apps/web/package.json`; the `build` stage that supplies the final image's `/app` runs `pnpm install --frozen-lockfile --prod`; the `web` stage that holds Vite contributes only `apps/web/build`; the entry is `/app/bin/polycarpic`. A test pins this (the image test that lists the final stage, or a new assertion beside it: `vite` stays out of the production install).
 - A5. `rate-limit.spec.ts` sends no e2e header: it keeps the one shared socket address and the real limit, as today.
-- A6. Specs that read or forge the address (`providers.spec.ts`, `second-step-misc.spec.ts`, `viewer-gate.spec.ts` name 127.0.0.1 or `x-forwarded-for`) are read by qa and either send no e2e header or assert the new address.
+- A6. The forged-address spec (`second-step-misc.spec.ts`, "a real sign-in that carries a forged x-forwarded-for is recorded with the loopback address") keeps its present form: a request context with no e2e header, the recorded address loopback, never the forged one, and the bare service still 503. `providers.spec.ts` and `viewer-gate.spec.ts` name 127.0.0.1 only for host mapping and their own health probe (read); qa confirms they assert no recorded address.
+- A7. The address is per test, not per worker: a worker running several sign-in tests in one minute would otherwise refill one bucket. A test that itself makes more than 5 limited calls still waits, through `slot()` keyed by its own address.
+- A8. `slot()`'s ledger keys by address and path once addresses differ; `quiet()` and `rate-limit.spec.ts` keep the shared-address key.
 
 **Form B — an argument only test code passes (accepted only if form A fails).** The precedent is `startAuthService(env, deps)` in `apps/auth/src/main.ts` (POLY-150 R4, POLY-168 R3.5): `deps.mailer` and `deps.commonPasswordsPath` are refused with `ConfigError` unless `APP_ENV` is development, the process wrapper `cli()` passes no `deps`, and a release image refuses `APP_ENV=development` (`packages/config/src/check.ts`, `POLY_IMAGE_REVISION`). The e2e service already starts through that path (`tests/db/helpers/auth-entry.ts`). Conditions:
 - B1. A new member of the same `deps` object (for example `deps.rateLimitWindowSeconds`), not a new `AuthInput` field that `main.ts`'s own config could fill, and no env var, file, header or row names it.
@@ -56,7 +58,8 @@ Refused in every form: raising `max`, turning `rateLimit.enabled` off, a reset e
 
 Form A:
 - A value outside 198.18.0.0/15 (for example `1.2.3.4`, `127.0.0.2`, two comma-separated entries) is ignored: the service records the socket address. Positive case: `198.18.0.5` is recorded. Red if the range check is removed.
-- A browser-sent `X-Forwarded-For` is still overwritten when the e2e header is present. Red if the proxy passes the browser's value through.
+- A browser-sent `X-Forwarded-For` is still overwritten when the e2e header is present: a sign-in carrying both a forged `X-Forwarded-For` and `x-e2e-client-address: 198.18.0.7` is recorded in `app.sign_in_record` as 198.18.0.7, never the forged value. Red if the proxy passes the browser's value through or appends to it.
+- Six limited calls from one e2e address in a minute: the 6th answers 429; a call from a second e2e address in the same minute answers normally. Red if the limiter was changed rather than the address (proves the limit is untouched).
 - The e2e header never reaches the sign-in service (its request log or a stand-in shows no such header). Red if the strip is removed.
 - Without the `serve.ts` variable the header is ignored. Positive case: with it, honoured.
 - The release image has no `vite` binary and its entry runs no Vite.
@@ -73,49 +76,15 @@ Both forms: `rate-limit.spec.ts` keeps its present assertions against the real 6
 ### Not verified
 - That route 0 removes any wait: I did not classify the 12 tests.
 - That Chromium honours a per-test extra header on every request the sign-in pages send, including WebAuthn-driven fetches.
-- That the final image's `/app` holds no `vite` binary or `node_modules/.bin/vite` (the `Dockerfile` comment says dev dependencies stay in the web stage; the final stage copies `/app` from the `build` stage, which I did not trace).
-- That the e2e specs naming 127.0.0.1 depend on the address (I listed the files, not the assertions).
+- That a built image really holds no `vite` (read from `Dockerfile` and `package.json`; no image was built or listed).
+- Every assertion in `providers.spec.ts` and `viewer-gate.spec.ts` (I read the lines naming the address, not the whole files).
 - Whether BetterAuth's in-memory limiter accepts a window under 60 s without other side effects.
 
 ---
 
-## 2. Mechanism (b): the web server deadlines and the provider deadline
+## 2. Mechanism (b): the web server and provider deadlines — not built in this loop
 
-### 2.1 What each deadline protects against
-
-`apps/web/src/ops/server.ts` `startWebServer`: `headersTimeout` 10 s, `requestTimeout` 30 s, `timeout` 60 s, `maxConnections` 512.
-- **10 s headers / 30 s request**: a slow-loris client drips bytes to hold a connection open. With 512 connections the cap, a few hundred such clients would lock every real user out. The deadlines free each slot.
-- **60 s socket inactivity**: a request whose handler hangs (a stuck database) or a client that stops reading. Same reach: held slots, then refusals for everyone.
-
-`packages/auth/src/provider-deadline.ts` `PROVIDER_DEADLINE_MS` 10 s: a Google or GitHub call that never answers would hold the sign-in request and its database connection; enough of them empties the auth pool and stops all sign-ins.
-
-### 2.2 What an attacker gains if production could change them
-
-Shortening them in production only hurts us (slow real users cut off). The danger is the other direction: **`0` means "no timeout" to Node**, and a large value is nearly the same. Whoever could set them could turn off the slow-loris defence and the pool protection, and a single client could then hold all 512 slots or the whole auth pool. Same table as 1.2: header, row, env and config file are refused; the argument form is accepted.
-
-### 2.3 Accepted form
-
-- C1. An optional argument to the function the test already calls directly: `startWebServer({ ..., timeouts })` (the hung-handler test imports `startWebServer` in-process, not `main.ts`), and an optional deadline on the provider-deadline installer or `runWithDeadline` that only test helpers pass.
-- C2. **Shorten only**: each value is a finite whole number of milliseconds, at least 100 and **at most the production value** (10 000, 30 000, 60 000; provider 10 000). Anything else throws a plain `Error` naming the field before the server listens or the wrapper installs. Zero and `Infinity` are therefore refused.
-- C3. `apps/web/src/main.ts` calls `startWebServer` with no `timeouts` (today: `{ publicOrigin, handler, log }`), and `apps/auth/src/main.ts` / `createAuth` pass no provider deadline. Source pins, as the `cli()` pin does.
-- C4. No env var, config key, file or header carries either value.
-- C5. The production numbers stay proven: with no argument, a test reads `server.headersTimeout === 10_000`, `requestTimeout === 30_000`, `timeout === 60_000`, `maxConnections === 512`, and `PROVIDER_DEADLINE_MS === 10_000` is what `runWithDeadline` uses. The driven test (sockets really closed) runs with the short values, which proves Node enforces each timer; the read test proves the shipped values.
-
-A fake clock is not a simpler route: Node's HTTP timers and `AbortSignal.timeout` run on internal timers that Vitest's fake timers do not drive. If the architect finds a clock that does, the same C2 to C4 apply to it.
-
-Optional stronger option (cost: one real 60 s run per occasion, not per PR): keep one driven run at the real values on the push to `main` or the deploy check. I do not require it; C5 is sufficient for me because the value Node is given is read, and the mechanism is driven.
-
-### 2.4 Tests red on the fault
-- Each of 0, -1, 99, `Infinity`, 10 001 / 30 001 / 60 001 (and 10 001 for the provider) throws, the message naming the field. Positive case: 100 and the production value each start.
-- `apps/web/src/main.ts` passes no `timeouts`: red if a `timeouts` key appears in its `startWebServer` call. Same for the provider deadline in `apps/auth/src/main.ts`.
-- The read test of C5: red if any production number changes.
-- The driven test with short values: slow headers, slow body and hung handler each closed within their short window (lower and upper bound asserted, as today).
-- The provider matrix in `provider-deadline.test.ts`: each hung flow answers `timeout` within the short deadline, writes nothing and returns the pool connection; the outside-call case still proves the wrapper signals only callback fetches.
-
-### Not verified
-- That Node's `headersTimeout`/`requestTimeout` honour values near 100 ms given `connectionsCheckingInterval: 1000` (the check runs once a second, so the short values may need to be 2 to 3 s; the architect measures).
-- Which function installs the provider deadline from the test helpers (`boot()`, `providerAuth()`); I read `provider-deadline.ts` only to its first 31 lines.
-- Whether other tests rely on `PROVIDER_DEADLINE_MS` being exported as a constant.
+The hung-handler test moves to the parallel group with the real deadlines, and no test-only deadline is built here, for `web-server-limits` or `provider-deadline`. What the deadlines protect: the 10 s headers / 30 s request / 60 s inactivity limits in `apps/web/src/ops/server.ts` stop slow or stuck connections from holding all 512 slots and locking real users out; the 10 s provider deadline (`packages/auth/src/provider-deadline.ts`) stops a silent Google or GitHub call from holding sign-in requests and emptying the auth database pool. If a later loop asks for a test-configurable deadline, it needs: an optional argument to the function the test calls directly (never an env var, config key, file, header or row); **shorten-only** values, finite, whole milliseconds, at most the production value, with 0 and `Infinity` refused (to Node, 0 means no timeout at all, which is the real danger); a source pin that `apps/web/src/main.ts` and `apps/auth/src/main.ts` pass no such argument; a read test that the shipped values are 10 000 / 30 000 / 60 000 / 512 and 10 000; and red-on-fault cases for each refused value with a positive case at the bound. A fake clock is not a shortcut: Node's HTTP timers and `AbortSignal.timeout` do not follow Vitest's fake timers.
 
 ---
 
@@ -147,6 +116,6 @@ I changed nothing in `pnpm-workspace.yaml` or the test.
 Scope: the same literal style is in nine files (`tests/image/dockerfile.test.ts`, `tests/image/apt-and-pm.test.ts`, `tests/db/operator-invite.test.ts`, `tests/db/helpers/auth.ts`, `apps/auth/src/common-password-start.test.ts`, `apps/auth/src/seam.test.ts` besides the three named). Changing them all is fine by me but not required: a literal that is not on a changed line is not scanned by the PR-range job. Any literal on a line this loop touches should be replaced, not fingerprinted.
 
 ### Not verified
-- That `AUTH_SECRET_FILE` validation accepts any 64-hex-character value (I did not read its length or character rule in `packages/config`).
+- How BetterAuth itself treats a 64-hex-character secret (`packages/config/src/registry.ts` gives `AUTH_SECRET_FILE` shape `line` only, which hex satisfies; BetterAuth's own length check not read).
 - Whether any CI job scans full history rather than the PR range (`ci.yml` line 249 scans `${BASE}..HEAD`; I did not read the other gitleaks invocations).
 - That none of the nine files compares the secret to a fixed expected string (for example a hash pinned from the literal).
