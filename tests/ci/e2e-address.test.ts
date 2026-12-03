@@ -89,6 +89,32 @@ describe('F8 which specs take the per-test address', () => {
     }
     expect(bad).toEqual([]);
   });
+  it('every slot() on a provider-stack path (B/...) passes SHARED: the provider stack has one real bucket, whatever address the browser sends  [red on viewer-gate.spec.ts:284 until it passes 5, SHARED]', () => {
+    const calls: string[] = [];
+    for (const f of specs()) {
+      const src = read(`${E2E}/${f}`);
+      for (const m of src.matchAll(/\bslot\(\s*(['"`])B\/[^'"`]*\1([^)]*)\)/g)) calls.push(`${f}: ${m[0]}`);
+    }
+    expect(calls.length, 'the specs call slot() on B/ paths').toBeGreaterThan(3);
+    const bad = calls.filter((c) => !/,\s*[^,)]+,\s*SHARED\s*$/.test(c.replace(/\)\s*$/, '')));
+    expect(bad).toEqual([]);
+  });
+  it('the B/ detector can fail: a bare slot(\'B/x\') and one with a private address are found, slot(\'B/x\', 5, SHARED) is not  [red if: the pattern matches nothing]', () => {
+    const isBad = (s: string) => { const m = /\bslot\(\s*(['"`])B\/[^'"`]*\1([^)]*)\)/.exec(s)!; return !/,\s*[^,)]+,\s*SHARED\s*$/.test(m[0].replace(/\)\s*$/, '')); };
+    expect(isBad("slot('B/sign-in/social')")).toBe(true);
+    expect(isBad("slot('B/sign-in/social', 5, e2eAddress)")).toBe(true);
+    expect(isBad("slot('B/sign-in/social', 5, SHARED)")).toBe(false);
+  });
+  // The client-address spec's F7 signs a seeded user into the set-up dialog and sends a code, which changes that user's second-step state. A state file it
+  // uses must belong to it alone, or whichever spec runs second finds the user already past the password step (Pia, second-step.spec.ts:145).
+  it('client-address.spec.ts uses no storageState file that any other spec uses  [red on pia.json, which second-step.spec.ts also uses]', () => {
+    const files = (src: string) => [...src.matchAll(/\.auth\/([\w-]+)\.json/g)].map((m) => m[1]!);
+    const mine = new Set(files(read(`${E2E}/client-address.spec.ts`)));
+    expect(mine.size, 'the spec names a seeded state file').toBeGreaterThan(0);
+    const shared: string[] = [];
+    for (const f of specs().filter((x) => x !== 'client-address.spec.ts')) for (const n of files(read(`${E2E}/${f}`))) if (mine.has(n)) shared.push(`${n}.json also used by ${f}`);
+    expect(shared).toEqual([]);
+  });
   it('the forged-address test (second-step-misc 7b) sends no e2e header and keeps its own request context  [red if: the test gets the header and asserts the wrong address (A6)]', () => {
     const src = read(`${E2E}/second-step-misc.spec.ts`);
     const at = src.indexOf('spec 7b / R8');
