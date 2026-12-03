@@ -1,7 +1,7 @@
 ---
 id: POLY-143c
 title: Tests: speed and gate
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-143
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/**, apps/web/tests/**, apps/web/playwright.config.ts, apps/web/vit
 stage: execute
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 3
-labels: [ci, tooling]
+actual.cost_usd: "21.4900"
+actual.tokens: 130468629
+actual.gate_cycles: 14
+actual.wall_clock: 255
+ratio: "0.54"
+labels: [ci, tooling, bloat]
 priority: P2
 pr: null
 created: 2026-12-03
