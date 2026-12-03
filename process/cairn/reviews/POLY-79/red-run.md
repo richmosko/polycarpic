@@ -138,3 +138,19 @@ pushes never call cairn.
 
 Message contract: refusals name the stray path, the author name or worktree name, "you hold no issue",
 "git fetch origin", "fast-forward", "user.name", "identity", "merge main", and the `worktree-*` ref.
+
+## Slice 6: CI ingest and per-runner loop-stats (POLY-79h, addendum 1), base d430104c
+
+Ingest: `INGEST_SCRIPT=<do-nothing script> cd scripts/cairn/tests && python3 -m unittest test_ingest_ci_runs`
+(the script does not exist; the stand-in makes the failures assertions): 11 ran, 8 red, 2 errors (the
+ledger / gh log file the test reads was never created), 1 green (nothing-to-do exits 0). Red: four lines
+not appended and extra keys not dropped (`0 != 4`), no dedupe, in-progress run downloaded, `who != ci`
+and non-`ci:` runner not rejected or named, gh failure not exit 1, `GITHUB_ACTIONS=true` not refused
+(`0 == 0`), no ledger written. The stub is passed with `--gh`; `GITHUB_ACTIONS` is removed from the child
+environment except in its own test.
+
+Loop-stats: `cd scripts/cairn/tests && python3 -m unittest test_loop_stats_per_runner`: 10 ran against
+unchanged code; the scalar mixes runners today (`70.0 is not None`, `4.0 is not None`), the by-runner keys
+are absent (KeyError), the text lines are absent, `scorecard` lacks both keys.
+
+Close-cost: no test; the architect's measurement comes first.
