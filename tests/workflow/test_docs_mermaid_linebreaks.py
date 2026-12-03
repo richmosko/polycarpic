@@ -26,7 +26,7 @@ import workflow_helpers
 from test_docs_server_restart import free_port, start, stop, wait_serving
 
 
-def find_chrome() -> str | None:
+def chrome_candidates() -> list:
     home = os.path.expanduser("~")
     cands = [shutil.which("chrome-headless-shell")]
     cands += sorted(glob.glob(f"{home}/.cache/puppeteer/chrome-headless-shell/*/*/chrome-headless-shell"), reverse=True)
@@ -35,23 +35,32 @@ def find_chrome() -> str | None:
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         shutil.which("chromium"), shutil.which("google-chrome"),
     ]
-    return next((c for c in cands if c and os.path.exists(c)), None)
+    return cands
+
+
+def find_chrome() -> str | None:
+    return next((c for c in chrome_candidates() if c and os.path.exists(c)), None)
+
+
+def tried_paths() -> str:
+    return ", ".join(str(c) for c in chrome_candidates() if c) or "(none resolved; PATH has no chrome-headless-shell, chromium or google-chrome)"
 
 
 class MermaidLineBreakTests(unittest.TestCase):
     def test_arch_labels_break_onto_two_lines(self):
         chrome = find_chrome()
         if not chrome:
-            self.skipTest("no headless Chrome found")
+            self.skipTest(f"SKIP CASE no-chrome: no headless Chrome found; tried: {tried_paths()}")
         port = free_port()
         srv = start(port)
         try:
             self.assertTrue(wait_serving(srv, port), "docs server did not start")
-            dom = subprocess.run(
+            run = subprocess.run(
                 [chrome, "--no-sandbox", "--virtual-time-budget=15000", "--dump-dom",
                  f"http://127.0.0.1:{port}/ARCH/"],
                 capture_output=True, text=True, timeout=90,
-            ).stdout
+            )
+            dom = run.stdout
         finally:
             stop(srv)
             if srv.stderr:
@@ -59,7 +68,15 @@ class MermaidLineBreakTests(unittest.TestCase):
         if 'id="mermaid-' not in dom or "Off-box" not in dom:
             # Environmental: Mermaid is CDN-loaded; offline/slow runners (CI) never
             # get a rendered diagram, which says nothing about <br/> handling.
-            self.skipTest("Mermaid did not render (CDN unreachable or too slow)")
+            svgs = dom.count('id="mermaid-')
+            seen = [m for m in ("Syntax error", "Failed to fetch", "Failed to load", "ERR_", "net::", "Unable to", "is not defined")
+                    if m in dom or m in run.stderr]
+            err_tail = " | ".join(l.strip() for l in run.stderr.splitlines() if l.strip())[-300:]
+            self.skipTest(
+                f"SKIP CASE chrome-ran-no-render: chrome={chrome} exit={run.returncode} dom_bytes={len(dom)} "
+                f"mermaid_svgs={svgs} off_box_label={'Off-box' in dom} visible_errors={seen or 'none'} "
+                f"chrome_stderr_tail={err_tail or 'empty'}"
+            )
         for run_together in ("Off-boxbackup", "Web app+ API", "Login IdPs,Resend"):
             self.assertFalse(run_together in dom, f"<br/> dropped: {run_together!r} rendered run together")
 
