@@ -521,11 +521,19 @@ jobs:
           # at its limit showed nothing, and a slow run looked like a hang.
           # The leg's arguments (matrix.args) split into words here, quoted at the call.
           read -r -a pw <<< "$PW_ARGS"
+          # POLY-143 §2: the clock lines the leg guard below reads.
+          echo "E2E_STEP_START=$(date +%s)" >> "$GITHUB_ENV"
           if [ -n "$TURBO_SCM_BASE" ] && [ "$E2E_FORCE" != "true" ]; then
             pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list "${pw[@]}"
+            echo "E2E_STEP_END=$(date +%s)" >> "$GITHUB_ENV"
           else
             pnpm exec turbo run e2e --log-order=stream -- --reporter=list "${pw[@]}"
+            echo "E2E_STEP_END=$(date +%s)" >> "$GITHUB_ENV"
           fi
+
+      - name: Leg guard (the e2e step may use 80% of its cap; infra/ci/budgets.json e2eLeg)
+        if: success()
+        run: node infra/ci/leg-budget.mjs
 
       - name: Record timing
         if: always()
