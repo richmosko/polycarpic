@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-79
 blocked_by: []
 assignee: devops-engineer
-paths: [.claude/hooks/**, scripts/cairn/loop_stats.py, scripts/cairn/ingest_ci_runs.py, .claude/skills/**, .claude/agents/**, process/WORKFLOW.md, scripts/print-pdf.mjs, scripts/export-pdf.sh, process/cairn/issues/POLY-79h.md]
+paths: [.claude/hooks/**, scripts/cairn/loop_stats.py, scripts/cairn/ingest_ci_runs.py, scripts/cairn/run_tests.py, .claude/skills/**, .claude/agents/**, process/WORKFLOW.md, scripts/print-pdf.mjs, scripts/export-pdf.sh, process/cairn/issues/POLY-79h.md]
 stage: execute
 estimate.cost_usd: "13.00"
 estimate.gate_cycles: 2
