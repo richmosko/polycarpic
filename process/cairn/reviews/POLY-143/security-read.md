@@ -328,3 +328,51 @@ It meets conditions 1 to 3:
 ### Not verified
 - That `pre-pr.mjs`'s local actionlint cache path (no longer under `/tmp`) is not shared with another user. Not read.
 - That the guard job is a required status check on `main` (outside this loop; noted only).
+
+---
+
+## Build review: 143e rebuild (e25eb002) and the final batch 4b96a6b1..d990e4b2
+
+**Accept.** One finding (1) is recommended; it does not block the verdict. Read only, no runs. Run 4 is the lead's report: Docker engine 29.10.1, all three legs green, one wait matched by title and one by prefix, slot-waits exit 0 on each leg.
+
+**The rebuild (e25eb002):**
+- **The shipped config:** `apps/web/vite.config.ts` has a 0-line diff against `origin/main` (condition 1, in its strongest form).
+- **The test config:** `tests/e2e/vite.preview.config.ts` is `mergeConfig(base, {preview: {proxy: {'/api/auth': e2eAuthProxy(target)}}})`.
+  - The target is read from the base's own entry (condition 4).
+  - `mergeConfig` replaces the function value, so only the e2e `configure` runs.
+  - Only `serve.ts` passes `--config`, so A3 holds by structure. Condition 5 has no variable left to apply to.
+- **The CLI flags:** `--port … --strictPort` choose a loopback port, as on `main`. `--host`, the flag that would widen the bind, is absent and now pinned: `tests/ci/e2e-address.test.ts` fails on `--host`, `--host=…` or `-h` in any harness preview command. F11's equality test covers `preview.host` and other proxy keys in the config.
+- **The wait list:** `expected-waits.json` holds R3.5 and the two `rate-limit.spec.ts` tests, which run on the shared address against the real limit (A5).
+
+**F4: closed by test** (c6116cb7). Vite's real proxy runs `e2eAuthProxy` in front of a stub server on a loopback port, and the stub records what it receives:
+- the `x-e2e-client-address` header never reaches it;
+- `x-forwarded-for` is the e2e address for a valid header, and the socket address for an invalid header or none;
+- a browser-sent `x-forwarded-for` never survives.
+
+Red by mutation: comment out `removeHeader`, and the upstream sees the header (`red-run.md`).
+
+**The final batch:**
+- **85f3c326:**
+  - Every `slot('B/…')` must pass `SHARED`, and the detector is shown able to fail (a bare call, and one with a private address).
+  - F7's state file may not be shared with another spec, red on `pia.json`.
+  - These guard test fidelity, not security. Accepted.
+- **99817ba5:**
+  - V3's provider slot moves onto `SHARED`.
+  - F7 gets its own seeded user, Fay: a test fixture with no manager seat and the shared test password.
+  - No product code changes.
+- **4ee06a35, 2f6100db, 3669045c, 7307f3f5 (S2 by path prefix):**
+  - The rule is as agreed. A prefix match needs:
+    - a non-empty title that starts with a listed spec followed by ` › `;
+    - an address exactly `shared`;
+    - a path that starts with the prefix.
+  - One invalid `byPrefix` entry refuses the whole list.
+  - `tests/ci/slot-waits.test.ts` shows each part red: the address variants (`Shared`, `shared `, `sharedx`, empty), the prefix inside a path or in lower case, a spec not listed or matched without its separator, and a missing or blank title even under the prefix. byTitle stays exact: own keys only, no substrings.
+- **d990e4b2:** the blank-title case. A list holding `""` or a blank key still fails a blank-titled line, with a control that a real title passes.
+
+**Should slot-waits.mjs refuse a list with a blank title key outright? Yes, as hygiene.** It gives no reach today: a line's title must be non-empty before the key lookup, so a blank key can never admit anything, and d990e4b2 proves it. But a blank key, or an empty reason, can only be a mistake. Refusing it matches how `byPrefix` already validates its entries. Add: every `byTitle` key and every reason must be a non-empty string, or the list is invalid and the check exits 1. Red: a list with `"": "x"`, and one with a listed title whose reason is `""`.
+
+1. **Recommended: a control for the record itself.** A missing or empty `slot-waits.jsonl` counts as zero waits and passes, which is correct when no test waited. But if `support.ts` stopped writing records (a renamed `.auth` path, or a changed `appendFlow`), S2 would pass blind. Every slot already writes `slot-calls.jsonl`, so the leg check should also require that file to exist and be non-empty on a leg that ran specs. Red: point the check at a missing calls file. Not gating: the waits that S2 exists to catch are written by the same unchanged `slot()`.
+
+### Not verified
+- Run 4's artifacts and logs (taken from the lead's report).
+- That Vite's dev-server proxy, used by the F4 test, and the preview proxy share the same proxy code path. Both take `proxy` options through Vite's proxy middleware; I did not trace it.
