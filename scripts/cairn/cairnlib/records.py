@@ -19,7 +19,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from cairnlib.constants import AC_HEADING_RE, COMMENTS_HEADING_RE, COMMENT_DELIM_RE, ISSUE_FIELD_ORDER, _CHECKLIST_ITEM_RE, _today
 from cairnlib.errors import CairnError, ConflictError, FrontmatterError
-from worktree_root import is_linked_worktree
+from cairnlib.worktree import is_linked_worktree
 from cairnlib.yamlsub import parse_yaml_subset
 
 __all__ = [

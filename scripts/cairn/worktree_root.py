@@ -65,8 +65,4 @@ def main_checkout_root(p: Path) -> Path:
     return resolved if resolved is not None else p
 
 
-def is_linked_worktree(path: Path) -> bool:
-    """POLY-79 ruling (shared helper): True iff `path` is inside a LINKED
-    worktree -- `git rev-parse --git-dir` != `--git-common-dir`, run with
-    the cwd at `path`. The one copy; guards and hooks import it."""
-    return _resolve_worktree_main_checkout(Path(path).resolve()) is not None
+from cairnlib.worktree import is_linked_worktree  # noqa: E402,F401 -- the one copy lives in cairnlib

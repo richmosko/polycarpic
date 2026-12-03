@@ -17,7 +17,7 @@ from cairnlib.errors import CairnError
 from cairnlib.records import _description_before_ac, parse_frontmatter, split_comments
 from cairnlib.config import _glob_to_regex, resolve_data_dir, validate_path_glob
 from cairnlib.store import _dir_glob, find_record_path
-from worktree_root import is_linked_worktree
+from cairnlib.worktree import is_linked_worktree
 
 __all__ = [
     "COMMENT_LINE_CAP",

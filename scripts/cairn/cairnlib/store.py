@@ -18,7 +18,7 @@ from cairnlib.constants import ID_RE, ISSUE_FIELD_ORDER, MAJOR_FIELD_ORDER, MILE
 from cairnlib.errors import BadParentError, CairnError, LegacyArchiveError
 from cairnlib.records import dump_frontmatter, parse_frontmatter
 from cairnlib.config import load_config
-from worktree_root import is_linked_worktree
+from cairnlib.worktree import is_linked_worktree
 
 __all__ = [
     "_ID_SORT_RE",

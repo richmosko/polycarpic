@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from cairnlib.constants import CAIRN_DIR, _STAGE_ORDER
 from cairnlib.errors import CairnError
 from cairnlib.records import apply_patch, parse_frontmatter
-from worktree_root import is_linked_worktree
+from cairnlib.worktree import is_linked_worktree
 from cairnlib.config import load_config, resolve_data_dir
 from cairnlib.store import _dir_glob, find_record_path
 from cairnlib.guards import _git_toplevel
