@@ -557,7 +557,7 @@ jobs:
       # POLY-143 S2: a sign-in wait recorded by any test not named in expected-waits.json fails the leg (no file means no waits).
       - name: Slot waits (only listed tests may wait on a sign-in slot)
         if: always()
-        run: node infra/ci/slot-waits.mjs apps/web/tests/e2e/.auth/slot-waits.jsonl apps/web/tests/e2e/expected-waits.json
+        run: node infra/ci/slot-waits.mjs apps/web/tests/e2e/.auth/slot-waits.jsonl apps/web/tests/e2e/expected-waits.json apps/web/tests/e2e/.auth/slot-calls.jsonl
 
       - name: Upload slot waits
         if: always()
