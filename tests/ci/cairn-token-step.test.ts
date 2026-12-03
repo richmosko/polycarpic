@@ -29,6 +29,12 @@ const stepFaults = (text: string): string[] => {
 const scriptFaults = (text: string): string[] => {
   const out: string[] = [];
   for (const word of ['GH_TOKEN', 'curl', 'wget', 'gh', 'nc']) if (new RegExp(`(^|[^A-Za-z0-9_-])${word}($|[^A-Za-z0-9_-])`).test(text)) out.push(`the script uses ${word}`);
+  // seceng round 2: the script's only interpreter call is `node infra/ci/anchor.mjs`; `node -e`, `python3 -c`, `bash -c`, `sh -c`, `eval` and the rest are not allowed.
+  const code = text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  const calls = [...code.matchAll(/(?<![\w./-])(node|nodejs|python3?|bash|sh|dash|zsh|perl|ruby|deno|bun|php|eval|source)(?![\w./-])[^\n]*/g)].map((m) => m[0]);
+  const allowed = calls.filter((c) => /^node infra\/ci\/anchor\.mjs(?![\w-])/.test(c));
+  if (allowed.length !== 1) out.push(`the script has ${allowed.length} calls of \`node infra/ci/anchor.mjs\`, expected one`);
+  for (const c of calls.filter((x) => !allowed.includes(x))) out.push(`the script has an interpreter call other than \`node infra/ci/anchor.mjs\`: ${c.slice(0, 40)}`);
   const diff = text.search(/\bgit\s+diff\b/);
   const hex = text.search(/\[0-9a-f\]\{40\}/);
   const anc = text.search(/merge-base\s+--is-ancestor/);
@@ -64,6 +70,15 @@ describe('the cairn job\'s token step (seceng, 143d review)', () => {
       expect(scriptFaults(SCRIPT_TEXT.replace('set -euo pipefail', `set -euo pipefail\n${line}`)), word).toContain(`the script uses ${word}`);
     }
     expect(scriptFaults(SCRIPT_TEXT.replace('set -euo pipefail', 'set -euo pipefail\nanchor=1; echo "$ANCHOR" | grep -c gh_x'))).toEqual([]); // `gh_x` and `ancestor`, `ANCHOR`, `once` are not the banned words
+  });
+  it('any other interpreter call is found  [mutations: `node -e`, `python3 -c`, `bash -c`, `sh -c`, `eval`, a second node call, and `node` on another script]', () => {
+    for (const line of ['node -e "process.exit(0)"', 'python3 -c "print(1)"', 'bash -c "id"', 'sh -c "id"', 'eval "$BASE"', 'node infra/ci/other.mjs', 'x="$(node -e 1)"']) {
+      const f = scriptFaults(SCRIPT_TEXT.replace('set -euo pipefail', `set -euo pipefail\n${line}`));
+      expect(f.length, line).toBeGreaterThan(0);
+      expect(f.join(' '), line).toMatch(/interpreter call other than|expected one/);
+    }
+    expect(scriptFaults(SCRIPT_TEXT.replace('set -euo pipefail', 'set -euo pipefail\nnode infra/ci/anchor.mjs')).join(' ')).toMatch(/2 calls/);
+    expect(scriptFaults(SCRIPT_TEXT.replace('node infra/ci/anchor.mjs', 'true')).join(' ')).toMatch(/0 calls/);
   });
   it('a git diff placed before either check is found  [mutations: a diff moved ahead of the 40-hex check, and ahead of the ancestor check]', () => {
     const early = SCRIPT_TEXT.replace('BASE="${BASE:-}"', 'BASE="${BASE:-}"\ngit diff --name-only HEAD HEAD >/dev/null');

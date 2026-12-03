@@ -5,7 +5,7 @@
 // A change to the step, the gitleaks version (the sha256 inside the run text) or .gitleaksignore needs seceng's review: update the expectation here only
 // in the same change that seceng has reviewed.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -95,5 +95,45 @@ describe('gitleaks step pin (seceng 6)', () => {
   it('a changed .gitleaksignore is found  [mutation: one entry appended to a copy of its bytes]', () => {
     const bytes = Buffer.concat([readFileSync(join(ROOT, '.gitleaksignore')), Buffer.from('0000000000000000000000000000000000000000:x:generic-api-key:1\n')]);
     expect(createHash('sha256').update(bytes).digest('hex')).not.toBe(GITLEAKSIGNORE_SHA256);
+  });
+});
+
+// seceng round 2 (4175e70d): gitleaks reads a `.gitleaks.toml` at the repository root by itself, and GITLEAKS_* variables from the environment; neither may arrive
+// from outside the pinned step, and the guard job may not swallow a failure. Mutations are asserted on copies, as above.
+const rootConfigs = (names: string[]) => names.filter((n) => /^\.?gitleaks\.(toml|yaml|yml|json)$/i.test(n));
+type Loose = Workflow & { env?: Record<string, string> };
+const outsideFaults = (text: string): string[] => {
+  const w = parse(text) as Loose;
+  const out: string[] = [];
+  const guard = w.jobs.guard as (Workflow['jobs'][string] & { 'continue-on-error'?: unknown }) | undefined;
+  if (!guard) return ['no guard job'];
+  if (guard['continue-on-error'] !== undefined) out.push('the guard job has continue-on-error');
+  if (steps(guard).some((s) => (s as Record<string, unknown>)['continue-on-error'] !== undefined)) out.push('a guard step has continue-on-error');
+  const rest = JSON.parse(JSON.stringify(w)) as Loose;
+  rest.jobs.guard!.steps = steps(rest.jobs.guard!).filter((s) => !/gitleaks over the PR range/.test(s.name ?? ''));
+  if (/GITLEAKS/.test(JSON.stringify(rest))) out.push('GITLEAKS appears in ci.yml outside the pinned step');
+  return out;
+};
+
+describe('gitleaks: nothing reaches it from outside the step (seceng round 2)', () => {
+  const text = wfText('ci.yml');
+  it('no .gitleaks.toml (or other gitleaks config) at the repository root  [green from the start]', () => {
+    expect(rootConfigs(readdirSync(ROOT))).toEqual([]);
+  });
+  it('a config file at the root is found  [mutation: a listing with .gitleaks.toml, gitleaks.toml, .gitleaks.yaml]', () => {
+    for (const n of ['.gitleaks.toml', 'gitleaks.toml', '.gitleaks.yaml']) expect(rootConfigs(['package.json', n]), n).toEqual([n]);
+  });
+  it('GITLEAKS appears nowhere in ci.yml outside the pinned step, and the guard job has no continue-on-error  [green from the start]', () => {
+    expect(outsideFaults(text)).toEqual([]);
+  });
+  it('each of these on a copy is found  [mutations: GITLEAKS_CONFIG in the job env, in the workflow env, in another step\'s env, written to $GITHUB_ENV by a run body; continue-on-error on the job and on a step]', () => {
+    const mutate = (fn: (w: Loose) => void) => { const w = parse(text) as Loose; fn(w); return JSON.stringify(w); };
+    const G = 'GITLEAKS appears in ci.yml outside the pinned step';
+    expect(outsideFaults(mutate((w) => { (w.jobs.guard as Record<string, unknown>).env = { GITLEAKS_CONFIG: '/dev/null' }; }))).toEqual([G]);
+    expect(outsideFaults(mutate((w) => { w.env = { GITLEAKS_CONFIG: '/dev/null' }; }))).toEqual([G]);
+    expect(outsideFaults(mutate((w) => { steps(w.jobs.guard!)[0]!.env = { GITLEAKS_CONFIG: '/dev/null' }; }))).toEqual([G]);
+    expect(outsideFaults(mutate((w) => { steps(w.jobs.guard!)[0]!.run = 'echo "GITLEAKS_CONFIG=/dev/null" >> "$GITHUB_ENV"'; }))).toEqual([G]);
+    expect(outsideFaults(mutate((w) => { (w.jobs.guard as Record<string, unknown>)['continue-on-error'] = true; }))).toEqual(['the guard job has continue-on-error']);
+    expect(outsideFaults(mutate((w) => { (steps(w.jobs.guard!)[0] as Record<string, unknown>)['continue-on-error'] = true; }))).toEqual(['a guard step has continue-on-error']);
   });
 });

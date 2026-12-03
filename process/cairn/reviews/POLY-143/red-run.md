@@ -92,4 +92,9 @@ New red, on the branch's vite.config.ts at d41a0279 (which still imports the e2e
 - Still in place: F1, F2, F4 (unit, against client-address.ts), F8, F10, S2 (expected-waits.json red until frontend's file lands), F6, slot-waits.
 - Note for the L1 leg-budget tests: the ruling now has `E2E_STEP_SKIPPED=1` (no clock, passes) for a leg with no e2e task; tests/ci/leg-budget.test.ts does not cover it yet. Say if you want me to add it.
 
+## Gate 12: seceng round 2 pins (green from the start; 16 tests across both files)
+
+- tests/ci/cairn-token-step.test.ts: the script's only interpreter call is `node infra/ci/anchor.mjs`. Mutations on copies, each found: `node -e`, `python3 -c`, `bash -c`, `sh -c`, `eval`, `node` on another script, a command-substitution `node -e`, a second anchor call (2 calls), the anchor call removed (0 calls).
+- tests/ci/gitleaks-pin.test.ts: no `.gitleaks.toml` (or gitleaks.toml / .yaml) at the repository root; GITLEAKS appears nowhere in ci.yml outside the pinned step; no `continue-on-error` on the guard job or its steps. Mutations on copies, each found: GITLEAKS_CONFIG in the job env, the workflow env, another step's env, and written to $GITHUB_ENV by a run body; continue-on-error on the job and on a step; the three config file names in a root listing.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
