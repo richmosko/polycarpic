@@ -150,6 +150,51 @@ In build order:
 4. **CSP** on the docs server: `Content-Security-Policy: script-src 'self'; connect-src 'self'`. It lands with or after step 3.
 5. **`securityLevel: "strict"`.** No doc uses a `click` directive. If the line-break test shows `<br/>` lost under strict, step 5 is dropped and goes back to the lead.
 
+## Addendum 1 — CI timings ingest, per-runner `suite_seconds_added`, close-cost measurement (79h)
+
+**Ingest: `scripts/cairn/ingest_ci_runs.py`.** Arguments: `--branch <feature-branch>`, `--metrics-dir <dir>` and `--gh <path>`.
+- `--branch` defaults to the current branch.
+- `--metrics-dir` defaults to the main checkout's `process/cairn/metrics`, through `worktree_root.py`.
+- `--gh` defaults to `gh`. A test passes a stub executable here; there is no PATH patching.
+
+Steps:
+1. `<gh> run list --branch <b> --workflow ci.yml --json databaseId,status --limit 100`, keeping completed runs only.
+2. For each, `<gh> run download <id> --pattern 'ci-test-runs-*' --dir <tmp>`.
+3. Read each `ci-test-runs.jsonl`. Accept a line only when `who == "ci"` and `runner` starts with `ci:`. Keep only the schema keys (`ts who gate full runner sha branch seconds jobs files tests skipped ok failures errors session`) and drop every other key.
+4. **Dedupe key:** `(session, runner, ts)`. A line whose key is already in `test-runs.jsonl` is skipped, so a re-run of the ingest appends nothing.
+5. Append new lines to `<metrics-dir>/test-runs.jsonl`. The `/finish-feature` metrics step adds `ingest_ci_runs.py` before its existing `git -C process/cairn/metrics commit … test-runs.jsonl` line (`finish-feature/SKILL.md:72-73`), so that commit carries the rows.
+
+Exit codes: 0 for ingested or nothing to do; 1 when `gh` fails, with the file unchanged and the skill treating it as a warning. The script refuses to run when `GITHUB_ACTIONS=true`: **CI never writes the repo.** CI's role ends at uploading the artifact (POLY-96 ruling §3).
+
+The test stub reads its argv. For `run list` it prints fixture JSON. For `run download` it copies fixture files into `--dir`. It appends its argv to a log file the test asserts on.
+
+Ingest tests:
+- Two runs × two artifacts → four lines appended, and an extra fixture key is dropped.
+- Ingest run twice → no duplicates.
+- A line with `who != "ci"`, or a runner without `ci:` → rejected and named.
+- An in-progress run → not downloaded.
+- The stub exits 1 → exit 1, file byte-identical.
+- `GITHUB_ACTIONS=true` → refused.
+- No file outside `--metrics-dir` changes.
+
+**`loop-stats` per runner** (`loop_stats.full_run_stats`):
+- Records are bucketed by `runner`, and a record with no `runner` goes in `"local"`.
+- Inside each bucket, today's rule applies unchanged: largest `jobs` group, last minus first, None under two records.
+- New key `suite_seconds_added_by_runner: {runner: float|None}`, and `full_suite_runs_by_runner: {runner: int}`.
+- The existing scalar `suite_seconds_added` is computed over the **non-`ci:`** records only. Its only consumer is `loop_stats.py`.
+- The text output prints one line per runner, sorted: `suite_seconds_added[ci:unit]: 12.0`.
+
+Tests:
+- Two local and two `ci:unit` full runs → each bucket's delta; the scalar equals the local delta. This is red today, because the scalar mixes them.
+- One local and one CI run → the scalar is None and both buckets are None.
+- `ci:unit` and `ci:db` are never diffed against each other.
+- A record without `runner` → `"local"`.
+- The JSON carries both new keys; the text carries the sorted lines.
+
+**Close-cost under-count: measure before any fix.**
+- `cairn close` counts only `token-usage.jsonl` lines with `source == "otel"`, `issue ==` the sub-issue id and `role ==` the assignee, inside its window (`actuals.py:79-84`).
+- For POLY-138a, take the window from `git show aaef2ee3:process/cairn/issues/POLY-138a.md`; do the same for POLY-137g at its close commit. Sum `process/cairn/metrics/token-usage.jsonl` otel lines in that window grouped by `(issue, role)`, and compare with the closed figure. The cause is whichever group holds the missing cost: a parent id, `main`, a suffixed role, or `subagent-unattributed`.
+
 ## Not verified
 
 - That a clean `git merge` runs `pre-merge-commit` and not `pre-commit`, and that `git -C <worktree> commit` takes that worktree's identity. Both are documented git behaviour; neither was run.
