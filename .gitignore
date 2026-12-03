@@ -66,9 +66,10 @@ logs/
 *.pid
 process/cairn/metrics/
 
-# Vendored third-party assets (e.g. Mermaid bundle from scripts/vendor-mermaid.sh).
-# Downstream projects that want this committed can un-ignore in their own .gitignore.
-docs/_assets/vendor/
+# Vendored third-party assets: ignored except the one pinned Mermaid bundle,
+# which the docs load (scripts/vendor-mermaid.sh checks it against npm's integrity).
+docs/_assets/vendor/*
+!docs/_assets/vendor/mermaid.min.js
 
 # Doc review notes (sidecar comments addressed by /refine-doc).
 # In-process working artifacts; the resolution is the doc edits committed via PR.

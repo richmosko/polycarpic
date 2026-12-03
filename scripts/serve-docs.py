@@ -120,6 +120,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         belt-and-suspenders for any HTTP/1.0-era cache still in the path."""
         self.send_header("Cache-Control", "no-store")
         self.send_header("Pragma", "no-cache")
+        # The docs load only same-origin script (the pinned, vendored Mermaid)
+        # and talk only to this server: a hostile script can neither be
+        # injected inline nor send what it reads anywhere else.
+        self.send_header("Content-Security-Policy", "script-src 'self'; connect-src 'self'")
         super().end_headers()
 
     def _refuse(self, status: int, message: str) -> None:
