@@ -24,16 +24,38 @@ if (!chromePath || !url || !outPath) {
   process.exit(2);
 }
 
-const userDataDir = `/tmp/print-pdf-${process.pid}-${Date.now()}`;
+const userDataDir = mkdtempSync(join(tmpdir(), "print-pdf-"));
 let chrome, ws;
 let servedPngs = []; // temp PNGs written into the served docs dir
-function cleanup() {
-  try { ws && ws.close(); } catch {}
-  try { chrome && chrome.kill("SIGTERM"); } catch {}
-  try { rmSync(userDataDir, { recursive: true, force: true }); } catch {}
-  try { servedPngs.forEach((p) => rmSync(p, { force: true })); } catch {}
+
+// Wait until Chrome has really exited (SIGKILL after 3 s) before the profile is
+// removed: SIGTERM is asynchronous, and a Chrome still shutting down recreates
+// Default/Cache after a same-tick rmSync, which left one folder per export.
+function stopChrome() {
+  return new Promise((resolve) => {
+    if (!chrome || chrome.exitCode !== null || chrome.signalCode !== null) return resolve();
+    const hard = setTimeout(() => { try { chrome.kill("SIGKILL"); } catch {} }, 3000);
+    const give_up = setTimeout(resolve, 6000);
+    chrome.once("exit", () => { clearTimeout(hard); clearTimeout(give_up); resolve(); });
+    try { chrome.kill("SIGTERM"); } catch { resolve(); }
+  });
 }
-function fail(msg) { console.error(msg); cleanup(); process.exit(1); }
+let cleaning = null;
+function cleanup() {
+  if (!cleaning) {
+    cleaning = (async () => {
+      try { ws && ws.close(); } catch {}
+      await stopChrome();
+      try { rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch {}
+      try { servedPngs.forEach((p) => rmSync(p, { force: true })); } catch {}
+    })();
+  }
+  return cleaning;
+}
+async function fail(msg) { console.error(msg); await cleanup(); process.exit(1); }
+for (const [sig, code] of [["SIGTERM", 143], ["SIGINT", 130]]) {
+  process.on(sig, async () => { await cleanup(); process.exit(code); });
+}
 
 // ── Launch headless Chrome with a debugging endpoint ────────────────────────
 chrome = spawn(chromePath, [
@@ -168,8 +190,8 @@ try {
   const { data } = await S("Page.printToPDF", { printBackground: true, preferCSSPageSize: false });
   writeFileSync(outPath, Buffer.from(data, "base64"));
 } catch (e) {
-  fail(`CDP error: ${e.message || e}`);
+  await fail(`CDP error: ${e.message || e}`);
 }
 
-cleanup();
+await cleanup();
 process.exit(0);

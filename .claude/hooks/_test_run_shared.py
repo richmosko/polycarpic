@@ -260,6 +260,89 @@ def is_full_suite_run(command: str) -> bool:
     return True
 
 
+# POLY-79 ruling Q5: the product's own operator unit tests are run whole by CI
+# (`python3 -m unittest discover -s <dir>`), and nothing under these start dirs
+# reaches the cairn suite. A CLOSED list, equal to the `discover -s` lines in
+# .github/workflows/ci.yml (AllowListMatchesCITests); an entry is matched
+# exactly, after normalising, never by prefix.
+SANCTIONED_DISCOVER_DIRS = ("tests/infra/ops", "tests/infra/operator")
+
+# `discover` options that take a value and are not the start dir.
+_DISCOVER_VALUE_OPTS = ("-t", "--top-level-directory", "-p", "--pattern")
+
+
+def _discover_start_dirs(args: List[str]) -> List[str]:
+    """Every start dir a `discover` invocation names, in any of the forms
+    `-s X`, `-sX`, `--start-directory X`, `--start-directory=X`, or a
+    positional. `args` are the tokens after `discover`. More than one entry
+    in the result is itself a refusal (argparse keeps the last)."""
+    dirs: List[str] = []
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok in ("-s", "--start-directory"):
+            dirs.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+            continue
+        if tok.startswith("--start-directory="):
+            dirs.append(tok[len("--start-directory="):])
+        elif tok in _DISCOVER_VALUE_OPTS:
+            i += 2
+            continue
+        elif tok.startswith("-s") and not tok.startswith("--"):
+            dirs.append(tok[2:])
+        elif tok.startswith("-"):
+            pass  # -v, -b, -f, --top-level-directory=X, ...: no start dir
+        else:
+            dirs.append(tok)
+        i += 1
+    return dirs
+
+
+def _is_sanctioned_start_dir(raw: str) -> bool:
+    d = raw
+    while d.startswith("./"):
+        d = d[2:]
+    d = d.rstrip("/")
+    if not d or d.startswith("/") or ".." in d.split("/"):
+        return False
+    return d in SANCTIONED_DISCOVER_DIRS
+
+
+def is_unsanctioned_full_run(command: str) -> bool:
+    """The guard's verdict: True iff ANY runner invocation on the line is a
+    full-suite run that is not a sanctioned `discover`. Every invocation is
+    judged (a chain break starts a new one), so an allowed run cannot carry a
+    refused one along. A `discover` is sanctioned only with exactly one start
+    dir, and that dir is an exact entry of SANCTIONED_DISCOVER_DIRS."""
+    tokens = tokenize(command)
+    segments: List[List[str]] = [[]]
+    for tok in tokens:
+        if tok in _CHAIN_BREAKS:
+            segments.append([])
+        else:
+            segments[-1].append(tok)
+    for seg in segments:
+        found = find_runner_invocation(seg)
+        if found is None:
+            continue
+        runner, args_start = found
+        args = seg[args_start:]
+        if any(tok in _NARROW_FLAGS for tok in args):
+            continue
+        if runner == "unittest":
+            first = next((tok for tok in args if not tok.startswith("-")), None)
+            if first is not None and first != "discover":
+                continue
+            if first == "discover":
+                after = args[args.index("discover") + 1:]
+                dirs = _discover_start_dirs(after)
+                if len(dirs) == 1 and _is_sanctioned_start_dir(dirs[0]):
+                    continue
+        return True
+    return False
+
+
 def gate_of(command: str) -> Optional[str]:
     tokens = tokenize(command)
     for i, tok in enumerate(tokens):

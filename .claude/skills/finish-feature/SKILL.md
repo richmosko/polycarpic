@@ -85,7 +85,7 @@ fi
 - Group into logical commits — one per logical change. The cairn issue-file edits from this loop (status flips, comments) ride with the feature's commits.
 - Commit message format: `<type>(<issue-id>): <subject>` — e.g. `feat(PT-14): add login form`.
 - Trailer per global git instructions.
-- **Author identity:** commit as the role name set in the worktree protocol (`devops-engineer`, not `devops-79`). The lead commits only from the main checkout; a commit made inside a teammate's worktree carries that teammate's name.
+- **Author identity:** commit as the role name set in the worktree protocol (`devops-engineer`, not `devops-79`). The lead commits only from the main checkout: `git -C <worktree> commit` takes that worktree's identity, so it does not count; a commit made inside a teammate's worktree carries that teammate's name.
 
 ### 1a. Acceptance criteria ticked, each with its proving test
 
