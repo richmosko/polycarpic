@@ -15,9 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-106 (M1 integration check) merged 2026-12-02 via PR [#190](https://github.com/richmosko/polycarpic/pull/190) — closes POLY-M1; no doc or code change; staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180._
+- **Feature:** Tracker and worktree tooling follow-ups
+- **Issue:** POLY-79 (cairn)
+- **Milestone:** POLY-D (Workflow Tooling)
+- **Branch:** `feature/poly-79-tracker-worktree-tooling`
+- **Started:** 2026-12-02
+- **Goal:** close the open tracker, guard, metrics and hook items on the POLY-79 umbrella.
+- **Status:** In Progress
 
-- **Next:** POLY-143 (CI and test-time follow-ups), then the start of POLY-M2.
+- **Next:** the other POLY-D issues (POLY-131, POLY-143), then the start of POLY-M2. Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 

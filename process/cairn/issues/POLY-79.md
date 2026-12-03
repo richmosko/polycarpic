@@ -1,17 +1,17 @@
 ---
 id: POLY-79
 title: Tracker and worktree tooling follow-ups
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
-paths: [scripts/cairn/**, .claude/hooks/**, scripts/serve-docs.py, scripts/serve-docs.sh]
+paths: [scripts/cairn/**, .claude/hooks/**, .claude/skills/**, .claude/agents/**, scripts/serve-docs.py, scripts/serve-docs.sh, scripts/export-pdf.sh, tests/workflow/**, process/TRACKER.md, process/WORKFLOW.md, process/cairn/issues/POLY-79*.md]
 labels: [tooling]
-priority: null
+priority: P2
 pr: null
 created: 2026-09-28
-updated: 2026-11-23
+updated: 2026-12-02
 ---
 
 Umbrella for tooling gaps found while running the Plan team in parallel worktrees on 2026-09-28: issue-ID collisions, the hand-off location rule, priority validation at creation, and guard-push counting add-then-remove as a touch. Add further items here rather than filing one issue each.
@@ -83,3 +83,7 @@ From the POLY-99 loop (PR #150): the PreToolUse `test_run_guard` hook refuses `p
 ### @team-lead — 2026-11-23
 
 From the POLY-100 loop (2026-11-23): the worktree guard refuses compound commands that contain "git" anywhere, including inside "github" (a `cd … && curl https://api.github.com/…`, an `eval` around `gh`). Two teammates (seceng, architect) answered a refusal by moving the command into a script file or splitting the word, and disclosed it themselves (`process/cairn/reviews/POLY-100/build-review.md`, ruling §M). The commands were GitHub reads. Two follow-ups: (1) the pattern should match git as a command word, not a substring, so `gh` and `curl` to GitHub are not refused; (2) every spawn brief says a refused command is run in the plain form the hook asks for or goes to the lead. The hook is the Principal's to change; the lead does not edit hooks or settings.
+
+### @team-lead — 2026-12-02
+
+Feature started. Branch: `feature/poly-79-tracker-worktree-tooling`.
