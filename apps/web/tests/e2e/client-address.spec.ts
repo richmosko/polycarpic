@@ -56,7 +56,7 @@ test('F7 a passkey sign-in sends the header on the fetches the page makes, WebAu
 });
 
 test.describe('F7 an emailed-code request', () => {
-  test.use({ storageState: 'tests/e2e/.auth/pia.json' });
+  test.use({ storageState: 'tests/e2e/.auth/fay.json' });
   test('the set-up dialog\'s send-code fetch carries the header  [red if: Chromium drops the extra header on the dialog\'s fetch]', async ({ page, e2eAddress }) => {
     const sent: (string | undefined)[] = [];
     page.on('request', async (r) => { if (new URL(r.url()).pathname === '/api/auth/second-step/send-code') sent.push((await r.allHeaders())[HEADER]); });

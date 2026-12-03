@@ -88,12 +88,12 @@ const need = (r: Response, what: string): Response => { if (!r.ok) { stop(); thr
 
 // POLY-150 R9: one user per state-changing spec, so specs share no state. Enid, Pia, Lou: managers with no second step, signed in here
 // (the sign-in limiter is 5 a minute for one address across the suite, so a spec that is not about signing in starts from a state file).
-// Pia and Vic hold no manager seat, so the gate never holds them (R9 spec 2 has Pia open /entities and see the message; a held manager is redirected away from it).
+// Pia, Fay (the client-address spec's own user) and Vic hold no manager seat, so the gate never holds them (R9 spec 2 has Pia open /entities and see the message; a held manager is redirected away from it).
 const addPlain = (name: string, email: string): void => {
   const uid = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name}', '${email}', true) RETURNING id`, db).rows[0]![0]!;
   must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${uid}', 'credential', '${uid}', '${hash}')`, db);
 };
-for (const [key, name, held] of [['enid', 'Enid Enrol', true], ['pia', 'Pia Passkey', false], ['vic', 'Vic Viewer', false], ['lou', 'Lou Order', true]] as const) {
+for (const [key, name, held] of [['enid', 'Enid Enrol', true], ['pia', 'Pia Passkey', false], ['fay', 'Fay Address', false], ['vic', 'Vic Viewer', false], ['lou', 'Lou Order', true]] as const) {
   if (held) addManager(name, `${key}@e2e.test`); else addPlain(name, `${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `${key}.json`), JSON.stringify(state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`))));
 }
