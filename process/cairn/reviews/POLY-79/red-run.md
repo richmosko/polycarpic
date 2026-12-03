@@ -256,3 +256,11 @@ message naming PT-79h and no traceback (that build, c8c44303, is already in).
 `cd tests/workflow && python3 -m unittest test_docs_mermaid_linebreaks`: 3 ran, 2 red. `EveryDiagramParsesTests`:
 ARCH renders "Syntax error in text" (§3.1c, `;` in a sequence-diagram Note); SECURITY and DESIGN clean.
 `VendoredBundleIntegrityTests`: `docs/_assets/vendor/mermaid.min.js.sha256` does not exist yet (path proposed to devops-79).
+
+## Slice 17: docs CSP and the pages under it (seceng, review of 32dc13e5), at 5fd56708
+
+`cd tests/workflow && python3 -m unittest test_docs_csp_pages`: 6 ran, 4 red. Inline `<script>` bodies in
+DESIGN styled screens (e.g. sign-in-second-step.html line 9); 92 inline `onclick=` attributes, all in DESIGN;
+the served CSP is `script-src 'self'; connect-src 'self'`, missing `object-src 'none'`, `base-uri 'none'`,
+`frame-ancestors 'none'`; `sign-in-second-step.html#wrong` shows no `is-shown` state in headless Chrome's DOM
+(the CSP blocks the inline switcher). Green: a page count sanity check and the scanner's positive control.
