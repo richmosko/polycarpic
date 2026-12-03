@@ -22,7 +22,7 @@ case "$1" in
 esac
 `);
   chmodSync(join(bin, 'docker'), 0o755);
-  const r = spawnSync('bash', [ci('image.sh'), 'check', 'polycarpic:ci'], { cwd: ROOT, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, HOME: d, FAIL_ON: failOn } });
+  const r = spawnSync('bash', [ci('image.sh'), 'check', 'polycarpic:ci'], { cwd: ROOT, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, HOME: d, FAIL_ON: failOn, EXPECTED_ROUTES: '7' } });
   return { status: r.status, stderr: r.stderr, runs: existsSync(log) ? readFileSync(log, 'utf8').split('\0').filter(Boolean) : [] };
 }
 

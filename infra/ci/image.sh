@@ -49,6 +49,9 @@ case "$cmd" in
     ;;
   check)
     ref="${2:-polycarpic:ci}"
+    # POLY-186: the count comes in from the caller's environment (infra/ci/auth-route-count.mjs, run where the workspace is installed). This mode runs no host node, so the privileged `build` job needs no install.
+    routes="${EXPECTED_ROUTES:-}"
+    [[ "$routes" =~ ^[1-9][0-9]*$ ]] || { echo "image check: EXPECTED_ROUTES must be the route count (a positive integer without a leading zero), got '${routes}'" >&2; exit 1; }
     # build.yml pushes straight to the registry and keeps no local copy, so fetch the pushed digest (never a tag)
     case "$ref" in *@sha256:*) docker pull -q "$ref" >/dev/null ;; esac
     user="$(docker image inspect --format '{{.Config.User}}' "$ref")"
@@ -72,9 +75,6 @@ case "$cmd" in
     smoke="const m = await import('/app/apps/auth/node_modules/@poly/auth/src/index.ts');
       const a = await m.createAuth(m.authOptions({ secret: 'smoke-'.repeat(8), baseURL: 'https://smoke.invalid', tlsMode: 'real-domain', requireClientIp: true, mailer: { send: async () => {} } }));
       if (typeof a.handler !== 'function' || Object.keys(m.AUTH_ROUTES).length !== Number(process.env.EXPECTED_ROUTES)) process.exit(1);"
-    # POLY-186: the count comes in from the caller's environment (infra/ci/auth-route-count.mjs, run where the workspace is installed). This mode runs no host node, so the privileged `build` job needs no install.
-    routes="${EXPECTED_ROUTES:-}"
-    [[ "$routes" =~ ^[1-9][0-9]*$ ]] || { echo "image check: EXPECTED_ROUTES must be the route count (a positive integer without a leading zero), got '${routes}'" >&2; exit 1; }
     docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges -e EXPECTED_ROUTES="$routes" --entrypoint node "$ref" --input-type=module --eval "$smoke" >/dev/null 2>&1 \
       || { echo "image check: @poly/auth does not start in the built image" >&2; exit 1; }
     # POLY-168 R3.3 (seceng P3, P14): the common-password list and its licence ship, the image's own node loads the list, and web's

@@ -23,7 +23,7 @@ esac
   const r = spawnSync('bash', [ci('image.sh'), 'check', ref], {
     cwd: ROOT, encoding: 'utf8',
     // a hostile-looking environment: nothing of it may reach the container
-    env: { PATH: `${bin}:${process.env.PATH}`, HOME: d, ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'secret', GITHUB_TOKEN: 'secret' },
+    env: { PATH: `${bin}:${process.env.PATH}`, HOME: d, EXPECTED_ROUTES: '7', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'secret', GITHUB_TOKEN: 'secret' },
   });
   expect(r.status, r.stderr).toBe(0);
   expect(existsSync(log), 'image.sh check never ran docker run').toBe(true);
