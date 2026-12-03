@@ -39,3 +39,11 @@ Items left open when POLY-143 closed (2026-12-03), and the follow-ups that loop 
 - [ ] The limit-tests e2e leg took 138 s in CI for 3 tests (82 to 107 s before): find the setup cost.
 - [ ] A second `workflow_dispatch` on a branch cancels the first (`concurrency` group by ref); say so in WORKFLOW's CI-dispatch note.
 - [ ] Every other OPEN row of the two inventories (container-suite lock, redundancy audit, cost attribution and loop caps).
+
+## Comments
+
+### @team-lead — 2026-12-03
+
+Decided by the Principal (2026-12-03, at the close of POLY-143): build the `/finish-feature` skip of the tracker suite when `pnpm pre-pr` is green on the same sha. It is no longer an open question here. Also agreed as a working rule, not a build item: a hand-started CI run is for loops that change CI or its scripts, or a first full run of a large change; a small tested fix on an already-green branch goes straight to the PR.
+
+Found at the close of POLY-143: the telemetry receiver test file showed two separate timing faults in one day (the flush test, d7fc9c33; the session-vanish race, fixed in 7f615fea). If a third appears, review that file's timing-dependent tests as a set.

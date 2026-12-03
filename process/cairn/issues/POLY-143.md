@@ -1,7 +1,7 @@
 ---
 id: POLY-143
 title: CI and test-time follow-ups
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -127,3 +127,7 @@ Scope decided by the Principal (2026-12-03): test time first, five items, record
 ### @team-lead — 2026-12-03
 
 PR opened: https://github.com/richmosko/polycarpic/pull/192. Awaiting Validate. CI run 47200667417 on a7c02d79 was fully green; the finish gate passed at b67d4f4e. Follow-ups are on POLY-184 and POLY-185.
+
+### @team-lead — 2026-12-03
+
+Validate passed (qa-engineer: "validate green"; architect and seceng accept at a7c02d79); CI green on 8937cf2e. Merging via PR #192 on the Principal's word. Closing.
