@@ -102,12 +102,13 @@ describe('pre-pr --plan: derived from ci.yml, never listed (P1 to P3)', () => {
       expect(r.stdout + r.stderr).not.toContain('LEAKED');
     }
   });
-  it('P7 the gitleaks step is listed as skip with the reason "CI runs it over the PR range"; its step in ci.yml is untouched  [red if: the SKIP entry is dropped, or the reason changes (seceng 6)]', () => {
+  it('P7 the gitleaks step is listed as run (the local pinned gitleaks, with --redact), never skip; its step in ci.yml is untouched  [red if: the step stays in SKIP, or is dropped from the plan]', () => {
     const p = plan();
     const row = p.out.split('\n').map((l) => l.split('\t')).find((r) => r[1] === 'guard' && /gitleaks/i.test(r[2] ?? ''));
     expect(row, 'a gitleaks row in the guard plan').toBeDefined();
-    expect(row![0]).toBe('skip');
-    expect(row![3]).toContain('CI runs it over the PR range');
+    expect(row![0]).toBe('run');
+    expect(row![3]).toMatch(/--redact/);
+    expect(row![3]).not.toContain('CI runs it over the PR range');
   });
   it('P3 an unresolvable `${{ }}` in a step env is refused  [red if: the expression is passed through as text]', () => {
     const f = fixture((w) => { w.jobs.lint!.steps!.push({ name: 'Secret env', env: { X: '${{ secrets.NOPE }}' }, run: 'echo s' }); });
