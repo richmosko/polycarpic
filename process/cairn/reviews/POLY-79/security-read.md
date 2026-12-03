@@ -435,3 +435,44 @@ These guards control cost; they are not security controls. A wrapper script stil
 
 **Tests run here:** `test_test_run_guard_discover` 31 OK, run from `scripts/cairn/tests` at the branch tip, which contains e39dab6c and c699aafc.
 
+## Build review: 79f fixes
+
+Reviewed f3f0a513 (guards.py) and ed9824eb (board 403), both by implementation-lead, against qa's tests in dfa01128. **Verdict: accepted.** One non-blocking hardening is recommended below.
+
+### What the two commits do
+
+- **F3, the archive rename in a merge:** fixed. When there are accepted merge parents, every staged tracker file is now judged by the merge comparison first, renames included. The rename's HEAD source joins the baseline. Tested both ways: an archive move from `main` carrying two authors' comments passes, and a foreign header typed into the same merge is refused.
+- **F4, a done-flip brought in by a merge:** a `done` already present in an accepted parent is not counted as a flip. A done-flip typed into the merge, for an issue not done in any parent, is still refused. Both are tested. Forging that parent needs a forged remote-tracking ref, which is the known Q3 limit and nothing new.
+- **Foreign-header rule:** in a linked worktree, guard-commit refuses any added header whose author is not the committer's `git config user.name`. The main checkout keeps the "more than one author" rule.
+  - An unset `user.name` gives an empty committer name, so every header is refused. That fails closed.
+  - The lead committing in a teammate's worktree with `git -C` has the teammate's name, so the lead's own header is refused. That pushes the lead back to the main checkout, as intended.
+- **Board allocation refusal:** now 403 `refused` through a `LinkedWorktreeError` subclass. Other allocation errors keep 409.
+
+### Can a teammate switch off the foreign-header rule by renaming itself? Yes. What holds when it does
+
+`git config --worktree user.name architect`, then committing an `### @architect` comment, passes guard-commit. Nothing in the hook can tell a renamed teammate from the real architect: both are a valid role name in a linked worktree. What still holds:
+
+1. **The forgery is written into history.** The commit's author becomes `architect`. Anyone reading `git log` on the PR sees an architect commit coming from that teammate's worktree branch. Review is where it gets caught.
+2. **guard-push attributes the commit to the impersonated role.** The commit is judged against **architect's** `paths:`, not the teammate's. So the rename moves the teammate out of its own scope check. That is the same exposure as §0's forgeable `%an`, not a new one. The pre-push hook accepts it, because `architect` is a valid role under rule (a).
+3. **No server-side control sees agent identity.** Every agent pushes with one deploy key, as Part 1 Q2 says. Branch protection, the required checks, gitleaks and review do not depend on the name.
+
+So the rule stops the careless case: a teammate's pathspec commit sweeping up someone else's uncommitted comment, and the lead committing in a teammate's worktree. It does not stop a deliberate rename, and nothing local can. That is the same boundary every guard in this loop has.
+
+### Non-blocking hardening (recommended, small)
+
+- **Read the name git will actually record.**
+  - The check reads `git config user.name`. The commit's author can differ: `GIT_AUTHOR_NAME` in the environment, or `git commit --author`.
+  - With config `architect` and `GIT_AUTHOR_NAME=seceng`, an architect header passes, and the commit is recorded under `seceng`. That hides the impersonation from point 1 above.
+  - Fix: take the name from `git var GIT_AUTHOR_IDENT`, which applies the environment and config the way the commit does. If git exposes `--author` to the hook, refuse when it differs from config. I have not verified whether it does.
+  - About 3 lines and 1 test.
+- **Catch the author mismatch at write time.** `cairn comment --author` is free text. A teammate that writes `--author seceng-79` while its git name is `seceng` gets its own comment refused at commit. That fails closed, but the refusal comes late. In a linked worktree, `cairn comment` could refuse an `--author` that differs from `user.name`. About 5 lines.
+
+### Tests run here
+
+`test_guard_commit_merge` plus `test_tracker_write_path`: 43 OK, run from `scripts/cairn/tests` at the branch tip, which contains f3f0a513, ed9824eb and dfa01128.
+
+### Not verified
+
+- Whether git passes an `--author` override to the pre-commit hook's environment.
+- That the renaming scenario passes. It follows from the code (`committer` is read from config, and any role name is accepted). I did not run it.
+
