@@ -84,3 +84,17 @@ the cause. Assign first, then echo (`n="$(node …)"` fails the step under the d
 whole graph before any module body is evaluated, so nothing ran: no third-party code, and not the body of
 `route-policy.ts` either. No `node_modules` existed in the checkout. The app digest was pushed (the step before), but it
 has no scan, SBOM or attestation, so C-83's verify refuses it.
+
+## Final review @ `5fb82a75`
+
+**Verdict: accept. F1 and F2 closed.** Read: the diff `3556c9c0..5fb82a75` (`tests/ci/route-count-pins.test.ts` and the
+two count steps). Run: the touched `tests/ci` files (79 pass) and `tests/infra/build-pins-poly100.test.ts` (18 pass).
+
+- **F1 closed.** `route-count-pins.test.ts` pins `build`'s check to `needs.release-lint.outputs.<k>`, that output to a
+  step running `auth-route-count.mjs`, `release-lint` in `build.needs` and `release-lint` at `contents: read`. My mutant
+  (the `auth_routes` output deleted from `release-lint`) now fails "the real build.yml passes every pin". Not pinned:
+  that the count step follows the install. No pin is needed for that: without the install the step fails in
+  `release-lint` (F2), before anything is pushed.
+- **F2 closed.** Both count steps assign first and then echo, so under the default `bash -e` a failing script fails
+  the step in `release-lint` and in the `ci.yml` `image` job. The two fail-at-the-source tests, red at `ee89bd8b`, pass.
+- **Criterion 4 still met.** The change since `3556c9c0` is two `run:` bodies in unprivileged steps. `build` is unchanged.
