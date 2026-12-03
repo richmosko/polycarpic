@@ -347,3 +347,48 @@ The `cairn set` / `cairn close` refusal and the data-dir test (Part 1, Q4 condit
 - The rename-in-merge false refusal is from reading the branch order. I did not reproduce it.
 - That `git rev-parse --show-toplevel` inside a real pre-commit invocation names the worktree under every git env the hook receives. qa's `test_linked_worktree_hook_runs_that_worktrees_cairn` covers the common case.
 
+## Build review: 79g
+
+Reviewed at 01c7a917 (implementation-lead): `records.py` (`apply_patch`), `store.py`, `estimate.py` (`cmd_close`), `server.py`, `cli.py` and `lint.py`. **Verdict: accepted.** Part 1's Q4 conditions 1 and 2 are met. No blocking finding.
+
+**Q4 condition 1: the refusal sits in the shared write path.** Every frontmatter write goes through `apply_patch`, which now raises when `patch["status"] == "done"` and the record's directory is in a linked worktree. I traced the callers:
+- `cairn set` (`cli.py:263`);
+- `cairn close` (`estimate.py:596`), which also has its own data-dir check before anything else;
+- the board's issue POST and record POST (`server.py:662`, `:759`).
+
+The only other `write_record` caller in the CLI is the checklist-tick byte write, which cannot change `status:`.
+
+**Correction to Part 1:** `flow.py:459` is a read-side burn-chart count over git history, not a write path. Listing it as one was my mistake.
+
+`cairn new` and the board's create both go through `allocate_and_create_issue`, which refuses for a linked-worktree data dir. So creating an issue with `status: done` is refused too.
+
+**Q4 condition 2: judged on the data dir, not the cwd.** `apply_patch` tests `path.parent`; `cmd_close` and allocation test `data_dir`. Checked live at 01c7a917, with no tracker write left behind:
+
+| Attempt | Result |
+|---|---|
+| `cairn set POLY-79d status=done` in the seceng worktree | exit 1, refused, file unchanged |
+| `cairn new "probe"` in the seceng worktree | exit 1, allocation refused |
+| `cairn new "probe" --priority high` | exit 1, invalid priority (P0–P3) |
+| cwd outside any git repo, `--data-dir <seceng worktree>/process/cairn set POLY-79d status=done` | exit 1, refused |
+| Same cwd, `--data-dir … close POLY-79d` | exit 2, refused by the new data-dir check |
+| Board from the seceng worktree on 18766: `POST /api/issue/POLY-79d` `{"seen":null,"patch":{"status":"done"}}` | 403 `refused`, file unchanged |
+| The same with a `comment` in the payload | 403, and no comment appended: the refusal returns before the comment write |
+| Board `POST /api/issue` `{"title":"probe","status":"done"}` | 409 `allocation_failed`, no file |
+| Board patch to `in-progress` (positive case) | 200 |
+
+The board was stopped afterwards (SIGTERM, no listener left). `git status` was clean after every probe.
+
+The cwd-outside-git case stands in for "the lead in the main checkout with `--data-dir` into a worktree". qa's `test_set_status_done_with_the_worktree_data_dir_from_the_main_checkout_is_refused` and `test_close_with_the_worktree_data_dir_from_the_main_checkout_is_refused` cover that exact shape.
+
+**The board's done path (left unverified in Part 1): now closed.** Both POST routes refuse with 403 in a linked worktree and pass in the main checkout (qa tests both ways).
+
+**Layering.** These are cairn-side refusals. A hand-edit of `status: done` committed in a linked worktree is caught by guard-commit's done-flip check (79f). `--no-verify` remains the only way past both, as it is for every hook.
+
+**Other items.**
+- A stem in both `issues/` and `archive/issues/` is a `cairn check` **error**, as ruled.
+- The cross-branch duplicate check is a **warning** only. It reads local `refs/remotes/origin/*` with `ls-tree`, never raises, and has a 15 s timeout per call. That is right for a warning, and it cannot fail a required check.
+- Priority is checked at creation against P0–P3.
+- **Cosmetic:** the board answers 409 for an allocation refusal but 403 for a done refusal. Both are refusals, so 403 for both would be more consistent. Not blocking.
+
+**Tests run here.** `test_tracker_write_path` 23 OK, run from `scripts/cairn/tests` at 01c7a917. Not run: `test_estimation`, whose 6 failures at this sha the lead attributes to qa's fixture data (an archived PT-9 that the tests recreate). I did not check that attribution. When the fixed fixtures land, read `test_estimation` green against this build before the verdict.
+
