@@ -1,7 +1,7 @@
 ---
 id: POLY-79
 title: Tracker and worktree tooling follow-ups
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -11,7 +11,7 @@ labels: [tooling]
 priority: P2
 pr: https://github.com/richmosko/polycarpic/pull/191
 created: 2026-09-28
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 Umbrella for tooling gaps found while running the Plan team in parallel worktrees on 2026-09-28: issue-ID collisions, the hand-off location rule, priority validation at creation, and guard-push counting add-then-remove as a touch. Add further items here rather than filing one issue each.
@@ -106,3 +106,7 @@ Decision 8 (Principal, 2026-12-02): the close-cost under-count is not fixed in t
 ### @team-lead — 2026-12-02
 
 PR opened: https://github.com/richmosko/polycarpic/pull/191. Awaiting Validate.
+
+### @team-lead — 2026-12-03
+
+Validate passed; merging via PR #191 on the Principal's word ("merge, leave the criterion as written"). Closing. The unticked criterion (worktree teammates cannot reach shared temp/ or agent memory) stays as written: a harness limit.
