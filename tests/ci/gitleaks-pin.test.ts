@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { ROOT, steps, wfText, type Step, type Workflow } from './helpers.ts';
 
-const GITLEAKSIGNORE_SHA256 = 'bd01e1ba10a26a83089a00a54bdae0cef3a5b6f14c996ba5d70c374e68807722';
+const GITLEAKSIGNORE_SHA256 = 'a08a3535c61e7adf00ac376abf0c234b70b4a5ac2c9405dcee5566e7105212f4';
 
 const EXPECTED_STEP: Step = {
   name: 'gitleaks over the PR range (C-82)',
