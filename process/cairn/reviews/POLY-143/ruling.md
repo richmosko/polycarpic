@@ -55,7 +55,7 @@ The pre-PR check therefore runs the step "The running Compose is the pinned one"
 **Every step runs.** In each group, a failed step does not stop the steps after it. The check runs every planned step, then reports every failure at the end, each with its log tail, and exits 1 if any failed. CI stops a job at its first failure. Here one pass should show everything that would need a fix, so a cascade (a later step failing because an earlier one did) is noise worth accepting.
 - Test P9: a fixture plan with two failing steps in one job reports both, and the step between them still runs. Red: stop at the first failure.
 
-**Time.** Two groups run at once, `lint` and `cairn`, each logging to a file in the temporary checkout that is printed when its group fails. Each step's seconds are printed. Budget: 6 min on the reference Mac when every key is on, 3 min typical `(unmeasured)`. The builder records three runs in the PR. The budget is not enforced by a test.
+**Time.** Two groups run at once, `lint` and `cairn`, each logging to a file in the temporary checkout that is printed when its group fails. Each step's seconds are printed. Budget: 6 min on the reference Mac when every key is on, 3 min typical `(unmeasured)`. The PR records one run, with each step's printed seconds: the lead's finish-tier run, which is also the gate's one cairn run (PT-94 C9). No other full run is taken. The budget is not enforced by a test.
 
 **Tests (tests/ci/pre-pr.test.ts), each shown red:**
 - P1. With `--plan` and a set of keys, every `run:` step of `lint` and `cairn` is listed as run or skip. Red: delete a step's name from the derived list (a hard-coded list), or add a step to a fixture copy of ci.yml and see it missing.
