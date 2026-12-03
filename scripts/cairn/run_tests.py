@@ -198,7 +198,10 @@ def build_argv(python_exe: str, file_name, start_dir: str = "tests") -> List[str
 
 # unittest -v prints `test_x (mod.Class.test_x) ... skipped 'reason'` (a test
 # with a docstring prints the docstring line between name and `...`).
-_SKIP_LINE_RE = re.compile(r"^(?P<test>.+?) \.\.\. skipped '(?P<reason>.*)'\s*$", re.MULTILINE)
+#
+# The reason is printed with repr(): single quotes, or DOUBLE quotes when the
+# text itself contains an apostrophe -- accept either.
+_SKIP_LINE_RE = re.compile(r"^(?P<test>.+?) \.\.\. skipped (?P<q>['\"])(?P<reason>.*)(?P=q)\s*$", re.MULTILINE)
 
 
 def parse_skips(stderr: str) -> List[Tuple[str, str]]:

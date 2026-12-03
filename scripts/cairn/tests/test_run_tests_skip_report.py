@@ -33,6 +33,18 @@ class ParseSkipsTests(unittest.TestCase):
             [("test_a (test_x.T.test_a)", "no Chrome found"), ("A docstring line.", "CDN unreachable")],
         )
 
+    def test_a_reason_with_an_apostrophe_is_printed_in_double_quotes_and_still_parsed(self):
+        """unittest uses repr(): a reason containing `'` comes out as "...", not '...'."""
+        err = (
+            "test_a (test_x.T.test_a) ... skipped \"POLY-8's scenario isn't exercised here\"\n"
+            "test_b (test_x.T.test_b) ... skipped 'plain reason'\n"
+        )
+        self.assertEqual(
+            run_tests.parse_skips(err),
+            [("test_a (test_x.T.test_a)", "POLY-8's scenario isn't exercised here"),
+             ("test_b (test_x.T.test_b)", "plain reason")],
+        )
+
     def test_no_skips_gives_nothing(self):
         self.assertEqual(run_tests.parse_skips("test_b (test_x.T.test_b) ... ok\n\nRan 1 test\n\nOK\n"), [])
 
