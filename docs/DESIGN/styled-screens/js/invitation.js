@@ -1,0 +1,1 @@
+(function(){var set=function(){var s=location.hash.slice(1),all=document.querySelectorAll(".auth-state"),hit=null;all.forEach(function(e){if(e.dataset.state===s)hit=e;});hit=hit||all[0];var n=hit.dataset.state;all.forEach(function(e){e.classList.toggle("is-shown",e.dataset.state===n);});};addEventListener("DOMContentLoaded",set);addEventListener("hashchange",set);})();

@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../screen.css">
 <style>.kv-row .kv-value { display: block; flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; text-align: right; }</style>
-<script>(function(){var set=function(){var s=location.hash.slice(1),all=document.querySelectorAll(".auth-state"),hit=null;all.forEach(function(e){if(e.dataset.state===s)hit=e;});hit=hit||all[0];all.forEach(function(e){e.classList.toggle("is-shown",e===hit);});};addEventListener("DOMContentLoaded",set);addEventListener("hashchange",set);})();</script>
+<script src="js/auth-state.js"></script>
 </head>
 <body>
 <!-- The two emails an owner's offer sends, drawn as a mail client shows them. Fixed text; the only variable parts are the inviter's display name and the entity's name, in the subject and the body alike, inserted as plain text with line breaks and control characters stripped, capped in length and never made into links, plus the role and its fixed sentence. No other entity detail (no members, amounts or accounts). Exactly one link, the invitation link, which opens the invitation page (invitation.html); no decline or unsubscribe link and no tracking image. One email for everyone: the text never depends on whether the address has an account. The body's role line reads "to see … as a viewer", "to help manage … as a manager" or "to own … as an owner". States by URL hash: #invite (default; an invitation to someone who is not a member), #offer (a role offer to a seated member). -->
