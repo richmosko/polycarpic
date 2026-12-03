@@ -235,3 +235,10 @@ The family sits in the seed commit (`seed_extra`): see the finding below.
 Finding at f78a5b25 (not covered by a test): a push whose commits FILE a new sub-issue is refused, even
 for the lead (`pre-push: PT-79h is in your working tree but not in origin's copy ... run git fetch`), because the
 new issue file is not yet in the remote-tracking copy. Filing sub-issues on the feature branch is the lead's normal move.
+
+## Slice 14: filing a new issue is not staleness (lead's rule), hook at f78a5b25
+
+`cd scripts/cairn/tests && python3 -m unittest test_hook_pre_push.FilingANewIssueTests`: 3 ran, 1 red. The lead
+filing PT-79d from the main checkout is refused today (`1 != 0`, "PT-79d ... run git fetch origin"); red. Green and
+held: the same push from a linked worktree, and an agent-authored commit adding an issue file pushed from the main
+checkout, are both refused naming PT-79d and "git fetch origin".

@@ -181,6 +181,33 @@ class AuthorHoldingSeveralIssuesTests(PushRepo):
         self.assertRefused(r, "tests/x.py")
 
 
+class FilingANewIssueTests(PushRepo):
+    """An issue file absent from origin's copy is a FILING, not staleness, only
+    when the push comes from the main checkout, the commit adding the file is in
+    the pushed range, and that commit's author is not an agent."""
+
+    def file_issue(self, data_dir, where, as_author):
+        write_issue(data_dir, "PT-79d", "qa-engineer", paths=("tests/**",), parent="PT-79")
+        git(where, "add", "-A")
+        git(where, "commit", "-q", "-m", "file PT-79d", "--no-verify", env=author_env(as_author))
+
+    def test_the_lead_filing_a_sub_issue_from_the_main_checkout_passes(self):
+        self.file_issue(self.data_dir, self.root, "richmosko")
+        r = self.push(self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_the_same_push_from_a_linked_worktree_is_refused_with_the_fetch_message(self):
+        wt = self.linked()
+        self.file_issue(wt / "process" / "cairn", wt, "richmosko")
+        r = self.push(wt)
+        self.assertRefused(r, "PT-79d", "git fetch origin")
+
+    def test_an_agent_authored_commit_adding_an_issue_file_is_refused_from_the_main_checkout(self):
+        self.file_issue(self.data_dir, self.root, "qa-engineer")
+        r = self.push(self.root)
+        self.assertRefused(r, "PT-79d", "git fetch origin")
+
+
 class ScopeSourceTests(PushRepo):
     def test_paths_widened_in_the_working_tree_only_is_refused(self):
         self.commit(self.root, "qa-engineer", "lib/stray.py")
