@@ -1,0 +1,161 @@
+# POLY-79 — gate-1 ruling: tracker, guard and local-server tooling
+
+Owner: architect (POLY-79b). Base: `01153013`. All items below are decided by the Principal. Security conditions are seceng-79's. The draft and the three security reads are hand-off files, not tracked; this file is the record.
+
+## 0. What these guards are
+
+`guard-commit` (pre-commit), the new `pre-push` hook and `guard-push` are **carelessness guards**:
+- `--no-verify` skips both hooks.
+- The author name is forgeable.
+- `guard-push` takes its scope from issue files the audited agent can edit.
+- All agents push with one deploy key and run as one OS user, so per-agent attribution cannot be made to hold.
+
+The controls that hold against a hostile actor are branch protection, the strict `cairn` check, gitleaks over every commit, and review. SECURITY does not rely on these guards. Every rule below is judged against a careless actor.
+
+**Git name rule (applies to Q2, Q4, the hook).** A teammate's git `user.name` is its **role name exactly**, the `name:` field of `.claude/agents/<role>.md`. It is set with `git config --worktree`. A suffix such as `-79` lives only in the mailbox name.
+
+**Linked-worktree test (shared by Q1, Q4, the hook).** A path is in a linked worktree iff `git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`, run with `cwd` set to that path. For cairn writes, the path tested is the **data dir**, never the process cwd. The helper is `is_linked_worktree(path)`, added to `scripts/cairn/worktree_root.py`. `cairnlib`, `guards.py` and the hook import that one helper; nobody writes a second copy.
+
+**Refusal tests.** Every refusal test asserts the exit code **and** the path or name in stderr. Each is shown red against the code at `01153013` before the build, and each refusal has a positive case beside it.
+
+## Q1. Issue-ID allocation across worktrees — 79g (`lint.py`, `store.py`, `cli.py`)
+
+1. Allocation (`cairn new`, sub-issue letters, the board's `POST /api/issue`) refuses when the data dir is in a linked worktree. The message tells the agent to hand the draft to the lead. Outside git, allocation is allowed. The refusal lives in the shared allocation path (`store.py`), so the board inherits it. The board returns its existing error shape, with no new handling in `server.py`.
+2. A cross-branch duplicate **warning** in `cairn check` and after `cairn new`. For each `refs/remotes/origin/*`, run `git ls-tree --name-only <ref> process/cairn/issues/ process/cairn/archive/issues/`. Warn on a stem present on two refs and absent from `origin/main`, whose `title:` differs. It is never an error, because it would fail one PR on another branch's push.
+3. An **error** in `cairn check` for one stem present in both `issues/` and `archive/issues/`, if not already enforced.
+4. Git's add/add conflict at merge stays the backstop.
+
+Tests:
+- `cairn new` in a linked worktree → refused, no file written.
+- `--data-dir <worktree>` from the main checkout → refused.
+- The main checkout → allocates.
+- Two refs with the same stem and different titles → warning naming both refs; the same title → no warning.
+- A stem in both `issues/` and `archive/issues/` → error.
+
+## Q2. `guard-push` — 79f (`guards.py`)
+
+1. **Per-commit rule stays.** Merges are not squashed, so a path added and then reverted is in `main`'s history. The stderr report splits paths into "in the net diff" and "touched, then reverted — still in history". An already-pushed false positive goes to the lead and the Principal; the assignee has no waiver.
+2. **Merge commits are judged.** For merge commits in range, add the paths from `git log --merges --cc --name-only`, attributed by the merge's own author. Feed them into **both** the touched set and `_files_added_by_author`.
+3. **Own-file allowance.** `process/cairn/issues/<ID>.md`, and each same-parent, same-assignee sibling's own file, are allowed. The parent's issue file and `archive/issues/<ID>.md` are not.
+4. **`--head <sha>`.** The range is `merge-base(<main-ref>, <sha>)..<sha>`, with `HEAD` used nowhere when the flag is given. The default stays `HEAD`.
+5. **The parent's `paths:` are not unioned** into a sub-issue's. When work moves, the lead runs `cairn set <sub> paths=…` before the push.
+
+Tests:
+- An evil merge by the assignee adding an out-of-scope file → exit 1.
+- An evil merge adding a non-tracker file under `process/` → refused as a leaked hand-off.
+- A conflicted merge of `main` resolved verbatim → passes.
+- An add-then-revert → exit 1, listed under "still in history".
+- The own file and a sibling's file → pass; the parent's file → exit 1.
+- `--head` on a sha other than HEAD, where that sha carries a stray and HEAD is clean → exit 1.
+
+## Q2b. `pre-push` hook — 79i (`.githooks/pre-push`, `hooks_push.py`)
+
+A shim plus a `cairn hook-pre-push` subcommand. Git passes one stdin line per ref: `<local ref> <local sha> <remote ref> <remote sha>`.
+
+1. **Shim.** It resolves `cairn.py` from `git rev-parse --show-toplevel`, the worktree where the hook runs, never from its own location. It passes through, without calling cairn, every remote ref outside `refs/heads/feature/`: tags, deletes (local sha all zeros), `phase/*`, `metrics`. There are two exceptions:
+   - A remote ref `refs/heads/worktree-*` → refused.
+   - On a `feature/*` push from a linked worktree, a missing `cairn.py` or a missing `hook-pre-push` subcommand → refused with "merge main". In the main checkout, the missing-`cairn.py` case exits 0, as `pre-commit` does.
+2. **Non-fast-forward.** For `feature/*`, a remote sha that is not all zeros and is not an ancestor of the local sha (`git merge-base --is-ancestor`) → refused.
+3. **Family.** The family id comes from the remote ref (`feature/poly-79-…` → `POLY-79`). Lettered branch names use the same parser as `check_feature_branch_invariant.py`, fixed there (79f) and imported.
+4. **Selection by commit author, not pusher.** Collect the distinct `%an` in `merge-base(origin/main, <local sha>)..<local sha>`.
+   - Each author equal to a family issue's `assignee:` → run `guard-push --head <local sha>` for that issue.
+   - An author whose email is `*@agents.polycarpic.local` and who holds no family issue → refused: "you hold no issue on feature/<id>".
+   - Other authors (the Principal's `richmosko`) select nothing.
+   - So the lead's push of a teammate's commits is audited, and the lead's and the Principal's own commits pass.
+5. **Scope source.** Read `paths:`, `assignee:` and the siblings from `refs/remotes/origin/<feature-branch>`.
+   - Issue present in the working tree, with a matching assignee, but absent from that ref → refused: "run `git fetch origin <branch>` and push again".
+   - Ref missing, in a linked worktree → refused.
+   - Ref missing, in the main checkout → working tree, with a warning.
+6. **Identity.**
+   - Refuse when `git config --local user.name` (the shared `.git/config`) is set at all.
+   - In a linked worktree, refuse when `git config --worktree user.name` is unset, or is not a role stem in `.claude/agents/*.md`.
+7. `--no-verify` needs the lead's word; the protocol text says so (79h).
+
+**`core.hooksPath`.** The shared `.git/config` holds an absolute path today. Resolving `cairn.py` per worktree (item 1) makes the absolute and relative values behave alike, so `.claude/settings.json` is unchanged. The `pre-commit` shim gets the same resolution (79f).
+
+**Tests (red on the fault unless marked positive):**
+- A role-named author touching a stray file → refused.
+- The lead (`richmosko`) pushing a teammate's stray commit → refused.
+- An agent-email author with no family issue → refused.
+- A suffixed or non-role worktree `user.name` → refused.
+- A local-scope `user.name` set → refused.
+- Issue present locally but absent from the stale remote copy → refused.
+- A linked worktree with no remote-tracking ref → refused.
+- `paths:` widened in the working tree only → refused.
+- A `worktree-*` remote ref, including through `push.default=current` → refused.
+- A non-fast-forward push to `feature/*` → refused.
+- A pushed sha other than HEAD carrying a stray → refused.
+- A linked worktree's hook runs that worktree's `cairn.py` under the absolute `hooksPath`.
+- Positive cases: a clean push passes; a `phase/*` push from a tree without the subcommand passes; tag and delete pushes pass.
+
+## Q3. `guard-commit` and merges — 79f (`guards.py`)
+
+1. Find the merge state with `git rev-parse --git-path MERGE_HEAD`. Parse every line (an octopus merge has several) and judge each parent on its own.
+2. Accept a parent only if it is **reachable from a remote-tracking ref** (`git for-each-ref --contains <sha> refs/remotes/origin` returns at least one line). Code and docs say "reachable from a remote-tracking ref", never "pushed". An unaccepted parent is ignored, and today's HEAD-only rule applies.
+3. Per staged tracker file, the baseline header multiset is the per-line **maximum** over `HEAD:<path>` and each accepted `<parent>:<path>`. Added headers are the staged headers minus the baseline, both as multisets. More than one author → refuse, as today.
+4. MERGE_HEAD only. `CHERRY_PICK_HEAD`, `REVERT_HEAD` and `merge --squash` keep the HEAD-only rule.
+5. Known limit, unchanged: edits to the **body** of another author's existing comment are not seen.
+
+Tests:
+- A foreign header in neither parent → refused, author named.
+- MERGE_HEAD forged to a sha reachable from no remote-tracking ref, carrying a foreign header → refused.
+- An octopus merge where only an unreachable parent carries the header → refused.
+- Positive: a conflicted merge of `main` passes, **in a linked worktree** and in the main checkout.
+
+## Q4. Lead identity and the done-flip — 79g (write path), 79f (`guard-commit`), 79h (skills)
+
+1. Any write of `status: done` refuses when the data dir is in a linked worktree. The refusal is in the shared frontmatter write path, so it covers `cairn set`, `cairn close` (`estimate.py`), `flow.py` and the board's `POST /api/issue/<id>`.
+2. `guard-commit` refuses a commit in a linked worktree whose staged diff changes `status:` to `done` in any issue file.
+3. `merge-pr` and `finish-feature` state it: the lead commits from the main checkout. `git -C <worktree>` takes that worktree's identity and does not count as the main checkout.
+
+Tests:
+- `cairn set status=done` in a linked worktree → refused, file unchanged.
+- The same for `cairn close`.
+- One test per other entry point that can write `done`.
+- `--data-dir <worktree>` from the main checkout → refused.
+- A hand-edited `done` committed in a linked worktree → `guard-commit` refuses.
+- Positive: the main checkout passes.
+
+## Q5. `test_run_guard` — 79h (`.claude/hooks/_test_run_shared.py`)
+
+A `unittest discover` is allowed only when **every** runner invocation on the line passes all three checks:
+- it gives **exactly one** start dir, in any of the forms `-s X`, `-sX`, `--start-directory X`, `--start-directory=X`, or the first positional after `discover`;
+- that dir, after stripping a leading `./` and a trailing `/`, equals an entry of the closed list `("tests/infra/ops", "tests/infra/operator")`;
+- it has no `..` segment and is not absolute.
+
+Add a new `find_all_runner_invocations`. `find_runner_invocation` stays as it is, because `test_run_record` and `loop_stats` share it. A coupling test fails when the list and `ci.yml`'s `discover -s` lines differ. `TEST_CMD_TOKENS` and `.claude/settings.json` are unchanged.
+
+Tests:
+- The five forms with an allowed dir → pass.
+- `..` → refused; an absolute path → refused.
+- `discover -s tests` → refused; `run_tests.py` → refused.
+- Two `-s` → refused; a positional dir plus `-s` → refused.
+- An allowed run chained with `&& cd scripts/cairn && python3 -m unittest discover -s tests` → refused.
+- The coupling test.
+
+## Q6. Mermaid and the two local servers — 79e
+
+In build order:
+1. **Request checks, both servers** (`scripts/serve-docs.py`, `scripts/cairn/cairnlib/server.py`):
+   - a present `Origin` that is not the server's own loopback origin → 403;
+   - a `Host` that is not `127.0.0.1:<bound port>` or `localhost:<bound port>` → 421, on GET as well as POST;
+   - a POST without `Content-Type: application/json` → 415.
+   Tests per server: foreign `Origin` → 403; `text/plain` → 415; foreign `Host` → 421 on POST and GET (the board's SSE stream included); same-origin → 200. Existing board POST tests that lack the header are fixed (79c).
+2. **One dispatch run** (`gh workflow run ci.yml --ref <branch>`), with `test_docs_mermaid_linebreaks.py` printing why it skipped. It runs **before step 4 lands on the branch**.
+3. **Vendored Mermaid.**
+   - Commit the UMD build pinned to one exact version at `docs/_assets/vendor/mermaid.min.js`, un-ignored for that one file.
+   - `vendor-mermaid.sh` checks the download against a committed sha256 derived from npm's `dist.integrity` for that version before writing. It no longer overwrites `mermaid-init.js`.
+   - The **current** loader is ported to `window.mermaid`.
+   - If step 2 shows Chrome missing on the runner, add an install step to the job.
+4. **CSP** on the docs server: `Content-Security-Policy: script-src 'self'; connect-src 'self'`. It lands with or after step 3.
+5. **`securityLevel: "strict"`.** No doc uses a `click` directive. If the line-break test shows `<br/>` lost under strict, step 5 is dropped and goes back to the lead.
+
+## Not verified
+
+- That a clean `git merge` runs `pre-merge-commit` and not `pre-commit`, and that `git -C <worktree> commit` takes that worktree's identity. Both are documented git behaviour; neither was run.
+- That `pre-push` runs with the cwd at the worktree root, and that `git pull --rebase origin <branch>` updates `refs/remotes/origin/<branch>`. Documented; not run.
+- The `--cc --name-only` output on a real evil merge.
+- Why the Mermaid test skips on CI.
+- Whether gitleaks flags the bundle, and whether `<br/>` survives strict mode.
+- What wrote the absolute `core.hooksPath`.
+- Line and test counts in the draft were estimates.
