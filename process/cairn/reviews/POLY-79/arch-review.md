@@ -53,3 +53,24 @@ Verdict: **accept once F3 and F4 are fixed.** Both are small, and both are false
 **Notes, no change required:**
 - `_merge_commit_paths` runs twice per `guard-push` (once for each set). That costs time only.
 - `_status_of` takes the first `status:` line in the file, which is always the frontmatter's, so a comment body is never read as the status.
+
+## POLY-79g at 01c7a917 (tracker write path)
+
+Verdict: **accept.** One minor finding (F5), which does not block.
+
+| Ruling item | Result | Evidence |
+|---|---|---|
+| Q1.1 allocation refused by data-dir location | Matches | `store.refuse_in_linked_worktree`, called at the top of `allocate_and_create_issue`, the one path for `cairn new`, sub-issue letters and the board's `POST /api/issue` |
+| Q1.2 cross-branch warning | Matches | `store.cross_branch_duplicate_warnings` (two or more refs, not on `origin/main`, titles differ) from `cmd_check`; `allocation_collision_warnings` after `cmd_new` |
+| Q1.3 live-and-archived stem error | Matches | `lint.check_repo` |
+| Q4.1 done-flip refused in the shared write path | Matches | `records.apply_patch` raises when `status: done` targets a file in a linked worktree. Every status writer goes through it: `cli.py` `set`, `estimate.py` `close` (which also refuses up front, exit 2), and `server.py` (both endpoints answer 403). `flow.py:459` reads history and writes nothing, so it needs no guard; the checklist toggle (`cli.py` `write_record`) never touches `status:` |
+| Q4 data dir, not cwd | Matches | `apply_patch` tests `path.parent`; `close` tests `data_dir` |
+| Priority at creation | Matches | `cmd_new` refuses a priority outside `PRIORITIES` (P0–P3) before allocating |
+
+**The live-and-archived-stem error reaches the right places.** It is raised in `check_repo`, so it shows in `cairn check` (CI) and the board's `check` payload. It does not block allocation, `close`, or any write. A real tree cannot hold both copies: archiving is a move, and a half-done move is exactly what the error should surface. With both present, `find_record_path` could resolve one id to two files. The 6 `test_estimation` failures come from fixtures that hold a state the tracker cannot produce, so the fixtures change and the rule stays.
+
+**F5 (minor, does not block): the board answers a worktree allocation refusal with 409 `allocation_failed`.** `server.py` `_create_issue` routes it through the plain-`CairnError` fallback, whose comment calls it transient and retryable. It is neither. Map it to 403 `refused`, as the done-flip refusal already is: give the refusal its own `CairnError` subclass and catch it first. The board normally runs from the main checkout, so this is rarely reached.
+
+**Notes:**
+- `origin_issue_stems` makes one `ls-tree` call per remote-tracking ref on every `cairn check`, plus one `git show` per candidate duplicate. That is cheap at today's few dozen refs, and it grows with stale refs that are never pruned (unmeasured).
+- Two branches that both edit an existing branch-only issue's title will warn. That is acceptable for a warning.
