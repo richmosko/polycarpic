@@ -123,7 +123,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # The docs load only same-origin script (the pinned, vendored Mermaid)
         # and talk only to this server: a hostile script can neither be
         # injected inline nor send what it reads anywhere else.
-        self.send_header("Content-Security-Policy", "script-src 'self'; connect-src 'self'")
+        # Also: no plugins, no re-pointed relative URLs, no framing (a framed
+        # comment form would post same-origin), and images/fonts only from here
+        # or inline data (closes CSS-driven fetches to another host).
+        self.send_header(
+            "Content-Security-Policy",
+            "script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+            "frame-ancestors 'none'; img-src 'self' data:; font-src 'self'",
+        )
         super().end_headers()
 
     def _refuse(self, status: int, message: str) -> None:
