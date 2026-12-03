@@ -16,6 +16,7 @@ from cairnlib.errors import CairnError, ConflictError
 from cairnlib.records import LIST_FIELDS, NULLABLE_FIELDS, _split_csv, append_comment, apply_patch, checklist_items, parse_frontmatter, parse_issue, read_record, split_comments, write_record
 from cairnlib.config import load_config, resolve_data_dir
 from cairnlib.store import _dir_glob, _id_sort_key, _record_schema_for_path, _RECORD_FIELD_ORDER, allocate_and_create_issue, allocation_collision_warnings, cross_branch_duplicate_warnings, find_issue_path, find_record_path, is_archived_path
+from cairnlib.hooks_push import cmd_hook_pre_push
 from cairnlib.guards import TITLE_CHAR_CAP, check_budgets, cmd_gate, cmd_guard_commit, cmd_guard_push, uncommitted_comment_authors
 from cairnlib.lint import check_repo
 from cairnlib.snapshot import build_snapshot_markdown
@@ -680,6 +681,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_guard_push.add_argument("id")
     p_guard_push.add_argument("--head", default=None, help="judge this sha instead of HEAD (range: merge-base(main, sha)..sha)")
     p_guard_push.set_defaults(func=cmd_guard_push)
+
+    p_hook_push = sub.add_parser("hook-pre-push", parents=[common], help="pre-push hook body (POLY-79): reads git's ref lines on stdin")
+    p_hook_push.add_argument("hook_args", nargs="*")
+    p_hook_push.set_defaults(func=cmd_hook_pre_push)
 
     p_close = sub.add_parser("close", parents=[common], help="close a sub-issue (POLY-3): pull actuals, write ratio/bloat, append a calibration record")
     p_close.add_argument("id")

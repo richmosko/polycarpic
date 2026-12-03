@@ -712,9 +712,13 @@ def cmd_guard_push(args: argparse.Namespace) -> int:
     # POLY-79 ruling Q2 item 3: the assignee's own issue file, and each
     # same-parent, same-assignee sibling's own file, are always allowed;
     # the parent's file and archive/issues/<ID>.md are not.
-    own_files = {_issue_rel_path(root, data_dir, args.id)}
+    # `scope_rel_dir` (the pre-push hook): the issues were materialised from
+    # origin's copy into a temp dir, so the repo-relative name is given.
+    scope_rel = getattr(args, "scope_rel_dir", None)
+    own_path = (lambda sid: f"{scope_rel}/issues/{sid}.md") if scope_rel else (lambda sid: _issue_rel_path(root, data_dir, sid))
+    own_files = {own_path(args.id)}
     if parent is not None:
-        own_files |= {_issue_rel_path(root, data_dir, sid) for sid in _sibling_ids(data_dir, args.id, parent, assignee)}
+        own_files |= {own_path(sid) for sid in _sibling_ids(data_dir, args.id, parent, assignee)}
     own_files.discard(None)
     head = getattr(args, "head", None) or "HEAD"
     resolved = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}"], cwd=root, capture_output=True, text=True)

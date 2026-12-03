@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Pre-push guard (POLY-79, ruling Q2b). Installed by `git config core.hooksPath
+# .githooks`. Git passes one stdin line per ref:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# This shim passes through everything outside refs/heads/feature/ (tags,
+# deletes, phase/*, metrics), refuses refs/heads/worktree-*, and hands the
+# feature/* lines to `cairn hook-pre-push` of the worktree the hook runs in
+# (never of the shim's own location). A carelessness guard: --no-verify skips it.
+set -u
+zero="0000000000000000000000000000000000000000"
+feature_lines=""
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${remote_ref:-}" ] || continue
+  case "$remote_ref" in
+    refs/heads/worktree-*)
+      echo "pre-push: refusing to push $remote_ref -- a worktree-* branch is local scaffolding; push HEAD:feature/<id>-<slug> instead" >&2
+      exit 1 ;;
+    refs/heads/feature/*)
+      case "$local_sha" in
+        "$zero"|"${zero}${zero}") continue ;;
+      esac
+      feature_lines="${feature_lines}${local_ref} ${local_sha} ${remote_ref} ${remote_sha}
+" ;;
+  esac
+done
+[ -n "$feature_lines" ] || exit 0
+
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+git_dir="$(cd "$top" && git rev-parse --git-dir 2>/dev/null)"
+common_dir="$(cd "$top" && git rev-parse --git-common-dir 2>/dev/null)"
+linked=0
+if [ "$(cd "$top" && cd "$git_dir" && pwd -P)" != "$(cd "$top" && cd "$common_dir" && pwd -P)" ]; then
+  linked=1
+fi
+
+cairn_py="$top/scripts/cairn/cairn.py"
+if [ ! -f "$cairn_py" ]; then
+  if [ "$linked" = 1 ]; then
+    echo "pre-push: $cairn_py is missing in this linked worktree -- merge main into your branch, then push again" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+err="$(printf '%s' "$feature_lines" | (cd "$top" && python3 "$cairn_py" hook-pre-push "$@") 2>&1 >/dev/null)"
+rc=$?
+[ -z "$err" ] || printf '%s\n' "$err" >&2
+if [ "$rc" -eq 2 ] && printf '%s' "$err" | grep -q "invalid choice"; then
+  if [ "$linked" = 1 ]; then
+    echo "pre-push: this branch's cairn has no hook-pre-push -- merge main into your branch, then push again" >&2
+    exit 1
+  fi
+  exit 0
+fi
+exit "$rc"
