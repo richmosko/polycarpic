@@ -145,3 +145,25 @@ describe('F10 nothing e2e reaches the release', () => {
     expect(offending(files)).toEqual([]);
   });
 });
+
+// seceng's last pin on item 2: the F11 equality test compares configs and cannot see command-line flags. A preview started with --host binds beyond localhost,
+// and a LAN client would then pick its own address. Every `vite preview` command the e2e harness starts carries no --host (nor -h, nor --host=...).
+describe('the e2e preview commands carry no --host', () => {
+  const HARNESS = ['apps/web/tests/e2e/serve.ts', 'apps/web/tests/e2e/providers.ts'];
+  /** The quoted-argument lists in a source text that contain 'preview', as arrays of their words. */
+  const previewCommands = (src: string): string[][] => [...src.matchAll(/\[([^\]\n]*'preview'[^\]\n]*)\]/g)].map((m) => [...m[1]!.matchAll(/'([^']*)'/g)].map((w) => w[1]!));
+  const hostFlags = (cmd: string[]) => cmd.filter((w) => /^(--host(=.*)?|-h)$/.test(w));
+  it('serve.ts and providers.ts start previews, and none has --host  [red if: --host is added to a preview command]', () => {
+    const all = HARNESS.flatMap((f) => previewCommands(read(f)));
+    expect(all.length, 'both harness files start a preview').toBeGreaterThanOrEqual(2);
+    for (const cmd of all) expect(hostFlags(cmd), cmd.join(' ')).toEqual([]);
+  });
+  it('the detector can fail: --host, --host=0.0.0.0 and -h in a copy of a preview command are found  [red if: the pattern matches nothing]', () => {
+    const src = read('apps/web/tests/e2e/serve.ts');
+    for (const flag of ["'--host'", "'--host=0.0.0.0'", "'-h'"]) {
+      const bad = src.replace("'--strictPort']", `'--strictPort', ${flag}]`);
+      expect(bad).not.toBe(src);
+      expect(previewCommands(bad).flatMap(hostFlags).length, flag).toBe(1);
+    }
+  });
+});
