@@ -165,3 +165,27 @@ I read the code only; nothing was run. **Verdict: accept.** The built S2 matches
     - Run 4's local leg walls were 165 s, 104 s and 31 s, against the 360 s warn and 480 s fail of the 600 s cap.
     - The ruling's measure is the CI dispatch run's e2e step, browser install included, which a local wall does not show. The two shards stay unless that step passes 360 s.
     - If it ever does, the leg guard warns on its own and fails at 480 s. No further check is needed for this loop.
+
+---
+
+# S2 addendum as built: 09728fe4..2a38c27e
+
+I read the code only; nothing was run. **Verdict: accept.** The built addendum matches the ruled one.
+
+35. **(a) The positive control: `slot-waits.mjs`, bf118e64 and 2a38c27e.** The calls file is the third argument and its form is optional. Without it, the check fails closed with "no calls file given" unless the e2e step skipped itself.
+    - With `E2E_STEP_SKIPPED` exactly `1`, the control is skipped. The list and any waits file are still checked; tests at lines 177 and 182 pin that.
+    - Otherwise a line that does not parse fails the check, and at least one line must carry a non-empty string `path`.
+    - The `ci.yml` step passes `.auth/slot-calls.jsonl`. It sets no marker of its own, so the marker can only come from the job environment, where the e2e step's early exit writes it. The test at line 219 pins that.
+    - The first-line usage comment still shows two arguments; that is cosmetic.
+36. **(b) The list's own keys.** A blank or whitespace `byTitle` key, or a reason that is not a non-empty string, refuses the whole list before any wait is read, and so even with no waits.
+37. **Red tests, 3412dc06 and a9c7bf6f.** Every ruled red case is present:
+    - the missing, empty, newline-only and `x`-only calls files fail;
+    - an unparsable line beside a good one fails;
+    - lines with no path fail;
+    - the marker `1` passes, and eight other values fail, `true` among them;
+    - a calls file with no waits file passes;
+    - a blank key and an empty or null reason fail.
+
+    The static pin matches `support.ts`'s `appendFlow('slot-calls.jsonl', { path` and the step's exact three-argument command. A self-check shows that pin rejects both the two-argument call and a renamed file.
+38. **Run 5.** All three legs were green, with 76, 44 and 3 calls lines, and `slot-waits` exited 0 on each. The control is live on every leg, the rate-limit leg included, so no exemption is needed.
+39. **The `/finish-feature` skip clause (item 1/P8)** is deferred to a follow-up issue, by the Principal's decision. Tests pin its text, so it is not lost; until the issue lands, `/finish-feature` still runs the cairn suite after `pre-pr`.
