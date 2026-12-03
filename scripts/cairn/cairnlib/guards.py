@@ -714,8 +714,18 @@ def cmd_guard_push(args: argparse.Namespace) -> int:
         if other_path is None:
             continue
         other_fm, _ = parse_frontmatter(other_path.read_text(encoding="utf-8"))
-        if isinstance(other_fm.get("paths"), list):
-            allowed_globs += other_fm["paths"]
+        other_paths = other_fm.get("paths")
+        if other_paths is None:
+            continue
+        if not isinstance(other_paths, list):
+            print(f"guard-push: {other}'s paths: must be a list, got {type(other_paths).__name__}", file=sys.stderr)
+            return 2
+        for idx, entry in enumerate(other_paths):
+            ok, reason = validate_path_glob(entry)
+            if not ok:
+                print(f"guard-push: {other}'s paths[{idx}] {entry!r} invalid -- {reason}", file=sys.stderr)
+                return 2
+        allowed_globs += other_paths
 
     root = _git_toplevel(Path.cwd())
     if root is None:

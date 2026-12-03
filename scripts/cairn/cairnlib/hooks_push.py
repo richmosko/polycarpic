@@ -122,6 +122,20 @@ def _authors(root: Path, sha: str) -> List[Tuple[str, str]]:
     return seen
 
 
+def _is_a_filing(root: Path, tracking: str, sha: str, rel: str, issue_id: str) -> bool:
+    """An issue file absent from origin's copy is a FILING, not staleness,
+    when the commit adding it is in the pushed range, that commit's author is
+    not an agent, and no commit in the range is an agent's (a mixed push needs
+    the fetched scope). Only the main checkout asks (the caller)."""
+    path = f"{rel}/issues/{issue_id}.md"
+    added = _git(root, "log", "--diff-filter=A", "--format=%ae", f"{tracking}..{sha}", "--", path)
+    emails = [e for e in added.stdout.split() if e]
+    if not emails or any(e.endswith(AGENT_EMAIL_SUFFIX) for e in emails):
+        return False
+    everyone = _git(root, "log", "--format=%ae", f"{tracking}..{sha}")
+    return not any(e.endswith(AGENT_EMAIL_SUFFIX) for e in everyone.stdout.split())
+
+
 def _judge_ref(root: Path, data_dir: Path, rel: str, linked: bool, local_sha: str, remote_ref: str, remote_sha: str) -> bool:
     branch = remote_ref[len("refs/heads/"):]
     ok = True
@@ -143,6 +157,8 @@ def _judge_ref(root: Path, data_dir: Path, rel: str, linked: bool, local_sha: st
         scope_family = _family(scope_issues, family_id)
         for iid, fm in sorted(work_family.items()):
             if iid not in scope_family and fm.get("assignee") and not str(fm["assignee"]).startswith("@"):
+                if not linked and _is_a_filing(root, tracking, local_sha, rel, iid):
+                    continue
                 _err(
                     f"{iid} is in your working tree but not in origin's copy of {branch} -- run "
                     f"`git fetch origin {branch}` and push again"
