@@ -430,3 +430,25 @@ Cosmetic, not a finding: line 2 of `slot-waits.mjs` still shows the two-argument
   A mis-split turns two cases red. `e2e-address.test.ts` now pins only the shape of the `hdr=` search line. That is a looser pin, but it is covered: image-f10 runs the real block and shows it finding the name.
 - **The `.gitleaksignore` pin (2154b953)** is the sha256 of the reviewed file (`a08a3535…12f4`), computed independently by qa-143 and the lead, and matching mine.
 - **d7fc9c33** changes a test file only (a bounded wait for the otel count line). No security bearing.
+
+---
+
+## Build review: the receiver race fix (7f615fea) and the local secret scan (P11, a7c02d79)
+
+**Accept both.** Read only.
+
+**`live_session_ids` (7f615fea).** A session file removed between the listing and its read is skipped. A directory gone between the existence check and the listing gives `{}`. `PermissionError` still raises.
+- No security control reads that result. It feeds the telemetry receiver's own lifecycle: the session count, the reaping, and the "ever non-empty" flag that arms an idle shutdown.
+- The worst a wrong "no sessions" can do is stop local telemetry early. It grants nothing and hides nothing from CI or the tracker.
+- The POLY-10 rule still holds: the caller checks that the directory exists before any lifecycle decision, so a missing directory is still read as unknown, not empty.
+
+**The local secret scan (`infra/ci/pre-pr.mjs`, P11), against the addendum I agreed:**
+- **The version.** It comes from the CI step's own single `V=x.y.z` line. None, or two, is refused with exit 2.
+- **The invocation.** It must be exactly CI's line, or the check refuses.
+- **The binary.** The PATH gitleaks runs only if `gitleaks version`, with one leading `v` removed, equals the pin exactly. Missing or another version fails the step by name. It is never skipped and never downloaded.
+- **The command.** `gitleaks git --redact --no-banner --log-opts <merge-base>..HEAD .` runs in the clean checkout, with no report file. The range covers the same commits as CI's, because the PR base is main's tip.
+- **The environment.** Every `GITLEAKS_*` variable is removed before the scan, my addition.
+- **Failure.** A finding (exit 1) fails the step, and the rest of the run continues.
+- **The tests (`tests/ci/pre-pr-gitleaks.test.ts`).** Each of the above is shown red, with controls: a stand-in that records its own arguments and environment, and a stand-in at the pin that does run. The version compare is exact, not a prefix or a number. The GITLEAKS_ strip is shown together with a control that the recorder can see such a variable.
+
+Recorded, not a finding: the local binary's checksum is not checked, because there is no pinned darwin build. It runs as the user, like any PATH tool, and CI's checksummed scan still decides.
