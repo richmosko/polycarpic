@@ -393,7 +393,10 @@ def cmd_guard_commit(args: argparse.Namespace) -> int:
 
     parents = _accepted_merge_parents(root)
     linked = is_linked_worktree(root)
-    committer = subprocess.run(["git", "config", "user.name"], cwd=root, capture_output=True, text=True).stdout.strip()
+    # The author the commit will RECORD (config plus GIT_AUTHOR_* in the
+    # environment), not the configured name alone.
+    ident = subprocess.run(["git", "var", "GIT_AUTHOR_IDENT"], cwd=root, capture_output=True, text=True).stdout
+    committer = ident.split(" <", 1)[0].strip()
     done_flips: List[str] = []
     bad = []
     for status, src, dst in entries:
