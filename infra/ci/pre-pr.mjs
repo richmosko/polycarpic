@@ -48,14 +48,18 @@ export const SKIP = {
   },
   guard: {
     'Checkout': 'this check makes its own clean checkout of HEAD',
-    'gitleaks over the PR range (C-82)': 'CI runs it over the PR range',
   },
 };
 // The one step whose body is replaced: CI's runner downloads the linux build, this host needs its own. Same pin file, same sha256 check.
+const GITLEAKS_STEP = 'gitleaks over the PR range (C-82)';
+// CI's own invocation line; the local scan is allowed only while CI's line is exactly this, so a change to CI's arguments cannot leave it behind.
+const GITLEAKS_CI_LINE = '"$RUNNER_TEMP/gl/gitleaks" git --redact --no-banner --log-opts "${BASE}..HEAD" .';
 export const SUBSTITUTE = {
   lint: { actionlint: "downloads the pinned actionlint for this host's platform (infra/ci/actionlint.json), same version and sha256 check as CI" },
   // The finish tier is the cairn suite's own declared tier for a full run (run_tests.py refuses an un-tiered one). Only this one flag is added, and only to
   // this exact command: any other body for the step is refused, so nothing else is swallowed.
+  // The secret scan: CI downloads a Linux build, so the operator's own gitleaks on PATH runs the same command, at the version of the step's own `V=` line.
+  guard: { [GITLEAKS_STEP]: { kind: 'gitleaks', why: "runs the PATH gitleaks, only at the step's own V= pin, with CI's exact arguments, in the clean checkout, GITLEAKS_* removed" } },
   cairn: { 'Run cairn Python suite': { expect: 'python3 scripts/cairn/run_tests.py', append: ' --gate finish', why: 'runs at the declared finish tier (run_tests.py refuses an un-tiered full run)' } },
 };
 const DEFAULT_JOBS = ['lint', 'cairn', 'guard'];
@@ -137,13 +141,24 @@ export function makePlan(workflowText, { jobs, keys, cairnRun, validateSkip, ctx
         if (s.uses) throw new Refusal('a `uses:` step that is not in SKIP');
         if (typeof s.run !== 'string') throw new Refusal('a step with neither `run:` nor a classified `uses:`');
         if (s.run.includes('${{')) throw new Refusal('a `${{ }}` in the run body');
-        const env = resolveEnv(s.env, ctx);
+        const isGitleaks = SUBSTITUTE[job]?.[name]?.kind === 'gitleaks';
+        const env = isGitleaks ? {} : resolveEnv(s.env, ctx); // that step's env (event, base) feeds CI's download-and-range code, none of which runs here
         const on = evalIf(s.if, keys, cairnRun);
         if (!on) { rows.push({ cls: 'skip', job, name, why: 'its if: is false for these change keys' }); reasons.push(`skip  ${job}: ${name}: its if: is false for these change keys`); return; }
         const sub = SUBSTITUTE[job]?.[name];
         let run = s.run;
         let subText;
-        if (typeof sub === 'object') {
+        let gitleaks;
+        if (sub?.kind === 'gitleaks') {
+          const lines = s.run.split('\n').map((l) => l.trim());
+          const pins = lines.map((l) => /^V=(\d+\.\d+\.\d+)$/.exec(l)?.[1]).filter(Boolean);
+          if (pins.length !== 1) throw new Refusal(`the step needs exactly one \`V=<x.y.z>\` line (found ${pins.length}); the local scan takes its version from it`);
+          if (lines.filter((l) => l === GITLEAKS_CI_LINE).length !== 1) throw new Refusal(`the step's gitleaks invocation is not exactly \`${GITLEAKS_CI_LINE}\`; update pre-pr with the change to CI's arguments`);
+          gitleaks = { pin: pins[0], range: `${ctx.mergeBase}..HEAD` };
+          run = `gitleaks git --redact --no-banner --log-opts "${gitleaks.range}" .`;
+          subText = `sub: ${run} (gitleaks ${gitleaks.pin} only)`;
+          reasons.push(`sub   ${job}: ${name}: ${sub.why}`);
+        } else if (typeof sub === 'object') {
           if (s.run.trim() !== sub.expect) throw new Refusal(`the command of this step is not \`${sub.expect}\` any more; the finish-tier flag is added to that exact command only`);
           run = `${s.run.trim()}${sub.append}`;
           subText = `sub: ${run}`;
@@ -152,7 +167,7 @@ export function makePlan(workflowText, { jobs, keys, cairnRun, validateSkip, ctx
           subText = `sub: ${sub}`;
           reasons.push(`sub   ${job}: ${name}: ${sub}`);
         }
-        rows.push({ cls: 'run', job, name, run, env: { ...jobEnv, ...env }, substitute: typeof sub === 'string', subText });
+        rows.push({ cls: 'run', job, name, run, env: { ...jobEnv, ...env }, substitute: typeof sub === 'string', gitleaks, subText });
       } catch (e) {
         if (!(e instanceof Refusal)) throw e;
         rows.push({ cls: 'refuse', job, name });
@@ -223,7 +238,17 @@ function runStep(step, env, cwd, log) {
     const out = createWriteStream(log, { flags: 'a' });
     out.write(`\n===== ${step.job}: ${step.name} =====\n`);
     let child;
-    if (step.substitute) {
+    if (step.gitleaks) {
+      const { pin, range } = step.gitleaks;
+      const fail = (m) => { out.write(`${m}\n`); out.end(() => resolve({ ok: false, secs: (Date.now() - t0) / 1000 })); };
+      if (range.startsWith('..')) return fail('pre-pr: the merge base with origin/main is unknown, so the secret scan has no range; run `git fetch origin main`');
+      const v = spawnSync('gitleaks', ['version'], { cwd, env, encoding: 'utf8' });
+      if (v.error || v.status !== 0) return fail(`pre-pr: gitleaks is not on PATH (or does not run); the secret scan needs gitleaks ${pin} exactly (the V= line of ci.yml's step). It is never skipped and never downloaded here.`);
+      const have = String(v.stdout).trim().replace(/^v/, '');
+      if (have !== pin) return fail(`pre-pr: the secret scan needs gitleaks ${pin} exactly (the V= line of ci.yml's step); installed: ${have || '(no version printed)'}`);
+      const clean = Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('GITLEAKS_')));
+      child = spawn('gitleaks', ['git', '--redact', '--no-banner', '--log-opts', range, '.'], { cwd, env: clean, stdio: ['ignore', 'pipe', 'pipe'] });
+    } else if (step.substitute) {
       try {
         const bin = prepareActionlint(join(cwd, 'infra', 'ci', 'actionlint.json'), { scratch: join(dirname(log), 'actionlint-bin') });
         child = spawn(bin, [], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -362,7 +387,7 @@ async function main() {
     const later = [];
     if (keys.has('node')) later.push('unit');
     for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['image', 'image'], ['provision', 'provision'], ['backup', 'image backup step'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
-    console.log(`pre-pr: left to CI: gitleaks over the PR range${later.length ? `; ${later.join(', ')}` : ''}`);
+    console.log(`pre-pr: left to CI${later.length ? `: ${later.join(', ')}` : ': nothing else'}`);
     code = failures.length ? 1 : 0;
     if (!failures.length) console.log('pre-pr: green');
   } finally {

@@ -29,10 +29,10 @@ describe('P8 the cairn suite runs at the finish tier, and nothing else about its
     expect(row?.[0]).toBe('run');
     expect(row?.[3]).toBe(`sub: ${real} --gate finish`);
   });
-  it('no other step carries a command substitution but actionlint  [red if: the finish tier leaks to the ledger-only step or to another run_tests.py call]', () => {
+  it('no other step carries a command substitution but actionlint and the secret scan  [red if: the finish tier leaks to the ledger-only step or to another run_tests.py call]', () => {
     const p = plan();
     const subs = p.rows.filter((r) => (r[3] ?? '').startsWith('sub: ')).map((r) => `${r[1]}:${r[2]}`).sort();
-    expect(subs).toEqual(['cairn:Run cairn Python suite']); // actionlint is off here: the ci key is not on
+    expect(subs).toEqual(['cairn:Run cairn Python suite', 'guard:gitleaks over the PR range (C-82)']); // actionlint is off here: the ci key is not on; the secret scan is the other substitute
   });
   it('a changed command for that step is refused with exit 2  [red if: any run: body is rewritten, so a new flag would be swallowed]', () => {
     const w = JSON.parse(JSON.stringify(wf('ci.yml')));
