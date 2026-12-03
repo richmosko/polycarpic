@@ -105,13 +105,15 @@ describe('slot-waits.mjs (S2): the provider-stack prefix entry', () => {
     expect(go([wait('providers.spec.ts', 'shared', 'B/sign-in/social')]).code, 'no separator, no test name').toBe(1);
     expect(go([wait('x providers.spec.ts › a test', 'shared', 'B/sign-in/social')]).code, 'the spec must lead the title').toBe(1);
   });
-  it('an empty or blank title fails even when the list has that very key  [red if: the title check is dropped and the key lookup answers for it]', () => {
+  it('an empty or blank title fails, and a list holding that very key is refused whole (addendum b)  [red if: a blank title passes, or a blank key is tolerated]', () => {
     const odd = { ...LIST, byTitle: { ...LIST.byTitle, '': 'an empty key', '  ': 'a blank key' } };
     for (const t of ['', '  ']) {
-      expect(go([wait(t, '198.18.0.9', '/sign-in/email')], odd).code, JSON.stringify(t)).toBe(1);
-      expect(go([wait(t, 'shared', 'B/sign-in/social')], odd).code, `${JSON.stringify(t)} under the prefix`).toBe(1);
+      expect(go([wait(t, '198.18.0.9', '/sign-in/email')]).code, `${JSON.stringify(t)} against a clean list`).toBe(1);
+      expect(go([wait(t, 'shared', 'B/sign-in/social')]).code, `${JSON.stringify(t)} under the prefix`).toBe(1);
+      expect(go([wait(t, '198.18.0.9', '/sign-in/email')], odd).code, `${JSON.stringify(t)} against a list with the blank key`).toBe(1);
     }
-    expect(go([wait('rate-limit › the 429', 'shared', '/x')], odd).code, 'control: a real listed title still passes with those keys present').toBe(0);
+    expect(go([wait('rate-limit › the 429', 'shared', '/x')], odd).code, 'the blank keys refuse the list, so even a real listed title fails').toBe(1);
+    expect(go([wait('rate-limit › the 429', 'shared', '/x')]).code, 'control: the clean list passes the same wait').toBe(0);
   });
   it('a listed title still passes at any address and path  [red if: byTitle is dropped when a prefix entry exists]', () => {
     expect(go([wait('rate-limit › the 429', '198.18.0.9', '/second-step/reauth/begin')]).code).toBe(0);

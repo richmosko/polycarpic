@@ -136,4 +136,15 @@ Each run: wall 110 s, 82 tests passed, 0 failed, 6 of 6 files passed, no timeout
 
 The script form is `slot-waits.mjs <waits.jsonl> <list.json> <calls.jsonl>`; every older case now passes a good calls file, `calls: null` passes none. Red today (the script ignores the third argument and the marker): no calls file and no marker; empty, `\n`, `x` calls files; a calls line that does not parse; lines with no non-empty string `path` (10 shapes); marker values other than exactly 1 (8 values); a blank byTitle key (4); a byTitle reason that is empty, whitespace, null, a number, true, an object or an array; and the static pin (support.ts writes slot-calls.jsonl: passes; the ci.yml step's third argument and no `E2E_STEP_SKIPPED` in its own env: red). Green controls: a good calls file with no waits file; the marker with no calls file; with the marker an invalid list still fails and a present waits file is still checked; a good list; a non-object byTitle. byTitle `null` is deliberately not tested (read as absent).
 
+## Gate 21: S2 addendum against devops-143's built script (read from its worktree, copied into mine for the run; not committed), and the line-108 correction
+
+The Gate 17 title case contradicted addendum (b): it built a list with blank byTitle keys and expected a listed title to pass. Rewritten: a blank or empty title fails against a clean list and under the prefix; the list holding those keys is refused whole (even a real listed title then fails); the clean list passes the same wait as control.
+On the built script: 32 pass, 1 red. The one red is the static pin, because ci.yml's step is not in my tree until devops's commit lands.
+Mutations on the built script, each in the working tree only, restored after (`git checkout`, `git status` shows only the test file):
+- calls control dropped (`if (false) {`): 5 red beyond the pin (no calls file, empty/`\n`/`x` calls files, unparsable line, no-path lines, marker values).
+- any marker value accepted (`!process.env.E2E_STEP_SKIPPED`): 1 red beyond the pin, the marker-values case.
+- blank byTitle key accepted: 2 red (the blank-title case and the blank-key case).
+- empty byTitle reason accepted: 1 red (the bad-reason case).
+- explicit title check dropped (`if (false) bad.push`): 0 red beyond the pin. Redundant defence, as expected once blank keys are refused: a blank-titled wait cannot match any key or spec, so the check is unreachable. Its cases stay covered by addendum (b)'s tests; it is not a guard with teeth.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
