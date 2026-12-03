@@ -146,3 +146,12 @@ The issue being filed is not in the origin-copy scope, so no author is judged ag
 - No doc page has an inline `<script>` or `on…=` handler, so the CSP blocks nothing the docs use.
 
 One gap: nothing re-checks the **committed** bundle against the pin afterwards. A hand edit of `mermaid.min.js` would go unnoticed until the next vendoring run. A cheap test that hashes the committed file and compares it with a committed sha256 would close it; this is optional.
+
+## Styled screens and header: 26e0dd94, eb04a21b; tests `tests/workflow/test_docs_csp_pages.py`
+
+**Accept.**
+- 26e0dd94 moves the styled screens' 15 inline scripts and 92 `onclick` attributes into files under `docs/DESIGN/styled-screens/js/`, with one shared `sidebar.js`. A scan of every `docs/**/*.html` now finds no inline `<script>` body, no `on…="` attribute, and no `<iframe>`, `<object>`, `<embed>` or `<base>`. Every off-site URL is an `<a href>`, which is navigation, not a resource load. So `script-src 'self'` breaks nothing that is served, as ruling Q6 requires.
+- eb04a21b widens the header to seven directives. `object-src 'none'`, `base-uri 'none'` and `frame-ancestors 'none'` close plugins, a re-pointed relative URL, and the framed comment form posting same-origin. `img-src 'self' data:` and `font-src 'self'` close the CSS channels that could carry data to another host.
+- The ruling's Q6 step 4 now quotes the header as served.
+
+Optional, not required by Q6: there is no `default-src` or `style-src`, so a stylesheet from another host would still load if HTML were ever injected. It carries no data out, since images and fonts are closed. There is also no `form-action`, so an injected form could post off-site when clicked. `default-src 'self'; form-action 'self'` would close both, if seceng wants the catch-all.

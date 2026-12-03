@@ -147,7 +147,7 @@ In build order:
    - `vendor-mermaid.sh` checks the download against a committed sha256 derived from npm's `dist.integrity` for that version before writing. It no longer overwrites `mermaid-init.js`.
    - The **current** loader is ported to `window.mermaid`.
    - If step 2 shows Chrome missing on the runner, add an install step to the job.
-4. **CSP** on the docs server: `Content-Security-Policy: script-src 'self'; connect-src 'self'`. It lands with or after step 3.
+4. **CSP** on every docs-server response: `Content-Security-Policy: script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' data:; font-src 'self'`. It lands with or after step 3. No served page carries an inline `<script>` or an `on…=` attribute; the styled screens load theirs from `docs/DESIGN/styled-screens/js/`.
 5. **`securityLevel: "strict"`.** No doc uses a `click` directive. If the line-break test shows `<br/>` lost under strict, step 5 is dropped and goes back to the lead.
 
 ## Addendum 1 — CI timings ingest, per-runner `suite_seconds_added`, close-cost measurement (79h)
