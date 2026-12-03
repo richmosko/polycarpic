@@ -34,8 +34,8 @@ export const test = playwrightTest.extend<{ e2eAddress: string; e2eClientAddress
 /** The running test's full title (file › describe › test), for the wait record; null outside a test (the leg check fails a line with no title). */
 const currentTitle = (): string | null => { try { return playwrightTest.info().titlePath.join(' › '); } catch { return null; } };
 
-/** The tests that wait on a limiter slot on purpose (R3.5 closing makes six begin calls from one address), keyed by full title, with the reason: expected-waits.json.
- *  infra/ci/slot-waits.mjs fails the leg on a wait line whose title is missing or not a key (S2). */
+/** The tests that wait on a limiter slot on purpose (R3.5 closing makes six begin calls from one address), byTitle (full title → reason), plus byPrefix for the provider stacks' shared bucket: expected-waits.json.
+ *  infra/ci/slot-waits.mjs fails the leg on a wait line whose title is missing and matches no byTitle key or byPrefix entry (S2). */
 export { default as EXPECTED_WAITS } from './expected-waits.json' with { type: 'json' };
 
 export const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
