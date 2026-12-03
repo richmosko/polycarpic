@@ -9,5 +9,6 @@ export default defineConfig({
   plugins: [svelte()],
   // vite 8 reads this at runtime; its OxcOptions type does not list it yet.
   oxc: { tsconfig: false } as never,
-  test: { include: ['src/**/*.test.ts'] },
+  // POLY-143: tests/unit holds the tests of the e2e helper modules (Playwright's testDir is tests/e2e, which also matches *.test.ts).
+  test: { include: ['src/**/*.test.ts', 'tests/unit/*.test.ts'] },
 });

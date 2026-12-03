@@ -1,0 +1,101 @@
+// POLY-143 ruling §2 (form A), the static half: F6, F8, F9, F10 and the support.ts contract (A7, A8). The behavioural half is
+// apps/web/tests/unit/client-address.test.ts (F1, F2, F4, F5) and apps/web/tests/e2e/client-address.spec.ts (F2, F3, F7).
+// Static pins are not the proof of F6, F9 and F10: those are shown by the image job and the db job. These pin that the checks exist,
+// so a removal fails here first. Titles end [red if: ...].
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ROOT, steps, wf } from './helpers.ts';
+
+const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
+const E2E = 'apps/web/tests/e2e';
+const specs = () => readdirSync(join(ROOT, E2E)).filter((f) => f.endsWith('.spec.ts'));
+const importsTestFrom = (src: string, from: RegExp): boolean =>
+  [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)].some(([, names, mod]) => from.test(mod!) && /\btest\b/.test(names!.replace(/\btype\s+\w+/g, '')));
+
+describe('F8 which specs take the per-test address', () => {
+  it('rate-limit.spec.ts takes `test` from @playwright/test and not from support.ts  [red if: the 429 spec gets a private address, so it no longer proves the shared limit (A5)]', () => {
+    const src = read(`${E2E}/rate-limit.spec.ts`);
+    expect(importsTestFrom(src, /^@playwright\/test$/)).toBe(true);
+    expect(importsTestFrom(src, /support/)).toBe(false);
+  });
+  it('every other spec that calls slot() takes `test` from support.ts  [red if: a spec waits for a limiter slot on an address its browser does not use]', () => {
+    for (const f of specs().filter((s) => s !== 'rate-limit.spec.ts')) {
+      const src = read(`${E2E}/${f}`);
+      if (!/\bslot\(/.test(src)) continue;
+      expect(importsTestFrom(src, /support/), f).toBe(true);
+      expect(importsTestFrom(src, /^@playwright\/test$/), `${f} must not also import Playwright's own test`).toBe(false);
+    }
+  });
+  it('the forged-address test (second-step-misc 7b) sends no e2e header and keeps its own request context  [red if: the test gets the header and asserts the wrong address (A6)]', () => {
+    const src = read(`${E2E}/second-step-misc.spec.ts`);
+    const at = src.indexOf('spec 7b / R8');
+    expect(at).toBeGreaterThan(-1);
+    const block = src.slice(at, src.indexOf('Settings → Sign-in and second step'));
+    expect(block).toMatch(/pwRequest\.newContext/);
+    expect(block).not.toMatch(/x-e2e-client-address/i);
+    expect(block).not.toMatch(/e2eAddress/);
+  });
+});
+
+describe('support.ts: the fixture, the per-address ledger (A7, A8)', () => {
+  const src = () => read(`${E2E}/support.ts`);
+  it('exports `test` with an automatic fixture that sets the header on the context, and an `e2eAddress` fixture  [red if: tests share one address]', () => {
+    expect(src()).toMatch(/export const test\s*=/);
+    expect(src()).toMatch(/setExtraHTTPHeaders/);
+    expect(src()).toMatch(/x-e2e-client-address|E2E_ADDRESS_HEADER/);
+    expect(src()).toMatch(/e2eAddress/);
+    expect(src()).toMatch(/auto:\s*true/);
+    expect(src()).toMatch(/addressFor\(/);
+  });
+  it('keys the ledger by address and path; quiet() and the rate-limit spec keep the shared key  [red if: the ledger stays one bucket per path]', () => {
+    expect(src()).toMatch(/slot\(path[^)]*\)[\s\S]{0,600}(address|e2eAddress|currentAddress)/);
+    expect(src()).toMatch(/quiet\([^)]*\)[\s\S]{0,400}(shared|SHARED)/);
+  });
+  it('lists the tests that wait on purpose in one place, with a reason each (S2)  [red if: a wait from an unlisted test cannot be told from a listed one]', () => {
+    expect(src()).toMatch(/(EXPECTED_WAITS|WAITS_ALLOWED|ALLOWED_WAITS)\s*[:=]/);
+    expect(src()).toMatch(/R3\.5/);
+  });
+});
+
+describe('F6 the release image has no Vite', () => {
+  const docker = () => read('Dockerfile');
+  const finalStage = () => docker().split(/^FROM /m).at(-1)!;
+  it('the final stage of the Dockerfile names no vite, and its entry runs no Vite  [red if: a vite binary or a vite entry reaches the last stage]', () => {
+    expect(finalStage()).not.toMatch(/\bvite\b/i);
+    expect(finalStage()).not.toMatch(/node_modules\/\.bin\/vite/);
+    const entry = [...finalStage().matchAll(/^(ENTRYPOINT|CMD)\s+(.*)$/gm)].map((m) => m[2]).join('\n');
+    expect(entry).not.toMatch(/vite/i);
+  });
+  it('the production install stays --prod, and image.sh check looks for the binary  [red if: --prod is dropped, or the check for node_modules/.bin/vite is removed]', () => {
+    expect(docker()).toMatch(/pnpm install --frozen-lockfile --prod/);
+    expect(read('infra/ci/image.sh')).toMatch(/\.bin\/vite/);
+  });
+});
+
+describe('F9 the build is the same with and without the e2e variable', () => {
+  it('a step in the db job builds apps/web with and without POLY_E2E_CLIENT_ADDRESS and compares a sha256 over apps/web/build  [red if: the step is removed, or builds once]', () => {
+    const s = steps(wf('ci.yml').jobs.db!).find((x) => /POLY_E2E_CLIENT_ADDRESS/.test(x.run ?? '') && /sha256/.test(x.run ?? ''));
+    expect(s, 'a db-job step comparing the two builds').toBeDefined();
+    const run = s!.run!;
+    expect(run).toMatch(/apps\/web\/build/);
+    expect(run.match(/(vite build|--filter @poly\/web (exec )?build|turbo run build)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(run).toMatch(/POLY_E2E_CLIENT_ADDRESS=1/);
+  });
+});
+
+describe('F10 nothing e2e reaches the release', () => {
+  it('image.sh check looks for the header name, the 198.18. test range and the proxy module under /app  [red if: any of the three searches is removed]', () => {
+    const src = read('infra/ci/image.sh');
+    expect(src).toMatch(/x-e2e-client-address/);
+    expect(src).toMatch(/198\\?\.18\\?\./);
+    expect(src).toMatch(/client-address(\.ts|\.js|\b)/);
+  });
+  it('no file under apps/web/src names the e2e module or its header  [red if: product code imports the e2e proxy module]', () => {
+    const walk = (d: string): string[] => readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+    for (const f of walk('apps/web/src').filter((p) => /\.(ts|js|svelte)$/.test(p))) {
+      const src = read(f);
+      expect(src, f).not.toMatch(/x-e2e-client-address|tests\/e2e|client-address\.ts|POLY_E2E_CLIENT_ADDRESS/);
+    }
+  });
+});
