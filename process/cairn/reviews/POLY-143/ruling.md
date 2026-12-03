@@ -22,7 +22,7 @@ Rule for every section: each rule names the test that proves it. That test must 
 
 **Staying equal to `ci.yml`: the steps are derived, not listed.** The script parses `.github/workflows/ci.yml` with `yaml` (already a dev dependency), takes `jobs.lint.steps` and `jobs.cairn.steps` in order, and puts each step into exactly one of three classes:
 - **run**: a `run:` step whose `if:` is true for the computed keys. It runs with the step's own `env:`, plus `CI=true` and `TURBO_SCM_BASE=<merge-base>`.
-- **skip**: a step named in the script's `SKIP` table. Each entry is the exact step name plus a one-line reason (for example: Checkout, Set up Node/Python, Install pnpm, Locate/Cache pnpm store, Start clock, Record timing, Upload CI timing, Job report, Install the pinned Compose, The running Compose is the pinned one).
+- **skip**: a step named in the script's `SKIP` table. Each entry is the exact step name plus a one-line reason (for example: Checkout, Set up Node/Python, Install pnpm, Locate/Cache pnpm store, Start clock, Record timing, Upload CI timing, Job report, Install the pinned Compose).
 - **refuse**: anything else. That covers a `uses:` step that is not in `SKIP`, an `if:` the evaluator cannot read, or a `${{ }}` in `env:` that the script cannot resolve. A refusal exits 2 and names the step. A new CI step therefore either runs locally or makes the check fail loudly until someone classifies it. It never drops out silently.
 
 The `if:` evaluator accepts only the grammar `ci.yml` uses today: `needs.changes.outputs.<key> == 'true'` and `steps.changes.outputs.run == '<v>'`, joined by `||`, plus `always()`. Anything else is refused.
@@ -35,7 +35,11 @@ The `if:` evaluator accepts only the grammar `ci.yml` uses today: `needs.changes
 
 **The `guard` job's three node checks** run too, as plain commands in the script: the pins step's two commands as `ci.yml` writes them, `node infra/ci/check-experiments.mjs`, and `node infra/ci/check-bidi.mjs`. They are derived the same way from `jobs.guard.steps`, with gitleaks in `SKIP`. No hook under `.claude/hooks` changes for this. If a teammate's worktree guard refuses the command, the lead runs `pnpm pre-pr` from the main checkout.
 
-**Compose on the host.** If "Infra lint fixtures" or "Compose-policy lint" needs `docker compose`, the check requires the pinned version (`infra/deploy/compose-version`) and fails naming the mismatch. It never skips. The answer to whether either needs it is devops-143's, and is recorded below.
+**Compose on the host.** Both "Compose-policy lint" and "Infra lint fixtures" need the `docker compose` CLI (no daemon, no network); devops-143's reading.
+- `compose-policy.mjs` runs `docker compose … config`.
+- The fixtures compare committed renders and `--help` flags with the real CLI's output, so only the pinned version gives the result CI would repeat.
+
+The pre-PR check therefore runs the step "The running Compose is the pinned one" (it is not in `SKIP`). A missing CLI, or a version other than `infra/deploy/compose-version`, fails the check and names the pin. It never skips. "Install the pinned Compose" stays in `SKIP`: the install is the operator's, done once.
 
 **Left to CI on purpose:** gitleaks (it needs the PR range and its binary), `unit`, `db`, `e2e`, `image`, `provision`, `backup` and `deploy-real` (containers, browsers or a real host). The output ends by listing which of these CI will run for this diff, from the same keys.
 
@@ -55,21 +59,14 @@ The `if:` evaluator accepts only the grammar `ci.yml` uses today: `needs.changes
 
 The requirements are in `security-read.md` §1 (seceng). Production must not be able to turn the mechanism on. The shipped code does not change: the limiter stays at 5 calls a minute per address, in every leg.
 
-**Route 0 first: minted sessions where sign-in is only setup.** qa classifies each of the 12 waiting tests into one of two kinds, in a table at `process/cairn/reviews/POLY-143/route0.md`:
-- **Subject**: the test's title or its `red if:` names the sign-in. It keeps the real sign-in through the UI.
-- **Setup**: the test needs a signed-in user, but the sign-in is not what it checks. It takes a minted session.
-
-How minted sessions work:
-- `serve.ts` mints them at start-up, in-process (`e2eAuth(...).signIn`, its own limiter), into the `.auth/` seeds, mode 0600 like the existing seeds. No endpoint is added to any server.
-- A minted session's state (second step complete or held) must equal what the UI sign-in would have left. A test checks that equality for each kind of minted session the build uses.
-
-**Then form A, only if waits remain.** A dispatch run after route 0 reads `slot-waits.jsonl` (see S2). If any test outside the S2 list still waits, form A is built. If none does, form A is not built. Form B is not ruled here. If form A fails its conditions, the item returns to the lead.
+**One mechanism: form A.** Minted sessions are not used. Of the 12 waiting tests, 5 have a sign-in as their subject, 3 do no sign-in at all (they wait on `/second-step/reauth/begin`), and only 4 use the sign-in as setup. So minted sessions would remove at most 4 waits, and form A is needed either way. Every test keeps its real sign-in through the UI. Form B is not ruled. If form A fails its conditions, the item returns to the lead.
 
 **Form A: a per-test client address, in the Vite preview proxy only.**
 - *Where it lives.* `apps/web/vite.config.ts` keeps today's `authProxy` for `server` (`vite dev`) unchanged. `preview` uses an e2e variant only when the variable `serve.ts` sets on the preview's environment is present (A3). The config loads the e2e code by a dynamic import of a module under `apps/web/tests/e2e/`, so neither `vite dev` nor `vite build` ever loads it. Nothing under `apps/web/src` changes.
 - *What the variant does.* Inside `proxyReq` it reads `x-e2e-client-address`. If the value is one dotted-quad IPv4 address (no leading zeros) in 198.18.0.0/15, it becomes `x-forwarded-for`. Any other value, or no header, means the socket address, as today. The e2e header is always removed before forwarding. A browser-sent `x-forwarded-for` is always overwritten. (A1, A2.)
-- *How a test gets its address.* `support.ts` exports a Playwright `test` with an automatic fixture. The fixture calls `page.setExtraHTTPHeaders({'x-e2e-client-address': …})` with an address unique per test within the run: 198.18.0.0 plus `workerIndex × 4096 + the worker's test counter`. (A7.) Specs import `test` from `support.ts`.
-- *Specs that keep the shared address.* `rate-limit.spec.ts` imports `test` from `@playwright/test` and sends no header (A5). The forged-address spec in `second-step-misc.spec.ts` keeps its own request context with no header (A6).
+- *How a test gets its address.* `support.ts` exports a Playwright `test` with an automatic fixture. The fixture calls `page.setExtraHTTPHeaders({'x-e2e-client-address': …})` with an address unique per test within the run: 198.18.0.0 plus `workerIndex × 4096 + the worker's test counter`. (A7.) Specs import `test` from `support.ts`. A test keeps one address for its whole run.
+  - Reauth R3.5 makes 6 `begin` calls in one test. It keeps its one address and its single wait, and it is the S2 list's entry, unless seceng rules otherwise.
+- *Specs that keep the shared address.* `rate-limit.spec.ts` imports `test` from `@playwright/test` and sends no header (A5). The forged-address test in `second-step-misc.spec.ts` (7b) depends on the recorded address, so it sends no header and keeps its own request context (A6).
 - *The ledger.* `slot()` keys its ledger by address and path. `quiet()` and the rate-limit spec keep the shared key (A8).
 - *The release image.* Vite is a dev dependency, the final stage installs with `--prod`, and the entry runs no Vite. A test pins all three (A4).
 
@@ -233,4 +230,4 @@ In every job that sets `JOB_START`, the `Start clock` step is `steps[0]`, ahead 
 
 ## Open questions for the lead
 
-1. Item 1, Compose on the host: devops-143's answer is to be recorded here.
+1. Item 2: does reauth R3.5's 6 `begin` calls change address mid-test, or keep one address and one wait? That is seceng-143's to answer. Until then the ruling keeps one address and the wait.
