@@ -1,7 +1,7 @@
 ---
 id: POLY-79f
 title: Tooling: guards and commit hook
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [scripts/cairn/cairnlib/guards.py, scripts/cairn/cairnlib/worktree.py, sc
 stage: execute
 estimate.cost_usd: "16.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "1.8732"
+actual.tokens: 13390445
+actual.gate_cycles: 1
+actual.wall_clock: 8
+ratio: "0.12"
 labels: [tooling]
 priority: P2
 pr: null
