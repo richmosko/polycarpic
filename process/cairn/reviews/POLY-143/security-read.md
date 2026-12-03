@@ -177,3 +177,28 @@ A light loop still gets a full CI dispatch run and the PR run, so CI coverage do
 - That no file under `/app/apps`, `/app/packages` or `/app/bin` already contains `198.18.`. I did not scan a built image.
 - That `changes.mjs`'s `deploy` key covers `Dockerfile` and `.dockerignore`. I read lines 84 to 97 only in part.
 - The other `ruling.md` items (3, 4, D1 beyond the `base` input, D2). They were read but not reviewed for security, except as noted above.
+
+---
+
+## Build review: D25 at da19b1ef
+
+**Accept.** The commit meets condition 11:
+- The `auditConfig` block and its comment are gone from `pnpm-workspace.yaml`; nothing else in the file changed.
+- `tests/ci/audit-exemption.test.ts` now fails if any `auditConfig` comes back, including `ignoreCves` or any other key, because it asserts the block is undefined, not just the GHSA list.
+- The date tests and `AUDIT_EXEMPTION_TODAY` are gone. The commit message records the red run against the old file.
+
+Added beyond condition 11, and accepted:
+- a second ignore list in root `package.json` (`pnpm.auditConfig`) is refused;
+- the CI audit step is pinned to exactly `pnpm audit --audit-level high`, so no `--ignore` flag or level change can slip in, and the guard step runs under the same `if:`.
+
+The production-install and bundle picomatch refusals stay. They cost nothing, and they keep the image free of it if the advisory is ever reinstated.
+
+Findings (none blocks the commit):
+1. `docs/SECURITY/index.html` (Supply chain) said picomatch is refused "because the audit ignores its advisory". That is no longer true. Fixed in this commit: the sentence now says only that picomatch is refused by name.
+2. `docs/INFRA/index.html` §5 (the web-stage item) has the same stale parenthetical: "the audit exemption is true only while the bundle lacks it". devops-engineer owns that doc and should drop the parenthetical.
+3. `tests/ci/audit-exemption.test.ts`: the first `describe` title ("the audit exemption") and the second `describe`'s header comment ("the exemption above is argued on the production install") describe an exemption that no longer exists. Wording only; rename when the file is next touched.
+
+The proof is still CI's audit step, green on this branch. If it reports GHSA-fc5q-39xc-vjpf, condition 11's stop applies.
+
+### Not verified
+- That CI's `pnpm audit` passes without the exemption. I did not run it, and no CI run on da19b1ef was read.
