@@ -280,7 +280,7 @@ def _discover_start_dirs(args: List[str]) -> List[str]:
     i = 0
     while i < len(args):
         tok = args[i]
-        if tok in ("-s", "--start-directory"):
+        if tok == "--start-directory":
             dirs.append(args[i + 1] if i + 1 < len(args) else "")
             i += 2
             continue
@@ -289,10 +289,22 @@ def _discover_start_dirs(args: List[str]) -> List[str]:
         elif tok in _DISCOVER_VALUE_OPTS:
             i += 2
             continue
-        elif tok.startswith("-s") and not tok.startswith("--"):
-            dirs.append(tok[2:])
+        elif tok.startswith("-") and not tok.startswith("--"):
+            # A short-option cluster: argparse reads `-vstests` as `-v -s tests`.
+            # Walk it; `s` names a start dir, `t`/`p`/`k` take a value; either
+            # way the value is the rest of the token or, if empty, the next one.
+            chars = tok[1:]
+            for j, c in enumerate(chars):
+                if c in "stpk":
+                    rest = chars[j + 1:]
+                    if not rest:
+                        rest = args[i + 1] if i + 1 < len(args) else ""
+                        i += 1
+                    if c == "s":
+                        dirs.append(rest)
+                    break
         elif tok.startswith("-"):
-            pass  # -v, -b, -f, --top-level-directory=X, ...: no start dir
+            pass  # --top-level-directory=X and other long options: no start dir
         else:
             dirs.append(tok)
         i += 1
@@ -309,13 +321,50 @@ def _is_sanctioned_start_dir(raw: str) -> bool:
     return d in SANCTIONED_DISCOVER_DIRS
 
 
+def _tokenize_with_line_breaks(command: str) -> List[str]:
+    """`tokenize`, but an UNQUOTED newline becomes a `;` token: shlex treats it
+    as plain whitespace, so line 1's dotted target or `-p` would otherwise
+    exempt a full-suite run on line 3. A newline inside quotes (or after a
+    backslash) is not a break. Heredoc bodies are stripped first, as in tokenize."""
+    text = _strip_heredocs(command)
+    out: List[str] = []
+    quote: Optional[str] = None
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and quote == '"' and i + 1 < len(text):
+                i += 1
+                out.append(text[i])
+            elif c == quote:
+                quote = None
+        elif c == "\\" and i + 1 < len(text):
+            out.append(c)
+            i += 1
+            out.append(text[i])
+        elif c in "'\"":
+            quote = c
+            out.append(c)
+        elif c == "\n":
+            out.append(" ; ")
+        else:
+            out.append(c)
+        i += 1
+    flat = "".join(out)
+    try:
+        return shlex.split(flat, posix=True)
+    except ValueError:
+        return flat.split()
+
+
 def is_unsanctioned_full_run(command: str) -> bool:
     """The guard's verdict: True iff ANY runner invocation on the line is a
     full-suite run that is not a sanctioned `discover`. Every invocation is
     judged (a chain break starts a new one), so an allowed run cannot carry a
     refused one along. A `discover` is sanctioned only with exactly one start
     dir, and that dir is an exact entry of SANCTIONED_DISCOVER_DIRS."""
-    tokens = tokenize(command)
+    tokens = _tokenize_with_line_breaks(command)
     segments: List[List[str]] = [[]]
     for tok in tokens:
         if tok in _CHAIN_BREAKS:
