@@ -42,34 +42,42 @@ CAIRNLIB_DIR = helpers.CAIRN_DIR / "cairnlib"
 # earlier step, and every intra-cairnlib import must point strictly
 # backward in this list.
 STEPS = [
+    # POLY-79: `worktree` (is_linked_worktree) and `branch` (the feature-branch
+    # id parser) are leaf modules -- they import nothing from cairnlib -- so
+    # they take the earliest steps, below every module that calls them (store,
+    # guards, hooks_push, cli). `hooks_push` (the pre-push hook's body) sits
+    # after guards, which it calls, and before lint and cli.
     # POLY-60 ruling R2: a new leaf module, "no cairnlib imports" (its own
-    # docstring's words) -- sits below multiroot (16) and watch (17), the
+    # docstring's words) -- sits below multiroot and watch, the
     # two modules that call into it, so it must carry a step strictly
-    # earlier than both. Given step 0 (earlier than every extraction-order
+    # earlier than both. Given step 2 (earlier than every extraction-order
     # step below, which is fine -- this check only compares "strictly
     # earlier", never contiguity or a specific starting index).
-    (0, "enginesrc", "engine_source_stat"),
-    (1, "constants", "DEFAULT_PORT"),
-    (2, "errors", "CairnError"),
-    (3, "yamlsub", "parse_yaml_subset"),
-    (4, "records", "parse_frontmatter"),
-    (5, "config", "load_config"),
-    (6, "store", "allocate_and_create_issue"),
-    (7, "guards", "check_budgets"),
-    (8, "lint", "check_repo"),
-    (9, "snapshot", "build_snapshot_markdown"),
-    (10, "roster", "_read_agent_identities"),
-    (11, "attribution", "milestone_windows"),
-    (12, "flow", "build_flow_payload"),
-    (13, "tokens", "build_tokens_payload"),
-    (14, "actuals", "token_actuals"),
-    (15, "payloads", "build_board_payload"),
-    (16, "multiroot", "resolve_roots"),
-    (17, "watch", "DataDirWatcher"),
-    (18, "server", "make_server"),
-    (19, "archive", "archive_milestone"),
-    (20, "estimate", "cmd_close"),
-    (21, "cli", "build_arg_parser"),
+    (0, "worktree", "is_linked_worktree"),
+    (1, "branch", "feature_branch_id"),
+    (2, "enginesrc", "engine_source_stat"),
+    (3, "constants", "DEFAULT_PORT"),
+    (4, "errors", "CairnError"),
+    (5, "yamlsub", "parse_yaml_subset"),
+    (6, "records", "parse_frontmatter"),
+    (7, "config", "load_config"),
+    (8, "store", "allocate_and_create_issue"),
+    (9, "guards", "check_budgets"),
+    (10, "hooks_push", "cmd_hook_pre_push"),
+    (11, "lint", "check_repo"),
+    (12, "snapshot", "build_snapshot_markdown"),
+    (13, "roster", "_read_agent_identities"),
+    (14, "attribution", "milestone_windows"),
+    (15, "flow", "build_flow_payload"),
+    (16, "tokens", "build_tokens_payload"),
+    (17, "actuals", "token_actuals"),
+    (18, "payloads", "build_board_payload"),
+    (19, "multiroot", "resolve_roots"),
+    (20, "watch", "DataDirWatcher"),
+    (21, "server", "make_server"),
+    (22, "archive", "archive_milestone"),
+    (23, "estimate", "cmd_close"),
+    (24, "cli", "build_arg_parser"),
 ]
 MODULE_STEP_INDEX = {module: step for step, module, _ in STEPS}
 
