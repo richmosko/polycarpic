@@ -390,3 +390,19 @@ Red by mutation: comment out `removeHeader`, and the upstream sees the header (`
 - **Pins.** `tests/ci/slot-waits.test.ts` holds that `support.ts` writes `slot-calls.jsonl` and that the `ci.yml` step passes exactly that file as the third argument. It is shown red on a dropped or renamed argument.
 
 Cosmetic, not a finding: line 2 of `slot-waits.mjs` still shows the two-argument usage. Line 15's usage message is correct.
+
+---
+
+## The pre-PR check runs `pnpm audit` locally
+
+**The Principal's decision (2026-12-03): the pre-PR check keeps running `pnpm audit --audit-level high` from the developer's machine**, as `ci.yml`'s `lint` job does. This is seceng's recommendation.
+- **What is sent, and to whom.** The lockfile's package names and versions, development packages included, go to npm's advisory service at `registry.npmjs.org`, from the machine's IP address. No source code, secrets or environment values are sent.
+- **Why nothing new is disclosed.**
+  - The repository is public, lockfile included (the lead checked with `gh repo view`: PUBLIC).
+  - `pnpm install`, which the pre-PR check already runs from the same machine, asks the same registry for the same packages from the same address.
+  - The only extra fact an observer learns is "this address audited this package list", which the install already implies.
+- **What running it gains.** A newly published vulnerability is caught before the PR, not after a merge turns `main` red.
+- **Result.** The audit passed on both local pre-PR runs on 2026-12-03, with the picomatch exemption removed. CI's audit step remains the proof.
+
+### Not verified
+- The exact request pnpm 12 sends (the endpoint and the body's fields), beyond package names and versions.
