@@ -1,7 +1,7 @@
 ---
 id: POLY-186
 title: Main build: image check fix
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [.github/workflows/build.yml, .github/workflows/ci.yml, infra/ci/**, tests/ci/**, docs/INFRA/**, process/cairn/reviews/POLY-186/**, process/cairn/issues/POLY-186.md, process/cairn/issues/POLY-184.md]
 labels: [ci, release]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/193
 created: 2026-12-03
 updated: 2026-12-03
 ---
@@ -31,3 +31,7 @@ Decided by the Principal (2026-12-03): fix this first as its own small change, b
 ### @team-lead — 2026-12-03
 
 Feature started. Branch: `feature/poly-186-main-build-image-check-fix`.
+
+### @team-lead — 2026-12-03
+
+PR opened: https://github.com/richmosko/polycarpic/pull/193. Awaiting Validate. seceng accepts at 5fb82a75; the finish gate passed at 60aacbd9. Criterion 5 is verified on the push `build` run after the merge.

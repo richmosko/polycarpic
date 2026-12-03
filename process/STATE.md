@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-186-main-build-image-check-fix`
 - **Started:** 2026-12-03
 - **Goal:** the `build` workflow on `main` is green again after the POLY-143 merge (PR [#192](https://github.com/richmosko/polycarpic/pull/192)) broke its image check.
-- **Status:** In Progress
+- **Status:** In Review — PR [#193](https://github.com/richmosko/polycarpic/pull/193)
 
 - **Next:** POLY-184 (CI and test follow-ups 2), then POLY-131 and the start of POLY-M2. POLY-143's web tidy-ups are on POLY-185. Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
