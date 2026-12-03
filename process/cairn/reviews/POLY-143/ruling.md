@@ -83,7 +83,7 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 - F7. One passkey sign-in test and one emailed-code test are recorded under their 198.18 address. This proves Chromium sends the extra header on the fetches those pages make, including WebAuthn ones.
 - F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does.
 - F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable and once with it set. It compares a sha256 over every file in `apps/web/build/`. Red: the config adds a `define` or plugin when the variable is set.
-- F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) finds no `x-e2e-client-address` string and no copy of the e2e proxy module anywhere under the image's `/app`. Red: import the module from a file under `apps/web/src`.
+- F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) finds no `x-e2e-client-address` string, no `198.18.` string and no copy of the e2e proxy module anywhere under the image's `/app`. Red: import the module from a file under `apps/web/src`.
 
 **What keeps the real limit, in every form:**
 - `rate-limit.spec.ts`, with its present assertions, the real 60 s window and the shared address.
