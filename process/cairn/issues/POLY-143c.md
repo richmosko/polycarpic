@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-143
 blocked_by: []
 assignee: qa-engineer
-paths: [tests/**, apps/web/tests/**, apps/web/playwright.config.ts, apps/web/vitest.config.ts, infra/ci/changes.mjs, scripts/cairn/tests/**, process/cairn/reviews/POLY-143/**]
+paths: [tests/**, apps/web/tests/**, apps/web/playwright.config.ts, apps/web/vitest.config.ts, infra/ci/changes.mjs, scripts/cairn/tests/**, process/cairn/reviews/POLY-143/**, process/cairn/issues/POLY-143.md]
 stage: execute
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 3
