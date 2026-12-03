@@ -83,3 +83,27 @@ Scope: items 1 and 5, D1, D2 and the leg guard, read against `ruling.md`. I read
 
 15. **The cairn suite's tier.** `pre-pr` declares `--gate finish` through a second, named `SUBSTITUTE` entry, for that one step only. That run is the lead's finish-tier full run under PT-94 C9, not an extra one, and `/finish-feature` does not repeat it on the same sha. The check never changes the environment to get around `run_tests.py`'s refusal. Teammates do not run a full `pnpm pre-pr`. Test: P8.
 16. **Every step runs and all failures are reported at the end.** Accepted, and recorded in item 1. The cost is cascade noise; the gain is one pass that shows every fix needed. Test: P9.
+
+---
+
+# Second-round review: devops-143 at 4175e70d (POLY-143d)
+
+I read the code only; nothing was run. **Verdict: accept.** Findings 7 to 10 are closed, P8 to P10 are built as ruled, and S2's leg check matches the ruling.
+
+17. **Finding 7 is closed.** The early exit now writes `E2E_STEP_SKIPPED=1` before `exit 0`. `leg-budget.mjs` passes only when the marker is exactly `1` and there is no `E2E_STEP_END`; any other value of the marker excuses nothing.
+    - The start clock is now written before the skip, so a skipped leg has a start and no end. The ruling said "no clock"; only the missing end matters, so this stands.
+    - A marker that arrives with an end is ignored, and the elapsed time is judged as usual.
+18. **Finding 8 is closed.** `E2E_STEP_START` is the step's first line, ahead of `turbo ls`, the browser install and the probe.
+19. **Finding 9 is closed.**
+    - Only the tarball is cached, in the user's cache directory (created 0700), not `/tmp`.
+    - Its sha256 is checked against the pin on every run. A mismatch is discarded and downloaded again, through a `.part` file renamed into place only after its sha matches.
+    - The binary is unpacked into the run's own scratch directory.
+20. **Finding 10 is closed.** `readCairnRun` refuses output with no `run=true|false|ledger` line.
+21. **P8.** The substitution is stricter than ruled. The step's command must be exactly `python3 scripts/cairn/run_tests.py`, or the step is refused. The plan prints the substituted command. Only ` --gate finish` is appended.
+22. **P9.** A failed step no longer stops its group. Each step has its own log, every failure is printed with its own log tail, and a closing line lists them all.
+23. **P10.** `CI` is dropped from the inherited environment and never set.
+24. **S2.**
+    - `slot-waits.mjs` passes when the file is absent or empty. It fails a missing, null, empty or non-string title, a title that is not an own key of the list, a jsonl line that is not JSON, and a list that is unreadable or not an object.
+    - The ci.yml step runs `if: always()` and is followed by an upload of the file per leg (`if-no-files-found: ignore`). This matches the ruling.
+    - One thing to watch on the first dispatch, not a finding: the `rate-limit` leg runs the same check. If any of its specs reaches `slot()` and waits, those lines carry titles that are not in the list, and the leg fails. The list, or the spec, is then the fix.
+25. **The loosened `ci-e2e.test.ts` exit rule.** The allowed `exit 0` line may now carry one exact prefix, `echo "E2E_STEP_SKIPPED=1" >> "$GITHUB_ENV"; `, which is optional and anchored, before the echo. Nothing else is admitted. The rule still requires `grep -q '@poly/web'` and that the line sits before the install. Accepted.
