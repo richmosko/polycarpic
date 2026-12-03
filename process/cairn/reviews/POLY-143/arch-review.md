@@ -208,3 +208,36 @@ I read the code only; nothing was run. **Verdict: accept.** D1's check is a diff
     - The count of `run=false` writes still requires exactly one. It now also counts `emit false`, and the script has exactly one of those (line 74); a second `echo "run=false"` or `emit false` would fail it.
     - The step still runs exactly that script, pinned by `tests/ci/cairn-token-step.test.ts`.
     - qa showed the new reading has teeth: dropping `.githooks/` from PATTERN turns two tests red. C19's companion literal test in `tests/ci/anchor.test.ts` already reads `cairn-changes.sh` (lines 65–75).
+
+---
+
+# Last read: 86f26e54..828ad705, and CI run 47193564807
+
+I read the code only; nothing was run. **Verdict: accept.** Nothing here conflicts with a ruling.
+
+44. **F10's split literal: 828ad705 and bc9b0975.**
+    - `image.sh` now writes the header search as `x-e2e-client-""address`. It is the same string to `grep`, but no longer a contiguous match in the shipped script.
+    - The search still covers all of `/app`, with no exclusion by path. That is F10 as ruled, and `image-f10.test.ts` pins it at line 55.
+    - The new `image-f10.test.ts` runs the real block on fake trees:
+      - a clean tree passes;
+      - a tree holding the real `image.sh` passes, which is the run-47193564807 failure;
+      - a file naming the header in full is still found under `/app/apps` and elsewhere, and it is named alone when it sits beside the script.
+    - `e2e-address.test.ts`'s text pin on the search literal is looser: any pattern on the `hdr=` line over `/app` now satisfies it. The behavioural positive case above replaces it and is stronger, so the net pin is not looser.
+    - b56c61b1 records a follow-up: `infra/ci` is in the image at all. That is outside this loop's rulings.
+45. **gitleaks: d028cc27 and 2154b953.** One reviewed fingerprint, for the quoted test fixture in `inventory-qa.md`, with its reason; the row is reworded, and history is not rewritten. The `.gitleaksignore` pin follows the reviewed file. P7's skip reason is unaffected.
+46. **The otel test: d7fc9c33.** The fixed 0.3 s settle becomes a wait of up to 30 s for the exact drop-count line, and that line's absence still fails. No ruling covers it, and the assertion is unchanged.
+47. **CI run 47193564807 on 86f26e54, for the record.**
+
+    | Job | This run | Before this loop |
+    |---|---|---|
+    | e2e chromium-1 | 261 s | 459–563 s |
+    | e2e chromium-2 | 171 s | — |
+    | e2e rate-limit | 138 s | — |
+    | db | 401 s | 496–556 s |
+    | lint | 430 s | — |
+    | cairn | 213 s | — |
+    | unit | 70 s | — |
+    | provision | 367 s | — |
+
+    - The leg guard and the slot-wait check passed on all three legs. Every leg is under the 360 s warn, so the shard split stays at two.
+    - `guard` (a quoted fixture) and `image` (F10 matched its own script) failed. Both are fixed above, and the image fix is shown on a real image.
