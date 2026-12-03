@@ -4,9 +4,9 @@
 //
 // Hooks the build provides (DESIGN draws no test ids): each entity card is data-testid="entity-card" and holds the entity's name; each
 // member row in it is data-testid="member-row". Everything else is found by role, label and the drawn text.
-import { expect, test, request as playwrightRequest, type Locator, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, enrolByAppToCodes, iconIn, PASSWORD, seed, slot, stampStepUp } from './support.ts';
+import { base, enrolByAppToCodes, iconIn, PASSWORD, seed, slot, stampStepUp, test } from './support.ts';
 import type { SeededEntities } from './entities-fixtures.ts';
 
 const OWNER_EMAIL = 'ent-mona@e2e.test';

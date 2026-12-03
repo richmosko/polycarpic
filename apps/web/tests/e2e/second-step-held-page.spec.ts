@@ -6,8 +6,8 @@
 // Sign-ins are the cost here (the sign-in limiter allows 5 a minute for every worker): four in all, one hold per user shared by the tests of that
 // user, which run in order and each start from a reload of the same held page. Wrong codes on Tess's hold: 2 of the 5 a hold allows.
 // Titles end [red if: <mutation>].
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { seed, signInUi, slot } from './support.ts';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { seed, signInUi, slot, test } from './support.ts';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });

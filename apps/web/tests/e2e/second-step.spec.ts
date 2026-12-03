@@ -3,8 +3,8 @@
 // Ada is serve.ts's user: her only entity is her own Person, so no step is asked. Manny is the state `reset-mfa` leaves a manager in.
 // Enid (manages "Shared Co") and Pia (no manager seat, so never held) are used by one spec each; their signed-in state is written by serve.ts, because the
 // sign-in limiter is the service's real one (5 a minute for the one address every request here shares) and a spec that is not about signing in does not spend it.
-import { expect, test } from '@playwright/test';
-import { appendFlow, base, cookieNames, enrolByAppToCodes, expectNoSecretsKept, openSetup, outboxMark, codeFor, PASSWORD, seed, signInUi, slot, watchUrls, watchWebWrites } from './support.ts';
+import { expect } from '@playwright/test';
+import { appendFlow, base, cookieNames, enrolByAppToCodes, expectNoSecretsKept, openSetup, outboxMark, codeFor, PASSWORD, seed, signInUi, slot, watchUrls, watchWebWrites, test } from './support.ts';
 
 /** The gate's redirect (R1.3, P2): the one Settings page, `setup=1`, and `next` = the path asked for, through safe-next. */
 const expectGate = (location: string | null | undefined, nextPath: string, label: string) => {

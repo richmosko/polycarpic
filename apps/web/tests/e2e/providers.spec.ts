@@ -2,10 +2,10 @@
 // stack (providers.ts). The provider's consent page is answered by the browser (page.route), which sends the browser back to the callback
 // with a code for the stand-in inside the sign-in service; nothing leaves this machine. The private-CA (.local) states are on the main stack.
 // Texts are DESIGN's. Waits are on a response or a destination URL. Cookies are never read with document.cookie. [red if: <mutation>].
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { codeFor, accountIdFor, type Identity } from '../../../../tests/db/helpers/idp.ts';
-import { base as localBase, seed, slot } from './support.ts';
+import { base as localBase, seed, SHARED, slot, test } from './support.ts';
 
 type Stack = { db: string; server: unknown; secret: string; origins: { on: string; none: string } };
 const stack = (): Stack => {
@@ -106,7 +106,7 @@ test.describe('Sign up', () => {
     await expect(page.getByLabel('Invitation code', { exact: true }), 'nothing to type').toHaveCount(0);
     await expect(button(page, 'Google')).not.toHaveAttribute('aria-disabled', 'true');
     expect(page.url()).toBe(on('/sign-up'));
-    await slot('B/sign-in/social');
+    await slot('B/sign-in/social', 5, SHARED);
     const sent = socialBody(page);
     await button(page, 'Google').click();
     expect((await sent).postDataJSON()).toEqual({ provider: 'google', invitationToken: token });
@@ -135,7 +135,7 @@ test.describe('Sign up', () => {
     await page.route('https://accounts.google.com/**', (route) => route.fulfill({ status: 204 })); // a 204 keeps the page, so the field can be read after the hand-off
     await field.fill(`  ${on(`/sign-up?invitation=${code}`)}  `);
     await expect(button(page, 'Google')).not.toHaveAttribute('aria-disabled', 'true');
-    await slot('B/sign-in/social');
+    await slot('B/sign-in/social', 5, SHARED);
     const sent = socialBody(page);
     await button(page, 'Google').click();
     expect((await sent).postDataJSON()).toEqual({ provider: 'google', invitationToken: code });
@@ -174,7 +174,7 @@ test.describe('Sign up', () => {
     await mailField.fill(email);
     const submit = async (value: string) => {
       await pw.fill(value);
-      await slot('B/sign-up/email');
+      await slot('B/sign-up/email', 5, SHARED);
       const answered = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-up/email'));
       await page.getByRole('button', { name: 'Create account' }).click();
       return (await answered).status();
@@ -243,7 +243,7 @@ test.describe('Sign up', () => {
     const email = `e2e-none-${stamp()}@qa.test`;
     await consent(page, () => ({ email }));
     await open(page, on('/sign-in'));
-    await slot('B/sign-in/social');
+    await slot('B/sign-in/social', 5, SHARED);
     await button(page, 'Google').click();
     await page.waitForURL(on('/sign-up?error=invite_only&provider=google'));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Invitation needed');
@@ -263,7 +263,7 @@ test.describe('Sign up', () => {
     const token = await invite(invited);
     await consent(page, () => ({ email: other }));
     await open(page, on(`/sign-up?invitation=${token}`));
-    await slot('B/sign-in/social');
+    await slot('B/sign-in/social', 5, SHARED);
     await button(page, 'Google').click();
     await page.waitForURL(on('/sign-up?error=address&provider=google'));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('That sign-in didn’t match'); // DESIGN @ e5b264db: true of every case that lands here
@@ -380,7 +380,7 @@ test.describe('Settings: linking and unlinking', () => {
     // POLY-174 R4 (SC C5): Sign in again goes to plain /sign-in; the tab carries where to come back to (was ?next=%2Fsettings%2Fsecond-step).
     await page.waitForURL(on('/sign-in'));
     expect(await sql(`SELECT count(*) FROM public.session WHERE id = '${u.sessionId}'`), 'the old session is gone').toEqual([['0']]);
-    await slot('B/sign-in/social');
+    await slot('B/sign-in/social', 5, SHARED);
     await button(page, 'Google').click();
     // The provider callback lands on / (ruling R3; keeping `next` is a follow-up, accepted by seceng), signed in with a new session.
     await page.waitForURL((url) => url.origin === stack().origins.on && !url.pathname.startsWith('/sign-'));

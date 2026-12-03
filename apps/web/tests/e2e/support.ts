@@ -8,9 +8,33 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test as playwrightTest, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
 import { ICONS } from '../../src/lib/shell/icons.ts';
+import { addressFor, E2E_ADDRESS_HEADER } from './client-address.ts';
+
+// POLY-143 form A: every test has its own client address, sent as a header on its browser's requests; the preview proxy (vite.config.ts, e2e only)
+// turns it into the address the sign-in service sees. The limit itself is unchanged: 5 a minute per address, and slot() keys its ledger the same way.
+// A spec that must use the one shared address (rate-limit.spec.ts, the forged-address test) takes `test` from @playwright/test or passes SHARED.
+export const SHARED = 'shared';
+let currentAddress = SHARED;
+let testCounter = 0;
+export const test = playwrightTest.extend<{ e2eAddress: string; e2eClientAddress: void }>({
+  e2eAddress: async ({}, use, testInfo) => { await use(addressFor(testInfo.workerIndex, testCounter++)); },
+  e2eClientAddress: [async ({ context, browser, e2eAddress }, use) => {
+    // Every context of this test sends the header: the default one, and the ones a spec opens with browser.newContext.
+    const open = browser.newContext.bind(browser);
+    browser.newContext = (options = {}) => open({ ...options, extraHTTPHeaders: { [E2E_ADDRESS_HEADER]: e2eAddress, ...options.extraHTTPHeaders } });
+    await context.setExtraHTTPHeaders({ [E2E_ADDRESS_HEADER]: e2eAddress });
+    currentAddress = e2eAddress;
+    try { await use(); } finally { currentAddress = SHARED; browser.newContext = open; }
+  }, { auto: true }],
+});
+
+/** The tests that wait on a limiter slot on purpose, with the reason; any other wait recorded in slot-waits.jsonl is a finding (S2). */
+export const EXPECTED_WAITS: Record<string, string> = {
+  'R3.5 closing (Una)': 'one test makes six /second-step/reauth/begin calls from its one address, so the sixth waits out the real window',
+};
 
 export const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 export const PASSWORD = 'e2e correct horse battery staple';
@@ -47,16 +71,17 @@ async function withLock<T>(fn: () => T): Promise<T> {
 type Bucket = { count: number; last: number };
 const read = (): Record<string, Bucket> => (existsSync(LEDGER) ? JSON.parse(readFileSync(LEDGER, 'utf8')) : {});
 /** Reserve one call on `path` (e.g. '/sign-in/email'), waiting while the bucket is full. Call it immediately before the action that sends it. */
-export async function slot(path: string, max = 5): Promise<void> {
+export async function slot(path: string, max = 5, address = currentAddress): Promise<void> {
+  const key = `${address}|${path}`;
   let waited = 0;
   for (;;) {
     const wait = await withLock(() => {
       const all = read();
-      const b = all[path] ?? { count: 0, last: 0 };
+      const b = all[key] ?? { count: 0, last: 0 };
       const now = Date.now();
       if (now - b.last >= REOPEN_MS) b.count = 0;
       if (b.count >= max) return b.last + REOPEN_MS - now;
-      all[path] = { count: b.count + 1, last: now };
+      all[key] = { count: b.count + 1, last: now };
       writeFileSync(LEDGER, JSON.stringify(all));
       return 0;
     });
@@ -69,7 +94,7 @@ export async function slot(path: string, max = 5): Promise<void> {
 export async function quiet(path: string): Promise<void> {
   for (;;) {
     const wait = await withLock(() => {
-      const b = read()[path];
+      const b = read()[`${SHARED}|${path}`]; // the shared address's bucket: the rate-limit spec's
       const now = Date.now();
       return b ? Math.max(0, b.last + REOPEN_MS - now) : 0;
     });
@@ -77,7 +102,7 @@ export async function quiet(path: string): Promise<void> {
     await sleep(Math.min(wait, 5000));
   }
 }
-export const noteCall = async (path: string): Promise<void> => withLock(() => { const all = read(); const b = all[path] ?? { count: 0, last: 0 }; all[path] = { count: b.count + 1, last: Date.now() }; writeFileSync(LEDGER, JSON.stringify(all)); });
+export const noteCall = async (path: string): Promise<void> => withLock(() => { const all = read(); const key = `${SHARED}|${path}`; const b = all[key] ?? { count: 0, last: 0 }; all[key] = { count: b.count + 1, last: Date.now() }; writeFileSync(LEDGER, JSON.stringify(all)); });
 
 // ---- UI helpers ---------------------------------------------------------------------------------------------------------------------
 /** The plain sign-in form (the page is POLY-139's, unchanged here). Takes a slot first. */

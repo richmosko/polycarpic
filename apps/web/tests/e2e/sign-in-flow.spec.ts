@@ -1,7 +1,7 @@
 // POLY-86 visual-leg defects 1-3 (lead @ f99b888): the real app, signed in and out. Titles end with [red if: <mutation>].
 // The seeded user is serve.ts's: Ada Lovelace, password below.
-import { expect, test } from '@playwright/test';
-import { pastOffer, slot, stampStepUp } from './support.ts';
+import { expect } from '@playwright/test';
+import { pastOffer, slot, stampStepUp, test } from './support.ts';
 
 const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 const EMAIL = 'ada@e2e.test';

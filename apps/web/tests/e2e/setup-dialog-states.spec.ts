@@ -1,8 +1,8 @@
 // POLY-169: the set-up dialog's states (seceng A5.4, O4; DESIGN 5.15). A5.4's answers are planted at the browser, so they cost no limiter
 // slot and change nothing; the operator-reset flow is the real service's. Titles end [red if: ...].
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { READ_OUT, virtualAuthenticator } from './passkey-fixtures.ts';
-import { base, codeFor, outboxMark, PASSWORD, seed, slot } from './support.ts';
+import { base, codeFor, outboxMark, PASSWORD, seed, slot, test } from './support.ts';
 
 const NOT_SENT = 'The email with your code couldn’t be sent just now.';
 const BUSY = 'The server is busy right now. Wait a few seconds and try again.';

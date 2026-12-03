@@ -2,9 +2,9 @@
 // Chromium strips tab, LF and CR from a URL before it parses it, so `/\t/evil.example` becomes `//evil.example` and means another origin.
 // A REAL sign-in from `/sign-in?next=<crafted>` must end on our own origin, and nothing may be requested from the foreign host.
 // Red on the module before R13 (the redirect goes to http://evil.example/). Titles end [red if: ...].
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, pastOffer, seed, signInUi, slot } from './support.ts';
+import { base, pastOffer, seed, signInUi, slot, test } from './support.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: 'serial' });
