@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-79
 blocked_by: []
 assignee: devops-engineer
-paths: [scripts/serve-docs.py, scripts/cairn/cairnlib/server.py, docs/_assets/**, scripts/vendor-mermaid.sh, .gitignore, .gitleaksignore, process/cairn/issues/POLY-79e.md]
+paths: [scripts/serve-docs.py, scripts/cairn/cairnlib/server.py, docs/_assets/**, docs/DESIGN/styled-screens/**, scripts/vendor-mermaid.sh, .gitignore, .gitleaksignore, process/cairn/issues/POLY-79e.md]
 stage: execute
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 3
