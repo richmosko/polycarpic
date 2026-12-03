@@ -108,12 +108,12 @@ export const noteCall = async (path: string): Promise<void> => withLock(() => { 
 
 // ---- UI helpers ---------------------------------------------------------------------------------------------------------------------
 /** The plain sign-in form (the page is POLY-139's, unchanged here). Takes a slot first. */
-export async function signInUi(page: Page, email: string, password: string, next = '/dashboard'): Promise<void> {
+export async function signInUi(page: Page, email: string, password: string, next = '/dashboard', address = currentAddress): Promise<void> {
   await page.goto(`${base}/sign-in?next=${encodeURIComponent(next)}`);
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await slot('/sign-in/email');
+  await slot('/sign-in/email', 5, address);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 /**

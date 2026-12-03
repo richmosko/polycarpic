@@ -7,6 +7,7 @@
 // user, which run in order and each start from a reload of the same held page. Wrong codes on Tess's hold: 2 of the 5 a hold allows.
 // Titles end [red if: <mutation>].
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { E2E_ADDRESS_HEADER } from './client-address.ts';
 import { seed, signInUi, slot, test } from './support.ts';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
 
@@ -22,8 +23,8 @@ const PASSKEY_FAILED = 'That passkey didn’t work. Try again, or enter a code.'
 const WRONG_CODE = "That code didn't work. Check it and try again.";
 const LOST = 'Lost every method? The person who runs this instance can reset your multi-factor authentication.';
 
-async function hold(page: Page, who: Who): Promise<void> {
-  await signInUi(page, who.email, who.password);
+async function hold(page: Page, who: Who, address?: string): Promise<void> {
+  await signInUi(page, who.email, who.password, '/dashboard', address);
   await page.waitForURL('**/sign-in/second-step**');
   await page.waitForLoadState('networkidle');
 }
@@ -42,8 +43,10 @@ async function credentialAuthenticator(page: Page, k: { credentialId: string; pr
   const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', { options: AUTHENTICATOR });
   await client.send('WebAuthn.addCredential', { authenticatorId, credential: { credentialId: Buffer.from(k.credentialId, 'base64url').toString('base64'), isResidentCredential: true, rpId: k.rpId, privateKey: k.privateKey, userHandle: k.userHandle, signCount: 0 } });
 }
-async function freshHold(browser: Browser, who: Who): Promise<{ ctx: BrowserContext; page: Page }> {
-  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+// A beforeAll hook runs outside the per-test address (the fixture patches browser.newContext only around tests), so a hook passes its own
+// `e2eAddress`: the same allocator as every test's, and the context and the slot both use it. In a test body `address` is left out.
+async function freshHold(browser: Browser, who: Who, address?: string): Promise<{ ctx: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(address ? { extraHTTPHeaders: { [E2E_ADDRESS_HEADER]: address } } : {}) });
   ctx.setDefaultTimeout(15_000);
   const page = await ctx.newPage();
   // Counts credentials.get from the page's own load (B2); render() reads it back, so a prompt started under one URL only is a difference.
@@ -52,7 +55,7 @@ async function freshHold(browser: Browser, who: Who): Promise<{ ctx: BrowserCont
     const get = navigator.credentials.get.bind(navigator.credentials);
     navigator.credentials.get = (o?: CredentialRequestOptions) => { (window as any).__gets++; return get(o); };
   });
-  await hold(page, who);
+  await hold(page, who, address);
   return { ctx, page };
 }
 /** Each test starts from the same held first view: routes cleared, page reloaded (the hold cookie stays). */
@@ -77,8 +80,8 @@ test.describe.serial('the held page, Tess (an authenticator app)', () => {
   let sentUrl: URL;
   const tessViews: Record<string, Awaited<ReturnType<typeof render>>> = {};
 
-  test.beforeAll(async ({ browser }) => {
-    ({ ctx, page } = await freshHold(browser, tess()));
+  test.beforeAll(async ({ browser, e2eAddress }) => {
+    ({ ctx, page } = await freshHold(browser, tess(), e2eAddress));
     sentUrl = new URL(page.url());
     await emptyAuthenticator(page);
     await page.reload({ waitUntil: 'networkidle' });
@@ -258,8 +261,8 @@ test.describe.serial('the held page, Tess (an authenticator app)', () => {
 test.describe.serial('the held page, a passkey only (Pk2)', () => {
   let ctx: BrowserContext;
   let page: Page;
-  test.beforeAll(async ({ browser }) => {
-    ({ ctx, page } = await freshHold(browser, seed<Who>('pk2.json')));
+  test.beforeAll(async ({ browser, e2eAddress }) => {
+    ({ ctx, page } = await freshHold(browser, seed<Who>('pk2.json'), e2eAddress));
     await credentialAuthenticator(page, seed('pk2.json'));
   });
   test.afterAll(async () => { await ctx.close(); });
