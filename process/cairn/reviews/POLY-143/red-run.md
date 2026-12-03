@@ -127,4 +127,9 @@ Mutations in the working tree only (file restored from a copy; `git status` clea
 
 Run 4 (all three legs, caffeinate, Docker engine 29.10.1; files temp/e2e-run/run4/): chromium-1 165 s, tests 2.7 min, 133 passed, one wait (R3.5, 198.18.0.54, 67.9 s, by title), Pia passed (117); chromium-2 104 s, tests 1.7 min, 129 passed, one wait (viewer-gate.spec.ts V3 Google, address shared, B/sign-in/social, 21.8 s, by prefix), both V3 variants passed (128, 129); rate-limit 31 s, 3 passed, no waits. slot-waits.mjs exit 0 on all three. docker ps empty and 4173 free afterwards.
 
+## Gate 19: item 4b, three runs of the ops area under the battery's contention (Gate 6's three were the timers file alone)
+
+Command, three times back to back, `caffeinate -i`, Docker engine 29.10.1, quiet machine: the files `DB_AUTH=false DB_TENANCY=false DB_MIGRATE=false DB_OPS=true node infra/ci/changes.mjs --db-select` names (ops-hardening, ops-status, web-server, web-server-limits, web-server-start, web-server-timers), then `pnpm exec vitest run -c tests/db/vitest.config.ts --reporter=default --reporter=json --outputFile=<f> <those files>` (CI's db step for that area). Logs: temp/db-run/.
+Each run: wall 110 s, 82 tests passed, 0 failed, 6 of 6 files passed, no timeout. web-server-timers.test.ts alone took 60.0 s in all three; the others 18.6 to 18.7 (web-server), 11.0 to 11.1 (web-server-start), 7.6 to 7.7 (web-server-limits), 6.1 to 6.2 (ops-hardening), 5.0 to 5.3 s (ops-status). The timers file is the longest file and sets the parallel project's 60 s; the serial files add about 45 s after it.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
