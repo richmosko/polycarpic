@@ -569,3 +569,42 @@ The `#` rule matches the shell's own: a comment starts only at the start of a wo
 
 **Tests run here:** `test_test_run_guard_discover` plus `test_run_tests_skip_report`, 42 OK, run from `scripts/cairn/tests` at the branch tip.
 
+## `core.hooksPath`: what the value is, and what follows
+
+**Measured.**
+- `git config --show-origin --show-scope --get-all core.hooksPath` gives one value, `local file:/Users/mosko/Projects/polycarpic/.git/config .githooks`. It is **relative**.
+- `.git/config` was last modified at 20:34:28 local.
+- The same command in this session, before that time (Part 3, §4), returned the **absolute** `/Users/mosko/Projects/polycarpic/.githooks`. The architect's draft measured the same absolute value.
+- So both readings were right when they were taken: the value **changes**. The SessionStart command (`.claude/settings.json:69`) writes the relative `.githooks` at every session start. Whatever wrote the absolute value earlier (the draft found no in-repo writer) may write it again.
+- Treat the value as unstable. Both hooks have to be right under either value.
+
+**Did the acceptance of 79f or 79i rest on the absolute value? No for the guards themselves. One refusal path from 79i only exists under the absolute value.**
+- **79f (pre-commit).** The shim runs `<toplevel>/scripts/cairn/cairn.py`, so it behaves the same under either value. Under the relative value, its "fall back to the copy beside the shim" is the worktree's own copy, so a branch that deleted `cairn.py` gets no commit guard. That is a fail-open, but a narrow one, and it fails closed nowhere it did before.
+- **79i (pre-push).** Every check I ran live ran in my own worktree, which carries the shim. That result holds under either value. What depends on the value is condition 4b's "branch older than the hook":
+  - Under the **absolute** value, that branch runs the main checkout's shim, which refuses a `feature/*` push from a linked worktree ("merge main").
+  - Under the **relative** value, that branch has **no `pre-push` file**, so git runs nothing and the push goes through **unchecked**.
+
+  The live "cairn.py missing → refused" result covers a branch that has the shim but not the body. It does not cover a branch with no shim.
+- That fail-open is transitional. It lasts until the merge to `main`, after which every new branch carries both hooks. Until then it covers any worktree on a branch cut before the hook landed. Today that means parallel loops' branches, not this one.
+
+**What a teammate gains by editing its own `.githooks` copy, beyond `--no-verify`: the same power, but quieter.**
+- Both skip the check entirely.
+- `--no-verify` has to be typed on every push, and it shows in the transcript every time.
+- An edited shim keeps working, push after push, with nothing on the command line. It shows only as a dirty file in the worktree, or as a diff in the PR if it gets committed.
+- Under the **absolute** value, the shim sits in the main checkout, outside the teammate's worktree, where the worktree isolation refuses the teammate's writes.
+- That isolation does not cover the hook **body**: under either value the shim runs the worktree's own `cairn.py`, which the teammate can edit. So the absolute value moves only the shim out of reach, not the logic.
+
+**Recommendation on an absolute path: no change now.** I do not recommend taking an absolute path to the Principal at this point.
+- **For** it: the hook is present for every worktree whatever its branch's age, which closes the transitional fail-open; and the shim sits outside the teammate's writable area.
+- **Against** it:
+  - The fail-open ends by itself at the merge.
+  - Against a careless actor, the relative value already works on every branch cut after the merge.
+  - Against a hostile actor, the absolute value buys nothing while the body runs from the worktree, which 79f's design deliberately chose.
+  - The change is a `.claude/settings.json` edit, plus `--replace-all` to stop the value flapping. That is a Principal decision whose benefit is mostly transitional.
+- **What I do recommend, at no settings cost:** state in TRACKER "Path ownership", or in the worktree protocol, that a teammate on a branch cut before POLY-79's merge runs `git merge origin/main` (or is re-spawned) before its first push, because its branch has no pre-push hook.
+- **If the Principal wants the value stable anyway,** the choice to put to them is the SessionStart line writing one value with `--replace-all`. Either value works with both shims.
+
+**A recorded case for the hook.** Pushing 77a750b5, seceng ran guard-push and the push as parallel calls. guard-push never started (wrong cwd, exit 127), and the push went out anyway: the POLY-150 shape, the one the pre-push hook exists for.
+
+Checked afterwards: 77a750b5 touches only `security-read.md`, and `guard-push POLY-79d` exits 0. Seceng now runs the guard and the push as separate sequential commands.
+
