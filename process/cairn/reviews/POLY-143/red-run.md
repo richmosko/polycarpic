@@ -54,4 +54,11 @@ Variable renamed to `POLY_E2E_CLIENT_ADDRESS_HEADER` in every test and in this f
 - F9's byte-stability precondition (two builds without the variable hash the same) is the builder's to show before F9 is trusted; it is not a static test.
 - Counts now: cairn-changes, pre-pr, e2e-address 35 red of 39; client-address unit 9 red of 13; changes.test.ts 25 red of 118.
 
+## Gate 6: container runs (single slot, 2026-12-03, Docker on this Mac)
+
+- gate-check.test.ts converted: `--project db-parallel`, 309 passed in 13.9 s (the 284 plants pinned, 12 per-class runs through gate-check.sh, sentinels). Before: about 150 s under contention.
+- G1 (RLS check made unable to fire in gate-check.sql, reverted): 7 red, naming the RLS plants. G2 (one plant's SQL replaced by `SELECT 1`): 1 red, `expected ... to contain 'FAIL'`. G3 (a plant ending in COMMIT): 2 red, the escape-word check and the sentinel after plant 25. G4 (plants run outside BEGIN/ROLLBACK): the sentinel test and the leaked plants' tests red. All files restored (tree clean).
+- web-server-timers.test.ts, three runs alone: 63.03, 63.02, 62.97 s, passing. T1 (hung-handler timer 60_000 to 120_000 in apps/web/src/ops/server.ts, reverted): red, `hung handler closed: expected false to be true`. web-server-limits.test.ts (serial, after `pnpm --filter @poly/web build`, which it requires): passes, 10.5 s.
+- auth-service-main + second-step-screens (OS-probed ports): 46 passed, 10 s.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
