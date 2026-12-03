@@ -1,7 +1,7 @@
 ---
 id: POLY-79g
 title: Tooling: tracker write path
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/cairn/cairnlib/store.py, scripts/cairn/cairnlib/records.py, scri
 stage: execute
 estimate.cost_usd: "14.00"
 estimate.gate_cycles: 2
-labels: [tooling]
+actual.cost_usd: "2.4530"
+actual.tokens: 12604411
+actual.gate_cycles: 3
+actual.wall_clock: 59
+ratio: "0.18"
+labels: [tooling, bloat]
 priority: P2
 pr: null
 created: 2026-12-02
