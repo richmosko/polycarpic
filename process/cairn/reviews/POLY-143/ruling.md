@@ -44,7 +44,32 @@ The `if:` evaluator accepts only the grammar `ci.yml` uses today: `needs.changes
 
 The pre-PR check therefore runs the step "The running Compose is the pinned one" (it is not in `SKIP`). A missing CLI, or a version other than `infra/deploy/compose-version`, fails the check and names the pin. It never skips. "Install the pinned Compose" stays in `SKIP`: the install is the operator's, done once.
 
-**Left to CI on purpose:** gitleaks (it needs the PR range and its binary), `unit`, `db`, `e2e`, `image`, `provision`, `backup` and `deploy-real` (containers, browsers or a real host). The output ends by listing which of these CI will run for this diff, from the same keys.
+**The secret scan runs locally** (the Principal's decision). CI's gitleaks step downloads a Linux build and so cannot run verbatim here. `pre-pr` puts the step in `SUBSTITUTE`, beside actionlint, and runs it as follows:
+- **Version.** It reads the pinned version from the step's own `V=` line in `ci.yml`; the version is never restated in `pre-pr` or anywhere else. It then runs the `gitleaks` on `PATH` only if `gitleaks version`, trimmed and with one leading `v` removed, equals that pin.
+- **Fails by name.** A missing binary, any other version, or a step with no single `V=<x.y.z>` line fails the step and names the pin and what is installed, as the Compose pin does. It is never a skip and never a download.
+- **Same command as CI.** The command is `gitleaks git --redact --no-banner --log-opts "<merge-base>..HEAD" .`, run in the clean checkout. `<merge-base>` is the merge base with `origin/main` that `pre-pr` already uses for every other step.
+  - `pre-pr` reads CI's invocation line, `"$RUNNER_TEMP/gl/gitleaks" git --redact --no-banner --log-opts "${BASE}..HEAD" .`. If that line is anything else, the step is refused (exit 2), so a change to CI's arguments cannot leave the local scan behind.
+  - `--redact` is always passed, and no report file is written.
+  - It runs with every `GITLEAKS_*` variable removed from its environment (seceng). Gitleaks reads `GITLEAKS_CONFIG`, so a stray value would scan with other rules and could pass what CI fails.
+- **A finding fails the step.** Under P9 the other steps still run.
+- **The binary is the operator's.** Its checksum is not checked here, because there is no pinned build for this platform to compare with. It is an early warning only: CI's checksummed scan over the PR range still decides.
+
+Owner: devops-143 (`infra/ci/pre-pr.mjs`). Red tests, P11, by qa-143 in `tests/ci/pre-pr-*.test.ts`. Each uses a fake `gitleaks` on `PATH` that records its arguments and working directory.
+- The plan lists the step as run, never skip, and prints the substituted command with `--redact`.
+- The pin is read from `ci.yml`: a fixture with `V=9.9.9` requires 9.9.9. A fixture with no `V=` line, or two, is refused with exit 2.
+- A fixture whose invocation drops `--redact`, or changes `--log-opts`, is refused with exit 2.
+- With no binary, the step FAILS and names the pin. With a fake that reports `8.30.0`, it FAILS and names both. With `v8.30.1` or `8.30.1`, it runs.
+- The fake receives exactly `git --redact --no-banner --log-opts <merge-base>..HEAD .`, and its working directory is the clean checkout.
+- A fake that exits 1 fails the step, and the other steps still run.
+- A fake `curl` on `PATH` is never called by this step.
+- `GITLEAKS_CONFIG` set in `pre-pr`'s environment does not reach the fake.
+- The closing "left to CI" line does not name gitleaks.
+
+Red: skip on a missing binary, accept any version, drop `--redact`, or run in the working tree.
+
+The positive case with the real binary uses a dummy key in a scratch repository under `temp/`, never a branch commit, and is recorded in `red-run.md`.
+
+**Left to CI on purpose:** `unit`, `db`, `e2e`, `image`, `provision`, `backup` and `deploy-real` (containers, browsers or a real host). The output ends by listing which of these CI will run for this diff, from the same keys.
 
 **The cairn suite's tier.** CI runs `python3 scripts/cairn/run_tests.py` bare. Inside a Claude Code session, `run_tests.py` refuses an un-tiered full run. The pre-PR check does not get around that refusal by changing the environment.
 - It declares the tier: a second `SUBSTITUTE` entry, for the cairn job's "Run cairn Python suite" step only, runs CI's command plus exactly ` --gate finish`, and nothing else is changed.
@@ -61,7 +86,7 @@ The pre-PR check therefore runs the step "The running Compose is the pinned one"
 - P1. With `--plan` and a set of keys, every `run:` step of `lint` and `cairn` is listed as run or skip. Red: delete a step's name from the derived list (a hard-coded list), or add a step to a fixture copy of ci.yml and see it missing.
 - P2. A `SKIP` name that is not in ci.yml exits non-zero. Red: rename a step in the fixture.
 - P3. Each of these fixture steps is refused with exit 2: one with `if: github.actor == 'x'`, one with an unknown `uses:`, and one whose `env:` or `run:` holds `${{ secrets.* }}` or `${{ github.token }}`. A secret is refused by name; it is never filled in from the local environment (seceng 7). Red: make the evaluator default to false, or fill the secret from `process.env`.
-- P7. gitleaks: the step, its pin and `.gitleaksignore` do not change in this loop. In `SKIP`, the gitleaks step's reason reads "CI runs it over the PR range" (seceng 6). Test: P1's plan lists the gitleaks step as skip with that reason. Red: drop the entry or change the reason.
+- P7. gitleaks: the CI step, its pin and `.gitleaksignore` do not change in this loop. The step is not in `SKIP`; it is a `SUBSTITUTE` (the secret scan, below). Test: P1's plan lists it as run, with the substituted command. Red: put it back in `SKIP`.
 - P4. The checkout is clean: a fixture repository with an untracked file that a test imports fails under `pre-pr` and passes in the working tree. Red: run in place instead of in a worktree.
 - P5. `infra/ci/actionlint.json`'s version equals the version the CI step uses, and the step reads the pin file. Red: change one of the two.
 - P6 (D8). `image.sh` has no numeric literal compared with the route count. Red: put `54` back.
