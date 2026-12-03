@@ -65,10 +65,12 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 - *Where it lives.* `apps/web/vite.config.ts` keeps today's `authProxy` for `server` (`vite dev`) unchanged. `preview` uses an e2e variant only when the variable `serve.ts` sets on the preview's environment is present (A3). The config loads the e2e code by a dynamic import of a module under `apps/web/tests/e2e/`, so neither `vite dev` nor `vite build` ever loads it. Nothing under `apps/web/src` changes.
 - *What the variant does.* Inside `proxyReq` it reads `x-e2e-client-address`. If the value is one dotted-quad IPv4 address (no leading zeros) in 198.18.0.0/15, it becomes `x-forwarded-for`. Any other value, or no header, means the socket address, as today. The e2e header is always removed before forwarding. A browser-sent `x-forwarded-for` is always overwritten. (A1, A2.)
 - *How a test gets its address.* `support.ts` exports a Playwright `test` with an automatic fixture. The fixture calls `page.setExtraHTTPHeaders({'x-e2e-client-address': …})` with an address unique per test within the run: 198.18.0.0 plus `workerIndex × 4096 + the worker's test counter`. (A7.) Specs import `test` from `support.ts`. A test keeps one address for its whole run.
-  - Reauth R3.5 makes 6 `begin` calls in one test. It keeps its one address and its single wait, and it is the S2 list's entry, unless seceng rules otherwise.
+  - Reauth R3.5 makes 6 `begin` calls in one test. It keeps its one address and its single wait (seceng, A7), and it is the S2 list's only entry. Expected: 11 of the 12 waits are gone.
 - *Specs that keep the shared address.* `rate-limit.spec.ts` imports `test` from `@playwright/test` and sends no header (A5). The forged-address test in `second-step-misc.spec.ts` (7b) depends on the recorded address, so it sends no header and keeps its own request context (A6).
 - *The ledger.* `slot()` keys its ledger by address and path. `quiet()` and the rate-limit spec keep the shared key (A8).
 - *The release image.* Vite is a dev dependency, the final stage installs with `--prod`, and the entry runs no Vite. A test pins all three (A4).
+- *The production build.* `vite.config.ts` also drives `vite build`, which makes the release's web bundle. The e2e variant touches only `preview.proxy`, which takes no part in a build, and its module is loaded only on the preview path when the variable is set. F9 and F10 show that the build output does not change.
+- *Gate.* `apps/web/vite.config.ts` is a `deploy`-key path, so this loop takes the full gate (item 5) and its CI runs `deploy-real`.
 
 **What the build must prove. Each is shown red on its fault, asserts the code and message, and has a positive case:**
 - F1. Values outside the range (`1.2.3.4`, `127.0.0.2`, two comma-separated entries, `198.018.0.1`) are ignored, and the sign-in record shows the socket address. `198.18.0.5` is recorded. Red: remove the range check.
@@ -80,6 +82,8 @@ The requirements are in `security-read.md` §1 (seceng). Production must not be 
 - F6. The release image has no `vite` binary, its production install has no `vite`, and its entry runs no Vite.
 - F7. One passkey sign-in test and one emailed-code test are recorded under their 198.18 address. This proves Chromium sends the extra header on the fetches those pages make, including WebAuthn ones.
 - F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does.
+- F9. The build is the same with or without the e2e variable. In the `db` job, which already builds the web app, a step builds `apps/web` twice, once without the variable and once with it set. It compares a sha256 over every file in `apps/web/build/`. Red: the config adds a `define` or plugin when the variable is set.
+- F10. Nothing e2e reaches the release. The image job's built-image check (`infra/ci/image.sh check`) finds no `x-e2e-client-address` string and no copy of the e2e proxy module anywhere under the image's `/app`. Red: import the module from a file under `apps/web/src`.
 
 **What keeps the real limit, in every form:**
 - `rate-limit.spec.ts`, with its present assertions, the real 60 s window and the shared address.
@@ -230,4 +234,4 @@ In every job that sets `JOB_START`, the `Start clock` step is `steps[0]`, ahead 
 
 ## Open questions for the lead
 
-1. Item 2: does reauth R3.5's 6 `begin` calls change address mid-test, or keep one address and one wait? That is seceng-143's to answer. Until then the ruling keeps one address and the wait.
+None.
