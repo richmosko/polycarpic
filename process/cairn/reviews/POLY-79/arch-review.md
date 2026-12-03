@@ -74,3 +74,17 @@ Verdict: **accept.** One minor finding (F5), which does not block.
 **Notes:**
 - `origin_issue_stems` makes one `ls-tree` call per remote-tracking ref on every `cairn check`, plus one `git show` per candidate duplicate. That is cheap at today's few dozen refs, and it grows with stale refs that are never pruned (unmeasured).
 - Two branches that both edit an existing branch-only issue's title will warn. That is acceptable for a warning.
+
+## F3–F5 closed: f3f0a513, ed9824eb; tests dfa01128
+
+| Finding | Result | Evidence |
+|---|---|---|
+| F3 merge baseline skipped for renames | Closed | `guards.py` `cmd_guard_commit`: when there are accepted parents, `_merge_added_authors` runs first for every entry, and a rename's `HEAD` source joins the baseline. Test `test_f3_a_merge_bringing_an_archived_issue_with_two_authors_comments_passes` |
+| F4 done-flip refused in a merge of `main` | Closed | `_done_flips(…, parents)` skips a file already `done` in an accepted parent. Tests `test_f4_a_merge_of_main_carrying_a_done_flip_passes_in_a_linked_worktree` and `…_typed_into_that_merge_…_is_refused` |
+| F5 board 409 for a worktree refusal | Closed | `store.LinkedWorktreeError(CairnError)`; `server.py` `_create_issue` catches it before the plain `CairnError` fallback and answers 403 `refused` |
+
+**Seceng's tightening, accepted.** In a linked worktree, any added comment header whose author is not the committer's `git config user.name` is refused, even when it is the only author. This depends on the git-name rule: `--author` on `cairn comment` must equal the role name.
+- Header authors across the tracker today are role names, apart from 3 historical suffixed ones (`qa-100`, `qa-engineer-97`, `devops-engineer-97`). Those are committed already, so they are never counted again.
+- An unset `user.name` refuses every added header in a worktree, which fails closed.
+- The main checkout keeps the more-than-one-author rule, so the lead's sweeps are unchanged.
+- Tests: `test_a_teammate_adding_its_own_comment_in_its_worktree_passes`, `test_one_foreign_author_is_refused_in_a_linked_worktree_and_named`, and `test_the_main_checkout_keeps_the_more_than_one_author_rule`.
