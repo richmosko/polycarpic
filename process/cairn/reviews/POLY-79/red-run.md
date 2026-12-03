@@ -172,3 +172,13 @@ which folds every non-`ci:` runner into "local". Red: `{'local': -6.0, ...} != {
 the scalar reads all non-ci records (`-5.0 is not None` for runner-less records, `30.0 is not None` for
 `unittest`-only); the jobs-group test errors on the missing `run_tests` key. Green: ci runners never diffed
 against each other, counts, empty file, text lines.
+
+## Mutation runs for the merge baseline (POLY-79f), build 694b12b4
+
+Green at 694b12b4: `test_guard_push_poly79` and `test_guard_commit_merge`, 24 tests.
+Mutation, never committed: in `guards.py` `_accepted_merge_parents`, the reachability test
+`if c.returncode == 0 and c.stdout.strip():` replaced by `if True:` (accept every MERGE_HEAD parent).
+`cd scripts/cairn/tests && python3 -m unittest test_guard_commit_merge.ForgedOrUnreachableParentTests`: 3 ran,
+2 red. `test_merge_head_forged_to_an_unreachable_sha_is_refused`: `0 == 0` (the commit with a forged parent
+went through). `test_octopus_with_one_unreachable_parent_is_refused`: `0 == 0`. The reachable-parent octopus
+test stays green. The edit was reverted by hand; `git status` clean and the three tests green again.
