@@ -1,7 +1,7 @@
 ---
 id: POLY-79e
 title: Tooling: servers and Mermaid
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [scripts/serve-docs.py, scripts/cairn/cairnlib/server.py, docs/_assets/**
 stage: execute
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 3
-labels: [tooling]
+actual.cost_usd: "3.8143"
+actual.tokens: 29426195
+actual.gate_cycles: 4
+actual.wall_clock: 23
+ratio: "0.21"
+labels: [tooling, bloat]
 priority: P2
 pr: null
 created: 2026-12-02
