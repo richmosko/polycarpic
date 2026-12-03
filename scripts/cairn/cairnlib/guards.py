@@ -301,10 +301,12 @@ def _accepted_merge_parents(root: Path) -> List[str]:
     return accepted
 
 
-def _merge_added_authors(root: Path, dst: str, parents: List[str]) -> Set[str]:
+def _merge_added_authors(root: Path, dst: str, parents: List[str], head_srcs: Optional[List[str]] = None) -> Set[str]:
     """Authors of header lines staged in `dst` beyond the per-line maximum
     over HEAD and each accepted merge parent (multiset subtraction)."""
     baseline = collections.Counter(_header_lines(_git_show(root, f"HEAD:{dst}")))
+    for src in head_srcs or []:
+        baseline |= collections.Counter(_header_lines(_git_show(root, f"HEAD:{src}")))
     for par in parents:
         baseline |= collections.Counter(_header_lines(_git_show(root, f"{par}:{dst}")))
     staged = collections.Counter(_header_lines(_git_show(root, f":{dst}")))
@@ -319,14 +321,18 @@ def _status_of(text: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def _done_flips(root: Path, entries) -> List[str]:
+def _done_flips(root: Path, entries, parents: Optional[List[str]] = None) -> List[str]:
     """Staged issue files whose status becomes `done` (POLY-79 ruling Q4)."""
     out = []
     for status, src, dst in entries:
         if status.startswith("D") or not dst.endswith(".md") or "/cairn/" not in ("/" + dst) or "/issues/" not in dst:
             continue
-        if _status_of(_git_show(root, f":{dst}")) == "done" and _status_of(_git_show(root, f"HEAD:{src or dst}")) != "done":
-            out.append(dst)
+        if _status_of(_git_show(root, f":{dst}")) != "done" or _status_of(_git_show(root, f"HEAD:{src or dst}")) == "done":
+            continue
+        # a merge brings in main's done-flip: done in an accepted parent is not typed in here
+        if any(_status_of(_git_show(root, f"{par}:{dst}")) == "done" for par in parents or []):
+            continue
+        out.append(dst)
     return out
 
 
@@ -387,12 +393,15 @@ def cmd_guard_commit(args: argparse.Namespace) -> int:
 
     parents = _accepted_merge_parents(root)
     linked = is_linked_worktree(root)
+    committer = subprocess.run(["git", "config", "user.name"], cwd=root, capture_output=True, text=True).stdout.strip()
     done_flips: List[str] = []
     bad = []
     for status, src, dst in entries:
         if not dst.endswith(".md") or "/cairn/" not in ("/" + dst):
             continue
-        if status.startswith("R"):
+        if parents:
+            authors = _merge_added_authors(root, dst, parents, [src] if status.startswith("R") and src else [rename_of[dst]] if dst in rename_of else [])
+        elif status.startswith("R"):
             diff = subprocess.run(["git", "diff", "--cached", "-M", "--", src, dst], cwd=root, capture_output=True, text=True).stdout
             authors = _added_comment_authors(diff)
         elif status == "A" and dst in rename_of:
@@ -407,22 +416,22 @@ def cmd_guard_commit(args: argparse.Namespace) -> int:
             src_headers = [l for l in src_content.split("\n") if _COMMENT_HEADER_RE.match(l)]
             surplus = collections.Counter(dst_headers) - collections.Counter(src_headers)
             authors = {_COMMENT_HEADER_RE.match(l).group(1) for l in surplus.elements()}
-        elif parents:
-            authors = _merge_added_authors(root, dst, parents)
         else:
             diff = subprocess.run(["git", "diff", "--cached", "--", dst], cwd=root, capture_output=True, text=True).stdout
             authors = _added_comment_authors(diff)
-        if len(authors) > 1:
+        # seceng's 79f review: in a linked worktree the committer may add only
+        # its OWN comment headers -- one foreign author is enough.
+        if (len(authors) > 1) or (linked and any(a != committer for a in authors)):
             bad.append((dst, sorted(authors)))
     if linked:
-        for dst in _done_flips(root, entries):
+        for dst in _done_flips(root, entries, parents):
             done_flips.append(dst)
     if not bad and not done_flips:
         return 0
     for rel in done_flips:
         print(f"guard-commit: {rel} sets status: done in a linked worktree -- the done-flip is committed by the lead from the main checkout, not under a teammate's identity", file=sys.stderr)
     for rel, authors in bad:
-        print(f"guard-commit: {rel} stages comments by {', '.join('@' + a for a in authors)} -- a pathspec commit carries every uncommitted hunk in the file; commit your own comment only (the other author commits theirs)", file=sys.stderr)
+        print(f"guard-commit: {rel} stages comments by {', '.join('@' + a for a in authors)} -- a pathspec commit carries every uncommitted hunk in the file; commit your own comment only (the other author commits theirs){' -- in a linked worktree only comments by ' + repr(committer) + ' may be added' if linked else ''}", file=sys.stderr)
     return 1
 
 
