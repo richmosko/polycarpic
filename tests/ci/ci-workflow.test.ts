@@ -172,7 +172,16 @@ describe('ci.yml: the work jobs (criteria 2, 5, 6, 10)', () => {
       const last = ss.at(-1)!;
       expect(last.run, id).toMatch(/infra\/ci\/job-report\.mjs/);
       expect(last.if, id).toMatch(/always\(\)/);
-      expect(JSON.stringify(ss[0]) + JSON.stringify(ss[1])).toMatch(/JOB_START/);
+      expect(JSON.stringify(ss[0]), `${id}: the clock starts before Checkout (POLY-143 D2)`).toMatch(/JOB_START/);
+    }
+  });
+  it('POLY-143 D2: in every job that sets JOB_START the `Start clock` step is steps[0], ahead of Checkout  [red if: the clock starts after Checkout, so the record reads about 9 s short]', () => {
+    for (const [id, j] of Object.entries(w.jobs)) {
+      const ss = steps(j);
+      if (!ss.some((s) => /JOB_START=/.test(s.run ?? ''))) continue;
+      expect(ss[0]!.name, id).toBe('Start clock');
+      expect(ss[0]!.run, id).toMatch(/JOB_START=/);
+      expect(ss.findIndex((s) => /actions\/checkout@/.test(s.uses ?? '')), id).toBeGreaterThan(0);
     }
   });
   it('the CI timing artifact is uploaded per job: ci-test-runs-<job>, 30 days', () => {

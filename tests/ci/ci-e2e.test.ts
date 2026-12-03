@@ -1,6 +1,8 @@
 // POLY-128 ruling R9, changed by POLY-133g: Playwright runs in its own `e2e` job, three legs, one runner each.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { steps, wf } from './helpers.ts';
+import { ROOT, steps, wf } from './helpers.ts';
 
 const w = wf('ci.yml');
 // Rule (POLY-136 ruling item 5): every `exit` is followed by a nonzero integer literal, except exactly one `exit 0` on the
@@ -133,5 +135,29 @@ describe('ci.yml: the e2e shards (POLY-133g)', () => {
   it('the unit job no longer runs a browser  [red if: e2e returns to unit]', () => {
     const r = steps(w.jobs.unit!).map((s) => s.run ?? '').join('\n');
     expect(r).not.toMatch(/playwright|turbo run e2e/);
+  });
+});
+
+// POLY-143 ruling §2, L2: every e2e leg runs the leg guard straight after the e2e step.
+describe('ci.yml: the e2e leg guard (POLY-143 L2)', () => {
+  const ss = () => steps(w.jobs.e2e!);
+  const e2eIdx = () => ss().findIndex((s) => /turbo run e2e/.test(s.run ?? ''));
+  it('the e2e step writes E2E_STEP_START before and E2E_STEP_END after the e2e command  [red if: the guard has no clock to read]', () => {
+    const run = ss()[e2eIdx()]!.run ?? '';
+    expect(run).toMatch(/E2E_STEP_START=\$\(date \+%s\)"? >> "?\$GITHUB_ENV/);
+    expect(run).toMatch(/E2E_STEP_END=\$\(date \+%s\)"? >> "?\$GITHUB_ENV/);
+    expect(run.search(/E2E_STEP_START=/)).toBeLessThan(run.search(/turbo run e2e/));
+    expect(run.search(/E2E_STEP_END=/)).toBeGreaterThan(run.search(/turbo run e2e/));
+  });
+  it('the step after the e2e step runs infra/ci/leg-budget.mjs, only when the e2e step passed  [red if: the step is removed, or runs on a failed leg and hides the real failure]', () => {
+    const next = ss()[e2eIdx() + 1];
+    expect(next?.run).toMatch(/node infra\/ci\/leg-budget\.mjs/);
+    expect(next?.if).toMatch(/success\(\)/);
+  });
+  it('the e2e step keeps its 10-minute cap and budgets.json fails a leg at 0.8 or below  [red if: fail: 0.95 or the cap raised]', () => {
+    expect(ss()[e2eIdx()]!['timeout-minutes']).toBe(10);
+    const b = JSON.parse(readFileSync(join(ROOT, 'infra', 'ci', 'budgets.json'), 'utf8')) as { e2eLeg?: { cap: number; fail: number } };
+    expect(b.e2eLeg?.cap).toBe(600);
+    expect(b.e2eLeg!.fail).toBeLessThanOrEqual(0.8);
   });
 });
