@@ -112,3 +112,37 @@ Verdict: **accept.** One minor finding (F6), which fails closed and does not blo
 **Notes:**
 - `_authors` depends on a fresh `origin/main`. After a merge of a newer `main` on a stale ref, `main`'s agent authors fall inside the range and are refused as holding no issue. That fails closed, and `git pull origin main` refreshes the ref.
 - The shim passes git's remote name and URL through to the subcommand, which accepts them.
+
+## F6: bee3eb8a, corrected by 5001680c; validation in c8c44303; tests 4214f41a, b39493eb
+
+**bee3eb8a: my acceptance was wrong.** `hooks_push._judge_ref` grouped the family issues by assignee and passed every other held issue as `also_held`, so `guards.cmd_guard_push` unioned their `paths:`. For an author who holds the parent and a sub-issue (devops-engineer: `POLY-79` with `79e` and `79h`), that union took in the parent's whole-loop `paths:`. Every devops commit then passed against the loop's entire scope. That contradicts ruling Q2 item 5, which says a sub-issue's scope never includes its parent's `paths:`. I accepted it without checking the parent case, and I missed it.
+
+**5001680c: accept.** When an author holds sub-issues, only those sub-issues are judged and unioned (`subs = [i for i in ids if parent is not None]`). The parent counts only when it is all the author holds. That matches Q2 item 5 and closes F6 as intended.
+
+**c8c44303, validation: accept.** `also_held` entries now go through the same `validate_path_glob` loop as the primary's and the siblings' `paths:`. A malformed entry exits 2 with its index, not a traceback.
+
+## Filing rule: c8c44303; tests 6fa50750
+
+**Accept.** `hooks_push._is_a_filing` lets an issue file that is absent from origin's copy pass as a filing only when all four of these hold:
+1. The push is from the main checkout (`not linked`).
+2. A commit in `origin/<branch>..<pushed sha>` adds that file (`--diff-filter=A`).
+3. Every adding commit's author email is not an agent's.
+4. No commit in that range is an agent's.
+
+Each condition closes a case:
+- 1 keeps a teammate's worktree on the strict rule.
+- 2 and 3 tie the exception to the lead's own filing commit.
+- 4 stops a mixed push from using the working-tree scope to carry agent commits judged against an unpublished issue.
+
+The issue being filed is not in the origin-copy scope, so no author is judged against it. That is safe, because condition 4 means no agent commit is in the range. Fails closed: an agent who committed before the lead filed that agent's sub-issue is refused as holding no issue until the filing is pushed on its own.
+
+## POLY-79e stage 2 at 32dc13e5 (vendored Mermaid, strict mode, CSP)
+
+**Accept.**
+- `scripts/vendor-mermaid.sh` downloads the npm tarball for the pinned 11.17.2 and checks its sha512 against the committed `MERMAID_INTEGRITY`, which is npm's `dist.integrity` (computed over the tarball). Only after that check does it extract `package/dist/mermaid.min.js`, so the bundle comes out of a verified archive. The script no longer rewrites the loader.
+- `.gitignore` un-ignores exactly that one file.
+- `docs/_assets/mermaid-init.js` loads `../_assets/vendor/mermaid.min.js` with `securityLevel: "strict"`, and there is no CDN reference left.
+- `serve-docs.py` sends `Content-Security-Policy: script-src 'self'; connect-src 'self'` from the shared header method.
+- No doc page has an inline `<script>` or `on…=` handler, so the CSP blocks nothing the docs use.
+
+One gap: nothing re-checks the **committed** bundle against the pin afterwards. A hand edit of `mermaid.min.js` would go unnoticed until the next vendoring run. A cheap test that hashes the committed file and compares it with a committed sha256 would close it; this is optional.
