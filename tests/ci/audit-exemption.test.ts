@@ -12,7 +12,7 @@ const text = readFileSync(join(ROOT, 'pnpm-workspace.yaml'), 'utf8');
 const scratch = mkdtempSync(join(tmpdir(), 'poly-audit-exemption-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
-describe('the audit exemption', () => {
+describe('the dependency audit', () => {
   it('pnpm-workspace.yaml ignores no advisory  [red if: any GHSA is added to auditConfig.ignoreGhsas, or an auditConfig block comes back]', () => {
     const cfg = parse(text).auditConfig;
     expect(cfg?.ignoreGhsas ?? []).toEqual([]);
@@ -59,7 +59,7 @@ describe('the audit exemption', () => {
   }, 300_000);
 });
 
-// POLY-161 R14 (seceng B2, verdict A13, B35): the exemption above is argued on the production install, but the web stage now ships code from dev
+// POLY-161 R14 (seceng B2, verdict A13, B35): the production-install check above holds picomatch out of the image, but the web stage also ships code from dev
 // dependencies inside the bundle. The bundle's own package list is taken from the build (every module id of the client and the server build, and the
 // server maps), compared with apps/web/bundle-packages.txt by infra/ci/bundle-packages.mjs, and picomatch is refused by name. Each case builds a
 // COPY of apps/web (never the real tree) with `vite build`; the plants are real imports of packages that resolve from apps/web.
