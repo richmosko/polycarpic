@@ -173,3 +173,7 @@ From POLY-79 (Principal, 2026-12-02: deferred here). `cairn close` under-counts 
 ### @team-lead — 2026-12-03
 
 Feature started. Branch: `feature/poly-143-ci-test-time-follow-ups`.
+
+### @team-lead — 2026-12-03
+
+Scope decided by the Principal (2026-12-03): test time first, five items, recorded in `process/cairn/reviews/POLY-143/scope.md` with the two inventories (about 54 distinct items), the time-to-closure measurement and the timing rank. Sub-issues POLY-143a to POLY-143e filed; the estimate is $133 across them. Everything else on this umbrella is deferred to later loops. The POLY-79 notes are placed at `reviews/POLY-143/notes-from-poly-79.md`.
