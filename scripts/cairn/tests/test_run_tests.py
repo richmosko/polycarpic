@@ -553,7 +553,8 @@ class RedRunSelfRecordsWithFailureDetailTests(unittest.TestCase):
         # POLY-49 gate-1 ruling §3: run_tests.py now imports the new
         # sibling module worktree_root.py -- must ship alongside every
         # standalone copy or the copy crashes at import time.
-        engine_dir.joinpath("worktree_root.py").write_bytes((helpers.CAIRN_DIR / "worktree_root.py").read_bytes())
+        # worktree_root.py imports cairnlib/: copy_engine ships the package with it (POLY-58 rule)
+        helpers.copy_engine(engine_dir, ["worktree_root.py"])
         tests_dir = engine_dir / "tests"
         tests_dir.mkdir()
         tests_dir.joinpath("test_mixed.py").write_text(test_body, encoding="utf-8")
@@ -661,7 +662,8 @@ class RunnerRefusesAnIndirectUntieredFullRunTests(unittest.TestCase):
         engine_dir.mkdir(parents=True)
         engine_dir.joinpath("run_tests.py").write_bytes((helpers.CAIRN_DIR / "run_tests.py").read_bytes())
         # POLY-49 gate-1 ruling §3: see the sibling helper above.
-        engine_dir.joinpath("worktree_root.py").write_bytes((helpers.CAIRN_DIR / "worktree_root.py").read_bytes())
+        # worktree_root.py imports cairnlib/: copy_engine ships the package with it (POLY-58 rule)
+        helpers.copy_engine(engine_dir, ["worktree_root.py"])
         tests_dir = engine_dir / "tests"
         tests_dir.mkdir()
         tests_dir.joinpath("test_fake_ok.py").write_text(
@@ -780,7 +782,8 @@ class MultiRootDiscoveryTests(unittest.TestCase):
         engine_dir.mkdir(parents=True)
         engine_dir.joinpath("run_tests.py").write_bytes((helpers.CAIRN_DIR / "run_tests.py").read_bytes())
         # POLY-49 gate-1 ruling §3: see the sibling helper above.
-        engine_dir.joinpath("worktree_root.py").write_bytes((helpers.CAIRN_DIR / "worktree_root.py").read_bytes())
+        # worktree_root.py imports cairnlib/: copy_engine ships the package with it (POLY-58 rule)
+        helpers.copy_engine(engine_dir, ["worktree_root.py"])
         (engine_dir / "tests").mkdir()
         return tmp, engine_dir
 

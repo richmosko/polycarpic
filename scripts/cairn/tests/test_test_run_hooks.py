@@ -648,7 +648,8 @@ class RunnerSelfRecordsTests(unittest.TestCase):
         # POLY-49 gate-1 ruling §3: run_tests.py now imports the new
         # sibling module worktree_root.py -- must ship alongside every
         # standalone copy or the copy crashes at import time.
-        engine_dir.joinpath("worktree_root.py").write_bytes((helpers.CAIRN_DIR / "worktree_root.py").read_bytes())
+        # worktree_root.py imports cairnlib/: copy_engine ships the package with it (POLY-58 rule)
+        helpers.copy_engine(engine_dir, ["worktree_root.py"])
         tests_dir = engine_dir / "tests"
         tests_dir.mkdir()
         tests_dir.joinpath("test_fake_ok.py").write_text(
@@ -703,7 +704,8 @@ class SelfRecordSessionTests(unittest.TestCase):
         # POLY-49 gate-1 ruling §3: run_tests.py now imports the new
         # sibling module worktree_root.py -- must ship alongside every
         # standalone copy or the copy crashes at import time.
-        engine_dir.joinpath("worktree_root.py").write_bytes((helpers.CAIRN_DIR / "worktree_root.py").read_bytes())
+        # worktree_root.py imports cairnlib/: copy_engine ships the package with it (POLY-58 rule)
+        helpers.copy_engine(engine_dir, ["worktree_root.py"])
         tests_dir = engine_dir / "tests"
         tests_dir.mkdir()
         tests_dir.joinpath("test_fake_ok.py").write_text(
@@ -862,7 +864,8 @@ class ConcurrentPatchAndAppendTests(unittest.TestCase):
         # POLY-49 gate-1 ruling §3: run_tests.py now imports the new
         # sibling module worktree_root.py -- must ship alongside every
         # standalone copy or the copy crashes at import time.
-        engine_dir.joinpath("worktree_root.py").write_bytes((helpers.CAIRN_DIR / "worktree_root.py").read_bytes())
+        # worktree_root.py imports cairnlib/: copy_engine ships the package with it (POLY-58 rule)
+        helpers.copy_engine(engine_dir, ["worktree_root.py"])
         tests_dir = engine_dir / "tests"
         tests_dir.mkdir()
         tests_dir.joinpath("test_fake_ok.py").write_text(
