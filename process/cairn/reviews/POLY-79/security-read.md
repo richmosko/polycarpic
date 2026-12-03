@@ -753,3 +753,67 @@ The server was stopped (no listener left), and the export, outputs and Chrome pr
 
 **Tests run here** (after pulling eb04a21b): `test_docs_csp_pages` plus `test_docs_server_request_checks`, 20 OK, run from `tests/workflow` with `DOCS_PORT=18765`, with no server left listening.
 
+
+## Gate sign-off at dcbf7a8f
+
+Written by reading only, during the gate's quiet period. I ran no tests, servers or browsers for this section. **Verdict: security signs off POLY-79 at dcbf7a8f.**
+
+### Builds accepted, and at which sha
+
+| Sub-issue | Build | Accepted at |
+|---|---|---|
+| 79e | Host, Origin and Content-Type checks on both local servers | bc7b0cb7 |
+| 79h | Test-run guard allow-list, exporter profile, role-name rule | a7a5c359 (rebased 284e7e0f, same patch-id) |
+| 79h | Newline as a chain break | e39dab6c |
+| 79h | `#` comments, backslash-newline, skip reasons | 53b48249, bb07ced5 |
+| 79f | guard-push merges and `--head`, guard-commit merge baseline and done-flip | 694b12b4 |
+| 79f | Merge comparison first, foreign header in a linked worktree; board 403 | f3f0a513, ed9824eb |
+| 79f | Foreign-header check reads GIT_AUTHOR_IDENT | cca21205 |
+| 79g | Allocation and done-flip refused in a linked worktree, judged on the data dir | 01c7a917 |
+| 79i | Pre-push hook; linked-worktree helper move | f78a5b25, 9557b2e2 |
+| 79i | Union of an author's issues; filing rule; parent excluded | bee3eb8a, c8c44303, 5001680c |
+| 79e | Vendored Mermaid 11.17.2, strict mode, CSP | 32dc13e5 |
+| 79e | Styled-screen scripts moved to `js/`, CSP completed | 26e0dd94, eb04a21b |
+| 79e | `form-action 'self'` | 45891391 (diff read; agreed before the build) |
+
+### The docs header at the tip
+
+`scripts/serve-docs.py` at dcbf7a8f sends these eight directives on every response:
+
+`script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' data:; font-src 'self'; form-action 'self'`
+
+- No `'unsafe-inline'` or `'unsafe-eval'`.
+- No `default-src` and no `style-src`, by ruling: the styled screens need inline styles.
+- `form-action 'self'` breaks nothing: no page under `docs/` has a `<form>`, and comments post through `fetch` (`connect-src`). 45891391 changes only that string. I did not render it; qa's f4d0fa07 asserts it.
+
+### Known limits carried forward
+
+- **The pre-push hook's eight items** (in "Build review: 79i → What the hook still does not stop"):
+  - `--no-verify` or a nulled `core.hooksPath`;
+  - a forged author;
+  - a forged remote-tracking ref;
+  - the worktree's own `cairn.py` edited;
+  - pushes outside `refs/heads/feature/`;
+  - the lead's commits and human-assigned issues, never audited by name;
+  - pushes from any other path (web UI, `gh api`, another clone);
+  - scope stale since the last fetch.
+
+  Against all eight, the controls that hold are server-side: branch protection on `main`, the required `cairn` check, gitleaks over every commit, and PR review.
+- **The test-run guard does not judge a heredoc or `-c` body fed to a shell.** `bash <<EOF … EOF` and `bash -c '…'` carrying a full discover pass through. It is a carelessness guard; the limit was ruled known.
+- **`core.hooksPath` is relative (`.githooks`) until the merge.** A teammate on a branch cut before POLY-79 merges has no pre-push hook in its tree, so its pushes go unchecked until it merges `main` or is re-spawned. This ends by itself at the merge.
+- **Mermaid's `strict` claims rest on Mermaid's documentation.** That covers labels HTML-encoded, `click` and links disabled, and `securityLevel` not overridable by an `%%{init}%%` directive. I verified the pin, the integrity and that no CDN is used, but did not test the library's own sanitiser. The CSP is the backstop: no inline or foreign script runs, and nothing leaves the origin.
+- Non-blocking items noted and not built in this loop: a one-line check in `cmd_guard_push` that `also_held` shares the assignee; `cairn comment --author` as an option.
+
+### Changed after my last acceptance
+
+- **Read for this sign-off, not tested:**
+  - **b72cbe80** writes `mermaid.min.js.sha256` beside the bundle and un-ignores it. It is an integrity record only and adds no load path.
+  - **45891391** is the one-directive header change above.
+- **Not looked at:**
+  - qa's test-only commits 244f29c6, f4d0fa07 and 65cb8881;
+  - the architect's ARCH and TRACKER doc commits (5fd56708, 86719c3a, 3d97eb77, 30176292);
+  - the lead's issue-file chore dcbf7a8f.
+
+  None of these touches code that a security control runs.
+- **65cb8881, read for this sign-off.** Every repo `test_hook_pre_push.py` writes into is under `helpers.make_empty_tmp_dir` (a `mkdtemp`). Its tracker data is a copy of `scripts/cairn/tests/fixtures/process/cairn`, and every `write_issue`, `write_text`, commit and push goes to that copy, its clone or its bare origin.
+- Of the real root it only reads `.githooks/pre-push` (`REAL_SHIM`, copied), the engine sources (`copy_engine`) and the fixtures. No path names the real `process/cairn/` ledgers, so the pass-through entry's stated reason holds.
