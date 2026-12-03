@@ -18,6 +18,7 @@ fails the test, as does a render that ran the labels together.
 from __future__ import annotations
 
 import glob
+import hashlib
 import os
 import shutil
 import subprocess
@@ -45,6 +46,56 @@ def find_chrome() -> str | None:
 
 def tried_paths() -> str:
     return ", ".join(str(c) for c in chrome_candidates() if c) or "(none resolved; PATH has no chrome-headless-shell, chromium or google-chrome)"
+
+
+def dump_dom(chrome: str, page: str):
+    """Serve docs/ and dump the rendered DOM of one page. Returns (run, dom)."""
+    port = free_port()
+    srv = start(port)
+    try:
+        if not wait_serving(srv, port):
+            raise AssertionError("docs server did not start")
+        run = subprocess.run(
+            [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
+             "--virtual-time-budget=20000", "--dump-dom", f"http://127.0.0.1:{port}/{page}/"],
+            capture_output=True, text=True, timeout=90,
+        )
+        return run, run.stdout
+    finally:
+        stop(srv)
+        if srv.stderr:
+            srv.stderr.close()
+
+
+class EveryDiagramParsesTests(unittest.TestCase):
+    """Mermaid draws "Syntax error in text" in place of a diagram it cannot parse;
+    no rendered doc may show it (ARCH 3.1c did: a `;` in a sequence-diagram Note)."""
+
+    def test_no_doc_renders_a_mermaid_syntax_error(self):
+        chrome = find_chrome()
+        if not chrome:
+            self.skipTest(f"SKIP CASE no-chrome: no headless Chrome found; tried: {tried_paths()}")
+        for page in ("ARCH", "SECURITY", "DESIGN"):
+            with self.subTest(page=page):
+                run, dom = dump_dom(chrome, page)
+                self.assertEqual(run.returncode, 0, f"chrome-launch-failed on {page}: exit={run.returncode} {run.stderr[-200:]}")
+                self.assertIn('id="mermaid-', dom, f"{page}: no Mermaid diagram rendered at all")
+                self.assertNotIn("Syntax error in text", dom, f"{page}: a diagram failed to parse")
+
+
+class VendoredBundleIntegrityTests(unittest.TestCase):
+    """The committed 3.6 MB bundle hashes to the committed sha256 (written by
+    scripts/vendor-mermaid.sh); a hand edit fails here."""
+
+    VENDOR = workflow_helpers.REPO_ROOT / "docs" / "_assets" / "vendor"
+
+    def test_bundle_matches_its_committed_sha256(self):
+        sha_file = self.VENDOR / "mermaid.min.js.sha256"
+        self.assertTrue(sha_file.is_file(), f"{sha_file} is missing: the expected hash must be committed beside the bundle")
+        fields = sha_file.read_text(encoding="utf-8").split()
+        self.assertTrue(fields and len(fields[0]) == 64, f"{sha_file.name} must start with a 64-hex sha256")
+        actual = hashlib.sha256((self.VENDOR / "mermaid.min.js").read_bytes()).hexdigest()
+        self.assertEqual(actual, fields[0].lower(), "docs/_assets/vendor/mermaid.min.js differs from its committed sha256")
 
 
 class MermaidLineBreakTests(unittest.TestCase):

@@ -250,3 +250,9 @@ inside only the parent's `docs/**` passes today (`0 == 0`): the parent is unione
 sub-issues' paths pass, a stray and another author's paths are refused and named, a parent-only holder is judged
 on the parent, and a scalar, a non-string entry and an invalid glob (`a**b`) in a second held issue are each refused with a
 message naming PT-79h and no traceback (that build, c8c44303, is already in).
+
+## Slice 16: vendored Mermaid bundle hash; every diagram parses (architect, review of 32dc13e5)
+
+`cd tests/workflow && python3 -m unittest test_docs_mermaid_linebreaks`: 3 ran, 2 red. `EveryDiagramParsesTests`:
+ARCH renders "Syntax error in text" (§3.1c, `;` in a sequence-diagram Note); SECURITY and DESIGN clean.
+`VendoredBundleIntegrityTests`: `docs/_assets/vendor/mermaid.min.js.sha256` does not exist yet (path proposed to devops-79).
