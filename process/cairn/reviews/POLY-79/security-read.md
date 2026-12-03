@@ -291,3 +291,59 @@ Reviewed at a7a5c359 (`feat(POLY-79h): exporter leaves no profile, test-run guar
 - That the rebased commit on origin carries the same diff. Checked afterwards: `git patch-id --stable` gives 7f58bc90… for both a7a5c359 and the rebased 284e7e0f, so this review applies to 284e7e0f unchanged.
 - No real hook invocation through `settings.json` was made. The probes called the parser function directly.
 
+## Build review: 79f
+
+Reviewed at 694b12b4 (implementation-lead): `scripts/cairn/cairnlib/guards.py`, `.githooks/pre-commit`, `scripts/cairn/worktree_root.py`, and the `--head` flag in `cli.py`.
+
+**Verdict: accepted.** Every Part 1 condition that applies to this build is met. One non-blocking false refusal and one missing test are named below.
+
+### Part 1 conditions
+
+| Condition | Result |
+|---|---|
+| Q2.1: the merge combined diff feeds the added-file check as well as the touched set | Met. `_merge_commit_paths` returns both sets: touched = what `--cc` lists; added = a listed path that no parent has. A hand-off added inside a merge is refused as a leaked hand-off. |
+| Q2.2: red-on-fault tests for an evil merge, a leaked hand-off in a merge, and a verbatim conflict resolution | Present in `test_guard_push_poly79.py`, with an assertion on the named path. I also checked git's behaviour directly in a throwaway repo: `git log --merges --cc --name-only` lists the added file for a merge that adds one, and nothing for a clean merge. |
+| Q2: the message splits net-diff strays from reverted strays | Met. Two headed lists, the second "touched, then reverted -- still in history". |
+| Q3.1: describe a parent as "reachable from a remote-tracking ref", never "pushed" | Met in the docstring and in `for-each-ref --contains <sha> refs/remotes/origin`. A forged MERGE_HEAD to an unreachable sha falls back to the HEAD-only rule and is refused (tested). |
+| Q3.2: MERGE_HEAD read via `git rev-parse --git-path` | Met. A relative result is resolved against the worktree root. The merge-of-main case is tested in a linked worktree. |
+| Q3.3: MERGE_HEAD only, no CHERRY_PICK_HEAD or squash | Met. Nothing else is read. |
+| Q3 octopus: each parent judged separately | Met. One unreachable parent's headers stay counted (tested both ways). |
+| Q3: own-issue file and same-assignee sibling files allowed; parent's file and `archive/issues/` not | Met and tested, including a different-assignee sibling, which is refused. |
+| Q4 (the stronger option the Principal chose): guard-commit refuses a done-flip committed in a linked worktree | Met, through the shared `is_linked_worktree`, which tests `--git-dir` ≠ `--git-common-dir`. The hook runs in the worktree that `git -C <worktree> commit` names, so the a771961 shape is refused whichever tool edited the file. A non-done status change passes; the main checkout passes. |
+| `--head` | Met. It resolves to a commit or exits 2, and the range is `merge-base(base, sha)..sha` in every git call. Tested both ways: a stray only at the named sha, and a stray only at HEAD. |
+
+The `cairn set` / `cairn close` refusal and the data-dir test (Part 1, Q4 conditions 1–2) are not in this build. If 79g carries them, I review them there.
+
+### Shim fallback and exit 0 — acceptable for pre-commit
+
+- The shim runs `<toplevel>/scripts/cairn/cairn.py`. If that file is missing, it runs the copy beside the shim (the main checkout's, under the absolute `hooksPath`). If both are missing, it exits 0.
+- The fallback is better than the old behaviour. A worktree whose branch deleted or lacks `cairn.py` is still judged by the main checkout's `guard-commit`, run against the worktree's own index, because the hook's cwd is the worktree.
+- Exit 0 happens only when no `cairn.py` exists in either place, which means a checkout with no tracker at all. In that case there is nothing to guard.
+- Running the branch's own `cairn.py` means code under change runs in the hook. The agent already runs that code as the same OS user, and can use `--no-verify`, so this grants nothing new.
+- **Do not copy the exit-0 fallback to `pre-push` for `feature/*` pushes.** There, a missing `cairn.py` in a linked worktree must refuse (Part 3, section 4).
+
+### qa's question: a single foreign comment in a merge resolution passes — accepted limit, not a gap in this build
+
+- The rule has always been "more than one added author refuses", outside merges too. One foreign uncommitted hunk on its own passes a normal commit today. The merge baseline makes merges behave like ordinary commits. It does not open anything new.
+- The guard cannot tell "my comment" from "someone else's" by header alone. Comment header names do not equal git names for the lead: the header says `team-lead`, git says `richmosko`.
+- **Follow-up, not this loop:** the git name is now the role name exactly (Part 3, rule (a)). So for a linked worktree, guard-commit could refuse any added header whose author is not the committing `user.name`. That turns "more than one" into "anyone but me" for teammates, with the lead's main checkout exempt. It is about 10 lines and 2 tests. I recommend filing it on the umbrella.
+
+### Non-blocking false refusal
+
+- In `cmd_guard_commit`, the rename branch (`status R`) and the cross-referenced-`A` branch come **before** the merge branch.
+- Suppose a merge of `main` brings in an archive move (`issues/X.md` → `archive/issues/X.md`) and also stages `X`'s file. That entry is diffed against `HEAD:<src>`, not against the accepted parents. `main`'s new comments on `X` then count as added, and the merge is refused.
+- This fails closed: a careless agent is stopped wrongly, and nothing gets through.
+- Fix: when `parents` is non-empty, use `_merge_added_authors(root, dst, parents)` for the R and A-rename entries too. `<parent>:<dst>` already holds the archived file, as the draft's Q3 item 4 intended.
+- The ruling's test list had "archive rename from main". I find no such test in `test_guard_commit_merge.py`. qa should add it red, and the build should fix it in this loop or note it as a known false refusal.
+
+### Tests run here
+
+- `test_guard_commit_merge` 11 OK.
+- `test_guard_push_poly79` plus `test_guard_push` 39 OK.
+- Each was run from `scripts/cairn/tests` at 694b12b4.
+
+### Not verified
+
+- The rename-in-merge false refusal is from reading the branch order. I did not reproduce it.
+- That `git rev-parse --show-toplevel` inside a real pre-commit invocation names the worktree under every git env the hook receives. qa's `test_linked_worktree_hook_runs_that_worktrees_cairn` covers the common case.
+
