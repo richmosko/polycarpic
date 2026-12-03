@@ -1,7 +1,7 @@
 ---
 id: POLY-186a
 title: Plan: security ruling
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-186
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-186/**, docs/SECURITY/**]
 stage: plan
 estimate.cost_usd: "5.00"
 estimate.gate_cycles: 2
-labels: [ci, release]
+actual.cost_usd: "2.1503"
+actual.tokens: 4743868
+actual.gate_cycles: 3
+actual.wall_clock: 18
+ratio: "0.43"
+labels: [ci, release, bloat]
 priority: P1
 pr: null
 created: 2026-12-03

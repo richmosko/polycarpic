@@ -1,7 +1,7 @@
 ---
 id: POLY-186b
 title: Execute: red tests
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-186
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [tests/ci/**, tests/infra/**, process/cairn/reviews/POLY-186/**, process/
 stage: execute
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "1.3166"
+actual.tokens: 5607570
+actual.gate_cycles: 2
+actual.wall_clock: 19
+ratio: "0.22"
 labels: [ci, release]
 priority: P1
 pr: null

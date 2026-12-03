@@ -1,7 +1,7 @@
 ---
 id: POLY-186c
 title: Execute: build
-status: todo
+status: done
 milestone: POLY-D
 parent: POLY-186
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [.github/workflows/build.yml, .github/workflows/ci.yml, infra/ci/**, test
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "1.2382"
+actual.tokens: 6342950
+actual.gate_cycles: 2
+actual.wall_clock: 16
+ratio: "0.15"
 labels: [ci, release]
 priority: P1
 pr: null
