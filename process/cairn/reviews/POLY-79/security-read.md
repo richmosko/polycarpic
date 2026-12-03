@@ -721,3 +721,35 @@ Reviewed bee3eb8a (F6: the union of an author's issues), c8c44303 (the filing ru
 - E–H and A–D ran in throwaway repos built by qa's harness, not against this repository's real tracker.
 - I did not run E and G against bee3eb8a (before 5001680c) to see them red. qa's b39493eb corrected test covers the fault direction.
 
+## Build review: 79e CSP fix
+
+Reviewed devops-engineer's 26e0dd94 (scripts and the 92 `onclick` handlers moved into `docs/DESIGN/styled-screens/js/`) and eb04a21b (the CSP header). I read both from the shared object store before they were pushed, and exported them with `git archive` into a throwaway folder in the seceng worktree. Both shas are now on origin unchanged, so the review applies to them as they stand. **Verdict: accepted.** The stage 2 condition is met, and all three header additions plus `img-src`/`font-src` are in.
+
+**Header as served** (`curl -sI` against the exported `serve-docs.py` on spare port 18765, on both an HTML page and the Mermaid bundle):
+
+`script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' data:; font-src 'self'`
+
+There is no `'unsafe-inline'` or `'unsafe-eval'` anywhere in `serve-docs.py` or `docs/`; the only mention is SECURITY's own C-07 prose. `style-src` is unset, as ruled.
+
+**Static scan of `docs/` at eb04a21b:**
+- no inline `<script>` block;
+- no inline `on…=` handler attribute;
+- no `javascript:` URL.
+
+Every script is same-origin: `../_assets/{toc,comments,mermaid-init}.js` and `js/*.js`. In the moved scripts, `location.hash` and `location.search` feed only equality tests, `getElementById`, a fixed regex, and fixed `textContent` strings. There is no `innerHTML`, `eval`, `new Function` or string timer, so there is no DOM-XSS sink.
+
+**Nothing beyond the moved behaviour.** I set every line added under `js/` against every line removed from the styled-screen HTML in 26e0dd94, whitespace-normalised. The only lines not taken from the removed inline code are `sidebar.js`'s one delegated `click` listener and its comment. It adds `collapsed` on `.sidebar-collapse` and removes it on `.sidebar-expand`, on `#app-sidebar`. That is the same class change the removed `onclick` attributes made. No new network call, storage access or DOM write was added.
+
+**Live render.** Headless Chrome with console logging rendered every page under `DESIGN/styled-screens/` plus ARCH, the DESIGN index, tokens, SECURITY and `docs/index.html`, each at five hashes (none, `#wrong`, `#backup`, `#locked`, `#invitation-open`), once served and once over `file://`. That is 145 served renders.
+- **Zero CSP violations** in every served render.
+- The detector works: a probe page with one inline `<script>` logged exactly one violation.
+- **Every styled screen at every hash gave the same DOM served as over `file://`.** The state switching survives the move.
+- The five doc pages differ only by the "+ Comment" buttons, which appear when the comments API answers, so only when served. The Mermaid `<svg>` counts are equal on both (ARCH 18, DESIGN 15, SECURITY 1).
+
+The server was stopped (no listener left), and the export, outputs and Chrome profile were deleted.
+
+**Not verified:**
+- Clicks through the 92 moved handlers. devops-79 reports that the clicks match. My renders compare the DOM at load and on hash change, not after clicks.
+
+**Tests run here** (after pulling eb04a21b): `test_docs_csp_pages` plus `test_docs_server_request_checks`, 20 OK, run from `tests/workflow` with `DOCS_PORT=18765`, with no server left listening.
+
