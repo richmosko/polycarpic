@@ -292,3 +292,39 @@ It meets conditions 1 to 3:
 ### Not verified
 - That `classify()`'s `deploy` key covers `Dockerfile` and `.dockerignore` (gate=full). Not re-read here.
 - That the new tests for P3 and condition 8 pass on this sha. I read the code, not a run.
+
+---
+
+## Build review: round 2 at 4175e70d
+
+**Accept, with two small pins to add (1, 2).** Read only; nothing run.
+
+**devops-143's fixes:**
+- **F10 control: met.** `image.sh` must now find `x-sveltekit-version` under `/app/apps/web/build/server`, or it exits 1 before any search, so an unreadable bundle can no longer pass blind. `tests/ci/pre-pr-batch.test.ts` pins that line.
+- **Token sentence: met.** `build-notes.md` C21 now says the token is in the whole step's environment, dispatch included, and that only `anchor.mjs` is limited to `pull_request`.
+- **actionlint: accepted.** The CI step reads the version and the per-platform sha256 from `infra/ci/actionlint.json` and runs `sha256sum -c` on every download, before extracting.
+- **ci-e2e exit rule: accepted.** The one loosened clause writes `E2E_STEP_SKIPPED=1` to `$GITHUB_ENV` on the affected-only line, immediately before its one `exit 0`. The marker is set only on the path that already skips, so it adds no new way to skip. The leg guard still fails closed on a missing clock line (L1).
+
+**qa-143's pins at a47134d0:**
+- **`tests/ci/cairn-token-step.test.ts` (my three pins): met.** Each pin is shown red on a copy:
+  - the run body must be exactly `bash infra/ci/cairn-changes.sh`, with no `${{`, and exactly one cairn step may hold the token;
+  - the script uses none of `GH_TOKEN`, `curl`, `wget`, `gh` or `nc`;
+  - both base checks come before the first `git diff`.
+1. **Missing: the "only `node` call" half of my second pin.** A `node -e "fetch(...)"`, `python3 -c …` or `bash -c "$(…)"` line in the script passes today. Add: the script's only interpreter call is `node infra/ci/anchor.mjs`. Red: a `node -e` line in a copy.
+- **`tests/ci/gitleaks-pin.test.ts` (condition 6): met for the step.** The whole step is compared as an exact object, so each of these fails:
+  - `|| true` or `--exit-code 0`;
+  - an added `--config`;
+  - `BASE="HEAD"`;
+  - a step-level `if`, `continue-on-error` or `timeout`.
+  
+  `.gitleaksignore` is pinned by sha256, and a change needs my review.
+2. **Missing: what reaches the step from outside it.** Gitleaks also loads a `.gitleaks.toml` from the scanned repository's root, and reads `GITLEAKS_CONFIG` from the environment. An earlier step can also set that variable through `$GITHUB_ENV`. Neither exists today. Add:
+   - no `.gitleaks.toml` or `.gitleaks.*` config file at the repository root;
+   - `GITLEAKS` appears nowhere in `ci.yml` outside the pinned step;
+   - the `guard` job has no `if:` and no `continue-on-error` (ci-workflow pins the `if`; add `continue-on-error`).
+   
+   Red: a copy with `GITLEAKS_CONFIG` in the guard job's `env:`, and a fixture `.gitleaks.toml`.
+
+### Not verified
+- That `pre-pr.mjs`'s local actionlint cache path (no longer under `/tmp`) is not shared with another user. Not read.
+- That the guard job is a required status check on `main` (outside this loop; noted only).
