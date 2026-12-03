@@ -2,9 +2,9 @@
 // authenticator app and a passkey, are signed in, and their step-up stamp is an hour old, so every action opens the dialog. The backup-code path is not
 // written (D7). Selector contract: the dialog is `role="dialog"` named "Confirm it's you"; labels `Password` and `Code from your authenticator app`; button `Continue`; "Use a passkey instead" and
 // "Use a passkey" for the passkey method; the failure text "That password or code didn't work"; Settings rows hold the method's name and a button named /remove/. Titles end [red if: <mutation>].
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, seed, slot, watchUrls, watchWebWrites, expectNoSecretsKept } from './support.ts';
+import { base, seed, slot, watchUrls, watchWebWrites, expectNoSecretsKept, test } from './support.ts';
 
 type R = { email: string; secret: string; passkeyName: string; credentialId: string; privateKey: string; userHandle: string; rpId: string };
 const who = (k: 'rex' | 'kit') => seed<Record<string, R>>('reauth-users.json')[k]!;

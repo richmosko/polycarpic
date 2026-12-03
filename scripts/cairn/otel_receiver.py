@@ -1231,10 +1231,17 @@ def live_session_ids(sessions_dir: Path) -> Dict[str, Optional[int]]:
     if not sessions_dir.is_dir():
         return {}
     ids: Dict[str, Optional[int]] = {}
-    for entry in sessions_dir.iterdir():
+    try:
+        entries = list(sessions_dir.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        return {}  # the directory itself went away between the is_dir() check and the listing: no sessions are recorded
+    for entry in entries:
         if not entry.is_file() or entry.name.startswith("."):
             continue
-        raw = entry.read_text(encoding="utf-8").strip()
+        try:
+            raw = entry.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            continue  # a SessionEnd (or the reaper) removed it between the listing and this read: it is simply no longer recorded
         if not raw:
             ids[entry.name] = None
             continue

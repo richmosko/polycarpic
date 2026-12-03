@@ -8,9 +8,35 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test as playwrightTest, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
 import { ICONS } from '../../src/lib/shell/icons.ts';
+import { addressFor, E2E_ADDRESS_HEADER } from './client-address.ts';
+
+// POLY-143 form A: every test has its own client address, sent as a header on its browser's requests; the preview proxy (vite.config.ts, e2e only)
+// turns it into the address the sign-in service sees. The limit itself is unchanged: 5 a minute per address, and slot() keys its ledger the same way.
+// A spec that must use the one shared address (rate-limit.spec.ts, the forged-address test) takes `test` from @playwright/test or passes SHARED.
+export const SHARED = 'shared';
+let currentAddress = SHARED;
+let testCounter = 0;
+export const test = playwrightTest.extend<{ e2eAddress: string; e2eClientAddress: void }>({
+  e2eAddress: async ({}, use, testInfo) => { await use(addressFor(testInfo.workerIndex, testCounter++)); },
+  e2eClientAddress: [async ({ context, browser, e2eAddress }, use) => {
+    // Every context of this test sends the header: the default one, and the ones a spec opens with browser.newContext.
+    const open = browser.newContext.bind(browser);
+    browser.newContext = (options = {}) => open({ ...options, extraHTTPHeaders: { [E2E_ADDRESS_HEADER]: e2eAddress, ...options.extraHTTPHeaders } });
+    await context.setExtraHTTPHeaders({ [E2E_ADDRESS_HEADER]: e2eAddress });
+    currentAddress = e2eAddress;
+    try { await use(); } finally { currentAddress = SHARED; browser.newContext = open; }
+  }, { auto: true }],
+});
+
+/** The running test's full title (file › describe › test), for the wait record; null outside a test (the leg check fails a line with no title). */
+const currentTitle = (): string | null => { try { return playwrightTest.info().titlePath.join(' › '); } catch { return null; } };
+
+/** The tests that wait on a limiter slot on purpose (R3.5 closing makes six begin calls from one address), byTitle (full title → reason), plus byPrefix for the provider stacks' shared bucket: expected-waits.json.
+ *  infra/ci/slot-waits.mjs fails the leg on a wait line whose title is missing and matches no byTitle key or byPrefix entry (S2). */
+export { default as EXPECTED_WAITS } from './expected-waits.json' with { type: 'json' };
 
 export const base = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 export const PASSWORD = 'e2e correct horse battery staple';
@@ -47,20 +73,21 @@ async function withLock<T>(fn: () => T): Promise<T> {
 type Bucket = { count: number; last: number };
 const read = (): Record<string, Bucket> => (existsSync(LEDGER) ? JSON.parse(readFileSync(LEDGER, 'utf8')) : {});
 /** Reserve one call on `path` (e.g. '/sign-in/email'), waiting while the bucket is full. Call it immediately before the action that sends it. */
-export async function slot(path: string, max = 5): Promise<void> {
+export async function slot(path: string, max = 5, address = currentAddress): Promise<void> {
+  const key = `${address}|${path}`;
   let waited = 0;
   for (;;) {
     const wait = await withLock(() => {
       const all = read();
-      const b = all[path] ?? { count: 0, last: 0 };
+      const b = all[key] ?? { count: 0, last: 0 };
       const now = Date.now();
       if (now - b.last >= REOPEN_MS) b.count = 0;
       if (b.count >= max) return b.last + REOPEN_MS - now;
-      all[path] = { count: b.count + 1, last: now };
+      all[key] = { count: b.count + 1, last: now };
       writeFileSync(LEDGER, JSON.stringify(all));
       return 0;
     });
-    if (wait <= 0) { if (waited > 0) appendFlow('slot-waits.jsonl', { path, waitedMs: waited }); appendFlow('slot-calls.jsonl', { path, at: Date.now() }); return; }
+    if (wait <= 0) { if (waited > 0) appendFlow('slot-waits.jsonl', { title: currentTitle(), address, path, waitedMs: waited }); appendFlow('slot-calls.jsonl', { path, at: Date.now() }); return; }
     waited += Math.min(wait, 5000);
     await sleep(Math.min(wait, 5000));
   }
@@ -69,7 +96,7 @@ export async function slot(path: string, max = 5): Promise<void> {
 export async function quiet(path: string): Promise<void> {
   for (;;) {
     const wait = await withLock(() => {
-      const b = read()[path];
+      const b = read()[`${SHARED}|${path}`]; // the shared address's bucket: the rate-limit spec's
       const now = Date.now();
       return b ? Math.max(0, b.last + REOPEN_MS - now) : 0;
     });
@@ -77,16 +104,16 @@ export async function quiet(path: string): Promise<void> {
     await sleep(Math.min(wait, 5000));
   }
 }
-export const noteCall = async (path: string): Promise<void> => withLock(() => { const all = read(); const b = all[path] ?? { count: 0, last: 0 }; all[path] = { count: b.count + 1, last: Date.now() }; writeFileSync(LEDGER, JSON.stringify(all)); });
+export const noteCall = async (path: string): Promise<void> => withLock(() => { const all = read(); const key = `${SHARED}|${path}`; const b = all[key] ?? { count: 0, last: 0 }; all[key] = { count: b.count + 1, last: Date.now() }; writeFileSync(LEDGER, JSON.stringify(all)); });
 
 // ---- UI helpers ---------------------------------------------------------------------------------------------------------------------
 /** The plain sign-in form (the page is POLY-139's, unchanged here). Takes a slot first. */
-export async function signInUi(page: Page, email: string, password: string, next = '/dashboard'): Promise<void> {
+export async function signInUi(page: Page, email: string, password: string, next = '/dashboard', address = currentAddress): Promise<void> {
   await page.goto(`${base}/sign-in?next=${encodeURIComponent(next)}`);
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await slot('/sign-in/email');
+  await slot('/sign-in/email', 5, address);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 /**

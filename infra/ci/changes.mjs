@@ -38,7 +38,7 @@ export const DB_AREAS = {
     paths: [/^infra\/postgres\/gate-check\.(sh|sql)$/],
   },
   ops: {
-    tests: T(['ops-status', 'ops-hardening', 'web-server', 'web-server-start', 'web-server-limits']),
+    tests: T(['ops-status', 'ops-hardening', 'web-server', 'web-server-start', 'web-server-limits', 'web-server-timers']),
     paths: [/^apps\/web\/src\/ops\//, /^apps\/web\/src\/(?!.*\.test\.ts$)/, /^apps\/web\/(static\/|vite\.config\.ts$|bundle-packages\.(ts|txt)$|svelte\.config\.js$)/, /^infra\/ci\/bundle-packages\.mjs$/, /^apps\/web\/tests\/helpers\/fake-dns\.ts$/, /^apps\/web\/src\/main\.ts$/, /^apps\/web\/src\/startup\.ts$/, /^tests\/log\//],
   },
 };
@@ -117,6 +117,21 @@ export function classify(paths) {
   return out;
 }
 
+// POLY-143 item 5: the lighter pre-PR gate. `full` when any changed path is one a light loop must not skip the local container gate for; `light` otherwise.
+// An unknown path is light: a light loop still gets one full CI dispatch run, so what it gives up is local container runs, never CI coverage.
+const GATE_FULL = [
+  /^packages\/db\/(migrations|sql)\//, /^packages\/auth\//, /^apps\/auth\//,
+  // the cairn detector's own pattern (infra/ci/cairn-changes.sh), minus the tracker records: the process workflow and its tooling
+  /^(scripts\/cairn\/|\.claude\/|process\/WORKFLOW\.md$|process\/TRACKER\.md$|\.githooks\/|tests\/workflow\/)/,
+  // security-relevant code outside the paths above (seceng 9)
+  /^packages\/config\//, /^packages\/db\/src\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^apps\/web\/src\/lib\/server\//, /^\.gitleaksignore$/,
+  /^pnpm-workspace\.yaml$/, /^pnpm-lock\.yaml$/, /(^|\/)package\.json$/,
+];
+export function gateClass(paths) {
+  const keys = classify(paths);
+  return keys.deploy || keys.ci || paths.some((p) => GATE_FULL.some((re) => re.test(p))) ? 'full' : 'light';
+}
+
 // `--db-select`: env DB_AUTH DB_TENANCY DB_MIGRATE DB_OPS, each exactly true|false. Prints `all`, or the selected test files.
 // Exit 1 on a map that disagrees with the disk, on no area on, or on a bad value. The caller checks every line again (S7).
 function dbSelect() {
@@ -160,7 +175,11 @@ if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
       console.error('changes.mjs: no changed paths on stdin; failing closed');
       process.exit(1);
     }
-    const out = classify(paths);
-    for (const k of ALL_KEYS) console.log(`${k}=${out[k]}`);
+    if (process.argv.includes('--gate')) {
+      console.log(`gate=${gateClass(paths)}`);
+    } else {
+      const out = classify(paths);
+      for (const k of ALL_KEYS) console.log(`${k}=${out[k]}`);
+    }
   }
 }

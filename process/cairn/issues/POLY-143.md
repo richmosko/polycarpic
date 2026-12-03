@@ -1,101 +1,47 @@
 ---
 id: POLY-143
 title: CI and test-time follow-ups
-status: backlog
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
 labels: [ci, tooling]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/192
 created: 2026-11-12
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 loops. None blocks a feature; each is taken when the `db` job's same-day median on `main` nears its 100 s warning budget, or when a loop is already in the files concerned. The timing rule these serve: a loop's cost is the branch's battery-step median minus `main`'s at the merge base, same session, at least three runs each (POLY-87 ruling, "Timing guard").
 
 ## Acceptance criteria
 
-- [ ] The sign-up test seeds run through the `sql.ts` worker, not one `docker exec psql` per statement, with one owner and entity shared per describe block; `tests/db/auth-signup-invite.test.ts` loses about 3 s of CI file time and no condition (qa-87's analysis, 26.0 s on run 43342512609).
-- [ ] The `ci:db` timing record reads the job's wall time; today its clock starts after checkout and reads about 9 s short.
-- [ ] A `workflow_dispatch` run with a `base` input runs the cairn filter, so a timing or area run does not pay the full cairn suite (about 110 s) each time.
-- [ ] If the `db` job's same-day median on `main` passes 100 s: the serial group runs beside the parallel one on a second Postgres cluster (POLY-141 ruling, criterion-1 tuning), with `ops-hardening`'s timing test re-measured under contention.
-- [ ] The host-psql fallback in `tests/db/helpers/pg.ts` either checks for psql >= 16 or is removed: the POLY-147 helpers use `\bind`, CI runs psql inside the Postgres image (17.x), and a developer's host psql can be older (14 on the Principal's machine).
-- [ ] `tests/infra/image` is explained on macOS: on 2026-11-15 two local runs on the POLY-148 branch (which changes nothing those tests read) failed different tests each time (a 10 s hook timeout in `postgres.test.ts` and a 5 s timeout in `caddy.test.ts`; then three permission and `archive_command` assertions in `postgres.test.ts`). No control was run on `main`, and CI skipped the `image` job for that PR. Either the suite is made reliable locally or the difference from Linux is written down.
-- [ ] **A lighter gate for loops that change only the web UI** (Principal, 2026-12-02, from POLY-181). The local gate runs CI's exact commands and so repeats the PR's CI run. For a loop with no migration, no `packages/auth` change and no infra or workflow change, WORKFLOW names a lighter gate: the affected test files locally, then one `workflow_dispatch` CI run on the branch before the PR, in place of the full local run. The full local gate stays for loops that add a migration or touch deploy code. Before it becomes the rule: measure what a dispatch run costs in GitHub minutes, and state how a loop is classified so the choice is not a judgment made mid-loop. Numbers from POLY-181 (commit times): design 13 min, build about 35 min elapsed, the local gate over 20 min, CI on a feature PR about 13 min (last three feature PRs).
-- [ ] **Two runners can use the browser suite at once on one machine**, or WORKFLOW gives the slot to one named runner per stage. On POLY-181 qa and frontend queued for the single slot three times and twice sat idle waiting on each other (fixed subnets, one container suite at a time).
-- [ ] **The first browser shard has room again.** On PR #187 (POLY-181, run on 2bc231dc) the `chromium-1` e2e step took 512 s against its 600 s cap; the whole job took 563 s, against 460 to 491 s on four runs the day before (POLY-134, POLY-177). `chromium-2` took 237 s. Rebalance the split (a third chromium shard, or shard by measured time) so no leg is within two minutes of the cap, and have `tests/ci` fail a leg that passes a stated share of it.
+- [ ] The sign-up test seeds run through the `sql.ts` worker, not one `docker exec psql` per statement, with one owner and entity shared per describe block; `tests/db/auth-signup-invite.test.ts` loses about 3 s of CI file time and no condition (qa-87's analysis, 26.0 s on run 43342512609). — deferred to POLY-184
+- [x] The `ci:db` timing record reads the job's wall time; today its clock starts after checkout and reads about 9 s short. — tests/ci/ci-workflow.test.ts: `POLY-143 D2: in every job that sets JOB_START the `Start clock` step is steps[0], ahead of Checkout`
+- [x] A `workflow_dispatch` run with a `base` input runs the cairn filter, so a timing or area run does not pay the full cairn suite (about 110 s) each time. — tests/ci/cairn-changes.test.ts: `a dispatch with a base whose diff touches only apps/ gives run=false`, `a dispatch passes its base input to the script`
+- [ ] If the `db` job's same-day median on `main` passes 100 s: the serial group runs beside the parallel one on a second Postgres cluster (POLY-141 ruling, criterion-1 tuning), with `ops-hardening`'s timing test re-measured under contention. — deferred to POLY-184
+- [ ] The host-psql fallback in `tests/db/helpers/pg.ts` either checks for psql >= 16 or is removed: the POLY-147 helpers use `\bind`, CI runs psql inside the Postgres image (17.x), and a developer's host psql can be older (14 on the Principal's machine). — deferred to POLY-184
+- [ ] `tests/infra/image` is explained on macOS: on 2026-11-15 two local runs on the POLY-148 branch (which changes nothing those tests read) failed different tests each time (a 10 s hook timeout in `postgres.test.ts` and a 5 s timeout in `caddy.test.ts`; then three permission and `archive_command` assertions in `postgres.test.ts`). No control was run on `main`, and CI skipped the `image` job for that PR. Either the suite is made reliable locally or the difference from Linux is written down. — deferred to POLY-184
+- [x] **A lighter gate for loops that change only the web UI** (Principal, 2026-12-02, from POLY-181). The local gate runs CI's exact commands and so repeats the PR's CI run. For a loop with no migration, no `packages/auth` change and no infra or workflow change, WORKFLOW names a lighter gate: the affected test files locally, then one `workflow_dispatch` CI run on the branch before the PR, in place of the full local run. The full local gate stays for loops that add a migration or touch deploy code. Before it becomes the rule: measure what a dispatch run costs in GitHub minutes, and state how a loop is classified so the choice is not a judgment made mid-loop. Numbers from POLY-181 (commit times): design 13 min, build about 35 min elapsed, the local gate over 20 min, CI on a feature PR about 13 min (last three feature PRs). — tests/ci/changes.test.ts: `changes.mjs --gate: the lighter-gate classifier` (one case per full trigger, light paths, empty diff exits 1); tests/workflow/test_poly143_gate_class_text.py: WORKFLOW names the gate and says the class never decides the security review; measured dispatch cost: run 47196043311 (399dcb42) 70 runner-minutes, run 47193564807 about 56 (per-job seconds from `gh run view --json jobs`, each rounded up to a whole minute, summed); the repository is public, so Actions minutes are not billed
+- [ ] **Two runners can use the browser suite at once on one machine**, or WORKFLOW gives the slot to one named runner per stage. On POLY-181 qa and frontend queued for the single slot three times and twice sat idle waiting on each other (fixed subnets, one container suite at a time). — deferred to POLY-184
+- [x] **The first browser shard has room again.** On PR #187 (POLY-181, run on 2bc231dc) the `chromium-1` e2e step took 512 s against its 600 s cap; the whole job took 563 s, against 460 to 491 s on four runs the day before (POLY-134, POLY-177). `chromium-2` took 237 s. Rebalance the split (a third chromium shard, or shard by measured time) so no leg is within two minutes of the cap, and have `tests/ci` fail a leg that passes a stated share of it. — tests/ci/leg-budget.test.ts (`481 s fails the leg`, `the shipped budgets.json holds e2eLeg {cap 600, warn 0.6, fail 0.8}`) and tests/ci/ci-e2e.test.ts (`the step after the e2e step runs infra/ci/leg-budget.mjs`); measured: CI run 47193564807, chromium-1 261 s of 600 s
 
 ## Comments
 
 ### @team-lead — 2026-11-12
 
-From the POLY-142 loop (`process/cairn/reviews/POLY-142/build-gate-qa.md` @ 1e8868c; architect verdict @ b168176): `tests/db/operator-invite.test.ts` runs 12.4 s as a file against the ruling's 7 s estimate, and the db battery median moved +7 s locally (57 s against 50 s on main, n = 3). The architect's suggestion: one cloned database and one fewer child process. Candidate for this umbrella.
+Comments from 2026-11-12 to 2026-11-21 (the items collected on this umbrella before the loop) are in `process/cairn/reviews/POLY-143/issue-comments-2026-11.md`, moved verbatim at the finish gate to keep this file under its size cap.
 
-### @team-lead — 2026-11-15
+The seven acceptance criteria those comments added stay here, so the issue carries every criterion:
 
-Follow-up from POLY-147 (merged via PR #127) added to the list above; source: `process/cairn/reviews/POLY-147/` (ruling, security-review, verdict) and devops-147's findings.
-
-### @team-lead — 2026-11-15
-
-Follow-ups from POLY-148 (merged via PR #129) added above; source: `process/cairn/reviews/POLY-148/spike.md` (§1, §2, §6 and seceng's reading in §7).
-
-### @team-lead — 2026-11-16
-
-From the POLY-89 loop (merged 2026-11-17, PR #131). (1) `ops-status` (30 tests) and `ops-hardening` (3) fail on a fresh checkout with `Failed to load tsconfig '$app/tsconfig': Tsconfig not found` (apps/web/src/ops/status.ts): `.svelte-kit/tsconfig.json` comes from `svelte-kit sync`, which a fresh worktree lacks. Run the sync before `tests/db`. (2) POLY-89 added about 17 s (32%) to the db suite: 70 s against 53 s on main, same day, two runs each, for 147 more tests in 4 files. Two of those files run serial because they share the poly_auth fixture role.
-
-### @team-lead — 2026-11-18
-
-From POLY-152 and PR #134:
-- **N5 (second sighting):** `svelte-kit sync` has to run before `tests/db` in a fresh worktree.
-- **Re-check by 2026-12-17:** the dependency audit ignores GHSA-fc5q-39xc-vjpf (`picomatch`, no patched release; `process/DECISIONS.md` 2026-11-17). `tests/ci/audit-exemption.test.ts` fails after that date. On or before it: check for a fixed release, then remove the `auditConfig.ignoreGhsas` entry in `pnpm-workspace.yaml` or move the date with a note here.
-- seceng's note on PR #134: the pin checks that the audit step and the guard step carry the same condition; narrowing both together would pass it.
-
-### @team-lead — 2026-11-18
-
-**Test Postgres containers leak (Principal asked for a long-term fix, 2026-11-18).** On 2026-11-18 the dev machine had 24 `poly83-qa-*` containers running, 13 of them between 30 hours and 5 days old (removed by hand, with `poly147-bench`); 11 more were left by one loop's runs within 25 minutes.
-
-Diagnosis, from reading the code (not yet reproduced):
-- `tests/db/helpers/pg.ts:42-53` starts `docker run -d --rm --name poly83-qa-<random>` and returns a `stop()`. The container is removed only if that `stop()` runs.
-- Callers: `tests/db/global-setup.ts:15`, `tests/db/bench/global-setup.ts:8`, `apps/web/tests/e2e/serve.ts:24`. Nothing stops the container when the process is killed (a tool timeout, a cancelled run, a teammate shutdown, Playwright killing `serve.ts`), and `serve.ts` can throw between `startServer()` and its first `stop()` (it did this loop: the seed check at line 51 throws with the container already up).
-- The name is random and the container carries no label, so nothing can tell a live run's container from an orphan, and nothing reaps.
-
-Criteria for the fix (one change in `tests/db/helpers/pg.ts` plus its callers; qa-engineer owns the harness):
-- [ ] Every harness container carries labels: a fixed marker, the owner's pid and start time, and the checkout path.
-- [ ] `startServer()` first removes labelled containers whose owner pid is no longer alive on this host; a test starts an orphan (owner pid dead) and shows the next start removes it, and shows a container with a live owner is left alone.
-- [ ] The container ends on its own when its owner dies, even on SIGKILL: either a hard lifetime (for example 2 hours) or a lifeline the container watches. A test kills the owner with SIGKILL and shows the container gone within the stated time.
-- [ ] `stop()` is registered for exit, SIGINT and SIGTERM as soon as the container starts, and `serve.ts` cannot throw past it; a test makes the seed check throw and shows no container left.
-- [ ] `poly147-bench` and any other fixed-name container get the same treatment.
-- [ ] A one-line `pnpm` script removes every labelled orphan; the team-lead runs it at loop close.
-- [ ] CI is unaffected (`POLY_TEST_PG_URL` path starts no container).
-
-### @team-lead — 2026-11-19
-
-From the POLY-149 loop (`process/cairn/reviews/POLY-149/gate.md`, verdict N3). Four additions:
-- **The db suite is 28% slower.** 76 s on `main` (902 tests) to 97 s (1,059 tests) locally, one control and one branch run at low load; CI's `db` job went from 2 min 22 s to 3 min 12 s. `tests/db/second-step-lock.test.ts` is the largest addition (eight nine-lock sequences of real sign-ins on two paths). Look for a cheaper way to reach a lock in a test.
-- **Parallel suites overload the machine.** With three teammates running db suites at once the load average reached 32 to 63; runs took 1,048 s and hit 60 s timeouts, test Postgres failed to become ready, and containers vanished mid-run. All passed on a quiet machine. A gate must be measured alone; consider a lock or queue so only one db suite runs at a time.
-- **The e2e server leaks its container every run.** `apps/web/tests/e2e/serve.ts` left one `poly83-qa-*` container after each of three gate runs (the leak already described above).
-- **Typecheck in a local gate is mostly cache.** 18 of 19 packages came from the turbo cache; say so in gate.md or force a clean run.
-
-### @team-lead — 2026-11-20
-
-From POLY-150 (merged 2026-11-20, PR #141). First to fix: CI's `unit` job went from 1 min 46 s to about 5 min 24 s.
-
-1. **Sign-in limiter waits.** The e2e suite waits about nine times for the 5-per-minute sign-in limit: 2.3 to 2.7 min locally, 4.3 min on the runner (80 tests). It grows with every sign-in test.
-2. **Leaked containers.** The e2e server leaves one `poly83-qa-*` container per run; six were left by one teammate in one sitting.
-3. **"Too many clients".** `tests/db/helpers/sql`'s `must` keeps one open client per database, so a file that clones per plant hits the limit. `gate-check.test.ts` moved to the psql helper; others may hit it.
-4. **Failure output is wiped.** A failed e2e run's output in Playwright's `test-results/` is overwritten by the next run. Keep failures somewhere that is not overwritten. Kit's passkey re-check test failed once on 2026-11-20 and its cause is unproven for this reason.
-5. **Dev tools on `latest`.** The root `package.json` asks for `latest`, so an install in a feature branch moves them unasked (this loop: eslint 10.15.0, turbo 2.11.13, vitest 5.1.1, minimatch 11.0.9; CI ran vitest 5.1.1 while the local gate ran 5.1.0). Pin them exactly.
-6. **Hand-pinned route count.** `infra/ci/image.sh` pins the auth route count (49 to 52 this loop) and only CI runs it. Derive it, or pin it in `tests/ci` beside route-policy-shape so the local gate catches it.
-7. **Seam test cold import.** `apps/auth/src/seam.test.ts` timed out at 5 s on the runner; it now imports once in `beforeAll`. Watch it.
-8. **gitleaks.** `tests/db/second-step-screens.test.ts:306` writes a literal dummy auth secret that the `generic-api-key` rule flags; one fingerprint is in `.gitleaksignore` (seceng build-review §7, SECURITY C-82). Replace the literal with a generated value. Run gitleaks in the local gate or pre-push so a finding shows before the PR opens, and have the CI step print the rule, file and line with the value redacted.
-9. **Push guard.** `cairn guard-push` checks the sub-issue's paths, not the parent's, so a file added to the parent alone is refused. A teammate ran the guard and the push in one step and the push went out past the refusal. Make the push depend on the guard's exit code.
-
-### @team-lead — 2026-11-21
-
-From the POLY-138 loop (2026-11-21): `tests/db/auth-routing-pool.test.ts` "a timer scheduled inside withSession that calls connect() after commit rejects" failed once on CI (run 44925366365, promise resolved where a rejection was expected) and passed on the re-run of the same commit and on every run since. Timing-dependent; find the race or widen the test's wait.
-From POLY-137: the db suite is about 30 s slower (148 s against 138, 116 and 114 s on a same-day control, which carried 33 fast environmental failures); accepted by the architect at 0.14 s per added test. The 33 `ops-status` and `ops-hardening` failures on a tree without `svelte-kit sync` are worth a clearer error.
+- [ ] Every harness container carries labels: a fixed marker, the owner's pid and start time, and the checkout path. — deferred to POLY-184
+- [ ] `startServer()` first removes labelled containers whose owner pid is no longer alive on this host; a test starts an orphan (owner pid dead) and shows the next start removes it, and shows a container with a live owner is left alone. — deferred to POLY-184
+- [ ] The container ends on its own when its owner dies, even on SIGKILL: either a hard lifetime (for example 2 hours) or a lifeline the container watches. A test kills the owner with SIGKILL and shows the container gone within the stated time. — deferred to POLY-184
+- [ ] `stop()` is registered for exit, SIGINT and SIGTERM as soon as the container starts, and `serve.ts` cannot throw past it; a test makes the seed check throw and shows no container left. — deferred to POLY-184
+- [ ] `poly147-bench` and any other fixed-name container get the same treatment. — deferred to POLY-184
+- [ ] A one-line `pnpm` script removes every labelled orphan; the team-lead runs it at loop close. — deferred to POLY-184
+- [ ] CI is unaffected (`POLY_TEST_PG_URL` path starts no container). — deferred to POLY-184
 
 ### @team-lead — 2026-11-28
 
@@ -169,3 +115,19 @@ From POLY-177 (PR #182, 2026-12-02). (1) `tests/db/auth-service-main.test.ts` �
 ### @team-lead — 2026-12-02
 
 From POLY-79 (Principal, 2026-12-02: deferred here). `cairn close` under-counts cost. Measured cause: the telemetry receiver files each flush under one issue, read from the main checkout's branch at flush time (`scripts/cairn/otel_receiver.py`, `_current_branch` and `resolve_issue`: "one resolution per flush"). So a parallel loop's tokens, spent in worktrees on another branch, are filed under the main checkout's issue. Roles are recorded plain in `token-usage.jsonl`; a suffixed teammate name is not the cause. Not explained: POLY-137 has no ux-designer rows at all; find that cause before building. Fix to rule on: attribute each row by its own session's worktree branch. Until then, treat recorded actuals as a floor.
+
+### @team-lead — 2026-12-03
+
+Feature started. Branch: `feature/poly-143-ci-test-time-follow-ups`.
+
+### @team-lead — 2026-12-03
+
+Scope decided by the Principal (2026-12-03): test time first, five items, recorded in `process/cairn/reviews/POLY-143/scope.md` with the two inventories (about 54 distinct items), the time-to-closure measurement and the timing rank. Sub-issues POLY-143a to POLY-143e filed; the estimate is $133 across them. Everything else on this umbrella is deferred to later loops. The POLY-79 notes are placed at `reviews/POLY-143/notes-from-poly-79.md`.
+
+### @team-lead — 2026-12-03
+
+PR opened: https://github.com/richmosko/polycarpic/pull/192. Awaiting Validate. CI run 47200667417 on a7c02d79 was fully green; the finish gate passed at b67d4f4e. Follow-ups are on POLY-184 and POLY-185.
+
+### @team-lead — 2026-12-03
+
+Validate passed (qa-engineer: "validate green"; architect and seceng accept at a7c02d79); CI green on 8937cf2e. Merging via PR #192 on the Principal's word. Closing.

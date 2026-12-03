@@ -3,9 +3,9 @@
 // what the page sees for a forged, expired or missing hold (the service's side of those is tests/db/second-step-lock-band.test.ts). Each spec spends one sign-in
 // and one verify-totp slot. Titles end [red if: <mutation>].
 // The expired-hold case is in rate-limit.spec.ts: it must run with no other spec talking to the sign-in service (see the note there).
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { cookieNames, seed, signInUi, slot } from './support.ts';
+import { cookieNames, seed, signInUi, slot, test } from './support.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

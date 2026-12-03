@@ -49,12 +49,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.request
@@ -1068,21 +1070,33 @@ class ForeignSessionFilterTests(unittest.TestCase):
         port = _free_port()
 
         proc = self._spawn(out_path, pidfile, transcripts_dir, port)
+        # A dropped session writes no row, so there is nothing to wait for in the file: the flush's own stderr line is the event.
+        # Drain stderr in a thread and wait for that line (30 s deadline, as the expect_rows branch does) instead of a fixed
+        # settle, which a loaded machine outruns. Absence is still a failure, by the assertion below, after the full wait.
+        err_lines: list = []
+        reader = threading.Thread(target=lambda: err_lines.extend(proc.stderr), daemon=True)
+        reader.start()
         _post_payload(port, json.loads((FIXTURES / "basic.json").read_text(encoding="utf-8")))
         self._flush_and_read(proc, out_path)
+        count_line = re.compile(r"otel_receiver: dropped \d+ datapoint\(s\) from \d+ session\(s\) with no transcript in this repo")
+        deadline = time.time() + 30.0
+        while time.time() < deadline and not any(count_line.search(l) for l in list(err_lines)):
+            time.sleep(0.05)
         os.kill(proc.pid, signal.SIGTERM)
         try:
-            stdout, stderr = proc.communicate(timeout=5)
+            proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
-            stdout, stderr = proc.communicate(timeout=5)
+            proc.wait(timeout=5)
+        reader.join(timeout=5)
+        stderr = "".join(err_lines)
         # Ruling §1 fix #2's exact wording -- a bare "dropped" substring
         # check would false-positive against the UNRELATED
         # `cairn: warning: milestone_windows dropped colliding milestone
         # window(s)...` line this same daemon already emits.
         self.assertRegex(
             stderr, r"otel_receiver: dropped \d+ datapoint\(s\) from \d+ session\(s\) with no transcript in this repo",
-            f"expected the exact drop-count stderr line -- got stderr {stderr!r}",
+            f"expected the exact drop-count stderr line within 30 s of the flush -- got stderr {stderr!r}",
         )
         self.assertNotIn(
             self.FOREIGN_SESSION_ID, stderr,

@@ -1,1 +1,1 @@
-{"jobs": {"lint": 120, "db": 100, "provision": 200}, "packageTest": 120}
+{"jobs": {"lint": 120, "db": 100, "provision": 200}, "packageTest": 120, "e2eLeg": {"cap": 600, "warn": 0.6, "fail": 0.8}}

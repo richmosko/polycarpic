@@ -177,3 +177,69 @@ describe('the auth row trigger set (POLY-101)', () => {
     for (const f of naming) expect(run([f]).out.db_auth, f).toBe('true');
   });
 });
+
+// POLY-143 ruling §5: `node infra/ci/changes.mjs --gate` prints `gate=full` or `gate=light` for the same NUL-separated diff.
+// Full when any path is a migration or its SQL, under packages/auth or apps/auth, sets the `deploy` key, sets the `ci` key, or matches the
+// cairn detector's pattern (scripts/cairn/, .claude/, process/WORKFLOW.md, process/TRACKER.md, .githooks/). Anything else is light; empty input exits 1.
+describe('changes.mjs --gate: the lighter-gate classifier (POLY-143 item 5)', () => {
+  const gate = (paths: string[]) => {
+    const r = node('changes.mjs', { args: ['--gate'], input: paths.join('\0') + '\0' });
+    return { r, g: /^gate=(full|light)$/m.exec(r.stdout)?.[1] ?? null };
+  };
+  const FULL: [string, string][] = [
+    ['packages/db/migrations/0033_x.sql', 'migrations dropped from the full rules'],
+    ['packages/db/sql/roles.sql', 'packages/db/sql dropped from the full rules'],
+    ['packages/auth/src/options.ts', 'packages/auth dropped from the full rules'],
+    ['packages/auth/src/options.test.ts', 'packages/auth made light for test files'],
+    ['apps/auth/src/main.ts', 'apps/auth dropped from the full rules'],
+    ['infra/deploy/compose-version', 'the deploy key no longer makes the gate full'],
+    ['apps/web/vite.config.ts', 'a deploy-key path (the vite config) made light'],
+    ['.github/workflows/ci.yml', 'the ci key no longer makes the gate full'],
+    ['infra/ci/pre-pr.mjs', 'infra/ci dropped from the full rules'],
+    ['tests/ci/x.test.ts', 'tests/ci dropped from the full rules'],
+    ['scripts/cairn/run_tests.py', 'the cairn detector\'s scripts/cairn/ pattern dropped'],
+    ['.claude/hooks/x.sh', 'the cairn detector\'s .claude/ pattern dropped'],
+    ['process/WORKFLOW.md', 'process/WORKFLOW.md dropped (workflow loops means the process workflow too)'],
+    ['process/TRACKER.md', 'process/TRACKER.md dropped'],
+    ['.githooks/pre-push', '.githooks/ dropped'],
+    // seceng 9: security-relevant code outside the listed paths; delete the rule to see its case red
+    ['packages/config/src/index.ts', 'packages/config/ dropped (the loader that refuses development mode in a release image)'],
+    ['packages/db/src/pool.ts', 'packages/db/src dropped (roles, pools, startup checks)'],
+    ['apps/web/src/hooks.server.ts', 'web\'s security gate dropped'],
+    ['apps/web/src/lib/server/limiter.ts', 'web\'s server-side limiter dropped'],
+    ['.gitleaksignore', 'the secret scanner\'s ignore list dropped'],
+    ['pnpm-workspace.yaml', 'pnpm-workspace.yaml dropped (dependency policy)'],
+    ['pnpm-lock.yaml', 'pnpm-lock.yaml dropped (dependency changes)'],
+    ['packages/ui/package.json', '**/package.json dropped (a nested manifest)'],
+  ];
+  for (const [p, mutation] of FULL) {
+    it(`${p} -> gate=full  [red if: ${mutation}]`, () => {
+      const { r, g } = gate([p]);
+      expect(r.code, r.stderr).toBe(0);
+      expect(g).toBe('full');
+    });
+  }
+  it('a web route, a web unit test, a tests/db file and a doc are light  [red if: everything under apps/ or tests/ is made full]', () => {
+    for (const p of ['apps/web/src/routes/x.svelte', 'apps/web/src/lib/safe-next.test.ts', 'tests/db/a.test.ts', 'docs/PRD/index.html', 'apps/web/tests/e2e/a.spec.ts']) {
+      const { r, g } = gate([p]);
+      expect(r.code, `${p}: ${r.stderr}`).toBe(0);
+      expect(g, p).toBe('light');
+    }
+  });
+  it('a mix of a light path and a full one is full  [red if: the first path decides]', () => {
+    expect(gate(['apps/web/src/routes/x.svelte', 'packages/auth/src/a.ts']).g).toBe('full');
+    expect(gate(['packages/auth/src/a.ts', 'apps/web/src/routes/x.svelte']).g).toBe('full');
+  });
+  it('an empty diff exits 1 and prints no gate line  [red if: empty maps to light]', () => {
+    for (const input of ['', '\0']) {
+      const r = node('changes.mjs', { args: ['--gate'], input });
+      expect(r.code).toBe(1);
+      expect(r.stdout).not.toMatch(/gate=/);
+    }
+  });
+  it('non-NUL input exits 1 like the key mode  [red if: --gate reads newline-separated paths]', () => {
+    const r = node('changes.mjs', { args: ['--gate'], input: 'packages/auth/src/a.ts\n' });
+    expect(r.code).toBe(1);
+    expect(r.stdout).toBe('');
+  });
+});

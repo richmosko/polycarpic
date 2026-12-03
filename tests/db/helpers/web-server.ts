@@ -30,7 +30,8 @@ export interface Web {
 }
 
 export const port3000Free = () => new Promise<boolean>((res) => { const s = net.createServer().once('error', () => res(false)).listen(3000, '0.0.0.0', () => s.close(() => res(true))); });
-export const freePort = () => new Promise<number>((res, rej) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => res(p)); }); s.on('error', rej); });
+export { freePort } from './free-port.ts'; // POLY-143: moved to its own helper, which takes the address to probe
+import { freePort } from './free-port.ts';
 
 /** A TCP forwarder in front of Postgres: `kill()` makes the database unreachable for good; `down()` does the same until `up()` listens again on the SAME port (a restart that the running web must ride out). */
 export interface DbProxy { port: number; kill: () => Promise<void>; down: () => Promise<void>; up: () => Promise<void> }

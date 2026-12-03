@@ -68,11 +68,14 @@ case "$cmd" in
       [ "$(id -un)" = node ] || { echo "image check: process user is $(id -un)" >&2; bad=1; }
       exit $bad'
     # POLY-86 S20: the sign-in service's auth still starts with the build tooling gone (a removed package that better-auth imports at load
-    # fails here, not in production). The mailer seam (POLY-137 R1.5) takes `mailer`; the route count is AUTH_ROUTES' (54 with /second-step/confirm-reset-code). No database: the schema probe logs an error and createAuth still resolves.
+    # fails here, not in production). The mailer seam (POLY-137 R1.5) takes `mailer`; the route count is AUTH_ROUTES' (POLY-143 D8: read from the source list at check time, so no number is kept here). No database: the schema probe logs an error and createAuth still resolves.
     smoke="const m = await import('/app/apps/auth/node_modules/@poly/auth/src/index.ts');
       const a = await m.createAuth(m.authOptions({ secret: 'smoke-'.repeat(8), baseURL: 'https://smoke.invalid', tlsMode: 'real-domain', requireClientIp: true, mailer: { send: async () => {} } }));
-      if (typeof a.handler !== 'function' || Object.keys(m.AUTH_ROUTES).length !== 54) process.exit(1);"
-    docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint node "$ref" --input-type=module --eval "$smoke" >/dev/null 2>&1 \
+      if (typeof a.handler !== 'function' || Object.keys(m.AUTH_ROUTES).length !== Number(process.env.EXPECTED_ROUTES)) process.exit(1);"
+    routes="$(node --input-type=module --eval "const m = await import('./packages/auth/src/route-policy.ts'); console.log(Object.keys(m.AUTH_ROUTES).length);")" \
+      || { echo "image check: the route list could not be read from packages/auth/src/route-policy.ts" >&2; exit 1; }
+    case "$routes" in ''|*[!0-9]*|0) echo "image check: the route count read from the source is '$routes'" >&2; exit 1 ;; esac
+    docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges -e EXPECTED_ROUTES="$routes" --entrypoint node "$ref" --input-type=module --eval "$smoke" >/dev/null 2>&1 \
       || { echo "image check: @poly/auth does not start in the built image" >&2; exit 1; }
     # POLY-168 R3.3 (seceng P3, P14): the common-password list and its licence ship, the image's own node loads the list, and web's
     # build holds none of it. The same fixed entry is first found in the list: the control that the search can see it.
@@ -99,6 +102,9 @@ case "$cmd" in
       [ -z "$found" ] || { echo "image check: files that must not ship:" >&2; echo "$found" >&2; bad=1; }
       tools="$(find /app -path "*/node_modules/*" \( -name vite -o -name rolldown -o -name "rolldown-*" -o -name svelte-check -o -name playwright -o -name playwright-core -o -path "*/@sveltejs/kit" -o -path "*/@sveltejs/adapter-node" -o -path "*/@sveltejs/vite-plugin-svelte" -o -name "@playwright" -o -name "@rolldown" \) -prune -print 2>/dev/null; find /app/node_modules/.pnpm -maxdepth 1 \( -name "@sveltejs+kit@*" -o -name "@sveltejs+adapter-node@*" -o -name "@sveltejs+vite-plugin-svelte@*" -o -name "rolldown@*" -o -name "@rolldown+*" -o -name "svelte-check@*" -o -name "playwright*" \) 2>/dev/null)"
       [ -z "$tools" ] || { echo "image check: build tooling in the image:" >&2; echo "$tools" >&2; bad=1; }
+      # POLY-143 F6: no vite binary link anywhere (the production install is --prod; a dev dependency reaching the last stage shows here first)
+      vbin="$(find /app -path "*/node_modules/.bin/vite" 2>/dev/null)"
+      [ -z "$vbin" ] || { echo "image check: node_modules/.bin/vite is in the image:" >&2; echo "$vbin" >&2; bad=1; }
       # S9 (seceng, POLY-161): the @sveltejs packages in the image are exactly {acorn-typescript}. An empty set fails too: it is the control that this find sees anything.
       sv="$({ find /app -path "*/node_modules/@sveltejs/*" -prune -print 2>/dev/null | sed "s#.*/@sveltejs/##"; find /app/node_modules/.pnpm -maxdepth 1 -name "@sveltejs+*" 2>/dev/null | sed "s#.*/@sveltejs+##; s#@.*##"; } | sort -u)"
       [ "$sv" = "acorn-typescript" ] || { echo "image check: @sveltejs packages in the image are not exactly acorn-typescript:" >&2; echo "$sv" >&2; bad=1; }
@@ -107,6 +113,22 @@ case "$cmd" in
       w="$(docker run --rm --network none --cap-drop ALL --user "$uid" --entrypoint sh "$ref" -c 'find /app/apps/web/build -writable 2>/dev/null; test -n "$(find /app/apps/web/build -name handler.js)" || echo CONTROL-FAILED')"
       [ -z "$w" ] || { echo "image check: uid $uid can write under apps/web/build (or the control failed): $w" >&2; exit 1; }
     done
+    # POLY-143 F10 (seceng 1 to 3): nothing of the e2e client-address seam ships. No file names the header anywhere under /app; the e2e
+    # address range is named nowhere under /app/apps, /app/packages or /app/bin (third-party code under node_modules is outside that search; a
+    # file added there later goes in an exact-file allowlist that seceng reviews, never a directory exclusion); no copy of the proxy module
+    # (client-address.*) is there; and apps/web/tests is not in the image. The control: the same search finds a name that is there.
+    docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$ref" -c '
+      bad=0
+      [ -n "$(grep -rIl -e AUTH_ROUTES /app/packages 2>/dev/null)" ] || { echo "image check: the e2e search cannot see a file it must see" >&2; exit 1; }
+      [ -n "$(grep -rIl -e x-sveltekit-version /app/apps/web/build/server 2>/dev/null)" ] || { echo "image check: the e2e search cannot read the web bundle (x-sveltekit-version is not found under /app/apps/web/build/server)" >&2; exit 1; }
+      [ ! -e /app/apps/web/tests ] || { echo "image check: /app/apps/web/tests is in the image" >&2; bad=1; }
+      hdr="$(grep -rIl -e x-e2e-client-""address /app 2>/dev/null)"
+      [ -z "$hdr" ] || { echo "image check: the e2e client-address header is named in:" >&2; echo "$hdr" >&2; bad=1; }
+      rng="$(grep -rIl -e "198\.18\." /app/apps /app/packages /app/bin 2>/dev/null)"
+      [ -z "$rng" ] || { echo "image check: the e2e address range 198.18. is named in:" >&2; echo "$rng" >&2; bad=1; }
+      mod="$(find /app/apps /app/packages /app/bin -name "client-address*" 2>/dev/null)"
+      [ -z "$mod" ] || { echo "image check: a copy of the e2e proxy module (client-address*) is in the image:" >&2; echo "$mod" >&2; bad=1; }
+      exit $bad' || { echo "image check: e2e seam in the image" >&2; exit 1; }
     # R14: the packages the bundle holds are the committed ones; picomatch is refused by name whatever the list says.
     pk="const fs = await import('node:fs'); const have = [...new Set(JSON.parse(fs.readFileSync('/app/apps/web/build/packages.json', 'utf8')).map((p) => p.name))].sort();
       const want = fs.readFileSync('/app/apps/web/bundle-packages.txt', 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).sort();

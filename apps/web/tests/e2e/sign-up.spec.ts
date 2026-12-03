@@ -1,8 +1,8 @@
 // POLY-87 C29 (S9): the /sign-up page and the invitation token in the URL. Titles end with [red if: <mutation>].
 // ASSUMED markup (the ruling names the route, not the labels): fields labelled Name, Email, Password and a submit button
 // whose accessible name matches /sign up|create account/i; the page posts { invitationToken } to /api/auth/sign-up/email.
-import { expect, test } from '@playwright/test';
-import { base, PASSWORD, seed, slot } from './support.ts';
+import { expect } from '@playwright/test';
+import { base, PASSWORD, seed, slot, test } from './support.ts';
 
 const TOKEN = 'A'.repeat(43);
 

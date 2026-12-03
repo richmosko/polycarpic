@@ -1,9 +1,9 @@
 // POLY-150 criterion C4 (ruling R9 specs 3, 4, 5; R7, R10): an enrolled user is held at /sign-in until the second step passes, in a browser.
 // Tess has a TOTP factor and Kay a passkey only (both seeded by serve.ts through the service's own code path). Each file's tests run in order and
 // share Tess; her wrong codes here are 1, well under the 5 a hold allows. Titles end [red if: <mutation>].
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { appendFlow, base, cookieNames, expectNoSecretsKept, pastOffer, seed, signInUi, slot, watchUrls } from './support.ts';
+import { appendFlow, base, cookieNames, expectNoSecretsKept, pastOffer, seed, signInUi, slot, watchUrls, test } from './support.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: 'serial' });

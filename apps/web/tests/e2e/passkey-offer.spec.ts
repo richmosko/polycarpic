@@ -1,7 +1,7 @@
 // POLY-169 AC 6 (ruling R1.3; seceng O1): the offer after a sign-in that used no passkey, and "Not now", which is this device's choice.
 // The passkey sign-in's side (never the offer) is in sign-in-passkey.spec.ts. Titles end [red if: ...].
-import { expect, test, type Page } from '@playwright/test';
-import { base, cookieNames, PASSWORD, seed, signInUi, stampStepUp } from './support.ts';
+import { expect, type Page } from '@playwright/test';
+import { base, cookieNames, PASSWORD, seed, signInUi, stampStepUp, test } from './support.ts';
 import { virtualAuthenticator } from './passkey-fixtures.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });

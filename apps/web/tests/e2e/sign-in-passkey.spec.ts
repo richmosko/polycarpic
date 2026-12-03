@@ -1,8 +1,8 @@
 // POLY-169 AC 3, 4, 5 (ruling R1.2; seceng B1 to B4, K6): the "Sign in with a passkey" button, in Chromium with a virtual authenticator.
 // The messages' words are DESIGN's and are asserted from its inventory; here they are compared with each other. Titles end [red if: ...].
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { virtualAuthenticator, type PasskeyUser } from './passkey-fixtures.ts';
-import { base, cookieNames, seed, slot } from './support.ts';
+import { base, cookieNames, seed, slot, test } from './support.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 const user = (key: 'pkint' | 'pkusb' | 'pkuv' | 'pkheld' | 'pkgone'): PasskeyUser => seed<Record<string, PasskeyUser>>('passkey-users.json')[key]!;

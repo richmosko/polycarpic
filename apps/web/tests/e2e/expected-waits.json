@@ -1,0 +1,18 @@
+{
+  "byTitle": {
+    "second-step-reauth.spec.ts › R3.5 closing (Una) › closing Confirm it's you by Close, Escape and a backdrop click clears what was typed (R3.5)  [red if: a typed password or code survives a way out]": "R3.5: one test makes six /second-step/reauth/begin calls from its one address, so the sixth waits out the real window",
+    "rate-limit.spec.ts › an expired hold on a locked account › a locked account with an EXPIRED hold answers 429 with no band, and the page shows the no-band fallback (ruling 3dac70df)  [red if: an expired hold is told a band, or the page invents one]": "runs on the shared address, whose /two-factor/verify-totp bucket the spec itself fills; it takes its slot first and may wait out the window",
+    "rate-limit.spec.ts › the 6th wrong confirm-code is 429, the page says so, and the limit is the real one  [red if: the limit is off, raised or per-user, or the page shows nothing for a 429]": "runs on the shared address and makes six /second-step/send-code calls to reach the real limit, so it waits for an empty bucket"
+  },
+  "byPrefix": [
+    {
+      "pathPrefix": "B/",
+      "address": "shared",
+      "specs": [
+        "providers.spec.ts",
+        "viewer-gate.spec.ts"
+      ],
+      "reason": "the provider stacks run their own web without the e2e header, so their sign-in service sees one shared address and its real 5-a-minute bucket; these specs take their slot on it and may wait for it to reopen"
+    }
+  ]
+}

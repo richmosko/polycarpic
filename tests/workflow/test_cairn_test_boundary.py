@@ -32,6 +32,17 @@ CAIRN_TESTS_DIR = REPO_ROOT / "scripts" / "cairn" / "tests"
 WORKFLOW_TESTS_DIR = REPO_ROOT / "tests" / "workflow"
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 WORKFLOW_MD = REPO_ROOT / "process" / "WORKFLOW.md"
+# POLY-143 D1: the cairn job's detector (PATTERN, EXCLUDE, PINNED_RULINGS, the git diff, the anchor call, the run= writes) moved out of
+# ci.yml's `changes` step into this one script, which the step runs (tests/ci/cairn-token-step.test.ts pins that the step runs exactly it).
+CHANGES_SCRIPT = REPO_ROOT / "infra" / "ci" / "cairn-changes.sh"
+
+
+def changes_detector_text(step_block: str) -> str:
+    """The changes step's own text plus the script it runs. Every pin below reads this: a literal is found in the script, and a
+    forbidden pattern (a pipe into grep, `|| true`, `gh api`) is refused in the step AND in the script, so no assertion is looser."""
+    if not CHANGES_SCRIPT.is_file():
+        raise AssertionError(f"{CHANGES_SCRIPT} does not exist: the changes step runs it")
+    return step_block + "\n" + CHANGES_SCRIPT.read_text(encoding="utf-8")
 
 
 class MovedBasenamesTests(unittest.TestCase):
@@ -143,7 +154,8 @@ class CiWorkflowShapeTests(unittest.TestCase):
 
     def test_a_changes_step_contains_every_ruled_path(self):
         self.assertIn("changes", self.text, "no `changes` step id found")
-        missing = [p for p in self.RULED_PATHS if p not in self.text]
+        detector = changes_detector_text(self._step_block("changes"))
+        missing = [p for p in self.RULED_PATHS if p not in detector]
         self.assertEqual(missing, [], f"the changes step is missing these ruled paths: {missing!r}")
 
     def _step_block(self, step_id: str) -> str:
@@ -164,7 +176,7 @@ class CiWorkflowShapeTests(unittest.TestCase):
         # then aborts the step under pipefail, silently landing on
         # `run=false` rather than a red job. Fix: a here-string
         # (`grep -qE "$PATTERN" <<<"$CHANGED"`) has no pipe to break.
-        block = self._step_block("changes")
+        block = changes_detector_text(self._step_block("changes"))
         self.assertNotRegex(
             block, r"echo\b[^\n]*\|\s*grep",
             "the changes step must not pipe `echo ... |` into grep under pipefail (F1)",
@@ -234,7 +246,7 @@ class CiExcludePatternTests(unittest.TestCase):
         if not CI_WORKFLOW.is_file():
             self.fail(f"{CI_WORKFLOW} does not exist yet")
         self.text = CI_WORKFLOW.read_text(encoding="utf-8")
-        self.block = self._step_block("changes")
+        self.block = changes_detector_text(self._step_block("changes"))
 
     def _step_block(self, step_id: str) -> str:
         idx = self.text.find(f"id: {step_id}")
@@ -345,7 +357,7 @@ class PinnedRulingFilesSurviveExcludeTests(unittest.TestCase):
         if not CI_WORKFLOW.is_file():
             self.fail(f"{CI_WORKFLOW} does not exist yet")
         self.text = CI_WORKFLOW.read_text(encoding="utf-8")
-        self.block = self._step_block("changes")
+        self.block = changes_detector_text(self._step_block("changes"))
 
     def _step_block(self, step_id: str) -> str:
         idx = self.text.find(f"id: {step_id}")
@@ -430,7 +442,7 @@ class CiAnchoredSkipTests(unittest.TestCase):
         if not CI_WORKFLOW.is_file():
             self.fail(f"{CI_WORKFLOW} does not exist yet")
         self.text = CI_WORKFLOW.read_text(encoding="utf-8")
-        self.block = self._step_block("changes")
+        self.block = changes_detector_text(self._step_block("changes"))
 
     def _step_block(self, step_id: str) -> str:
         idx = self.text.find(f"id: {step_id}")
@@ -455,15 +467,20 @@ class CiAnchoredSkipTests(unittest.TestCase):
         )
 
     def test_no_ancestry_check_in_shell(self):
+        # POLY-141 C19: the anchor's two ancestry checks live in infra/ci/anchor.mjs only; the ci.yml step itself holds none.
+        # POLY-143 D1: the script the step runs holds exactly one, a different check: a dispatch's `base` must be an ancestor of HEAD.
+        step = self._step_block("changes")
+        self.assertEqual(step.count("merge-base --is-ancestor"), 0, "POLY-141 C19: no ancestry check in the ci.yml step")
+        script = CHANGES_SCRIPT.read_text(encoding="utf-8")
         self.assertEqual(
-            self.block.count("merge-base --is-ancestor"), 0,
-            "POLY-141 C19: both ancestry checks live in infra/ci/anchor.mjs only",
+            re.findall(r"merge-base --is-ancestor\s+(\S+\s+\S+?);?\s", script), ['"$BASE" HEAD'],
+            "POLY-141 C19: the script holds only the BASE-is-an-ancestor-of-HEAD check; the anchor's two live in anchor.mjs",
         )
 
     def test_run_false_write_appears_exactly_once(self):
         self.assertEqual(
-            len(re.findall(r'echo\s+"run=false"', self.block)), 1,
-            "POLY-141 C18: the anchor skip no longer writes run=false; only the §0.7 no-match case does",
+            len(re.findall(r'\bemit\s+false\b|echo\s+"run=false"', self.block)), 1,
+            "POLY-141 C18: the anchor skip no longer writes run=false; only the §0.7 no-match case does (POLY-143 D1: the script writes it through emit)",
         )
 
     def test_every_git_diff_passes_no_renames(self):

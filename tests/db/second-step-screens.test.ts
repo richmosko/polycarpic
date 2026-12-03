@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PW, boot, jar, post, teardown, type Env } from './helpers/auth';
 import { enrolTotp, heldSignIn, hasSessionCookie } from './helpers/auth-service';
 import { dbEnv } from './helpers/api';
+import { freePort } from './helpers/free-port';
 import { tx } from './helpers/auth-tx';
 import { codeOf, fails, fixture, totp } from './helpers/second-step';
 import { must } from './helpers/sql';
@@ -431,13 +432,14 @@ describe('R8 a client address is required in every APP_ENV (development included
   const dir = mkdtempSync(join(tmpdir(), 'poly150-ip-'));
   const secretFile = join(dir, 'secret');
   writeFileSync(secretFile, 'qa-ip-secret-0123456789abcdef0123456789abcdef\n');
-  let port = 42100 + (process.pid % 300);
   it('a development service answers 503 to a request with no x-forwarded-for, and serves one that has it [red if: development skips the check]', async () => {
     const { startAuthService } = (await import('../../apps/auth/src/main.ts')) as any;
-    const svc = await startAuthService({
+    const env = async () => ({
       ...(process.env as Record<string, string>), APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'https://app.qa.test',
-      ...dbEnv('poly_auth', e.db), AUTH_SECRET_FILE: secretFile, AUTH_PUBLIC_PORT: String(++port),
+      ...dbEnv('poly_auth', e.db), AUTH_SECRET_FILE: secretFile, AUTH_PUBLIC_PORT: String(await freePort('0.0.0.0')), // POLY-143: the OS picks it, on the address the service binds
     });
+    // the probe is closed before the service binds, so one EADDRINUSE is retried with a new port (ruling §4c)
+    const svc = await startAuthService(await env()).catch(async (e: Error) => { if (!/EADDRINUSE/.test(String(e))) throw e; return startAuthService(await env()); });
     try {
       const bare = await fetch(`${svc.publicOrigin}/api/auth/ok`);
       expect(bare.status, 'no x-forwarded-for').toBe(503);

@@ -26,8 +26,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.33.3</span>
-    <span><strong>Last updated:</strong> 2026-12-02</span>
+    <span><strong>Version:</strong> 1.33.4</span>
+    <span><strong>Last updated:</strong> 2026-12-03</span>
   </div>
 </header>
 
@@ -1498,7 +1498,7 @@ host  replication  all          all                reject</code></pre></li>
         <li>gitleaks runs in CI and as a pre-commit hook. In CI it runs on every PR, outside the change filter, so a docs-only PR is scanned too. A <code>.gitleaksignore</code> entry is one exact fingerprint (commit, file, rule and line), never a path, a rule or a wildcard. It carries a comment naming why the value is not a secret and the issue that reviewed it, and seceng reviews each entry. Eight entries exist: a dummy test secret in <code>tests/db/second-step-screens.test.ts</code>, a fixture Hetzner token value in <code>tests/infra/image/provision-create.test.ts</code>, a quotation of that fixture in a review note, and five fixture values in <code>tests/ci/deploy-real-sweep.test.ts</code>.</li>
         <li>No tracked text file holds a literal bidirectional override or isolate character (U+202A–U+202E, U+2066–U+2069), which would make code or a note read differently from what the parser sees. <code>infra/ci/check-bidi.mjs</code> reads every file <code>git ls-files</code> lists, in the always-on <code>guard</code> job, and fails with path, line and column; there is no allowlist. The marks U+200E, U+200F and U+061C pass. An escape is written as text instead (<code>U+202E</code>). A file with a source or text extension, or none, is scanned whatever bytes it holds; any other file holding a NUL byte is read as binary and skipped. Tested by <code>tests/ci/check-bidi.test.ts</code> in a temporary repository: each refused code point fails, a source file holding a NUL byte is still scanned, the marks and the escape text pass, a test file is checked like any other, an untracked file is not read, and a failed <code>git ls-files</code> fails the check.</li>
         <li>CodeQL (JS/TS) runs on PRs. Not yet built: POLY-102 builds it, and until then this line is a target, not a control in force.</li>
-        <li>Trivy scans images and fails the build on fixable critical or high findings and on embedded secrets. It and the SBOM do not see the packages inside the web bundle. Those are named in <code>build/packages.json</code> in the image, read from the build, and must equal <code>apps/web/bundle-packages.txt</code>; picomatch is refused by name, because the audit ignores its advisory on the ground that it does not ship. <code>pnpm audit</code> over the lockfile covers the bundled packages on PRs; the weekly re-scan of a published image does not (POLY-160).</li>
+        <li>Trivy scans images and fails the build on fixable critical or high findings and on embedded secrets. It and the SBOM do not see the packages inside the web bundle. Those are named in <code>build/packages.json</code> in the image, read from the build, and must equal <code>apps/web/bundle-packages.txt</code>; picomatch is refused by name. <code>pnpm audit</code> over the lockfile covers the bundled packages on PRs; the weekly re-scan of a published image does not (POLY-160).</li>
         <li>The web app is built in its own image stage, from the frozen lockfile, with no build arg and no secret, and <code>vite build</code> runs with no network. Only the built output, root-owned and not writable, reaches the image; no dev dependency, source map or adapter entry point does. Build tools still write the code that ships: no network stops fetching and sending, not a poisoned compiler.</li>
         <li>Each release carries a CycloneDX SBOM.</li>
         <li>Each release image gets an <code>actions/attest-build-provenance</code> attestation.</li>

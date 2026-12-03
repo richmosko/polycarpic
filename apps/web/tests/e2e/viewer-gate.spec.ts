@@ -2,7 +2,7 @@
 // route under src/routes that is not public, after a password sign-in and after a Google and a GitHub sign-in. A user with only their own
 // unshared Person, and a new invitee whose claim is still pending, pass every one. The routes are read from the tree, so a new one is walked.
 // Titles end [red if: <mutation>].
-import { expect, request as playwrightRequest, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
@@ -12,7 +12,7 @@ import { accountIdFor, codeFor, type Identity } from '../../../../tests/db/helpe
 import { PUBLIC_ROUTES } from '../../src/lib/public-routes.ts';
 import { virtualAuthenticator } from './passkey-fixtures.ts';
 // support's codeFor reads the mailed code; idp's codeFor (above) is the provider stand-in's.
-import { base, codeFor as emailedCode, enrolByAppToCodes, outboxMark, PASSWORD, seed, signInUi, slot } from './support.ts';
+import { base, codeFor as emailedCode, enrolByAppToCodes, outboxMark, PASSWORD, seed, signInUi, slot, SHARED, test } from './support.ts';
 
 // The provider cases' host rule; it names one made-up host, so the other cases are unaffected. launchOptions can only be set for a whole file.
 test.use({ launchOptions: { args: ['--host-resolver-rules=MAP app.polycarpic-e2e.dev 127.0.0.1'] } });
@@ -281,7 +281,7 @@ test.describe('after a Google and a GitHub sign-in', () => {
       await consent(page, identity);
       const on = stack().origins.on;
       await page.goto(`${on}/sign-in`, { waitUntil: 'load' });
-      await slot('B/sign-in/social'); // the provider stack's own limit, shared with providers.spec
+      await slot('B/sign-in/social', 5, SHARED); // the provider stack's own limit, shared with providers.spec (its web does not honour the e2e header)
       await page.getByRole('button', { name: `Continue with ${name}`, exact: true }).click();
       await page.waitForURL((u) => u.pathname === SETUP);
       // The walk goes by node, which knows nothing of the browser's host rule: the proxy is dialled by address, with the browser's cookies.

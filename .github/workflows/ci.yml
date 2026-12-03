@@ -41,65 +41,17 @@ jobs:
       - name: Detect path changes
         id: changes
         shell: bash
+        # One detector (infra/ci/cairn-changes.sh), shared with the pre-PR check. A dispatch with a `base` diffs base..HEAD like a pull
+        # request; a dispatch without one runs the whole suite. A pull request never reads the dispatch input.
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+          ANCHOR: "1"
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Fail closed: if the diff itself errors, `set -e` aborts this step and
-          # the job goes red -- it must never fall through to a silent `run=false`.
-          # `-z` lists every name literal (never C-quoted), `tr` makes the lines the ^-anchored regexes below read;
-          # `--no-renames` lists both ends of a rename.
-          CHANGED="$(git diff --no-renames -z --name-only "$PR_BASE" HEAD | tr '\0' '\n')"
-          # POLY-74: only the process/ paths a test actually reads stay in PATTERN
-          # (WORKFLOW.md/TRACKER.md, process/cairn/ minus the tracker records in EXCLUDE).
-          PATTERN='^(scripts/cairn/|\.claude/|process/WORKFLOW\.md$|process/TRACKER\.md$|process/cairn/|tests/workflow/|\.github/workflows/|\.githooks/)'
-          EXCLUDE='^process/cairn/(issues|milestones|majors|archive|reviews)/'
-          # PINNED_RULINGS is a carve-out from EXCLUDE: a ruling.md under the excluded
-          # process/cairn/reviews/ never reaches the PATTERN check, so it is checked
-          # against the FULL, unfiltered $CHANGED below. Exactly the five ruling.md files
-          # test_ruling_archive_records.py's RULING_BLOBS pins by git blob sha (POLY-6/10/26/48/51);
-          # test_cairn_test_boundary.py's PinnedRulingFilesSurviveExcludeTests fails if they drift.
-          PINNED_RULINGS='^process/cairn/reviews/(POLY-6|POLY-10|POLY-26|POLY-48|POLY-51)/ruling\.md$'
-          # The ledger set is EXCLUDE plus the two ledger files; infra/ci/anchor.mjs holds the same set (tests/ci ties them).
-          LEDGER_FILES='^process/(STATE|DECISIONS)\.md$'
-
-          # One anchor rule (POLY-141): infra/ci/anchor.mjs. Anything but an exact ledger_only=true is false.
-          LEDGER_ONLY="$(node infra/ci/anchor.mjs)"
-          if [ "$LEDGER_ONLY" = "ledger_only=true" ]; then
-            echo "run=ledger" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          rc=0; RELEVANT="$(grep -vE "$EXCLUDE" <<<"$CHANGED")" || rc=$?
-          if [ "$rc" -gt 1 ]; then exit "$rc"; fi   # 1 = every line excluded; >1 = grep error
-          PATTERN_HIT=false
-          rc=0; grep -qE "$PATTERN" <<<"$RELEVANT" || rc=$?
-          if [ "$rc" -gt 1 ]; then exit "$rc"; fi
-          if [ "$rc" -eq 0 ]; then PATTERN_HIT=true; fi
-          PINNED_HIT=false
-          rc=0; grep -qE "$PINNED_RULINGS" <<<"$CHANGED" || rc=$?
-          if [ "$rc" -gt 1 ]; then exit "$rc"; fi
-          if [ "$rc" -eq 0 ]; then PINNED_HIT=true; fi
-          LEDGER_HIT=false
-          rc=0; grep -qE "$EXCLUDE|$LEDGER_FILES" <<<"$CHANGED" || rc=$?
-          if [ "$rc" -gt 1 ]; then exit "$rc"; fi
-          if [ "$rc" -eq 0 ]; then LEDGER_HIT=true; fi
-          if [ "$PATTERN_HIT" = "true" ] || [ "$PINNED_HIT" = "true" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$LEDGER_HIT" = "true" ]; then
-            echo "run=ledger" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: bash infra/ci/cairn-changes.sh
 
       - name: Set up Python
         if: steps.changes.outputs.run == 'true' || steps.changes.outputs.run == 'ledger'
@@ -259,14 +211,14 @@ jobs:
     env:
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -361,9 +313,11 @@ jobs:
         if: needs.changes.outputs.ci == 'true'
         run: |
           set -euo pipefail
-          V=1.7.12
+          # The version and the sha256 per platform are infra/ci/actionlint.json, shared with the pre-PR check (infra/ci/pre-pr.mjs).
+          V="$(node -p "require('./infra/ci/actionlint.json').version")"
+          SHA="$(node -p "require('./infra/ci/actionlint.json').sha256.linux_amd64")"
           curl -fsSL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${V}/actionlint_${V}_linux_amd64.tar.gz"
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tgz" | sha256sum -c -
+          echo "${SHA}  actionlint.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/al"
           tar -xzf actionlint.tgz -C "$RUNNER_TEMP/al" actionlint
           "$RUNNER_TEMP/al/actionlint"
@@ -408,14 +362,14 @@ jobs:
     env:
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -497,14 +451,14 @@ jobs:
     env:
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -547,12 +501,14 @@ jobs:
           E2E_FORCE: ${{ needs.changes.outputs.e2e }}
           PW_ARGS: ${{ matrix.args }}
         run: |
+          # POLY-143 §2: the clock lines the leg guard below reads. The clock starts on the step's first line: the cap covers the browser install too.
+          echo "E2E_STEP_START=$(date +%s)" >> "$GITHUB_ENV"
           if [ -n "$TURBO_SCM_BASE" ]; then
             pnpm exec turbo ls --affected > affected.txt
           else
             pnpm exec turbo ls > affected.txt
           fi
-          if ! grep -q '@poly/web' affected.txt && [ "$E2E_FORCE" != "true" ]; then echo "no e2e task affected"; exit 0; fi
+          if ! grep -q '@poly/web' affected.txt && [ "$E2E_FORCE" != "true" ]; then echo "E2E_STEP_SKIPPED=1" >> "$GITHUB_ENV"; echo "no e2e task affected"; exit 0; fi
           # Browser download comes from the Playwright CDN (a cache hit is a no-op), bounded. System libraries are used as
           # the runner image has them: apt runs only when a launch probe fails, bounded and non-fatal, then the probe
           # runs again and a second failure fails the step.
@@ -569,9 +525,15 @@ jobs:
           read -r -a pw <<< "$PW_ARGS"
           if [ -n "$TURBO_SCM_BASE" ] && [ "$E2E_FORCE" != "true" ]; then
             pnpm exec turbo run e2e --affected --log-order=stream -- --reporter=list "${pw[@]}"
+            echo "E2E_STEP_END=$(date +%s)" >> "$GITHUB_ENV"
           else
             pnpm exec turbo run e2e --log-order=stream -- --reporter=list "${pw[@]}"
+            echo "E2E_STEP_END=$(date +%s)" >> "$GITHUB_ENV"
           fi
+
+      - name: Leg guard (the e2e step may use 80% of its cap; infra/ci/budgets.json e2eLeg)
+        if: success()
+        run: node infra/ci/leg-budget.mjs
 
       - name: Record timing
         if: always()
@@ -592,6 +554,20 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+      # POLY-143 S2: a sign-in wait recorded by any test not named in expected-waits.json fails the leg (no file means no waits).
+      - name: Slot waits (only listed tests may wait on a sign-in slot)
+        if: always()
+        run: node infra/ci/slot-waits.mjs apps/web/tests/e2e/.auth/slot-waits.jsonl apps/web/tests/e2e/expected-waits.json apps/web/tests/e2e/.auth/slot-calls.jsonl
+
+      - name: Upload slot waits
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slot-waits-e2e-${{ matrix.leg }}
+          path: apps/web/tests/e2e/.auth/slot-waits.jsonl
+          retention-days: 30
+          if-no-files-found: ignore
+
       - name: Job report
         if: always()
         run: node infra/ci/job-report.mjs
@@ -611,13 +587,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Build the pgtap test image in the background (overlaps the setup steps; the battery step waits for it)
         shell: bash
@@ -742,13 +718,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         if: needs.changes.outputs.image == 'true'
@@ -870,13 +846,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -985,13 +961,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Start clock
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0

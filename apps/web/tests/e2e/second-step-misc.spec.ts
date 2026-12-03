@@ -1,8 +1,8 @@
 // POLY-150 (ruling R5, R6, R7, R8, R9 specs 6-9, R10, RC2, RC4): the service refuses what the screens do out of order; the held page is the same for every
 // caller; the address the service records is the proxy's, never the browser's; Settings lists the methods as text; nothing secret is in page data;
 // the new pages cannot be framed. Lou, Una and Ada are seeded by serve.ts. Titles end [red if: <mutation>].
-import { expect, test, request as pwRequest } from '@playwright/test';
-import { base, PASSWORD, seed, slot } from './support.ts';
+import { expect, request as pwRequest } from '@playwright/test';
+import { base, PASSWORD, SHARED, seed, slot, test } from './support.ts';
 
 const una = () => seed<{ email: string; secret: string; backupCodes: string[]; credentialId: string; publicKey: string; passkeyName: string }>('una-secrets.json');
 
@@ -52,7 +52,7 @@ test.describe('spec 7b / R8: the address the service records is the proxy\'s', (
     process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
     const { must } = await import('../../../../tests/db/helpers/sql.ts');
     const api = await pwRequest.newContext({ baseURL: base });
-    await slot('/sign-in/email');
+    await slot('/sign-in/email', 5, SHARED); // no e2e header here: the address is the shared one
     const r = await api.post('/api/auth/sign-in/email', { headers: { origin: base, 'x-forwarded-for': s.forgedAddress }, data: { email: 'ada@e2e.test', password: PASSWORD } });
     expect(r.status(), await r.text()).toBe(200);
     const row = must(`SELECT r.ip_address FROM app.sign_in_record r JOIN public."user" u ON u.id = r.user_id WHERE u.email = 'ada@e2e.test' ORDER BY r.id DESC LIMIT 1`, s.db).rows[0];

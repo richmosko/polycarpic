@@ -26,3 +26,8 @@ b0cca50690f9ea9fc4369f33fb75c146b3cd2be4:tests/ci/deploy-real-sweep.test.ts:gene
 # POLY-168 (seceng-168): COMMON_PASSWORDS_SHA256, the SHA-256 of the public common-password list (packages/auth/data/common-passwords.txt),
 # pinned so the sign-in service refuses to start on a changed list. Anyone can recompute it from the file; it opens nothing.
 c9dc4296deebf1ea0bb11165a6bbd1dea5169c5b:packages/auth/src/common-password.ts:generic-api-key:23
+
+# POLY-143 (seceng-143): qa's inventory row Q24 quoted the dummy auth secret that tests/db/second-step-screens.test.ts writes to a temporary
+# AUTH_SECRET_FILE: the same fixture as the POLY-150 entry above, protecting nothing. A quotation of a fixture, not a secret; a later
+# commit rewords the row without the value. The commit stays in history.
+eb953958130c2c61600ba6b9bd0021a40fa64e2f:process/cairn/reviews/POLY-143/inventory-qa.md:generic-api-key:36

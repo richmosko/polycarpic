@@ -5,9 +5,9 @@
 // The worker does not run here: arm() does at send time what it does (a token's hash on the row); the worker is pinned in tests/db.
 // Titles end [red if: <mutation>].
 import { createHash, randomBytes } from 'node:crypto';
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, enrolByAppToCodes, iconIn, PASSWORD, seed, slot, stampStepUp, watchUrls } from './support.ts';
+import { base, enrolByAppToCodes, iconIn, PASSWORD, seed, slot, stampStepUp, watchUrls, test } from './support.ts';
 import type { SeededOffers } from './offers-fixtures.ts';
 
 test.describe.configure({ mode: 'serial' });
