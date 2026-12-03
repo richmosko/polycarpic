@@ -14,8 +14,15 @@ import { node } from './helpers.ts';
 const dir = mkdtempSync(join(tmpdir(), 'poly143-waits-'));
 let n = 0;
 const file = (name: string, body: string) => { const p = join(dir, `${++n}-${name}`); writeFileSync(p, body); return p; };
-const LIST = { 'second-step › sixth sign-in in a minute': 'makes more than 5 limited calls itself', 'rate-limit › the 429': 'the shared address' };
-const list = () => file('expected.json', JSON.stringify(LIST));
+// The list's shape (ruling at b9cffee0): { byTitle: { "<title>": "<reason>" }, byPrefix: [ { pathPrefix, address, specs, reason } ] }.
+// A line passes only with a non-empty string title AND (the title is a key of byTitle, OR the address is exactly `shared`, the path starts with an
+// entry's pathPrefix, and the title starts with "<spec> › " for a spec in that entry's `specs`). A byPrefix entry is valid only with address exactly
+// `shared`, a non-empty pathPrefix ending in `/`, a non-empty `specs` array of spec file names (*.spec.ts), and a non-empty reason; any other entry
+// makes the list invalid and the check exits 1 (even when the jsonl file is missing or empty).
+const ENTRY = { pathPrefix: 'B/', address: 'shared', specs: ['providers.spec.ts', 'viewer-gate.spec.ts'], reason: 'the provider stacks share one real bucket' };
+const LIST = { byTitle: { 'second-step › sixth sign-in in a minute': 'makes more than 5 limited calls itself', 'rate-limit › the 429': 'the shared address' }, byPrefix: [ENTRY] };
+const list = (l: unknown = LIST) => file('expected.json', JSON.stringify(l));
+const withEntry = (over: Record<string, unknown>) => ({ ...LIST, byPrefix: [{ ...ENTRY, ...over }] });
 const line = (title: unknown, extra: Record<string, unknown> = {}) => JSON.stringify({ title, address: '198.18.0.5', path: '/api/auth/sign-in/email', waitedMs: 41000, ...extra });
 const run = (jsonl: string, expected: string) => node('slot-waits.mjs', { args: [jsonl, expected] });
 
@@ -60,5 +67,59 @@ describe('slot-waits.mjs (S2)', () => {
     const r = run(file('w.jsonl', `${line('rate-limit › the 429')}\n${line('rate-limit › the 429')}\n${line('nobody › listed this')}\n`), list());
     expect(r.code).toBe(1);
     expect(r.stderr).toContain('nobody › listed this');
+  });
+});
+
+describe('slot-waits.mjs (S2): the provider-stack prefix entry', () => {
+  const PROVIDER = 'providers.spec.ts › Google sign-in › lands on the dashboard';
+  const V3 = 'viewer-gate.spec.ts › after a Google and a GitHub sign-in › V3 [red]: after a Google sign-in';
+  const wait = (title: unknown, address: string, path: string) => line(title, { address, path });
+  const go = (lines: string[], l: unknown = LIST) => run(file('w.jsonl', `${lines.join('\n')}\n`), list(l));
+
+  it('a B/sign-in/social wait at shared from an unlisted title in a listed spec passes  [red if: the prefix entry is not honoured]', () => {
+    for (const t of [PROVIDER, V3]) expect(go([wait(t, 'shared', 'B/sign-in/social')]).code, t).toBe(0);
+    expect(go([wait(PROVIDER, 'shared', 'B/sign-up/email')]).code, 'any path under the prefix').toBe(0);
+  });
+  it('the same wait at a private address fails  [red if: the prefix is matched at any address]', () => {
+    const r = go([wait(PROVIDER, '198.18.0.9', 'B/sign-in/social')]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(PROVIDER);
+    for (const a of ['Shared', 'shared ', 'sharedx', '', 'shared-2']) expect(go([wait(PROVIDER, a, 'B/sign-in/social')]).code, JSON.stringify(a)).toBe(1);
+  });
+  it('a /sign-in/email wait at shared from an unlisted title fails, and so does a path that only contains the prefix  [red if: the prefix covers non-B/ paths or matches inside the path]', () => {
+    expect(go([wait(PROVIDER, 'shared', '/sign-in/email')]).code).toBe(1);
+    expect(go([wait(PROVIDER, 'shared', '/api/B/sign-in/social')]).code).toBe(1);
+    expect(go([wait(PROVIDER, 'shared', 'b/sign-in/social')]).code).toBe(1);
+  });
+  it('a B/ wait at shared with a null, empty or missing title fails  [red if: a prefix match excuses a missing title]', () => {
+    for (const bad of [wait(null, 'shared', 'B/sign-in/social'), wait('', 'shared', 'B/sign-in/social'), JSON.stringify({ address: 'shared', path: 'B/sign-in/social', waitedMs: 1 })]) expect(go([bad]).code, bad).toBe(1);
+  });
+  it('a B/ wait at shared whose title comes from a spec not in `specs` fails, and the spec name is matched with the separator  [red if: any spec is accepted, or the match is by substring]', () => {
+    expect(go([wait('offers.spec.ts › the owner invites an address', 'shared', 'B/sign-in/social')]).code).toBe(1);
+    expect(go([wait('providers.spec.ts-extra › a test', 'shared', 'B/sign-in/social')]).code).toBe(1);
+    expect(go([wait('providers.spec.ts', 'shared', 'B/sign-in/social')]).code, 'no separator, no test name').toBe(1);
+    expect(go([wait('x providers.spec.ts › a test', 'shared', 'B/sign-in/social')]).code, 'the spec must lead the title').toBe(1);
+  });
+  it('a listed title still passes at any address and path  [red if: byTitle is dropped when a prefix entry exists]', () => {
+    expect(go([wait('rate-limit › the 429', '198.18.0.9', '/second-step/reauth/begin')]).code).toBe(0);
+  });
+  it('a byPrefix entry that is not valid makes the list invalid, so the check exits 1 even with no waits  [red if: an invalid entry is tolerated]', () => {
+    const invalid: [string, unknown][] = [
+      ['no specs', withEntry({ specs: undefined })], ['empty specs', withEntry({ specs: [] })], ['specs that are not spec files', withEntry({ specs: ['providers'] })],
+      ['specs not an array', withEntry({ specs: 'providers.spec.ts' })], ['a non-shared address', withEntry({ address: '198.18.0.9' })], ['no address', withEntry({ address: undefined })],
+      ['an empty prefix', withEntry({ pathPrefix: '' })], ['a prefix without a trailing slash', withEntry({ pathPrefix: 'B' })], ['no reason', withEntry({ reason: undefined })],
+      ['an empty reason', withEntry({ reason: '   ' })], ['byPrefix not an array', { ...LIST, byPrefix: ENTRY }],
+    ];
+    for (const [what, l] of invalid) {
+      const noWaits = run(join(dir, 'does-not-exist.jsonl'), list(l));
+      expect(noWaits.code, what).toBe(1);
+      expect(noWaits.stderr, what).toMatch(/byPrefix|invalid|list/i);
+    }
+  });
+  it('a list without byPrefix, or with an empty byPrefix, is valid and grants nothing by prefix  [red if: the prefix is granted by default]', () => {
+    for (const l of [{ byTitle: LIST.byTitle }, { byTitle: LIST.byTitle, byPrefix: [] }]) {
+      expect(go([wait('rate-limit › the 429', 'shared', '/x')], l).code).toBe(0);
+      expect(go([wait(PROVIDER, 'shared', 'B/sign-in/social')], l).code).toBe(1);
+    }
   });
 });

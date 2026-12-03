@@ -142,10 +142,21 @@ describe('support.ts: the fixture, the per-address ledger (A7, A8)', () => {
   });
   it('lists the tests that wait on purpose in one place, with a reason each (S2)  [red if: a wait from an unlisted test cannot be told from a listed one]', () => {
     // ruling at 62e88c9f: the list is apps/web/tests/e2e/expected-waits.json ({ "<exact title path>": "<reason>" }); support.ts imports it and holds no copy
-    const list = JSON.parse(read('apps/web/tests/e2e/expected-waits.json')) as Record<string, unknown>;
+    // ruling at b9cffee0: the shape is { byTitle: { "<title>": "<reason>" }, byPrefix: [ { pathPrefix, address, specs, reason } ] }
+    const file = JSON.parse(read('apps/web/tests/e2e/expected-waits.json')) as { byTitle?: Record<string, unknown>; byPrefix?: Record<string, unknown>[] };
+    expect(Object.keys(file).sort(), 'only byTitle and byPrefix').toEqual(['byPrefix', 'byTitle']);
+    const list = file.byTitle!;
     const entries = Object.entries(list);
     expect(Array.isArray(list)).toBe(false);
     expect(entries.length, 'at least the R3.5 test').toBeGreaterThan(0);
+    expect(entries.filter(([t]) => t.startsWith('rate-limit.spec.ts › ')).length, 'the rate-limit spec\'s two tests').toBe(2);
+    expect(file.byPrefix, 'one prefix entry, for the provider stacks').toHaveLength(1);
+    const e = file.byPrefix![0]!;
+    expect(e.address).toBe('shared');
+    expect(typeof e.pathPrefix === 'string' && e.pathPrefix !== '' && (e.pathPrefix as string).endsWith('/'), 'a non-empty prefix ending in /').toBe(true);
+    expect(e.pathPrefix).toBe('B/');
+    expect([...(e.specs as string[])].sort()).toEqual(['providers.spec.ts', 'viewer-gate.spec.ts']);
+    expect(typeof e.reason === 'string' && (e.reason as string).trim() !== '', 'a reason').toBe(true);
     for (const [title, reason] of entries) {
       expect(title.trim(), 'a title').not.toBe('');
       expect(typeof reason === 'string' && reason.trim() !== '', `a reason for ${title}`).toBe(true);
