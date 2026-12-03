@@ -1,12 +1,12 @@
 ---
 id: POLY-143e
-title: Auth: test-only limits seam
+title: Web: e2e proxy client address
 status: todo
 milestone: POLY-D
 parent: POLY-143
 blocked_by: []
-assignee: backend-lead
-paths: [packages/auth/**, apps/auth/**, apps/web/src/**, packages/config/**, tests/config/**]
+assignee: frontend-lead
+paths: [apps/web/vite.config.ts, apps/web/tests/e2e/**, apps/web/playwright.config.ts, process/cairn/issues/POLY-143e.md]
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 2
