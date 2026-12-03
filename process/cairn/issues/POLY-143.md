@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: null
 pr: null
 created: 2026-11-12
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 An umbrella for small CI and test-time items found in the POLY-141 and POLY-87 loops. None blocks a feature; each is taken when the `db` job's same-day median on `main` nears its 100 s warning budget, or when a loop is already in the files concerned. The timing rule these serve: a loop's cost is the branch's battery-step median minus `main`'s at the merge base, same session, at least three runs each (POLY-87 ruling, "Timing guard").
@@ -165,3 +165,7 @@ From POLY-134 (PR #180, 2026-12-02; verdict.md F3, F4). (1) The bidi guard (`inf
 ### @team-lead — 2026-12-01
 
 From POLY-177 (PR #182, 2026-12-02). (1) `tests/db/auth-service-main.test.ts` › "the database lost under the auth service (POLY-160 R5) › a request that needs the database fails with a logged auth.request_failed, then works again" failed once in CI (run 46802904931, branch tip af201a58) and passed on the next two runs and in qa's local battery; nothing in that loop touched it and main's history was not checked. Treat a second failure as a flake to fix. (2) In that loop every builder pushed before qa's tests existed, so each red was shown against the parent sha; the architect's verdict reads three reds as "the code did not exist yet". (3) Three teammates' file writes turned typed escapes into literal bidirectional characters in one day (a migration, a verdict, an earlier CI script); the guard caught each.
+
+### @team-lead — 2026-12-02
+
+From POLY-79 (Principal, 2026-12-02: deferred here). `cairn close` under-counts cost. Measured cause: the telemetry receiver files each flush under one issue, read from the main checkout's branch at flush time (`scripts/cairn/otel_receiver.py`, `_current_branch` and `resolve_issue`: "one resolution per flush"). So a parallel loop's tokens, spent in worktrees on another branch, are filed under the main checkout's issue. Roles are recorded plain in `token-usage.jsonl`; a suffixed teammate name is not the cause. Not explained: POLY-137 has no ux-designer rows at all; find that cause before building. Fix to rule on: attribute each row by its own session's worktree branch. Until then, treat recorded actuals as a floor.

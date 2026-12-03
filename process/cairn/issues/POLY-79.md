@@ -98,3 +98,7 @@ Principal's decisions, 2026-12-02 (draft ruling by architect-79, security reads 
 5. test_run_guard: fixed allow-list of the two start dirs CI runs, with seceng's two conditions.
 6. Local servers and Mermaid: request checks on both servers (built first), script rule on the docs server, pinned vendored Mermaid, strict mode.
 Found on the way: both local servers accept a POST from any website (servers stopped until the fix lands); guard-push matches author to assignee exactly, so suffixed teammates' commits were never checked. Estimate: $132 across sub-issues b to i (devops-79's range $107–157). Out of this loop, left on POLY-143: `svelte-kit sync` in fresh worktrees, three macOS `postgres.test.ts` cases. The worktree guard that refuses "git" as a substring is the harness's own; no project change can fix it.
+
+### @team-lead — 2026-12-02
+
+Decision 8 (Principal, 2026-12-02): the close-cost under-count is not fixed in this loop; the measured cause is recorded on POLY-143.
