@@ -69,7 +69,7 @@ A shim plus a `cairn hook-pre-push` subcommand. Git passes one stdin line per re
 6. **Identity.**
    - Refuse when `git config --local user.name` (the shared `.git/config`) is set at all.
    - In a linked worktree, refuse when `git config --worktree user.name` is unset, or is not a role stem in `.claude/agents/*.md`.
-7. `--no-verify` needs the lead's word; the protocol text says so (79h).
+7. `--no-verify` needs the Principal's word, asked through the lead, each time; the lead does not hold that authority. The protocol text says so (79h).
 
 **`core.hooksPath`.** The shared `.git/config` holds an absolute path today. Resolving `cairn.py` per worktree (item 1) makes the absolute and relative values behave alike, so `.claude/settings.json` is unchanged. The `pre-commit` shim gets the same resolution (79f).
 
