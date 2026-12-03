@@ -33,7 +33,11 @@ The `if:` evaluator accepts only the grammar `ci.yml` uses today: `needs.changes
 
 **Cross-folder guard tests (D18).** The pre-PR check runs the full `run_tests.py` and the JS suite whenever `cairn-changes.sh` says `run=true`. CI does the same. Narrowing tests by touched path is not added to `run_tests.py`: the pre-PR check makes it unnecessary.
 
-**Left to CI on purpose:** `guard` (gitleaks needs the PR range and its binary), `unit`, `db`, `e2e`, `image`, `provision`, `backup` and `deploy-real` (containers, browsers or a real host). The output ends by listing which of these CI will run for this diff, from the same keys.
+**The `guard` job's three node checks** run too, as plain commands in the script: the pins step's two commands as `ci.yml` writes them, `node infra/ci/check-experiments.mjs`, and `node infra/ci/check-bidi.mjs`. They are derived the same way from `jobs.guard.steps`, with gitleaks in `SKIP`. No hook under `.claude/hooks` changes for this. If a teammate's worktree guard refuses the command, the lead runs `pnpm pre-pr` from the main checkout.
+
+**Compose on the host.** If "Infra lint fixtures" or "Compose-policy lint" needs `docker compose`, the check requires the pinned version (`infra/deploy/compose-version`) and fails naming the mismatch. It never skips. The answer to whether either needs it is devops-143's, and is recorded below.
+
+**Left to CI on purpose:** gitleaks (it needs the PR range and its binary), `unit`, `db`, `e2e`, `image`, `provision`, `backup` and `deploy-real` (containers, browsers or a real host). The output ends by listing which of these CI will run for this diff, from the same keys.
 
 **Time.** Two groups run at once, `lint` and `cairn`, each logging to a file in the temporary checkout that is printed when its group fails. Each step's seconds are printed. Budget: 6 min on the reference Mac when every key is on, 3 min typical `(unmeasured)`. The builder records three runs in the PR. The budget is not enforced by a test.
 
@@ -49,16 +53,45 @@ The `if:` evaluator accepts only the grammar `ci.yml` uses today: `needs.changes
 
 ## 2. Sign-in waits and browser shards
 
-**Waiting on seceng.** The test-only seam's form waits for `security-read.md` on the branch. Nothing below assumes what form it takes.
+The requirements are in `security-read.md` §1 (seceng). Production must not be able to turn the mechanism on. The shipped code does not change: the limiter stays at 5 calls a minute per address, in every leg.
 
-**What keeps the real limit, whatever the seam is.**
-- `rate-limit.spec.ts` (the 429 spec and the expired-hold case it carries). Its leg already runs alone (`--project=rate-limit --no-deps`, its own runner, its own `serve.ts` server), so the seam is never on in that leg's server.
-- Every `tests/db` limiter test. The seam exists only in the e2e server's start-up.
-- Specs that stub a 429 by route (`second-step-held-page`, `setup-dialog-states`) do not touch the limiter and are unaffected.
+**Route 0 first: minted sessions where sign-in is only setup.** qa classifies each of the 12 waiting tests into one of two kinds, in a table at `process/cairn/reviews/POLY-143/route0.md`:
+- **Subject**: the test's title or its `red if:` names the sign-in. It keeps the real sign-in through the UI.
+- **Setup**: the test needs a signed-in user, but the sign-in is not what it checks. It takes a minted session.
 
-**What the build must prove, whatever the form:**
-- S1. The rate-limit leg's server runs at the production limit. The 429 spec still sees the sixth call refused, and it is shown red with the seam turned on in that leg.
-- S2. The chromium legs record zero slot waits. `slot-waits.jsonl` is uploaded as part of each leg's artifact (today it is not uploaded) and a step fails the leg on any line in it. `slot()` reads its `max` from the same value the server uses, so the ledger and the server cannot disagree. Red: start a chromium leg without the seam.
+How minted sessions work:
+- `serve.ts` mints them at start-up, in-process (`e2eAuth(...).signIn`, its own limiter), into the `.auth/` seeds, mode 0600 like the existing seeds. No endpoint is added to any server.
+- A minted session's state (second step complete or held) must equal what the UI sign-in would have left. A test checks that equality for each kind of minted session the build uses.
+
+**Then form A, only if waits remain.** A dispatch run after route 0 reads `slot-waits.jsonl` (see S2). If any test outside the S2 list still waits, form A is built. If none does, form A is not built. Form B is not ruled here. If form A fails its conditions, the item returns to the lead.
+
+**Form A: a per-test client address, in the Vite preview proxy only.**
+- *Where it lives.* `apps/web/vite.config.ts` keeps today's `authProxy` for `server` (`vite dev`) unchanged. `preview` uses an e2e variant only when the variable `serve.ts` sets on the preview's environment is present (A3). The config loads the e2e code by a dynamic import of a module under `apps/web/tests/e2e/`, so neither `vite dev` nor `vite build` ever loads it. Nothing under `apps/web/src` changes.
+- *What the variant does.* Inside `proxyReq` it reads `x-e2e-client-address`. If the value is one dotted-quad IPv4 address (no leading zeros) in 198.18.0.0/15, it becomes `x-forwarded-for`. Any other value, or no header, means the socket address, as today. The e2e header is always removed before forwarding. A browser-sent `x-forwarded-for` is always overwritten. (A1, A2.)
+- *How a test gets its address.* `support.ts` exports a Playwright `test` with an automatic fixture. The fixture calls `page.setExtraHTTPHeaders({'x-e2e-client-address': …})` with an address unique per test within the run: 198.18.0.0 plus `workerIndex × 4096 + the worker's test counter`. (A7.) Specs import `test` from `support.ts`.
+- *Specs that keep the shared address.* `rate-limit.spec.ts` imports `test` from `@playwright/test` and sends no header (A5). The forged-address spec in `second-step-misc.spec.ts` keeps its own request context with no header (A6).
+- *The ledger.* `slot()` keys its ledger by address and path. `quiet()` and the rate-limit spec keep the shared key (A8).
+- *The release image.* Vite is a dev dependency, the final stage installs with `--prod`, and the entry runs no Vite. A test pins all three (A4).
+
+**What the build must prove. Each is shown red on its fault, asserts the code and message, and has a positive case:**
+- F1. Values outside the range (`1.2.3.4`, `127.0.0.2`, two comma-separated entries, `198.018.0.1`) are ignored, and the sign-in record shows the socket address. `198.18.0.5` is recorded. Red: remove the range check.
+  - The validator also gets a plain unit test of these cases. That test runs in the `unit` job.
+- F2. A sign-in that carries both a forged `x-forwarded-for` and `x-e2e-client-address: 198.18.0.7` is recorded in `app.sign_in_record` as 198.18.0.7, never as the forged value. Red: the proxy passes the browser's value through, or appends to it.
+- F3. Six limited calls from one e2e address in a minute: the sixth answers 429. A call from a second e2e address in the same minute answers normally. Red: the limiter changed instead of the address.
+- F4. The e2e header never reaches the sign-in service (its request log shows no such header). Red: remove the strip.
+- F5. Without `serve.ts`'s variable the header is ignored. With it, the header is honoured.
+- F6. The release image has no `vite` binary, its production install has no `vite`, and its entry runs no Vite.
+- F7. One passkey sign-in test and one emailed-code test are recorded under their 198.18 address. This proves Chromium sends the extra header on the fetches those pages make, including WebAuthn ones.
+- F8. A static pin: `rate-limit.spec.ts` and the forged-address spec import nothing from `support.ts`'s `test`, and every other spec that calls `slot()` does.
+
+**What keeps the real limit, in every form:**
+- `rate-limit.spec.ts`, with its present assertions, the real 60 s window and the shared address.
+- Every `tests/db` limiter test (`auth-client-ip`, `auth-route-policy`, `second-step-lock-band`, `step-up-reauth`, `auth-mail-flows`, `provider-routes`), on the production configuration.
+- Specs that stub a 429 by route (`second-step-held-page`, `setup-dialog-states`) do not touch the limiter.
+
+**What the build must prove about the waits:**
+- S1. The 429 spec still sees the sixth call refused on the shared address.
+- S2. The chromium legs record no slot waits except from tests named, with their reason, in one list in `support.ts`. That list is for tests that themselves make more than 5 limited calls (A7). `slot-waits.jsonl` is uploaded with each leg's artifact (today it is not uploaded). A step fails the leg on a wait from any test not in the list. Red: a listed test removed from the list, or form A switched off.
 
 **Shards.** Playwright splits by test count in file order, not by time: chromium-1 and chromium-2 each ran 129 tests and took 8.7 min and 2.9 min. The 12 tests that wait for a sign-in slot (666 s of chromium-1's 821 s) are the whole imbalance. Once those waits are gone, chromium-1 is about 155 s of test time `(unmeasured)`. So:
 - **The two shards stay** if, after the seam lands, the dispatch run shows every leg's e2e step at 60% of the cap or less (360 s). Otherwise the matrix goes to `--shard=1/3..3/3`. The existing test already pins the `1..N of N` form, so adding a shard is a one-line matrix change.
@@ -159,10 +192,10 @@ Proof:
 
 **Classifier.** `node infra/ci/changes.mjs --gate`, given the same NUL-separated diff (merge-base with `origin/main`), prints `gate=full` or `gate=light`. It is exported as `gateClass(paths)` beside `classify`. The result is **full** when any changed path:
 - is a migration or its SQL (`packages/db/migrations/`, `packages/db/sql/`),
-- is under `packages/auth/` (tests included),
+- is under `packages/auth/` or `apps/auth/` (tests included),
 - sets the `deploy` key,
 - sets the `ci` key (`.github/workflows/`, `infra/ci/`, `tests/ci/`),
-- or matches the `cairn` detector's own pattern (`scripts/cairn/`, `.claude/`, `process/WORKFLOW.md`, `process/TRACKER.md`, `.githooks/`). I read "workflow loops" as both the CI workflow and the process workflow.
+- or matches the `cairn` detector's own pattern (`scripts/cairn/`, `.claude/`, `process/WORKFLOW.md`, `process/TRACKER.md`, `.githooks/`). "Workflow loops" means both the CI workflow and the process workflow.
 
 Anything else is **light**. An empty diff exits 1, like the existing mode.
 
@@ -191,12 +224,13 @@ In every job that sets `JOB_START`, the `Start clock` step is `steps[0]`, ahead 
 
 ---
 
+## Deferred (not built in this loop)
+
+- A shared Buildx layer cache for the Postgres and Caddy derivatives between `image` and `deploy-real` (item 3). P3; it needs seceng on cache trust.
+- Form B of the limiter seam (item 2). It is not ruled. If form A fails, the item returns to the lead.
+- Test-only scaled deadlines for the web server and provider timers (items 2 and 4). If a later loop asks for them, `security-read.md` §2 holds the conditions.
+- The pid-derived ids in `second-step-gates.test.ts` and `helpers/second-step.ts` (`pid % 90`, `pid % 97`): two workers can collide on them.
+
 ## Open questions for the lead
 
-1. Item 5: does "workflow loops" mean the process workflow too (`.claude/`, `scripts/cairn/`, WORKFLOW/TRACKER)? I made both full. Should `apps/auth/` count as full the way `packages/auth/` does (today it is full only through the `deploy` key, which leaves out its tests)?
-2. Item 2: should the leg guard **fail** at 80% of the cap, departing from POLY-96's warn-only budgets? I rule yes. This needs the lead's acceptance.
-3. Item 1: should the `guard` job's three node-only steps (pins, no experiments, bidi) also run in `pre-pr`? They take seconds. I left them out because they are outside the scope as written.
-4. Item 1: does "Infra lint fixtures" need `docker compose` on the host? `(unmeasured)`. If it does, the local Compose version must equal the pin, or the check fails with that message.
-5. Item 4a: I ask for about 12 end-to-end class plants, not the 3 qa proposed. Each one costs a clone, about 6 s in total `(unmeasured)`.
-6. Item 3: should the shared derivative-build cache be filed as a P3 follow-up under the area umbrella?
-7. `second-step-gates.test.ts` and `helpers/second-step.ts` derive ids from `pid % 90` and `pid % 97`, so two workers can collide. This is not a port, and I left it out of scope. Should it go to the deferred list?
+1. Item 1, Compose on the host: devops-143's answer is to be recorded here.
