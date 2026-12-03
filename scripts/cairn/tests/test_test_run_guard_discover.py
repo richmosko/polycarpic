@@ -115,6 +115,50 @@ class RefusedStartDirsTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class NewlineIsAChainBreakTests(unittest.TestCase):
+    """seceng's follow-up 1: `shlex` turns an unquoted newline into whitespace, so a
+    multi-line command (an agent's normal tool call) is one segment and a
+    narrowed or dotted-target run on line 1 exempts a full-suite run below it."""
+
+    def assert_refused(self, command):
+        r = guard(command)
+        self.assertEqual(r.returncode, 2, f"{command!r}: {r.stdout}{r.stderr}")
+        self.assertIn("--gate", r.stderr)
+
+    def test_a_dotted_target_on_line_one_does_not_exempt_a_full_run_below(self):
+        self.assert_refused("python3 -m unittest test_foo\ncd scripts/cairn\npython3 -m unittest discover -s tests")
+
+    def test_a_narrowing_flag_on_line_one_does_not_exempt_a_full_run_below(self):
+        self.assert_refused('python3 run_tests.py -p "test_x*.py"\ncd scripts/cairn; python3 -m unittest discover -s tests')
+
+    def test_an_allowed_run_on_line_one_does_not_exempt_a_full_run_below(self):
+        self.assert_refused(f"python3 -m unittest discover -s {OPS}\npython3 -m unittest discover -s tests")
+
+    def test_two_allowed_runs_on_two_lines_pass(self):
+        r = guard(f"python3 -m unittest discover -s {OPS}\npython3 -m unittest discover -s {OPERATOR}")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_narrowed_run_followed_by_a_plain_command_passes(self):
+        r = guard('python3 run_tests.py -p "test_x*.py"\ngit status')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_newline_inside_quotes_is_not_a_break(self):
+        r = guard(f'python3 -m unittest discover -s {OPS} -k "a\nb"')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_heredoc_body_is_not_a_command(self):
+        r = guard(f"python3 -m unittest discover -s {OPS}\ncat <<'EOF'\npython3 -m unittest discover -s tests\nEOF")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+class ShortOptionClusterTests(unittest.TestCase):
+    """seceng's follow-up 2: argparse reads `-vstests` as `-v -s tests`."""
+
+    def test_a_cluster_naming_a_start_dir_is_a_second_dir_and_is_refused(self):
+        r = guard(f"python3 -m unittest discover -s {OPS} -vstests")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+
 class AllowListMatchesCITests(unittest.TestCase):
     """The closed list and ci.yml's `discover -s` lines must be the same set."""
 

@@ -154,3 +154,12 @@ unchanged code; the scalar mixes runners today (`70.0 is not None`, `4.0 is not 
 are absent (KeyError), the text lines are absent, `scorecard` lacks both keys.
 
 Close-cost: no test; the architect's measurement comes first.
+
+## Slice 7: newline as a chain break and short-option cluster (POLY-79h, seceng follow-ups 1 and 2), base 284e7e0f
+
+`cd scripts/cairn/tests && python3 -m unittest test_test_run_guard_discover`: 31 ran, 5 red. Red on the fault:
+a dotted target on line 1 followed by `discover -s tests` on a later line passes (`0 != 2`); a `-p` run on line 1
+followed by the same passes (`0 != 2`); `discover -s tests/infra/ops -vstests` passes (`0 != 2`). Red on the
+positives that follow from per-line segments: two allowed runs on two lines are refused, and a heredoc body
+quoting a full-suite command is treated as a command. Green: an allowed run on line 1 followed by a full run
+is refused; a narrowed run then `git status`, and a newline inside quotes, pass.
