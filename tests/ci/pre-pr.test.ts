@@ -9,19 +9,19 @@
 //     runs the planned steps in a clean `git worktree add --detach` checkout of <dir>'s HEAD (no pnpm install with --no-install),
 //     removes the worktree on exit, and prints a first line naming uncommitted changes when the tree is dirty. Exit 0 all green, 1 a step failed.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ROOT, steps, wf, wfPath, type Workflow } from './helpers.ts';
 
 const SCRIPT = join(ROOT, 'infra', 'ci', 'pre-pr.mjs');
 const ALL = 'node,layers,db,image,ci,e2e,backup,provision,deploy';
 const tmp = (p: string) => mkdtempSync(join(tmpdir(), `poly143-${p}-`));
-const exec = (args: string[], cwd = ROOT) => {
+const exec = (args: string[], cwd = ROOT, env: Record<string, string> = {}) => {
   if (!existsSync(SCRIPT)) throw new Error('infra/ci/pre-pr.mjs does not exist');
-  const r = spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' } });
+  const r = spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env } });
   return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 };
 const plan = (args: string[] = []) => {
@@ -168,17 +168,24 @@ describe('a failed step\'s full output is kept and named (P8: pre-pr printed onl
     return d;
   }
   const args = (d: string) => ['--repo', d, '--workflow', join(d, '.github', 'workflows', 'ci.yml'), '--keys', 'node', '--cairn-run', 'false', '--no-install'];
+  // The kept logs go under the user's cache directory (XDG_CACHE_HOME, else ~/Library/Caches): every run here points it at a temp directory
+  // that is removed afterwards, so the tests never write into a real cache.
+  const caches: string[] = [];
+  const cacheEnv = () => { const c = mkdtempSync(join(tmpdir(), 'poly143-cache-')); caches.push(c); return { XDG_CACHE_HOME: c }; };
+  afterEach(() => { for (const c of caches.splice(0)) rmSync(c, { recursive: true, force: true }); });
   /** Every absolute path to a `.log` file the output names. */
   const logPaths = (out: string) => [...out.matchAll(/(\/[^\s'"`:]+\.log)\b/g)].map((m) => m[1]);
 
   it('a failed step names its full log, the file exists after pre-pr exits, and it holds line 1 and the last line  [red if: only a tail is shown, or the log goes with the scratch directory]', () => {
     const d = repo([{ name: 'Noisy A', run: noisy('A') }]);
-    const r = exec(args(d), d);
+    const env = cacheEnv();
+    const r = exec(args(d), d, env);
     expect(r.code, r.out + r.err).toBe(1);
     expect(r.out, 'the console shows only the tail').not.toContain('FIRST-A');
     expect(r.out).toContain('LAST-A');
     const paths = logPaths(r.out);
     expect(paths.length, `a .log path in the output:\n${r.out.slice(-600)}`).toBeGreaterThan(0);
+    for (const p of paths) expect(p.startsWith(env.XDG_CACHE_HOME + '/'), `${p} sits under XDG_CACHE_HOME ${env.XDG_CACHE_HOME}`).toBe(true);
     const kept = paths.filter((p) => existsSync(p) && readFileSync(p, 'utf8').includes('FIRST-A'));
     expect(kept.length, `none of ${JSON.stringify(paths)} exists and holds line 1`).toBeGreaterThan(0);
     const body = readFileSync(kept[0], 'utf8');
@@ -187,9 +194,12 @@ describe('a failed step\'s full output is kept and named (P8: pre-pr printed onl
   });
   it('two failed steps each name their own log, and the logs are different files  [red if: one shared log, or only the first failure is kept]', () => {
     const d = repo([{ name: 'Noisy A', run: noisy('A') }, { name: 'Noisy B', run: noisy('B') }]);
-    const r = exec(args(d), d);
+    const env = cacheEnv();
+    const r = exec(args(d), d, env);
     expect(r.code, r.out + r.err).toBe(1);
-    const paths = [...new Set(logPaths(r.out))].filter((p) => existsSync(p));
+    const paths = [...new Set(logPaths(r.out))];
+    for (const p of paths) expect(p.startsWith(env.XDG_CACHE_HOME + '/'), `${p} sits under XDG_CACHE_HOME`).toBe(true);
+    paths.splice(0, paths.length, ...paths.filter((p) => existsSync(p)));
     const a = paths.find((p) => readFileSync(p, 'utf8').includes('FIRST-A'));
     const b = paths.find((p) => readFileSync(p, 'utf8').includes('FIRST-B'));
     expect(a, `a kept log with step A's line 1 among ${JSON.stringify(paths)}`).toBeDefined();
@@ -199,9 +209,11 @@ describe('a failed step\'s full output is kept and named (P8: pre-pr printed onl
   });
   it('a run where every step passes prints no log path and leaves nothing to clean up  [control: the path is for failures only]', () => {
     const d = repo([{ name: 'Quiet', run: 'true' }]);
-    const r = exec(args(d), d);
+    const env = cacheEnv();
+    const r = exec(args(d), d, env);
     expect(r.code, r.out + r.err).toBe(0);
     expect(logPaths(r.out)).toEqual([]);
+    expect(existsSync(join(env.XDG_CACHE_HOME, 'polycarpic', 'pre-pr-logs')), 'a passing run leaves no log directory').toBe(false);
   });
 });
 
