@@ -205,3 +205,52 @@ Positive cases: a clean push passes; a `phase/*` push from a tree without the su
 - Whether any loop has an agent commit with no sub-issue. That decides refuse versus warn in condition 2.
 - Why suffixed identities were adopted, and whether `cairn close` cost attribution depends on them. POLY-79.md:73 suggests it does; that bears on choosing option (a) or (b) in condition 1.
 
+## Build review: 79e stage 1
+
+Reviewed at bc7b0cb7, the Host, Origin and Content-Type checks in `scripts/serve-docs.py` and `scripts/cairn/cairnlib/server.py`. qa's tests are at b215b075 and c2e582de. **Verdict: accepted.** Part 2's request-check condition is met on both servers. Three non-blocking test additions are listed below.
+
+**Code read.**
+- Both servers bind `127.0.0.1`.
+- The Host check is an exact match against `127.0.0.1:<bound port>` or `localhost:<bound port>`. It runs on every GET and POST, and on docs HEAD. A missing Host is refused.
+- POST refuses any `Origin` that is present and is not exactly `http://` plus one of those two names (403). It then refuses any media type other than `application/json` (415), compared case-insensitively with parameters stripped.
+- Refusals set `close_connection` before any body is read.
+- No other verb is handled. PUT, DELETE, PATCH and OPTIONS get 501, so a cross-site JSON preflight fails.
+- The board handler is `BaseHTTPRequestHandler`, so HEAD is 501 there too.
+
+**Live requests.** Each server was started from the seceng worktree at bc7b0cb7, docs on 18765 and the board on 18766, and both were stopped afterwards: SIGTERM, no listener left. Results were the same on both servers unless noted.
+
+| Request | Result |
+|---|---|
+| POST, foreign `Origin` | 403 |
+| POST, `Origin: null` | 403 |
+| POST, `Origin` of the other local server's port | 403 |
+| POST, `Origin: HTTP://127.0.0.1:<port>` (upper-case scheme) | 403 |
+| POST, `Origin: http://localhost.:<port>` (trailing dot, docs) | 403 |
+| POST, `text/plain` body; `application/x-www-form-urlencoded` (docs) | 415 |
+| POST, foreign `Host` | 421 |
+| POST, rebinding-style `Host: rebind.evil.example:<port>` | 421 |
+| POST, `Host: localhost.:<port>` (docs) | 421 |
+| GET with a rebinding Host: docs `/`, `/SECURITY/`, `/api/comments`; board `/`, `/api/board`, `/api/events` (SSE), `/dashboard/` | 421 |
+| HEAD with a rebinding Host | docs 421, board 501 |
+| HTTP/1.0 GET with no Host (docs) | 421 |
+| PUT, DELETE, PATCH, OPTIONS preflight | 501, no `Access-Control-*` header (checked on docs) |
+| Same-origin JSON POST, `127.0.0.1` and `localhost` forms, and `Application/JSON; charset=utf-8` | docs 200 (comment written); board reaches the handler (404 for a missing id, by design, so no tracker file was created) |
+
+The docs probes wrote comments to the worktree's `docs/SECURITY/comments.md`, which is gitignored. That file held only probe text and was deleted.
+
+**Checked and judged not a hole.** With two `Host` or two `Origin` headers, the first one decides: own-value-first gives 200. A browser cannot send a duplicate of either header, so only a local process can send one, and a local process needs no browser to reach these servers.
+
+**qa's tests.** Run from their own directories: board 11 OK, docs 11 OK. They cover the cases above except:
+- docs HEAD with a foreign Host, which is new code in this build;
+- a rebinding-style Host with the right port and an attacker name;
+- a trailing-dot `Origin`.
+
+Add all three. They are not blocking, since live requests showed all three correct at this sha.
+
+**Still open from Part 2, not in this stage.**
+- The pinned, vendored Mermaid bundle checked against a committed sha256.
+- CSP `script-src 'self'; connect-src 'self'` on the docs server.
+- `securityLevel: "strict"`.
+
+**Not verified.** No real browser sent these requests; curl forged the headers. The browser-side block of a cross-site JSON POST follows from the 501 on OPTIONS. It was not observed in a browser.
+
