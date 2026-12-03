@@ -152,6 +152,59 @@ describe('pre-pr runs in a clean checkout of HEAD (P4)', () => {
   });
 });
 
+describe('a failed step\'s full output is kept and named (P8: pre-pr printed only the last 60 lines, then removed its checkout, so a first failure was lost)', () => {
+  const git = (cwd: string, ...a: string[]) => spawnSync('git', a, { cwd, encoding: 'utf8' });
+  // Each step prints a marker on its first line, then 120 more lines, then a last line. Only the last 60 lines are shown on the console.
+  const noisy = (id: string) => `node -e "console.log('FIRST-${id}'); for (let i = 0; i < 120; i++) console.log('line ' + i); console.log('LAST-${id}'); process.exit(1)"`;
+  function repo(steps: { name: string; run: string }[]): string {
+    const d = mkdtempSync(join(tmpdir(), 'poly143-p8-'));
+    git(d, 'init', '-q'); git(d, 'config', 'user.email', 'a@b.c'); git(d, 'config', 'user.name', 'qa');
+    mkdirSync(join(d, '.github', 'workflows'), { recursive: true });
+    writeFileSync(join(d, '.github', 'workflows', 'ci.yml'), stringify({
+      on: ['push'],
+      jobs: { lint: { steps }, cairn: { steps: [{ name: 'Nothing', run: 'true' }] }, guard: { steps: [{ name: 'Nothing', run: 'true' }] } },
+    }));
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'x');
+    return d;
+  }
+  const args = (d: string) => ['--repo', d, '--workflow', join(d, '.github', 'workflows', 'ci.yml'), '--keys', 'node', '--cairn-run', 'false', '--no-install'];
+  /** Every absolute path to a `.log` file the output names. */
+  const logPaths = (out: string) => [...out.matchAll(/(\/[^\s'"`:]+\.log)\b/g)].map((m) => m[1]);
+
+  it('a failed step names its full log, the file exists after pre-pr exits, and it holds line 1 and the last line  [red if: only a tail is shown, or the log goes with the scratch directory]', () => {
+    const d = repo([{ name: 'Noisy A', run: noisy('A') }]);
+    const r = exec(args(d), d);
+    expect(r.code, r.out + r.err).toBe(1);
+    expect(r.out, 'the console shows only the tail').not.toContain('FIRST-A');
+    expect(r.out).toContain('LAST-A');
+    const paths = logPaths(r.out);
+    expect(paths.length, `a .log path in the output:\n${r.out.slice(-600)}`).toBeGreaterThan(0);
+    const kept = paths.filter((p) => existsSync(p) && readFileSync(p, 'utf8').includes('FIRST-A'));
+    expect(kept.length, `none of ${JSON.stringify(paths)} exists and holds line 1`).toBeGreaterThan(0);
+    const body = readFileSync(kept[0], 'utf8');
+    expect(body).toContain('LAST-A');
+    expect(body.split('\n').length, 'the whole output, not a tail').toBeGreaterThan(120);
+  });
+  it('two failed steps each name their own log, and the logs are different files  [red if: one shared log, or only the first failure is kept]', () => {
+    const d = repo([{ name: 'Noisy A', run: noisy('A') }, { name: 'Noisy B', run: noisy('B') }]);
+    const r = exec(args(d), d);
+    expect(r.code, r.out + r.err).toBe(1);
+    const paths = [...new Set(logPaths(r.out))].filter((p) => existsSync(p));
+    const a = paths.find((p) => readFileSync(p, 'utf8').includes('FIRST-A'));
+    const b = paths.find((p) => readFileSync(p, 'utf8').includes('FIRST-B'));
+    expect(a, `a kept log with step A's line 1 among ${JSON.stringify(paths)}`).toBeDefined();
+    expect(b, `a kept log with step B's line 1 among ${JSON.stringify(paths)}`).toBeDefined();
+    expect(a).not.toBe(b);
+    expect(readFileSync(a!, 'utf8')).not.toContain('FIRST-B');
+  });
+  it('a run where every step passes prints no log path and leaves nothing to clean up  [control: the path is for failures only]', () => {
+    const d = repo([{ name: 'Quiet', run: 'true' }]);
+    const r = exec(args(d), d);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(logPaths(r.out)).toEqual([]);
+  });
+});
+
 describe('the pins the check reads (P5, P6)', () => {
   const pin = () => JSON.parse(readFileSync(join(ROOT, 'infra', 'ci', 'actionlint.json'), 'utf8')) as { version: string; sha256: Record<string, string> };
   const actionlintStep = () => steps(wf('ci.yml').jobs.lint!).find((s) => /actionlint/i.test(`${s.name} ${s.run ?? ''}`));

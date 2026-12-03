@@ -161,4 +161,9 @@ Fix: the file reads the changes step's text plus infra/ci/cairn-changes.sh (help
 Now green: 33 of 33 in the file; with test_ingest_ci_runs and test_test_run_guard_discover 81 of 81 (`run_tests.py -p` for the three).
 Mutation (working tree only, restored): `.githooks/` dropped from PATTERN in cairn-changes.sh: 2 red, test_pattern_literal_matches_the_poly_80_shape and test_a_changes_step_contains_every_ruled_path.
 
+## Gate 24: P8, a failed step's full log is kept and named (tests/ci/pre-pr.test.ts, 3 new)
+
+pre-pr.mjs prints `tail(log, 60)` of a failed step and then removes its scratch (checkout and logs), so the first of 31 cairn failures was lost. New tests use a throwaway repo whose steps print a marker on line 1, 120 lines, then a last line, and exit 1: (1) the output names a `.log` path, the file exists after pre-pr exits and holds line 1, the last line and over 120 lines (the console itself shows the tail only); (2) two failing steps name two different kept logs, each with its own line 1; (3) control: a passing run prints no log path and exits 0.
+On 6ed978e5's pre-pr.mjs: 2 red, 1 pass. The first two fail at "a .log path in the output" after their earlier assertions held (exit 1, FIRST absent from the console, LAST present), i.e. for the right reason: no log is named. The log must be written outside the scratch directory, which the script removes.
+
 Not red-checked here: the behavioural cases that need the builder's script (each shows red now only through "does not exist"). The builder's build-green run shows them green; the mutation each title names (`[red if: ...]`) is the plant to show red afterwards.
