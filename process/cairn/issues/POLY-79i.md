@@ -1,12 +1,12 @@
 ---
 id: POLY-79i
 title: Tooling: pre-push hook
-status: todo
+status: in-progress
 milestone: POLY-D
 parent: POLY-79
 blocked_by: []
 assignee: implementation-lead
-paths: [.githooks/pre-push, scripts/cairn/cairnlib/hooks_push.py, process/cairn/issues/POLY-79i.md]
+paths: [.githooks/pre-push, scripts/cairn/cairnlib/hooks_push.py, scripts/cairn/cairnlib/cli.py, scripts/cairn/cairnlib/guards.py, process/cairn/issues/POLY-79i.md]
 stage: execute
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
