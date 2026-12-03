@@ -230,6 +230,31 @@ class ForeignHeaderInALinkedWorktreeTests(MergeBase):
         self.assertIn("@architect", r.stderr)
         self.assertIn(ISSUE_REL, r.stderr)
 
+    def commit_with_env(self, where, message, **env):
+        full = dict(os.environ)
+        full.update(env)
+        return subprocess.run(["git", "commit", "-q", "-m", message], cwd=where, capture_output=True, text=True, env=full)
+
+    def test_the_author_is_read_from_the_commit_identity_not_from_config(self):
+        """`user.name` says architect, but the environment makes the commit's
+        author seceng: the architect comment is foreign to the commit that would
+        be recorded, so it must be refused."""
+        wt = self.teammate_worktree("architect")
+        with (wt / ISSUE_REL).open("a", encoding="utf-8") as f:
+            f.write(comment("architect"))
+        git(wt, "add", "-A")
+        r = self.commit_with_env(wt, "env author differs", GIT_AUTHOR_NAME="seceng", GIT_AUTHOR_EMAIL="seceng@agents.polycarpic.local")
+        self.assertNotEqual(r.returncode, 0, "the commit would be recorded as seceng")
+        self.assertIn("@architect", r.stderr)
+
+    def test_config_and_environment_agreeing_on_the_comments_author_passes(self):
+        wt = self.teammate_worktree("architect")
+        with (wt / ISSUE_REL).open("a", encoding="utf-8") as f:
+            f.write(comment("architect"))
+        git(wt, "add", "-A")
+        r = self.commit_with_env(wt, "env author agrees", GIT_AUTHOR_NAME="architect", GIT_AUTHOR_EMAIL="architect@agents.polycarpic.local")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_the_main_checkout_keeps_the_more_than_one_author_rule(self):
         git(self.root, "checkout", "-q", "feature")
         r = self.add_comment_and_commit(self.root, "architect")

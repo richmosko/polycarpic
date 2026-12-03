@@ -216,3 +216,10 @@ run on a later line passes (`0 != 2`), likewise a double quote; a backslash-newl
 discover is refused (`2 != 0`), and so is a sanctioned run followed by a `# comment`. Green and held: a `#`
 inside a word is not a comment; a backslash-newline does not hide a second start dir. Heredoc bodies and
 `-c` strings are not tested (recorded known limit).
+
+## Slice 12: the author is read from the commit identity (seceng review of f3f0a513)
+
+`cd scripts/cairn/tests && python3 -m unittest test_guard_commit_merge.ForeignHeaderInALinkedWorktreeTests`: 7 ran,
+1 red at f3f0a513. With `user.name architect` in the worktree and `GIT_AUTHOR_NAME=seceng` in the environment, a
+staged architect comment commits (`0 == 0`); the guard reads `git config user.name`, not the author the commit
+will carry. Green: config and environment agreeing on the comment's author passes.
