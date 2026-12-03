@@ -21,7 +21,7 @@ from cairnlib.constants import CAIRNLIB_DIR, BOARD_DIR, DASHBOARD_DIR, DEFAULT_P
 from cairnlib.errors import BadParentError, CairnError, LegacyArchiveError
 from cairnlib.records import append_comment, apply_patch, get_seen
 from cairnlib.config import load_config
-from cairnlib.store import allocate_and_create_issue, find_issue_path, find_record_path, is_archived_path, _record_schema_for_path
+from cairnlib.store import LinkedWorktreeError, allocate_and_create_issue, find_issue_path, find_record_path, is_archived_path, _record_schema_for_path
 from cairnlib.flow import build_flow_payload
 from cairnlib.tokens import build_tokens_payload_cached
 from cairnlib.payloads import (
@@ -590,6 +590,9 @@ def make_server(
                 return
             except BadParentError as e:
                 self._send_json(400, {"error": "bad_parent", "message": str(e)})
+                return
+            except LinkedWorktreeError as e:
+                self._send_json(403, {"error": "refused", "message": str(e)})
                 return
             except CairnError as e:
                 self._send_json(409, {"error": "allocation_failed", "message": str(e)})

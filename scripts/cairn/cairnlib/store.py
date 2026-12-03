@@ -37,6 +37,7 @@ __all__ = [
     "_record_schema_for_path",
     "_repo_root_for",
     "_sub_issue_letter_re",
+    "LinkedWorktreeError",
     "allocate_and_create_issue",
     "allocation_collision_warnings",
     "cross_branch_duplicate_warnings",
@@ -418,11 +419,15 @@ def _allocate_sub_issue(
         raise BadParentError(f"parent {parent_id} has exhausted sub-issue letters a..z")
 
 
+class LinkedWorktreeError(CairnError):
+    """A write refused because the data dir is in a linked worktree (POLY-79)."""
+
+
 def refuse_in_linked_worktree(data_dir: Path, what: str, remedy: str) -> None:
     """POLY-79 ruling Q1/Q4: raise when `data_dir` (never the process cwd)
     sits in a linked worktree. Outside git, `is_linked_worktree` is False."""
     if Path(data_dir).exists() and is_linked_worktree(Path(data_dir)):
-        raise CairnError(f"{what} refused: {data_dir} is in a linked worktree -- {remedy}")
+        raise LinkedWorktreeError(f"{what} refused: {data_dir} is in a linked worktree -- {remedy}")
 
 
 def origin_issue_stems(data_dir: Path) -> Dict[str, List[Tuple[str, str]]]:
