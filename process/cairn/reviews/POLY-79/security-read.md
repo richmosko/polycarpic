@@ -254,3 +254,40 @@ Add all three. They are not blocking, since live requests showed all three corre
 
 **Not verified.** No real browser sent these requests; curl forged the headers. The browser-side block of a cross-site JSON POST follows from the 501 on OPTIONS. It was not observed in a browser.
 
+## Build review: 79h
+
+Reviewed at a7a5c359 (`feat(POLY-79h): exporter leaves no profile, test-run guard allow-list, role-name rule in WORKFLOW`), read from the shared object store before its rebase onto origin. Scope: `.claude/hooks/_test_run_shared.py`, `.claude/hooks/test_run_guard.py` and `scripts/print-pdf.mjs`. **Verdict: accepted.** Part 2's Q5 conditions are met. Two follow-ups are named below; neither blocks.
+
+**Q5 conditions, checked by running the build's `is_unsanctioned_full_run` on each shape.**
+
+| Shape | Result |
+|---|---|
+| `discover -s tests/infra/ops -t tests/infra/ops`; `discover ./tests/infra/operator/` | pass (sanctioned) |
+| `cd scripts/cairn && … discover -s tests` | refused |
+| Sanctioned run `&&` the cairn suite; the same with `;` glued, no spaces; sanctioned `&&` `run_tests.py` | refused (every chained invocation judged) |
+| Two `-s`; positional plus `-s`; `--start-directory=` twice | refused (exactly one start dir) |
+| `..` segment; absolute path; `tests//infra/ops` | refused |
+| `(cd scripts/cairn && … discover -s tests)` | refused |
+
+**Follow-up 1: a newline is not a chain break.** This existed before the build and is not introduced by it: d3cfc471's `is_full_suite_run` passes the same two shapes.
+- `shlex` turns a newline into plain whitespace. So a multi-line Bash command, the normal shape of an agent's tool call, is one segment, and only its first runner invocation is judged.
+- `python3 -m unittest test_foo` on line 1, then `cd scripts/cairn` and `python3 -m unittest discover -s tests` on lines 2–3: this **passes**. The dotted target exempts the whole segment.
+- The same happens when line 1 carries `-p`. A narrowing flag anywhere in the segment exempts it.
+- Both are accidental shapes, and both run the full cairn suite with no gate. `run_tests.py`'s backstop does not cover `unittest discover`.
+- Fix: split the command on unquoted newlines (outside heredoc bodies) before tokenising, and treat each line as its own segment.
+- **Test, red on the fault:** each of the two shapes above → refused.
+- I recommend adding this to 79h or to the umbrella's next item. It does not block this build.
+
+**Follow-up 2: a short-option cluster.** `discover -s tests/infra/ops -vstests` passes. argparse reads `-vstests` as `-v -s tests`, keeps the last start dir, and so runs `tests`. This needs a deliberately crafted token, not a slip, so it does not block. Cheap fix: treat any single-dash cluster that contains `s` as naming a start dir, so it is refused as a second dir.
+
+**`scripts/print-pdf.mjs`.**
+- The profile dir moves from a predictable `/tmp/print-pdf-<pid>-<time>` to `mkdtempSync(join(tmpdir(), "print-pdf-"))`. That is a random name with mode 0700, under the per-user `$TMPDIR` on macOS. This removes the predictable-path pre-creation and symlink risk the old name carried.
+- Cleanup waits for Chrome to exit: SIGTERM, SIGKILL after 3 s, give up after 6 s. Then it removes the dir with retries, and runs on SIGTERM and SIGINT as well. Agree.
+- An uncaught exception outside the `try`, or the 6 s give-up, can still leave a profile behind. It sits in a private dir and is harmless.
+- `--remote-debugging-port=0` is unchanged from before. It is a random loopback port for the run's duration, which any local process can drive. Acceptable for a local tool.
+
+**Not verified.**
+- qa's `test_test_run_guard_discover.py` and `test_print_pdf_cleanup.py` were not run here. The build is not on this worktree's branch yet.
+- That the rebased commit on origin carries the same diff. Checked afterwards: `git patch-id --stable` gives 7f58bc90… for both a7a5c359 and the rebased 284e7e0f, so this review applies to 284e7e0f unchanged.
+- No real hook invocation through `settings.json` was made. The probes called the parser function directly.
+
