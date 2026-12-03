@@ -294,16 +294,18 @@ async function main() {
     // One group per job, run at once; each group's steps run in order, and a failed step does not stop the rest: every failure is reported at the end.
     const failures = [];
     await Promise.all(a.jobs.map(async (job) => {
-      const log = join(scratch, `${job}.log`);
-      writeFileSync(log, '');
+      let n = 0;
       for (const r of plan.rows.filter((x) => x.job === job && x.cls === 'run')) {
+        n += 1;
+        const log = join(scratch, `${job}-${String(n).padStart(2, '0')}.log`); // one log per step: a failure shows its own output only
+        writeFileSync(log, '');
         const res = await runStep(r, { ...baseEnv, ...r.env }, checkout, log);
         console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} ${job}: ${r.name} (${res.secs.toFixed(0)}s)`);
         if (!res.ok) failures.push({ job, name: r.name, log, run: r.run });
       }
     }));
     for (const f of failures) {
-      console.log(`\npre-pr: step FAILED: ${f.job}: ${f.name} (log: ${f.log})\n${tail(f.log, 40)}`);
+      console.log(`\npre-pr: step FAILED: ${f.job}: ${f.name}\n${tail(f.log, 60)}`);
       if (/infra\/deploy\/compose-version/.test(f.run)) {
         const pin = existsSync(join(checkout, 'infra', 'deploy', 'compose-version')) ? readFileSync(join(checkout, 'infra', 'deploy', 'compose-version'), 'utf8').trim() : '(no pin file)';
         const have = sh('docker', ['compose', 'version', '--short']);

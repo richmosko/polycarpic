@@ -44,6 +44,15 @@ describe('pre-pr reports every failure in one run', () => {
     expect(r.text).toContain('first-marker');
     expect(r.text).toContain('second-marker');
   });
+  it('the detail printed under a failed step is that step\'s own output, not its neighbours\'  [red if: the steps of a job share one log tail]', () => {
+    const d = repo([{ name: 'First bad', run: 'echo first-marker; exit 3' }, { name: 'Second bad', run: 'echo second-marker; exit 4' }]);
+    const r = run(d);
+    const detail = (name: string) => { const i = r.text.indexOf(`step FAILED: lint: ${name}`); const rest = r.text.slice(i); const j = rest.indexOf('\npre-pr:', 5); return rest.slice(0, j < 0 ? undefined : j); };
+    expect(detail('First bad')).toContain('first-marker');
+    expect(detail('First bad')).not.toContain('second-marker');
+    expect(detail('Second bad')).toContain('second-marker');
+    expect(detail('Second bad')).not.toContain('first-marker');
+  });
   it('failures in two jobs are both reported  [red if: the first failing group hides the other]', () => {
     const d = repo([{ name: 'Lint bad', run: 'exit 2' }], [{ name: 'Cairn bad', run: 'exit 5' }]);
     const r = run(d);
