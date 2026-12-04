@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: backend-lead
-paths: [scripts/layers/**, tests/layers/**, tests/db/**, tests/ci/**, layers.json, eslint.config.js, packages/db/**, apps/**, infra/ci/**, docs/ARCH/**, docs/SECURITY/**, process/cairn/reviews/POLY-131/**, process/cairn/issues/POLY-131.md, process/cairn/issues/POLY-130.md, process/DECISIONS.md]
+paths: [scripts/layers/**, tests/layers/**, tests/db/**, tests/ci/**, layers.json, eslint.config.js, packages/db/**, apps/**, infra/ci/**, docs/ARCH/**, docs/SECURITY/**, process/cairn/reviews/POLY-131/**, process/cairn/issues/POLY-131.md, process/cairn/issues/POLY-130.md, process/cairn/issues/POLY-188.md, process/DECISIONS.md]
 labels: [enabler]
 priority: P3
 pr: null
