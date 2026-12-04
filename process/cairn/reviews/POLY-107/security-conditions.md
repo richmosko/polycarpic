@@ -109,7 +109,7 @@ Tables: `journal_entry`, `journal_line`, `entity_journal_counter` (DELETE and TR
 
 ## Rulings on the inventory (inventory.md @ d2948aef)
 
-**R1. Refusal, not zero rows; no permissive policy is added (inventory contradiction 3).** The rule is a refusal with a SQLSTATE. It comes from the **statement-level** BEFORE UPDATE OR DELETE trigger of §3, which fires before the scan and regardless of how many rows RLS admits, so no permissive UPDATE or DELETE policy is needed and none is added: a policy that admits `poly_app` would mean granting `poly_app` UPDATE or DELETE, a wider surface guarded by one trigger instead of three layers (grant, policy, trigger). A silent zero-rows result is never an accepted outcome for any role. Expected result per role, the same for UPDATE and DELETE on `journal_entry`, `journal_line` and the counter:
+**R1. Refusal, not zero rows; no permissive policy is added (inventory contradiction 3).** The rule is a refusal with a SQLSTATE. It comes from the **statement-level** BEFORE UPDATE OR DELETE trigger of §3, which fires before the scan and regardless of how many rows RLS admits, so no permissive UPDATE or DELETE policy is needed and none is added: a policy that admits `poly_app` would mean granting `poly_app` UPDATE or DELETE, a wider surface guarded by one trigger instead of three layers (grant, policy, trigger). A silent zero-rows result is never an accepted outcome for any role. Expected result per role, the same for UPDATE and DELETE on `journal_entry`, `journal_line` and the counter (the counter's UPDATE, which `poly_journal` alone may make, is ruled in full in R13):
 
 | Role | Result | Which layer refuses |
 |---|---|---|
@@ -169,6 +169,29 @@ Pins that name `has_role`'s grantees, read at 5541862d:
 | `tests/db/pgtap/08_poly_auth_grants.sql` lines 96–97 | poly_auth does not hold `has_role` | unchanged |
 
 Anything else that turns red on this grant comes to the lead before it is changed.
+
+**R13. UPDATE on `entity_journal_counter`: a loud refusal for every role but `poly_journal`.** Zero rows is not acceptable for the owner here, for the same reason as on the journal tables. The owner's path is the migration path, and a migration that "moves" a counter and silently changes nothing hides the mistake. A test also cannot tell a present guard from an absent one when both answer zero rows. The counter differs from the journal tables only in having one permitted updater.
+- **Form:** one statement-level `BEFORE UPDATE OR DELETE` trigger on the counter, **SECURITY INVOKER**, `ENABLE ALWAYS`, `search_path = ''`. It raises unless (`TG_OP = 'UPDATE'` and `current_user = 'poly_journal'`) or (`TG_OP = 'DELETE'` and `current_user = 'poly_purge'`). Inside the stamp definer `current_user` is `poly_journal`, so the numbering UPDATE passes. Behind it sits the row-level `BEFORE UPDATE` trigger of §5 (`last_number = OLD.last_number + 1` and `entity_id` unchanged, else refused), also `ENABLE ALWAYS`, which binds `poly_journal` too. The row-level DELETE tombstone test of §3 stays as it is.
+- **SQLSTATE / message:** the statement refusal is `42501`, `journal rows are append-only` (R1's text, so qa's assertions do not fork). The row refusal is `42501`, `journal counter moves by one`.
+
+| Role, UPDATE on the counter | Result | Layer |
+|---|---|---|
+| `poly_journal` inside the stamp trigger (`last_number + 1`) | succeeds | — |
+| `poly_journal` by `SET ROLE` from the harness superuser, `last_number + 2`, `- 1`, or `entity_id` changed | `42501`, `journal counter moves by one` | row trigger |
+| `poly_journal` by `SET ROLE`, `last_number + 1` | succeeds (positive case for the row trigger) | — |
+| `poly_owner` | `42501`, `journal rows are append-only` | statement trigger |
+| superuser | `42501`, `journal rows are append-only` | statement trigger |
+| superuser under `session_replication_role = replica` | `42501`, `journal rows are append-only` | statement trigger (ALWAYS) |
+| `poly_app`, `poly_worker` | `42501`, `permission denied for table entity_journal_counter` | grant |
+| `poly_purge` | `42501`, `permission denied for table entity_journal_counter` | grant (DELETE and SELECT only) |
+
+- **Looks right, is not:**
+  - the statement trigger as SECURITY DEFINER, so `current_user` is its owner and the test is always true or always false: pin `prosecdef = false`;
+  - `session_user` in place of `current_user`, which is never `poly_journal` because that role is NOLOGIN, so every posting fails: the stamp's positive case catches it;
+  - the statement trigger left `ENABLE` (origin): the replica row goes silent;
+  - the statement trigger dropped: the `poly_owner` row returns zero rows with no error;
+  - the row trigger dropped: the `+ 2` row succeeds.
+- A superuser can still `SET ROLE poly_journal` and move a counter by one. That is R-1 (the superuser is unbound) and is out of scope here; POLY-109's chain makes a skipped number visible.
 
 ## Bubble-up for the lead
 
