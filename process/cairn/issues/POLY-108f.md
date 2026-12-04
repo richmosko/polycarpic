@@ -7,7 +7,7 @@ parent: POLY-108
 blocked_by: []
 assignee: qa-engineer
 paths: [tests/db/**, packages/ledger/src/custodial.test.ts, tests/layers/**, apps/web/tests/e2e/**, infra/ci/changes.mjs, tests/ci/**, process/cairn/reviews/POLY-108/**]
-stage: validate
+stage: review
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 4
 labels: []

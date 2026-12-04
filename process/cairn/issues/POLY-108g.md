@@ -7,7 +7,7 @@ parent: POLY-108
 blocked_by: []
 assignee: devops-engineer
 paths: [infra/backup/restore-lib.sh, tests/infra/backup/**, docs/INFRA/**, process/cairn/reviews/POLY-108/**]
-stage: build
+stage: execute
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
 labels: []
