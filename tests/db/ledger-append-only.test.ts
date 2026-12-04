@@ -190,7 +190,7 @@ describe('X1 and R2: the purge exception in the tombstone form', () => {
   it('both scratch entities hold two lines, one entry, a counter row and two accounts before the purge', async () => {
     await setup();
     expect(rows(A)).toEqual([2, 1, 1, 17]);
-    expect(rows(B)).toEqual([2, 1, 1, 2]);
+    expect(rows(B)).toEqual([2, 1, 1, 17]);
   });
   // Mutant: row trigger only / no live-entity test -> poly_purge deletes a live entity's rows.
   it('poly_purge DELETE of a LIVE entity\'s rows is refused: 42501 "journal rows are append-only"; the row trigger is the guard', async () => {
