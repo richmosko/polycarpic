@@ -165,3 +165,85 @@ Read from backend-108's log of all `tests/db` on its local build 76f6aa48 (`/Use
 - **`custodial-tables.test.ts` purge case.** The fixture's superuser `INSERT INTO public.entity` meets `app.seat_creator()`'s `42501 no user in context`. That is a fixture defect: entity fixtures go through the helper the ledger tests use. Note that the scratch entities must exist before the assertion, as `ledger-append-only` builds them.
 
 **Addendum 1 @ 771690f9: M1 and M2 met, A1 and A3 adopted. Builders may start.**
+
+## Build review @ c872fa15
+
+Read: the diff `main...c872fa15`: 0035, 0036, `packages/ledger/src/custodial.ts`, the route, the page load, `view.ts`, the schemas, `definers.json`, `permission-matrix.json`, `restore-lib.sh`, `layers.json`, and every moved test file. qa's run records are `red-run.md` Build runs 2 and 3: 161 of 161 custodial db tests pass, and the moved existing tests pass. I started no container suite; results are qa's, read against the test source.
+
+**Verdict: met. No must-fix.** The conditions, M1, M2, A1 and A3 are met. Every existing test moved by the amount allowed and no more. The SECURITY edits below land after the Principal sees R-41.
+
+### Conditions
+
+| Condition | Result | Evidence |
+|---|---|---|
+| S0.1 owner, ENABLE + FORCE, no PUBLIC | met | 0035 ENABLE; 0036 FORCE and `REVOKE ALL … FROM PUBLIC`; C-13 (pgtap 02) green with no exemption |
+| S0.2 functions | met | `seed_chart`: definer, poly_journal, `search_path = ''`, PUBLIC revoked, in `definers.json`, attached to `entity` only (`custodial-seed`, `ledger-numbering`). `refuse_custodial_reparent`: invoker, `search_path = ''`, PUBLIC revoked. The S4.2 `prosrc` pin exists (`custodial-seed.test.ts:98`) |
+| S0.3 FKs NO ACTION | met | 0035; `custodial-tables.test.ts:51` pins `a`, `a`, `s` |
+| S0.4 truncate trigger, 26 | met | 0036; pgtap 04 |
+| S0.5 grants | met | 0036; pgtap 11 |
+| S1.1–S1.4 policies, no DELETE | met | 0036 (1); UPDATE `(name)` only |
+| S1.5 purge pair, ENABLE ALWAYS | met | 0036, reusing 0034's functions; replica DELETE refused (`custodial-tables.test.ts:146`) |
+| S1.6 create as poly_app, no definer | met | `custodial.ts` runs on the caller's `tx`; no new definer besides the seed |
+| S1.7 composite FK | met | `ledger_account_custodial_fk`, MATCH SIMPLE; cross-entity test with the FK text (`custodial-ledger.test.ts:114`) |
+| S2.1 mask check | met | 0035 `^[0-9A-Z]{4}$`; DB refuses the canary, `123`, `12345`, `abcd`, `12-4`, `''` (`custodial-tables.test.ts:83`) |
+| S2.2 refuse, never truncate | met | `createCustodialBody` strict; the route upper-cases; canary → 400, no row (`custodial-api.test.ts:60`) |
+| S2.3 derived names `··<mask>` only | met | `withMask` in `custodial.ts` |
+| S2.4 DTO strict on every read path | met | GET parses each item through `custodialAccount`; the page goes through `view.ts` `accountOf` (no `createdAt`); key sets pinned (`custodial-api.test.ts:145, 234, 256`; contract test :56) |
+| S2.5 logs | met | only `custodial.created {outcome, entity_id}`; a refusal logs nothing; capture judged below |
+| S3 no widening; parent lock | met | UPDATE grant unchanged; `ledger_account_40_parent_lock` invoker, ENABLE ALWAYS, S6 row 7 text; replica row (`custodial-ledger.test.ts:102-108`) |
+| S3.4 drill | met | `LEDGER_TRIGGERS` +2 in order; PASS `20 ledger triggers armed`; seven L4 fault rows, each first proving the fault fired in the copy |
+| S4.1–S4.4 seed | met | trigger on `entity` covers both paths (sign-up Person case in `custodial-seed`); poly_journal INSERT only, `custodial_account_id` absent from its grant, no SELECT and no `RETURNING`; ENABLE ALWAYS with a replica row |
+| S4.5, S4.6 backfill | met | live entities only, no `ON CONFLICT`, P0001 pre-check (n = 1 and 2, tombstoned clash, `1000`), backfill equal to the trigger's chart |
+| M1 | met | temporary column-exact reads and two policies, dropped and revoked; `ledger-migration` checks 0036's own cleanup (four mutants plus the clean case) and R11 through 0034 alone, as ruled in Build run 1 |
+| M2 | met | `createCustodialAccount`: INSERT first, then locks, siblings, sub-accounts, renames; a missing parent is `LedgerRefused`. Viewer of the same entity → 404, count unchanged (`custodial-api.test.ts:100`; service :128) |
+| A1 | met | `subAccountFor` re-reads after the lock; two-connection test (`custodial-service.test.ts:201`) |
+| A3 | met | `scripts/layers/plugin.mjs`; `tests/layers/journal-sql.test.ts` |
+| S5 tax authority | met | `tax_authority` makes no sub-accounts and is excluded from the summary |
+| S6 texts | met | asserted verbatim in the files above |
+| New routes (pins section) | met | not public (`custodial-contract.test.ts:34`); 401, `cross_origin`, `second_step_required` on POST (`custodial-api.test.ts:181-192`); published body and item keys exact; GET with a non-uuid id → 404 |
+| O10 matrix | met | `custodial_account` in `read-books` and `chart-rules-edit`; `matrix` and `ledger-matrix` green unedited |
+
+### Existing tests that moved, against the allowed amount
+
+| File | Allowed | Moved | Result |
+|---|---|---|---|
+| `ledger-append-only.test.ts:192, 193, 200, 259` | fourth element `2 → 17`, all four lines | exactly that | ok |
+| `pgtap/04_tenancy.sql` test 18 | `25 → 26` | `26`, title names `custodial_account` | ok |
+| `pgtap/02_rls_catalog.sql` `col_allow()` | +9, no exemption | the 9 named, no exemption | ok |
+| `pgtap/11_poly_app_grants.sql` | `want_tbl` +1, `want_col` +9, test 12 +1, test 13 `NOT IN` +1 | exactly that | ok |
+| `ledger-numbering.test.ts` | `seed_chart: ['entity']` | exactly that | ok |
+| `ledger-migration.test.ts` | R11 through 0034; 0036's own four mutants plus the clean case; M1 pins in `violations()` | exactly that; the 0034 mutants are unchanged except `through: '0034'` | ok |
+| `ledger-check.test.ts:70, 76` and the new L4 rows | `18 → 20`, S3.4 texts | exactly that | ok |
+| `tests/infra/backup/drill.test.ts` | not named in my tables; the same PASS text as `ledger-check` | `18 → 20` in `COUNTS`, nothing else | **yes**, the same move |
+| `openapi-contract.test.ts` | +2 routes, `sixteen → eighteen` | exactly that | ok |
+| `tests/ci/db-areas.test.ts` | the six new custodial files join `tenancy` (ruling §7) | exactly that | ok |
+| `packages/ledger/src/index.test.ts` | F4, ruled by the architect | the stub replaced by the export list | ok, not a security pin |
+| `sign-in-controls-pins`, `matrix`, `ledger-matrix`, the 11 canaries | no edit | unedited, green | ok |
+
+### qa's log-capture fix (red-run.md Build run 2)
+
+**Accepted; the check is no longer vacuous.** Before, `vi.mock('@poly/config/log')` did not intercept the route's logger, so "no canary in the logs" passed on an empty capture. Now:
+- `custodial-api.test.ts:9-11` mocks the module by file path and wraps `createLogger` with a stream sink, which is the pattern `auth-service-main` uses.
+- The canary case first makes a good create and asserts the capture holds a line (:64), so a broken capture fails the test instead of passing it.
+- The not-contain checks run on the capture with uuids stripped (:71-73), so a uuid containing `1234` cannot hide or fake a match.
+- The refusal case asserts no `custodial.*` event at all (:215).
+
+What it does not prove: a log written by another service. None is in this path.
+
+### SECURITY edits (draft; mine to land after the Principal sees R-41)
+
+Version 1.36.0 → 1.37.0. No history text.
+
+1. **§11 Open Risks (Accepted), new row R-41**, the text the Principal was shown (corrected @ 09690e5b), unchanged:
+   > **R-41 Full account numbers in free-text names.** The account-number field on a custodial account takes the last 4 characters only (C-34), but the account's name and institution are free text. A user who types a full account number there (for example "Checking 12345678") stores it, and every member of the entity, viewers included, then sees it on Custodial Accounts and in the derived ledger names. No rule refuses it, by the Principal's decision of 2026-12-04, taken against seceng's recommendation to refuse runs of 7 or more digits in those two fields. Exposure stays inside the entity's members (RLS, §4.2.1); it does not reach logs (C-33), and an export or a backup carries it like any other name. Ledger account names and memos are free text on the same terms. Rich Mosko (2026-12-04)
+2. **C-34**, Lives at / Tested by:
+   - Lives at: each `packages/import-*`; `custodial_account_number_mask_check` (exactly 4 of `[0-9A-Z]`) and the create schema in `apps/web/src/lib/api/schemas.ts`.
+   - Tested by: per-adapter fixture containing canary numbers; pgTAP: a viewer cannot read the payload; `tests/db/custodial-tables.test.ts` (the database refuses a full number and every length but 4); `tests/db/custodial-api.test.ts` (a full number is 400, leaves no row and reaches no log line; every read path returns the mask only).
+   - Body: add "A custodial account stores the last 4 characters of its number and never the full number; a full number is refused, never truncated."
+3. **§4.2.1**:
+   - "Read dashboard, balances…": the enforced-by cell names `custodial_account` beside the existing SELECT policy.
+   - "Edit the chart of accounts…": add "Creating a custodial account and its ledger sub-accounts is this action (manager+, no step-up); it runs as the user under the manager policies of `custodial_account` and `ledger_account`, with no definer."
+   - "Read linked-account name and last-4": unchanged.
+4. **§4.5 purge order** (line 754): "`journal_line`, `journal_entry`, `ledger_account`, `custodial_account` and `entity_journal_counter` included".
+5. **§5 data classification, T3 row**: unchanged. "Account last-4" is already listed. R-41 records the residual.
+6. **C-21** (it names the guarded tables): beside `ledger_account`'s DELETE-only pair, add `custodial_account` with the same pair and TRUNCATE refusal, ENABLE ALWAYS. Add the parent lock (`ledger_account_40_parent_lock`, ENABLE ALWAYS, 23514) and that `ledger_account`'s class, normal side, currency, number, nature class, custodial link and tax tag are set at INSERT only (no login role's UPDATE grant names them).
