@@ -2,7 +2,7 @@
 // D1: a psql or docker error inside the ledger check must never stop the drill and never read as a pass, a zero or an empty set. The failure is injected
 //     by a `docker` shim that makes ONE call fail like a psql error (exit 2) when its arguments contain a chosen text.
 // D2: numbers 1, 3, 3 (a duplicate hiding a gap) must FAIL L3's gap part when the unique key is gone.
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Files, fixtures, plantObject, tsToMs } from './artifacts.ts';
@@ -44,11 +44,13 @@ afterEach(() => { const ids = lap.scratches(); if (ids.length) sh('docker', ['rm
 function checkWithFailure(inst: 'dump' | 'base', failOn: string, errexit: boolean, db = 'lr_base') {
   const shim = join(lap.dir, 'failshim'); sh('mkdir', ['-p', shim]);
   const real = sh('bash', ['-c', 'command -v docker']).out.trim();
-  writeFileSync(join(shim, 'docker'), `#!/bin/bash\nif [[ "$*" == *"$FAIL_ON"* ]]; then echo 'psql: simulated failure' >&2; exit 2; fi\nexec '${real}' "$@"\n`, { mode: 0o755 });
-  const script = `HERE='${lap.infra}'; . "$HERE/backup/restore-lib.sh"; ${errexit ? '' : 'set +e;'} res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; PATH='${shim}':$PATH FAIL_ON='${failOn}' LEDGER_DB=${db} ledger_check ${inst} ${pgContainer()} '${TB}'`;
-  const r = sh('bash', ['-c', script]);
+  const fired = join(shim, 'fired'); rmSync(fired, { force: true });
+  writeFileSync(join(shim, 'docker'), `#!/bin/bash\nif [[ "$*" == *"$FAIL_ON"* ]]; then echo fired >> '${fired}'; echo 'psql: simulated failure' >&2; exit 2; fi\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  // the failing text travels in the environment, never inside the script string: it holds quotes of its own
+  const script = `HERE='${lap.infra}'; . "$HERE/backup/restore-lib.sh"; ${errexit ? '' : 'set +e;'} res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; LEDGER_DB=${db} ledger_check ${inst} ${pgContainer()} '${TB}'`;
+  const r = sh('bash', ['-c', script], { env: { PATH: `${shim}:${process.env.PATH}`, FAIL_ON: failOn } });
   const m = /^(PASS|FAIL|SKIP) DR9 (.*)$/m.exec(r.out);
-  return { kind: m?.[1], text: m?.[2] ?? '', out: r.out, err: r.err, code: r.code };
+  return { kind: m?.[1], text: m?.[2] ?? '', out: r.out, err: r.err, code: r.code, fired: existsSync(fired) };
 }
 
 describe('D1: a read that fails is a FAIL part, never a pass and never an abort (R15 6b, exact texts)', () => {
@@ -67,6 +69,7 @@ describe('D1: a read that fails is a FAIL part, never a pass and never an abort 
       it(`${rd.id} unreadable (${errexit ? "with the drill's set -e" : 'sourced without set -e'}): one DR9 FAIL line "${rd.id.startsWith('L0') ? 'L0' : rd.id} could not be read", on both instances, the lib returns`, () => {
         for (const inst of ['dump', 'base'] as const) {
           const r = checkWithFailure(inst, rd.failOn, errexit);
+          expect(r.fired, `the shim never failed a call containing ${rd.failOn}: the case would test nothing`).toBe(true);
           expect({ inst, kind: r.kind, text: r.text, err: r.err.slice(-300) }).toMatchObject({ inst, kind: 'FAIL', text: rd.text(inst) });
           expect(r.out.split('\n').filter((l) => /^(PASS|FAIL|SKIP) DR9 /.test(l))).toHaveLength(1);
         }
@@ -82,6 +85,7 @@ describe('D1: a read that fails is a FAIL part, never a pass and never an abort 
     const report = join(lap.dir, 'unreadable-report.md');
     const r = lap.run('drill.sh', ['--identity', lap.identity, '--read-credential', lap.credential, '--bucket', 'poly-test-bucket', '--box-credential', boxCred, '--instance', INSTANCE, '--before', before, '--report', report],
       { env: { POLY107_FAIL_ON: 'max(created_at)', POLY107_FAIL_NTH: '1' } });
+    expect(existsSync(join(lap.dir, 'failn')), 'the docker shim saw a call containing the failing text').toBe(true);
     const dr9 = r.out.split('\n').flatMap((l) => { const m = /^(PASS|FAIL|SKIP) DR9 (.*)$/.exec(l); return m ? [{ kind: m[1]!, text: m[2]! }] : []; });
     expect(dr9.map((l) => l.kind), r.out.slice(-1800) + r.err.slice(-500)).toEqual(['FAIL', 'PASS']);
     expect(dr9[0]!.text).toBe('dump: L5 could not be read; newest entry unknown');
