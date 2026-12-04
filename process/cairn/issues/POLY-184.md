@@ -53,3 +53,16 @@ Placed from devops-engineer's hand-off of 2026-12-03 (POLY-143, the withdrawn F9
 ### @team-lead — 2026-12-03
 
 Scope confirmed by the Principal, 2026-12-03: groups A and B; the harness items and the left-open items moved to POLY-187. The Principal also gave the word to drive this loop to its merge. Estimate before inventory: $80 to $120. Standing limits: the Compose pin is not changed; nothing is added to the privileged `build` job in `build.yml`; no scanner ignore; any check removed or narrowed comes to the Principal first.
+
+### @team-lead — 2026-12-03
+
+Lead decisions after the inventory (02506e3b) and seceng's conditions (964b4fe2). Nothing here removes or narrows a check, so nothing goes to the Principal.
+
+- A1 to A10: build all. A1 runs by default when the diff turns the image key on and Docker answers; `--no-image` skips it; when it does not run, pre-pr names the image steps not run and the image is not reported green (S1 to S6). Trivy is not added to pre-pr in this loop; pre-pr says so by name.
+- A1 and A4 share one record design. devops writes the record format to `process/cairn/reviews/POLY-184/record-format.md` and seceng reads it against S11 to S14 before either is built.
+- B1 image job: build option (a), the backup tests as a parallel job. No check is dropped, moved behind a new `if:` or reduced to fewer images (S20). The container-test step's per-file times are read from the log and recorded; no cut there in this loop unless it is parallelism only.
+- B2 deploy-real: leave it. Recorded reason: about 266 s is the required health window (floor pinned by B6), the rest is real deploy, kill and restore cases; S21 refuses a window override. No split.
+- B3 buildx cache: refused for this loop. Reason: about 100 s per job saved, against ending the cold `--no-cache --pull` build on every PR, a main-scope cache every PR reads (seceng's B1 reading), and a new action pin. `image.sh build` and `build.yml` are unchanged. A pin holds S15 and S16's "build.yml restores nothing and never calls image.sh build" so a later loop cannot add it quietly.
+- B4 limit leg: measure from the log first; cut setup only (S24), or record the explanation.
+
+Not decided here: anything about the Compose pin, the harness (POLY-187), or the privileged build job.
