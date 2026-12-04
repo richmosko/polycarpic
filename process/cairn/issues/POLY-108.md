@@ -46,3 +46,7 @@ Decisions, 2026-12-04.
 - **Principal (inventory O4, DESIGN OQ-CA1): A.** All four figures stay. A custodial account holding only cash shows market value = book = cash and Unrealized 0.00; one holding anything else shows "—" for market value and Unrealized; a group or total that includes a "—" account shows "—"; the totals card carries the line that prices are not available yet. Candidate (b) is removed from DESIGN.
 - **Team-lead (designer's points 2, 4, 5, under the loop's ordinary delegation):** the mask suffix on derived ledger account names follows ARCH's wording, "one institution holds two of a type" (criterion 1's "a second of the same type" is read that way); the empty state does not mention the API; with no market values, groups sort by book value.
 - Not decided: whether the card always shows the mask when one is on file (designer's point 3), P1, P2.
+
+### @team-lead — 2026-12-04
+
+Principal's decision, 2026-12-04 (security-conditions P1): **A, accept.** The custodial account's name and institution stay free text; no digit-run rule in the database, the API or a form. The Principal was told that a full account number typed there is stored and shown to every member who can view the entity, viewers included, and that seceng and the lead recommended refusing runs of 7 or more digits. Not decided: P2, and whether the card always shows the mask.
