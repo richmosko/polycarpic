@@ -110,3 +110,30 @@ Each has a case at its edge in `ledger-bounds.test.ts` or `packages/ledger/src/i
 
 - **F1** and **F2** above: no case names a **committed** entry of another entity on the open-entry path, and none names a **reversal** of another entity on the stamp's path.
 - Nothing else found. The R1 per-role table, the R13 table with its second layer, the R14 per-role TRUNCATE table and the 0A000 cases, X1's live-entity refusal and the row-trigger-alone case, the §5 no-wait cases (`lock_timeout` 1s), the `has_role` stub, `app.actor` ignored, the two offsetting entries, the savepoint cases, the catalog pins (`prosecdef`, `tgfoid`, `confmatchtype`, `confdeltype`, `tgenabled = 'A'`) and the R14.3 controls are each asserted with SQLSTATE and message as ruled.
+
+## Fix review (d907873a)
+
+Read: f2c5ba3a (F2), c2797334 (F1), 55f72f49 and d907873a (U1), against F1 as frozen at ee01ad53, F2 and U1. Nothing run; qa runs the mutants and the whole folder.
+
+| Finding | Met | Where |
+|---|---|---|
+| F2: the stamp's reversal lookup is scoped to the entry's entity | met | `0034:168–171`, `AND o.entity_id = NEW.entity_id`; it still runs after the marker check (`0034:156–161`) and the manager check (`0034:162–164`) |
+| F1 step 2: no user in context → `42501` `no user in context` before any lookup | met | `0034:223–225` |
+| F1 step 3: a signed-in non-manager → the journal_line RLS text before any lookup | met | `0034:228–230` |
+| F1 step 4: a manager's lookup is scoped by `e.entity_id = NEW.entity_id` | met | `0034:231` |
+| F1 step 5: `ENABLE ALWAYS` | met | `0034:279`, after the trigger's creation at `0034:277` |
+| F1: the user only through `app.current_user_id()`; no role and no setting read | met | the function's body names neither `tx_identity` nor `session_user`, `rolsuper`, `current_setting` or `current_user`. In 0034, `tx_identity` appears only in the stamp (`0034:155`), so pgTAP 07 R8 stays at 23 |
+| No grant added | met | none of the four commits adds a `GRANT`, `REVOKE` or policy. The open-entry function uses `app.current_user_id()` (EXECUTE for `poly_journal` since 0001) and `app.has_role` (R12) |
+| U1: `postEntries` sorts lower-cased ids | met | `packages/ledger/src/index.ts`, `key = … .toLowerCase()`. For the canonical hyphenated form, lower-case text order is Postgres's byte order |
+| U1 (added by the builder): a malformed `entityId` is refused `bad_id` before anything is sent, in `postEntry` and `postEntries` | met; stricter than ruled | the `UUID` regex accepts only the 8-4-4-4-12 hex form. Postgres also accepts braced and unhyphenated forms, which the package now refuses. That is acceptable and keeps the sort key canonical |
+
+**What the fixes open: nothing found.**
+- The new refusals all come before the lookup and are constant per caller class, so they carry no signal.
+- `ENABLE ALWAYS` on the open-entry trigger has one consequence: a fixture that plants lines (the R15 drill faults) must disable that trigger by name, not rely on replica mode. This is already said in F1 step 5.
+- The trigger now refuses a marker-less superuser even on its own open entry. That is harmless, since the stamp already refuses a marker-less entry.
+
+**For the record (qa's reds, worse than F1 first described).** Before c2797334 the open-entry trigger was `tgenabled = 'O'`. A superuser in replica mode could therefore add a line to a posted entry, and it committed, because the deferred balance triggers are origin-enabled as well. F1 step 5 closes it.
+
+The superuser remains unbound by R-1. It can still `ALTER TABLE … DISABLE TRIGGER`, and in replica mode it can insert a whole new entry with its own column values (the stamp is origin-enabled). Detection of both rests on C-24's chain (POLY-109), which DR12 (R15) reports as not yet verified.
+
+**Verdict: F1, F2 and U1 are met.** No must-fix remains in this review. Follow-ups U2, U3, U4 and U5 stand as written.
