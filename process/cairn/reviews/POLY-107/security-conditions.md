@@ -177,7 +177,9 @@ Anything else that turns red on this grant comes to the lead before it is change
 | Role, UPDATE on the counter | Result | Layer |
 |---|---|---|
 | `poly_journal` inside the stamp trigger (`last_number + 1`) | succeeds | — |
-| `poly_journal` by `SET ROLE` from the harness superuser, `last_number + 2`, `- 1`, or `entity_id` changed | `42501`, `journal counter moves by one` | row trigger |
+| `poly_journal` by `SET ROLE` from the harness superuser, `last_number + 2` or `- 1` | `42501`, `journal counter moves by one` | row trigger |
+| `poly_journal` by `SET ROLE`, `entity_id` changed | `42501`, `permission denied for table entity_journal_counter` | grant (`poly_journal` holds UPDATE on `last_number` only; the grant is not widened) |
+| `poly_journal` by `SET ROLE`, `entity_id` changed, after a test-only `GRANT UPDATE (entity_id) … TO poly_journal` made and rolled back inside the test | `42501`, `journal counter moves by one` | row trigger (second layer) |
 | `poly_journal` by `SET ROLE`, `last_number + 1` | succeeds (positive case for the row trigger) | — |
 | `poly_owner` | `42501`, `journal rows are append-only` | statement trigger |
 | superuser | `42501`, `journal rows are append-only` | statement trigger |
@@ -191,6 +193,7 @@ Anything else that turns red on this grant comes to the lead before it is change
   - the statement trigger left `ENABLE` (origin): the replica row goes silent;
   - the statement trigger dropped: the `poly_owner` row returns zero rows with no error;
   - the row trigger dropped: the `+ 2` row succeeds.
+- **`entity_id` unchanged stays in the row trigger as a second layer.** Today the column grant refuses first, and nobody can reach the trigger's check: the superuser is stopped by the statement trigger, and `SET ROLE poly_journal` leaves only `poly_journal`'s grant. The check costs one comparison, and it holds if a later migration widens `poly_journal`'s UPDATE. That is why the row above plants the grant and asserts the trigger's message. Mutant: the `entity_id` comparison removed → that row succeeds.
 - A superuser can still `SET ROLE poly_journal` and move a counter by one. That is R-1 (the superuser is unbound) and is out of scope here; POLY-109's chain makes a skipped number visible.
 
 ## Pin changes
