@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import tseslint from 'typescript-eslint';
 import { generateConfig } from './scripts/layers/generate.mjs';
+import poly from './scripts/layers/plugin.mjs';
 
 // NOTE: root package.json pins typescript to 6.x because typescript-eslint (the parser this config
 // loads) refuses TypeScript 7. Lift the pin when typescript-eslint supports TS >= 7.1.
@@ -13,6 +14,15 @@ export default [
   },
   { ignores: ['**/node_modules/**', '**/.turbo/**', 'temp/**', 'tests/layers/fixtures/**', 'docs/**'] },
   ...generateConfig(layers, { root: new URL('.', import.meta.url).pathname.replace(/\/$/, '') }),
+  // POLY-108 U5: the journal-SQL rule also covers the repo's own scripts and infra sources; packages/ and apps/ get it from the layer blocks above.
+  ...(layers.journalSql
+    ? [{
+        name: 'poly/journal-sql-scripts',
+        files: ['scripts/**/*.{js,mjs,cjs}', 'infra/**/*.{js,mjs,cjs}'],
+        plugins: { poly },
+        rules: { 'poly/journal-sql-in-ledger': [2, { root: new URL('.', import.meta.url).pathname.replace(/\/$/, ''), ...layers.journalSql }] },
+      }]
+    : []),
   // POLY-85 S-7(c): app sources log through @poly/config/log; console is for the CLI and check-config output alone
   {
     name: 'poly/no-console',
