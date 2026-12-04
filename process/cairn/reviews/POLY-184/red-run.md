@@ -38,3 +38,14 @@ A6's second half (startWeb calls requireBuild before it spawns) holds today and 
 - A7, A8, A10: text fixes, no test (lead). Gitleaks over the branch is the A7 check.
 - A2 beyond Trivy: host node/pnpm is already walked over every workflow and script by shared-script-setup.test.ts; docker and git are on every runner; Compose has compose-pin.test.ts.
 - A6 builds nothing: the test fails by name (requireBuild), as the issue allows.
+
+## Batch 2: A4 and A1 (record-format.md @ 746b3e17 with F6 to F8)
+
+| item | file | red now | right reason |
+|---|---|---|---|
+| A4 writer | tests/ci/pre-pr-record.test.ts | 13 of 20 | `--no-image` unknown; no record file; no image line; no image steps in the plan |
+| A4 reader | scripts/cairn/tests/test_pre_pr_record.py | 15 of 16 | `scripts/cairn/pre_pr_record.py` does not exist |
+| A4 skill | tests/workflow/test_poly184_finish_skip_text.py | 5 of 5 | skill still runs `( cd scripts/cairn && ... )`, no reader call, no skip line |
+
+The 7 writer tests that pass today are the negative cases (no record for a failed suite, a dirty tree, `--cairn-run false|ledger`, `--workflow`/`--repo`, a stale record deleted); they pass because no record is ever written, and each has its positive twin in the red set (the clean-tree test), so a writer that always writes is caught by them. The fixture was run once against today's script with the image step off: lint, cairn and guard all green, so a green run is reachable. Fixture: ci.yml with every `run:` replaced by `true` except the suite, the secret scan (stub gitleaks at the pin, a fake merge base) and the three image steps (stub docker records cwd and arguments; stub auth-route-count prints 7; an exported EXPECTED_ROUTES=999 must never reach the check).
+Contract notes for the build: reader CLI is `pre_pr_record.py check --command '<string>'`; the skill passes `python3 scripts/cairn/run_tests.py --gate finish`; the fixture's image steps are named by the real ci.yml (an unknown image step name is refused, S2); the record's `image` is `{status: 'not-run', reason}` or `ran-ok`.
