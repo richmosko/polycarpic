@@ -59,3 +59,8 @@ Each pin keeps its rule; only its inventory grows by the ruled objects. "Still b
 | pgTAP 07 test 82 | 22 marker readers | 23, `journal_entry_stamp` added | a second ledger function reading tx_identity |
 | tenancy matrix / matrix.test.ts | 6 active ids | 8 (see above) | a probe set back to null |
 | definers.json | has_role execute poly_app, poly_worker | + poly_journal; five new definers, execute [] (builder edits; I review as-was against as-now) | an extra grantee |
+
+## packages/tenancy/permission-matrix.json, as-was against as-now (architect, 4a885acf)
+
+As was: `post-split-group-correct` probe null (inactive, tables absent); no row for the counter. As now: that row has two insert probes (journal_entry; journal_line through a CTE that first inserts a ledger_account and an entry), and `journal-counter-read` is added exactly as R9 words it (viewer, manager, owner allow; select probe on the counter). Nothing loosened.
+Finding: the journal_line probe's denial for viewer and outsider can come from the ledger_account insert in the same statement (manager+ policy) as much as from journal_line's own policy, so that probe alone does not isolate journal_line's INSERT policy. The cover for it is tests/db/ledger-rules.test.ts (viewer and outsider refused on the entry; composite-key and open-entry cases insert lines directly). Not a loosening; recorded so nobody reads the probe as the sole line-policy test.
