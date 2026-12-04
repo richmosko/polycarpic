@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { open } from './helpers/founder';
-import { ID, fail, failOf, ledgerFixture, openSuper, postEntry, addLine, seedAccounts, type LedgerFx } from './helpers/ledger';
+import { ID, expectRefused, fail, failOf, ledgerFixture, openSuper, postEntry, addLine, runAs, seedAccounts, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
 const M = ID.manager, V = ID.viewer, X = ID.outsider, O = ID.owner;
@@ -298,6 +298,90 @@ describe('a line joins an entry only in the entry\'s own transaction (security-c
       const r = await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, created_txid) VALUES ($1, '2026-02-01', 'r', '1'::xid8) RETURNING created_txid::text = pg_current_xact_id()::text AS same`, [f.S.entity]);
       expect(r[0].same).toBe(true);
     } finally { await c.end(); }
+  });
+});
+
+// F1 (security-review @ 2c8457c1): the open-entry trigger must not tell a caller whether an entry of another entity exists, and must never let a
+// line through unchecked. It branches on the identity marker, never on RLS: a user in context who is not a manager of the line's entity is refused with
+// journal_line's own RLS text before any lookup (a superuser holding a viewer's marker too); a manager's lookup is scoped to the line's entity; no user in
+// context (poly_owner, superuser, replica mode) is refused "is posted" by the unscoped lookup; and the trigger is ENABLE ALWAYS.
+describe('F1: a line on a committed entry, one row per caller (the per-caller table)', () => {
+  const RLS_LINE = 'new row violates row-level security policy for table "journal_line"';
+  const LINE = (p: string, label: string, acct: string) =>
+    `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ('${p}', '${label}', 3, '${acct}', 'USD', 1, 1)`;
+  const RANDOM = '3f1c2b4e-9a77-4c1d-8e55-0a6b7c8d9e10';
+  let P: string; // a committed entry of E
+  beforeAll(async () => {
+    const { AE: a } = acc();
+    P = await f.tenant(M, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '7.0000' }, { account: a.sales, amount: '-7.0000' }]));
+  });
+  const E = () => f.S.entity, F = () => f.S.otherEntity;
+  const acctOf = (label: string) => (label === f.S.entity ? acc().AE.cash : acc().AF.cash);
+  /** A line as a signed-in poly_app user (marker kind session). */
+  const asApp = (uid: string, p: string, label: string) => fail(f.tenant(uid, (tx) => f.q(tx, LINE(p, label, acctOf(label)))));
+  const norm = (r: { code: string; message: string; constraint?: string }, p: string) => ({ code: r.code, message: r.message.replace(p, '<P>'), constraint: r.constraint ?? null });
+  const POSTED = (p: string) => ({ code: '42501', message: `journal entry ${p} is posted`, constraint: null });
+
+  it('manager of E, line labelled E: 42501 "journal entry <P> is posted"', async () => {
+    expect(norm(await asApp(M, P, E()), P)).toEqual(norm(POSTED(P), P));
+  });
+  // Mutant (steps 2 and 3 removed): the viewer reads "is posted", which tells E's UUID space apart from a random one.
+  it('viewer of E, line labelled E: 42501 and the journal_line RLS text, not "is posted"', async () => {
+    expect(norm(await asApp(V, P, E()), P)).toEqual({ code: '42501', message: RLS_LINE, constraint: null });
+  });
+  it('outsider (signed in, no role on E), line labelled E: 42501 and the journal_line RLS text', async () => {
+    expect(norm(await asApp(X, P, E()), P)).toEqual({ code: '42501', message: RLS_LINE, constraint: null });
+  });
+  // Mutant: step 3 without AND e.entity_id = NEW.entity_id: the manager of F reads "is posted" for E's entry.
+  it('manager of F (not a member of E), line labelled F: 23503 on journal_line_entry_fk (the scoped lookup finds nothing in F)', async () => {
+    const r = await asApp(X, P, F());
+    expect(r.code).toBe('23503');
+    expect(r.constraint).toBe('journal_line_entry_fk');
+  });
+  it('manager of F, line labelled E: 42501 and the journal_line RLS text', async () => {
+    expect(norm(await asApp(X, P, E()), P)).toEqual({ code: '42501', message: RLS_LINE, constraint: null });
+  });
+  // Mutant: step 4 removed (no lookup without a marker): these three commit or reach RLS.
+  it('poly_owner, no marker: 42501 "journal entry <P> is posted"', () => {
+    expectRefused(runAs(f.db, 'poly_owner', LINE(P, E(), acctOf(E()))), '42501', `journal entry ${P} is posted`, 'poly_owner');
+  });
+  it('superuser, no marker: 42501 "journal entry <P> is posted"', () => {
+    expectRefused(runAs(f.db, null, LINE(P, E(), acctOf(E()))), '42501', `journal entry ${P} is posted`, 'superuser');
+  });
+  // Mutant: the trigger left ENABLE (origin): replica mode switches it off and the line commits (the foreign keys are off too).
+  it('superuser, no marker, session_replication_role = replica: 42501 "journal entry <P> is posted" (the trigger is ENABLE ALWAYS)', () => {
+    expectRefused(runAs(f.db, null, LINE(P, E(), acctOf(E())), { replica: true }), '42501', `journal entry ${P} is posted`, 'replica');
+    expect(Number(one(`SELECT count(*) FROM public.journal_line WHERE entry_id = '${P}'`)[0])).toBe(2);
+  });
+  // Mutant: step 2 as RETURN NEW: the superuser bypasses RLS, so a viewer's marker would let the line commit.
+  it('superuser holding a viewer\'s marker, line labelled E: 42501 and the journal_line RLS text, raised by the trigger (RLS is bypassed)', async () => {
+    const c = await openSuper(f.db, V);
+    try { expect(await failOf(c.q(LINE(P, E(), acctOf(E()))))).toMatchObject({ code: '42501', message: RLS_LINE }); } finally { await c.end(); }
+  });
+  it('the trigger is ENABLE ALWAYS and stays a poly_journal definer', () => {
+    expect(one(`SELECT t.tgenabled, p.prosecdef, pg_get_userbyid(p.proowner) FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid WHERE t.tgname = 'journal_line_10_open_entry' AND t.tgrelid = 'public.journal_line'::regclass`)).toEqual(['A', 't', 'poly_journal']);
+  });
+
+  describe('controls: a random uuid that names no entry gives the same answers, so the signal is closed', () => {
+    it('viewer, outsider, manager of F labelled E: the same RLS text as for P', async () => {
+      for (const [uid, label] of [[V, E()], [X, E()]] as const) {
+        const a = await asApp(uid, P, label), b = await asApp(uid, RANDOM, label);
+        expect(norm(b, RANDOM), uid).toEqual(norm(a, P));
+        expect(b.message, uid).toBe(RLS_LINE);
+      }
+    });
+    it('manager of E and manager of F: 23503 on journal_line_entry_fk for a random uuid, and for P naming a foreign entry', async () => {
+      const own = await asApp(M, RANDOM, E());
+      expect([own.code, own.constraint]).toEqual(['23503', 'journal_line_entry_fk']);
+      const foreign = await asApp(X, RANDOM, F());
+      expect([foreign.code, foreign.constraint]).toEqual(['23503', 'journal_line_entry_fk']);
+      const viaP = await asApp(X, P, F());
+      expect([viaP.code, viaP.constraint]).toEqual([foreign.code, foreign.constraint]);
+    });
+    it('with no user in context a random uuid is left to the foreign key: superuser and poly_owner get 23503', () => {
+      for (const role of [null, 'poly_owner'] as const)
+        expect(runAs(f.db, role, LINE(RANDOM, E(), acctOf(E()))).sqlstate, String(role)).toBe('23503');
+    });
   });
 });
 
