@@ -4,15 +4,18 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ROOT } from './helpers/pg';
-import { ask, startWeb, type Web } from './helpers/web-server';
+import { ask, requireBuild, startWeb, type Web } from './helpers/web-server';
 
 const started: Web[] = [];
 afterEach(async () => { for (const w of started.splice(0)) await w.stop(); });
 const run = async () => { const w = await startWeb(); started.push(w); return w; };
 
 const rssMiB = (pid: number): number => Number(spawnSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim()) / 1024;
+// POLY-184 A6: fails by name (and names the build command) when apps/web/build is missing, before any test here reads the build tree.
+beforeAll(() => requireBuild());
+
 const TEMP = join(ROOT, 'temp'); // a directory, not a file edge for the db filter's import closure
 const record = (k: string, v: unknown) => { mkdirSync(TEMP, { recursive: true }); appendFileSync(join(TEMP, '161-measurements.json'), JSON.stringify({ at: new Date().toISOString(), [k]: v }) + '\n'); };
 const HOST = 'localhost:5173';
