@@ -18,7 +18,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>architect</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.43.1</span>
+    <span><strong>Version:</strong> 1.43.2</span>
     <span><strong>Last updated:</strong> 2026-12-04</span>
   </div>
 </header>
@@ -573,7 +573,7 @@ sequenceDiagram
       <ul>
         <li>A user in context who is not a manager of the line's entity is refused at once, with <code>journal_line</code>'s own row-security error, before any lookup.</li>
         <li>For a manager, the lookup is limited to entries of the line's entity. An entry found there and committed earlier is refused as posted; an entry not found is left to the foreign key.</li>
-        <li>With no user in context (the owner, a superuser, a job), the lookup is by entry alone, and a committed entry is refused as posted.</li>
+        <li>With no user in context, the trigger refuses the line before any lookup, with the stamp's "no user in context" error. This holds for every caller: the owner, a superuser, replica mode, and an application connection with no marker.</li>
       </ul>
       A signed-in caller therefore learns nothing about another entity's entries, and no caller, a superuser in replica mode included, adds lines to a posted entry. Without this, a balanced pair of lines added later would change a posted entry with no UPDATE. Corrections go through <code>correctEntry(original, replacement)</code>. In one transaction it writes a reversal (a mirror entry with <code>reverses_entry_id</code> set, dated as the original) and a replacement entry with <code>replaces_entry_id</code> set. The database backs the correction rules:
       <ul>
