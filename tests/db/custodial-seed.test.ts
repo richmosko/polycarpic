@@ -73,8 +73,8 @@ describe('the seed trigger and function (S0.2, S4.2, S4.3)', () => {
   });
   // Mutants: invoker; open search_path; executable by PUBLIC; attached to a second table.
   it('app.seed_chart is a SECURITY DEFINER owned by poly_journal, search_path empty, no EXECUTE for PUBLIC or poly_app, on entity only', () => {
-    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig::text FROM pg_proc WHERE oid = 'app.seed_chart()'::regprocedure`, f.db).rows[0])
-      .toEqual(['poly_journal', 't', '{search_path=""}']);
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig = ARRAY['search_path=""']::text[] FROM pg_proc WHERE oid = 'app.seed_chart()'::regprocedure`, f.db).rows[0])
+      .toEqual(['poly_journal', 't', 't']);
     expect(must(`SELECT has_function_privilege('public', 'app.seed_chart()', 'EXECUTE'), has_function_privilege('poly_app', 'app.seed_chart()', 'EXECUTE')`, f.db).rows[0]).toEqual(['f', 'f']);
     expect(must(`SELECT DISTINCT tgrelid::regclass::text FROM pg_trigger WHERE tgfoid = 'app.seed_chart()'::regprocedure`, f.db).rows).toEqual([['entity']]);
   });

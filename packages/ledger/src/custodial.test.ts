@@ -2,7 +2,7 @@
 // Every string is asserted exactly, including null (arch-ruling.md 3 and 9.1 items 7 and 8). Each case names its mutant.
 // Red today: src/custodial.ts does not exist.
 import { describe, expect, it } from 'vitest';
-import { rollUp, type CustodialItem } from './custodial.ts';
+import { TYPE_GROUP_LABELS, rollUp, type CustodialItem } from './custodial.ts';
 
 let n = 0;
 const item = (o: Partial<CustodialItem> & Pick<CustodialItem, 'name' | 'institution' | 'accountType' | 'book'>): CustodialItem => ({
@@ -46,7 +46,8 @@ describe('rollUp on the drawn #no-prices figures', () => {
   // Mutants: card excluded from a group's book; a card's missing cash read as zero; market computed as book for a non-cash member.
   it('type groups come in the fixed order, a type with no account draws none, and the card group has market and book but no cash', () => {
     const t = rollUp(drawn()).byType;
-    // the label of a type group is not ruled, so only key, count and figures are asserted
+    // labels are ruled in addendum 2: display text, exported as TYPE_GROUP_LABELS
+    expect(t.map((g) => g.label)).toEqual(['Checking', 'Savings', 'Brokerage', 'Crypto wallets', 'Credit cards']);
     expect(t.map((g) => [g.key, g.count, g.market, g.book, g.cash])).toEqual([
       ['checking', 1, '17634.7500', '17634.7500', '17634.7500'],
       ['savings', 1, '1000.0000', '1000.0000', '1000.0000'],
@@ -78,14 +79,21 @@ describe('rollUp on the drawn #no-prices figures', () => {
     const t = rollUp([item({ name: 'C', institution: 'Bank Y', accountType: 'checking', ...cashOnly('100.0000') }),
       item({ name: 'Visa', institution: 'Bank Y', accountType: 'credit_card', book: '-30.0000', market: '-30.0000' })]).totals;
     expect(t).toMatchObject({ count: 2, market: '100.0000', book: '100.0000', owed: '-30.0000', net: '70.0000', netOf: 'market' });
-    expect(rollUp(drawn().slice(0, 4)).totals.owed).toBeNull();
+    // addendum 2, item 2: with owed null, net is null; netOf follows market (set) else book
+    const noCard = rollUp(drawn().slice(0, 4)).totals;
+    expect([noCard.owed, noCard.net, noCard.netOf]).toEqual([null, null, 'book']);
+    const allCash = rollUp([item({ name: 'C', institution: 'Bank Y', accountType: 'checking', ...cashOnly('100.0000') })]).totals;
+    expect([allCash.owed, allCash.net, allCash.netOf]).toEqual([null, null, 'market']);
+  });
+  it('TYPE_GROUP_LABELS holds exactly the five texts, and no tax_authority', () => {
+    expect(TYPE_GROUP_LABELS).toEqual({ checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto wallets', credit_card: 'Credit cards' });
   });
   it('no items, or cards only: market, book, cash and unrealized are null (addendum 1, item 6)', () => {
-    expect(rollUp([]).totals).toMatchObject({ count: 0, market: null, book: null, cash: null, unrealized: null, owed: null });
+    expect(rollUp([]).totals).toMatchObject({ count: 0, market: null, book: null, cash: null, unrealized: null, owed: null, net: null, netOf: 'book' });
     expect(rollUp([]).byInstitution).toEqual([]);
     expect(rollUp([]).byType).toEqual([]);
     const cards = rollUp([item({ name: 'Visa', institution: 'Bank Y', accountType: 'credit_card', book: '-5.0000', market: '-5.0000' })]).totals;
-    expect(cards).toMatchObject({ count: 1, market: null, book: null, cash: null, unrealized: null, owed: '-5.0000' });
+    expect(cards).toMatchObject({ count: 1, market: null, book: null, cash: null, unrealized: null, owed: '-5.0000', netOf: 'book' });
   });
 });
 

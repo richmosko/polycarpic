@@ -1,0 +1,184 @@
+// POLY-108d slice 2: what 0035/0036 add to public.ledger_account: the INSERT grant, frozen columns (S3.1), the parent lock (S3.2, S6 row 7),
+// the same-entity link (S1.7, S6 row 6), the two partial unique indexes (S6 row 8), tax tag and nature checks, and the purge order.
+// Every refusal asserts SQLSTATE and message; each has a positive case beside it. Each case names its mutant.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { must, psql } from './helpers/pg';
+import { ID, expectRefused, fail, ledgerFixture, runAs, scratchEntity, tombstone, type LedgerFx } from './helpers/ledger';
+
+let f: LedgerFx;
+let E: string;
+const sup = (sql: string) => must(sql, f.db);
+const one = (sql: string): string => sup(sql).rows[0]![0]!;
+let k = 0;
+const custodial = (entity = E, name = `c${++k}`, type = 'checking'): string =>
+  one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${entity}', '${name}', 'Bank Y', '${type}') RETURNING id`);
+const numberOf = (): string => `9${String(++k).padStart(3, '0')}`;
+/** Superuser insert of one ledger account; `extra` columns as [name, sqlLiteral] pairs. */
+const acct = (entity: string, o: { cls?: string; side?: string; parent?: string | null; nature?: string | null; cust?: string | null; tag?: string | null; name?: string } = {}): string =>
+  one(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id, tax_tag)
+    VALUES ('${entity}', '${numberOf()}', '${o.name ?? 'qa acct'}', '${o.cls ?? 'asset'}', '${o.side ?? 'debit'}', 'USD',
+    ${o.parent ? `'${o.parent}'` : 'NULL'}, ${o.nature ? `'${o.nature}'` : 'NULL'}, ${o.cust ? `'${o.cust}'` : 'NULL'}, ${o.tag ? `'${o.tag}'` : 'NULL'}) RETURNING id`);
+const parentNo = (entity: string, no: string): string => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND number = '${no}'`);
+const cashParent = (entity = E) => parentNo(entity, '11');
+
+beforeAll(async () => {
+  f = await ledgerFixture();
+  E = f.S.entity;
+});
+afterAll(async () => { await f?.close(); });
+
+describe('poly_app grants on ledger_account (S0.5, S3)', () => {
+  const cols = (p: string) => sup(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
+    AND has_column_privilege('poly_app', 'public.ledger_account', attname, '${p}') ORDER BY 1`).rows.map((r) => r[0]);
+  // Mutant: a grant that lists more or fewer than the three new columns.
+  it('INSERT gains exactly nature_class, custodial_account_id and tax_tag', () => {
+    expect(cols('INSERT')).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']);
+  });
+  // Mutant: UPDATE widened (the whole freeze story rests on this staying (name, parent_id)).
+  it('UPDATE stays exactly (name, parent_id)', () => {
+    expect(cols('UPDATE')).toEqual(['name', 'parent_id']);
+  });
+});
+
+describe('frozen columns: one refusal per column (S3.1, S6 row 3b)', () => {
+  const NOGRANT = 'permission denied for table ledger_account';
+  const acc = (): string => acct(E);
+  it.each([
+    ['class', "'liability'"], ['normal_side', "'credit'"], ['currency', "'EUR'"], ['number', "'9999'"],
+    ['nature_class', "'cash'"], ['custodial_account_id', 'NULL'], ['tax_tag', "'st_gain'"],
+  ])('a manager updating %s is refused 42501', async (col, val) => {
+    const id = acc();
+    const r = await fail(f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET ${col} = ${val} WHERE id = '${id}'`)));
+    expect([r.code, r.message]).toEqual(['42501', NOGRANT]);
+  });
+  // Mutant: a grant widened to a frozen column, or the name update refused by the new trigger.
+  it('updating name is allowed (positive), also on a custodian sub-account', async () => {
+    const c = custodial();
+    const id = acct(E, { parent: cashParent(), nature: null, cust: c, name: 'before' });
+    await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET name = 'after' WHERE id = '${id}'`));
+    expect(one(`SELECT name FROM public.ledger_account WHERE id = '${id}'`)).toBe('after');
+  });
+});
+
+describe('the parent lock (S3.2, S6 row 7)', () => {
+  const lock = (id: string) => `ledger account ${id} is a custodian sub-account; its parent cannot change`;
+  const reparent = (who: string, id: string, to: string) => fail(f.tenant(who, (tx) => f.q(tx, `UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${id}'`)));
+  // Mutant 7 of S7: a trigger that tests custodial_account_id only, or nature_class only. Each column alone.
+  it('re-parenting an account with custodial_account_id only (nature null) is refused 23514 and the parent is unchanged', async () => {
+    const id = acct(E, { parent: cashParent(), cust: custodial() });
+    const r = await reparent(ID.manager, id, acct(E, { name: 'new parent' }));
+    expect([r.code, r.message]).toEqual(['23514', lock(id)]);
+    expect(one(`SELECT parent_id FROM public.ledger_account WHERE id = '${id}'`)).toBe(cashParent());
+  });
+  it('re-parenting an account with nature_class only (the seeded Fixed income, no custodian) is refused 23514', async () => {
+    const seeded = parentNo(E, '12');
+    const r = await reparent(ID.manager, seeded, acct(E, { name: 'new parent' }));
+    expect([r.code, r.message]).toEqual(['23514', lock(seeded)]);
+    expect(one(`SELECT parent_id FROM public.ledger_account WHERE id = '${seeded}'`)).toBe(parentNo(E, '1'));
+  });
+  it('both set: refused as well', async () => {
+    const c = custodial();
+    const id = acct(E, { parent: cashParent(), nature: 'alternative', cust: c });
+    const r = await reparent(ID.manager, id, parentNo(E, '1'));
+    expect([r.code, r.message]).toEqual(['23514', lock(id)]);
+  });
+  // Mutant 9 of S7: a trigger that refuses every UPDATE of a custodian sub-account breaks the mask-suffix rename.
+  it('an account with both null re-parents (positive); a custodian sub-account renames (positive)', async () => {
+    const plain = acct(E, { parent: parentNo(E, '1') });
+    const to = acct(E, { parent: parentNo(E, '1'), name: 'other parent' });
+    await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${plain}'`));
+    expect(one(`SELECT parent_id FROM public.ledger_account WHERE id = '${plain}'`)).toBe(to);
+    const sub = acct(E, { parent: cashParent(), cust: custodial() });
+    await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET name = 'Bank Y checking ··1234' WHERE id = '${sub}'`));
+    expect(one(`SELECT name FROM public.ledger_account WHERE id = '${sub}'`)).toBe('Bank Y checking ··1234');
+  });
+  // Mutant: setting parent_id to its own value counts as a change (IS DISTINCT FROM, not <>).
+  it('an UPDATE that leaves the parent unchanged is allowed on a custodian sub-account', async () => {
+    const sub = acct(E, { parent: cashParent(), cust: custodial() });
+    await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET parent_id = parent_id, name = 'same parent' WHERE id = '${sub}'`));
+    expect(one(`SELECT name FROM public.ledger_account WHERE id = '${sub}'`)).toBe('same parent');
+  });
+  // Mutant: trigger left ordinary (O): normal mode refuses, replica mode commits.
+  it('is ENABLE ALWAYS, SECURITY INVOKER, and refuses a superuser in replica mode', () => {
+    expect(sup(`SELECT t.tgenabled, p.prosecdef, (tgtype & 1) = 1, (tgtype & 2) = 2, (tgtype & 16) = 16 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+      WHERE t.tgrelid = 'public.ledger_account'::regclass AND t.tgname = 'ledger_account_40_parent_lock'`).rows).toEqual([['A', 'f', 't', 't', 't']]);
+    expect(one(`SELECT tgfoid::regproc::text FROM pg_trigger WHERE tgname = 'ledger_account_40_parent_lock'`)).toBe('app.refuse_custodial_reparent');
+    const sub = acct(E, { parent: cashParent(), cust: custodial() });
+    const other = acct(E);
+    expectRefused(runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`, { replica: true }), '23514', lock(sub), 'replica');
+    expectRefused(runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${other}' WHERE id = '${sub}';`), '23514', lock(sub), 'superuser');
+  });
+});
+
+describe('same-entity link (S1.7, S6 row 6)', () => {
+  const FK = 'insert or update on table "ledger_account" violates foreign key constraint "ledger_account_custodial_fk"';
+  const insert = (entity: string, cust: string | null) => fail(f.tenant(ID.manager, (tx) => f.q(tx,
+    `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, custodial_account_id)
+     VALUES ('${entity}', '${numberOf()}', 'linked', 'asset', 'debit', 'USD', ${cust ? `'${cust}'` : 'NULL'})`)));
+  // Mutant 15 of S7: an RLS-only defence. The manager manages BOTH entities, so only the composite FK can refuse.
+  it('a manager of A and of B cannot link an account in A to a custodial of B (23503), and can link within A', async () => {
+    const B = await scratchEntity(f, ID.manager);
+    expect(one(`SELECT role FROM public.membership WHERE entity_id = '${B}' AND user_id = '${ID.manager}'`)).toBe('owner');
+    const inB = custodial(B);
+    const r = await insert(E, inB);
+    expect([r.code, r.message]).toEqual(['23503', FK]);
+    // positive: the same-entity link
+    await f.tenant(ID.manager, (tx) => f.q(tx, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, custodial_account_id)
+      VALUES ('${E}', '${numberOf()}', 'linked', 'asset', 'debit', 'USD', '${custodial()}')`));
+    // positive: a null link
+    await f.tenant(ID.manager, (tx) => f.q(tx, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency)
+      VALUES ('${E}', '${numberOf()}', 'unlinked', 'asset', 'debit', 'USD')`));
+  });
+});
+
+describe('uniqueness and checks (S6 row 8)', () => {
+  const dup = 'duplicate key value violates unique constraint "ledger_account_custodial_nature_key"';
+  const ins = (cust: string, nature: string, parentNumber = '11') => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id)
+    VALUES ('${E}', '${numberOf()}', 'n', 'asset', 'debit', 'USD', '${parentNo(E, parentNumber)}', '${nature}', '${cust}');`, f.db);
+  // Mutants: index absent; index on nature alone (blocks a second custodial); index without the WHERE.
+  it('a second sub-account of one nature for one custodial is 23505; other natures and other custodials are fine', () => {
+    const c1 = custodial();
+    const c2 = custodial();
+    expect(ins(c1, 'cash').ok).toBe(true);
+    expectRefused(ins(c1, 'cash'), '23505', dup, 'same custodial, same nature');
+    expect(ins(c1, 'marketable', '13').ok).toBe(true);
+    expect(ins(c2, 'cash').ok).toBe(true);
+  });
+  it('the partial indexes carry the ruled names and WHERE clauses', () => {
+    const d = sup(`SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'ledger_account' AND indexname IN ('ledger_account_custodial_nature_key','ledger_account_entity_nature_key') ORDER BY 1`).rows;
+    expect(d.map((r) => r[0])).toEqual(['ledger_account_custodial_nature_key', 'ledger_account_entity_nature_key']);
+    expect(d[0]![1]).toMatch(/UNIQUE.*\(custodial_account_id, nature_class\) WHERE \(\(custodial_account_id IS NOT NULL\) AND \(nature_class IS NOT NULL\)\)/);
+    expect(d[1]![1]).toMatch(/UNIQUE.*\(entity_id, nature_class\) WHERE \(\(custodial_account_id IS NULL\) AND \(nature_class IS NOT NULL\)\)/);
+  });
+  // Mutant: a null nature (a card's liability, a tax authority's accounts) constrained like a nature.
+  it('two sub-accounts with a null nature under one custodial are fine', () => {
+    const c = custodial(E, 'card', 'credit_card');
+    const mk = () => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
+      VALUES ('${E}', '${numberOf()}', 'liab', 'liability', 'credit', 'USD', '${parentNo(E, '21')}', '${c}');`, f.db);
+    expect(mk().ok).toBe(true);
+    expect(mk().ok).toBe(true);
+  });
+  it('tax_tag and nature_class outside their vocabularies are 23514', () => {
+    const bad = (col: string, val: string, cls = 'income') => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, ${col})
+      VALUES ('${E}', '${numberOf()}', 'x', '${cls}', 'credit', 'USD', '${val}');`, f.db);
+    expectRefused(bad('tax_tag', 'other'), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_tax_tag_check"', 'tax');
+    expectRefused(bad('nature_class', 'bonds', 'asset'), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_nature_class_check"', 'nature');
+    expect(bad('tax_tag', 'st_gain').ok).toBe(true);
+  });
+});
+
+describe('purge order (S1.5)', () => {
+  // Mutant: an FK with CASCADE would delete the custodial row under a ledger account, or SET NULL would detach it.
+  it('on a tombstoned entity, a custodial still referenced by a ledger account cannot be purged (23503); after the account, it can', async () => {
+    const e = await scratchEntity(f, ID.owner); // through poly_app: the creator trigger needs a user in context
+    const c = custodial(e, 'to purge');
+    const a = acct(e, { parent: cashParent(e), cust: c });
+    tombstone(f.db, e);
+    expectRefused(runAs(f.db, 'poly_purge', `DELETE FROM public.custodial_account WHERE id = '${c}';`), '23503',
+      'update or delete on table "custodial_account" violates foreign key constraint "ledger_account_custodial_fk" on table "ledger_account"', 'custodial first');
+    expect(one(`SELECT count(*) FROM public.custodial_account WHERE id = '${c}'`)).toBe('1');
+    const del = runAs(f.db, 'poly_purge', `DELETE FROM public.ledger_account WHERE id = '${a}';\nDELETE FROM public.custodial_account WHERE id = '${c}';`);
+    expect(del.ok, del.err).toBe(true);
+    expect(one(`SELECT count(*) FROM public.custodial_account WHERE id = '${c}'`)).toBe('0');
+  });
+});

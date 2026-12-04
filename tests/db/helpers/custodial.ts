@@ -25,7 +25,7 @@ export function chartOf(db: string, entity: string): (string | null)[][] {
   return must(`SELECT a.number, a.name, a.class, a.normal_side, p.number, a.nature_class, a.tax_tag, a.currency
     FROM public.ledger_account a LEFT JOIN public.ledger_account p ON p.id = a.parent_id AND p.entity_id = a.entity_id
     WHERE a.entity_id = '${entity}' AND a.number = ANY (ARRAY['${CHART.map((r) => r[0]).join("','")}'])
-    ORDER BY a.number COLLATE "C"`, db).rows;
+    ORDER BY a.number COLLATE "C"`, db).rows.map((r) => r.map((c) => (c === '' ? null : c))); // psql -At prints null as an empty string; no seeded name or number is empty
 }
 /** CHART in the shape and order chartOf returns (currency appended, ordered by number as text, C collation). */
 export const chartWant = (): (string | null)[][] =>

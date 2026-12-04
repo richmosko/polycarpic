@@ -2,7 +2,7 @@
 // Texts and SQLSTATEs are security-conditions.md S6; each case names the mutant that must turn it red.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must, psql } from './helpers/pg';
-import { ID, expectRefused, fail, ledgerFixture, runAs, tombstone, type LedgerFx } from './helpers/ledger';
+import { ID, expectRefused, fail, ledgerFixture, runAs, scratchEntity, tombstone, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
 let E: string;
@@ -148,10 +148,10 @@ describe('delete and truncate below poly_app (S1.5, S6 rows 4 and 5)', () => {
     expectRefused(runAs(f.db, null, `DELETE FROM ${T} WHERE id = '${id}';`, { replica: true }), '42501', APPEND, 'replica');
   });
   // Mutant: a row trigger that always allows poly_purge. The positive case beside it.
-  it('poly_purge on a live entity is refused; on a tombstoned entity it deletes', () => {
+  it('poly_purge on a live entity is refused; on a tombstoned entity it deletes', async () => {
     const live = seed('purge live');
     expectRefused(runAs(f.db, 'poly_purge', `DELETE FROM ${T} WHERE id = '${live}';`), '42501', APPEND, 'purge live');
-    const e = must(`INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-purge-me', 'business_pass_through', '${ID.owner}') RETURNING id`, f.db).rows[0]![0]!;
+    const e = await scratchEntity(f, ID.owner); // made through poly_app: the creator trigger needs a user in context
     const c = seed('purge dead', e);
     tombstone(f.db, e);
     const r = runAs(f.db, 'poly_purge', `DELETE FROM ${T} WHERE id = '${c}';`);
