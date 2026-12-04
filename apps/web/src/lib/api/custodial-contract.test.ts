@@ -12,11 +12,19 @@ const doc = JSON.parse(readFileSync(join(web, 'openapi', 'openapi.json'), 'utf8'
 const PATH = '/api/v1/entities/{id}/custodial-accounts';
 
 const deref = (n: any): any =>
-  n && typeof n === 'object'
-    ? n.$ref
-      ? deref(n.$ref.split('/').slice(1).reduce((a: any, k: string) => a[k], doc))
-      : Object.fromEntries(Object.entries(n).map(([k, v]) => [k, deref(v)]))
-    : n;
+  Array.isArray(n)
+    ? n.map(deref)
+    : n && typeof n === 'object'
+      ? n.$ref
+        ? deref(n.$ref.split('/').slice(1).reduce((a: any, k: string) => a[k], doc))
+        : Object.fromEntries(Object.entries(n).map(([k, v]) => [k, deref(v)]))
+      : n;
+
+describe('deref keeps arrays (the test helper itself)', () => {
+  it('an enum stays an array, so a wrong enum fails the body case [red if: arrays are rebuilt as objects]', () => {
+    expect(deref({ enum: ['a', 'b'], nested: [{ $ref: '#/components' }] }).enum).toEqual(['a', 'b']);
+  });
+});
 
 describe('the custodial-accounts routes', () => {
   it('are in the registry, neither public, and on neither public set [red if: a route or a path joins the public routes]', () => {
