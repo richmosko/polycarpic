@@ -340,6 +340,23 @@ Every drill case on a stack with the ledger tables needs that seed; without it, 
 
 *Restore form (a consequence, not a check).* `pg_dump` puts triggers in post-data, so a full restore loads rows before the stamp and counter-creation triggers exist, and nothing renumbers. A data-only restore into a migrated schema would fire the stamp and fail with `42501`, `no user in context`. That is a loud failure, and the drill never restores data-only (DR8 notes the same).
 
+*Result texts, exact (DR9).* devops-107's texts are adopted as written, with one addition (item 6). These are wording only, except item 6, which carries out R15a's rule that a line names its reference.
+1. **Line form.** One `res` line per instance, id `DR9`. The text is unquoted, like every other drill line; the quotes in R15 are notation only. A FAIL text is `<inst>: <part>[; <part>…]; newest entry <ts|none>`, every failing sub-check its own part, in order L1 to L5. L0 stands alone: `<inst>: the restored database has no <public.x, public.y>, so there is nothing to check`. A missing instance gives `<inst>: no restored instance to check`.
+2. **Label.** Every part except L0 begins with its sub-check label, `L1 ` to `L5 `.
+3. **L3.** Four parts, each printed when its condition holds, so several can appear:
+   - `L3 numbers are not 1..n without a gap in <n> entities`
+   - `L3 <n> live entities have no counter row`
+   - `L3 the counter is not in step with the newest number in <n> entities`
+   - `L3 <n> tombstoned entities hold a counter row or journal rows`
+4. **L4.** `L4 a ledger trigger is missing or not ENABLE ALWAYS: <table>.<trigger> (mode <D|O|R|absent>)`, with further triggers separated by `, `, in the drill's fixed list order. There are 18 triggers, and the PASS text says `18 ledger triggers armed`.
+5. **`<e> entities`** in the PASS text counts **live** entities (`purged_at IS NULL`). Tombstoned entities are not counted there; L3's last part covers them.
+6. **L5 and `T`.** Every base line that mentions `T` names its source as `(drill start)` or `(--before)`:
+   - PASS suffix: `newest entry <ts> (<m> min before <T>, <why>)`;
+   - the three L5 parts exactly as devops wrote them, plus `(<why>)` after `<T>` in the after-`T` case: `L5 newest entry <ts> is <m> min after <T> (<why>)`.
+
+   `<ts>` and `<T>` are UTC with an explicit `Z` or `+00`. `<m>` is whole minutes.
+7. qa asserts each full text, not fragments: the label, the count and the trigger names with modes as given here.
+
 ## Bubble-up for the lead
 
 - **B1.** §2 and §5's manager pre-check are new to ARCH and SECURITY; both go into the docs when you release the doc edits.
