@@ -415,11 +415,16 @@ async function main() {
       changedFiles = d.status === 0 ? d.stdout.split('\0').filter(Boolean) : [];
     }
     const readerTests = selectReaders(checkout, changedFiles ?? []);
-    const readerCi = readerTests.filter((f) => f.startsWith('tests/ci/'));
+    // When the plan already runs the whole tests/ci suite (a lint step whose command is `vitest run -c tests/ci/vitest.config.ts` with no file arguments), the selected
+    // tests/ci files are not run a second time: one line says which step covers them. The selection itself is not narrowed (S10).
+    const suiteStep = plan.rows.find((r) => r.cls === 'run' && /^pnpm exec vitest run (-c|--config) tests\/ci\/vitest\.config\.ts\s*$/.test(r.run.trim()));
+    const readerCiAll = readerTests.filter((f) => f.startsWith('tests/ci/'));
+    const readerCi = suiteStep ? [] : readerCiAll;
     // tests/layers and the top-level tests/infra files are run by the lint job's own steps here; the rest need a database or containers.
     const readerOther = readerTests.filter((f) => !f.startsWith('tests/ci/') && !f.startsWith('tests/layers/') && !/^tests\/infra\/[^/]+\.test\./.test(f));
     console.log(readerTests.length ? `pre-pr: reader tests: ${readerTests.length}\n${readerTests.map((f) => `  ${f}`).join('\n')}` : 'pre-pr: reader tests: none');
     if (readerOther.length) console.log(`pre-pr: reader tests NOT run here (their own suites need a database, containers or the unit job's setup): ${readerOther.join(', ')}`);
+    if (suiteStep && readerCiAll.length) console.log(`pre-pr: the ${readerCiAll.length} reader test(s) under tests/ci are covered by the step "${suiteStep.name}" (${suiteStep.job}), which runs the whole suite; they are not run twice`);
     if (readerCi.length && !a.install) console.log('pre-pr: reader tests NOT run (--no-install)');
 
     // This check is not CI: CI is never set, and an inherited one is dropped, so suites that must run on Linux in CI skip with their printed reason here.
