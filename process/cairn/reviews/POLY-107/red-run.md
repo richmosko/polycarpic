@@ -103,3 +103,22 @@ Harness faults found by the first build run and fixed (all mine): pid read behin
 Mutant validity check (qa-107): the other 37 each alter SQL that loads, and each red list is the assertion meant (counts above are specific: 1 to 10 red, except the semantic ones, 5/18 for the has_role grant cut and 11/26 for the invoker-to-definer change, where every posting or refusal changes by design).
 
 Property test mutants (qa-107): both balance triggers dropped: 0 passed, 1 red (the first generated plan's raw unbalanced attempt commits); balance triggers non-deferred: 0 passed, 1 red. Deadlock case (raw SQL, opposite entity order) passes unmutated (ledger-numbering 19 passed).
+
+## F1, F2 and the key: mutants against the fixed build d907873a (qa-107)
+
+Each is the run's own summary on ledger-rules (pgtap.test for the tx_identity read). Every one is red.
+
+| Mutant | Result |
+|---|---|
+| F1 step 2 as a lookup (marker-less callers read "is posted") | 36 passed, 5 red (poly_app, poly_owner, superuser, replica rows, controls) |
+| F1 step 2 as RETURN NEW | 35 / 6 red |
+| F1 step 3 as RETURN NEW (viewer-marked superuser commits) | 38 / 3 red |
+| F1 step 4 without the entity scoping (manager of F reads "is posted") | 39 / 2 red |
+| F1 trigger left ENABLE (replica commits, catalog pin 'O') | 37 / 4 red |
+| F1 step 4 lookup removed (manager of E commits) | 38 / 3 red |
+| F1 reads app.tx_identity directly | pgTAP 07 red (the 23-name pin) |
+| marker-less poly_worker holding INSERT on journal_line | ledger-rules row and ledger-tables X6 red |
+| F2 entity condition removed (23514 for a reversal of F) | 40 / 1 red |
+| composite key (b): FK on entry_id alone | 37 / 4 red, case (b) among them (the line commits) |
+
+Case (b) was rewritten after F1: its caller managed E only, so the trigger now refuses first with journal_line's RLS text. The key case uses a caller who owns E and a scratch entity, so only the foreign key can refuse (23503, journal_line_entry_fk); the managed-E-only form is kept as its own case with the RLS text. A 500-line entry now posts and commits at the database (ledger-posting); 501 is refused by the package.
