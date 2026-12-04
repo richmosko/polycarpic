@@ -48,6 +48,17 @@ New in this round:
 | F9 | Low | follow-up | The lead's question on qa's caller-scan skips. `tests/layers/tsc/db-index.ts`, `tests/layers/n3-surface.test.ts` and `packages/db/src/startup.ts` are exact paths, which is fine. `!f.startsWith('packages/db/src/pool')` is a prefix, not a path: it skips `pool.ts`, `pool-errors.test.ts`, `pool-seatbelts.test.ts` and any future `packages/db/src/pool*` file or `pools/` folder. That skip was present at 9ff035e0. The boundary itself is held by the identity surface test and the lint, so this only weakens the "every caller moved" scan inside packages/db. Fix: list the three files exactly. |
 | F10 | Info | follow-up | The destructuring report reads "Destructuring  writes or parses…" (empty name). It should name the key. |
 
+## Confirmation at bd1a80c9 (b355d998, 21555a0f, bd1a80c9)
+
+**Does not block.**
+
+- **F7 closed at b355d998.** `ownerDocument` and `contentDocument` are now in the destructured names.
+- **F10 closed at b355d998.** The report names the key.
+- **F9 closed at 86604057** (qa): four exact paths, no prefix.
+- **Unknown pool name: sound.** `poolGetter` maps only `app`, `auth` and `worker` and throws on anything else, before any pool is opened. Before this, any unknown string fell through to the worker pool. That direction failed closed only because of N3-5, so refusing the name is stricter, and it fails closed without leaning on the seatbelt. A database fault still yields `unreachable` and never throws. The four production callers (`apps/web` startup and probe, `apps/auth`, `apps/worker`) pass literals, so no request or environment value reaches the argument.
+- **The echoed value is fine for a startup log.** It is a code literal, never a secret, and `JSON.stringify` quotes and escapes it, so a control character cannot forge a log line.
+- **SECURITY text at 39e7d1bd matches bd1a80c9.** The C-41 destructuring list already names `ownerDocument` and `contentDocument`, and the pool-safety text makes no claim the unknown-name change contradicts. No doc correction is needed.
+
 ## Conditions checked and met
 
 - **LX lexer:**
