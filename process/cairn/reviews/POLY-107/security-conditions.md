@@ -282,7 +282,7 @@ Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 
      - (b) control: the same member count, run for `pg_read_all_data`, must be at least 1 (`poly_backup`). This proves the count can see a member.
      - The planted `GRANT pg_write_all_data TO poly_app` is dropped from `tests/db/ledger-append-only.test.ts`. A login role granted the built-in is still covered twice. First, (a) itself, as the control above proves. Second, the membership set in `infra/postgres/gate-check.sql`, where `member_have` lists every membership of a login role and `member_want` holds none to `pg_write_all_data`. `tests/db/gate-check-membership.test.ts`, in the serial project, already plants exactly `GRANT pg_write_all_data TO poly_worker` against it.
 
-**R15. DR9 of the restore drill (`infra/drill.sh`) once the ledger exists.** INFRA's DR9 names three things: every entity's trial balance is zero, the C-24 chain verifier passes, and the newest journal entry is within 20 minutes of the drill's start. As of this loop: the trial balance becomes a real check, and the chain moves to its own id so its absence is visible. The newest-entry test leaves DR9, for the reason given below.
+**R15. DR9 of the restore drill (`infra/drill.sh`) once the ledger exists.** INFRA's DR9 names three things: every entity's trial balance is zero, the C-24 chain verifier passes, and the newest journal entry is within 20 minutes of the drill's start. As of this loop: the trial balance becomes a real check, and the chain moves to its own id so its absence is visible. The newest-entry test stays in DR9 as sub-check L5 (R15a).
 
 *DR9: restored ledger integrity.* It runs on **each** restored instance (dump and base) as `postgres`, so RLS does not hide rows. It writes one result line, a FAIL if either instance fails, naming the instance and the sub-check. The sub-checks, in order:
 - **L0 present:** `public.journal_entry`, `public.journal_line`, `public.ledger_account` and `public.entity_journal_counter` all exist. A missing one → `FAIL DR9 "<instance>: the restored database has no <tables>, so there is nothing to check"`. This is DR8's rule: a check with nothing to check fails.
@@ -290,7 +290,7 @@ Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 
 - **L2 trial balance:** `Σ base_amount` over every line of each entity = 0. FAIL text: `<n> entities have a non-zero trial balance`.
 - **L3 numbering in step:** for each entity with entries, `min(journal_number) = 1` and `max = count`, so the numbers are 1..n with no gap. Every live entity (`purged_at IS NULL`) has exactly one counter row, and its `last_number` equals that entity's `max(journal_number)` (0 with no entries). A tombstoned entity has no counter row and no journal rows. FAIL text names which of these fails and the entity count.
 - **L4 guards armed:** the ruled ledger triggers exist in the restored schema with their ruled `tgenabled`. That is `'A'` for the append-only statement and row triggers, the four TRUNCATE triggers, the counter statement and row guards, and the counter-creation trigger on `entity`. The stamp, open-entry, balance and mirror triggers exist and are not disabled. A restore that brings the ledger back writable, unnoticed, is exactly what a drill must catch. FAIL text names the missing or disabled trigger.
-- **PASS text:** `<instance>: <e> entities, <n> entries, <l> lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, <k> ledger triggers armed; newest entry <created_at or none>`. An empty ledger (0 entries) passes with its counts, as DR8 passes with 0 sessions, because L0, L3's counter rows and L4 still bite.
+- **PASS text:** `<instance>: <e> entities, <n> entries, <l> lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, <k> ledger triggers armed; newest entry <created_at or none>`, plus L5's window on the base instance (R15a). An empty ledger (0 entries) passes with its counts, as DR8 passes with 0 sessions, because L0, L3's counter rows and L4 still bite.
 - **No ledger table at all** (a `--before` cutoff older than this migration): `SKIP DR9`, as today.
 
 *DR12: hash chain (C-24).* A new id, so the chain is never folded into a DR9 PASS:
@@ -298,7 +298,27 @@ Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 
 - once that table exists: `FAIL DR12 "a hash-chain table exists but the chain verifier is not in this drill"` (today's DR9 tripwire, moved), until POLY-109 replaces it with the verifier.
 - Effect: after this loop, a clean drill ends `DRILL INCOMPLETE: not checked: DR12`, exit 3, which is the same exit as today. POLY-116's first drill gate accepts exit 0 only, so that gate cannot pass before POLY-109. That is correct: the gate's ledger assurance is the chain.
 
-*Newest entry within 20 minutes: out of DR9, reported only.* A household's ledger can go days with no posting, so the test either fails every quiet day or has to pass when there is nothing to compare. Neither is a control. It also measures the users' activity, not the restore. The restore point belongs to the archive-time and WAL checks, and devops places it there (an INFRA text change, devops'). DR9's PASS text carries the newest entry's `created_at` as information.
+*Newest entry within 20 minutes: kept in DR9 as sub-check L5, see R15a.* Removing it is an open question for the Principal (R15a), not a ruling.
+
+**R15a. DR9 sub-check L5: newest entry within 20 minutes (INFRA's DR9 wording, kept).** L5 runs after L4, on the **base** instance only. That is the instance recovered through the WAL to the newest point. The dump instance is a nightly snapshot, up to a day old by design, so L5 would fail there every run. The dump instance's DR9 result line still states its newest entry's time as information.
+- **Reference time `T`:** the drill's start in UTC, or the `--before` cutoff when one is given, since the restore then aims at that cutoff. The result line names which.
+- **Newest entry:** `max(created_at)` over `public.journal_entry`, read as `postgres`. `created_at` is outside `poly_app`'s INSERT grant (`0034:21`), so it is always the transaction time the database set, never a caller's value.
+- **Case 1, entries exist and `T − 20 min ≤ newest ≤ T + 5 min`:** L5 passes. The DR9 PASS line ends `newest entry <newest, UTC> (<m> min before <T>)`.
+- **Case 2, entries exist and `newest < T − 20 min`:** `FAIL DR9 "base: L5 newest entry <newest, UTC> is <m> min before <T> (drill start | --before), beyond the 20-minute window"`. This fails on a quiet day. That is the cost of keeping the check as worded, and it is stated, never hidden.
+- **Case 2b, `newest > T + 5 min`:** `FAIL DR9 "base: L5 newest entry <newest, UTC> is <m> min after <T>"`. An entry from the future means a wrong clock or a forged row. The 5 minutes allow for clock skew between the box and the drill host.
+- **Case 3, no entries at all:** `FAIL DR9 "base: L5 no journal entries, so the 20-minute window cannot be checked (newest entry none)"`. This is DR8's rule: a check with nothing to check fails. An empty ledger therefore fails DR9 through L5 alone, while L0–L4 still report their own results on the same line.
+- **The result line always states the newest entry's time or `none`,** pass or fail, on both instances.
+- **No SKIP for L5.** A SKIP of DR9 is accepted only when no ledger table exists (R15, F8).
+- **Planted faults** (`tests/infra/backup/drill.test.ts`), each with its own case:
+  - the happy run seeds its last entry just before the backup → PASS with `newest entry <ts>`;
+  - newest entry back-dated 21 minutes before `T` (by the harness superuser with the triggers disabled, as R15's other plants) → `FAIL DR9`, L5 case 2;
+  - a seeded ledger with accounts and counters but no entries → `FAIL DR9`, L5 case 3, `none`;
+  - one entry dated 10 minutes after `T` → `FAIL DR9`, L5 case 2b;
+  - mutant: L5 removed, or run on the dump instance only → the back-dated case passes, so the test is red.
+
+*Open question for the Principal (seceng recommends moving L5's purpose; not ruled).*
+- **Keep L5 as worded:** it catches a restore that silently lost recent WAL, provided someone posted in the last 20 minutes. It misses that loss on any quiet day, and it fails every drill run after 20 quiet minutes, so a red drill stops meaning a broken restore.
+- **Move it to devops' restore-point check** (DR4: the newest WAL replayed is the newest listed, plus the replayed end time is within the archive timeout of `T`): it catches lost WAL every run, whether or not anyone posted. It misses an archive that is complete but empty of ledger writes, which DR9's L1–L4 do not need anyway.
 
 *F8, changed.* The SKIP exemption is no longer "DR9 unconditionally". The final loop re-checks the dump instance's catalog. `SKIP DR9` is accepted only if no ledger table exists there, and `SKIP DR12` only if `public.journal_chain` does not exist there. Any other SKIP with no FAIL in the run is `FAIL <id> "<id> skipped without a failure"`, DR9 and DR12 included. The `for id in …` list gains DR12, with one result line needed. Mutant: a drill whose DR9 block always prints SKIP, on a run where a ledger exists, must end `DRILL FAILED: DR9`.
 
