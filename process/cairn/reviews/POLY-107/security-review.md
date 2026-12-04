@@ -7,8 +7,35 @@ Reviewed at e1dafb65: `packages/db/migrations/0033_ledger_tables.sql`, `0034_led
 ## Findings
 
 **F1 (must-fix). The open-entry trigger tells a caller whether an entry of another entity exists.** `0034:214–227`. `app.journal_line_open_entry()` is a `poly_journal` definer that reads `journal_entry` with `USING (true)`, by `NEW.entry_id` alone, and it fires before RLS `WITH CHECK` and before the foreign key. A line naming an existing entry of an entity the caller cannot see gets `42501`, `journal entry <id> is posted`. A line naming an id that does not exist gets the RLS text (an outsider) or `23503` (a manager of the line's entity). So any signed-in user holding a ledger UUID learns whether it exists in another tenant. That is the cross-tenant signal §5 rules out ("the two paths cannot be told apart").
-- Fix: return `NEW` unchanged, leaving RLS and the FK to refuse, unless `coalesce(app.has_role(NEW.entity_id, 'manager'), false)`. Then read the entry `WHERE e.id = NEW.entry_id AND e.entity_id = NEW.entity_id`. `poly_journal` already holds EXECUTE on `has_role` (R12).
-- Tests: an outsider, and a viewer of E, inserting a line labelled F (or E) on F's **committed** entry → the journal_line RLS text, not `is posted`. A manager of E inserting a line labelled E on F's committed entry → `23503` on `journal_line_entry_fk`, not `is posted`. The existing later-transaction case (`ledger-rules.test.ts:236`) stays `is posted`. Mutant: the scoping removed → the first two cases read `is posted`.
+- **Fix (this replaces an earlier form).** The earlier form was "return `NEW` unless manager". It let a caller with no user in context through, and the superuser bypasses RLS, so it could add balanced lines to a posted entry. It is withdrawn. The trigger never lets a line through unchecked. It branches on the marker, never on RLS:
+  1. `v_user := app.current_user_id()`.
+  2. If `v_user IS NOT NULL` and not `coalesce(app.has_role(NEW.entity_id, 'manager'), false)`: the trigger **raises** `42501`, `new row violates row-level security policy for table "journal_line"`, the RLS text itself, before any lookup. It raises rather than returns, so a caller that bypasses RLS (a superuser holding a marker) is refused too. It reads nothing, so it signals nothing.
+  3. If `v_user IS NOT NULL` and the caller manages the line's entity: look up `WHERE e.id = NEW.entry_id AND e.entity_id = NEW.entity_id`. A committed entry found there → `42501`, `journal entry <id> is posted`. Not found → `RETURN NEW`, and the FK decides.
+  4. If `v_user IS NULL` (the owner, the superuser, a job without a session): look up by `NEW.entry_id` alone, as today. A committed entry → `42501`, `journal entry <id> is posted`. These callers hold no tenant identity, so there is no tenant to leak to.
+  5. The trigger becomes **`ENABLE ALWAYS`**, as the append-only triggers are (R1). Adding lines to a posted entry is the same tampering as UPDATE, and replica mode must not switch the refusal off. A full restore is unaffected, because triggers are post-data (R15), and `--disable-triggers` still disables it.
+- **Per caller: a line on E's entry P, committed in an earlier transaction:**
+
+  | Caller | Line labelled | Expected |
+  |---|---|---|
+  | manager of E (`poly_app`, session marker) | E | `42501`, `journal entry <P> is posted` |
+  | viewer of E | E | `42501`, `new row violates row-level security policy for table "journal_line"` |
+  | outsider (signed in, no role on E) | E | `42501`, the same journal_line RLS text |
+  | manager of F, not a member of E | F | `23503` on `journal_line_entry_fk` (the scoped lookup finds nothing in F) |
+  | manager of F, not a member of E | E | `42501`, the journal_line RLS text |
+  | `poly_owner` (no marker) | E | `42501`, `journal entry <P> is posted` |
+  | superuser, no marker | E | `42501`, `journal entry <P> is posted` |
+  | superuser, no marker, `session_replication_role = replica` | E | `42501`, `journal entry <P> is posted` (ALWAYS) |
+  | superuser holding a **viewer's** marker | E | `42501`, the journal_line RLS text (raised by the trigger; RLS is bypassed) |
+
+  Controls, which must give the same results as the rows above with P replaced by a random uuid that names no entry: viewer and outsider → the same RLS text; manager of E or F → `23503`. That sameness is the proof that the signal is closed. The later-transaction case (`ledger-rules.test.ts:236`) and the savepoint positives stay as they are.
+- **Mutants, each red against the table:**
+  - step 2 as `RETURN NEW` → the superuser-with-viewer-marker row commits;
+  - step 3 without `AND e.entity_id = NEW.entity_id` → the manager-of-F row reads `is posted`;
+  - step 4 removed, i.e. no lookup without a marker → the superuser and `poly_owner` rows commit or reach RLS;
+  - the trigger left `ENABLE` (origin) → the replica row commits;
+  - the marker read from `app.actor` or any setting → the R6 tests already catch it.
+- **Catalog:** add `journal_line_10_open_entry` to the `tgenabled = 'A'` pins, and keep it on the definer allowlist (`execute: []`).
+- **F2 has a different shape and stands as ruled.** The stamp refuses a missing marker at step 1 and a non-manager at step 2, both before the reversal lookup, so no caller without a user, and no non-manager, reaches the lookup. Scoping it with `AND o.entity_id = NEW.entity_id` closes the signal and opens nothing. A superuser in replica mode does not fire the stamp at all and can write any entry with its own column values. That is R-1, unchanged by F2, and it is why C-24's chain exists.
 
 **F2 (must-fix). The stamp's reversal check reads other entities.** `0034:168–172`. The R5 check selects `journal_entry o WHERE o.id IN (NEW.reverses_entry_id, NEW.replaces_entry_id)` with no entity condition. It runs after the manager check, so a manager of E who names an entry of F that is itself a reversal gets `23514`, `a reversal cannot be corrected`; any other F entry gets `23503`. That shows whether an F entry is a reversal.
 - Fix: add `AND o.entity_id = NEW.entity_id`.
