@@ -41,3 +41,21 @@ Mutants to run on the build: role check after the counter UPDATE (viewer-holds-l
 | everything else in the file | unchanged: probes required for every active row, reverse coverage, the unlisted list (the counter is not added to it), `read-books` not naming `public.account` | unchanged |
 
 Direction: a tightening (two more ids pinned, nothing exempted). The lead's text said "6 to 7"; the counter row is active too once its table exists, so eight. Mutant: either row's probe set to null, or the counter row missing, turns it red. tests/db/ledger-matrix.test.ts probes the two rows as four actors on its own fixture and carries a canary (a USING (true) SELECT policy on the counter turns the outsider red).
+
+## Pin edits, as-was against as-now (values from security-conditions.md "Pin changes" @ d9e2ceb7; commit cdab3559)
+
+Each pin keeps its rule; only its inventory grows by the ruled objects. "Still bites" is shown at the build run, one wrong grant per pin, in the results section below.
+
+| Pin | As was | As now | Still bites if |
+|---|---|---|---|
+| pgTAP 11 `want_tbl` | 7 table-level rows | + `entity_journal_counter`, `journal_line`, `ledger_account` (SELECT) | plant: a table-level UPDATE or INSERT on any of them is `tbl_extra` |
+| pgTAP 11 `want_col` | entity, entity_type, invitation, membership, notification columns | + 11 SELECT and 6 INSERT on `journal_entry`, 9 INSERT on `journal_line`, 7 INSERT and 2 UPDATE on `ledger_account` | plants: UPDATE on journal_entry; INSERT (journal_number); INSERT on the counter (sign-in-controls-pins, P2) |
+| pgTAP 11 `role_table_grants` / `role_column_grants` arrays | 6 tables; entity_type, invitation | 9 tables; entity_type, invitation, journal_entry | any extra table or column-only table |
+| pgTAP 11 function cases | twelve plus POLY-174's nine | unchanged | a grant of EXECUTE to poly_app on a ledger function is `fn_extra` |
+| pgTAP 02 `col_allow()` | 11 entries | + 24 (6 journal_entry, 9 journal_line, 7+2 ledger_account), none for poly_worker, none on the counter | a column of the battery not in the list fails C-13 |
+| pgTAP 02 `no_truncate_trigger` | no change | no exemption added | a ledger table without its trigger fails (tests 21, 96) |
+| pgTAP 04 test 10 | has_role: poly_app, poly_worker | + `has_role=>poly_journal` | owner_count or visible_entities granted to poly_journal still fail |
+| pgTAP 04 test 18 | 21 refuse_truncate triggers | 25 (value is seceng's; 22 would be wrong) + a new assertion: the four ledger triggers are ENABLE ALWAYS | a ledger table with another truncate function, or an origin trigger |
+| pgTAP 07 test 82 | 22 marker readers | 23, `journal_entry_stamp` added | a second ledger function reading tx_identity |
+| tenancy matrix / matrix.test.ts | 6 active ids | 8 (see above) | a probe set back to null |
+| definers.json | has_role execute poly_app, poly_worker | + poly_journal; five new definers, execute [] (builder edits; I review as-was against as-now) | an extra grantee |

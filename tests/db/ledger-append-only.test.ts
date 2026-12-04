@@ -102,16 +102,27 @@ describe('R13: UPDATE on entity_journal_counter, a loud refusal for every role b
   it('poly_app, poly_worker and poly_purge: 42501 permission denied (the grant layer)', () => {
     for (const role of ['poly_app', 'poly_worker', 'poly_purge']) expectRefused(runAs(f.db, role, upd()), '42501', TBL, role);
   });
-  // Mutant: no row trigger, or one that does not bind poly_journal: +2 / -1 / a moved entity_id pass.
-  it('poly_journal: +1 passes; +2, -1 and a changed entity_id are refused 42501 "journal counter moves by one"', () => {
+  // Mutant: no row trigger, or one that does not bind poly_journal: +2 / -1 pass.
+  it('poly_journal: +1 passes; +2 and -1 are refused 42501 "journal counter moves by one"', () => {
     const before = lastNumber();
     const ok = runAs(f.db, 'poly_journal', upd());
     expect(ok.ok, ok.err).toBe(true);
     expect(lastNumber()).toBe(before + 1);
     expectRefused(runAs(f.db, 'poly_journal', upd('last_number + 2')), '42501', 'journal counter moves by one', '+2');
     expectRefused(runAs(f.db, 'poly_journal', upd('last_number - 1')), '42501', 'journal counter moves by one', '-1');
-    expectRefused(runAs(f.db, 'poly_journal', upd('last_number + 1', `, entity_id = '${f.S.otherEntity}'`)), '42501', 'journal counter moves by one', 'entity_id');
     expect(lastNumber()).toBe(before + 1);
+  });
+  // R13 (680a0c90): the grant stays last_number only, so a changed entity_id is refused by the grant first.
+  it('poly_journal changing entity_id: 42501 permission denied (the UPDATE grant is last_number only)', () => {
+    expectRefused(runAs(f.db, 'poly_journal', upd('last_number + 1', `, entity_id = '${f.S.otherEntity}'`)), '42501', TBL, 'entity_id by grant');
+  });
+  // Mutant: the entity_id comparison removed from the row trigger: with the column grant planted, the update succeeds.
+  it('second layer: with UPDATE (entity_id) granted to poly_journal inside a rolled-back transaction, a changed entity_id is 42501 "journal counter moves by one"', () => {
+    const r = runAs(f.db, null, `BEGIN; GRANT UPDATE (entity_id) ON public.entity_journal_counter TO poly_journal; SET LOCAL ROLE poly_journal;
+      ${upd('last_number + 1', `, entity_id = '${f.S.otherEntity}'`)}; ROLLBACK;`);
+    expectRefused(r, '42501', 'journal counter moves by one', 'row trigger with the grant planted');
+    const grants = must(`SELECT has_column_privilege('poly_journal', 'public.entity_journal_counter', 'entity_id', 'UPDATE')`, f.db).rows[0][0];
+    expect(grants, 'the planted grant did not survive the rollback').toBe('f');
   });
   it('catalog: the counter statement trigger on UPDATE OR DELETE and the row UPDATE trigger are ENABLE ALWAYS and SECURITY INVOKER', () => {
     const r = must(`SELECT (t.tgtype & 1), (t.tgtype & 2), (t.tgtype & 8), (t.tgtype & 16), t.tgenabled, p.prosecdef FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
