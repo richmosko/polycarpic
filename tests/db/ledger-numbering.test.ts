@@ -87,9 +87,11 @@ describe('concurrency: the counter row lock is held to commit', () => {
     const c1 = await open(f.db, { role: 'poly_app', user: O });
     const c2 = await open(f.db, { role: 'poly_app', user: O });
     try {
+      const pid2 = await pidOf(c2); // read before c2's blocking statement: a query queued behind it on the same connection would deadlock
+      await c2.q(`SET LOCAL lock_timeout = '20s'`);
       const id1 = (await c1.q(ENTRY(e))).rows[0].id;
       const second = c2.q(ENTRY(e));
-      expect(await waitingOn(await pidOf(c2)), 'the second insert must be waiting on the counter lock').toBe(true);
+      expect(await waitingOn(pid2), 'the second insert must be waiting on the counter lock').toBe(true);
       await lines(c1, e, id1, a);
       expect(await c1.commit()).toBeNull();
       const row = (await second).rows[0];
@@ -104,9 +106,11 @@ describe('concurrency: the counter row lock is held to commit', () => {
     const c1 = await open(f.db, { role: 'poly_app', user: O });
     const c2 = await open(f.db, { role: 'poly_app', user: O });
     try {
+      const pid2 = await pidOf(c2);
+      await c2.q(`SET LOCAL lock_timeout = '20s'`);
       await c1.q(ENTRY(e));
       const second = c2.q(ENTRY(e));
-      expect(await waitingOn(await pidOf(c2))).toBe(true);
+      expect(await waitingOn(pid2)).toBe(true);
       await c1.q('ROLLBACK');
       const row = (await second).rows[0];
       expect(Number(row.journal_number)).toBe(1);
@@ -135,6 +139,7 @@ describe('concurrency: the counter row lock is held to commit', () => {
     const c2 = await openSuper(f.db, O, 'session', 'REPEATABLE READ');
     try {
       await c2.q('SELECT 1'); // the snapshot is taken before c1 commits
+      await c2.q(`SET LOCAL lock_timeout = '20s'`);
       const id1 = (await c1.q(ENTRY(e))).rows[0].id;
       const second = failOf(c2.q(ENTRY(e)));
       await new Promise((r) => setTimeout(r, 300));
