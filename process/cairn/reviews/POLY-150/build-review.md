@@ -154,7 +154,7 @@ Read from `git diff origin/main...HEAD` of `packages/auth/package.json`, `apps/w
 
 **Ruled: ignore that one fingerprint. That is acceptable under C-82.**
 
-**The value is a dummy.** `qa-ip-secret-0123456789abcdef0123456789abcdef` appears only at that line (now line 306), and nowhere else in the tree (`git grep`). The R8 test writes it to a temporary `AUTH_SECRET_FILE` for a development-mode sign-in service on a throwaway test database. It protects nothing, and the same pattern of dummy test secret is used in five other test files.
+**The value is a dummy.** The dummy (a made-up string of a "qa-ip-secret" prefix followed by a fixed run of hex digits) appears only at that line (now line 306), and nowhere else in the tree (`git grep`). The R8 test writes it to a temporary `AUTH_SECRET_FILE` for a development-mode sign-in service on a throwaway test database. It protects nothing, and the same pattern of dummy test secret is used in five other test files.
 
 **Why an ignore, not an edit.**
 - The commit stays in the PR range, so changing the line cannot clear the finding.
