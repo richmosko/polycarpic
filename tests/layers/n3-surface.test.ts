@@ -2,7 +2,7 @@
 // through db/startup, which only the three apps may import. No container. Identity based, not name based: an alias, a wrapper
 // object or a re-export under another name is still caught. Red on c7314bc7: index, db/auth and db/operator export both.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -75,16 +75,21 @@ describe('the type surface (tsc probe tests/layers/tsc/db-index.ts)', () => {
 
 describe('every caller moved: no test, app or package file reaches a lever through the index, db/auth or db/operator', () => {
   // A static scan: files that import the index, db/auth or db/operator (by path or @poly name) and then name configure or close.
-  const files = execFileSync('git', ['ls-files', 'tests', 'apps', 'packages'], { cwd: root, encoding: 'utf8' })
-    .split('\n')
-    .filter((f) => /\.(ts|mts|js|mjs)$/.test(f) && !f.startsWith('packages/db/src/pool') && f !== 'packages/db/src/startup.ts' && f !== 'tests/layers/n3-surface.test.ts' && f !== 'tests/layers/tsc/db-index.ts');
+  // Exact paths only (F9): a prefix would also skip any future pool* file. Each is skipped for a stated reason.
+  const SKIP = new Set([
+    'packages/db/src/pool.ts', // defines the levers
+    'packages/db/src/startup.ts', // the one subpath that carries them
+    'tests/layers/n3-surface.test.ts', // its probe strings
+    'tests/layers/tsc/db-index.ts', // imports them on purpose, behind @ts-expect-error
+  ]);
+  const listFiles = () =>
+    execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'tests', 'apps', 'packages'], { cwd: root, encoding: 'utf8' })
+      .split('\n')
+      .filter((f) => /\.(ts|mts|js|mjs)$/.test(f) && !SKIP.has(f));
   const IMPORTS_INDEX = /(?:from|import\()\s*['"](?:[^'"]*packages\/db\/src\/(?:index|auth|operator)\.ts|\.{1,2}\/(?:index|auth|operator)\.ts|@poly\/db(?:\/auth|\/operator)?)['"]/;
-  it('the scan sees the files that import them', () => {
-    expect(files.filter((f) => IMPORTS_INDEX.test(readFileSync(join(root, f), 'utf8'))).length).toBeGreaterThan(5);
-  });
-  it('none of them calls or destructures configure or close from what it imported', () => {
+  const spec = String.raw`['"](?:[^'"]*packages\/db\/src\/(?:index|auth|operator)\.ts|\.{1,2}\/(?:index|auth|operator)\.ts|@poly\/db(?:\/auth|\/operator)?)['"]`;
+  const callers = (files: string[]): string[] => {
     const bad: string[] = [];
-    const spec = String.raw`['"](?:[^'"]*packages\/db\/src\/(?:index|auth|operator)\.ts|@poly\/db(?:\/auth|\/operator)?)['"]`;
     for (const f of files) {
       const src = readFileSync(join(root, f), 'utf8');
       if (!IMPORTS_INDEX.test(src)) continue;
@@ -97,7 +102,26 @@ describe('every caller moved: no test, app or package file reaches a lever throu
       const viaBinding = [...names].some((n) => new RegExp(String.raw`(?:^|[^\w$])${n.replace(/\$/g, '\\$')}\??\.\??(?:configure|close)\b`).test(src));
       if (named.test(src) || viaBinding) bad.push(f);
     }
-    expect(bad).toEqual([]);
+    return bad;
+  };
+  it('the scan sees the files that import them', () => {
+    expect(listFiles().filter((f) => IMPORTS_INDEX.test(readFileSync(join(root, f), 'utf8'))).length).toBeGreaterThan(5);
+  });
+  it('none of them calls or destructures configure or close from what it imported', () => {
+    expect(callers(listFiles())).toEqual([]);
+  });
+  it('no path prefix is skipped: the skip list is exact files that exist', () => {
+    for (const f of SKIP) expect(existsSync(join(root, f)), f).toBe(true);
+  });
+  it('a caller planted in a new packages/db/src/pool-other.ts is found (the plant is removed afterwards)', () => {
+    const plant = join(root, 'packages/db/src/pool-other.ts');
+    writeFileSync(plant, `import * as db from './index.ts';\nexport const stop = () => db.close();\n`);
+    try {
+      expect(callers(listFiles())).toEqual(['packages/db/src/pool-other.ts']);
+    } finally {
+      rmSync(plant, { force: true });
+    }
+    expect(existsSync(plant)).toBe(false);
   });
   it('the scan finds the known forms (guard against a blind scan)', () => {
     const probe = `const m0 = await import('../../packages/db/src/index.ts');\nawait m0.close();\n`;

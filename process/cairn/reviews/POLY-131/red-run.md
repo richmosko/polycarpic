@@ -110,3 +110,12 @@ Mutants applied to the built tree one at a time and reverted; each went red by t
 `poly-131-lint.test.ts`, S4 block: a dollar tag of 4094, 4095, 4096, 4097, 5000 and 20000 characters as the second argument, holding
 `, true)`. A false third argument must be refused; a true third argument must pass. Red on 9ff035e0-era build for 4097, 5000 and
 20000 in both directions (6 tests: the real false reads as true, the real true as false); 4094 to 4096 pass.
+
+## F7, F9, F10 (reds)
+
+- F9: the N3 caller scan skips four exact paths (pool.ts, startup.ts, its own file, the tsc probe), and a test asserts they exist.
+  A caller planted in a new `packages/db/src/pool-other.ts` is found, and the plant is removed in a `finally`. The scan lists
+  untracked files too. Under the old `startsWith('packages/db/src/pool')` skip that plant is never read.
+- F7: `const { ownerDocument: d } = el; d.write(x)` and `const { contentDocument } = frame` refused, .ts and .svelte (red).
+- F10: the destructuring refusal's message must name the key (document, insertAdjacentHTML, setHTMLUnsafe, writeln, ownerDocument,
+  contentDocument), in .ts and .svelte (red: the name is empty today).

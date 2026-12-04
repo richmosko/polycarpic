@@ -193,6 +193,8 @@ describe('poly/no-html-sink (C-41): every form, in .ts, .js, .mjs and .svelte, n
     ['F4: a sink name destructured with a rename', `const { insertAdjacentHTML: f } = el; f.call(el, 'beforeend', x);`],
     ['F4: a sink name destructured plainly', `const { setHTMLUnsafe } = el; setHTMLUnsafe.call(el, x);`],
     ['F4: writeln destructured', `const { writeln } = document; writeln(x);`],
+    ['F7: ownerDocument destructured with a rename', `const { ownerDocument: d } = el; d.write(x);`],
+    ['F7: contentDocument destructured', `const { contentDocument } = frame; void contentDocument;`],
     ['F4: ownerDocument.write', `el.ownerDocument.write(x);`],
     ['F4: contentDocument.write', `frame.contentDocument.write(x);`],
     ['F4: document.open().write', `document.open().write(x);`],
@@ -232,6 +234,20 @@ describe('poly/no-html-sink (C-41): every form, in .ts, .js, .mjs and .svelte, n
       const m = await messages(code, vpath, RULE);
       expect(m.length, vpath).toBeGreaterThan(0);
     }
+  });
+  it.each([
+    ['document', `const { document: d } = window; d.write(x);`],
+    ['insertAdjacentHTML', `const { insertAdjacentHTML: f } = el; f.call(el, 'beforeend', x);`],
+    ['setHTMLUnsafe', `const { setHTMLUnsafe } = el; setHTMLUnsafe.call(el, x);`],
+    ['writeln', `const { writeln } = el; writeln.call(el, x);`],
+    ['ownerDocument', `const { ownerDocument: d } = el; d.write(x);`],
+    ['contentDocument', `const { contentDocument } = frame; void contentDocument;`],
+  ])('F10: the destructuring refusal names the key %s', async (key, snippet) => {
+    const m = await messages(body(snippet, 'ts'), 'apps/web/src/lib/x.ts', RULE);
+    expect(m.length).toBeGreaterThan(0);
+    expect(m.some((x) => x.includes(key)), m.join(' | ')).toBe(true);
+    const s = await messages(body(snippet, 'svelte'), 'apps/web/src/routes/x.svelte', RULE);
+    expect(s.some((x) => x.includes(key)), s.join(' | ')).toBe(true);
   });
   it('bind:innerHTML in a .svelte file stays refused (the svelte block keeps its selector)', async () => {
     const [res] = await eslint.lintText(`<script lang="ts">\n  let h = '';\n</script>\n<div bind:innerHTML={h}></div>\n`, { filePath: join(root, 'apps/web/src/routes/x.svelte') });
