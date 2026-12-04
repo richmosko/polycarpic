@@ -1,6 +1,6 @@
 # POLY-107 validate gate (qa-engineer) — draft
 
-Status: started, not signed. Evidence below is from runs on the branch; the sign-off run is on the final tip.
+Status: drafted, not signed. Evidence below is from runs on the branch; the sign-off run is on the final tip.
 
 ## P6 (definers.json), as-was against as-now
 
@@ -17,11 +17,47 @@ Read at 61ec5d39 against 4f861e3a. The `has_role` entry now lists `poly_app, pol
 | 5 | Property test: trial balance zero (G2) | ledger-property (200+ operations, two entities, refused attempts, corrections, independent SQL sum, gapless numbers; seed logged) | Shown red: with both balance triggers dropped it fails at the first run (the raw unbalanced attempt commits); with them non-deferred it fails at once too. Three runs per test; the cost on CI should be read from the run of record. |
 | 6 | Tests: ARCH §3.2 invariants and the C-24 counter items | The files above, the pgtap and pin edits (P1 to P5), the matrix rows | The line-by-line map is in the next section. The C-24 chain items (head hash, verifier, line-after-chain trigger) are POLY-109 by the inventory, so they are outside this gate. |
 
-## Other open items before sign-off
+## Runs of record
 
-- Run of record by the builder: whole tests/db at e1dafb65, 2488 passed, 1 skipped. The skip is `tests/db/web-server-limits.test.ts`, the S6 slow-client measurement, `it.runIf(POLY_MEASURE_S6 === '1')`: an opt-in measurement, not a disabled check; it predates this loop and is the only runIf in tests/db.
-- A whole-folder run on the final tip, `pnpm pre-pr`, and tests/ci in a clean checkout; the lead's quiet-machine rule applies.
-- No UI in this loop, so no browser acceptance step; the acceptance run is the db suite plus packages/ledger on the deployed branch image in CI.
+| Run | Sha | Summary line | Note |
+|---|---|---|---|
+| whole tests/db (88 files), read by the lead from backend-107's log | 98f41622 | 2513 passed | the ENABLE ALWAYS change; apps/web built |
+| whole backup suite, CI's command `pnpm exec vitest run -c tests/infra/vitest.backup.config.ts` | 8be6325d | Test Files 8 passed (8), Tests 150 passed (150), Duration 606 s | the drill build (DR9, DR12); the 437 s of the red run had 39 reds that stopped early |
+| backup suite after the D1/D2 fix | _open_ | _open_ | devops-107 first, then qa on the pushed commit |
+| whole tests/db on the final tip, `pnpm pre-pr`, tests/ci in a clean checkout | _open_ | _open_ | the lead's quiet-machine rule applies |
+
+Skipped test, named: `tests/db/web-server-limits.test.ts`, the S6 slow-client measurement, `it.runIf(POLY_MEASURE_S6 === '1')`: an opt-in measurement that predates this loop, not a disabled check.
+
+## Mutants
+
+Every pin was shown red against a mutant on the build; the tables are in `red-run.md` (ledger: 38 + 10 + property mutants, F1/F2/key mutants, the four ENABLE ALWAYS mutants with their two isolation rows; drill: L1 to L5 removed, DR9 forced to SKIP, DR12 tripwire removed, both F8 catalog ties; the one survivor, the DR12 tie, got its own case).
+
+## The two reviews: must-fix items and where each was fixed
+
+| Review | Item | Fixed in | Proof |
+|---|---|---|---|
+| security-review (ledger) | F1 (a line on a committed entry, per-caller answers) | d907873a, frozen form ee01ad53 | ledger-rules F1 per-caller table and controls |
+| security-review | F2 (reversal check scoped to the entity) | d907873a | ledger-rules F2 case |
+| security-review | U1 (entity ids in insert order) | d907873a | packages/ledger entity-ids.test.ts |
+| security-review | replica mode (four triggers ENABLE ALWAYS) | 98f41622 | ledger-rules replica describe, ledger-tables pin 'A'; mutants in red-run.md |
+| drill review (8be6325d) | D1 (an unreadable ledger read must FAIL DR9, never abort the drill) | _open_ | tests/infra/backup/ledger-read.test.ts (16 red on 8be6325d, green after the fix) |
+| drill review | D2 follow-up (1,3,3 gap without the unique key) | _open_ | ledger-read.test.ts D2 case |
+
+## What this gate did NOT cover
+
+- The staging drill: the restore drill ran in the test stack (real backup.sh, archive-wal.sh, fake-b2), not against staging; POLY-116's first drill gate is later.
+- Follow-ups, not blocking: security-review U2 and U5, drill review D3 to D5.
+- The backup test files (tests/infra/backup/*.ts) sit outside tsc and eslint; a type or style slip there shows only at run time.
+- DR12 (the hash chain, C-24) is SKIP until POLY-109; a clean drill ends `DRILL INCOMPLETE: not checked: DR12`, exit 3, by ruling.
+- Backup job length: 606 s of tests alone against the lead's 13-minute budget for the job; set F's own cost is not isolated.
+
+## Open before sign-off
+
+- [ ] D1/D2 run: backup suite on the pushed fix, devops-107's run and qa's run.
+- [ ] Whole tests/db on the final tip (apps/web built), `pnpm pre-pr`, tests/ci clean checkout.
+- [ ] Gate not signed.
+
+No UI in this loop, so no browser acceptance step; the acceptance run is the db suite plus packages/ledger on the deployed branch image in CI.
 
 ## ARCH §3.2, line by line
 

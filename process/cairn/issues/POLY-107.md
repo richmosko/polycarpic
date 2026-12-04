@@ -18,12 +18,12 @@ packages/ledger and its database invariants (ARCH §3.2): journal_entry / journa
 
 ## Acceptance criteria
 
-- [ ] Balanced (Σ base_amount = 0, at least two lines) at commit; posted rows reject UPDATE, DELETE and TRUNCATE except poly_purge for the GUC entity.
-- [ ] actor_kind / actor_id forced by trigger (A-5); composite FK (entity_id, account_id).
-- [ ] entity_journal_counter and the numbering trigger (poly_journal, A-23): gapless under rollback; a caller-supplied number is overwritten; multi-entity transactions lock in entity_id order.
-- [ ] correctEntry() writes reversal and replacement in one transaction; posting_date_allowed() returns true.
-- [ ] Property test: the trial balance is zero after random postings (G2).
-- [ ] Tests: ARCH §3.2 invariants and the C-24 counter items.
+- [x] Balanced (Σ base_amount = 0, at least two lines) at commit; posted rows reject UPDATE, DELETE and TRUNCATE except poly_purge for the GUC entity. — tests/db/ledger-tables.test.ts: balanced at commit (C-22, G1); tests/db/ledger-append-only.test.ts: R1 refusal for every role, R14 per-role TRUNCATE, X1 and R2 purge (built as crossing X1: the row's entity is tombstoned and current_user is poly_purge, no setting read; lead's comment c58ef664)
+- [x] actor_kind / actor_id forced by trigger (A-5); composite FK (entity_id, account_id). — tests/db/ledger-rules.test.ts: forced actor (C-23, A-5); the composite same-entity keys (G2)
+- [x] entity_journal_counter and the numbering trigger (poly_journal, A-23): gapless under rollback; a caller-supplied number is overwritten; multi-entity transactions lock in entity_id order. — tests/db/ledger-numbering.test.ts: gapless numbering per entity, concurrency; tests/db/ledger-posting.test.ts: postEntries: insert order and lock order (X4)
+- [x] correctEntry() writes reversal and replacement in one transaction; posting_date_allowed() returns true. — tests/db/ledger-posting.test.ts: correctEntry (assertion 16); tests/db/ledger-mirror.test.ts: posting_date_allowed (X3, assertion 17)
+- [x] Property test: the trial balance is zero after random postings (G2). — tests/db/ledger-property.test.ts: the trial balance is zero after random postings
+- [x] Tests: ARCH §3.2 invariants and the C-24 counter items. — process/cairn/reviews/POLY-107/gate.md: ARCH §3.2 line by line; tests/db/ledger-numbering.test.ts: the counter and its creation (R3, R11)
 
 ## Comments
 
