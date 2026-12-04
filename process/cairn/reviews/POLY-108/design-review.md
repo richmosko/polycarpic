@@ -26,6 +26,14 @@ Data differs by fixture only (4 accounts: no Roth IRA or Savings; the card is na
 
 **(d) Crypto Wallet cash $0.00 and the card's cash "—": match.** Drawn that way. The wallet is an asset account with a cash sub-account whose balance is zero, so it shows `$0.00`; a card has no cash sub-account, so cash does not apply and shows "—" (`aria-label="Not applicable"`).
 
+## One rule for the totals, (a) and (c) together
+
+The spec's words (§ Custodial Accounts, "A credit card is a liability"): "In a group header the negative nets into market and book value, and cash stays the cash of the group's asset accounts. The totals card sums asset accounts only, which is the figure Allocation reads, and a line under it states what is owed on credit cards and the net."
+
+So, for builders and qa:
+- **Group header:** market and book sum every account in the group, cards included as negatives; cash sums the group's asset accounts only, and a group with no asset account (the Credit cards type group) shows cash "—". Market shows "—" only when an account in the group holds anything but cash.
+- **Totals card:** market, book, cash and Unrealized sum asset accounts only; the owed line states the cards and the net. Market and Unrealized show "—" only when an asset account holds anything but cash, and then the prices line shows and the owed line ends "net book value". With no asset account the four figures are `$0.00`, no prices line, and the owed line ends "net" (must-fix (a)).
+
 ## Must-fix for the build
 
 1. (a) above: an entity with no asset account shows `$0.00` totals, no prices line, and the plain "net" owed line.
