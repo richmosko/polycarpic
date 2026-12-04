@@ -134,3 +134,18 @@ ledger-rules on the current build: 41 passed, 6 red, each red because the bad en
 - non-mirror reversal commits (wanted 23514 "does not mirror <original>").
 
 Pin as-was and as-now: `ledger-tables.test.ts`, "the two balance triggers are constraint triggers": tgenabled as-was `'O'` for journal_entry_20_lines and journal_line_20_balanced, as-now `'A'` (the review's replica-mode change makes all four entry triggers ALWAYS). It is red on the current build until the builder's change lands. Mutant for each trigger after the change: the trigger back to ENABLE (origin).
+
+## ENABLE ALWAYS on the four entry triggers: mutants against 98f41622 (qa-107)
+
+Each trigger set back to origin (ENABLE) in a copy of 0034; ledger-rules and ledger-tables. Unmutated: ledger-rules 49 passed.
+
+| Mutant | Result | Red rows |
+|---|---|---|
+| journal_entry_10_stamp at origin | 62 passed, 3 red | catalog pin; no user in context commits; the stamp does not force the number (9001 stored) |
+| journal_entry_20_lines at origin | 63 passed, 4 red | catalog pin; "lines alone" one-line entry commits; ledger-tables pin; the "balanced alone" row (see note) |
+| journal_entry_30_mirror at origin | 63 passed, 2 red | catalog pin; non-mirror reversal commits |
+| journal_line_20_balanced at origin | 64 passed, 3 red | catalog pin; "balanced alone" unbalanced entry commits; ledger-tables pin |
+
+First run (before the two isolation rows existed): the lines and balanced mutants turned only the catalog pin red, because the two balance triggers run the same check at commit and each covers the other. The two "alone" rows (the other trigger disabled by name in the transaction, as R13's second-layer case does) isolate each; both are green on the build and each is red on its own mutant.
+
+Note: a red isolation row commits, so its DISABLE of the other trigger persists in that file's database and turns the next isolation row red as well. That follows only an already-red row; on the build nothing persists.

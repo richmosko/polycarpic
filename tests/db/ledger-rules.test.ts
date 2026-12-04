@@ -480,6 +480,30 @@ describe('replica mode: the entry triggers fire (ENABLE ALWAYS)', () => {
     } finally { await c.end(); }
     expect(Number(one(`SELECT count(*) FROM public.journal_line WHERE entity_id = '${e}'`)[0])).toBe(0);
   });
+  // Each balance trigger is a second layer for the other (both run the same check at commit), so one back at origin is invisible to the rows above.
+  // The other is switched off by name in this rolled-back transaction, so only the trigger under test can refuse (as R13's second-layer case does).
+  // Mutant: journal_entry_20_lines at origin: the one-line entry commits.
+  it('journal_entry_20_lines alone (the line-side trigger disabled by name): a one-line entry is refused 23514 "has fewer than two lines"', async () => {
+    const { e, a } = await fresh();
+    const c = await replica();
+    try {
+      await c.q('ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_20_balanced');
+      const id = (await c.q(ENTRY, [e, 9006, O, null]))[0].id;
+      await line(c, id, e, a.cash, 1, '1.0000');
+      expect(await failOf(c.commit())).toMatchObject({ code: '23514', message: `journal entry ${id} has fewer than two lines` });
+    } finally { await c.end(); }
+  });
+  // Mutant: journal_line_20_balanced at origin: the unbalanced entry commits.
+  it('journal_line_20_balanced alone (the entry-side trigger disabled by name): an unbalanced entry is refused 23514 "is not balanced"', async () => {
+    const { e, a } = await fresh();
+    const c = await replica();
+    try {
+      await c.q('ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_20_lines');
+      const id = (await c.q(ENTRY, [e, 9007, O, null]))[0].id;
+      await line(c, id, e, a.cash, 1, '3.0000'); await line(c, id, e, a.sales, 2, '-2.0000');
+      expect(await failOf(c.commit())).toMatchObject({ code: '23514', message: `journal entry ${id} is not balanced` });
+    } finally { await c.end(); }
+  });
   // Mutant: journal_entry_30_mirror left ENABLE: a reversal that does not mirror its original commits.
   it('a reversal that does not mirror its original (balanced, but 5 and -5 against 2 and -2): 23514 "journal entry <id> does not mirror <original>"', async () => {
     const { e, a } = await fresh();
