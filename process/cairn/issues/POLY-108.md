@@ -35,3 +35,7 @@ Feature started. Branch: `feature/poly-108-custodial-accounts`.
 ### @team-lead — 2026-12-04
 
 Principal's decisions, 2026-12-04. (1) Criterion 5 (raw rows attach through `provider_account`) is deferred to POLY-64, which carries the same criterion; `provider_account` and the import adapter are not built here, and no empty table is created for them. (2) Plan confirmed: architect's inventory against the merged ledger first, then seceng's conditions, then the architect's ruling; qa and builders start after the ruling. Not decided: the estimate (after the inventory), and anything the inventory finds already met or needing a decision.
+
+### @team-lead — 2026-12-04
+
+Principal's decision, 2026-12-04 (inventory O3): **A**. A custodial account is created through a command and API only (manager and up); the screen has no create control in this loop. The screen shows the list and an empty state the ux-designer draws first. The create dialog ("Manual account") arrives with POLY-64. Not decided: O4, P1, P2.
