@@ -264,6 +264,7 @@ describe('custodialSummary and natureTotals (items 6, 9, 10, 11)', () => {
   const sum = (asOf: string) => f.tenant(V, (tx) => L.custodialSummary(tx, e, asOf));
   beforeAll(async () => {
     e = await ent();
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${V}', 'viewer')`, f.db); // scratchEntity seats the owner only: V reads the summary as a viewer of e
     bro = (await mk(O, e, { name: 'Brokerage', institution: 'Custodian X', accountType: 'brokerage', numberLast4: '4821' })).id;
     chk = (await mk(O, e, { name: 'Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: '1234' })).id;
     card = (await mk(O, e, { name: 'Visa', institution: 'Bank Y', accountType: 'credit_card', numberLast4: '2208' })).id;
@@ -322,7 +323,8 @@ describe('custodialSummary and natureTotals (items 6, 9, 10, 11)', () => {
     const e3 = await ent();
     await mk(O, e3, { accountType: 'tax_authority', institution: 'IRS' });
     expect(await f.tenant(O, (tx) => L.custodialSummary(tx, e3, '2026-06-30'))).toEqual([]);
-    expect(await f.tenant(O, async (tx) => L.custodialSummary(tx, await ent(), '2026-06-30'))).toEqual([]);
+    const none = await ent(); // made before the transaction opens: an entity cannot be created inside a session
+    expect(await f.tenant(O, (tx) => L.custodialSummary(tx, none, '2026-06-30'))).toEqual([]);
   });
   it('a non-member reads [] (RLS filters, nothing leaks)', async () => {
     expect(await f.tenant(X, (tx) => L.custodialSummary(tx, e, '2026-06-30'))).toEqual([]);
