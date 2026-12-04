@@ -116,8 +116,9 @@ describe('the backfill equals the trigger, and the migration cleans up (item 2, 
   });
   // Mutant: a backfill that seeds a tombstone (the 0034 counter test's twin).
   it('the tombstone has no chart', () => { expect(accounts(m.db, T)).toBe(0); });
-  it('every backfilled row carries its own entity id: 15 rows per live entity, 30 in total', () => {
-    expect(n(m.db, `SELECT count(*) FROM public.ledger_account`)).toBe(30);
+  it('every backfilled row carries its own entity id: 15 rows per live entity, 30 for the two, none anywhere else but the entity made after', () => {
+    expect(n(m.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id IN ('${L1}', '${L2}')`)).toBe(30);
+    expect(n(m.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id NOT IN ('${L1}', '${L2}') AND entity_id <> coalesce((SELECT id FROM public.entity WHERE name = 'After'), '${L1}')`)).toBe(0);
   });
   // Mutants: the temporary policies or grants left behind (M1: no SELECT on ledger_account, no *_backfill policy anywhere on entity or ledger_account).
   it('poly_journal holds no SELECT of any kind on entity or ledger_account, no *_backfill policy remains, no CREATE on app', () => {

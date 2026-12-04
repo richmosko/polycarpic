@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // the service's JSON log lines, collected (pino writes to the descriptor, not process.stdout.write)
 const sunk = vi.hoisted(() => ({ lines: [] as string[] }));
-vi.mock('@poly/config/log', async (orig) => {
+vi.mock('../../packages/config/src/log.ts', async (orig) => {
   const m: any = await orig();
   return { ...m, createLogger: (o: any) => m.createLogger({ ...o, stream: new Writable({ write(c, _e, cb) { sunk.lines.push(String(c)); cb(); } }) }) };
 });
@@ -60,10 +60,14 @@ describe('POST: create', () => {
   it('the canary as numberLast4 is 400 {"code":"invalid"}, leaves no row, and appears in no log line [red if: it is truncated, stored or logged]', async () => {
     const w = await world();
     sunk.lines.length = 0;
+    expect((await post(w.owner.handle, w.e, good({ numberLast4: 'AB12' }))).status).toBe(201);
+    expect(sunk.lines.length, 'the log capture works (a create logs a line): without this the not-contain checks below prove nothing').toBeGreaterThan(0);
+    sunk.lines.length = 0;
+    const before = custodials(w.e);
     const r = await post(w.owner.handle, w.e, good({ numberLast4: CANARY }));
     expect(refusal(r)).toEqual(refused(400, 'invalid'));
     expect(r.text).toBe('{"code":"invalid"}');
-    expect(custodials(w.e)).toBe(0);
+    expect(custodials(w.e)).toBe(before);
     const logged = uuidless(sunk.lines.join('\n'));
     expect(logged).not.toContain(CANARY);
     expect(logged).not.toContain('1234');
@@ -73,7 +77,7 @@ describe('POST: create', () => {
     ['a 3-character mask', good({ numberLast4: '123' })], ['a 5-character mask', good({ numberLast4: '12345' })], ['a mask with a symbol', good({ numberLast4: '12-4' })],
     ['an unknown account type', good({ accountType: 'loan' })], ['a missing name', { institution: 'I', accountType: 'checking' }],
     ['a missing institution', { name: 'N', accountType: 'checking' }], ['an empty name', good({ name: '' })], ['an 81-character name', good({ name: 'x'.repeat(81) })],
-    ['a control character in the name', good({ name: 'a\u0007b' })], ['a bidi character in the institution', good({ institution: 'a‮b' })],
+    ['a control character in the name', good({ name: 'a\u0007b' })], ['a bidi character in the institution', good({ institution: 'a\u202Eb' })],
     ['a numeric mask', good({ numberLast4: 1234 })], ['a body that is an array', [good()]], ['an id in the body', good({ id: '00000000-0000-4000-8000-000000000001' })],
   ])('%s is 400 {"code":"invalid"} and creates nothing [red if: the schema is not strict or a bound is missing]', async (_l, body) => {
     const w = await world();

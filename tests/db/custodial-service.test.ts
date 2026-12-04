@@ -15,7 +15,7 @@ const mk = (uid: string, entityId: string, i: object) => f.tenant(uid, (tx) => L
 const ent = (owner = O) => scratchEntity(f, owner);
 /** The ledger sub-accounts of a custodial, [number, name, parent number, class, side, nature, currency], by number. */
 const subs = (cust: string) => rows(`SELECT a.number, a.name, p.number, a.class, a.normal_side, a.nature_class, a.currency FROM public.ledger_account a
-  JOIN public.ledger_account p ON p.id = a.parent_id WHERE a.custodial_account_id = '${cust}' ORDER BY a.number`);
+  JOIN public.ledger_account p ON p.id = a.parent_id WHERE a.custodial_account_id = '${cust}' ORDER BY a.number`).map((r) => r.map((c) => (c === '' ? null : c))); // psql -At prints null as an empty string
 const nameOf = (cust: string, nature: string) => one(`SELECT name FROM public.ledger_account WHERE custodial_account_id = '${cust}' AND nature_class = '${nature}'`);
 const custCount = (e: string) => count(`SELECT count(*) FROM public.custodial_account WHERE entity_id = '${e}'`);
 const acctCount = (e: string) => count(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}'`);

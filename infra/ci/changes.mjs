@@ -32,8 +32,9 @@ export const DB_AREAS = {
     paths: [/^packages\/tenancy\//, /^tests\/db\/pgtap\//,
       // POLY-107: the ledger files import packages/ledger, so a change there runs them
       /^packages\/ledger\//,
+      // POLY-108: custodial-api runs the Custodial Accounts page load (apps/web/src/routes/custodial-accounts)
       // POLY-129: entities-api runs web's real hooks and /api/v1 entity routes, which enter by @poly/auth/web
-      /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/routes\/invitation\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\/src\/web/],
+      /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/routes\/invitation\//, /^apps\/web\/src\/routes\/custodial-accounts\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\/src\/web/],
   },
   migrate: {
     tests: T(['checks', 'connection', 'migrate-run-helper', 'pgtap-membership', 'gate-check-membership', 'gate-check-role-setting', 'migration-0017', 'migration-0022', 'migration-0031', 'runner', 'template-clone']),
