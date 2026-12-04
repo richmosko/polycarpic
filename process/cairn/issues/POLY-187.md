@@ -29,3 +29,8 @@ Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the 
 - [ ] `infra/ci/*` ships in the runtime image although the app runs none of it (Dockerfile copies the build stage's whole `/app`; `.dockerignore` does not drop `infra/`). seceng: P3, least privilege, not a hole.
 - [ ] The Compose pin (`infra/deploy/compose-version` 5.7.1) against Docker Desktop's 5.8.1 on the Principal's Mac: `pnpm pre-pr`'s Compose step fails locally. Moving the pin touches the checksums, the staging box, test fixtures and INFRA; 5.8.x is unmeasured against the policy lint.
 - [ ] Every other OPEN row of the two POLY-143 inventories (container-suite lock, redundancy audit, cost attribution and loop caps).
+
+## Found in POLY-184 (seceng's notes, both fail safe)
+
+- [ ] F11: every worktree on one machine builds the same local image tag `polycarpic:ci`, so another worktree's build between pre-pr's build and its check would be the image checked. pre-pr checks the image id its own build step produced.
+- [ ] F14: pre-pr's match for the `tests/layers` covering step compares the whole `run:` body, and the real `ci.yml` step has two lines, so layers readers are always named not run even when lint runs them. Match one line, and give the test fixture the real step body (`tests/ci/pre-pr-readers-lint-covered.test.ts`).
