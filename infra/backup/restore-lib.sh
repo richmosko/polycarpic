@@ -259,3 +259,67 @@ scratch_report() {
   echo "scratch container: $SC"
   echo "connect: docker exec -it $SC psql -U postgres"
 }
+
+# The drill's ledger checks (POLY-107, security-conditions R15/R15a), in restore-lib.sh so drill.sh and the tests can source it (which plant a database in a
+# running Postgres container and call ledger_check on it; LEDGER_DB names the database, default polycarpic). No side effects on sourcing.
+# The caller defines `res <PASS|FAIL|SKIP> <id> <text>`, which writes the result line.
+#   ledger_exists <container>                       prints 1 when any of the four ledger tables is in public, else 0
+#   ledger_check <dump|base> <container> <T> [why]  one DR9 line; <T> is the drill start or the --before cutoff (UTC ISO), <why> its name in the L5 text
+
+# ---- the ledger checks (POLY-107, security-conditions R15/R15a): DR9 on each restored instance as postgres (RLS does not hide rows), DR12 the hash chain.
+LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
+# the ruled triggers, table:name; every one is ENABLE ALWAYS (a superuser in replica mode must be refused too)
+LEDGER_TRIGGERS='journal_entry:journal_entry_05_refuse journal_entry:journal_entry_90_append_only journal_entry:journal_entry_91_no_truncate
+journal_line:journal_line_05_refuse journal_line:journal_line_90_append_only journal_line:journal_line_91_no_truncate
+entity_journal_counter:entity_journal_counter_05_refuse entity_journal_counter:entity_journal_counter_90_append_only entity_journal_counter:entity_journal_counter_91_no_truncate
+ledger_account:ledger_account_05_refuse ledger_account:ledger_account_90_append_only ledger_account:ledger_account_91_no_truncate
+entity:entity_90_journal_counter journal_line:journal_line_10_open_entry journal_entry:journal_entry_10_stamp
+journal_entry:journal_entry_20_lines journal_entry:journal_entry_30_mirror journal_line:journal_line_20_balanced'
+# ledger_exists <container>: 1 when any ledger table is in the catalog
+ledger_exists() {
+  docker exec -i "$1" psql -U postgres -X -tA -d "${LEDGER_DB:-polycarpic}" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in ('journal_entry','journal_line','ledger_account','entity_journal_counter')" | awk '{ print ($1 > 0) ? 1 : 0 }'
+}
+# ledger_check <dump|base> <container>: one DR9 line for the instance; L0 to L4, and L5 on the base only (the dump is a nightly snapshot)
+ledger_check() {
+  local inst=$1 c=$2 LEDGER_T=$3 LEDGER_TWHY=${4:-drill start} mode bad='' missing n e entries lines k tb want t m newest verdict mins
+  q() { docker exec -i "$c" psql -U postgres -X -tA -d "${LEDGER_DB:-polycarpic}" -c "$1"; }
+  missing=$(q "select concat_ws(', ', $(for t in $LEDGER_TABLES; do printf "case when to_regclass('public.%s') is null then 'public.%s' end, " "$t" "$t"; done | sed 's/, $//'))")
+  if [ -n "$missing" ]; then res FAIL DR9 "$inst: the restored database has no $missing, so there is nothing to check"; return; fi
+  n=$(q "select count(*) from (select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0) x")
+  if [ "$n" != 0 ]; then
+    bad="${bad:+$bad; }L1 $n entries do not balance or have fewer than two lines"
+    q "select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0" >&2
+  fi
+  n=$(q "select count(*) from (select entity_id from public.journal_line group by entity_id having sum(base_amount) <> 0) x")
+  if [ "$n" != 0 ]; then bad="${bad:+$bad; }L2 $n entities have a non-zero trial balance"; fi
+  n=$(q "select count(*) from (select entity_id from public.journal_entry group by entity_id having min(journal_number) <> 1 or max(journal_number) <> count(*)) x")
+  if [ "$n" != 0 ]; then bad="${bad:+$bad; }L3 numbers are not 1..n without a gap in $n entities"; fi
+  n=$(q "select count(*) from public.entity en where en.purged_at is null and not exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id)")
+  if [ "$n" != 0 ]; then bad="${bad:+$bad; }L3 $n live entities have no counter row"; fi
+  n=$(q "select count(*) from public.entity_journal_counter k join public.entity en on en.id = k.entity_id where en.purged_at is null and k.last_number <> coalesce((select max(journal_number) from public.journal_entry j where j.entity_id = k.entity_id), 0)")
+  if [ "$n" != 0 ]; then bad="${bad:+$bad; }L3 the counter is not in step with the newest number in $n entities"; fi
+  n=$(q "select count(*) from public.entity en where en.purged_at is not null and (exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id) or exists (select 1 from public.journal_entry j where j.entity_id = en.id))")
+  if [ "$n" != 0 ]; then bad="${bad:+$bad; }L3 $n tombstoned entities hold a counter row or journal rows"; fi
+  k=0; missing=''
+  for t in $LEDGER_TRIGGERS; do
+    want=${t#*:}; tb=${t%%:*}
+    mode=$(q "select coalesce((select tgenabled::text from pg_trigger where tgrelid = 'public.$tb'::regclass and tgname = '$want' and not tgisinternal), 'absent')")
+    if [ "$mode" = A ]; then k=$((k + 1)); else missing="${missing:+$missing, }$tb.$want (mode $mode)"; fi
+  done
+  if [ -n "$missing" ]; then bad="${bad:+$bad; }L4 a ledger trigger is missing or not ENABLE ALWAYS: $missing"; fi
+  e=$(q "select count(*) from public.entity where purged_at is null"); entries=$(q "select count(*) from public.journal_entry"); lines=$(q "select count(*) from public.journal_line")
+  # L5 (R15a): the newest entry within [T - 20 min, T + 5 min]; the base only. min is minutes before T (negative: after).
+  # the window edges are inclusive and compared on full timestamps; <m> is whole minutes, never negative: rounded down in a PASS, up in a FAIL
+  IFS='|' read -r newest mfl mce dir verdict < <(q "select coalesce(to_char(max(created_at) at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), 'none'), coalesce(floor(abs(extract(epoch from (timestamptz '$LEDGER_T' - max(created_at)))) / 60)::text, ''), coalesce(ceil(abs(extract(epoch from (timestamptz '$LEDGER_T' - max(created_at)))) / 60)::text, ''), case when max(created_at) <= timestamptz '$LEDGER_T' then 'before' else 'after' end, case when max(created_at) is null then 'none' when max(created_at) < timestamptz '$LEDGER_T' - interval '20 minutes' then 'old' when max(created_at) > timestamptz '$LEDGER_T' + interval '5 minutes' then 'future' else 'ok' end from public.journal_entry")
+  m=''
+  if [ "$inst" = base ]; then
+    case "$verdict" in
+      ok) m=" ($mfl min $dir $LEDGER_T, $LEDGER_TWHY)" ;;
+      old) bad="${bad:+$bad; }L5 newest entry $newest is $mce min before $LEDGER_T ($LEDGER_TWHY), beyond the 20-minute window" ;;
+      future) bad="${bad:+$bad; }L5 newest entry $newest is $mce min after $LEDGER_T ($LEDGER_TWHY)" ;;
+      none) bad="${bad:+$bad; }L5 no journal entries, so the 20-minute window cannot be checked (newest entry none)" ;;
+    esac
+  fi
+  if [ -n "$bad" ]; then res FAIL DR9 "$inst: $bad; newest entry $newest"
+  else res PASS DR9 "$inst: $e entities, $entries entries, $lines lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, $k ledger triggers armed; newest entry $newest$m"; fi
+}
