@@ -488,7 +488,7 @@ const isDocument = (n) =>
   n.type === 'Identifier' ? n.name === 'document'
     : n.type === 'MemberExpression' ? DOCUMENT_NAMES.has(memberName(n))
     : n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && memberName(n.callee) === 'open' && isDocument(n.callee.object);
-const DESTRUCTURED = new Set([...SINK_NAMES, 'document', 'write', 'writeln']);
+const DESTRUCTURED = new Set([...SINK_NAMES, 'document', 'ownerDocument', 'contentDocument', 'write', 'writeln']);
 
 const noHtmlSink = {
   meta: { type: 'problem', schema: [] },
@@ -519,7 +519,7 @@ const noHtmlSink = {
       },
       Property(node) {
         // F4: an object pattern may not pull out the document, write, writeln or a sink name
-        if (node.parent.type === 'ObjectPattern' && !node.computed && node.key.type === 'Identifier' && DESTRUCTURED.has(node.key.name)) report(node.key, `Destructuring `);
+        if (node.parent.type === 'ObjectPattern' && !node.computed && node.key.type === 'Identifier' && DESTRUCTURED.has(node.key.name)) report(node.key, `Destructuring ${node.key.name}`);
         if (node.parent.type !== 'ObjectExpression' || node.computed) return;
         if (node.key.type === 'Identifier' && SINK_NAMES.has(node.key.name)) report(node.key, `The key ${node.key.name}`);
       },
