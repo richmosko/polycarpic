@@ -237,3 +237,38 @@ Read: `infra/backup/restore-lib.sh` (`ledger_exists`, `ledger_check`) and `infra
 - **D3.** The tombstone part checks the counter and `journal_entry`, but not `journal_line` or `ledger_account`. R15 says "no counter row and no journal rows". Lines without entries cannot survive the composite FK, so this is defence in depth: add `journal_line`, and, as information rather than a ruled failure, `ledger_account`.
 - **D4.** The minute count truncates to whole seconds before rounding up. An entry 20 min 0.4 s before `T` FAILs (the comparison is exact) but prints `20 min before … beyond the 20-minute window`. Round up from the untruncated difference in FAIL texts. This is cosmetic.
 - **D5.** L4 does not report a trigger that is not on the list (an extra trigger planted on a ledger table). No ruling asked for it. Worth a line when POLY-109 adds the chain triggers and the list changes anyway.
+
+## Drill fix review (bc6dd813)
+
+Read: `git diff 8be6325d bc6dd813 -- infra` (`restore-lib.sh`, `drill.sh`, `infra/README.md`) against D1, D2 and R15 6b @ 640d44e9, and qa's `tests/infra/backup/ledger-read.test.ts` @ 2e45fad0. Nothing was run.
+
+**D1: met.**
+- **`q` cannot fail the shell.** `… -c "$1" || echo '?ERR'`. With a single `-c` statement, psql prints no rows before an error, so the value is exactly `?ERR` or the real result.
+- **No unreadable value reads as a pass, a zero or an empty set:**
+  - **L0 tables:** `?ERR` → `<inst>: L0 could not be read; newest entry unknown`, standalone, then `return`.
+  - **L1 to L3:** through `chk`, where `''` or any non-digit → `unread`, only `0` passes, and digits → the ruled part. A `5` followed by `?ERR` on a new line is non-digit, so unread.
+  - **L3:** the four queries share `U3`, so any one unreadable gives `L3 could not be read` once, in place of every L3 part.
+  - **L4:** only `A` counts as armed. `D`, `O`, `R` and `absent` list the trigger; anything else (`?ERR`, empty) → `unread 4`, never a listed mode.
+  - **Summary counts:** the `e/entries/lines` pattern catches a non-digit and any empty field (`*/`, `*//*`, `/*`) → `L0 could not be read` as a part.
+  - **L5:** `read … || true`, then any verdict other than `ok|old|future|none` → `unread 5` and `newest=unknown`, on both instances (the check sits outside the `base` branch), as 6b requires.
+- **No path left that stops the drill under `set -e`.** Inside `ledger_check` every assignment takes `q` (which cannot fail), `k=$((…))` is an assignment, and `read` is guarded. `ledger_exists` assigns with `|| { echo 1; return; }`, and `drill.sh:183–184` add `|| echo 1`. So the block always reaches both DR9 lines, DR10–DR12, F6 and the verdict.
+- **`ledger_exists` unreadable → `1` (present).** Only an exact `0` reads as "no ledger". An error therefore never earns a SKIP; the instance goes to `ledger_check`, whose own reads FAIL. F8's call already had `|| echo 1`.
+- **The operator still sees the error.** `q` leaves stderr alone, so psql's or docker's own message reaches the drill's stderr. Only the result line carries the generic `could not be read`. `?ERR` never reaches a result line: every consumer maps it to the ruled text. Nothing new is printed beyond 6b.
+
+**D2: met.** The gap query adds `count(distinct journal_number) <> count(*)`.
+
+**qa's tests at 2e45fad0: they would catch most wrong builds, with four gaps.**
+- What they cover:
+  - every read once, with and without `set -e`, on both instances;
+  - a shim that proves it fired;
+  - exact texts;
+  - exactly one DR9 line per call;
+  - a real drill run with the end state as ruled (`FAIL`/`PASS`, DR10–DR12 printed, report written, `DRILL FAILED: DR9`, exit 1, not 2).
+- The failure hook lives in the test's docker shim only. Nothing in `infra/` reads `POLY107_FAIL_*`.
+- A wrong build that would still pass:
+  - **T1, before the merge, since it is the SKIP path 6b exists to close:** `ledger_exists` returning `0` on an unreadable catalog. No case fails `ledger_exists`. Add: shim-fail the `pg_class … relkind` call on both instances in a real drill, or call `ledger_exists` directly. Expect `1`, never a `SKIP DR9`.
+  - **T2, follow-up:** a build that honours only the first L3 query's failure. Fail each of the other three L3 queries once.
+  - **T3, follow-up:** a build that treats L4 as unreadable only when all 18 mode reads fail. Today the shim fails every `pg_trigger` call. Fail one trigger's read, for example a `failOn` naming `journal_entry_30_mirror`, and expect `L4 could not be read`.
+  - **T4, follow-up:** the entity and line counts. Only the entries count is failed. Also assert that `r.err` contains `simulated failure`, which pins that stderr still carries the underlying message.
+
+**Verdict:** the build at bc6dd813 meets D1 and D2. I hold **T1** as must-fix for the tests before the merge; T2 to T4 are follow-ups.
