@@ -82,8 +82,9 @@ describe('the mirror check (X2): a reversal must mirror its original, refused at
 describe('posting_date_allowed (X3, assertion 17)', () => {
   // the stub keeps the built parameter names (CREATE OR REPLACE refuses a rename)
   const FN = () => {
-    const names = must(`SELECT proargnames::text FROM pg_proc WHERE oid = 'app.posting_date_allowed(uuid, date)'::regprocedure`, f.db).rows[0][0]!.replace(/[{}]/g, '').split(',');
-    return `CREATE OR REPLACE FUNCTION app.posting_date_allowed(${names[0]} uuid, ${names[1]} date) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false $$`;
+    const raw = must(`SELECT coalesce(proargnames::text, '') FROM pg_proc WHERE oid = 'app.posting_date_allowed(uuid, date)'::regprocedure`, f.db).rows[0][0]!.replace(/[{}]/g, '');
+    const [n1, n2] = raw ? raw.split(',') : ['', ''];
+    return `CREATE OR REPLACE FUNCTION app.posting_date_allowed(${n1} uuid, ${n2} date) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false $$`;
   };
   it('returns true by default, for poly_journal; EXECUTE is held by poly_journal only', () => {
     const e = f.S.entity;
