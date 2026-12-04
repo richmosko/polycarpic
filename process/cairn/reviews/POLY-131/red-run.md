@@ -129,3 +129,18 @@ once on the build (no build change needed). Shown red against a mutant that swal
 
 F9, revised: the planted caller is a virtual `packages/db/src/pool-other.ts` (`callers(files, read)` takes a reader), so the test writes
 nothing to the tree. A virtual file without a lever call is not reported.
+
+## Unknown pool name; review of checks.test.ts:91
+
+- Red (`pool-seatbelts.test.ts`, 11 tests): `assertSchemaNotBehind` and `schemaStatus` given `poly_app`, `poly_worker`, `application`, an
+  empty string or `APP` throw an error whose message names `app`, `auth` and `worker` (and the refused value), not a `*PoolRefused` and
+  not SchemaBehindError. All three pools are configured with a wrong user in those tests, so opening any pool would throw its own
+  `*PoolRefused` instead: that is how "no pool opened" is shown. Positives: each of the three valid names reports `unreachable`
+  without throwing when there is no database (green).
+- Review of the one-token change at `tests/db/checks.test.ts:91` (`assertSchemaNotBehind('poly_app')` to `('app')`), as-was against
+  as-now. As-was: the argument was a role name, not a pool name, so the old ternary sent it to `workerPool()`; the guard ran on the
+  worker pool with the process env (`DATABASE_USER=poly_app`). It still proved what the five tests assert (current, ahead, behind,
+  diverged and missing-table states are read from the same query on any pool), but through a pool other than the one the comment
+  names, and it only worked because a worker pool had no user check. As-now: the app pool with `poly_app`, the pool the comment
+  ("both pools read it") and the real web start-up use. The assertions are untouched and still catch the same faults; the change makes
+  the test prove what it claims. Not run here (needs the container).

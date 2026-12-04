@@ -76,3 +76,36 @@ describe.each([
     await expect(schemaStatus(name)).resolves.toMatchObject({ state: 'unreachable' });
   });
 });
+
+// POLY-131 (CI on 9ff035e0): an unknown pool name is a programmer error. startup used to send any unknown string to the worker pool, so a
+// role name ('poly_app') opened the worker pool and N3-5 then refused it. The role argument is exhaustive: the error names the three
+// valid values and no pool is opened (all three are configured with a wrong user here, so opening any one would throw its own
+// *PoolRefused instead).
+describe('an unknown pool name', () => {
+  const WRONG = () => pool.configure({ app: env('poly_owner'), auth: env('poly_owner'), worker: env('poly_owner') });
+  const NAMES = ['poly_app', 'poly_worker', 'application', '', 'APP'];
+  it.each(NAMES)('assertSchemaNotBehind(%j) throws an error naming app, auth and worker, and opens no pool', async (bad) => {
+    WRONG();
+    const e = await assertSchemaNotBehind(bad as never).then(() => undefined, (x: unknown) => x);
+    expect(e, 'it threw').toBeInstanceOf(Error);
+    expect((e as Error).name).not.toMatch(/PoolRefused$/);
+    expect(e).not.toBeInstanceOf(SchemaBehindError);
+    for (const v of ['app', 'auth', 'worker']) expect((e as Error).message, v).toContain(v);
+  });
+  it.each(NAMES)('schemaStatus(%j) throws the same error and opens no pool', async (bad) => {
+    WRONG();
+    const e = await schemaStatus(bad as never).then(() => undefined, (x: unknown) => x);
+    expect(e, 'it threw').toBeInstanceOf(Error);
+    expect((e as Error).name).not.toMatch(/PoolRefused$/);
+    for (const v of ['app', 'auth', 'worker']) expect((e as Error).message, v).toContain(v);
+  });
+  it('the message names the value it refused', async () => {
+    WRONG();
+    const e = await schemaStatus('poly_app' as never).then(() => undefined, (x: unknown) => x);
+    expect((e as Error).message).toContain('poly_app');
+  });
+  it.each(['app', 'auth', 'worker'] as const)('positive: %s is a valid name; with no database it reports unreachable and does not throw', async (name) => {
+    pool.configure({ [name]: { ...env(`poly_${name}`), DATABASE_PORT: '1' } });
+    await expect(schemaStatus(name)).resolves.toMatchObject({ state: 'unreachable' });
+  });
+});
