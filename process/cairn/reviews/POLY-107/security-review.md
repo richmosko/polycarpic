@@ -272,3 +272,25 @@ Read: `git diff 8be6325d bc6dd813 -- infra` (`restore-lib.sh`, `drill.sh`, `infr
   - **T4, follow-up:** the entity and line counts. Only the entries count is failed. Also assert that `r.err` contains `simulated failure`, which pins that stderr still carries the underlying message.
 
 **Verdict:** the build at bc6dd813 meets D1 and D2. I hold **T1** as must-fix for the tests before the merge; T2 to T4 are follow-ups.
+
+**T1 closed (f066e738).** `tests/infra/backup/ledger-exists.test.ts` closes it.
+- Controls: the seeded database gives `1` and a database with no ledger gives `0`, and the shim does not fire.
+- The catalog read failing, with and without `set -e`, gives `1` and exit 0, **including for a database that truly has no ledger**.
+- A real drill with the ledger tables dropped on both copies and the first catalog read failing gives `FAIL, FAIL` on DR9, no `SKIP DR9`, `DRILL FAILED: … DR9` and exit 1. The "returns 0 on a read failure" mutant turns three of them red.
+- What it still lets through: the real-drill case asserts the kinds, not the DR9 texts. A build that reached `ledger_check` by another route would also pass. That is harmless here, because the unit cases pin `ledger_exists` itself.
+
+## Sign-off (seceng)
+
+- **Ledger:** reviewed through **98f41622**: 0033, 0034, `packages/ledger/src`, the definer allowlist, the pins and the ledger tests, with the F1, F2 and U1 fixes and every trigger `ENABLE ALWAYS`. Every ruling (§0–§8, R1–R15, X1–X7, P1–P8) is met. No must-fix is open.
+- **Drill:** scripts reviewed at **bc6dd813** (`infra/drill.sh`, `infra/backup/restore-lib.sh`), with tests at **f066e738**. DR9 L0–L5 per instance, DR12, F8 tied to the catalog, and D1 and D2 are met, and T1 is closed. No must-fix is open.
+- **SECURITY:** 1.36.0 at a9407220 states the built controls.
+- **Open follow-ups**, none blocking:
+  - U2: a replacement needs no reversal in the database;
+  - U5: lock order under raw SQL, a lint for journal SQL outside `packages/ledger`, and an idle-in-transaction timeout for `poly_app`;
+  - D3: tombstone lines and accounts;
+  - D4: sub-second rounding in the L5 FAIL text;
+  - D5: unlisted triggers;
+  - T2: the other three L3 reads;
+  - T3: one of the 18 trigger reads failing;
+  - T4: the entity and line counts, plus stderr carrying psql's message.
+- **Held for the Principal:** R15a's L5. Keep the "newest entry within 20 minutes" check in DR9 as worded, which fails every drill after 20 quiet minutes and on an empty ledger. Or move its purpose to DR4's restore-point check, which catches lost WAL on every run whether or not anyone posted.
