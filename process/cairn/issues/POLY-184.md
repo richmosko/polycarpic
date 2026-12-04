@@ -1,7 +1,7 @@
 ---
 id: POLY-184
 title: CI and test follow-ups 2
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [.github/workflows/ci.yml, infra/ci/**, tests/**, scripts/**, package.json, eslint.config.js, .claude/skills/finish-feature/**, docs/INFRA/**, docs/SECURITY/**, process/WORKFLOW.md, process/cairn/reviews/POLY-184/**, process/cairn/reviews/POLY-150/build-review.md, Dockerfile, .dockerignore, process/cairn/issues/POLY-184.md, process/cairn/issues/POLY-187.md, process/DECISIONS.md]
 labels: [ci, tooling]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/194
 created: 2026-12-03
 updated: 2026-12-03
 ---
@@ -66,3 +66,7 @@ Lead decisions after the inventory (02506e3b) and seceng's conditions (964b4fe2)
 - B4 limit leg: measure from the log first; cut setup only (S24), or record the explanation.
 
 Not decided here: anything about the Compose pin, the harness (POLY-187), or the privileged build job.
+
+### @team-lead — 2026-12-03
+
+PR opened: https://github.com/richmosko/polycarpic/pull/194. Awaiting Validate. Recorded lead decisions for this loop: deploy-real left as it is; buildx cache refused; limit-tests leg explained and left; the A3 reader step keeps the fail-closed selection and runs no file twice; seceng's F11 and F14 filed on POLY-187.

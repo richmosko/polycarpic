@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-184-ci-and-test-follow-ups-2`
 - **Started:** 2026-12-03
 - **Goal:** close the CI and test follow-ups left by POLY-143 and POLY-186, scope to be confirmed by the Principal.
-- **Status:** In Progress
+- **Status:** In Review — PR [#194](https://github.com/richmosko/polycarpic/pull/194)
 
 - **Next:** POLY-131 and the start of POLY-M2. POLY-143's web tidy-ups are on POLY-185. POLY-186 (main build fix) merged 2026-12-03 via PR [#193](https://github.com/richmosko/polycarpic/pull/193). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
