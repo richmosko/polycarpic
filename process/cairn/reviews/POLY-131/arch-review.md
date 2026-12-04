@@ -113,3 +113,15 @@ Read the four build commits and qa's tests; no container suite. One measurement:
 - HTML sink: one rule in both blocks; `bind:innerHTML` keeps its selector. Reading `outerHTML` and `Object.assign(new Error(…), { code })` pass.
 - L-2: the original error is thrown by identity and gains no property, `cause` or symbol. `release` gets the raw ROLLBACK error, and `startup.ts` gets the same fix. The tests cover every section 5 item for L-2, frozen and primitive throws included.
 - Contracts: none of the ARCH contracts named in section 3 is broken.
+
+### Re-review at af3e0279 (changes since 9ff035e0 only)
+
+| # | State |
+|---|---|
+| B1 | **Fixed.** The tag is matched in place by a sticky regex (`matchTag`) at all three sites: the lint copy's `stripComments` and `callArguments`, and the file check's `stripComments`. No fixed window or numeric bound is left in either copy (grep for `4096` and for `slice(i, i +`). Re-measured on the lint copy: a 5000-character tag now keeps the SET. sql-lexer.test.ts runs both copies on tags of 4094 to 20000 characters. |
+| B2 | **Fixed.** `Record<Kind, PoolName>`, no fallback; the `const` sits below the imports and the `Kind` type. |
+| B3 | Unchanged, as ruled; the ARCH text says "at most once". |
+| B4 | **Fixed.** `assertSchemaNotBehind` calls the role's pool getter first, so a `*PoolRefused` propagates unchanged; `schemaStatus` still never throws and still reports `unreachable`. pool-seatbelts.test.ts shows both for app and worker. The auth role takes the same line (`authPool` throws `AuthPoolRefused`) but has no case of its own; non-blocking. |
+| B5 | **Fixed.** db-index.ts imports `PoolConfig`, `configure` and `close` from the index under `@ts-expect-error`, so a re-export of any of them makes the probe fail to compile. |
+
+seceng's F1 (a carriage return ends a line comment) touches both copies alike. The lexer's other changes (`￿` written as an escape) agree across the copies. **Nothing in this review blocks.**
