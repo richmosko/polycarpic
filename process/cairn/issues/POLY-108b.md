@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
 assignee: architect
-paths: [process/cairn/reviews/POLY-108/**, docs/ARCH/**]
+paths: [process/cairn/reviews/POLY-108/**, docs/ARCH/**, packages/tenancy/permission-matrix.json]
 stage: plan
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 3
