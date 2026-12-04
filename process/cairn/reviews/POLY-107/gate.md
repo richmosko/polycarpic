@@ -1,6 +1,6 @@
 # POLY-107 validate gate (qa-engineer) — draft
 
-Status: drafted, not signed. Evidence below is from runs on the branch; the sign-off run is on the final tip.
+Status: SIGNED by qa-engineer on f066e738 (see the last section). Evidence below is from runs on the branch; the sign-off run is on the final tip.
 
 ## P6 (definers.json), as-was against as-now
 
@@ -24,7 +24,9 @@ Read at 61ec5d39 against 4f861e3a. The `has_role` entry now lists `poly_app, pol
 | whole tests/db (88 files), read by the lead from backend-107's log | 98f41622 | 2513 passed | the ENABLE ALWAYS change; apps/web built |
 | whole backup suite, CI's command `pnpm exec vitest run -c tests/infra/vitest.backup.config.ts` | 8be6325d | Test Files 8 passed (8), Tests 150 passed (150), Duration 606 s | the drill build (DR9, DR12); the 437 s of the red run had 39 reds that stopped early |
 | whole backup suite after the D1/D2 fix (devops-107's run was on f6958911: 159 passed, 8 test-side reds) | 2e45fad0 | Test Files 9 passed (9), Tests 167 passed (167), Duration 685 s | T1 (4 tests) added after: 4 passed alone |
-| whole tests/db on the final tip, `pnpm pre-pr`, tests/ci in a clean checkout | _open_ | _open_ | the lead's quiet-machine rule applies |
+| `pnpm pre-pr` (apps/web built first) | f066e738 | 20 steps ok, 1 FAILED: "The running Compose is the pinned one" (needs docker compose 5.7.1 per infra/deploy/compose-version; installed 5.8.1; known, not worked around); the rest left to CI by design | quiet machine |
+| tests/ci whole (`vitest -c tests/ci/vitest.config.ts`) | f066e738 | Test Files 54 passed (54), Tests 1317 passed (1317), Duration 96 s | pre-pr-gitleaks passed this time |
+| whole tests/db | 98f41622 (builder, read by the lead) | 2513 passed | product code unchanged since, apart from the two isolation rows in ledger-rules (49 passed there); the tip's db job is CI run 47306724790 |
 
 Skipped test, named: `tests/db/web-server-limits.test.ts`, the S6 slow-client measurement, `it.runIf(POLY_MEASURE_S6 === '1')`: an opt-in measurement that predates this loop, not a disabled check.
 
@@ -52,11 +54,13 @@ Every pin was shown red against a mutant on the build; the tables are in `red-ru
 - DR12 (the hash chain, C-24) is SKIP until POLY-109; a clean drill ends `DRILL INCOMPLETE: not checked: DR12`, exit 3, by ruling.
 - Backup job length: 606 s of tests alone against the lead's 13-minute budget for the job; set F's own cost is not isolated.
 
-## Open before sign-off
+## Sign-off
 
-- [x] D1/D2 run: backup suite on the pushed fix, devops-107's run and qa's run (2e45fad0, 167 passed).
-- [ ] Whole tests/db on the final tip (apps/web built), `pnpm pre-pr`, tests/ci clean checkout.
-- [ ] Gate not signed.
+- [x] D1/D2/T1 run: backup suite on 2e45fad0, 167 passed, 685 s; T1 4 passed.
+- [x] `pnpm pre-pr` and tests/ci on f066e738, above; the one pre-pr failure is the local Compose version against the pin, named.
+- [x] Both reviews' must-fix items closed (table above): F1, F2, U1, replica mode, D1; D2 and T1 done.
+- [x] The six acceptance criteria ticked in POLY-107.md with their proving tests.
+- Signed: qa-engineer, f066e738. Conditions: the CI run on the tip (47306724790) green, the db job for the final tip being CI's; follow-ups U2, U5, D3 to D5, T2 to T4 are filed by the lead and not part of this gate.
 
 No UI in this loop, so no browser acceptance step; the acceptance run is the db suite plus packages/ledger on the deployed branch image in CI.
 
