@@ -5,7 +5,9 @@
 //   node infra/ci/pre-pr.mjs                run the check on this repository's HEAD against origin/main
 //   node infra/ci/pre-pr.mjs --plan [--keys <csv>] [--cairn-run true|false|ledger] [--workflow <file>] [--jobs <csv>]
 //                                           print `<run|skip|refuse>\t<job>\t<step name>` for every step, in order; exit 2 when anything is refused
-//   options for a run: --repo <dir> --workflow <file> --keys <csv> --cairn-run <v> --no-install
+//   node infra/ci/pre-pr.mjs --readers --repo <dir> --changed <csv>
+//                                           print the test files that read a changed file by name (POLY-184 A3; infra/ci/readers.mjs), one per line
+//   options for a run: --repo <dir> --workflow <file> --keys <csv> --cairn-run <v> --no-install --changed <csv>
 //
 // The steps are DERIVED from .github/workflows/ci.yml (jobs.lint, jobs.cairn, jobs.guard), never listed here. Each step is put in one class:
 //   run     a `run:` step whose `if:` is true for the computed change keys;
@@ -21,6 +23,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { selectReaders } from './readers.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT_ROOT = join(HERE, '..', '..');
@@ -73,6 +76,8 @@ const parseArgs = (argv) => {
     const val = () => { if (i + 1 >= argv.length) throw new Refusal(`${k} needs a value`); i += 1; return argv[i]; };
     if (k === '--plan') a.plan = true;
     else if (k === '--no-install') a.install = false;
+    else if (k === '--readers') a.readers = true;
+    else if (k === '--changed') a.changed = val().split(',').map((x) => x.trim()).filter(Boolean);
     else if (k === '--keys') a.keys = val();
     else if (k === '--cairn-run') a.cairnRun = val();
     else if (k === '--workflow') a.workflow = val();
@@ -271,6 +276,12 @@ async function main() {
   const a = parseArgs(process.argv.slice(2));
   const keysFromArg = a.keys !== undefined ? new Set(a.keys.split(',').map((k) => k.trim()).filter(Boolean)) : undefined;
 
+  if (a.readers) {
+    const repo = a.repo ?? SCRIPT_ROOT;
+    for (const f of selectReaders(repo, a.changed ?? [])) console.log(f);
+    return;
+  }
+
   if (a.plan) {
     const wfPath = a.workflow ?? join(a.repo ?? SCRIPT_ROOT, '.github', 'workflows', 'ci.yml');
     const ctx = { runnerTemp: '<runner.temp>', mergeBase: '<merge-base>' };
@@ -348,6 +359,19 @@ async function main() {
       console.log(`pre-pr: pnpm install ok (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
     }
 
+    // POLY-184 A3: the tests that read a changed file by name (a pin test that reads a workflow as text). It only adds runs here; CI's own filters are unchanged.
+    let changedFiles = a.changed;
+    if (!changedFiles && mergeBase) {
+      const d = git(repo, 'diff', '--no-renames', '-z', '--name-only', mergeBase, head);
+      changedFiles = d.status === 0 ? d.stdout.split('\0').filter(Boolean) : [];
+    }
+    const readerTests = selectReaders(checkout, changedFiles ?? []);
+    const readerCi = readerTests.filter((f) => f.startsWith('tests/ci/'));
+    const readerOther = readerTests.filter((f) => !f.startsWith('tests/ci/'));
+    console.log(readerTests.length ? `pre-pr: reader tests: ${readerTests.length}\n${readerTests.map((f) => `  ${f}`).join('\n')}` : 'pre-pr: reader tests: none');
+    if (readerOther.length) console.log(`pre-pr: reader tests NOT run here (their own suites need a database or containers): ${readerOther.join(', ')}`);
+    if (readerCi.length && !a.install) console.log('pre-pr: reader tests NOT run (--no-install)');
+
     // This check is not CI: CI is never set, and an inherited one is dropped, so suites that must run on Linux in CI skip with their printed reason here.
     const { CI: _inheritedCi, ...hostEnv } = process.env;
     const baseEnv = {
@@ -370,6 +394,14 @@ async function main() {
         if (!res.ok) failures.push({ job, name: r.name, log, run: r.run });
       }
     }));
+    if (readerCi.length && a.install) {
+      const log = join(scratch, 'readers.log');
+      writeFileSync(log, '');
+      const run = `pnpm exec vitest run --config tests/ci/vitest.config.ts --exclude '.claude/**' ${readerCi.join(' ')}`;
+      const res = await runStep({ job: 'readers', name: 'Tests that read a changed file', run }, { ...baseEnv }, checkout, log);
+      console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} readers: Tests that read a changed file (${res.secs.toFixed(0)}s)`);
+      if (!res.ok) failures.push({ job: 'readers', name: 'Tests that read a changed file', log, run });
+    }
     // The scratch directory (with every step's log) is removed when the run ends, so a failed step's whole log is copied to the cache directory first.
     const keepDir = failures.length ? join(dirname(actionlintCacheDir()), 'pre-pr-logs', `${head.slice(0, 8)}-${Date.now()}`) : '';
     if (keepDir) mkdirSync(keepDir, { recursive: true, mode: 0o700 });
