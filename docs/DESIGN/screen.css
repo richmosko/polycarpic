@@ -1591,6 +1591,7 @@ table.data-table tr.opening td { color: var(--muted-foreground); font-style: ita
 .custodial-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .custodial-head .custodial-name { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
 .custodial-head .institution { font-size: 13px; font-weight: 400; color: var(--muted-foreground); }
+.custodial-head .custodial-name .mono { font-weight: 400; } /* the number mask */
 .custodial-head .custodial-balance { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; }
 .custodial-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .badge-warning-soft { background: color-mix(in srgb, var(--warning) 18%, var(--card)); color: var(--warning-foreground); border-color: color-mix(in srgb, var(--warning) 45%, var(--card)); }
