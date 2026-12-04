@@ -1,7 +1,7 @@
 ---
 id: POLY-186
 title: Main build: image check fix
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -35,3 +35,7 @@ Feature started. Branch: `feature/poly-186-main-build-image-check-fix`.
 ### @team-lead — 2026-12-03
 
 PR opened: https://github.com/richmosko/polycarpic/pull/193. Awaiting Validate. seceng accepts at 5fb82a75; the finish gate passed at 60aacbd9. Criterion 5 is verified on the push `build` run after the merge.
+
+### @team-lead — 2026-12-03
+
+Validate passed; merging via PR #193. Closing. Criterion 5 (the push `build` run on main green to its end) can only be shown after the merge; the lead watches that run and ticks it on the POLY-184 branch, or reopens this if it is red.
