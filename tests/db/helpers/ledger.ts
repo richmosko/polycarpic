@@ -18,6 +18,7 @@ export type LedgerFx = {
   S: Seed;
   tenant: <T>(uid: string, fn: (tx: Tx) => Promise<T>) => Promise<T>;
   q: (tx: Tx, text: string, p?: unknown[]) => Promise<any[]>;
+  rawQuery: (tx: Tx, text: string, p: unknown[]) => Promise<{ rowCount: number | null; rows: unknown[] }>;
   close: () => Promise<void>;
 };
 
@@ -35,7 +36,8 @@ export async function ledgerFixture(): Promise<LedgerFx> {
   const q = (tx: Tx, text: string, p?: unknown[]) => auth.clientOf(tx).query(text, p).then((x: any) => x.rows);
   const tenant = tenantBy(m, db, SID);
   const S = await seedTenancy({ db, tenant, q, provisionPerson });
-  return { db, S, tenant, q, close: async () => { await st?.close?.(); } };
+  const rawQuery = (tx: Tx, text: string, p: unknown[]) => auth.clientOf(tx).query(text, p);
+  return { db, S, tenant, q, rawQuery, close: async () => { await st?.close?.(); } };
 }
 
 export { ID };

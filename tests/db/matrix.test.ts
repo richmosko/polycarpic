@@ -1,5 +1,5 @@
 // POLY-84 criterion 10 (ruling R5) and POLY-62 ruling R6/R7: the SECURITY §4.2.1 permission matrix as data. Rows activate as
-// their tables (and required functions) land; after POLY-62 exactly six are active, pinned by id. The probes run in
+// their tables (and required functions) land; after POLY-62 exactly six are active, after POLY-107 eight (the two journal tables and the counter land), pinned by id. The probes run in
 // tenancy.test.ts, which owns the seeded fixture. A table that lands without a probe fails here; a table no row names and
 // no reviewed list covers fails here too (reverse coverage).
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,8 @@ let db: string;
 const row = (over: Partial<MatrixRow>): MatrixRow => ({
   id: 'canary', action: 'canary action', tables: ['public.qa_canary_rls'], cells: { viewer: 'deny', manager: 'allow', owner: 'allow' }, probe: null, ...over,
 });
-const ACTIVE_AFTER_POLY_62 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'member-remove-demote-self', 'membership-invite-raise', 'read-membership-list'];
+// POLY-107: post-split-group-correct goes active with journal_entry and journal_line; journal-counter-read is the new row for entity_journal_counter.
+const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-counter-read', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list'];
 
 beforeAll(() => {
   db = freshDb();
@@ -28,13 +29,13 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
   });
 
   // Mutation: any of the five rows' probe set back to null, or a typo in one of its table names, turns this red.
-  it('exactly the six POLY-62 rows are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
+  it('exactly the eight rows of POLY-62 and POLY-107 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
     const { rows } = loadMatrix();
     const { active, inactive, unresolved } = activeRows(db, rows);
     console.info(`permission matrix: ${active.length} active, ${inactive.length} inactive of ${rows.length}`);
     for (const id of inactive) console.info(`  inactive ${id}: ${unresolved[id].join(', ')}`);
     expect(missingProbes(active)).toEqual([]);
-    expect(active.map((r) => r.id).sort()).toEqual(ACTIVE_AFTER_POLY_62);
+    expect(active.map((r) => r.id).sort()).toEqual(ACTIVE_AFTER_POLY_107);
     expect(unresolved['founder-transfer']).toEqual(['app.transfer_founder']);
     expect(unresolved['read-books'], 'read-books names ledger_account, not BetterAuth\'s public.account').not.toContain('public.account');
   });

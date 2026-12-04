@@ -32,3 +32,12 @@ Each pin that passes at once on the build is shown red against its mutant, appli
 
 No build: 20 of 20 red by 42P01 (missing tables). Marker kind: the tree writes `session` for a signed-in user (0015, 0017 dropped `web`); the actor tests accept `session` and refuse `signup`, `auth`, `system:<job>`.
 Mutants to run on the build: role check after the counter UPDATE (viewer-holds-lock case, has_role-stub case); DEFAULT/coalesce actor; trigger reading app.actor; journal_line_10_open_entry dropped; xmin compared; single FK on account_id; single FK on entry_id; MATCH SIMPLE on the self-references.
+
+## Pinned test edited: tests/db/matrix.test.ts (as-was against as-now)
+
+| | As was | As now |
+|---|---|---|
+| active-row pin | `ACTIVE_AFTER_POLY_62`, six ids | `ACTIVE_AFTER_POLY_107`, eight ids: the six plus `post-split-group-correct` (journal_entry and journal_line land) and `journal-counter-read` (the new R9 row) |
+| everything else in the file | unchanged: probes required for every active row, reverse coverage, the unlisted list (the counter is not added to it), `read-books` not naming `public.account` | unchanged |
+
+Direction: a tightening (two more ids pinned, nothing exempted). The lead's text said "6 to 7"; the counter row is active too once its table exists, so eight. Mutant: either row's probe set to null, or the counter row missing, turns it red. tests/db/ledger-matrix.test.ts probes the two rows as four actors on its own fixture and carries a canary (a USING (true) SELECT policy on the counter turns the outsider red).
