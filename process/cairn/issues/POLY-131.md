@@ -1,7 +1,7 @@
 ---
 id: POLY-131
 title: Layer lint follow-ups
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -83,3 +83,7 @@ Form for the lint's hits on existing code, after seceng's ruling (`process/cairn
 ### @team-lead — 2026-12-03
 
 PR opened: https://github.com/richmosko/polycarpic/pull/195. Awaiting Validate.
+
+### @team-lead — 2026-12-03
+
+Validate passed; merging via PR #195. Closing.
