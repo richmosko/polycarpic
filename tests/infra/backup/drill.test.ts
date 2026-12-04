@@ -282,6 +282,19 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
     expect(last(r.out)).not.toMatch(/\bDR9\b/);
   }, 600_000);
 
+  it('F8 for DR12: a DR12 block that always prints SKIP, on a run where a hash-chain table exists, ends `DRILL FAILED: DR12` (exit 1): the SKIP is exempt only while no public.journal_chain exists', () => {
+    plant();
+    const MK = 'CREATE TABLE public.journal_chain ()';
+    let m = lap.mutantInfra('drill.sh', DUMP_LINE, `$1if restore_dump; then SC_DUMP=$SC; else SC_DUMP=''; fi; [ -z "$SC_DUMP" ] || ${inDump(MK)}`);
+    m = lap.mutantInfraFrom(m, 'drill.sh', BASE_LINE, `$1if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi; [ -z "$SC_BASE" ] || ${inBase(MK)}`);
+    m = lap.mutantInfraFrom(m, 'drill.sh', /if \[ "\$chain" = f \]; then/, 'if true; then');
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: m });
+    const c = checks(r.out);
+    expect(r.out).toMatch(/^SKIP DR12 /m); // the mutant did what it says
+    expect(c.DR12).toMatchObject({ kind: 'FAIL', text: expect.stringContaining('skipped without a failure') });
+    expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: expect.stringMatching(/^DRILL FAILED: .*\bDR12\b/) });
+  }, 600_000);
+
   it('the dump instance not restored (pg_restore fails): FAIL DR8 beside `FAIL DR9 "dump: no restored instance to check"`; the base line still runs and PASSES', () => {
     plant();
     const m = lap.mutantInfra('backup/restore-lib.sh', /pg_restore -U postgres --create -d postgres/, 'false');
