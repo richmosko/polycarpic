@@ -2,7 +2,7 @@
 // through db/startup, which only the three apps may import. No container. Identity based, not name based: an alias, a wrapper
 // object or a re-export under another name is still caught. Red on c7314bc7: index, db/auth and db/operator export both.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -88,10 +88,10 @@ describe('every caller moved: no test, app or package file reaches a lever throu
       .filter((f) => /\.(ts|mts|js|mjs)$/.test(f) && !SKIP.has(f));
   const IMPORTS_INDEX = /(?:from|import\()\s*['"](?:[^'"]*packages\/db\/src\/(?:index|auth|operator)\.ts|\.{1,2}\/(?:index|auth|operator)\.ts|@poly\/db(?:\/auth|\/operator)?)['"]/;
   const spec = String.raw`['"](?:[^'"]*packages\/db\/src\/(?:index|auth|operator)\.ts|\.{1,2}\/(?:index|auth|operator)\.ts|@poly\/db(?:\/auth|\/operator)?)['"]`;
-  const callers = (files: string[]): string[] => {
+  const callers = (files: string[], read: (f: string) => string = (f) => readFileSync(join(root, f), 'utf8')): string[] => {
     const bad: string[] = [];
     for (const f of files) {
-      const src = readFileSync(join(root, f), 'utf8');
+      const src = read(f);
       if (!IMPORTS_INDEX.test(src)) continue;
       // (1) a named import or a destructuring of the module that names a lever
       const named = new RegExp(String.raw`\{[^}]*\b(?:configure|close)\b[^}]*\}\s*(?:=\s*\(?\s*await\s+import\(\s*|from\s*)${spec}`);
@@ -113,15 +113,13 @@ describe('every caller moved: no test, app or package file reaches a lever throu
   it('no path prefix is skipped: the skip list is exact files that exist', () => {
     for (const f of SKIP) expect(existsSync(join(root, f)), f).toBe(true);
   });
-  it('a caller planted in a new packages/db/src/pool-other.ts is found (the plant is removed afterwards)', () => {
-    const plant = join(root, 'packages/db/src/pool-other.ts');
-    writeFileSync(plant, `import * as db from './index.ts';\nexport const stop = () => db.close();\n`);
-    try {
-      expect(callers(listFiles())).toEqual(['packages/db/src/pool-other.ts']);
-    } finally {
-      rmSync(plant, { force: true });
-    }
-    expect(existsSync(plant)).toBe(false);
+  it('a caller in a new packages/db/src/pool-other.ts is found (a virtual file: nothing is written to the tree)', () => {
+    const virtual = 'packages/db/src/pool-other.ts';
+    const text = `import * as db from './index.ts';\nexport const stop = () => db.close();\n`;
+    const files = [...listFiles(), virtual];
+    expect(callers(files, (f) => (f === virtual ? text : readFileSync(join(root, f), 'utf8')))).toEqual([virtual]);
+    // and the same file with no lever call is not reported
+    expect(callers([virtual], () => `import * as db from './index.ts';\nexport const w = db.withSession;\n`)).toEqual([]);
   });
   it('the scan finds the known forms (guard against a blind scan)', () => {
     const probe = `const m0 = await import('../../packages/db/src/index.ts');\nawait m0.close();\n`;

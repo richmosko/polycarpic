@@ -126,3 +126,6 @@ Mutants applied to the built tree one at a time and reverted; each went red by t
 `the auth pool requires DATABASE_USER=poly_auth`, not SchemaBehindError; `schemaStatus('auth')` still resolves `unreachable`. Green at
 once on the build (no build change needed). Shown red against a mutant that swallows the pool getter's refusal in
 `assertSchemaNotBehind` (3 tests red: app, worker, auth).
+
+F9, revised: the planted caller is a virtual `packages/db/src/pool-other.ts` (`callers(files, read)` takes a reader), so the test writes
+nothing to the tree. A virtual file without a lever call is not reported.
