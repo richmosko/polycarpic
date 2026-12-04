@@ -46,6 +46,12 @@ function tell(name: PoolName, client: object, err: unknown): void {
   }
 }
 
+/** A ROLLBACK that itself failed (POLY-131 L-2): reported once through the lost-connection channel as pool, type and SQLSTATE only. The
+ *  caller releases the client with the raw error so the pool destroys the backend; the error object goes nowhere else. */
+export function rollbackFailed(name: PoolName, client: object, err: unknown): void {
+  tell(name, client, err);
+}
+
 function survive(name: PoolName, pool: pg.Pool): pg.Pool {
   pool.on('error', () => undefined); // idle: the pool has already removed the client
   pool.on('connect', (c) => {

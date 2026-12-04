@@ -3,7 +3,7 @@
 // imported as JSON so it ships in every bundle. Hash comparison stays in the runner; this is a read-only prefix test.
 // POLY-85 R7: schemaStatus is the one read; the guard and the status/health probe both sit on it.
 import journal from '../migrations/meta/_journal.json' with { type: 'json' };
-import { appPool, authPool, close, configure, workerPool } from './pool.ts';
+import { appPool, authPool, close, configure, rollbackFailed, workerPool } from './pool.ts';
 
 export { onConnectionLost, configure, close, type LostConnection, type PoolConfig } from './pool.ts';
 
@@ -60,8 +60,12 @@ export async function schemaStatus(role: 'app' | 'auth' | 'worker' = 'app'): Pro
   } catch {
     return mk('unreachable', null);
   } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    client.release();
+    // L-2: a ROLLBACK that fails destroys the backend (release gets the error) and is reported once, type and SQLSTATE only.
+    let failed: unknown;
+    let rollbackFailure = false;
+    await client.query('ROLLBACK').catch((r: unknown) => { failed = r; rollbackFailure = true; });
+    if (rollbackFailure) rollbackFailed(role, client, failed);
+    client.release(rollbackFailure ? (failed instanceof Error ? failed : new Error('rollback failed')) : undefined);
   }
 }
 
