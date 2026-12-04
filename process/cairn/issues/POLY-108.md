@@ -50,3 +50,7 @@ Decisions, 2026-12-04.
 ### @team-lead — 2026-12-04
 
 Principal's decision, 2026-12-04 (security-conditions P1): **A, accept.** The custodial account's name and institution stay free text; no digit-run rule in the database, the API or a form. The Principal was told that a full account number typed there is stored and shown to every member who can view the entity, viewers included, and that seceng and the lead recommended refusing runs of 7 or more digits. Not decided: P2, and whether the card always shows the mask.
+
+### @team-lead — 2026-12-04
+
+Principal's decision, 2026-12-04 (security-conditions P2): **B.** The mask is exactly 4 characters, digits and capital letters; lower-case input is accepted by the API and stored upper-cased (S2 as written). Not decided: whether the account card always shows the mask when one is on file (display only; the ruling proceeds without it).
