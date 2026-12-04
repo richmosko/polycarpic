@@ -51,7 +51,7 @@ describe('the tables (0033)', () => {
     const r = must(`SELECT t.tgrelid::regclass::text, t.tgname, c.condeferrable, c.condeferred, t.tgenabled
       FROM pg_trigger t JOIN pg_constraint c ON c.oid = t.tgconstraint
       WHERE t.tgname IN ('journal_entry_20_lines', 'journal_line_20_balanced') ORDER BY 2`, f.db).rows;
-    expect(r).toEqual([['journal_entry', 'journal_entry_20_lines', 't', 't', 'O'], ['journal_line', 'journal_line_20_balanced', 't', 't', 'O']]);
+    expect(r).toEqual([['journal_entry', 'journal_entry_20_lines', 't', 't', 'A'], ['journal_line', 'journal_line_20_balanced', 't', 't', 'A']]);
   });
   it('no login role holds TRUNCATE, REFERENCES or TRIGGER on any of the four tables', () => {
     for (const t of T) for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator', 'poly_backup'])

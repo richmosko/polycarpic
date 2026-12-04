@@ -122,3 +122,15 @@ Each is the run's own summary on ledger-rules (pgtap.test for the tx_identity re
 | composite key (b): FK on entry_id alone | 37 / 4 red, case (b) among them (the line commits) |
 
 Case (b) was rewritten after F1: its caller managed E only, so the trigger now refuses first with journal_line's RLS text. The key case uses a caller who owns E and a scratch entity, so only the foreign key can refuse (23503, journal_line_entry_fk); the managed-E-only form is kept as its own case with the RLS text. A 500-line entry now posts and commits at the database (ledger-posting); 501 is refused by the package.
+
+## Replica mode: the four entry triggers ENABLE ALWAYS (qa-107, reds on build 0c19a6dc)
+
+ledger-rules on the current build: 41 passed, 6 red, each red because the bad entry commits (or the number is the caller's):
+- catalog pin, four triggers tgenabled 'A': red (they are 'O');
+- no user in context in replica mode: commits (wanted 42501 "no user in context");
+- with a marker, the stamp still forces the number: stored 9001, not 1;
+- one-line entry commits (wanted 23514 "has fewer than two lines");
+- unbalanced entry commits (wanted 23514 "is not balanced");
+- non-mirror reversal commits (wanted 23514 "does not mirror <original>").
+
+Pin as-was and as-now: `ledger-tables.test.ts`, "the two balance triggers are constraint triggers": tgenabled as-was `'O'` for journal_entry_20_lines and journal_line_20_balanced, as-now `'A'` (the review's replica-mode change makes all four entry triggers ALWAYS). It is red on the current build until the builder's change lands. Mutant for each trigger after the change: the trigger back to ENABLE (origin).
