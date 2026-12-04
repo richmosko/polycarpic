@@ -148,14 +148,21 @@ describe('journal_line\'s own INSERT policy: only it can refuse (line-policy cov
 
 describe('the composite same-entity keys (G2): one test per key, each with a positive case', () => {
   const fkNames = () => must(`SELECT conname FROM pg_constraint WHERE contype = 'f' AND conrelid IN ('public.journal_line'::regclass, 'public.journal_entry'::regclass) ORDER BY 1`, f.db).rows.map((r) => r[0]);
-  it('journal_line carries an FK on (entity_id, account_id) and one on (entity_id, entry_id); journal_entry two self-references on (entity_id, ...) with MATCH FULL', () => {
+  it('journal_line carries an FK on (entity_id, account_id) and one on (entity_id, entry_id); journal_entry two self-references on (entity_id, ...); the three composite keys with a nullable member are MATCH SIMPLE and entity_id is NOT NULL (arch-ruling 13c, af5c9195)', () => {
     const d = (rel: string) => must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE contype = 'f' AND conrelid = '${rel}'::regclass ORDER BY 1`, f.db).rows.map((r) => r[0]);
     const line = d('public.journal_line').join('\n');
     expect(line).toMatch(/FOREIGN KEY \(entity_id, account_id\) REFERENCES (public\.)?ledger_account\(entity_id, id\)/);
     expect(line).toMatch(/FOREIGN KEY \(entity_id, entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\)/);
     const ent = d('public.journal_entry').join('\n');
-    expect(ent).toMatch(/FOREIGN KEY \(entity_id, reverses_entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\) MATCH FULL/);
-    expect(ent).toMatch(/FOREIGN KEY \(entity_id, replaces_entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\) MATCH FULL/);
+    expect(ent).toMatch(/FOREIGN KEY \(entity_id, reverses_entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\)/);
+    expect(ent).toMatch(/FOREIGN KEY \(entity_id, replaces_entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\)/);
+    expect(ent + d('public.ledger_account').join('\n')).not.toMatch(/MATCH FULL/);
+    const m = must(`SELECT conrelid::regclass::text, pg_get_constraintdef(oid), confmatchtype FROM pg_constraint WHERE contype = 'f' AND conrelid IN ('public.ledger_account'::regclass, 'public.journal_entry'::regclass)
+      AND (pg_get_constraintdef(oid) ~ 'FOREIGN KEY \\(entity_id, (parent_id|reverses_entry_id|replaces_entry_id)\\)')`, f.db).rows;
+    expect(m.length, 'the three keys with a nullable member').toBe(3);
+    for (const r of m) expect(r[2], r[1]).toBe('s');
+    for (const [t, c] of [['journal_entry', 'entity_id'], ['ledger_account', 'entity_id'], ['journal_line', 'entity_id']] as const)
+      expect(must(`SELECT attnotnull FROM pg_attribute WHERE attrelid = 'public.${t}'::regclass AND attname = '${c}'`, f.db).rows[0][0], `${t}.${c} NOT NULL`).toBe('t');
     expect(fkNames().length).toBeGreaterThanOrEqual(6);
   });
   it('no foreign key into or out of a journal table cascades, sets null or sets default (0.6)', () => {
