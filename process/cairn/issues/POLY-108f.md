@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
 assignee: qa-engineer
-paths: [tests/db/**, packages/ledger/src/custodial.test.ts, tests/layers/**, apps/web/tests/e2e/**, apps/web/src/lib/api/custodial-contract.test.ts, infra/ci/changes.mjs, tests/ci/**, process/cairn/reviews/POLY-108/**]
+paths: [tests/db/**, packages/ledger/src/custodial.test.ts, tests/layers/**, apps/web/tests/e2e/**, apps/web/src/lib/api/custodial-contract.test.ts, apps/web/src/lib/custodial/view.test.ts, apps/web/src/routes/custodial-accounts/page.ssr.test.ts, infra/ci/changes.mjs, tests/ci/**, process/cairn/reviews/POLY-108/**]
 stage: review
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 4
