@@ -384,7 +384,9 @@ async function main() {
     const wfPath = a.workflow ?? join(checkout, '.github', 'workflows', 'ci.yml');
     // POLY-184 A1: the image steps run by default when the diff turns the image key on and Docker answers; --no-image skips them. Either way the job is planned,
     // so a new image step that cannot be classed is refused, and what did not run is named, never reported green.
-    const imageKey = keys.has('image');
+    // The trigger is the image job's own `if:` in the workflow being run (CI's image job runs on image, node or backup), never a key list kept here.
+    let imageKey = false;
+    try { const ij = parse(readFileSync(wfPath, 'utf8'))?.jobs?.image; imageKey = ij ? evalIf(ij.if, keys, cairnRun) : false; } catch (e) { if (e instanceof Refusal) throw new Refusal(`job image: ${e.message}`); throw e; }
     let imageReason = '';
     if (!imageKey) imageReason = 'no-image-key';
     else if (a.noImage) imageReason = '--no-image';
@@ -414,9 +416,10 @@ async function main() {
     }
     const readerTests = selectReaders(checkout, changedFiles ?? []);
     const readerCi = readerTests.filter((f) => f.startsWith('tests/ci/'));
-    const readerOther = readerTests.filter((f) => !f.startsWith('tests/ci/'));
+    // tests/layers and the top-level tests/infra files are run by the lint job's own steps here; the rest need a database or containers.
+    const readerOther = readerTests.filter((f) => !f.startsWith('tests/ci/') && !f.startsWith('tests/layers/') && !/^tests\/infra\/[^/]+\.test\./.test(f));
     console.log(readerTests.length ? `pre-pr: reader tests: ${readerTests.length}\n${readerTests.map((f) => `  ${f}`).join('\n')}` : 'pre-pr: reader tests: none');
-    if (readerOther.length) console.log(`pre-pr: reader tests NOT run here (their own suites need a database or containers): ${readerOther.join(', ')}`);
+    if (readerOther.length) console.log(`pre-pr: reader tests NOT run here (their own suites need a database, containers or the unit job's setup): ${readerOther.join(', ')}`);
     if (readerCi.length && !a.install) console.log('pre-pr: reader tests NOT run (--no-install)');
 
     // This check is not CI: CI is never set, and an inherited one is dropped, so suites that must run on Linux in CI skip with their printed reason here.
@@ -457,7 +460,7 @@ async function main() {
     if (readerCi.length && a.install) {
       const log = join(scratch, 'readers.log');
       writeFileSync(log, '');
-      const run = `pnpm exec vitest run --config tests/ci/vitest.config.ts --exclude '.claude/**' ${readerCi.join(' ')}`;
+      const run = `pnpm exec vitest run --config tests/ci/vitest.config.ts --exclude '.claude/**' ${readerCi.map((f) => "'" + f.split("'").join("'\\''") + "'").join(' ')}`;
       const res = await runStep({ job: 'readers', name: 'Tests that read a changed file', run }, { ...baseEnv }, checkout, log);
       console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} readers: Tests that read a changed file (${res.secs.toFixed(0)}s)`);
       if (!res.ok) failures.push({ job: 'readers', name: 'Tests that read a changed file', log, run });
@@ -486,7 +489,7 @@ async function main() {
     const imageRan = imageKey && !imageReason && plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').every((x) => results.get(`image\u0000${x.name}`) === 'ran-ok');
     if (recordFile && !dirty && a.workflow === undefined && a.repo === undefined && suiteAt >= 0 && cairnSteps[suiteAt].status === 'ran-ok' && earlierOk) {
       const rec = {
-        schema: 1, commit: head, tree: git(repo, 'rev-parse', 'HEAD^{tree}').stdout.trim(), toplevel: topLevel, written: new Date().toISOString(), steps: recSteps,
+        schema: 1, commit: head, tree: git(repo, 'rev-parse', `${head}^{tree}`).stdout.trim(), toplevel: topLevel, written: new Date().toISOString(), steps: recSteps,
         image: imageRan ? 'ran-ok' : { status: 'not-run', reason: imageReason || 'a step failed' },
         overall: failures.length ? 'red' : 'green', not_run: imageReason ? [...NOT_RUN_ALWAYS, 'image build and check'] : NOT_RUN_ALWAYS,
       };
@@ -498,7 +501,8 @@ async function main() {
     }
     const later = [];
     if (keys.has('node')) later.push('unit');
-    for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['image', imageRan ? 'image (Trivy scans, derivative builds, container tests)' : 'image'], ['provision', 'provision'], ['backup', 'image backup step'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
+    if (imageKey) later.push(imageRan ? 'image (Trivy scans, derivative builds, container tests)' : 'image');
+    for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['provision', 'provision'], ['backup', 'image backup step'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
     console.log(`pre-pr: left to CI${later.length ? `: ${later.join(', ')}` : ': nothing else'}`);
     code = failures.length ? 1 : 0;
     if (!failures.length) console.log(imageKey && imageReason ? `pre-pr: green (image NOT built or checked: ${imageReason})` : 'pre-pr: green');
