@@ -93,6 +93,13 @@ The chart has 15 rows, all `currency 'USD'`. `parent` is the parent's number. Ea
 **Backfill (S4.5, S4.6).** In 0036, as poly_journal, under a temporary `entity_seed_backfill` SELECT (id, purged_at) policy (`purged_at IS NULL`) that is dropped and revoked in the same file, as 0034:290-296 did.
 - It is one set-based INSERT of the same 15 rows for every live entity, with no callable function that takes an argument.
 - There is no `ON CONFLICT`. A clash fails the migration.
+- **A clash, and what it does.** A clash is a live entity that already holds an account whose number is one of the 15 seed numbers.
+  - Before the INSERT, 0036 counts the live entities that hold such an account. If the count is above 0 it raises `P0001` with `chart seed: <n> live entities already hold an account numbered as the seeded chart (1, 11, 12, 13, 14, 15, 19, 2, 21, 3, 31, 4, 41, 42, 5); renumber them and migrate again`, where `<n>` is the count.
+  - The migrator applies every pending migration in one transaction (`packages/db/src/migrate.ts:118`), so 0035 and 0036 both roll back and the database stays at 0034.
+  - The new image then reads `behind` (`packages/db/src/startup.ts:62-69`), so staging's deploy stops at the migrate step and the old release keeps serving (unmeasured on the box).
+  - Recovery is an operator renumbering the clashing accounts as superuser, then migrating again. `number` is not in any login role's UPDATE grant.
+  - Expected on staging: none. No screen or API creates a ledger account before this loop, and nothing in the tree writes `ledger_account` outside tests (grep of `ledger_account` in `packages/*/src` and `apps/*/src`: only the schema file).
+  - A tombstoned entity's accounts are not counted. An account with any other number, such as `1000`, is not a clash.
 
 ## 2. Open points ruled (O5 to O8)
 
@@ -217,10 +224,11 @@ Not drawn this loop: link-health and reconciliation badges, the chevron details,
 
 - **Overlap.** qa's `packages/ledger/src/custodial.test.ts` sits beside backend's files. The paths are listed file by file so no glob covers both, but whether guard-push accepts two sub-issues in one directory is (unmeasured).
 - **DB_AREAS.** New `tests/db/custodial-*` files join the `tenancy` area (`infra/ci/changes.mjs:31`, where the ledger files are), with the pins in `tests/ci/db-areas.test.ts`.
-- **Drill texts (devops)**, beyond S3.4:
-  - `LEDGER_TRIGGERS` gains `ledger_account:ledger_account_40_parent_lock entity:entity_91_seed_chart`;
-  - the PASS text reads `20 ledger triggers armed`;
-  - the seed trigger's fault row is `L4 a ledger trigger is missing or not ENABLE ALWAYS: entity.entity_91_seed_chart (mode O)`, and likewise `(mode absent)` and `(mode D)`.
+- **Drill texts (devops)** are seceng's `security-conditions.md` S3.4 @ cfcde5f1, unchanged here:
+  - the two `LEDGER_TRIGGERS` entries in order: `ledger_account:ledger_account_40_parent_lock`, then `entity:entity_91_seed_chart`;
+  - the PASS text `20 ledger triggers armed`;
+  - three L4 fault rows per trigger (modes `O`, `absent`, `D`), plus the "both at once" row.
+  - The texts this ruling first gave equal S3.4's.
 
 ## 8. ARCH edits (architect, after green)
 
@@ -271,6 +279,10 @@ Not drawn this loop: link-health and reconciliation badges, the chevron details,
     - Negative cases: an `apps/web` route with `` sql`… public.journal_line` ``, with `"journal_entry"`, and with a concatenated string.
 15. F4: the export list asserted exactly, so a dropped export fails.
 16. API: a manager of A who is a viewer of B posts to B → `404 {"code":"not_found"}`, and B's custodial count is unchanged.
+17. Backfill clash checked only on a clean database: a backfill with `ON CONFLICT DO NOTHING` passes. Planted rows, migrating 0034 → 0036 in one run:
+    - (a) a live entity holding an account numbered `19` → the run fails with the §1.3 `P0001` text and `<n>` = 1. No seeded row exists in any entity, and `drizzle.__drizzle_migrations` has no 0035 or 0036.
+    - (b) the same account on a tombstoned entity → the run succeeds, and the live entities are seeded.
+    - (c) a live entity holding `1000` → the run succeeds, and the entity has 16 accounts.
 
 ### 9.2 Existing tests this build changes (to the lead before the red run)
 
