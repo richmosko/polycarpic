@@ -1,7 +1,7 @@
 ---
 id: POLY-108c
 title: Design: empty and viewer states
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [docs/DESIGN/**, process/cairn/reviews/POLY-108/**]
 stage: plan
 estimate.cost_usd: "15.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "6.8788"
+actual.tokens: 14723168
+actual.gate_cycles: 5
+actual.wall_clock: 291
+ratio: "0.46"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-04

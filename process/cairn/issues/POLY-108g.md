@@ -1,7 +1,7 @@
 ---
 id: POLY-108g
 title: Drill: ledger trigger list to 20
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [infra/backup/restore-lib.sh, tests/infra/backup/**, docs/INFRA/**, proce
 stage: execute
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "0.4150"
+actual.tokens: 635462
+actual.gate_cycles: 1
+actual.wall_clock: 56
+ratio: "0.04"
 labels: []
 priority: P2
 pr: null
