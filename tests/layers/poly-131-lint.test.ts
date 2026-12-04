@@ -84,6 +84,12 @@ describe('W1: a session-level SET after BEGIN, THEN, ELSE, LOOP or DO inside a b
     ['ELSE', `DO $$ BEGIN IF a THEN NULL; ELSE RESET ALL; END IF; END $$`],
     ['LOOP', `DO $$ BEGIN LOOP SET search_path TO evil; END LOOP; END $$`],
     ['lowercase', `do $$ begin set search_path to evil; end $$`],
+    ['F2: EXECUTE of a quoted SET', `DO $$ BEGIN EXECUTE 'SET search_path TO evil'; END $$`],
+    ['F2: EXECUTE of an E string SET', `DO $$ BEGIN EXECUTE E'SET search_path TO evil'; END $$`],
+    ['F2: EXECUTE of a dollar-quoted SET', `DO $$ BEGIN EXECUTE $q$SET search_path TO evil$q$; END $$`],
+    ['F2: lowercase execute', `do $$ begin execute 'reset all'; end $$`],
+    ['F2: a function body that starts with SET', `CREATE FUNCTION f() RETURNS void AS $$ SET search_path TO evil $$ LANGUAGE sql`],
+    ['F2: a tagged function body that starts with SET', `CREATE FUNCTION f() RETURNS void AS $b$ SET ROLE evil $b$ LANGUAGE sql`],
   ])('refuses after %s', async (_n, s) => {
     const m = await run(s);
     expect(m.length).toBeGreaterThan(0);
@@ -94,6 +100,10 @@ describe('W1: a session-level SET after BEGIN, THEN, ELSE, LOOP or DO inside a b
     ['CASE THEN/ELSE without a SET statement', `UPDATE t SET x = CASE WHEN a THEN 1 ELSE 2 END`],
     ['an identifier that starts like a keyword', `SELECT begin_date, then_set FROM t`],
     ['SET LOCAL after BEGIN', `DO $$ BEGIN SET LOCAL search_path TO x; END $$`],
+    ['F2: EXECUTE of a string that is not a SET', `DO $$ BEGIN EXECUTE 'SELECT 1'; END $$`],
+    ['F2: EXECUTE of an UPDATE with SET inside', `DO $$ BEGIN EXECUTE 'UPDATE t SET x = 1'; END $$`],
+    ['F2: EXECUTE of a prepared name', `EXECUTE stmt`],
+    ['F2: a function body that does not start with SET', `CREATE FUNCTION f() RETURNS void AS $$ SELECT 1 $$ LANGUAGE sql`],
     ['a table named like a keyword', `UPDATE t_loop SET x = 1`],
     ['a table that ends in do', `UPDATE ledger_do SET x = 1`],
   ])('passes: %s', async (_n, s) => {
@@ -165,9 +175,16 @@ describe('poly/no-html-sink (C-41): every form, in .ts, .js, .mjs and .svelte, n
     ['self.document["write"]', `self.document['write'](x);`],
     ['alias of document', `const d = document; d.write(x);`],
     ['destructured write', `const { write } = document; write(x);`],
+    ['F4: document taken from window by destructuring', `const { document: d } = window; d.write(x);`],
+    ['F4: a sink name destructured with a rename', `const { insertAdjacentHTML: f } = el; f.call(el, 'beforeend', x);`],
+    ['F4: a sink name destructured plainly', `const { setHTMLUnsafe } = el; setHTMLUnsafe.call(el, x);`],
+    ['F4: writeln destructured', `const { writeln } = document; writeln(x);`],
+    ['F4: ownerDocument.write', `el.ownerDocument.write(x);`],
+    ['F4: contentDocument.write', `frame.contentDocument.write(x);`],
+    ['F4: document.open().write', `document.open().write(x);`],
   ];
   const body = (snippet: string, ext: string) =>
-    ext === 'svelte' ? `<script lang="ts">\n  declare const el: any, x: string, range: any;\n  function f() { ${snippet} }\n</script>\n` : `declare const el: any, x: string, range: any;\nexport function f() { ${snippet} }\n`;
+    ext === 'svelte' ? `<script lang="ts">\n  declare const el: any, x: string, range: any, frame: any;\n  function f() { ${snippet} }\n</script>\n` : `declare const el: any, x: string, range: any, frame: any;\nexport function f() { ${snippet} }\n`;
   const jsBody = (snippet: string) => `export function f(el, x, range) { ${snippet} }\n`;
   const places: [string, string][] = [
     ['.ts in apps/web/src/lib', 'apps/web/src/lib/x.ts'],
@@ -215,6 +232,10 @@ describe('poly/no-html-sink (C-41): every form, in .ts, .js, .mjs and .svelte, n
     ['a map write with a variable key', `const m: Record<string, string> = {}; const k = x; m[k] = x;`],
     ['a stream write', `const res: any = el; res.write(x);`],
     ['an object with an ordinary key', `const o = { html: x, doc: 1 };`],
+    ['F4: destructuring an unrelated name', `const { id, className } = el; void id; void className;`],
+    ['F4: destructuring a renamed unrelated name', `const { title: t } = el; void t;`],
+    ['F4: reading ownerDocument without write', `const t = el.ownerDocument.title;`],
+    ['F4: reading contentDocument without write', `const b = frame.contentDocument.body;`],
     ['a computed folded key that is not a sink', `el['text' + 'Content'] = x;`],
   ])('positive: %s', async (_n, snippet) => {
     expect(await messages(body(snippet, 'ts'), 'apps/web/src/lib/x.ts', RULE)).toEqual([]);

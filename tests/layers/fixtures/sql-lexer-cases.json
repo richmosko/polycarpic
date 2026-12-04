@@ -632,6 +632,71 @@
    "file": [
     "dynamic-execute"
    ]
+  },
+  {
+   "name": "F1: a lone CR ends a line comment",
+   "tags": [
+    "LX-7",
+    "F1"
+   ],
+   "input": "SELECT 1; -- a\rSET ROLE evil;",
+   "stripped": "SELECT 1;  \rSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "F1: CR LF ends a line comment",
+   "tags": [
+    "LX-7",
+    "F1"
+   ],
+   "input": "SELECT 1; -- a\r\nSET ROLE evil;",
+   "stripped": "SELECT 1;  \r\nSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "F1: a lone CR inside a dollar body",
+   "tags": [
+    "LX-4",
+    "F1"
+   ],
+   "input": "DO $$ BEGIN PERFORM 1; -- x\rSET ROLE evil; END $$",
+   "stripped": "DO $$ BEGIN PERFORM 1;  \rSET ROLE evil; END $$",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "F1: a lone CR inside a dollar body, session setting",
+   "tags": [
+    "LX-4",
+    "F1"
+   ],
+   "input": "DO $$ BEGIN PERFORM 1; -- x\rSET search_path TO evil; END $$",
+   "stripped": "DO $$ BEGIN PERFORM 1;  \rSET search_path TO evil; END $$",
+   "lint": true,
+   "file": []
+  },
+  {
+   "name": "F1 positive: the text after the CR is not swallowed",
+   "tags": [
+    "LX-7",
+    "F1",
+    "positive"
+   ],
+   "input": "SELECT 1 -- a\rSELECT 2;",
+   "stripped": "SELECT 1  \rSELECT 2;",
+   "lint": false,
+   "file": []
   }
  ]
 }

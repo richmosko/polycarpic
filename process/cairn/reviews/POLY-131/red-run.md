@@ -92,3 +92,15 @@ Mutants applied to the built tree one at a time and reverted; each went red by t
   `WorkerPoolRefused` and the exact message (not SchemaBehindError); `schemaStatus` resolves `unreachable`. Red today.
 - B5: `tests/layers/tsc/db-index.ts` gained three `@ts-expect-error` imports (PoolConfig type, configure, close) from the index.
   Compiles today; shown red when the index re-exports PoolConfig (TS2578 unused directive).
+
+## Security build review: F1, F2, F4 (reds)
+
+- F1: table rows (tag F1): lone CR, CR LF, a CR inside a dollar body (role and session-setting forms), and a positive that the text
+  after the CR is kept. Red today in both strippers, the lint and the file check; with a CR-or-LF line-comment end in both copies
+  (scratch patch, reverted) every F1 row is green.
+- F2 (`poly-131-lint.test.ts`, W1 block): EXECUTE of a quoted, E and dollar-quoted SET string, lowercase execute, and a function
+  body that starts with SET (empty and named tag) refuse; EXECUTE of a non-SET string, of an UPDATE holding SET, `EXECUTE stmt`, and a
+  body not starting with SET pass.
+- F4: in .ts (two paths) and .svelte (two paths): `const { document: d } = window`, a renamed and a plain destructured sink name,
+  destructured `writeln`, `ownerDocument.write`, `contentDocument.write`, `document.open().write`. Positives: destructuring unrelated
+  names (`id`, `className`, a renamed `title`), reading `ownerDocument.title` and `contentDocument.body`.
