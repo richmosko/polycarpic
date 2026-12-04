@@ -65,6 +65,20 @@ describe('S4: set_config arguments are split at the top level (mode all, package
     expect(m.length).toBeGreaterThan(0);
     for (const x of m) expect(x).toMatch(SET_MSG);
   });
+  // POLY-131 B1 / seceng: a dollar tag longer than the old 4096-character window, inside set_config's arguments. A bounded tag search
+  // misses it and splits the arguments inside the body, so a real false third argument can read as true (and a real true as false).
+  const longTag = (total: number) => '$' + 'a'.repeat(total - 2) + '$';
+  describe.each([4094, 4095, 4096, 4097, 5000, 20000])('a dollar tag of %i characters in the second argument', (total) => {
+    const t = longTag(total);
+    it('a false third argument is refused whatever the tag length', async () => {
+      const m = await run(`SELECT set_config('a', ${t}x, true)${t}, false)`);
+      expect(m.length).toBeGreaterThan(0);
+      for (const x of m) expect(x).toMatch(SET_MSG);
+    });
+    it('a true third argument still passes (positive)', async () => {
+      expect(await run(`SELECT set_config('a', ${t}x, false)${t}, true)`)).toEqual([]);
+    });
+  });
   it('mode sql: the same two forms behave the same inside a sql tag', async () => {
     const f = (s: string) => messages(`import { sql } from 'drizzle-orm';\nexport const q = sql${tpl(s)};\n`, 'packages/ledger/src/q.ts', 'poly/no-session-set');
     expect(await f(`SELECT set_config('a', coalesce(x, ''), true)`)).toEqual([]);

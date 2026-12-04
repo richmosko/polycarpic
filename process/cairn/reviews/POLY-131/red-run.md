@@ -104,3 +104,9 @@ Mutants applied to the built tree one at a time and reverted; each went red by t
 - F4: in .ts (two paths) and .svelte (two paths): `const { document: d } = window`, a renamed and a plain destructured sink name,
   destructured `writeln`, `ownerDocument.write`, `contentDocument.write`, `document.open().write`. Positives: destructuring unrelated
   names (`id`, `className`, a renamed `title`), reading `ownerDocument.title` and `contentDocument.body`.
+
+## B1 third window: set_config arguments (callArguments)
+
+`poly-131-lint.test.ts`, S4 block: a dollar tag of 4094, 4095, 4096, 4097, 5000 and 20000 characters as the second argument, holding
+`, true)`. A false third argument must be refused; a true third argument must pass. Red on 9ff035e0-era build for 4097, 5000 and
+20000 in both directions (6 tests: the real false reads as true, the real true as false); 4094 to 4096 pass.
