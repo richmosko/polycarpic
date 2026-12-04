@@ -282,6 +282,40 @@ Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 
      - (b) control: the same member count, run for `pg_read_all_data`, must be at least 1 (`poly_backup`). This proves the count can see a member.
      - The planted `GRANT pg_write_all_data TO poly_app` is dropped from `tests/db/ledger-append-only.test.ts`. A login role granted the built-in is still covered twice. First, (a) itself, as the control above proves. Second, the membership set in `infra/postgres/gate-check.sql`, where `member_have` lists every membership of a login role and `member_want` holds none to `pg_write_all_data`. `tests/db/gate-check-membership.test.ts`, in the serial project, already plants exactly `GRANT pg_write_all_data TO poly_worker` against it.
 
+**R15. DR9 of the restore drill (`infra/drill.sh`) once the ledger exists.** INFRA's DR9 names three things: every entity's trial balance is zero, the C-24 chain verifier passes, and the newest journal entry is within 20 minutes of the drill's start. As of this loop: the trial balance becomes a real check, and the chain moves to its own id so its absence is visible. The newest-entry test leaves DR9, for the reason given below.
+
+*DR9: restored ledger integrity.* It runs on **each** restored instance (dump and base) as `postgres`, so RLS does not hide rows. It writes one result line, a FAIL if either instance fails, naming the instance and the sub-check. The sub-checks, in order:
+- **L0 present:** `public.journal_entry`, `public.journal_line`, `public.ledger_account` and `public.entity_journal_counter` all exist. A missing one → `FAIL DR9 "<instance>: the restored database has no <tables>, so there is nothing to check"`. This is DR8's rule: a check with nothing to check fails.
+- **L1 every entry balances:** no entry has `Σ base_amount <> 0` or fewer than two lines. FAIL text: `<n> entries do not balance or have fewer than two lines`. The count goes to stdout and the entry ids to stderr.
+- **L2 trial balance:** `Σ base_amount` over every line of each entity = 0. FAIL text: `<n> entities have a non-zero trial balance`.
+- **L3 numbering in step:** for each entity with entries, `min(journal_number) = 1` and `max = count`, so the numbers are 1..n with no gap. Every live entity (`purged_at IS NULL`) has exactly one counter row, and its `last_number` equals that entity's `max(journal_number)` (0 with no entries). A tombstoned entity has no counter row and no journal rows. FAIL text names which of these fails and the entity count.
+- **L4 guards armed:** the ruled ledger triggers exist in the restored schema with their ruled `tgenabled`. That is `'A'` for the append-only statement and row triggers, the four TRUNCATE triggers, the counter statement and row guards, and the counter-creation trigger on `entity`. The stamp, open-entry, balance and mirror triggers exist and are not disabled. A restore that brings the ledger back writable, unnoticed, is exactly what a drill must catch. FAIL text names the missing or disabled trigger.
+- **PASS text:** `<instance>: <e> entities, <n> entries, <l> lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, <k> ledger triggers armed; newest entry <created_at or none>`. An empty ledger (0 entries) passes with its counts, as DR8 passes with 0 sessions, because L0, L3's counter rows and L4 still bite.
+- **No ledger table at all** (a `--before` cutoff older than this migration): `SKIP DR9`, as today.
+
+*DR12: hash chain (C-24).* A new id, so the chain is never folded into a DR9 PASS:
+- while `to_regclass('public.journal_chain') IS NULL`: `SKIP DR12 "no hash chain yet (C-24, POLY-109): the restored ledger's history is not verified; DR9 checks balance and numbering only, which a consistent superuser edit passes"`;
+- once that table exists: `FAIL DR12 "a hash-chain table exists but the chain verifier is not in this drill"` (today's DR9 tripwire, moved), until POLY-109 replaces it with the verifier.
+- Effect: after this loop, a clean drill ends `DRILL INCOMPLETE: not checked: DR12`, exit 3, which is the same exit as today. POLY-116's first drill gate accepts exit 0 only, so that gate cannot pass before POLY-109. That is correct: the gate's ledger assurance is the chain.
+
+*Newest entry within 20 minutes: out of DR9, reported only.* A household's ledger can go days with no posting, so the test either fails every quiet day or has to pass when there is nothing to compare. Neither is a control. It also measures the users' activity, not the restore. The restore point belongs to the archive-time and WAL checks, and devops places it there (an INFRA text change, devops'). DR9's PASS text carries the newest entry's `created_at` as information.
+
+*F8, changed.* The SKIP exemption is no longer "DR9 unconditionally". The final loop re-checks the dump instance's catalog. `SKIP DR9` is accepted only if no ledger table exists there, and `SKIP DR12` only if `public.journal_chain` does not exist there. Any other SKIP with no FAIL in the run is `FAIL <id> "<id> skipped without a failure"`, DR9 and DR12 included. The `for id in …` list gains DR12, with one result line needed. Mutant: a drill whose DR9 block always prints SKIP, on a run where a ledger exists, must end `DRILL FAILED: DR9`.
+
+*Planted faults that must turn the drill red.* Each is a `tests/infra/backup/drill.test.ts` case, planted in the source database before its backup by the harness superuser with the ledger triggers disabled for the plant (R-1 is the threat this simulates) and re-enabled before the backup unless the fault is the disabled trigger itself:
+- one line deleted from a two-line entry → `FAIL DR9`, L1;
+- one line's `base_amount` changed by 0.0001 → `FAIL DR9`, L1 and L2;
+- an entry and its lines deleted from the middle of an entity's numbers → `FAIL DR9`, L3 gap;
+- a counter's `last_number` set one behind the entity's max → `FAIL DR9`, L3 counter;
+- a live entity's counter row deleted → `FAIL DR9`, L3 missing counter;
+- `journal_entry`'s append-only row trigger left `DISABLED` in the dumped schema → `FAIL DR9`, L4, naming it;
+- the same trigger set back to `ENABLE` (origin) instead of `ENABLE ALWAYS` → `FAIL DR9`, L4;
+- `public.journal_chain` created (empty) in the source → `FAIL DR12`, the tripwire;
+- the F8 mutant above → `DRILL FAILED: DR9`;
+- the happy run is a seeded ledger (two entities, a correction, one tombstoned entity with no rows). Its DR9 is PASS on both instances with the counts above, and the run ends `DRILL INCOMPLETE: not checked: DR12`, exit 3.
+
+*Restore form (a consequence, not a check).* `pg_dump` puts triggers in post-data, so a full restore loads rows before the stamp and counter-creation triggers exist, and nothing renumbers. A data-only restore into a migrated schema would fire the stamp and fail with `42501`, `no user in context`. That is a loud failure, and the drill never restores data-only (DR8 notes the same).
+
 ## Bubble-up for the lead
 
 - **B1.** §2 and §5's manager pre-check are new to ARCH and SECURITY; both go into the docs when you release the doc edits.
