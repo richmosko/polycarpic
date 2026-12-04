@@ -30,6 +30,7 @@ async function sessionSetMessages(code: string, vpath: string): Promise<string[]
   return res.messages.filter((m) => m.ruleId === 'poly/no-session-set').map((m) => m.message);
 }
 const REFUSED = /Session-level SET is refused/;
+// LX-3 (seceng ruling R6): the lint refuses the setting's name only where it is set; any message naming it will do
 const lintMessage = (r: Row) => (r.tags.includes('LX-3') ? /standard_conforming_strings/ : REFUSED);
 
 describe('the table', () => {
@@ -71,14 +72,16 @@ describe('the lint copy (scripts/layers/sql-text.mjs)', () => {
     const msgs = await sessionSetMessages(`export const q = ${JSON.stringify(r.input)};\n`, 'packages/db/src/q.ts');
     if (r.lint) {
       expect(msgs.length, 'refused').toBeGreaterThan(0);
-      for (const m of msgs) expect(m).toMatch(lintMessage(r));
+      if (r.tags.includes('LX-3')) expect(msgs.some((m) => lintMessage(r).test(m)), msgs.join(' | ')).toBe(true);
+      else for (const m of msgs) expect(m).toMatch(lintMessage(r));
     } else expect(msgs).toEqual([]);
   });
   it.each(rows.map((r) => [r.name, r] as const))('template literal, mode all: %s', async (_n, r) => {
     const msgs = await sessionSetMessages(`const a = 1;\nexport const q = ${asTemplate(r.input)};\n`, 'packages/db/src/q.ts');
     if (r.lint) {
       expect(msgs.length, 'refused').toBeGreaterThan(0);
-      for (const m of msgs) expect(m).toMatch(lintMessage(r));
+      if (r.tags.includes('LX-3')) expect(msgs.some((m) => lintMessage(r).test(m)), msgs.join(' | ')).toBe(true);
+      else for (const m of msgs) expect(m).toMatch(lintMessage(r));
     } else expect(msgs).toEqual([]);
   });
   // mode 'sql' (every other package): the same rows inside a sql-tagged template
@@ -86,7 +89,8 @@ describe('the lint copy (scripts/layers/sql-text.mjs)', () => {
     const msgs = await sessionSetMessages(`import { sql } from 'drizzle-orm';\nconst a = 1;\nexport const q = sql${asTemplate(r.input)};\n`, 'packages/ledger/src/q.ts');
     if (r.lint) {
       expect(msgs.length, 'refused').toBeGreaterThan(0);
-      for (const m of msgs) expect(m).toMatch(lintMessage(r));
+      if (r.tags.includes('LX-3')) expect(msgs.some((m) => lintMessage(r).test(m)), msgs.join(' | ')).toBe(true);
+      else for (const m of msgs) expect(m).toMatch(lintMessage(r));
     } else expect(msgs).toEqual([]);
   });
 });
@@ -100,7 +104,7 @@ describe('both copies agree and the real tree stays clean', () => {
     expect(check.checkFolder(join(root, 'packages/db/migrations'))).toEqual([]);
   });
   it('the real db sources are clean under the tightened lint (positive)', async () => {
-    for (const f of ['packages/db/src/context.ts', 'packages/db/src/migrate.ts', 'packages/db/src/migrations-check.ts', 'packages/db/src/startup.ts']) {
+    for (const f of ['packages/db/src/context.ts', 'packages/db/src/migrate.ts', 'packages/db/src/migrations-check.ts', 'packages/db/src/startup.ts', 'packages/db/src/migrations-check.test.ts']) {
       const src = readFileSync(join(root, f), 'utf8');
       expect(await sessionSetMessages(src, f), f).toEqual([]);
     }

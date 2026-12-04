@@ -7,8 +7,9 @@ old code is a pin: it is listed, and shown red against a mutant once the build e
 
 - Lint lexer: `scripts/layers/sql-text.mjs` exports `stripComments(text)`.
 - File-check lexer: `packages/db/src/migrations-check.ts` exports `stripComments(sql)`; `checkSql` gains the check name
-  `standard-conforming-strings` (LX-3; detail mentions `standard_conforming_strings`). The lint refuses the same mention with a
-  `poly/no-session-set` message that mentions `standard_conforming_strings`.
+  `standard-conforming-strings` (LX-3; any mention outside comments; detail mentions `standard_conforming_strings`). The lint
+  (seceng ruling R6) refuses the name only where it is set (after SET / SET LOCAL / SET SESSION / ALTER ... SET, or as
+  set_config's first argument); the message names it. Prose or a read of the name passes the lint, and the file check refuses it.
 - Stripped text, byte for byte, both copies: a comment becomes exactly one space (a line comment keeps its newline); a dollar
   body is stripped by the same lexer bounded to the body; an unterminated literal or dollar body keeps the rest verbatim.
 - Lint refusals keep the message `Session-level SET is refused ...`. The HTML rule is `poly/no-html-sink`; its message
@@ -36,12 +37,11 @@ Seams named:
 - N3-5: `appPool()` throws `AppPoolRefused` (name) with message `the app pool requires DATABASE_USER=poly_app`;
   `workerPool()` throws `WorkerPoolRefused`, `the worker pool requires DATABASE_USER=poly_worker`. Same shape as AuthPoolRefused.
   If a test or config uses another user for those pools, stop and tell the lead (the lead's rule).
-- L-2: the original error gets an own property `rollbackFailure` = `{ type, code }` (the same sanitised values the lost-connection
-  callback gets; `unknown` / `undefined` when not plain text); never `cause`, never the pg error; a frozen or primitive thrown
-  value is still rethrown by identity. `client.release(rollbackError)` with the raw error (an undefined argument counts as none on
-  success). The lost-connection callback gets one `{ pool, type, code }` per failed ROLLBACK, for `withContextFreeTx` pool `auth`,
-  for `schemaStatus('app')` pool `app`. The backend-not-reused check is `release(err)` with the raw error (pg-pool destroys on a
-  truthy argument); a pid-level check needs a container and is not in this batch.
+- L-2 (the lead's final form): nothing is added to the original error (no `cause`, no named property); the caller gets it by
+  identity, also when it is frozen or a primitive. `client.release(rollbackError)` with the raw error (an undefined argument counts
+  as none on success). The lost-connection callback gets one `{ pool, type, code }` per failed ROLLBACK, for `withContextFreeTx`
+  pool `auth`, for `schemaStatus('app')` pool `app`. The backend-not-reused check is `release(err)` with the raw error (pg-pool
+  destroys on a truthy argument); a pid-level check needs a container and is not in this batch.
 
 ## Checked against a scratch reference (not committed) and mutants
 
@@ -60,11 +60,11 @@ the original, a wrapped error); N3 (an alias `setup` on the index).
 Not shown red: the 37-db-startup fixtures (they ride the existing allow-list and relative-import rules; no mutant of
 layers.json was run) and the S4 case "inner call of a nested pair".
 
-## Findings for the lead (the standing limit applies)
+## Findings for the lead
 
-1. W1 flags existing code: `packages/db/src/migrations-check.test.ts:30`, the string `DO $$ BEGIN RESET ROLE; END $$;`
-   (BEGIN then RESET). The file already builds its other statements with a variable (`${S}`), so the build can avoid it without an
-   exemption, but the call is the lead's.
-2. LX-3 trap for the builder: `packages/db/src/migrations-check.ts` is linted in mode all, so a string literal there that spells
-   `standard_conforming_strings` (the check's detail message) trips the lint. Build the message without that spelling in one
-   literal, or use a regex literal for the match. `sql-lexer.test.ts` "the real db sources are clean" holds this.
+1. The two lint hits on existing code that the reference build showed (migrations-check.test.ts line 30, and the check's message
+   naming the setting) are now ruled (seceng bb476dec, lead 167b19c9). `sql-lexer.test.ts` "the real db sources are clean" now also
+   lints `packages/db/src/migrations-check.test.ts`, so it stays red until those fixtures move to `.sql` files.
+2. After the lead's final L-2 form the earlier `rollbackFailure` property tests were replaced by a "nothing is added" test.
+3. Per the lead's form, the changed existing pins (the nine `24-svelte-html` fixtures whose expected rule name changed, and the
+   moved migrations-check fixtures) are reviewed as-was against as-now at the gate.

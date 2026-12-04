@@ -110,24 +110,72 @@
    "file": []
   },
   {
-   "name": "standard_conforming_strings in a call",
+   "name": "LX-3 lint: read of the name is no refusal, the file check refuses any mention",
    "tags": [
     "LX-3"
    ],
    "input": "SELECT current_setting('standard_conforming_strings')",
    "stripped": "SELECT current_setting('standard_conforming_strings')",
+   "lint": false,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 lint: prose naming the setting passes, the file check refuses any mention",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SELECT 'about standard_conforming_strings'",
+   "stripped": "SELECT 'about standard_conforming_strings'",
+   "lint": false,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 set after ALTER ... SET, quoted, mixed case",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "ALTER ROLE x SET \"Standard_Conforming_Strings\" = off",
+   "stripped": "ALTER ROLE x SET \"Standard_Conforming_Strings\" = off",
    "lint": true,
    "file": [
     "standard-conforming-strings"
    ]
   },
   {
-   "name": "standard_conforming_strings quoted, mixed case",
+   "name": "LX-3 SET LOCAL",
    "tags": [
     "LX-3"
    ],
-   "input": "ALTER ROLE x SET \"Standard_Conforming_Strings\" = off",
-   "stripped": "ALTER ROLE x SET \"Standard_Conforming_Strings\" = off",
+   "input": "SET LOCAL standard_conforming_strings = off",
+   "stripped": "SET LOCAL standard_conforming_strings = off",
+   "lint": true,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 upper case after SET LOCAL",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SET LOCAL STANDARD_CONFORMING_STRINGS TO off",
+   "stripped": "SET LOCAL STANDARD_CONFORMING_STRINGS TO off",
+   "lint": true,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 first argument of the settings function",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SELECT set_config('standard_conforming_strings', 'off', true)",
+   "stripped": "SELECT set_config('standard_conforming_strings', 'off', true)",
    "lint": true,
    "file": [
     "standard-conforming-strings"

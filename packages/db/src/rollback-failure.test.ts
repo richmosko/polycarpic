@@ -4,8 +4,9 @@
 //   - the caller gets the ORIGINAL error object, by identity, never wrapped, never replaced;
 //   - client.release gets the raw ROLLBACK error (pg then destroys the client);
 //   - the lost-connection channel is told once: pool name, error type and SQLSTATE, nothing else;
-//   - the original carries ONE named property, `rollbackFailure`, holding { type, code } only. Never the pg error object (its
-//     `client` holds the connection settings, its `detail` quotes row values), never a `cause`.
+//   - NOTHING is added to the original: no `cause`, no named property, no sanitised summary (lead's final form, 2026-12-03). A
+//     logger or respond.ts path that serialises the original must never carry the pg error (its `client` holds the connection
+//     settings, its `detail` quotes row values).
 // No database: the pool's connect() is replaced by a fake client whose ROLLBACK rejects. Red on c7314bc7: release gets a made-up
 // Error('rollback failed'), nothing is reported, startup.ts releases with no argument.
 import fs from 'node:fs';
@@ -117,10 +118,14 @@ describe('inTransaction (context.ts): the fn throws and ROLLBACK fails', () => {
     expect(JSON.stringify(lost)).not.toContain(CANARY_DETAIL);
   });
 
-  it('the original carries a named property rollbackFailure with type and code only', async () => {
+  it('the original gains no property of any kind: same own names, same values, no cause', async () => {
     const original = new Error('first');
+    const before = Object.fromEntries(Object.getOwnPropertyNames(original).map((k) => [k, (original as unknown as Record<string, unknown>)[k]]));
     await run(original, rollbackError());
-    expect((original as unknown as Record<string, unknown>).rollbackFailure).toEqual({ type: 'Error', code: '57P01' });
+    expect(Object.getOwnPropertyNames(original).sort()).toEqual(Object.keys(before).sort());
+    for (const k of Object.keys(before)) expect((original as unknown as Record<string, unknown>)[k]).toBe(before[k]);
+    expect('cause' in original).toBe(false);
+    expect(Object.getOwnPropertySymbols(original)).toEqual([]);
   });
 
   it('nothing the caller can serialise carries the pg error: no property holds it, no text of it leaks', async () => {
@@ -143,7 +148,7 @@ describe('inTransaction (context.ts): the fn throws and ROLLBACK fails', () => {
     expect(original.cause).toBe(cause);
   });
 
-  it('a frozen original is still thrown by identity (the annotation never masks the error)', async () => {
+  it('a frozen original is still thrown by identity', async () => {
     const original = Object.freeze(new Error('first'));
     const { caught } = await run(original, rollbackError());
     expect(caught).toBe(original);
@@ -160,12 +165,12 @@ describe('inTransaction (context.ts): the fn throws and ROLLBACK fails', () => {
     const original = new Error('first');
     await run(original, rb);
     expect(lost).toEqual([{ pool: 'auth', type: 'unknown', code: undefined }]);
-    expect((original as unknown as Record<string, unknown>).rollbackFailure).toEqual({ type: 'unknown', code: undefined });
+    expect(Object.getOwnPropertyNames(original).sort()).toEqual(['message', 'stack']);
   });
 });
 
 describe('inTransaction positive: ROLLBACK succeeds', () => {
-  it('release is called with no argument, nothing is reported, and the original has no rollbackFailure', async () => {
+  it('release is called with no argument, nothing is reported, and the original is untouched', async () => {
     const f = fakeClient({ rollback: 'ok' });
     plant(pool.authPool(), f);
     const original = new Error('first');
@@ -177,7 +182,7 @@ describe('inTransaction positive: ROLLBACK succeeds', () => {
     expect(f.release).toHaveBeenCalledTimes(1);
     expect(f.release.mock.calls[0]?.[0]).toBeUndefined();
     expect(lost).toEqual([]);
-    expect('rollbackFailure' in original).toBe(false);
+    expect(Object.getOwnPropertyNames(original).sort()).toEqual(['message', 'stack']);
   });
   it('a transaction that commits releases with no argument and returns its value', async () => {
     const f = fakeClient({ rollback: 'ok' });
