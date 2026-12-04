@@ -117,9 +117,13 @@ text Postgres executes.** Where the two disagree, the checker must see more text
 
 What a lint can refuse (gate items):
 
-- **H-1 Reach.** The HTML-sink rule runs on every `.svelte` file and every `.ts/.js/.mjs/.cjs` source file that can reach a
-  browser: all of `apps/web/src/**` and any package `apps/web` imports. Simplest correct form: every source file in the repo
-  (no server code has a reason to write `innerHTML`). Fixture per refused form in a `.ts` file under `apps/web/src/lib`.
+- **H-1 Reach.** The HTML-sink rule runs on every product source file: every package and app source file (the
+  `poly/layers` block, `.ts/.js/.mjs/.cjs`) and every `.svelte` file. `scripts/**` is outside it: those files ship to no
+  product page. Read at the scope decision: the tracker board's (`scripts/cairn/board/board.js`) `innerHTML` writes are
+  empty strings, one fixed constant, and issue markdown that goes through DOMPurify (HTML profile only) after `marked`, with a
+  plain-text fallback; `scripts/print-pdf.mjs` clears a node with an empty string; `scripts/layers/generate.mjs` holds the sink
+  names as data. None needs a finding. No disable comment and no path exemption is added anywhere. Fixture per refused form in
+  a `.ts` file under `apps/web/src/lib` and one under `packages/<any>/src`.
 - **H-2 Not liftable.** In `.ts` files inline config is live, and `no-restricted-syntax` is not on the disable-proofed list
   (`DISABLE_PROOFED`), so `// eslint-disable-next-line no-restricted-syntax` would lift it. The rule is either a `poly/*` rule
   (already disable-proofed) or its name is added to the list. Fixture: a `.ts` file with the disable comment fails. Also,
