@@ -13,7 +13,7 @@ const ifOf = (job: string) => `${wf('ci.yml').jobs[job]?.if ?? ''}`;
 const wired = (out: string) => JOBS.filter((j) => new RegExp(`needs\\.changes\\.outputs\\.${out}\\b`).test(ifOf(j))).sort();
 
 type Needs = Record<string, { result: string; outputs: Record<string, string> }>;
-const OUT = ['node', 'layers', 'db', 'image', 'ci', 'e2e', 'provision', 'backup', 'deploy']; // POLY-99: the backup suite key (gated step in the image job)
+const OUT = ['node', 'layers', 'db', 'image', 'ci', 'e2e', 'provision', 'backup', 'deploy']; // POLY-99: the backup suite key (the `backup` job)
 // POLY-141 C20: the aggregate also reads the four area keys; `db` is their OR, so asking for `db` turns all four on.
 const AREAS = ['db_auth', 'db_tenancy', 'db_migrate', 'db_ops'];
 const outputsFor = (on: string[]): Record<string, string> => {

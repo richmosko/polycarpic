@@ -1,5 +1,5 @@
-// POLY-99 R13 guards and CI wiring. No new job. The container suite (tests/infra/backup/**) runs in the existing `image` job through
-// vitest.image.config.ts; the root-runner unit tests run in `provision` (unittest discovery picks them up); shellcheck is a `provision`
+// POLY-99 R13 guards and CI wiring. The container suite (tests/infra/backup/**) runs in the `backup` job (POLY-184 B1) through
+// vitest.backup.config.ts; the root-runner unit tests run in `provision` (unittest discovery picks them up); shellcheck is a `provision`
 // step, so a change to any script it covers must select `provision`; the restore and drill tests need `age` and `pg_restore` on the runner.
 // Agreed names with devops-99 by message before either commits (see test-plan.md, "Wiring pairs").
 import { readFileSync } from 'node:fs';

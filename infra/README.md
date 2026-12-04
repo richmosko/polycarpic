@@ -45,4 +45,4 @@ A subcommand is one file, `ops/commands/<name>.py` (`set_secret.py` is `set-secr
 
 `tests/infra/image/provision*.test.ts` run the scripts in a container with fakes for the provider, the volume, the packages and Docker (`tests/infra/provision/`). `tests/infra/operator/` runs the Python tools against recorded fixtures. Neither reaches a network or uses a credential.
 
-`tests/infra/backup/` (one `vitest.backup.config.ts` run, one more step of the `image` job) runs the real backup, archive, uploader (the tools image), `restore.sh` and `drill.sh` against a scratch stack and a fake bucket (`fake_b2.py`); `tests/infra/ops/test_backup.py` and `test_upload.py` run the root runner in-process.
+`tests/infra/backup/` (one `vitest.backup.config.ts` run, the `backup` job of ci.yml, which runs in parallel with `image`) runs the real backup, archive, uploader (the tools image), `restore.sh` and `drill.sh` against a scratch stack and a fake bucket (`fake_b2.py`); `tests/infra/ops/test_backup.py` and `test_upload.py` run the root runner in-process.
