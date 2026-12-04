@@ -14,7 +14,7 @@
 // The fixture repo holds ci.yml with every `run:` replaced by `true` except the steps a case needs; a stub docker records its calls. No container, no network.
 // Runs alone: pnpm vitest run --config tests/ci/vitest.config.ts tests/ci/pre-pr-record.test.ts --exclude '.claude/**'
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -172,6 +172,8 @@ describe('A1: the image line is never a bare green when the image did not run (S
   it('no docker on PATH at all: the same reason  [red if: a missing binary is a crash or a pass]', () => {
     const fx = fixture({ docker: 'none' });
     const r = run(fx, ['--keys', 'layers,image'], { PATH: dirsWithout('docker', fx.docker) });
+    expect(r.out.length, `pre-pr produced no output at all (it could not start): ${r.err}`).toBeGreaterThan(0);
+    expect(r.out).toContain('pre-pr: checking the committed HEAD');
     expect(r.out).toMatch(/image NOT built or checked: docker-unavailable/);
   });
   it('the image key off: the record says no-image-key and the last line is not changed by the image  [red if: the image runs without its key]', () => {
@@ -183,9 +185,19 @@ describe('A1: the image line is never a bare green when the image did not run (S
   });
 });
 
-/** PATH entries of the current PATH that hold no `docker` (so "docker absent" holds on a machine that has it), plus the fixture bin that has none. */
-function dirsWithout(bin: string, extra: string): string {
-  return [extra, ...(process.env.PATH ?? '').split(':').filter((p) => p && !existsSync(join(p, bin)))].join(':');
+/**
+ * A PATH made of ONE temp directory holding links to exactly the tools the fixture run needs, and no docker (the fixture bin has the gitleaks stub only), so
+ * "no docker" holds on a runner where docker sits in /usr/bin beside node and git as well as on a Mac where it sits apart.
+ */
+function dirsWithout(_bin: string, extra: string): string {
+  const only = mkdtempSync(join(tmpdir(), 'poly184-tools-'));
+  const path = (process.env.PATH ?? '').split(':').filter(Boolean);
+  for (const t of ['node', 'git', 'bash', 'sh', 'env', 'python3', 'true', 'cat', 'rm', 'mkdir', 'uname', 'ls', 'sed', 'grep', 'tr', 'sort', 'head', 'tail', 'dirname', 'basename', 'mktemp', 'date', 'chmod', 'cp', 'mv', 'ln', 'wc', 'awk']) {
+    const from = path.map((d) => join(d, t)).find((f) => existsSync(f));
+    if (from) symlinkSync(from, join(only, t));
+  }
+  expect(existsSync(join(only, 'docker')), 'the tool directory holds no docker').toBe(false);
+  return [extra, only].join(':');
 }
 
 describe('A1: the image steps run in the clean checkout with nothing extra (S1, S2, S3, S6)', () => {
