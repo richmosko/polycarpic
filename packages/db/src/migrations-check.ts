@@ -105,8 +105,7 @@ export function checkSql(file: string, raw: string): Problem[] {
   const out: Problem[] = [];
   const add = (check: Problem['check'], detail: string) => out.push({ file, check, detail });
   // LX-3: with the setting off, a plain '\' string lexes like an E-string and this lexer would misread it. Nothing sets it.
-  // The name is built from two strings: the layer lint refuses any string literal that names the setting, this file's included.
-  if (/standard_conforming_strings/i.test(sql)) add('standard-conforming-strings', `${'standard_conforming'}_strings is never named in a migration: it changes how quotes are read`);
+  if (/standard_conforming_strings/i.test(sql)) add('standard-conforming-strings', 'standard_conforming_strings is never named in a migration: it changes how quotes are read');
   if (/\bSESSION\s+AUTHORIZATION\b/i.test(sql)) add('session-authorization', 'a session authorization switch is banned');
   for (const m of sql.matchAll(/\bRESET\s+(ROLE|ALL|SESSION\s+AUTHORIZATION)\b/gi)) add('reset', `banned statement: ${m[0].replace(/\s+/g, ' ').toUpperCase()}`);
   if (/\bSET\s+LOCAL\s+ROLE\b/i.test(sql)) add('local-role', 'a transaction-local role switch is banned');

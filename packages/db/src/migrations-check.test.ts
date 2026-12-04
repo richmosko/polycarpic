@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { checkFolder, checkSql } from './migrations-check.ts';
@@ -5,6 +7,15 @@ import { checkFolder, checkSql } from './migrations-check.ts';
 // Built from pieces so the repo's own session-SET lint does not read these fixtures as statements.
 const S = 'SE' + 'T ';
 const checks = (sql: string) => checkSql('f.sql', sql).map((p) => p.check);
+// Refusal inputs the layer lint would read as session SQL live in .sql files outside packages/db/migrations (POLY-131, seceng ruling).
+// A missing or emptied file fails here; the tests assert the check name and the message.
+const FIXTURES = fileURLToPath(new URL('../fixtures/refused/', import.meta.url));
+const fixture = (name: string): string => {
+  const text = fs.readFileSync(path.join(FIXTURES, name), 'utf8');
+  expect(text.trim().length, `${name} is empty`).toBeGreaterThan(0);
+  return text;
+};
+const problems = (name: string) => checkSql(name, fixture(name));
 
 test('accepts a definer file that ends on poly_owner', () => {
   expect(checks(`${S}ROLE poly_authz;\nCREATE TABLE t();\n${S}ROLE poly_owner;`)).toEqual([]);
@@ -26,8 +37,8 @@ test("'--' inside a string does not hide a later role switch", () => {
 });
 
 test('comments are ignored, dollar-quoted bodies are not', () => {
-  expect(checks(`-- ${S}ROLE evil\n/* RESET ROLE */ SELECT 1;`)).toEqual([]);
-  expect(checks('DO $$ BEGIN RESET ROLE; END $$;')).toContain('reset');
+  expect(problems('comments-only.sql')).toEqual([]);
+  expect(problems('do-reset-role.sql')).toEqual([{ file: 'do-reset-role.sql', check: 'reset', detail: 'banned statement: RESET ROLE' }]);
 });
 
 // POLY-91 seceng AD4: one column update is not a role switch. The span the scan ignores ends at '='.
@@ -87,20 +98,18 @@ test.each([`UPDATE t ${S}"col" = 1;`, `SELECT pg_catalog.${CFG}('${USER_SETTING}
 });
 
 // POLY-91 seceng AD7: the same call under its quoted and qualified names.
+const ROLE_VIA_FUNCTION = 'a role set through the settings function is banned';
+const UNREADABLE_CALL = 'a call or qualifier named by a Unicode escape cannot be read and is banned';
 test.each([
-  `SELECT "${CFG}"('role', 'poly_app', false);`,
-  `SELECT pg_catalog.${CFG}('role', 'poly_app', false);`,
-  `SELECT "pg_catalog"."${CFG}"('ROLE', 'poly_app', false);`,
-  `SELECT pg_catalog . "${CFG.toUpperCase()}" ('role', 'poly_app', false);`,
-  `SELECT "${CFG}"(v_name, 'poly_app', false);`,
-  `SELECT U&"set\\005fconfig"('role', 'poly_app', false);`,
-])('AD7: refused: %s', (sql) => {
-  expect(checks(sql)).not.toEqual([]);
-});
-
-// The escape character can be chosen by a clause that stands between the name and the parenthesis.
-test('AD7: refused: a Unicode-escaped name with its UESCAPE clause', () => {
-  expect(checks(`SELECT U&"set!005fconfig" UESCAPE '!' ('role', 'poly_app', false);`)).toContain('set-config-role');
+  ['quoted-name.sql', ROLE_VIA_FUNCTION],
+  ['qualified-name.sql', ROLE_VIA_FUNCTION],
+  ['both-quoted.sql', ROLE_VIA_FUNCTION],
+  ['spaced-upper.sql', ROLE_VIA_FUNCTION],
+  ['computed-name.sql', 'a setting name that is not a plain literal is banned'],
+  ['uescape-name.sql', UNREADABLE_CALL],
+  ['uescape-clause.sql', UNREADABLE_CALL],
+])('AD7: refused: %s', (name, detail) => {
+  expect(problems(name)).toEqual([{ file: name, check: 'set-config-role', detail }]);
 });
 
 test('AD7: still passes: a Unicode-escaped string that is not a call or a qualifier', () => {

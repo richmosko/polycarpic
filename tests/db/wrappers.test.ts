@@ -176,7 +176,8 @@ describe('withOperatorTx (@poly/db/operator)', () => {
       const x: any = await import(`../../packages/db/src/${f}.ts`);
       expect(Object.keys(x), f).not.toContain('withOperatorTx');
     }
-    expect(Object.keys(operator)).toEqual(expect.arrayContaining(['withOperatorTx', 'close']));
+    expect(Object.keys(operator)).toEqual(expect.arrayContaining(['withOperatorTx']));
+    expect(Object.keys(operator)).not.toContain('close'); // POLY-131 N3: close is on db/startup only
   });
 });
 

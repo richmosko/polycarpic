@@ -125,6 +125,16 @@ const setConfigNotLocal = (text) => {
   }
   return false;
 };
+// LX-3 (seceng ruling R6): the quote-reading setting is refused where it is set: after SET (LOCAL, SESSION, ALTER ... SET), quoted or
+// not, and as the literal first argument of the settings function.
+const SCS_SET = /\bSET\s+(?:(?:LOCAL|SESSION)\s+)?"?standard_conforming_strings"?/i;
+const scsViaSetConfig = (text) => {
+  for (const m of text.matchAll(SET_CONFIG)) {
+    const args = callArguments(text, m.index + m[0].length - 1);
+    if (args !== null && /^'\s*standard_conforming_strings\s*'$/i.test(args[0].trim())) return true;
+  }
+  return false;
+};
 const sqlText = (node) =>
   node.type === 'TemplateLiteral' ? node.quasis.map((q) => q.value.cooked ?? '').join(SLOT) : staticValue(node);
 // POLY-131 W2: a concatenation is folded; a part that is not a literal becomes a slot.
@@ -149,8 +159,9 @@ const noSessionSet = {
       // marker inside a string cannot hide the rest. No /m flag: a line that merely starts with SET inside UPDATE ... SET must not match.
       if (text === null) return;
       text = stripComments(text);
-      if (/standard_conforming_strings/i.test(text)) {
-        context.report({ node, message: 'Session-level SET is refused (ARCH §3.3, SECURITY A-39): standard_conforming_strings is never named in SQL, it changes how this lint reads quotes.' });
+      if (SCS_SET.test(text) || scsViaSetConfig(text)) {
+        // Refused only where it is set (seceng ruling R6): prose that merely names the setting passes.
+        context.report({ node, message: 'Session-level SET is refused (ARCH §3.3, SECURITY A-39): standard_conforming_strings must not be changed, it changes how this lint reads quotes.' });
       } else if (SESSION_SET.test(text) || setConfigNotLocal(text)) {
         context.report({ node, message: 'Session-level SET is refused (ARCH §3.3, SECURITY A-39); use SET LOCAL inside the transaction.' });
       }
