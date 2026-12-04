@@ -63,7 +63,7 @@ describe('T1: ledger_exists on an unreadable catalog says "present"', () => {
     m = lap.mutantInfraFrom(m, 'drill.sh', /^(\s*)if restore_base; then SC_BASE=\$SC; else SC_BASE=''; fi\s*$/m, `$1if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi; [ -z "$SC_BASE" ] || ${hook('SC_BASE')}`);
     const before = new Date(tsToMs(tsOf(Object.keys(SET)[0]!)) + 120_000).toISOString().replace(/\.\d+Z$/, 'Z');
     const r = lap.run('drill.sh', ['--identity', lap.identity, '--read-credential', lap.credential, '--bucket', 'poly-test-bucket', '--box-credential', boxCred, '--instance', INSTANCE, '--before', before],
-      { infra: m, env: { POLY107_FAIL_ON: 'pg_class', POLY107_FAIL_NTH: '1' } });
+      { infra: m, env: { POLY107_FAIL_ON: "c.relname in ('journal_entry'", POLY107_FAIL_NTH: '1' } });
     expect(existsSync(join(lap.dir, 'failn')), 'the docker shim saw the catalog read').toBe(true);
     const dr9 = r.out.split('\n').flatMap((l) => { const x = /^(PASS|FAIL|SKIP) DR9 (.*)$/.exec(l); return x ? [{ kind: x[1]!, text: x[2]! }] : []; });
     expect(dr9.map((l) => l.kind), r.out.slice(-1800)).toEqual(['FAIL', 'FAIL']);

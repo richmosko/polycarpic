@@ -23,7 +23,7 @@ Read at 61ec5d39 against 4f861e3a. The `has_role` entry now lists `poly_app, pol
 |---|---|---|---|
 | whole tests/db (88 files), read by the lead from backend-107's log | 98f41622 | 2513 passed | the ENABLE ALWAYS change; apps/web built |
 | whole backup suite, CI's command `pnpm exec vitest run -c tests/infra/vitest.backup.config.ts` | 8be6325d | Test Files 8 passed (8), Tests 150 passed (150), Duration 606 s | the drill build (DR9, DR12); the 437 s of the red run had 39 reds that stopped early |
-| backup suite after the D1/D2 fix | _open_ | _open_ | devops-107 first, then qa on the pushed commit |
+| whole backup suite after the D1/D2 fix (devops-107's run was on f6958911: 159 passed, 8 test-side reds) | 2e45fad0 | Test Files 9 passed (9), Tests 167 passed (167), Duration 685 s | T1 (4 tests) added after: 4 passed alone |
 | whole tests/db on the final tip, `pnpm pre-pr`, tests/ci in a clean checkout | _open_ | _open_ | the lead's quiet-machine rule applies |
 
 Skipped test, named: `tests/db/web-server-limits.test.ts`, the S6 slow-client measurement, `it.runIf(POLY_MEASURE_S6 === '1')`: an opt-in measurement that predates this loop, not a disabled check.
@@ -40,8 +40,9 @@ Every pin was shown red against a mutant on the build; the tables are in `red-ru
 | security-review | F2 (reversal check scoped to the entity) | d907873a | ledger-rules F2 case |
 | security-review | U1 (entity ids in insert order) | d907873a | packages/ledger entity-ids.test.ts |
 | security-review | replica mode (four triggers ENABLE ALWAYS) | 98f41622 | ledger-rules replica describe, ledger-tables pin 'A'; mutants in red-run.md |
-| drill review (8be6325d) | D1 (an unreadable ledger read must FAIL DR9, never abort the drill) | _open_ | tests/infra/backup/ledger-read.test.ts (16 red on 8be6325d, green after the fix) |
-| drill review | D2 follow-up (1,3,3 gap without the unique key) | _open_ | ledger-read.test.ts D2 case |
+| drill review (8be6325d) | D1 (an unreadable ledger read must FAIL DR9, never abort the drill) | bc6dd813 | tests/infra/backup/ledger-read.test.ts (16 red on 8be6325d, green on 2e45fad0; the old q back turns 7 red) |
+| drill review | D2 follow-up (1,3,3 gap without the unique key) | bc6dd813 | ledger-read.test.ts D2 case (distinct count removed: red) |
+| drill fix review (bc6dd813) | T1 (ledger_exists on an unreadable catalog says present, no SKIP DR9) | tests only | tests/infra/backup/ledger-exists.test.ts; mutant returning 0 turns 3 red |
 
 ## What this gate did NOT cover
 
@@ -53,7 +54,7 @@ Every pin was shown red against a mutant on the build; the tables are in `red-ru
 
 ## Open before sign-off
 
-- [ ] D1/D2 run: backup suite on the pushed fix, devops-107's run and qa's run.
+- [x] D1/D2 run: backup suite on the pushed fix, devops-107's run and qa's run (2e45fad0, 167 passed).
 - [ ] Whole tests/db on the final tip (apps/web built), `pnpm pre-pr`, tests/ci clean checkout.
 - [ ] Gate not signed.
 

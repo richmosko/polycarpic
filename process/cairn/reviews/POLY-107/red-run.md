@@ -168,3 +168,21 @@ Run of record, whole backup suite with CI's command on 8be6325d: Test Files 8 pa
 
 The in-file "ledger_check without Lx" cases go red under the same build mutants because they mutate an already mutated copy; they are not counted as the proof, the fault cases are.
 D1/D2 reds (ledger-read.test.ts, against 8be6325d): 16 red, 1 green (the F8-DR12 case): every unreadable-read case (L0 tables, L0 counts, L1 to L5, each with and without the lib's set -e) reds because the lib aborts or prints the old part; the real drill with the dump's newest-entry read failing reds; the 1,3,3 duplicate passes L3 today (PASS where FAIL is ruled).
+
+## Drill fix (D1, D2, T1): run of record and mutants on bc6dd813 (qa-107)
+
+Whole backup suite on 2e45fad0 (CI's command): Test Files 9 passed (9), Tests 167 passed (167), Duration 685 s (8 files 150 tests 606 s before; +ledger-read, +the new cases). T1 (`ledger-exists.test.ts`, 4 tests) ran alone on the build afterwards: 4 passed, 57 s. Test-side repairs behind the first run's 8 reds: the L0-tables case passed its failing text inside a single-quoted bash string (quotes lost, the shim never fired, so that case had been red on the old build for the wrong reason); the failing text now travels in the environment and every shim case asserts the shim fired. The six ledger-check mutants were re-anchored (L1 to L5 on the assembly loop, L5 on the dump only on the `[ "$inst" = base ] && [ "$U5" = 0 ]` gate). In the first T1 draft the real-drill case failed on DR7's `pg_class` read instead of the catalog read; the text is now `c.relname in ('journal_entry'`.
+
+| Mutant (in the build) | Result | Named cases red |
+|---|---|---|
+| L1 removed | 23 passed, 9 red | oneline, amount; all-sub-checks; removal cases |
+| L2 removed | 23 / 9 red | oneline, amount; all-sub-checks |
+| L3 removed | 21 / 11 red | gap, behind, nocounter, tombstone; all-sub-checks |
+| L4 removed | 21 / 11 red | modes D, O, R, dropped; all-sub-checks |
+| L5 removed | 21 / 11 red | L5 FAIL edges, cases 2, 2b, 3; all-sub-checks |
+| L5 on the dump only | 12 / 20 red | the base PASS text, the dump PASS text, every L5 case |
+| the old `q` back (no `|| echo '?ERR'`) | 8 / 7 red | the D1 cases under the drill's set -e (L1 to L5, L0) and the real drill |
+| D2's distinct count removed | 0 / 1 red | D2: 1,3,3 FAILs L3's gap part |
+| `ledger_exists` returns 0 on a read failure | 1 / 3 red | T1: both sourced cases and the real drill (no SKIP DR9); the control stays green |
+
+git status after the mutants: no infra change.
