@@ -26,7 +26,7 @@ public.ledger_account
   currency     text NOT NULL CHECK (currency ~ '^[A-Z]{3}$')
   UNIQUE (entity_id, id)                                     -- target of the composite FKs
   UNIQUE (entity_id, number)
-  FOREIGN KEY (entity_id, parent_id) REFERENCES ledger_account(entity_id, id)   -- a parent is in the same entity
+  FOREIGN KEY (entity_id, parent_id) REFERENCES ledger_account(entity_id, id)   -- MATCH SIMPLE; a parent is in the same entity
 ```
 Grants (poly_app): SELECT; INSERT (entity_id, number, name, parent_id, class, normal_side, currency); UPDATE (name, parent_id) only. No DELETE for any login role. Policies: SELECT viewer+ (`entity_id = any((select app.visible_entities()))`), INSERT and UPDATE manager+ (`app.has_role(entity_id,'manager')`). Granting UPDATE of only name and parent now is stricter than ARCH's "mutable until first posting"; POLY-108 widens it together with its freeze guard.
 
@@ -65,13 +65,15 @@ The chain columns (`head_number`, `head_hash`) land with POLY-109, which also ba
   created_at         timestamptz NOT NULL DEFAULT now()
   UNIQUE (entity_id, journal_number)
   UNIQUE (entity_id, id)
-  FOREIGN KEY (entity_id, reverses_entry_id) REFERENCES journal_entry(entity_id, id)
-  FOREIGN KEY (entity_id, replaces_entry_id) REFERENCES journal_entry(entity_id, id)
+  FOREIGN KEY (entity_id, reverses_entry_id) REFERENCES journal_entry(entity_id, id)   -- MATCH SIMPLE
+  FOREIGN KEY (entity_id, replaces_entry_id) REFERENCES journal_entry(entity_id, id)   -- MATCH SIMPLE
   CHECK (num_nonnulls(reverses_entry_id, replaces_entry_id) <= 1)
   CHECK (reverses_entry_id <> id AND replaces_entry_id <> id)
   UNIQUE (reverses_entry_id)   -- partial or plain (NULLs distinct): an entry is reversed at most once
   UNIQUE (replaces_entry_id)   -- and replaced at most once
 ```
+**Composite keys with a nullable member are MATCH SIMPLE.** There are three: `(entity_id, parent_id)` on ledger_account, and `(entity_id, reverses_entry_id)` and `(entity_id, replaces_entry_id)` on journal_entry. MATCH FULL refuses a half-null pair. `entity_id` is NOT NULL and the link is null on every account without a parent and every ordinary entry, so under MATCH FULL each of those inserts fails. MATCH SIMPLE skips the check only when some member is null. With `entity_id` NOT NULL, it skips exactly when the link is null (no link, nothing to check) and checks the whole pair whenever the link is set. A half-null pair that hides a link cannot exist. The safety rests on `entity_id` being NOT NULL, so that is pinned with the match type. journal_line's two composite keys have no nullable member, so their match type does not matter.
+
 poly_app INSERT columns: entity_id, posting_date, description, reverses_entry_id, replaces_entry_id, source_ref. **Not** id, journal_number, actor_kind, actor_id, created_txid, created_at. poly_app SELECT: every column except created_txid (column grant). These insert columns join `pg_temp.col_allow()` in 02_rls_catalog.sql, which needs seceng's review of that diff.
 
 **`public.journal_line`**
@@ -173,7 +175,7 @@ class LedgerInputError extends Error { code: 'too_few_lines'|'unbalanced'|'bad_a
 11. **Lock order by input.** A test that always posts A then B passes an unsorted `postEntries`. Run `postEntries([B, A])` and `postEntries([A, B])` concurrently with a barrier → no 40P01; and assert insert order is ascending entityId whatever the input order (mutant: the sort removed → 40P01, made deterministic with a barrier).
 11a. **Partial manager, X4.** A caller who manages A but not B: `postEntries` over both, in both input orders and with B's id both below and above A's, is refused (42501) and nothing commits; and B's counter is never touched. Proof: while the refused transaction is still open, a manager of B posts on another connection with `lock_timeout = '1s'` and gets no 55P03, and B's `last_number` is unchanged. Mutants: `has_role` stubbed to false, or the check moved after the counter lock inside the stamp; each turns this red.
 12. **Fresh-DB-only counter.** Migrate to 0032, create an entity, migrate to head → its counter row exists at 0; a purged entity gets none.
-13. **Composite FK one way only.** (a) line entity = entry's entity, account from another entity → 23503 naming the account FK; (b) line entity = the other entity, its own account, entry of the first → 23503 naming the entry FK. Positive case: same entity passes.
+13. **Composite FK one way only.** (a) line entity = entry's entity, account from another entity → 23503 naming the account FK; (b) line entity = the other entity, its own account, entry of the first → 23503 naming the entry FK. Positive case: same entity passes. (c) Nullable keys: an ordinary entry (no links) and an account with no parent insert; a reversal, a replacement or a parent naming another entity's row → 23503 naming that FK. Catalog: `confmatchtype = 's'` on the three keys, and `attnotnull` on `entity_id` of ledger_account and journal_entry. A MATCH FULL build fails the first positive case; a nullable `entity_id` fails the catalog pin.
 14. **NaN and Infinity.** `'NaN'` base or native amount → 23514; `'Infinity'` → refused by the typmod (22003); `posting_date = 'infinity'` → 23514. Scale 5 (`0.00001`) is rounded by numeric(20,4) silently: the package must refuse it (`bad_amount`) before the database sees it.
 15. **Float sums in TS.** `0.1 + 0.2 − 0.3` lines must post (a float sum refuses them); `0.0001` and `−0.0001` post; 16 integer digits post, 17 are refused.
 16. **correctEntry counted, not checked.** Assert the reversal's lines are the exact negation (account, currency, line_no, amounts), `reverses_entry_id` and `replaces_entry_id` set, numbers n+1 then n+2, reversal dated as the original. Unbalanced replacement → neither entry persists and the counter is unchanged. Second correction of the same original → `already_corrected` and, through raw SQL, 23505. Correcting a reversal → `is_reversal` in TypeScript, and through raw SQL (bypassing the package) → 23514 from the stamp trigger.
@@ -189,7 +191,7 @@ class LedgerInputError extends Error { code: 'too_few_lines'|'unbalanced'|'bad_a
 **Adopted; these override §2 and §5 where they differ:**
 - Every SQLSTATE and message in security-conditions §1–§7 replaces the tokens in §2.1 (`too_few_lines`, `append_only`, `entry_closed`, `no_actor`, `no_counter`, …). qa asserts seceng's texts. Exception: `posting_date_allowed`'s message is seceng's, its caller is as in crossing X3.
 - Append-only form per seceng §3 / R1: statement-level and row-level BEFORE UPDATE OR DELETE plus BEFORE TRUNCATE, all `ENABLE ALWAYS`, invoker; the counter gets the DELETE/TRUNCATE refusal and the BEFORE UPDATE "moves by one" trigger (§5). The per-role result table in R1 is the test plan.
-- The two-entry `+10/−5`, `+5/−10` case (§1), `MATCH FULL` on the nullable self-references (§6), no cascading FK (0.6), the backfill under `SET ROLE poly_journal` (R3), refusal of correcting a reversal (R5).
+- The two-entry `+10/−5`, `+5/−10` case (§1), `MATCH SIMPLE` (not seceng §6's MATCH FULL) on the three composite keys with a nullable member, no cascading FK (0.6), the backfill under `SET ROLE poly_journal` (R3), refusal of correcting a reversal (R5).
 - `fast-check` as a pinned devDependency (R7) instead of my seeded PRNG.
 - poly_purge also gets SELECT + DELETE on `ledger_account` (§8 table).
 - B4: a zero `base_amount` is allowed (an FX line can round to zero); a zero `native_amount` is not (§2.1 CHECK), so two all-zero lines cannot form an entry.
