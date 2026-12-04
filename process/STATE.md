@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-131-layer-lint-follow-ups`
 - **Started:** 2026-12-04
 - **Goal:** close the layer-lint and database-check findings left by the POLY-82, POLY-83 and POLY-134 reviews, scope to be confirmed by the Principal.
-- **Status:** In Progress
+- **Status:** In Review — PR [#195](https://github.com/richmosko/polycarpic/pull/195)
 
 - **Next:** the start of POLY-M2. Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-185 (web tidy-ups). POLY-184 merged 2026-12-04 via PR [#194](https://github.com/richmosko/polycarpic/pull/194). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 

@@ -1,7 +1,7 @@
 ---
 id: POLY-131
 title: Layer lint follow-ups
-status: in-progress
+status: in-review
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: backend-lead
 paths: [scripts/layers/**, tests/layers/**, tests/db/**, tests/ci/**, layers.json, eslint.config.js, packages/db/**, apps/**, infra/ci/**, docs/ARCH/**, docs/SECURITY/**, process/cairn/reviews/POLY-131/**, process/cairn/issues/POLY-131.md, process/cairn/issues/POLY-130.md, process/cairn/issues/POLY-188.md, process/DECISIONS.md]
 labels: [enabler]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/195
 created: 2026-11-09
 updated: 2026-12-03
 ---
@@ -79,3 +79,7 @@ Form for the lint's hits on existing code, after seceng's ruling (`process/cairn
 - The refusal fixtures of `packages/db/src/migrations-check.test.ts` that the lint reads as SQL move to `.sql` files read from disk, outside `packages/db/migrations`. Each test asserts the fixture file is not empty, and the check's name and message. This covers the three newly flagged lines (30, 96, 103) and, in the same change, the two older pieced-together fixtures in that file (`${S}ROLE` near line 29, `"${CFG}"` near line 95), so the file holds no string built to get past the lint.
 - The lint refuses the name of the string-escaping setting only where it is set (after `SET` or `SET LOCAL`, after `ALTER ... SET`, or as `set_config`'s first argument). The file check keeps refusing any mention. The builder's template split of the name is removed and the file check's message is asserted by its literal text.
 - qa reviews every changed existing pin as-was against as-now, the nine `24-svelte-html` fixtures whose expected rule name changed included.
+
+### @team-lead — 2026-12-03
+
+PR opened: https://github.com/richmosko/polycarpic/pull/195. Awaiting Validate.
