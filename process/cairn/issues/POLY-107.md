@@ -1,7 +1,7 @@
 ---
 id: POLY-107
 title: Ledger core
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-62, POLY-84]
@@ -78,3 +78,7 @@ Scope added by the Principal's word (2026-12-04, option A): the restore drill's 
 ### @team-lead — 2026-12-04
 
 PR opened: https://github.com/richmosko/polycarpic/pull/196. Gate signed by qa-engineer on f066e738; seceng's sign-off at 59dd780d (ledger 98f41622, drill scripts bc6dd813). Full CI green on f066e738 (run 47306724790). Follow-ups filed: POLY-189 (ledger), POLY-190 (restore drill, including the Principal's open ruling on the 20-minute check). Costs: estimate 130 to 170 USD; loop-stats at PR time 111 USD.
+
+### @team-lead — 2026-12-04
+
+Validate passed; merging via PR #196. Closing. PR CI green on ba83849a, every job (run 47309109601).

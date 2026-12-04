@@ -15,15 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Ledger core
-- **Issue:** POLY-107 (cairn)
-- **Milestone:** POLY-M2 (Ledger, Import & Dashboard)
-- **Branch:** `feature/poly-107-ledger-core`
-- **Started:** 2026-12-04
-- **Goal:** the double-entry journal tables and the database rules that keep every entry balanced, numbered without gaps and impossible to edit once posted.
-- **Status:** In Review — PR [#196](https://github.com/richmosko/polycarpic/pull/196)
+_None. POLY-107 (Ledger core) merged 2026-12-04 via PR [#196](https://github.com/richmosko/polycarpic/pull/196) — ARCH 1.43.3, SECURITY 1.36.0, INFRA 1.3.59; follow-ups on POLY-189 (ledger) and POLY-190 (restore drill)._
 
-- **Next:** the rest of POLY-M2 in its order (POLY-108, POLY-130, POLY-64). POLY-131 merged 2026-12-04 via PR [#195](https://github.com/richmosko/polycarpic/pull/195). Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-188 (two stated limits of the layer lint), POLY-185 (web tidy-ups). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
+- **Next:** the Principal's ruling on the restore drill's 20-minute check (POLY-190: as built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); then the rest of POLY-M2 in its order (POLY-108, POLY-109, POLY-130, POLY-64). Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-188 (two stated limits of the layer lint), POLY-185 (web tidy-ups). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 
