@@ -123,7 +123,7 @@ GRANT CREATE ON SCHEMA app TO poly_journal;--> statement-breakpoint
 SET ROLE poly_journal;--> statement-breakpoint
 
 -- The period-lock seam (ARCH §3.2.4): always true in v1. Called by the stamp trigger below; nobody else holds EXECUTE.
-CREATE FUNCTION app.posting_date_allowed(p_entity uuid, p_date date) RETURNS boolean
+CREATE FUNCTION app.posting_date_allowed(uuid, date) RETURNS boolean
   LANGUAGE sql STABLE
   SET search_path = ''
   AS $fn$ SELECT true $fn$;--> statement-breakpoint
@@ -165,6 +165,11 @@ CREATE FUNCTION app.journal_entry_stamp() RETURNS trigger
     IF NOT app.posting_date_allowed(NEW.entity_id, NEW.posting_date) THEN
       RAISE EXCEPTION 'posting date not allowed' USING ERRCODE = '23514';
     END IF;
+    IF (NEW.reverses_entry_id IS NOT NULL OR NEW.replaces_entry_id IS NOT NULL) AND EXISTS (
+         SELECT 1 FROM public.journal_entry o
+         WHERE o.id IN (NEW.reverses_entry_id, NEW.replaces_entry_id) AND o.reverses_entry_id IS NOT NULL) THEN
+      RAISE EXCEPTION 'a reversal cannot be corrected' USING ERRCODE = '23514';
+    END IF;
     UPDATE public.entity_journal_counter SET last_number = last_number + 1
       WHERE entity_id = NEW.entity_id RETURNING last_number INTO v_number;
     IF NOT FOUND THEN
@@ -175,6 +180,32 @@ CREATE FUNCTION app.journal_entry_stamp() RETURNS trigger
     NEW.actor_id := v_user;
     NEW.created_txid := pg_catalog.pg_current_xact_id();
     RETURN NEW;
+  END
+  $fn$;--> statement-breakpoint
+
+-- X2: a reversal mirrors its original, line for line, with the amounts negated (memo is not compared). Queued by the reversal's own insert and run
+-- at commit, when its lines exist. EXCEPT treats two NULL rates as equal, and a rate against NULL as different.
+CREATE FUNCTION app.check_reversal_mirror() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  BEGIN
+    IF NEW.reverses_entry_id IS NULL THEN RETURN NULL; END IF;
+    IF EXISTS (
+         (SELECT l.line_no, l.account_id, l.currency, l.native_amount, l.base_amount, l.fx_rate
+            FROM public.journal_line l WHERE l.entry_id = NEW.id
+          EXCEPT
+          SELECT o.line_no, o.account_id, o.currency, -o.native_amount, -o.base_amount, o.fx_rate
+            FROM public.journal_line o WHERE o.entry_id = NEW.reverses_entry_id))
+       OR EXISTS (
+         (SELECT o.line_no, o.account_id, o.currency, -o.native_amount, -o.base_amount, o.fx_rate
+            FROM public.journal_line o WHERE o.entry_id = NEW.reverses_entry_id
+          EXCEPT
+          SELECT l.line_no, l.account_id, l.currency, l.native_amount, l.base_amount, l.fx_rate
+            FROM public.journal_line l WHERE l.entry_id = NEW.id)) THEN
+      RAISE EXCEPTION 'journal entry % does not mirror %', NEW.id, NEW.reverses_entry_id USING ERRCODE = '23514';
+    END IF;
+    RETURN NULL;
   END
   $fn$;--> statement-breakpoint
 
@@ -221,9 +252,9 @@ CREATE FUNCTION app.check_entry_balanced() RETURNS trigger
     RETURN NULL;
   END
   $fn$;--> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry() FROM PUBLIC;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry(), app.check_reversal_mirror() FROM PUBLIC;--> statement-breakpoint
 -- CREATE TRIGGER needs EXECUTE for its creator; poly_owner holds it only for this file.
-GRANT EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry() TO poly_owner;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry(), app.check_reversal_mirror() TO poly_owner;--> statement-breakpoint
 
 SET ROLE poly_owner;--> statement-breakpoint
 
@@ -237,6 +268,8 @@ CREATE TRIGGER journal_line_10_open_entry BEFORE INSERT ON public.journal_line
   FOR EACH ROW EXECUTE FUNCTION app.journal_line_open_entry();--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER journal_entry_20_lines AFTER INSERT ON public.journal_entry
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER journal_entry_30_mirror AFTER INSERT ON public.journal_entry
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_reversal_mirror();--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER journal_line_20_balanced AFTER INSERT ON public.journal_line
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
 
@@ -252,6 +285,6 @@ REVOKE SELECT (id, purged_at) ON public.entity FROM poly_journal;--> statement-b
 
 -- poly_journal granted poly_owner its EXECUTE, so poly_journal takes it back.
 SET ROLE poly_journal;--> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry() FROM poly_owner;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry(), app.check_reversal_mirror() FROM poly_owner;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
 REVOKE CREATE ON SCHEMA app FROM poly_journal;

@@ -5,6 +5,7 @@
   { "function": "app.journal_entry_stamp()", "owner": "poly_journal", "execute": [] },
   { "function": "app.check_entry_balanced()", "owner": "poly_journal", "execute": [] },
   { "function": "app.journal_line_open_entry()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.check_reversal_mirror()", "owner": "poly_journal", "execute": [] },
   { "function": "app.visible_entities()", "owner": "poly_authz", "execute": ["poly_app", "poly_worker"] },
   { "function": "app.owner_count(uuid)", "owner": "poly_authz", "execute": ["poly_app", "poly_worker"] },
   { "function": "app.check_entity()", "owner": "poly_authz", "execute": [] },
