@@ -71,6 +71,9 @@ export async function schemaStatus(role: 'app' | 'auth' | 'worker' = 'app'): Pro
 
 /** Throws SchemaBehindError; the caller exits non-zero. `ahead` passes: the previous release must run on the newer schema. */
 export async function assertSchemaNotBehind(role: 'app' | 'auth' | 'worker' = 'app'): Promise<void> {
+  // A wrong DATABASE_USER is a refusal, not an unreachable database: the pool getter throws it before any connection (POLY-131 B4);
+  // schemaStatus, which never throws, would report it as unreachable.
+  (role === 'app' ? appPool : role === 'auth' ? authPool : workerPool)();
   const s = await schemaStatus(role);
   if (s.state === 'unreachable') throw new SchemaBehindError('the database is not reachable');
   if (s.state === 'behind' || s.state === 'diverged') throw new SchemaBehindError(detailOf.get(s) ?? s.state);

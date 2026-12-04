@@ -21,9 +21,14 @@ export interface Problem {
   detail: string;
 }
 
-const IDENT_CHAR = /[A-Za-z0-9_$\u0080-￿]/;
+const IDENT_CHAR = /[A-Za-z0-9_$\u0080-\uffff]/;
 const isIdent = (c: string | undefined): boolean => c !== undefined && IDENT_CHAR.test(c);
-const DOLLAR_TAG = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/;
+const DOLLAR_TAG = /\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$/y;
+// The tag is matched in place (sticky), never in a window of the text: a tag of any length is one tag.
+const matchTag = (text: string, i: number): RegExpExecArray | null => {
+  DOLLAR_TAG.lastIndex = i;
+  return DOLLAR_TAG.exec(text);
+};
 
 /** The SQL lexer (POLY-131, SECURITY LX-1 to LX-9). A copy of scripts/layers/sql-text.mjs: tests/layers/sql-lexer.test.ts feeds both
  *  from one case table and demands the same text. It removes only text Postgres treats as a comment, never text Postgres executes.
@@ -72,7 +77,7 @@ export function stripComments(sql: string): string {
       out += ' ';
       i = j;
     } else if (c === '$' && !isIdent(sql[i - 1])) {
-      const m = DOLLAR_TAG.exec(sql.slice(i, i + 4096));
+      const m = matchTag(sql, i);
       if (!m) {
         out += c;
         i++;

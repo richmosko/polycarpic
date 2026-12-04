@@ -8,9 +8,14 @@
 // An unterminated literal or dollar body keeps the rest of the input; an unterminated block comment ends at the end of the input.
 // Block comments nest. $1 is a parameter, not a dollar quote. The template slot U+0000 is an ordinary character.
 
-const IDENT = /[A-Za-z0-9_$\u0080-￿]/;
+const IDENT = /[A-Za-z0-9_$\u0080-\uffff]/;
 const isIdent = (c) => c !== undefined && IDENT.test(c);
-const TAG = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/;
+const TAG = /\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$/y;
+// The tag is matched in place (sticky), never in a window of the text: a tag of any length is one tag.
+const matchTag = (text, i) => {
+  TAG.lastIndex = i;
+  return TAG.exec(text);
+};
 
 export function stripComments(sql) {
   let out = '';
@@ -54,7 +59,7 @@ export function stripComments(sql) {
       out += ' ';
       i = j;
     } else if (c === '$' && !isIdent(sql[i - 1])) {
-      const m = TAG.exec(sql.slice(i, i + 4096));
+      const m = matchTag(sql, i);
       if (!m) {
         out += c;
         i++;
@@ -95,7 +100,7 @@ export function callArguments(text, open) {
       if (j >= n) return null;
       i = j + 1;
     } else if (c === '$' && !isIdent(text[i - 1])) {
-      const m = TAG.exec(text.slice(i, i + 4096));
+      const m = matchTag(text, i);
       if (!m) {
         i++;
         continue;
