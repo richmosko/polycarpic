@@ -149,3 +149,22 @@ Each trigger set back to origin (ENABLE) in a copy of 0034; ledger-rules and led
 First run (before the two isolation rows existed): the lines and balanced mutants turned only the catalog pin red, because the two balance triggers run the same check at commit and each covers the other. The two "alone" rows (the other trigger disabled by name in the transaction, as R13's second-layer case does) isolate each; both are green on the build and each is red on its own mutant.
 
 Note: a red isolation row commits, so its DISABLE of the other trigger persists in that file's database and turns the next isolation row red as well. That follows only an already-red row; on the build nothing persists.
+
+## Drill (POLY-107e): build mutants against 8be6325d (qa-107)
+
+Run of record, whole backup suite with CI's command on 8be6325d: Test Files 8 passed (8), Tests 150 passed (150), Duration 606 s (the 437 s of the red run had 39 reds that stopped early). Each mutant edits the build in place, runs the named file, and is reverted by `git checkout`.
+
+| Mutant (in the build) | Result | Cases turned red |
+|---|---|---|
+| L1 removed from ledger_check | 23 passed, 9 red | oneline, amount (labels L1+L2); the one-line-all-sub-checks case; the five in-file removal cases |
+| L2 removed | 23 / 9 red | oneline, amount; all-sub-checks; removal cases |
+| L3 removed | 21 / 11 red | gap, behind, nocounter, tombstone; all-sub-checks; removal cases |
+| L4 removed | 21 / 11 red | modes D, O, R and dropped; all-sub-checks; removal cases |
+| L5 removed | 21 / 11 red | the two L5 FAIL edges, cases 2, 2b, 3; all-sub-checks; removal cases |
+| DR9 block forced to SKIP | 1 / 7 red | happy run, F8-DR10 case, source-side fault, chain tripwire, dump not restored, F8 DR9-SKIP, dump-only tables |
+| DR12 tripwire removed | 7 / 2 red | source-side fault, chain tripwire |
+| F8 catalog tie removed for DR9 | 7 / 1 red | F8 DR9-SKIP |
+| F8 catalog tie removed for DR12 | SURVIVED (0 red) | no case forced a DR12 SKIP beside a hash-chain table; added "F8 for DR12" (a DR12 block that always prints SKIP, chain planted in both copies, must end DRILL FAILED: DR12): green on the build, red on this mutant (0 passed, 1 failed) |
+
+The in-file "ledger_check without Lx" cases go red under the same build mutants because they mutate an already mutated copy; they are not counted as the proof, the fault cases are.
+D1/D2 reds (ledger-read.test.ts, against 8be6325d): 16 red, 1 green (the F8-DR12 case): every unreadable-read case (L0 tables, L0 counts, L1 to L5, each with and without the lib's set -e) reds because the lib aborts or prints the old part; the real drill with the dump's newest-entry read failing reds; the 1,3,3 duplicate passes L3 today (PASS where FAIL is ruled).
