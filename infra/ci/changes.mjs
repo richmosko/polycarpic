@@ -74,7 +74,7 @@ export const TABLE = {
   provision: [/^infra\/hetzner\//, /^infra\/provision(-check)?\.sh$/, /^infra\/operator\//, /^infra\/ops\//, /^infra\/deploy\//, /^tests\/infra\/(provision|operator|ops)\//, /^tests\/infra\/vitest\.provision\.config\.ts$/,
     /^infra\/compose\//, /^infra\/postgres\//, /^packages\/db\/sql\/roles\.sql$/, /^\.github\/workflows\/ci\.yml$/,
     /^infra\/backup\//, /^infra\/(restore|drill)\.sh$/], // POLY-99: the shellcheck step and the unit files the provision dry run installs
-  // POLY-99 (ruling Guards): the backup, uploader, restore and drill container suite (tests/infra/backup) is one more step of the `image` job and
+  // POLY-99 (ruling Guards): the backup, uploader, restore and drill container suite (tests/infra/backup) is the `backup` job of ci.yml and
   // runs only when one of the files it exercises changes; most PRs pay nothing for it.
   backup: [/^infra\/backup\//, /^infra\/(restore|drill)\.sh$/, /^infra\/postgres\//, /^packages\/db\/sql\/roles\.sql$/, /^infra\/compose\/prod\.yml$/,
     /^infra\/ops\/commands\/(backup|upload)\.py$/, /^tests\/infra\/backup\//, /^tests\/infra\/vitest\.backup\.config\.ts$/],

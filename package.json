@@ -7,7 +7,7 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "pre-pr": "node infra/ci/pre-pr.mjs",
-    "lint": "node scripts/layers/check.mjs && eslint packages apps scripts/layers && pnpm --filter @poly/db check-migrations"
+    "lint": "node scripts/layers/check.mjs && eslint packages apps scripts/layers tests/ci tests/db && pnpm --filter @poly/db check-migrations"
   },
   "devDependencies": {
     "@better-auth/utils": "0.5.1",

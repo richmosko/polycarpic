@@ -29,8 +29,17 @@ git rev-parse --abbrev-ref HEAD | grep -q '^feature/' || echo "ERROR: not on a f
 #    svelte-check step below. No install happens in this gate (network in
 #    a gate is its own new failure mode); a local install must run before
 #    those two checks are exercised for real.
-( cd scripts/cairn && python3 run_tests.py --gate finish ) \
-  || { echo "GATE FAIL: cairn Python suite is red — do not proceed"; exit 1; }
+#    POLY-184 A4: the Python suite is skipped ONLY when `pnpm pre-pr` ran it green on this very
+#    commit and tree with a clean working tree (the record pre-pr leaves in the git dir, read by
+#    scripts/cairn/pre_pr_record.py; it compares the exact command string below). Any doubt and the
+#    suite runs as before. The CI `cairn` job runs it again on the PR either way. The JS suite,
+#    svelte-check and the dist/ check below are never skipped.
+if python3 scripts/cairn/pre_pr_record.py check --command "python3 scripts/cairn/run_tests.py --gate finish"; then
+  echo "cairn suite skipped: pre-pr green on $(git rev-parse --short=12 HEAD)"
+else
+  python3 scripts/cairn/run_tests.py --gate finish \
+    || { echo "GATE FAIL: cairn Python suite is red — do not proceed"; exit 1; }
+fi
 if command -v node >/dev/null 2>&1 && ls scripts/cairn/tests/js/*.test.js >/dev/null 2>&1; then
   node --test "scripts/cairn/tests/js/**/*.test.js" \
     || { echo "GATE FAIL: board.js JS suite is red — do not proceed"; exit 1; }

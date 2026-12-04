@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// POLY-143 S2, the slot-wait leg check: `node infra/ci/slot-waits.mjs <slot-waits.jsonl> <expected-waits.json>`.
+// POLY-143 S2, the slot-wait leg check: `node infra/ci/slot-waits.mjs <slot-waits.jsonl> <expected-waits.json> [<slot-calls.jsonl>]`.
 // Each jsonl line is {title, address, path, waitedMs}: a test waited on a sign-in limiter slot. The list is
 //   { "byTitle": { "<full title>": "<reason>" },
 //     "byPrefix": [ { "pathPrefix": "B/", "address": "shared", "specs": ["x.spec.ts"], "reason": "<reason>" } ] }

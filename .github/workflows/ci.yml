@@ -803,14 +803,6 @@ jobs:
           POLY_APP_TEST_IMAGE: polycarpic:ci # F1's built-image test reads the image this job already built
         run: pnpm exec vitest run -c tests/infra/vitest.image.config.ts
 
-      - name: Install age and the PostgreSQL client (the restore and drill tests decrypt and pg_restore on the runner)
-        if: needs.changes.outputs.backup == 'true'
-        run: sudo apt-get update -y > /dev/null && sudo apt-get install -y --no-install-recommends age postgresql-client > /dev/null
-
-      - name: Backup, uploader, restore and drill container tests
-        if: needs.changes.outputs.backup == 'true'
-        run: pnpm exec vitest run -c tests/infra/vitest.backup.config.ts
-
       - name: Record timing
         if: always()
         run: node infra/ci/job-report.mjs
@@ -835,6 +827,85 @@ jobs:
         env:
           REPORT_ONLY: summary
           JOB_NAME: image
+          JOB_STATUS: ${{ job.status }}
+          CI_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.base == '' }}
+
+  # POLY-184 B1: the backup, uploader, restore and drill container tests run in a job of their own, in parallel with `image` (they build their own images and
+  # use none of the image job's). Same gate as before (the backup key), contents: read, no secret, no cache, no step-level `if:`; `app` requires it.
+  backup:
+    name: backup
+    needs: changes
+    if: needs.changes.outputs.backup == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26"
+
+      - name: Install pnpm
+        run: npm i -g --allow-scripts=pnpm pnpm@12.18.0
+
+      - name: Locate pnpm store
+        id: store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install (lockfile frozen, lifecycle scripts blocked)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the pinned Compose (infra/deploy/compose-version)
+        run: bash infra/ci/install-compose.sh
+
+      - name: The running Compose is the pinned one (fails on any other)
+        run: test "$(docker compose version --short)" = "$(tr -d '[:space:]' < infra/deploy/compose-version)"
+
+      - name: Install age and the PostgreSQL client (the restore and drill tests decrypt and pg_restore on the runner)
+        run: sudo apt-get update -y > /dev/null && sudo apt-get install -y --no-install-recommends age postgresql-client > /dev/null
+
+      - name: Backup, uploader, restore and drill container tests
+        run: pnpm exec vitest run -c tests/infra/vitest.backup.config.ts
+
+      - name: Record timing
+        if: always()
+        run: node infra/ci/job-report.mjs
+        env:
+          REPORT_ONLY: jsonl
+          JOB_NAME: backup
+          JOB_STATUS: ${{ job.status }}
+          CI_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.base == '' }}
+
+      - name: Upload CI timing
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-test-runs-backup
+          path: ${{ runner.temp }}/ci-test-runs.jsonl
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Job report
+        if: always()
+        run: node infra/ci/job-report.mjs
+        env:
+          REPORT_ONLY: summary
+          JOB_NAME: backup
           JOB_STATUS: ${{ job.status }}
           CI_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.base == '' }}
 
@@ -1037,7 +1108,7 @@ jobs:
 
   app:
     name: app
-    needs: [changes, guard, lint, unit, e2e, db, image, provision, deploy-real]
+    needs: [changes, guard, lint, unit, e2e, db, image, backup, provision, deploy-real]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
