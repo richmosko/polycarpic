@@ -90,7 +90,7 @@ The chart has 15 rows, all `currency 'USD'`. `parent` is the parent's number. Ea
 - **Suspense is an asset** (debit normal): ARCH names it but gives it no class.
 - **Not seeded:** per-jurisdiction tax accounts. The tax issue makes them, which corrects ARCH §3.1 (D4).
 
-**Backfill (S4.5, S4.6).** In 0036, as poly_journal, under a temporary `entity_seed_backfill` SELECT (id, purged_at) policy (`purged_at IS NULL`) that is dropped and revoked in the same file, as 0034:290-296 did.
+**Backfill (S4.5, S4.6).** In 0036, as poly_journal, under a temporary `entity_seed_backfill` SELECT (id, purged_at) policy (`purged_at IS NULL`) that is dropped and revoked in the same file, as 0034:290-296 did. The clash pre-check also reads `ledger_account`, under a second temporary grant and policy (Addendum 1, M1).
 - It is one set-based INSERT of the same 15 rows for every live entity, with no callable function that takes an argument.
 - There is no `ON CONFLICT`. A clash fails the migration.
 - **A clash, and what it does.** A clash is a live entity that already holds an account whose number is one of the 15 seed numbers.
@@ -124,16 +124,16 @@ The chart has 15 rows, all `currency 'USD'`. `parent` is the parent's number. Ea
   - When a create leaves two or more siblings, the new account's sub-accounts get ` ··<mask>`. In the same transaction, each sibling sub-account whose name **equals its base name exactly** is renamed to base + ` ··<mask>`. A user-edited name is left alone.
   - A custodial with a null mask keeps the base name.
   - `subAccountFor` applies the same rule to the accounts it makes.
-- **Concurrency.** Before reading siblings, a create locks the parent row of every sub-account it will make, in number order, `SELECT … FOR UPDATE` (poly_app holds UPDATE (name, parent_id), and the manager UPDATE policy admits the lock). The numbering and the sibling read then see any create that committed first.
+- **Concurrency.** After inserting the custodial row and before reading siblings (Addendum 1, M2), a create locks the parent row of every sub-account it will make, in number order, `SELECT … FOR UPDATE` (poly_app holds UPDATE (name, parent_id), and the manager UPDATE policy admits the lock). The numbering and the sibling read then see any create that committed first.
 
 ## 3. `packages/ledger`: new module `src/custodial.ts`, re-exported from `src/index.ts`
 
 - `ACCOUNT_TYPES`, `NATURE_CLASSES` (const tuples, in the orders of §1).
 - `createCustodialAccount(tx, { entityId, name, institution, accountType, numberLast4? }) → { id }`.
-  - Inserts the row (mask stored upper-cased), makes the §2 sub-accounts, applies sibling masks.
-  - A 42501 from the database becomes `LedgerRefused` with `code: 'not_found'` (a new exported class).
+  - The steps run in this order: insert the custodial row (mask stored upper-cased); lock the parents; read the siblings; insert the sub-accounts; rename the siblings (Addendum 1, M2).
+  - A 42501 from the database becomes `LedgerRefused` with `code: 'not_found'` (a new exported class), and so does a parent the lock does not find. Neither is ever a 500.
   - Input outside the §1.1 bounds is `LedgerInputError` `bad_custodial`, raised before any statement.
-- `subAccountFor(tx, custodialId, nature) → ledger account id`: get or create.
+- `subAccountFor(tx, custodialId, nature) → ledger account id`: get or create. It takes the same parent lock before numbering a new child (Addendum 1, A1).
 - `createOtherAsset(tx, entityId, name) → id`: real estate (criterion 3). Parent `1`, nature and custodial null, class asset, debit.
 - `custodialSummary(tx, entityId, asOf) → CustodialItem[]`. One item per custodial **excluding `tax_authority`** (tax authorities belong on Tax). Sums are taken in SQL over lines with `posting_date <= asOf`.
   - `book`: the sum of `base_amount` over all its ledger accounts. A card owing money is therefore negative, with no sign flip.
@@ -207,7 +207,7 @@ Not drawn this loop: link-health and reconciliation badges, the chevron details,
 ## 6. POLY-189 items in scope
 
 - **U5: the journal-SQL lint.** A rule `poly/journal-sql-in-ledger` in `scripts/layers/plugin.mjs`, configured in `layers.json` as `"journalSql": { "tables": ["journal_entry","journal_line","entity_journal_counter"], "allow": ["packages/ledger/src/", "packages/db/src/schema/ledger.ts"] }`.
-  - It reports any non-test source file outside `allow` whose string literal, template literal or `sql` tag text (comments stripped by `sql-text.mjs`) names one of the tables as an identifier: bare, `public.`-qualified, or double-quoted.
+  - It reports any non-test source file (`.ts`, `.js`, `.mjs`, `.cjs`, `.svelte`) outside `allow` whose string literal, template literal or `sql` tag text (comments stripped by `sql-text.mjs`) names one of the tables as an identifier: bare, `public.`-qualified, or double-quoted.
   - Test files and `packages/db/migrations/` are out of its scope.
   - qa writes the case table in `tests/layers/`.
 - **F4.** As in §3.
@@ -292,3 +292,21 @@ Not drawn this loop: link-health and reconciliation badges, the chevron details,
 - The definer allowlist gains `app.seed_chart()`.
 - Every test pinning poly_journal's grants (files naming poly_journal: `ledger-rules`, `ledger-migration`, `ledger-numbering`, `ledger-mirror`, `ledger-append-only`, `gate-check-membership`, pgtap 01, 03, 04, 07) may move by the new INSERT grant. Which of them actually pin it is (unmeasured): qa's red run lists them.
 - `tests/infra/backup/ledger-check.test.ts:70, 76`: 18 → 20 (devops).
+
+## Addendum 1 (seceng's ruling review, M1 and M2, and the advisories A1 and A3)
+
+1. **M1. The pre-check's read.** In 0036 the pre-check and the backfill run as poly_journal.
+   - For their duration only, 0036 grants `SELECT (entity_id, number) ON public.ledger_account TO poly_journal`, with policy `ledger_account_seed_backfill FOR SELECT TO poly_journal USING (true)`, beside `entity_seed_backfill`.
+   - Before the file ends, both policies are dropped and both grants revoked.
+   - Pin after 0036: poly_journal holds no SELECT on `ledger_account` (`has_table_privilege` and every `has_column_privilege` false), and `pg_policies` has no policy named `%_backfill` on `ledger_account` or `entity`.
+   - The §9.1 item 17a text is unchanged.
+2. **M2. Order in `createCustodialAccount`.** The order is fixed:
+   - (1) the `custodial_account` INSERT, so a viewer or non-member is refused there with 42501, which becomes `LedgerRefused` `not_found` and then 404;
+   - (2) the parent locks;
+   - (3) the sibling read;
+   - (4) the sub-account inserts;
+   - (5) the sibling renames.
+
+   A parent not found at (2) is `LedgerRefused` `not_found`, never a 500. qa adds a viewer of the **same** entity to §9.1 item 16: 404, and the custodial count is unchanged.
+3. **A1, adopted.** `subAccountFor` locks the nature parent `FOR UPDATE` before numbering a new child. Test: two `subAccountFor` calls for one new nature, on two connections, give one account and no 23505.
+4. **A3, adopted.** U5 scans `.ts`, `.js`, `.mjs`, `.cjs` and `.svelte`. §9.1 item 14 gains a `.svelte` negative, a `<script context="module">` or server block naming `public.journal_entry`.
