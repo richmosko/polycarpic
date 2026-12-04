@@ -175,3 +175,11 @@ That is R-1, the accepted operator risk, unchanged. The difference is that every
 - **Build cost:** two `ALTER TABLE … ENABLE ALWAYS TRIGGER` statements in 0034. Four rows join the `tgenabled = 'A'` catalog pin. Four replica-mode refusal rows: the stamp → `no user in context`; and, with a forged marker plus the stamp disabled by name in a rolled-back transaction, unbalanced → `23514` `journal entry <id> is not balanced`, one line → `has fewer than two lines`, a non-mirror reversal → `does not mirror`. Each comes with its mutant (the trigger left `O` → commits).
 
 **Recommendation: do it in this loop.** It is the same argument F1 step 5 made for the open-entry check, applied to the invariant this loop exists to guarantee (balanced, numbered without gaps). The change costs two statements and four test rows, and breaks nothing in use. Leaving it means the ledger's core invariants yield to one unlogged setting, while UPDATE and DELETE do not. If the Principal prefers to close the loop as it stands, file it as a P2 follow-up under POLY-109 (the chain work, which reasons about the same superuser), and record replica-mode insertion in Open Risks under R-1. It should not be left as an unstated part of R-1.
+
+## Fix review (98f41622)
+
+Met. `0034` gains `ENABLE ALWAYS` for `journal_entry_10_stamp`, `journal_entry_20_lines` and `journal_entry_30_mirror` (one `ALTER TABLE` on `journal_entry`), and for `journal_line_20_balanced`. Every ledger trigger is now `'A'`, which is the sixteen R15 L4 lists.
+- Nothing else changed: no grant, no function body, no policy.
+- It opens nothing. Origin-mode behaviour is identical. `--disable-triggers` and a full restore are unaffected, as the Replica-mode note says.
+- A data-only restore without `--disable-triggers` now fails on the first entry with `no user in context`, instead of renumbering.
+- The replica-mode path in that note is closed. What remains of R-1 is DDL (logged) or a forged marker, and C-24's chain (POLY-109) detects both.
