@@ -70,7 +70,7 @@ describe('postEntries: insert order and lock order (X4, assertions 11 and 11a)',
   // Mutant: the sort removed: opposite orders deadlock (40P01); with it, both commit.
   it('two transactions posting to {A, B} in opposite caller order, repeatedly and concurrently, both commit: no 40P01', async () => {
     const x = await ent(), y = await ent();
-    const mk = (first: typeof x, second: typeof x) => f.tenant(O, (tx) => L.postEntries(tx, [first, second].map((q) => ({ entityId: q.e, postingDate: '2026-01-15', description: 'c', lines: L2(q.a, '1.0000') }))));
+    const mk = (first: typeof x, second: typeof x) => f.tenantFresh(O, (tx) => L.postEntries(tx, [first, second].map((q) => ({ entityId: q.e, postingDate: '2026-01-15', description: 'c', lines: L2(q.a, '1.0000') }))));
     for (let round = 0; round < 8; round++) {
       const r = await Promise.allSettled([mk(x, y), mk(y, x)]);
       expect(r.map((s) => (s.status === 'rejected' ? String((s.reason as any)?.code ?? s.reason) : 'ok')), `round ${round}`).toEqual(['ok', 'ok']);
@@ -125,7 +125,7 @@ describe('correctEntry (assertion 16)', () => {
     expect(r.replacement).toMatchObject({ entityId: e, journalNumber: '3', postingDate: '2026-02-01', reversesEntryId: null, replacesEntryId: original.id });
     expect(lineRows(r.reversal.id)).toEqual([['1', a.cash, 'USD', '-10.0000', '-10.0000'], ['2', a.sales, 'USD', '4.0000', '4.0000'], ['3', a.sales, 'USD', '6.0000', '6.0000']]);
     expect(lineRows(r.replacement!.id).length).toBe(2);
-    expect(one(`SELECT reverses_entry_id, replaces_entry_id FROM public.journal_entry WHERE id = '${r.reversal.id}'`)).toEqual([original.id, null]);
+    expect(one(`SELECT reverses_entry_id, replaces_entry_id FROM public.journal_entry WHERE id = '${r.reversal.id}'`)).toEqual([original.id, '']); // psql prints NULL as an empty field
   });
   it('replacement null writes the reversal only', async () => {
     const { e, original } = await setup();

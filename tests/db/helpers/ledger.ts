@@ -17,6 +17,8 @@ export type LedgerFx = {
   db: string;
   S: Seed;
   tenant: <T>(uid: string, fn: (tx: Tx) => Promise<T>) => Promise<T>;
+  /** As tenant, but every call enters on its own session: concurrent calls for one user do not replace each other's handle. */
+  tenantFresh: <T>(uid: string, fn: (tx: Tx) => Promise<T>) => Promise<T>;
   q: (tx: Tx, text: string, p?: unknown[]) => Promise<any[]>;
   rawQuery: (tx: Tx, text: string, p: unknown[]) => Promise<{ rowCount: number | null; rows: unknown[] }>;
   close: () => Promise<void>;
@@ -37,7 +39,8 @@ export async function ledgerFixture(): Promise<LedgerFx> {
   const tenant = tenantBy(m, db, SID);
   const S = await seedTenancy({ db, tenant, q, provisionPerson });
   const rawQuery = (tx: Tx, text: string, p: unknown[]) => auth.clientOf(tx).query(text, p);
-  return { db, S, tenant, q, rawQuery, close: async () => { await st?.close?.(); } };
+  const tenantFresh = tenantBy(m, db);
+  return { db, S, tenant, tenantFresh, q, rawQuery, close: async () => { await st?.close?.(); } };
 }
 
 export { ID };
