@@ -222,12 +222,13 @@ describe('the database lost under the worker (POLY-160 R5)', () => {
   it('a drain run while the database is away logs job.run outcome error; the next run once it is back logs ok; the schedule never stops', async () => {
     const { dbEnv } = await import('./helpers/api');
     const dbm: any = await import('../../packages/db/src/index.ts');
+    const st: any = await import('../../packages/db/src/startup.ts');
     const { startSchedule } = await import('../../apps/worker/src/jobs/schedule.ts');
     const { drainMail } = await import('../../apps/worker/src/jobs/mail.ts');
     const base = dbEnv('poly_worker', e.db);
     const proxy = await startProxy(base.DATABASE_HOST!, Number(base.DATABASE_PORT));
-    await dbm.close();
-    dbm.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: { ...base, DATABASE_HOST: '127.0.0.1', DATABASE_PORT: String(proxy.port) }, operator: dbEnv('poly_operator', e.db) });
+    await st.close();
+    st.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: { ...base, DATABASE_HOST: '127.0.0.1', DATABASE_PORT: String(proxy.port) }, operator: dbEnv('poly_operator', e.db) });
     const seen: Array<{ outcome: unknown }> = [];
     const log = {
       info: (ev: string, f?: any) => { if (ev === 'job.run') seen.push({ outcome: f?.outcome }); },
@@ -248,8 +249,8 @@ describe('the database lost under the worker (POLY-160 R5)', () => {
     } finally {
       sched.stop();
       await proxy.kill().catch(() => undefined);
-      await dbm.close();
-      dbm.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: dbEnv('poly_worker', e.db), operator: dbEnv('poly_operator', e.db) });
+      await st.close();
+      st.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: dbEnv('poly_worker', e.db), operator: dbEnv('poly_operator', e.db) });
     }
   }, 60_000);
 });

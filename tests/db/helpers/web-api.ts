@@ -2,7 +2,7 @@
 // calls the matching export of the real +server.ts, on a real database as poly_app. Nothing of web or auth is mocked.
 // Kit's own CSRF check sits before `handle` and is not here: the e2e spec covers the running server.
 import { inspect } from 'node:util';
-import { configure, close } from '../../../packages/db/src/index.ts';
+import { configure, close } from '../../../packages/db/src/startup.ts';
 import { dbEnv } from './api.ts';
 import { HANDLE_COOKIE, sessionWithHandle } from './handle.ts';
 import { must } from './sql.ts';

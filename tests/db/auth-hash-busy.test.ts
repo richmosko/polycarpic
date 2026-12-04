@@ -266,13 +266,13 @@ describe('H7: the wait in front of the pool is bounded', () => {
     const limits: any = await import('../../packages/auth/src/hash-limit.ts');
     expect(startup.AUTH_POOL_MAX).toBe(10);
     expect(limits.HASH_CAP + limits.HASH_QUEUE).toBeLessThanOrEqual(startup.AUTH_POOL_MAX - 4);
-    await e.dba.close();
+    await e.st.close();
     try {
       startup.configureAuthPool(dbEnv('poly_auth', e.db));
       expect(e.dba.authPool().options.max).toBe(startup.AUTH_POOL_MAX);
     } finally {
-      await e.dba.close();
-      e.dbm.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: dbEnv('poly_worker', e.db), operator: dbEnv('poly_operator', e.db) });
+      await e.st.close();
+      e.st.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: dbEnv('poly_worker', e.db), operator: dbEnv('poly_operator', e.db) });
     }
   });
 });

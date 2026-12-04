@@ -16,6 +16,7 @@ const SID = '22222222-2222-4222-8222-222222222222';
 let db: string;
 let m: any;
 let auth: any;
+let st: any; // db/startup: the pool settings and close (apps-only entry, POLY-131 N3)
 let provisionPerson: (tx: any) => Promise<{ personId: string; created: boolean }>;
 let S: Seed;
 
@@ -63,9 +64,9 @@ beforeAll(async () => {
   const r = migrateCli(db, REAL_MIGRATIONS);
   expect(r.code, r.err + r.out).toBe(0);
   vi.resetModules();
-  const m0 = await import('../../packages/db/src/index.ts');
-  await m0.close();
-  m0.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 4 });
+  st = await import('../../packages/db/src/startup.ts');
+  await st.close();
+  st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 4 });
   m = await import('../../packages/db/src/index.ts');
   auth = await import('../../packages/db/src/auth.ts');
   ({ provisionPerson } = await import('../../packages/tenancy/src/index.ts'));
@@ -73,7 +74,7 @@ beforeAll(async () => {
   E = S.entity;
   F = S.otherEntity;
 });
-afterAll(async () => { await m?.close?.(); await auth?.close?.(); });
+afterAll(async () => { await st?.close?.(); });
 
 describe('cross-tenant isolation on every tenancy table (POLY-84 R4, one assertion per tenant table)', () => {
   // Mutation per table: replace that table's SELECT policy with USING (true) and otherRows becomes > 0.

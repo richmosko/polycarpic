@@ -254,7 +254,7 @@ const counter = () => new Promise<{ port: number; n: () => number; close: () => 
 
 describe('POLY-146 AC5: the operator has its own pool (ruling R1)', () => {
   const opm = () => import(join(ROOT, 'packages/db/src/operator.ts')) as Promise<any>;
-  const cfg = (operator: Record<string, string> | undefined) => e.dbm.configure({ app: dbEnv('poly_app', e.db), worker: dbEnv('poly_worker', e.db), operator });
+  const cfg = (operator: Record<string, string> | undefined) => e.st.configure({ app: dbEnv('poly_app', e.db), worker: dbEnv('poly_worker', e.db), operator });
   const restore = () => cfg(dbEnv('poly_operator', e.db));
   it('withOperatorTx runs as poly_operator, not the worker role  [red if: it still borrows the worker pool]', async () => {
     const m = await opm();
@@ -264,14 +264,14 @@ describe('POLY-146 AC5: the operator has its own pool (ruling R1)', () => {
   });
   it('POLY-147: a forged app.user_id on the operator role means nothing; the invite still succeeds  [red if: the issuer or the wrapper still reads the setting]', async () => {
     const m = await opm();
-    await m.close();
+    await (await import(join(ROOT, 'packages/db/src/startup.ts')) as any).close();
     restore();
     must(`ALTER ROLE poly_operator IN DATABASE ${e.db} SET app.user_id = '11111111-1111-4111-8111-111111111111'`);
     try {
       const r = await invite(`forged-${stamp()}@qa.test`, false);
       expect(r.code, r.err).toBe(0);
     } finally {
-      await m.close();
+      await (await import(join(ROOT, 'packages/db/src/startup.ts')) as any).close();
       restore();
       must(`ALTER ROLE poly_operator IN DATABASE ${e.db} RESET app.user_id`);
     }
@@ -281,18 +281,18 @@ describe('POLY-146 AC5: the operator has its own pool (ruling R1)', () => {
     try {
       const m = await opm();
       expect(typeof m.OperatorPoolRefused, 'OperatorPoolRefused is exported on @poly/db/operator').toBe('function');
-      await e.dbm.close(); // pools are built once; the refusal is at build time
+      await e.st.close(); // pools are built once; the refusal is at build time
       cfg({ ...dbEnv('poly_worker', e.db), DATABASE_HOST: '127.0.0.1', DATABASE_PORT: String(c.port) });
       await expect(m.withOperatorTx(async () => 1)).rejects.toBeInstanceOf(m.OperatorPoolRefused);
       expect(c.n(), 'no connection attempted').toBe(0);
-    } finally { c.close(); await e.dbm.close(); restore(); }
+    } finally { c.close(); await e.st.close(); restore(); }
   });
   it('the same refusal when the user comes from process.env alone (no operator config)  [red if: the process.env path skips the user check]', async () => {
     const c = await counter();
     const saved = { ...process.env };
     try {
       const m = await opm();
-      await e.dbm.close();
+      await e.st.close();
       cfg(undefined);
       Object.assign(process.env, dbEnv('poly_worker', e.db), { DATABASE_HOST: '127.0.0.1', DATABASE_PORT: String(c.port) });
       await expect(m.withOperatorTx(async () => 1)).rejects.toBeInstanceOf(m.OperatorPoolRefused);
@@ -301,7 +301,7 @@ describe('POLY-146 AC5: the operator has its own pool (ruling R1)', () => {
       for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
       Object.assign(process.env, saved);
       c.close();
-      await e.dbm.close();
+      await e.st.close();
       restore();
     }
   });
@@ -443,8 +443,8 @@ describe('C12 (catalog half in TS): definers.json', () => {
 // ---------------------------------------------------------------- C1b: second, empty clone
 describe('C1b: a bootstrap invitation is claimed by a verified Google callback that carries its token (POLY-88 R2, S7)', () => {
   it('on a second empty clone: --bootstrap exits 0; a verified callback with no token creates nobody, and with the token creates the first user and claims it  [red if: a bootstrap row is claimed without its token, or cannot be claimed with it]', async () => {
-    await e.dbm.close();
-    await e.dba.close(); // not teardown(): the shared sql worker must stay up
+    await e.st.close();
+    await e.st.close(); // not teardown(): the shared sql worker must stay up
     mod = null;
     e = await boot();
     auth = await e.mk();

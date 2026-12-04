@@ -22,6 +22,7 @@ const HAS_ID = 'this transaction already has an identity';
 const FIRST_WRITE = 'the identity marker must be the first write of its transaction';
 let db: string;
 let dbm: any;
+let st: any;
 let dba: any;
 let dbo: any;
 let pool: any; // createRoutingPool()
@@ -65,14 +66,15 @@ beforeAll(async () => {
     union all select '${E}'::uuid, null::uuid, null::uuid where job = 'qa_nullp'`);
   vi.resetModules();
   dbm = await import('../../packages/db/src/index.ts');
-  await dbm.close();
-  dbm.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+  st = await import('../../packages/db/src/startup.ts');
+  await st.close();
+  st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
   dba = await import('../../packages/db/src/auth.ts');
   dbo = await import('../../packages/db/src/operator.ts');
   const { createRoutingPool } = await import('../../packages/auth/src/routing-pool.ts');
   pool = createRoutingPool();
 });
-afterAll(async () => { await dbm?.close?.(); await dba?.close?.(); });
+afterAll(async () => { await st?.close?.(); });
 
 const tenant = <T>(id: string, fn: (tx: any) => Promise<T>) => dbm.withSession(handleFor(db, id, S), fn);
 /** POLY-149: the tenant entry's canonical call, with a live handle for `id`. */

@@ -60,8 +60,9 @@ export async function boot() {
   const db = cloneMigrated();
   vi.resetModules();
   const dbm: any = await import('../../../packages/db/src/index.ts');
-  await dbm.close();
-  dbm.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+  const st: any = await import('../../../packages/db/src/startup.ts'); // POLY-131 N3: configure and close live on db/startup
+  await st.close();
+  st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
   const dba: any = await import('../../../packages/db/src/auth.ts');
   const A: any = await import('../../../packages/auth/src/index.ts');
   const mails: { email: string; token: string; url: string }[] = [];
@@ -138,11 +139,10 @@ export async function boot() {
   const sessionRow = (cookieEmail: string) =>
     must(`SELECT s.id, s.token FROM public.session s JOIN public."user" u ON u.id = s.user_id WHERE u.email = '${cookieEmail}' ORDER BY s.created_at DESC LIMIT 1`, db).rows[0];
   const count = (sql: string) => Number(must(`SELECT count(*) FROM (${sql}) q`, db).rows[0][0]);
-  return { db, dbm, dba, A, auth, mk, input, optionsOf, mails, handle, seedUser, signIn, cookieForToken, oauth, sessionRow, count, hash };
+  return { db, dbm, st, dba, A, auth, mk, input, optionsOf, mails, handle, seedUser, signIn, cookieForToken, oauth, sessionRow, count, hash };
 }
 
 export async function teardown(e?: Env) {
-  await e?.dbm?.close?.();
-  await e?.dba?.close?.();
+  await e?.st?.close?.();
   await closeSql();
 }

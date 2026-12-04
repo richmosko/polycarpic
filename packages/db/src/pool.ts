@@ -100,8 +100,26 @@ function maxOpt(): { max?: number } {
   return config.max === undefined ? {} : { max: config.max };
 }
 
+/** The app pool refuses before any connection unless the configured user is poly_app (POLY-131 N3-5): a seatbelt, not the boundary. */
+export class AppPoolRefused extends Error {
+  constructor() {
+    super('the app pool requires DATABASE_USER=poly_app');
+    this.name = 'AppPoolRefused';
+  }
+}
+
+/** The worker pool refuses before any connection unless the configured user is poly_worker (POLY-131 N3-5): a seatbelt, not the boundary. */
+export class WorkerPoolRefused extends Error {
+  constructor() {
+    super('the worker pool requires DATABASE_USER=poly_worker');
+    this.name = 'WorkerPoolRefused';
+  }
+}
+
 export function appPool(): pg.Pool {
-  return (app ??= survive('app', new pg.Pool({ ...connectionFrom(config.app ?? process.env), Client: ExtendedClient, ...maxOpt() })));
+  const env = config.app ?? process.env;
+  if (env.DATABASE_USER !== 'poly_app') throw new AppPoolRefused();
+  return (app ??= survive('app', new pg.Pool({ ...connectionFrom(env), Client: ExtendedClient, ...maxOpt() })));
 }
 
 export function authPool(): pg.Pool {
@@ -112,7 +130,9 @@ export function authPool(): pg.Pool {
 }
 
 export function workerPool(): pg.Pool {
-  return (worker ??= survive('worker', new pg.Pool({ ...connectionFrom(config.worker ?? process.env), Client: ExtendedClient, ...maxOpt() })));
+  const env = config.worker ?? process.env;
+  if (env.DATABASE_USER !== 'poly_worker') throw new WorkerPoolRefused();
+  return (worker ??= survive('worker', new pg.Pool({ ...connectionFrom(env), Client: ExtendedClient, ...maxOpt() })));
 }
 
 export function operatorPool(): pg.Pool {
