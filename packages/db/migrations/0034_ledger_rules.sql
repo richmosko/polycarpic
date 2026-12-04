@@ -1,0 +1,173 @@
+-- Custom migration (generate --custom). Runs as session_user poly_migrator with SET ROLE poly_owner active (src/migrate.ts).
+-- POLY-107 (arch-ruling §2.1, security-conditions §1, §4, §5, R3, R11, R12): the rules over the four ledger tables of 0033.
+-- This file grows by slice; the slice here is the tables' grants and policies, the stamp that every posting needs (actor, number,
+-- open-transaction marker), the counter and its creating trigger, and the balance check at commit.
+-- Order: (1) RLS and grants, (2) the has_role grant, (3) poly_journal's functions, (4) poly_owner's triggers, (5) the counter backfill.
+-- Ends on poly_owner, with CREATE on app revoked.
+
+-- (1) FORCE row level security, nothing to PUBLIC, no TRUNCATE for any login role.
+ALTER TABLE public.ledger_account FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE public.entity_journal_counter FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE public.journal_entry FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE public.journal_line FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+REVOKE ALL ON public.ledger_account, public.entity_journal_counter, public.journal_entry, public.journal_line FROM PUBLIC;--> statement-breakpoint
+
+-- poly_app: the ruled columns only. poly_worker and every other login role hold nothing here (X6).
+GRANT SELECT ON public.ledger_account, public.entity_journal_counter, public.journal_line TO poly_app;--> statement-breakpoint
+GRANT SELECT (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, reverses_entry_id, replaces_entry_id, source_ref, created_at)
+  ON public.journal_entry TO poly_app;--> statement-breakpoint
+GRANT INSERT (entity_id, number, name, parent_id, class, normal_side, currency) ON public.ledger_account TO poly_app;--> statement-breakpoint
+GRANT UPDATE (name, parent_id) ON public.ledger_account TO poly_app;--> statement-breakpoint
+GRANT INSERT (entity_id, posting_date, description, reverses_entry_id, replaces_entry_id, source_ref) ON public.journal_entry TO poly_app;--> statement-breakpoint
+GRANT INSERT (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo) ON public.journal_line TO poly_app;--> statement-breakpoint
+
+CREATE POLICY ledger_account_select ON public.ledger_account FOR SELECT TO poly_app
+  USING (entity_id = any (((SELECT app.visible_entities()))::uuid[]));--> statement-breakpoint
+CREATE POLICY ledger_account_insert ON public.ledger_account FOR INSERT TO poly_app WITH CHECK (app.has_role(entity_id, 'manager'));--> statement-breakpoint
+CREATE POLICY ledger_account_update ON public.ledger_account FOR UPDATE TO poly_app
+  USING (app.has_role(entity_id, 'manager')) WITH CHECK (app.has_role(entity_id, 'manager'));--> statement-breakpoint
+CREATE POLICY journal_entry_select ON public.journal_entry FOR SELECT TO poly_app
+  USING (entity_id = any (((SELECT app.visible_entities()))::uuid[]));--> statement-breakpoint
+CREATE POLICY journal_entry_insert ON public.journal_entry FOR INSERT TO poly_app WITH CHECK (app.has_role(entity_id, 'manager'));--> statement-breakpoint
+CREATE POLICY journal_line_select ON public.journal_line FOR SELECT TO poly_app
+  USING (entity_id = any (((SELECT app.visible_entities()))::uuid[]));--> statement-breakpoint
+CREATE POLICY journal_line_insert ON public.journal_line FOR INSERT TO poly_app WITH CHECK (app.has_role(entity_id, 'manager'));--> statement-breakpoint
+CREATE POLICY entity_journal_counter_select ON public.entity_journal_counter FOR SELECT TO poly_app
+  USING (entity_id = any (((SELECT app.visible_entities()))::uuid[]));--> statement-breakpoint
+
+-- poly_journal: read both journal tables (the balance check must see every line whatever the caller sees) and own the counter.
+GRANT SELECT ON public.journal_entry, public.journal_line TO poly_journal;--> statement-breakpoint
+GRANT SELECT, INSERT ON public.entity_journal_counter TO poly_journal;--> statement-breakpoint
+GRANT UPDATE (last_number) ON public.entity_journal_counter TO poly_journal;--> statement-breakpoint
+CREATE POLICY journal_entry_journal_select ON public.journal_entry FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
+CREATE POLICY journal_line_journal_select ON public.journal_line FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
+CREATE POLICY counter_journal_select ON public.entity_journal_counter FOR SELECT TO poly_journal USING (true);--> statement-breakpoint
+CREATE POLICY counter_journal_insert ON public.entity_journal_counter FOR INSERT TO poly_journal WITH CHECK (last_number = 0);--> statement-breakpoint
+CREATE POLICY counter_journal_update ON public.entity_journal_counter FOR UPDATE TO poly_journal USING (true) WITH CHECK (true);--> statement-breakpoint
+
+-- No TRUNCATE on the counter either (the journal tables get their refusal with the append-only slice).
+CREATE TRIGGER entity_journal_counter_no_truncate BEFORE TRUNCATE ON public.entity_journal_counter FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+
+-- (2) R12: the stamp trigger calls app.has_role itself, before it touches the counter. EXECUTE for poly_journal only; the function stays poly_authz's.
+SET ROLE poly_authz;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.has_role(uuid, text) TO poly_journal;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
+
+-- (3) poly_journal's functions.
+GRANT CREATE ON SCHEMA app TO poly_journal;--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
+
+-- The period-lock seam (ARCH §3.2.4): always true in v1. Called by the stamp trigger below; nobody else holds EXECUTE.
+CREATE FUNCTION app.posting_date_allowed(p_entity uuid, p_date date) RETURNS boolean
+  LANGUAGE sql STABLE
+  SET search_path = ''
+  AS $fn$ SELECT true $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.posting_date_allowed(uuid, date) FROM PUBLIC;--> statement-breakpoint
+
+-- The only counter INSERT besides the backfill below. A trigger function: it cannot be called, and cannot be attached by a login role.
+CREATE FUNCTION app.create_journal_counter() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  BEGIN
+    INSERT INTO public.entity_journal_counter (entity_id, last_number) VALUES (NEW.id, 0);
+    RETURN NULL;
+  END
+  $fn$;--> statement-breakpoint
+
+-- The stamp. Every refusal comes before the counter is touched, so a refused insert never holds the counter lock.
+-- Order: marker, kind, manager, posting date, counter. The caller's actor and number are overwritten, never honoured.
+CREATE FUNCTION app.journal_entry_stamp() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  DECLARE
+    v_kind text;
+    v_user uuid;
+    v_number bigint;
+  BEGIN
+    SELECT t.kind, t.user_id INTO v_kind, v_user
+      FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned();
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'no user in context' USING ERRCODE = '42501';
+    END IF;
+    IF v_kind IS DISTINCT FROM 'session' THEN
+      RAISE EXCEPTION 'journal entries need a signed-in user' USING ERRCODE = '42501';
+    END IF;
+    IF NOT coalesce(app.has_role(NEW.entity_id, 'manager'), false) THEN
+      RAISE EXCEPTION 'new row violates row-level security policy for table "journal_entry"' USING ERRCODE = '42501';
+    END IF;
+    IF NOT app.posting_date_allowed(NEW.entity_id, NEW.posting_date) THEN
+      RAISE EXCEPTION 'posting date not allowed' USING ERRCODE = '23514';
+    END IF;
+    UPDATE public.entity_journal_counter SET last_number = last_number + 1
+      WHERE entity_id = NEW.entity_id RETURNING last_number INTO v_number;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'no journal counter for entity %', NEW.entity_id USING ERRCODE = 'P0002';
+    END IF;
+    NEW.journal_number := v_number;
+    NEW.actor_kind := 'user';
+    NEW.actor_id := v_user;
+    NEW.created_txid := pg_catalog.pg_current_xact_id();
+    RETURN NEW;
+  END
+  $fn$;--> statement-breakpoint
+
+-- The balance check, queued by an entry insert and by each line insert, run at commit. Per entry, over its own lines, and a definer
+-- so that no RLS filter can hide a line from the sum.
+CREATE FUNCTION app.check_entry_balanced() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  DECLARE
+    v_entry uuid;
+    v_count bigint;
+    v_sum numeric;
+  BEGIN
+    IF TG_TABLE_NAME = 'journal_entry' THEN
+      v_entry := NEW.id;
+    ELSE
+      v_entry := NEW.entry_id;
+    END IF;
+    SELECT count(*), coalesce(sum(l.base_amount), 0) INTO v_count, v_sum FROM public.journal_line l WHERE l.entry_id = v_entry;
+    IF v_count < 2 THEN
+      RAISE EXCEPTION 'journal entry % has fewer than two lines', v_entry USING ERRCODE = '23514';
+    END IF;
+    IF v_sum <> 0 THEN
+      RAISE EXCEPTION 'journal entry % is not balanced', v_entry USING ERRCODE = '23514';
+    END IF;
+    RETURN NULL;
+  END
+  $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced() FROM PUBLIC;--> statement-breakpoint
+-- CREATE TRIGGER needs EXECUTE for its creator; poly_owner holds it only for this file.
+GRANT EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced() TO poly_owner;--> statement-breakpoint
+
+SET ROLE poly_owner;--> statement-breakpoint
+
+-- (4) The triggers. The counter's creator is ENABLE ALWAYS: every entity row gets its counter however it was inserted (R3).
+CREATE TRIGGER entity_90_journal_counter AFTER INSERT ON public.entity
+  FOR EACH ROW EXECUTE FUNCTION app.create_journal_counter();--> statement-breakpoint
+ALTER TABLE public.entity ENABLE ALWAYS TRIGGER entity_90_journal_counter;--> statement-breakpoint
+CREATE TRIGGER journal_entry_10_stamp BEFORE INSERT ON public.journal_entry
+  FOR EACH ROW EXECUTE FUNCTION app.journal_entry_stamp();--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER journal_entry_20_lines AFTER INSERT ON public.journal_entry
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER journal_line_20_balanced AFTER INSERT ON public.journal_line
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
+
+-- (5) R11: one counter row at 0 for every live entity, written by poly_journal through its own INSERT policy. The temporary read of
+-- entity is column-exact and limited to live rows, and is gone again in this file. No ON CONFLICT: a conflict fails the migration.
+GRANT SELECT (id, purged_at) ON public.entity TO poly_journal;--> statement-breakpoint
+CREATE POLICY entity_journal_backfill ON public.entity FOR SELECT TO poly_journal USING (purged_at IS NULL);--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
+INSERT INTO public.entity_journal_counter (entity_id, last_number) SELECT e.id, 0 FROM public.entity e WHERE e.purged_at IS NULL;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
+DROP POLICY entity_journal_backfill ON public.entity;--> statement-breakpoint
+REVOKE SELECT (id, purged_at) ON public.entity FROM poly_journal;--> statement-breakpoint
+
+-- poly_journal granted poly_owner its EXECUTE, so poly_journal takes it back.
+SET ROLE poly_journal;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced() FROM poly_owner;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
+REVOKE CREATE ON SCHEMA app FROM poly_journal;
