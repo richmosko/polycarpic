@@ -1,0 +1,175 @@
+// POLY-107c slice 2: append-only (security-conditions section 3 and R1/R2, arch-ruling section 2.1 and assertions 4, 5, 19).
+// The per-role table of R1 is the plan. The trigger tests run as roles whose grants would let the statement through
+// (superuser, poly_owner), so they prove the trigger and not the grant. Each case names its mutant.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { must } from './helpers/pg';
+import { ID, expectRefused, ledgerFixture, postEntry, runAs, scratchEntity, seedAccounts, tombstone, type LedgerFx } from './helpers/ledger';
+
+let f: LedgerFx;
+const M = ID.manager;
+const O = ID.owner;
+const count = (sql: string) => Number(must(sql, f.db).rows[0][0]);
+const APPEND = 'journal rows are append-only';
+const tables = ['journal_entry', 'journal_line'] as const;
+let posted: { entity: string; entry: string } | undefined;
+// lazy: one committed entry in E, so a missing table fails each case that needs it
+const seed = async () => {
+  if (posted) return posted;
+  const a = seedAccounts(f.db, f.S.entity, 'ao');
+  const entry = await f.tenant(M, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '5.0000' }, { account: a.sales, amount: '-5.0000' }]));
+  return (posted = { entity: f.S.entity, entry });
+};
+const stmt = (t: string, kind: 'UPDATE' | 'DELETE' | 'TRUNCATE') =>
+  kind === 'UPDATE' ? (t === 'journal_entry' ? `UPDATE public.journal_entry SET description = 'x'` : `UPDATE public.journal_line SET memo = 'x'`)
+    : kind === 'DELETE' ? `DELETE FROM public.${t}` : `TRUNCATE public.${t}`;
+
+beforeAll(async () => { f = await ledgerFixture(); });
+afterAll(async () => { await f?.close(); });
+
+describe('R1: refusal with a SQLSTATE, never zero rows, for every role', () => {
+  for (const t of tables) for (const kind of ['UPDATE', 'DELETE'] as const) {
+    // Mutant: statement-level trigger dropped -> the owner's statement touches zero rows (FORCE RLS, no policy) and no error is raised.
+    it(`${kind} ${t} as poly_owner, the superuser, and the superuser in replica mode: 42501 "${APPEND}"`, async () => {
+      await seed();
+      expectRefused(runAs(f.db, 'poly_owner', stmt(t, kind)), '42501', APPEND, 'poly_owner');
+      expectRefused(runAs(f.db, null, stmt(t, kind)), '42501', APPEND, 'superuser');
+      // Mutant: triggers left ENABLE (origin) -> replica mode skips them.
+      expectRefused(runAs(f.db, null, stmt(t, kind), { replica: true }), '42501', APPEND, 'replica');
+    });
+    it(`${kind} ${t} as poly_app, poly_worker${kind === 'UPDATE' ? ' and poly_purge' : ''}: 42501 permission denied (the grant layer)`, async () => {
+      await seed();
+      const roles = kind === 'UPDATE' ? ['poly_app', 'poly_worker', 'poly_purge'] : ['poly_app', 'poly_worker'];
+      for (const role of roles) expectRefused(runAs(f.db, role, stmt(t, kind)), '42501', `permission denied for table ${t}`, role);
+    });
+  }
+  for (const t of tables) {
+    // Mutant: TRUNCATE left to "no grant" -> the owner and the superuser truncate.
+    it(`TRUNCATE ${t}: owner, superuser and replica-mode superuser get 42501 "TRUNCATE on ${t} is not permitted"; login roles and poly_purge get permission denied`, async () => {
+      await seed();
+      for (const [role, o] of [['poly_owner', {}], [null, {}], [null, { replica: true }]] as const)
+        expectRefused(runAs(f.db, role, stmt(t, 'TRUNCATE'), o), '42501', `TRUNCATE on ${t} is not permitted`, String(role));
+      for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator', 'poly_purge'])
+        expectRefused(runAs(f.db, role, stmt(t, 'TRUNCATE')), '42501', `permission denied for table ${t}`, role);
+    });
+  }
+  it('the entity counter: DELETE and TRUNCATE are refused for owner and superuser; TRUNCATE ... CASCADE on ledger_account and entity is refused', async () => {
+    await seed();
+    expectRefused(runAs(f.db, 'poly_owner', 'DELETE FROM public.entity_journal_counter'), '42501', APPEND, 'owner delete');
+    expectRefused(runAs(f.db, null, 'DELETE FROM public.entity_journal_counter'), '42501', APPEND, 'superuser delete');
+    expectRefused(runAs(f.db, null, 'TRUNCATE public.entity_journal_counter'), '42501', 'TRUNCATE on entity_journal_counter is not permitted');
+    const re = /^TRUNCATE on (journal_entry|journal_line|entity_journal_counter|ledger_account) is not permitted$/;
+    expectRefused(runAs(f.db, null, 'TRUNCATE public.ledger_account CASCADE'), '42501', re, 'ledger_account cascade');
+    expectRefused(runAs(f.db, null, 'TRUNCATE public.entity CASCADE'), '42501', /^TRUNCATE on [a-z_]+ is not permitted$/, 'entity cascade');
+    expect(count('SELECT count(*) FROM public.journal_entry')).toBeGreaterThan(0);
+  });
+  it('nothing changed: the posted rows are intact after every refusal above', async () => {
+    const p = await seed();
+    expect(must(`SELECT description FROM public.journal_entry WHERE id = '${p.entry}'`, f.db).rows[0][0]).toBe('qa');
+    expect(count(`SELECT count(*) FROM public.journal_line WHERE entry_id = '${p.entry}'`)).toBe(2);
+  });
+});
+
+describe('catalog pins on the append-only triggers (security-conditions section 3, arch-ruling assertion 19)', () => {
+  // Mutants: a missing statement trigger; ENABLE instead of ALWAYS; the function made SECURITY DEFINER.
+  for (const t of tables) it(`${t}: BEFORE statement and row triggers on UPDATE OR DELETE, a BEFORE TRUNCATE trigger, all ENABLE ALWAYS and SECURITY INVOKER`, () => {
+    const r = must(`SELECT (t.tgtype & 1), (t.tgtype & 2), (t.tgtype & 8), (t.tgtype & 16), (t.tgtype & 32), t.tgenabled, p.prosecdef
+      FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+      WHERE t.tgrelid = 'public.${t}'::regclass AND NOT t.tgisinternal AND (t.tgtype & (8 | 16 | 32)) <> 0
+      ORDER BY t.tgtype`, f.db).rows;
+    // statement UPDATE|DELETE (26), row UPDATE|DELETE (27), statement TRUNCATE (34)
+    expect(r.map((x) => x.join(','))).toEqual(['0,2,8,16,0,A,f', '1,2,8,16,0,A,f', '0,2,0,0,32,A,f']);
+  });
+  it('the counter holds a BEFORE TRUNCATE and a BEFORE DELETE refusal, both ENABLE ALWAYS', () => {
+    const r = must(`SELECT (t.tgtype & 8), (t.tgtype & 32), t.tgenabled FROM pg_trigger t WHERE t.tgrelid = 'public.entity_journal_counter'::regclass
+      AND NOT t.tgisinternal AND (t.tgtype & (8 | 32)) <> 0 ORDER BY t.tgtype`, f.db).rows;
+    expect(r.length).toBeGreaterThanOrEqual(2);
+    expect(r.every((x) => x[2] === 'A')).toBe(true);
+    expect(r.some((x) => x[0] === '8')).toBe(true);
+    expect(r.some((x) => x[1] === '32')).toBe(true);
+  });
+});
+
+describe('X1 and R2: the purge exception in the tombstone form', () => {
+  let A: string, B: string;
+  let ready = false;
+  const rows = (e: string) => ['journal_line', 'journal_entry', 'entity_journal_counter', 'ledger_account'].map((t) => count(`SELECT count(*) FROM public.${t} WHERE entity_id = '${e}'`));
+  const setup = async () => {
+    if (ready) return;
+    A = await scratchEntity(f, O);
+    B = await scratchEntity(f, O);
+    const a = seedAccounts(f.db, A), b = seedAccounts(f.db, B);
+    for (const [e, x] of [[A, a], [B, b]] as const)
+      await f.tenant(O, (tx) => postEntry(f, tx, e, [{ account: x.cash, amount: '3.0000' }, { account: x.sales, amount: '-3.0000' }]));
+    ready = true;
+  };
+  it('fixture check (passes before the build): the tombstone statement is accepted by the entity checks and sets purged_at', async () => {
+    const t = await scratchEntity(f, O);
+    tombstone(f.db, t);
+    expect(count(`SELECT count(*) FROM public.entity WHERE id = '${t}' AND purged_at IS NOT NULL`)).toBe(1);
+  });
+  it('both scratch entities hold two lines, one entry, a counter row and two accounts before the purge', async () => {
+    await setup();
+    expect(rows(A)).toEqual([2, 1, 1, 2]);
+    expect(rows(B)).toEqual([2, 1, 1, 2]);
+  });
+  // Mutant: row trigger only / no live-entity test -> poly_purge deletes a live entity's rows.
+  it('poly_purge DELETE of a LIVE entity\'s rows is refused: 42501 "journal rows are append-only"; the row trigger is the guard', async () => {
+    await setup();
+    for (const t of ['journal_line', 'journal_entry', 'entity_journal_counter'])
+      expectRefused(runAs(f.db, 'poly_purge', `DELETE FROM public.${t} WHERE entity_id = '${B}'`), '42501', APPEND, t);
+    expect(rows(B)).toEqual([2, 1, 1, 2]);
+  });
+  it('poly_purge UPDATE and TRUNCATE are refused, even after the tombstone', async () => {
+    await setup();
+    tombstone(f.db, A);
+    expectRefused(runAs(f.db, 'poly_purge', `UPDATE public.journal_entry SET description = 'x' WHERE entity_id = '${A}'`), '42501', 'permission denied for table journal_entry');
+    expectRefused(runAs(f.db, 'poly_purge', 'TRUNCATE public.journal_line'), '42501', 'permission denied for table journal_line');
+  });
+  // Mutant: the tombstone tested negatively (NOT EXISTS ... purged_at IS NULL) lets a live entity's rows go when poly_purge cannot see them.
+  it('one DELETE naming a tombstoned and a live entity is refused whole: nothing is deleted from either', async () => {
+    await setup();
+    tombstone(f.db, A);
+    expectRefused(runAs(f.db, 'poly_purge', 'DELETE FROM public.journal_line'), '42501', APPEND);
+    expect(rows(A).slice(0, 3)).toEqual([2, 1, 1]);
+    expect(rows(B).slice(0, 3)).toEqual([2, 1, 1]);
+  });
+  // Mutant: role not tested (the tombstone alone) -> the owner or the superuser deletes a tombstoned entity's rows outside the purge.
+  it('poly_owner and the superuser still cannot delete the tombstoned entity\'s rows', async () => {
+    await setup();
+    tombstone(f.db, A);
+    expectRefused(runAs(f.db, 'poly_owner', `DELETE FROM public.journal_line WHERE entity_id = '${A}'`), '42501', APPEND, 'owner');
+    expectRefused(runAs(f.db, null, `DELETE FROM public.journal_line WHERE entity_id = '${A}'`), '42501', APPEND, 'superuser');
+    expect(rows(A).slice(0, 3)).toEqual([2, 1, 1]);
+  });
+  it('poly_purge deletes the tombstoned entity\'s rows in dependency order and leaves the live entity intact', async () => {
+    await setup();
+    tombstone(f.db, A);
+    const r = runAs(f.db, 'poly_purge', `DELETE FROM public.journal_line WHERE entity_id = '${A}';
+      DELETE FROM public.journal_entry WHERE entity_id = '${A}';
+      DELETE FROM public.entity_journal_counter WHERE entity_id = '${A}';
+      DELETE FROM public.ledger_account WHERE entity_id = '${A}';`);
+    expect(r.ok, r.err).toBe(true);
+    expect(rows(A)).toEqual([0, 0, 0, 0]);
+    expect(rows(B)).toEqual([2, 1, 1, 2]);
+  });
+  it('poly_purge\'s exact grants: SELECT and DELETE on the four tables, nothing else; entity: SELECT (id, purged_at) only, under a tombstone-only policy', () => {
+    for (const t of ['journal_entry', 'journal_line', 'entity_journal_counter', 'ledger_account'])
+      for (const p of ['SELECT', 'DELETE', 'INSERT', 'UPDATE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
+        expect(must(`SELECT has_table_privilege('poly_purge', 'public.${t}', '${p}')`, f.db).rows[0][0], `${p} ${t}`).toBe(p === 'SELECT' || p === 'DELETE' ? 't' : 'f');
+    const cols = must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.entity'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND has_column_privilege('poly_purge', 'public.entity', a.attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0]);
+    expect(cols).toEqual(['id', 'purged_at']);
+    const pol = must(`SELECT cmd, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'entity' AND 'poly_purge' = ANY(roles)`, f.db).rows;
+    expect(pol).toEqual([['SELECT', '(purged_at IS NOT NULL)']]);
+    for (const p of ['INSERT', 'UPDATE'])
+      for (const c of ['purged_at', 'id']) expect(must(`SELECT has_column_privilege('poly_purge', 'public.entity', '${c}', '${p}')`, f.db).rows[0][0]).toBe('f');
+    expect(must(`SELECT has_table_privilege('poly_purge', 'public.entity', 'DELETE')`, f.db).rows[0][0]).toBe('f');
+  });
+  it('no login role is a member of poly_purge, and only poly_owner may write entity.purged_at (R10)', () => {
+    for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator', 'poly_backup'])
+      expect(must(`SELECT pg_has_role('${role}', 'poly_purge', 'MEMBER')`, f.db).rows[0][0], role).toBe('f');
+    const w = must(`SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper AND r.rolname <> 'poly_owner'
+      AND (has_column_privilege(r.oid, 'public.entity', 'purged_at', 'INSERT') OR has_column_privilege(r.oid, 'public.entity', 'purged_at', 'UPDATE')) ORDER BY 1`, f.db).rows;
+    expect(w).toEqual([]);
+  });
+});

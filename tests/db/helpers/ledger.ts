@@ -4,7 +4,7 @@
 // public.journal_entry, public.journal_line, public.entity_journal_counter; migrations 0033 (tables) and 0034 (rules).
 import { expect, vi } from 'vitest';
 import { REAL_MIGRATIONS, dbEnv, freshDb, migrateCli } from './api';
-import { must } from './pg';
+import { must, psql } from './pg';
 import { ID, seedTenancy, type Seed } from './tenancy';
 import { tenantBy } from './handle';
 
@@ -69,4 +69,30 @@ export async function postEntry(f: LedgerFx, tx: Tx, entity: string, lines: Line
 export async function addLine(f: LedgerFx, tx: Tx, entity: string, entry: string, l: LineSpec, n: number): Promise<void> {
   await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount)
     VALUES ($1, $2, $3, $4, 'USD', $5, $6)`, [entry, l.entity ?? entity, l.line ?? n, l.account, l.native ?? l.amount, l.amount]);
+}
+
+/** A superuser psql run, optionally as `role` (SET ROLE) and optionally under session_replication_role = replica. */
+export function runAs(db: string, role: string | null, sql: string, o: { replica?: boolean } = {}) {
+  return psql(`${o.replica ? 'SET session_replication_role = replica;\n' : ''}${role ? `SET ROLE ${role};\n` : ''}${sql}`, db);
+}
+/** Assert a psql result is a refusal with this SQLSTATE and exactly this message (the err line is `ERROR:  <state>: <message>`). */
+export function expectRefused(r: ReturnType<typeof psql>, code: string, message: string | RegExp, label = ''): void {
+  expect(r.ok, `${label}: expected a refusal, got success: ${r.out}`).toBe(false);
+  expect(r.sqlstate, `${label}: ${r.err}`).toBe(code);
+  const m = /ERROR:\s+[0-9A-Z]{5}:\s+(.*)/.exec(r.err)?.[1] ?? '';
+  if (typeof message === 'string') expect(m, label).toBe(message); else expect(m, label).toMatch(message);
+}
+
+let scratchN = 0;
+/** A Business created by `owner` through poly_app, as tenancy.test.ts does; its counter row comes from the entity trigger. */
+export async function scratchEntity(f: LedgerFx, owner: string): Promise<string> {
+  const name = `qa-ledger-scratch-${++scratchN}`;
+  return f.tenant(owner, async (tx) => {
+    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), $1, 'business_c_corp')`, [name]);
+    return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
+  });
+}
+/** Superuser: tombstone an entity as the purge will (name, type, classification and founder cleared, purged_at set). */
+export function tombstone(db: string, entity: string): void {
+  must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${entity}'`, db);
 }
