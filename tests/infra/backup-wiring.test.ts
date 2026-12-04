@@ -49,13 +49,13 @@ describe('POLY-99 CI steps', () => {
     expect(c).toContain('tests/infra/backup/global-setup.ts');
     expect(readFileSync(join(ROOT, 'tests/infra/vitest.image.config.ts'), 'utf8')).not.toContain('tests/infra/backup');
   });
-  it('the image job runs the backup suite as one step, gated on the `backup` output (no new job)', () => {
-    const st = job('image').find((s) => BKRUN.test(s.run ?? ''));
+  it('the backup job runs the backup suite as one step, in a job gated on the `backup` output (POLY-184 B1: it left the image job)', () => {
+    const st = job('backup').find((s) => BKRUN.test(s.run ?? ''));
     expect(st, 'the backup suite step').toBeDefined();
-    expect(String((st as any).if ?? '')).toContain("needs.changes.outputs.backup == 'true'");
+    expect(String(wf('ci.yml').jobs.backup?.if ?? '')).toBe("needs.changes.outputs.backup == 'true'");
   });
-  it('the image job installs `age` and the PostgreSQL client (pg_restore) before it runs the backup suite', () => {
-    const steps_ = job('image');
+  it('the backup job installs `age` and the PostgreSQL client (pg_restore) before it runs the backup suite', () => {
+    const steps_ = job('backup');
     const run = steps_.findIndex((s) => BKRUN.test(s.run ?? ''));
     const inst = steps_.findIndex((s) => /apt-get install[^\n]*\bage\b/.test(s.run ?? '') && /postgresql-client/.test(s.run ?? ''));
     expect(inst, 'a step that installs age and postgresql-client').toBeGreaterThan(-1);
@@ -66,8 +66,8 @@ describe('POLY-99 CI steps', () => {
     expect(sc, 'shellcheck step').toBeDefined();
     for (const f of ['infra/backup/backup.sh', 'infra/backup/upload.sh', 'infra/backup/restore-lib.sh', 'infra/restore.sh', 'infra/drill.sh', 'infra/postgres/archive-wal.sh']) expect(sc!.run, f).toContain(f);
   });
-  it('no new job and the unit-test discovery picks up the runner tests', () => {
-    expect(Object.keys(wf('ci.yml').jobs).sort()).toEqual(['app', 'cairn', 'changes', 'db', 'deploy-real', 'e2e', 'guard', 'image', 'lint', 'provision', 'unit']);
+  it('the job set and the unit-test discovery picks up the runner tests', () => {
+    expect(Object.keys(wf('ci.yml').jobs).sort()).toEqual(['app', 'backup', 'cairn', 'changes', 'db', 'deploy-real', 'e2e', 'guard', 'image', 'lint', 'provision', 'unit']);
     for (const f of ['tests/infra/ops/test_backup.py', 'tests/infra/ops/test_upload.py', 'tests/infra/ops/backup_base.py']) expect(readFileSync(join(ROOT, f), 'utf8').length).toBeGreaterThan(0);
   });
   it('the install bundle carries infra/backup and archive-wal.sh (PATHS), so the box runs the same scripts the tests ran', () => {
