@@ -167,7 +167,8 @@ CREATE FUNCTION app.journal_entry_stamp() RETURNS trigger
     END IF;
     IF (NEW.reverses_entry_id IS NOT NULL OR NEW.replaces_entry_id IS NOT NULL) AND EXISTS (
          SELECT 1 FROM public.journal_entry o
-         WHERE o.id IN (NEW.reverses_entry_id, NEW.replaces_entry_id) AND o.reverses_entry_id IS NOT NULL) THEN
+         WHERE o.id IN (NEW.reverses_entry_id, NEW.replaces_entry_id) AND o.entity_id = NEW.entity_id
+           AND o.reverses_entry_id IS NOT NULL) THEN
       RAISE EXCEPTION 'a reversal cannot be corrected' USING ERRCODE = '23514';
     END IF;
     UPDATE public.entity_journal_counter SET last_number = last_number + 1
