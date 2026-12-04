@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
 assignee: frontend-lead
-paths: [apps/web/src/routes/custodial-accounts/**, apps/web/src/routes/api/v1/entities/*/custodial-accounts/**, apps/web/src/lib/custodial/**, apps/web/src/lib/format/**, apps/web/src/lib/api/schemas.ts, apps/web/src/lib/api/registry.ts, apps/web/openapi/openapi.json]
+paths: [apps/web/src/routes/custodial-accounts/**, apps/web/src/routes/api/v1/entities/*/custodial-accounts/**, apps/web/src/lib/custodial/**, apps/web/src/lib/format/**, apps/web/src/lib/api/schemas.ts, apps/web/src/lib/api/registry.ts, apps/web/src/lib/api/openapi-contract.test.ts, apps/web/src/app.css, apps/web/openapi/openapi.json]
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 3
