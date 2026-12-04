@@ -5,6 +5,7 @@ import { expect, type Page } from '@playwright/test';
 import { base, seed, test } from './support.ts';
 import { FIGURES, type SeededCustodial } from './custodial-fixtures.ts';
 
+const rx = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // a figure as a literal pattern: its $ and . are not regex syntax
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/cus-${who}.json` });
 const ids = () => seed<SeededCustodial>('custodial.json');
 const PRICES = 'Prices are not available yet, so market value and Unrealized show only for accounts that hold cash alone.';
@@ -61,8 +62,8 @@ for (const who of ['owner', 'viewer'] as const) {
       await expect(totals.getByText(FIGURES.totalsBook).first()).toBeVisible();
       await expect(totals.getByText(FIGURES.totalsCash).first()).toBeVisible();
       await expect(totals.getByText(PRICES)).toBeVisible();
-      await expect(totals.getByText(new RegExp(`Owed on credit cards\\s*${FIGURES.owed}`))).toBeVisible();
-      await expect(totals.getByText(new RegExp(`net book value\\s*${FIGURES.net.replace('$', '\\$')}`))).toBeVisible();
+      await expect(totals.getByText(new RegExp(`Owed on credit cards\\s*${rx(FIGURES.owed)}`))).toBeVisible();
+      await expect(totals.getByText(new RegExp(`net book value\\s*${rx(FIGURES.net)}`))).toBeVisible();
       await expectNoActions(page, `${who}, full`);
     });
 
