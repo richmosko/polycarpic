@@ -88,12 +88,30 @@ describe('rollUp on the drawn #no-prices figures', () => {
   it('TYPE_GROUP_LABELS holds exactly the five texts, and no tax_authority', () => {
     expect(TYPE_GROUP_LABELS).toEqual({ checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto wallets', credit_card: 'Credit cards' });
   });
-  it('no items, or cards only: market, book, cash and unrealized are null (addendum 1, item 6)', () => {
-    expect(rollUp([]).totals).toMatchObject({ count: 0, market: null, book: null, cash: null, unrealized: null, owed: null, net: null, netOf: 'book' });
-    expect(rollUp([]).byInstitution).toEqual([]);
-    expect(rollUp([]).byType).toEqual([]);
-    const cards = rollUp([item({ name: 'Visa', institution: 'Bank Y', accountType: 'credit_card', book: '-5.0000', market: '-5.0000' })]).totals;
-    expect(cards).toMatchObject({ count: 1, market: null, book: null, cash: null, unrealized: null, owed: '-5.0000', netOf: 'book' });
+  // arch-ruling Addendum 3 item 4 (supersedes Addendum 1 item 6): over no asset items the four totals are zero, not null
+  it('no items: count 0, four zero totals, owed and net null, netOf market, no groups [red if: a total is null, or the some-guard stays]', () => {
+    const r = rollUp([]);
+    expect(r.totals).toEqual({ count: 0, market: '0.0000', book: '0.0000', cash: '0.0000', unrealized: '0.0000', owed: null, net: null, netOf: 'market' });
+    expect(r.byInstitution).toEqual([]);
+    expect(r.byType).toEqual([]);
+  });
+  it('cards only: four zero totals, owed and net are the cards, netOf market [red if: the totals are null, net is null, or netOf is book]', () => {
+    const t = rollUp([item({ name: 'Visa', institution: 'Bank Y', accountType: 'credit_card', book: '-1204.0000', market: '-1204.0000' })]).totals;
+    expect(t).toEqual({ count: 1, market: '0.0000', book: '0.0000', cash: '0.0000', unrealized: '0.0000', owed: '-1204.0000', net: '-1204.0000', netOf: 'market' });
+  });
+  it('a card plus an asset holding more than cash: market and unrealized null, net is book plus owed, netOf book [red if: the zero rule hides a missing price]', () => {
+    const t = rollUp([
+      item({ name: 'Brokerage', institution: 'Custodian X', accountType: 'brokerage', book: '1000.0000', cash: '100.0000' }),
+      item({ name: 'Visa', institution: 'Bank Y', accountType: 'credit_card', book: '-300.0000', market: '-300.0000' }),
+    ]).totals;
+    expect(t).toEqual({ count: 2, market: null, book: '1000.0000', cash: '100.0000', unrealized: null, owed: '-300.0000', net: '700.0000', netOf: 'book' });
+  });
+  it('a card plus cash-only accounts: figures show, no null anywhere in the four, netOf market [red if: any card forces null]', () => {
+    const t = rollUp([
+      item({ name: 'Checking', institution: 'Bank Y', accountType: 'checking', ...cashOnly('500.0000') }),
+      item({ name: 'Visa', institution: 'Bank Y', accountType: 'credit_card', book: '-300.0000', market: '-300.0000' }),
+    ]).totals;
+    expect(t).toEqual({ count: 2, market: '500.0000', book: '500.0000', cash: '500.0000', unrealized: '0.0000', owed: '-300.0000', net: '200.0000', netOf: 'market' });
   });
 });
 

@@ -49,3 +49,38 @@ describe('the Custodial Accounts groups, server-rendered', () => {
     expect(new RegExp(`<h2[^>]*\\bid="${ref}"[^>]*>[\\s\\S]*?Bank Y`).test(out)).toBe(true);
   });
 });
+
+// The totals card (design-review.md "One rule for the totals"; DESIGN § Custodial Accounts "No prices"): the prices line shows only when the
+// market total is null, whatever pricesAvailable says; the owed line ends "net book value" only then. pricesAvailable is false throughout.
+const text = (t: Record<string, unknown>, count = 1) =>
+  (render(Page as never, { props: { data: { entityId: 'e', canManage: true, groupBy: 'institution', pricesAvailable: false, totals: { count, ...t }, byInstitution: [], byType: [] } } as never }).body)
+    .replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ ([,.])/g, '$1');
+const PRICES = 'Prices are not available yet';
+describe('the totals card over no asset account and over cash-only accounts', () => {
+  const zeros = { market: '0.0000', book: '0.0000', cash: '0.0000', unrealized: '0.0000' };
+  it('cards only: four $0.00, no prices line, and the owed line reads "Assets only. Owed on credit cards −$1,204.00, net −$1,204.00."  [red if: dashes, a prices line, or "net book value"]', () => {
+    const out = text({ ...zeros, owed: '-1204.0000', net: '-1204.0000', netOf: 'market' });
+    expect(out).toContain('Assets only. Owed on credit cards \u2212$1,204.00, net \u2212$1,204.00.');
+    expect(out).not.toContain(PRICES);
+    expect(out).not.toContain('net book value');
+    expect(out).not.toContain('No price yet');
+    expect(out.match(/\$0\.00/g)?.length, 'the four totals').toBeGreaterThanOrEqual(4);
+  });
+  it('cash-only accounts plus a card: figures, no prices line, owed line ends "net"  [red if: a card or pricesAvailable false brings the prices line]', () => {
+    const out = text({ market: '500.0000', book: '500.0000', cash: '500.0000', unrealized: '0.0000', owed: '-300.0000', net: '200.0000', netOf: 'market' }, 2);
+    expect(out).toContain('Assets only. Owed on credit cards \u2212$300.00, net $200.00.');
+    expect(out).not.toContain(PRICES);
+    expect(out).not.toContain('No price yet');
+  });
+  it('an asset holding more than cash: market and Unrealized dashes, the prices line, and the owed line ends "net book value"  [red if: the prices line is dropped with the rule]', () => {
+    const out = text({ market: null, book: '1000.0000', cash: '100.0000', unrealized: null, owed: '-300.0000', net: '700.0000', netOf: 'book' }, 2);
+    expect(out).toContain(PRICES);
+    expect(out).toContain('net book value $700.00');
+  });
+  it('an entity with no accounts draws no figures, no prices line and no owed line  [red if: the empty state draws totals]', () => {
+    const out = text({ ...zeros, owed: null, net: null, netOf: 'market' }, 0);
+    expect(out).toContain('No custodial accounts yet.');
+    expect(out).not.toContain(PRICES);
+    expect(out).not.toContain('Owed on credit cards');
+  });
+});
