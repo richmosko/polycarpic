@@ -154,6 +154,22 @@ There is no write row: no user action writes the counter, and its write refusals
 
 The counter-creation trigger `ENABLE ALWAYS` and the `P0002` refusal for a missing counter match R3. One consequence to keep in view: a data-only restore run without `--disable-triggers` would make counter rows from the entity COPY and then collide on the counter COPY (`23505`). That fails loudly, which is the right failure; devops covers it with B3.
 
+**R12. EXECUTE on `app.has_role(uuid, text)` for `poly_journal`: accepted; no invoker pre-trigger.** `has_role` is a `poly_authz` definer that reads the caller from the transaction's marker (`app.current_user_id()`), not from `current_user`. Called from inside the `poly_journal` stamp trigger, it therefore answers for the signed-in human who posts, which is the check we want. `poly_journal` is NOLOGIN and reachable only through its own trigger functions, so the grant opens no new path for any login role. The tree already has the same pattern (`app.own_person_exempt` and `app.second_step_needed`, owned by `poly_authz`, EXECUTE `poly_govern`). The invoker pre-trigger alternative is weaker: it puts "check before lock" in the firing order of two triggers, which hangs on their names, where one rename or a new trigger silently reorders them. Inside the one definer, the order is the order of statements in one function body. Conditions:
+- 0034 grants `EXECUTE ON FUNCTION app.has_role(uuid, text) TO poly_journal` under `SET ROLE poly_authz` and returns to `poly_owner`. It grants nothing else to `poly_journal` on `visible_entities` or `owner_count`.
+- The stamp trigger calls `app.has_role(NEW.entity_id, 'manager')` before the counter UPDATE, as §5 orders it. It does not re-implement the role test. Test (the pattern of `entity-members.test.ts` S3): with `has_role` replaced inside a rolled-back transaction by one that answers false, a real manager's posting is refused with §5's message. Red if: the trigger has its own membership join.
+- §5's test that a non-member does not wait on a held counter stays the mutant for "check after lock".
+
+Pins that name `has_role`'s grantees, read at 5541862d:
+| Pin | Reads today | Must read afterwards |
+|---|---|---|
+| `packages/db/sql/definers.json`, entry `app.has_role(uuid, text)` (checked exactly, both ways, by `tests/db/pgtap.test.ts` through `tests/db/helpers/definers.ts`) | `execute: ["poly_app", "poly_worker"]` | `execute: ["poly_app", "poly_journal", "poly_worker"]`; this is the one pin that goes red, and qa reviews it as-was against as-now |
+| `infra/postgres/gate-check.sql` check 9, `app_execute` | poly_app's exact EXECUTE set, `has_role` included | unchanged (it pins poly_app only) |
+| `tests/db/second-step-gates.test.ts` N1 | poly_app's exact EXECUTE set | unchanged |
+| `tests/db/auth-service-grants.test.ts` (poly_app still executes `has_role`) | poly_app holds it | unchanged |
+| `tests/db/pgtap/08_poly_auth_grants.sql` lines 96–97 | poly_auth does not hold `has_role` | unchanged |
+
+Anything else that turns red on this grant comes to the lead before it is changed.
+
 ## Bubble-up for the lead
 
 - **B1.** §2 and §5's manager pre-check are new to ARCH and SECURITY; both go into the docs when you release the doc edits.
