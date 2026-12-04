@@ -2,11 +2,15 @@
 // connection and sets nothing. Identity, role, numbering and balance come from the database's rules; the checks here repeat them only so that
 // a caller gets a clear message before a statement is sent. Amounts are decimal strings, summed as scaled bigints, never as floats.
 import { sql, type Tx } from '@poly/db';
+import { LedgerInputError } from './errors.ts';
 
 export const name = '@poly/ledger';
 
-/** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
-export type Decimal = string;
+export { LedgerInputError, LedgerRefused, type LedgerInputCode } from './errors.ts';
+export * from './custodial.ts';
+
+export type { Decimal } from './errors.ts';
+import type { Decimal } from './errors.ts';
 
 export interface LineInput {
   accountId: string;
@@ -34,16 +38,6 @@ export interface PostedEntry {
   actorId: string;
   reversesEntryId: string | null;
   replacesEntryId: string | null;
-}
-
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal';
-export class LedgerInputError extends Error {
-  code: LedgerInputCode;
-  constructor(code: LedgerInputCode, message: string) {
-    super(message);
-    this.name = 'LedgerInputError';
-    this.code = code;
-  }
 }
 
 /** The fixed bounds, each named in the review and given a case at its edge. */
