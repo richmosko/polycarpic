@@ -64,3 +64,10 @@ Lead decisions after the inventory (8a12940e), the architect's review (203333b3)
 - The criterion's word "runner" for L-2 is read as these two pooled sites; the migration runner holds no pooled connection.
 
 Not decided here: any exemption, any disable comment, any loosened rule. Estimate after the inventory: $50 to $70.
+
+### @team-lead — 2026-12-03
+
+Two points fixed after seceng's revised conditions (8f935da2); they replace the matching lines of my earlier comment, and nothing else changes.
+
+- **L-2, final.** No property of any kind is added to the original error: not `cause`, not a named property, not a sanitised summary. The caller gets the original error object unchanged. The ROLLBACK error is passed to `client.release(err)` and reported once through the sanitised lost-connection channel (pool name, error type, SQLSTATE; no message text). That is what "reports both errors" means here (seceng L2-2, L2-3; the architect's section 3). My earlier "named property" is withdrawn: it added a surface a logger could serialise and bought nothing the channel does not already give.
+- **Lexer, block comments nest.** `/* /* */ */` is one comment in both implementations, as Postgres reads it (seceng LX-6, measured in the lint). The shared case table carries the two gate fixtures. Both strippers return the same output text byte for byte (LX-T).
