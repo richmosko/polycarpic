@@ -1,7 +1,7 @@
 ---
 id: POLY-184c
 title: Build: pre-pr, checks and CI time
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-184
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [.github/workflows/ci.yml, infra/ci/**, infra/README.md, tests/**, script
 stage: execute
 estimate.cost_usd: "50.00"
 estimate.gate_cycles: 3
-labels: [ci, tooling]
+actual.cost_usd: "4.6924"
+actual.tokens: 28429873
+actual.gate_cycles: 7
+actual.wall_clock: 99
+ratio: "0.09"
+labels: [ci, tooling, bloat]
 priority: P3
 pr: null
 created: 2026-12-03

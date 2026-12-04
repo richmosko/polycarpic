@@ -1,7 +1,7 @@
 ---
 id: POLY-184b
 title: Red tests and validation
-status: in-progress
+status: done
 milestone: POLY-D
 parent: POLY-184
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/**, process/cairn/reviews/POLY-184/**, process/cairn/issues/POLY-1
 stage: execute
 estimate.cost_usd: "35.00"
 estimate.gate_cycles: 3
-labels: [ci, tooling]
+actual.cost_usd: "4.5171"
+actual.tokens: 25602488
+actual.gate_cycles: 4
+actual.wall_clock: 102
+ratio: "0.13"
+labels: [ci, tooling, bloat]
 priority: P3
 pr: null
 created: 2026-12-03
