@@ -54,4 +54,4 @@ export function viewOf(rolled: { byInstitution: Group[]; byType: Group[]; totals
 }
 
 /** No entity, or none the caller can see: the same view an empty entity gets, from the one source (ruling Addendum 3, item 3). */
-export const emptyView = () => viewOf(rollUp([]));
+export const EMPTY_VIEW = viewOf(rollUp([]));
