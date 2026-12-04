@@ -33,13 +33,13 @@ afterAll(async () => { await f?.close(); });
 describe('the mirror check (X2): a reversal must mirror its original, refused at COMMIT', () => {
   it('positive: the exact mirror, line by line in separate statements, commits (and memo is not compared)', async () => {
     const { e, a, original } = await setup();
-    const id = await f.tenant(O, (tx) => reversal(tx, e, original.id, mirrorOf(a).map((l) => ({ ...l, memo: 'different memo' }))));
+    const id = await f.tenant(O, (tx) => reversal(tx, e, original, mirrorOf(a).map((l) => ({ ...l, memo: 'different memo' }))));
     expect(Number(must(`SELECT count(*) FROM public.journal_line WHERE entry_id = '${id}'`, f.db).rows[0][0])).toBe(3);
   });
   it('positive: the mirror inserted as one multi-row statement commits too', async () => {
     const { e, a, original } = await setup();
     await f.tenant(O, async (tx) => {
-      const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, reverses_entry_id) VALUES ($1, '2026-01-10', 'rev', $2) RETURNING id`, [e, original.id]))[0].id;
+      const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, reverses_entry_id) VALUES ($1, '2026-01-10', 'rev', $2) RETURNING id`, [e, original]))[0].id;
       await f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES
         ($1, $2, 1, $3, 'USD', -10, -10), ($1, $2, 2, $4, 'USD', 4, 4), ($1, $2, 3, $4, 'USD', 6, 6)`, [id, e, a.cash, a.sales]);
     });
@@ -58,9 +58,9 @@ describe('the mirror check (X2): a reversal must mirror its original, refused at
     it(`refused 23514 "journal entry <id> does not mirror <original>" at commit: ${label}`, async () => {
       const { e, a, original } = await setup();
       let id = '';
-      const r = await fail(f.tenant(O, async (tx) => { id = await reversal(tx, e, original.id, mk(a)); }));
+      const r = await fail(f.tenant(O, async (tx) => { id = await reversal(tx, e, original, mk(a)); }));
       expect(r.code).toBe('23514');
-      expect(r.message).toBe(`journal entry ${id} does not mirror ${original.id}`);
+      expect(r.message).toBe(`journal entry ${id} does not mirror ${original}`);
       expect(Number(must(`SELECT count(*) FROM public.journal_entry WHERE id = '${id}'`, f.db).rows[0][0])).toBe(0);
     });
   }
@@ -82,8 +82,8 @@ describe('the mirror check (X2): a reversal must mirror its original, refused at
 describe('posting_date_allowed (X3, assertion 17)', () => {
   // the stub keeps the built parameter names (CREATE OR REPLACE refuses a rename)
   const FN = () => {
-    const raw = must(`SELECT coalesce(proargnames::text, '') FROM pg_proc WHERE oid = 'app.posting_date_allowed(uuid, date)'::regprocedure`, f.db).rows[0][0]!.replace(/[{}]/g, '');
-    const [n1, n2] = raw ? raw.split(',') : ['', ''];
+    const raw = must(`SELECT coalesce(proargnames::text, '-') FROM pg_proc WHERE oid = 'app.posting_date_allowed(uuid, date)'::regprocedure`, f.db).rows[0][0]!.replace(/[{}]/g, '');
+    const [n1, n2] = raw !== '-' ? raw.split(',') : ['', ''];
     return `CREATE OR REPLACE FUNCTION app.posting_date_allowed(${n1} uuid, ${n2} date) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false $$`;
   };
   it('returns true by default, for poly_journal; EXECUTE is held by poly_journal only', () => {

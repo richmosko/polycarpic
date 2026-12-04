@@ -125,8 +125,8 @@ describe('ledger_account bounds', () => {
     refused(await acct({ currency: `'usd'` }), 'currency');
   });
   it('(entity_id, number) is unique; a parent must be an account of the same entity (23503)', async () => {
-    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '1000b', 'dup', 'asset', 'debit', 'USD')`, [E]))).toBeNull();
-    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '1000b', 'dup', 'asset', 'debit', 'USD'), ($1, '1000b', 'dup2', 'asset', 'debit', 'USD')`, [E]))?.code).toBe('23505');
+    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '7000b', 'dup', 'asset', 'debit', 'USD')`, [E]))).toBeNull();
+    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '7000b', 'dup', 'asset', 'debit', 'USD'), ($1, '7000b', 'dup2', 'asset', 'debit', 'USD')`, [E]))?.code).toBe('23505');
     const other = seedAccounts(f.db, F, 'bb');
     expect((await acct({ parent: `'${other.cash}'` }))?.code).toBe('23503');
     expect(await acct({ parent: `'${A.cash}'` }), 'a parent in the same entity').toBeNull();
