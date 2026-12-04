@@ -41,9 +41,9 @@ export function stripComments(sql) {
       out += sql.slice(i, j + 1);
       i = j + 1;
     } else if (c === '-' && sql[i + 1] === '-') {
-      const j = sql.indexOf('\n', i);
+      const j = sql.slice(i).search(/[\r\n]/);
       out += ' ';
-      i = j === -1 ? n : j;
+      i = j === -1 ? n : i + j;
     } else if (c === '/' && sql[i + 1] === '*') {
       let depth = 1;
       let j = i + 2;

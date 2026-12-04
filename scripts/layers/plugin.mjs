@@ -110,7 +110,7 @@ const noComputedImport = {
 // Other SET LOCAL, SET TRANSACTION and SET CONSTRAINTS pass (transaction-scoped).
 const SLOT = '\u0000';
 // POLY-131 W1: a statement start is also the text after BEGIN, THEN, ELSE, LOOP or DO (a PL/pgSQL body is one statement).
-const SESSION_SET = /(^|;|\b(?:BEGIN|THEN|ELSE|LOOP|DO)\b)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)/i;
+const SESSION_SET = /(^|;|\b(?:BEGIN|THEN|ELSE|LOOP|DO)\b|\bEXECUTE\s+E?'|\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)/i;
 const SET_CONFIG = /(?<![A-Za-z0-9_$])"?set_config"?\s*\(/gi;
 const UESCAPE_CALL = /U&"(?:[^"]|"")*"(?:\s*UESCAPE\s*'[^']')?\s*[(.]/i;
 // POLY-131 S4 + W3: every set_config call is visited (a nested one too). It needs exactly three top-level arguments, the third the
@@ -482,8 +482,13 @@ const fold = (node) => {
   return null;
 };
 const memberName = (m) => (m.computed ? fold(m.property) : m.property.type === 'Identifier' ? m.property.name : null);
+const DOCUMENT_NAMES = new Set(['document', 'ownerDocument', 'contentDocument']);
+// the document itself, a path ending in one of its names, or the result of document.open() (F4)
 const isDocument = (n) =>
-  n.type === 'Identifier' ? n.name === 'document' : n.type === 'MemberExpression' && memberName(n) === 'document';
+  n.type === 'Identifier' ? n.name === 'document'
+    : n.type === 'MemberExpression' ? DOCUMENT_NAMES.has(memberName(n))
+    : n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && memberName(n.callee) === 'open' && isDocument(n.callee.object);
+const DESTRUCTURED = new Set([...SINK_NAMES, 'document', 'write', 'writeln']);
 
 const noHtmlSink = {
   meta: { type: 'problem', schema: [] },
@@ -513,6 +518,8 @@ const noHtmlSink = {
         if (SINK_NAMES.has(n) && (!WRITE_ONLY_NAMES.has(n) || assigned) && !node.computed) report(node, `The property ${n}`);
       },
       Property(node) {
+        // F4: an object pattern may not pull out the document, write, writeln or a sink name
+        if (node.parent.type === 'ObjectPattern' && !node.computed && node.key.type === 'Identifier' && DESTRUCTURED.has(node.key.name)) report(node.key, `Destructuring `);
         if (node.parent.type !== 'ObjectExpression' || node.computed) return;
         if (node.key.type === 'Identifier' && SINK_NAMES.has(node.key.name)) report(node.key, `The key ${node.key.name}`);
       },
