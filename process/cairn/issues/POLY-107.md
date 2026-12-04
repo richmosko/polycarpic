@@ -1,7 +1,7 @@
 ---
 id: POLY-107
 title: Ledger core
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-62, POLY-84]
@@ -9,9 +9,9 @@ assignee: backend-lead
 paths: [packages/ledger/**, packages/db/**, packages/tenancy/**, tests/db/**, tests/layers/**, tests/ci/**, tests/infra/**, layers.json, eslint.config.js, package.json, pnpm-lock.yaml, infra/**, docs/ARCH/**, docs/SECURITY/**, docs/INFRA/**, process/cairn/reviews/POLY-107/**, process/cairn/issues/POLY-107.md, process/DECISIONS.md]
 labels: [ledger, db]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/196
 created: 2026-11-08
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 packages/ledger and its database invariants (ARCH §3.2): journal_entry / journal_line, the balanced-entry deferred trigger, append-only and TRUNCATE triggers, the forced actor, the composite same-entity FK, the gapless journal number under poly_journal with the counter row created by an AFTER INSERT trigger on entity, and correctEntry(). POLY-64 posts into it. Custodial accounts and the chart by nature are POLY-108.
@@ -74,3 +74,7 @@ Correction to crossing X5 of my "Form to build" comment: the posting kind is `se
 ### @team-lead — 2026-12-03
 
 Scope added by the Principal's word (2026-12-04, option A): the restore drill's ledger check is built in this loop, as sub-issue POLY-107e (devops-engineer). Reason: `infra/drill.sh` fails DR9 on purpose once a ledger table exists, so the ledger cannot merge with the drill red (CI run 47276779938, backup job). Form: seceng's R15 in `security-conditions.md`: DR9 real on both restores (tables present, every entry balances with two or more lines, trial balance zero, numbers gapless with counters in step, ledger triggers armed), a new DR12 for the hash chain that skips with "history is not verified" until POLY-109, F8's skip rule tied to the catalog. Held for the Principal: R15's removal of "newest entry within 20 minutes" from DR9. Also in this loop on seceng's recommendation (`security-review.md`, Replica mode): the stamp, lines, mirror and balance triggers become ENABLE ALWAYS. Review fixes F1 (frozen at ee01ad53), F2 and U1 are built at d907873a.
+
+### @team-lead — 2026-12-04
+
+PR opened: https://github.com/richmosko/polycarpic/pull/196. Gate signed by qa-engineer on f066e738; seceng's sign-off at 59dd780d (ledger 98f41622, drill scripts bc6dd813). Full CI green on f066e738 (run 47306724790). Follow-ups filed: POLY-189 (ledger), POLY-190 (restore drill, including the Principal's open ruling on the 20-minute check). Costs: estimate 130 to 170 USD; loop-stats at PR time 111 USD.

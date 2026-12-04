@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -34,3 +34,11 @@ Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the 
 
 - [ ] F11: every worktree on one machine builds the same local image tag `polycarpic:ci`, so another worktree's build between pre-pr's build and its check would be the image checked. pre-pr checks the image id its own build step produced.
 - [ ] F14: pre-pr's match for the `tests/layers` covering step compares the whole `run:` body, and the real `ci.yml` step has two lines, so layers readers are always named not run even when lint runs them. Match one line, and give the test fixture the real step body (`tests/ci/pre-pr-readers-lint-covered.test.ts`).
+
+## Comments
+
+### @team-lead — 2026-12-04
+
+Two intermittent failures seen during the POLY-107 loop, neither in code that loop touched:
+- e2e `providers.spec.ts:209` (the reset page on a common password: the alert did not appear within 5 s) failed once in run 47287876601; it passed in runs 47281956510 and 47306724790 on the same branch.
+- `tests/ci/pre-pr-gitleaks.test.ts` "the pin with a leading v, and the bare pin" failed once locally while a container suite was running on the same Mac; it passed alone (16 of 16) and in the next whole run (1317 passed).

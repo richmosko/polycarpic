@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-107-ledger-core`
 - **Started:** 2026-12-04
 - **Goal:** the double-entry journal tables and the database rules that keep every entry balanced, numbered without gaps and impossible to edit once posted.
-- **Status:** In Progress
+- **Status:** In Review — PR [#196](https://github.com/richmosko/polycarpic/pull/196)
 
 - **Next:** the rest of POLY-M2 in its order (POLY-108, POLY-130, POLY-64). POLY-131 merged 2026-12-04 via PR [#195](https://github.com/richmosko/polycarpic/pull/195). Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-188 (two stated limits of the layer lint), POLY-185 (web tidy-ups). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
