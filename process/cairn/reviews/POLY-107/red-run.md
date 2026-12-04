@@ -27,3 +27,8 @@ Each pin that passes at once on the build is shown red against its mutant, appli
 | purge: live entity refused | row trigger's tombstone test removed or negated |
 | purge: owner refused on a tombstone | role test removed |
 | grant pins | a widened grant (poly_worker SELECT, poly_purge UPDATE) |
+
+## Slice 3: tests/db/ledger-rules.test.ts (forced actor, role before lock X8, composite keys, open-entry guard)
+
+No build: 20 of 20 red by 42P01 (missing tables). Marker kind: the tree writes `session` for a signed-in user (0015, 0017 dropped `web`); the actor tests accept `session` and refuse `signup`, `auth`, `system:<job>`.
+Mutants to run on the build: role check after the counter UPDATE (viewer-holds-lock case, has_role-stub case); DEFAULT/coalesce actor; trigger reading app.actor; journal_line_10_open_entry dropped; xmin compared; single FK on account_id; single FK on entry_id; MATCH SIMPLE on the self-references.

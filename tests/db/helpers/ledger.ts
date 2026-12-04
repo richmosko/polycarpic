@@ -4,7 +4,8 @@
 // public.journal_entry, public.journal_line, public.entity_journal_counter; migrations 0033 (tables) and 0034 (rules).
 import { expect, vi } from 'vitest';
 import { REAL_MIGRATIONS, dbEnv, freshDb, migrateCli } from './api';
-import { must, psql } from './pg';
+import { must, psql, server } from './pg';
+import { pgmod } from './second-step';
 import { ID, seedTenancy, type Seed } from './tenancy';
 import { tenantBy } from './handle';
 
@@ -81,6 +82,29 @@ export function expectRefused(r: ReturnType<typeof psql>, code: string, message:
   expect(r.sqlstate, `${label}: ${r.err}`).toBe(code);
   const m = /ERROR:\s+[0-9A-Z]{5}:\s+(.*)/.exec(r.err)?.[1] ?? '';
   if (typeof message === 'string') expect(m, label).toBe(message); else expect(m, label).toMatch(message);
+}
+
+/**
+ * A raw superuser connection in an open transaction with an identity marker of `kind` for `uid` (default 'session', the kind
+ * enter_session writes: the tree dropped 'web' in 0017). Superuser holds every column and bypasses RLS, so this is the way to
+ * test "a role that holds the column" and the stamp's own refusals. `kind: null` writes no marker.
+ */
+export async function openSuper(db: string, uid: string | null, kind: string | null = 'session') {
+  const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
+  await c.connect();
+  const q = (text: string, values?: unknown[]) => c.query({ text, values, queryMode: 'extended' });
+  await q('BEGIN');
+  if (uid && kind) await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, $2)`, [uid, kind]);
+  return {
+    q: async (text: string, values?: unknown[]) => (await q(text, values)).rows as any[],
+    commit: () => q('COMMIT'),
+    end: async () => { await c.query('ROLLBACK').catch(() => {}); await c.end(); },
+  };
+}
+export type SuperTx = Awaited<ReturnType<typeof openSuper>>;
+/** The failure of a statement run on a raw connection, or null. */
+export async function failOf(p: Promise<unknown>): Promise<Fail | null> {
+  try { await p; return null; } catch (e: any) { return { code: String(e.code ?? ''), message: String(e.message), constraint: e.constraint }; }
 }
 
 let scratchN = 0;

@@ -1,0 +1,229 @@
+// POLY-107c slice 3: forced actor (C-23, A-5), role check before the counter lock (X8), the composite same-entity keys (G2),
+// and the guard that a line can only join an entry in the entry's own transaction (security-conditions section 2).
+// Refusals assert the SQLSTATE and message. The marker kind of a signed-in session is 'session' in this tree (0015, 0017), not 'web'.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { must } from './helpers/pg';
+import { open } from './helpers/founder';
+import { ID, fail, failOf, ledgerFixture, openSuper, postEntry, seedAccounts, type LedgerFx } from './helpers/ledger';
+
+let f: LedgerFx;
+const M = ID.manager, V = ID.viewer, X = ID.outsider, O = ID.owner;
+let AE: { cash: string; sales: string }; // accounts of E
+let AF: { cash: string; sales: string }; // accounts of F
+const acc = () => { AE ??= seedAccounts(f.db, f.S.entity, 'r'); AF ??= seedAccounts(f.db, f.S.otherEntity, 'r'); return { AE, AF }; };
+const one = (sql: string) => must(sql, f.db).rows[0];
+const NO_ACTOR = 'journal entries need a signed-in user';
+const RLS = 'new row violates row-level security policy for table "journal_entry"';
+const counter = (e: string) => Number(one(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`)[0]);
+const entry = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ('${e}', '2026-02-01', 'r') RETURNING id`;
+
+beforeAll(async () => { f = await ledgerFixture(); });
+afterAll(async () => { await f?.close(); });
+
+describe('forced actor (C-23, A-5)', () => {
+  it('a manager posting through poly_app is stored as actor_kind user, actor_id the signed-in user', async () => {
+    const { AE: a } = acc();
+    const id = await f.tenant(M, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '1.0000' }, { account: a.sales, amount: '-1.0000' }]));
+    expect(one(`SELECT actor_kind, actor_id FROM public.journal_entry WHERE id = '${id}'`)).toEqual(['user', M]);
+  });
+  // Mutants: DEFAULT instead of a trigger; coalesce(NEW.actor_id, ...): both keep the supplied value.
+  it('a role holding the columns (superuser) that supplies actor_kind system and another user is overwritten: stored user / the marker\'s user', async () => {
+    acc();
+    const c = await openSuper(f.db, M);
+    try {
+      const id = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, actor_kind, actor_id) VALUES ($1, '2026-02-01', 'r', 'system', $2) RETURNING id`, [f.S.entity, V]))[0].id;
+      const r = await c.q('SELECT actor_kind, actor_id FROM public.journal_entry WHERE id = $1', [id]);
+      expect(r[0]).toEqual({ actor_kind: 'user', actor_id: M });
+    } finally { await c.end(); }
+  });
+  it('poly_app supplying actor_kind, actor_id, journal_number or created_txid is refused by the missing column grant: 42501 permission denied', async () => {
+    acc();
+    for (const col of ['actor_kind', 'actor_id', 'journal_number', 'created_txid']) {
+      const val = col === 'actor_kind' ? `'system'` : col === 'actor_id' ? `'${V}'::uuid` : col === 'journal_number' ? '999' : 'pg_current_xact_id()';
+      const r = await fail(f.tenant(M, (tx) => f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, ${col}) VALUES ($1, '2026-02-01', 'r', ${val})`, [f.S.entity])));
+      expect(r.code, col).toBe('42501');
+      expect(r.message, col).toBe('permission denied for table journal_entry');
+    }
+  });
+  it('no marker: refused 42501 "no user in context"', async () => {
+    acc();
+    const c = await openSuper(f.db, null);
+    try { const r = await failOf(c.q(entry(f.S.entity))); expect(r).toMatchObject({ code: '42501', message: 'no user in context' }); } finally { await c.end(); }
+  });
+  // Mutant: the stamp accepts any marker kind.
+  it('a marker of kind signup, auth or system:<job> is refused in this loop: 42501 "journal entries need a signed-in user"', async () => {
+    acc();
+    for (const kind of ['signup', 'auth', 'system:nightly']) {
+      const c = await openSuper(f.db, M, kind);
+      try { expect(await failOf(c.q(entry(f.S.entity))), kind).toMatchObject({ code: '42501', message: NO_ACTOR }); } finally { await c.end(); }
+    }
+  });
+  // Mutant: the stamp reads app.actor (settable by every role).
+  it('app.actor set to system by poly_app is ignored: the stored actor is still user / the caller', async () => {
+    const { AE: a } = acc();
+    const id = await f.tenant(M, async (tx) => {
+      await f.q(tx, `SELECT set_config('app.actor', 'system', true)`);
+      return postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '1.0000' }, { account: a.sales, amount: '-1.0000' }]);
+    });
+    expect(one(`SELECT actor_kind, actor_id FROM public.journal_entry WHERE id = '${id}'`)).toEqual(['user', M]);
+  });
+});
+
+describe('who may post: the role check and where it runs (X8, security-conditions section 5)', () => {
+  it('a viewer and an outsider are refused with the RLS text, 42501, and nothing is stored', async () => {
+    acc();
+    for (const [who, uid] of [['viewer', V], ['outsider', X]] as const) {
+      const r = await fail(f.tenant(uid, (tx) => f.q(tx, entry(f.S.entity))));
+      expect(r.code, who).toBe('42501');
+      expect(r.message, who).toBe(RLS);
+    }
+  });
+  it('a manager of E posting into F is refused with the same RLS text (the two paths cannot be told apart)', async () => {
+    const r = await fail(f.tenant(M, (tx) => f.q(tx, entry(f.S.otherEntity))));
+    expect(r).toMatchObject({ code: '42501', message: RLS });
+  });
+  // Mutant: the role check moved after the counter UPDATE: the viewer's aborted, still-open transaction holds E's counter lock.
+  it('a viewer\'s refused insert, its transaction left open, does not block a manager posting on E (lock_timeout 1s, no 55P03)', async () => {
+    const { AE: a } = acc();
+    const v = await open(f.db, { role: 'poly_app', user: V });
+    try {
+      const x = await failOf(v.q(entry(f.S.entity)));
+      expect(x).toMatchObject({ code: '42501', message: RLS });
+      const m = await open(f.db, { role: 'poly_app', user: M });
+      try {
+        await m.q(`SET LOCAL lock_timeout = '1s'`);
+        const id = (await m.q(entry(f.S.entity))).rows[0].id;
+        await m.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1), ($1, $2, 2, $4, 'USD', -1, -1)`, [id, f.S.entity, a.cash, a.sales]);
+        expect(await m.commit()).toBeNull();
+      } finally { await m.end(); }
+    } finally { await v.end(); }
+  });
+  // Mutant: the trigger has its own membership join (the stub is not consulted), or the check follows the counter UPDATE.
+  it('the check is app.has_role itself: with has_role stubbed to false in a rolled-back transaction, a real manager is refused, and the counter is neither moved nor locked', async () => {
+    const { AE: a } = acc();
+    const before = counter(f.S.entity);
+    const c = await openSuper(f.db, M);
+    try {
+      await c.q(`CREATE OR REPLACE FUNCTION app.has_role(uuid, text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ SELECT false $$`);
+      expect(await failOf(c.q(entry(f.S.entity)))).toMatchObject({ code: '42501', message: RLS });
+      const m = await open(f.db, { role: 'poly_app', user: M });
+      try {
+        await m.q(`SET LOCAL lock_timeout = '1s'`);
+        const id = (await m.q(entry(f.S.entity))).rows[0].id;
+        await m.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 2, 2), ($1, $2, 2, $4, 'USD', -2, -2)`, [id, f.S.entity, a.cash, a.sales]);
+        expect(await m.commit()).toBeNull();
+      } finally { await m.end(); }
+    } finally { await c.end(); }
+    expect(counter(f.S.entity)).toBe(before + 1); // only the manager's own posting moved it
+  });
+});
+
+describe('the composite same-entity keys (G2): one test per key, each with a positive case', () => {
+  const fkNames = () => must(`SELECT conname FROM pg_constraint WHERE contype = 'f' AND conrelid IN ('public.journal_line'::regclass, 'public.journal_entry'::regclass) ORDER BY 1`, f.db).rows.map((r) => r[0]);
+  it('journal_line carries an FK on (entity_id, account_id) and one on (entity_id, entry_id); journal_entry two self-references on (entity_id, ...) with MATCH FULL', () => {
+    const d = (rel: string) => must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE contype = 'f' AND conrelid = '${rel}'::regclass ORDER BY 1`, f.db).rows.map((r) => r[0]);
+    const line = d('public.journal_line').join('\n');
+    expect(line).toMatch(/FOREIGN KEY \(entity_id, account_id\) REFERENCES (public\.)?ledger_account\(entity_id, id\)/);
+    expect(line).toMatch(/FOREIGN KEY \(entity_id, entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\)/);
+    const ent = d('public.journal_entry').join('\n');
+    expect(ent).toMatch(/FOREIGN KEY \(entity_id, reverses_entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\) MATCH FULL/);
+    expect(ent).toMatch(/FOREIGN KEY \(entity_id, replaces_entry_id\) REFERENCES (public\.)?journal_entry\(entity_id, id\) MATCH FULL/);
+    expect(fkNames().length).toBeGreaterThanOrEqual(6);
+  });
+  it('no foreign key into or out of a journal table cascades, sets null or sets default (0.6)', () => {
+    const r = must(`SELECT conname FROM pg_constraint WHERE contype = 'f' AND (confdeltype NOT IN ('a', 'r') OR confupdtype NOT IN ('a', 'r'))
+      AND (conrelid IN ('public.journal_line'::regclass, 'public.journal_entry'::regclass, 'public.ledger_account'::regclass, 'public.entity_journal_counter'::regclass)
+        OR confrelid IN ('public.journal_line'::regclass, 'public.journal_entry'::regclass, 'public.ledger_account'::regclass, 'public.entity_journal_counter'::regclass))`, f.db).rows;
+    expect(r).toEqual([]);
+  });
+  // Mutant: FK on account_id alone.
+  it('(a) a line on E\'s entry naming an account of F is refused: 23503 on the account key', async () => {
+    const { AF: b } = acc();
+    const c = await openSuper(f.db, M);
+    try {
+      const id = (await c.q(entry(f.S.entity)))[0].id;
+      const r = await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, f.S.entity, b.cash]));
+      expect(r?.code).toBe('23503');
+      expect(r?.constraint).toMatch(/account/);
+    } finally { await c.end(); }
+  });
+  // Mutant: FK on entry_id alone: the line's entity label may differ from its entry's.
+  it('(b) a line labelled F, on F\'s own account, attached to E\'s entry is refused: 23503 on the entry key', async () => {
+    const { AF: b } = acc();
+    const c = await openSuper(f.db, M);
+    try {
+      const id = (await c.q(entry(f.S.entity)))[0].id;
+      const r = await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, f.S.otherEntity, b.cash]));
+      expect(r?.code).toBe('23503');
+      expect(r?.constraint).toMatch(/entry/);
+    } finally { await c.end(); }
+  });
+  it('positive: same entity for line, entry and account passes the statement', async () => {
+    const { AE: a } = acc();
+    const c = await openSuper(f.db, M);
+    try {
+      const id = (await c.q(entry(f.S.entity)))[0].id;
+      expect(await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, f.S.entity, a.cash]))).toBeNull();
+    } finally { await c.end(); }
+  });
+  // Mutant: a nullable composite FK under MATCH SIMPLE, or the single-column self reference.
+  it('reverses_entry_id and replaces_entry_id naming an entry of another entity are refused: 23503', async () => {
+    const { AE: a } = acc();
+    const original = await f.tenant(M, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '1.0000' }, { account: a.sales, amount: '-1.0000' }]));
+    for (const col of ['reverses_entry_id', 'replaces_entry_id']) {
+      const c = await openSuper(f.db, X);
+      try {
+        const r = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, ${col}) VALUES ($1, '2026-02-01', 'x', $2)`, [f.S.otherEntity, original]));
+        expect(r?.code, col).toBe('23503');
+        expect(r?.constraint, col).toMatch(new RegExp(col.replace('_entry_id', '')));
+      } finally { await c.end(); }
+    }
+  });
+});
+
+describe('a line joins an entry only in the entry\'s own transaction (security-conditions section 2)', () => {
+  const pair = (c: { q: any }, entryId: string, e: string, a: { cash: string; sales: string }, n: number) =>
+    c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $5, $3, 'USD', 1, 1), ($1, $2, $6, $4, 'USD', -1, -1)`, [entryId, e, a.cash, a.sales, n, n + 1]);
+  // Mutant: the trigger dropped: a balanced +x/-x pair commits onto a posted entry.
+  it('a balanced pair added to a committed entry in a later transaction is refused: 42501 "journal entry <id> is posted"', async () => {
+    const { AE: a } = acc();
+    const id = await f.tenant(M, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '4.0000' }, { account: a.sales, amount: '-4.0000' }]));
+    const r = await fail(f.tenant(M, (tx) => f.q(tx, `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 3, $3, 'USD', 1, 1), ($1, $2, 4, $4, 'USD', -1, -1)`, [id, f.S.entity, a.cash, a.sales])));
+    expect(r.code).toBe('42501');
+    expect(r.message).toBe(`journal entry ${id} is posted`);
+    expect(Number(one(`SELECT count(*) FROM public.journal_line WHERE entry_id = '${id}'`)[0])).toBe(2);
+  });
+  it('the superuser is refused too (no role is exempt)', async () => {
+    const { AE: a } = acc();
+    const id = await f.tenant(M, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '4.0000' }, { account: a.sales, amount: '-4.0000' }]));
+    const c = await openSuper(f.db, M);
+    try { expect(await failOf(pair(c, id, f.S.entity, a, 3))).toMatchObject({ code: '42501', message: `journal entry ${id} is posted` }); } finally { await c.end(); }
+  });
+  // Mutant: xmin compared instead of the top-level transaction id (an entry inserted inside a savepoint carries the subtransaction id).
+  it('positive: lines after SAVEPOINT / RELEASE, inside the savepoint that inserted the entry, and after a rolled-back savepoint all commit', async () => {
+    const { AE: a } = acc();
+    const c = await openSuper(f.db, M);
+    try {
+      await c.q('SAVEPOINT s1');
+      const id = (await c.q(entry(f.S.entity)))[0].id;
+      await pair(c, id, f.S.entity, a, 1); // inside the savepoint that inserted the entry
+      await c.q('RELEASE SAVEPOINT s1');
+      await c.q('SAVEPOINT s2');
+      await c.q(entry(f.S.entity)); // a rolled-back savepoint that did not contain this entry
+      await c.q('ROLLBACK TO SAVEPOINT s2');
+      await pair(c, id, f.S.entity, a, 3); // after RELEASE and the rolled-back savepoint
+      await c.commit();
+      expect(Number(one(`SELECT count(*) FROM public.journal_line WHERE entry_id = '${id}'`)[0])).toBe(4);
+    } finally { await c.end(); }
+  });
+  it('created_txid is forced to the top-level transaction id: a caller\'s value is overwritten for a role holding the column', async () => {
+    acc();
+    const c = await openSuper(f.db, M);
+    try {
+      const r = await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, created_txid) VALUES ($1, '2026-02-01', 'r', '1'::xid8) RETURNING created_txid::text = pg_current_xact_id()::text AS same`, [f.S.entity]);
+      expect(r[0].same).toBe(true);
+    } finally { await c.end(); }
+  });
+});
+
+void O;
