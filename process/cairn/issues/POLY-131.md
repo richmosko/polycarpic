@@ -71,3 +71,11 @@ Two points fixed after seceng's revised conditions (8f935da2); they replace the 
 
 - **L-2, final.** No property of any kind is added to the original error: not `cause`, not a named property, not a sanitised summary. The caller gets the original error object unchanged. The ROLLBACK error is passed to `client.release(err)` and reported once through the sanitised lost-connection channel (pool name, error type, SQLSTATE; no message text). That is what "reports both errors" means here (seceng L2-2, L2-3; the architect's section 3). My earlier "named property" is withdrawn: it added a surface a logger could serialise and bought nothing the channel does not already give.
 - **Lexer, block comments nest.** `/* /* */ */` is one comment in both implementations, as Postgres reads it (seceng LX-6, measured in the lint). The shared case table carries the two gate fixtures. Both strippers return the same output text byte for byte (LX-T).
+
+### @team-lead — 2026-12-03
+
+Form for the lint's hits on existing code, after seceng's ruling (`process/cairn/reviews/POLY-131/seceng-ruling-lint-hits.md`, bb476dec) and the architect's view. No exemption, no disable comment, no rule loosened for test files.
+
+- The refusal fixtures of `packages/db/src/migrations-check.test.ts` that the lint reads as SQL move to `.sql` files read from disk, outside `packages/db/migrations`. Each test asserts the fixture file is not empty, and the check's name and message. This covers the three newly flagged lines (30, 96, 103) and, in the same change, the two older pieced-together fixtures in that file (`${S}ROLE` near line 29, `"${CFG}"` near line 95), so the file holds no string built to get past the lint.
+- The lint refuses the name of the string-escaping setting only where it is set (after `SET` or `SET LOCAL`, after `ALTER ... SET`, or as `set_config`'s first argument). The file check keeps refusing any mention. The builder's template split of the name is removed and the file check's message is asserted by its literal text.
+- qa reviews every changed existing pin as-was against as-now, the nine `24-svelte-html` fixtures whose expected rule name changed included.
