@@ -183,3 +183,57 @@ Met. `0034` gains `ENABLE ALWAYS` for `journal_entry_10_stamp`, `journal_entry_2
 - It opens nothing. Origin-mode behaviour is identical. `--disable-triggers` and a full restore are unaffected, as the Replica-mode note says.
 - A data-only restore without `--disable-triggers` now fails on the first entry with `no user in context`, instead of renumbering.
 - The replica-mode path in that note is closed. What remains of R-1 is DDL (logged) or a forged marker, and C-24's chain (POLY-109) detects both.
+
+## Drill review (8be6325d)
+
+Read: `infra/backup/restore-lib.sh` (`ledger_exists`, `ledger_check`) and `infra/drill.sh` (DR9, DR12, F6/F8) at 8be6325d (5a959350 + 8be6325d), against R15 and R15a as frozen. I read the SQL of every sub-check. Nothing was run; qa runs the suite and mutants on this sha.
+
+**Must-fix**
+
+- **D1. A query error inside `ledger_check` stops the whole drill instead of failing DR9.** `drill.sh` runs under `set -euo pipefail` (line 3, and `set -e` is back on at line 89 for this block). Inside `ledger_check`:
+  - every `n=$(q …)` is a plain assignment, which takes the command substitution's exit status;
+  - L5 is `IFS='|' read … < <(q …)`, and `read` returns 1 on an empty stream;
+  - `hasl_dump=$(ledger_exists …)` (`drill.sh:183–184`) fails under `pipefail` if `docker exec` fails.
+
+  So a psql or docker error mid-check (an instance that died, a statement timeout, a column missing from a partial restore) exits the script at that line:
+  - no DR9 line for that instance, no DR10–DR12, no F6 pass, no final `DRILL …` line and no report;
+  - the exit code is psql's or docker's. psql gives 2 on a connection failure, which the header (line 8) defines as a **usage error**.
+
+  It never passes, but it breaks F6's guarantee that every check has a line, and it can misreport a broken restore as a usage error. Fix:
+  - `q` never fails the shell: `q() { docker exec … -c "$1" || echo "?ERR"; }`, or the same done with `set +e` around the block, as DR10 does;
+  - every consumer treats a non-numeric result as its own FAIL part, `L<n> could not be read`. The counts already compare with `!= 0`, so an empty count already FAILs; the L4 mode already FAILs as `mode ?ERR`;
+  - the L5 `case` gains `*) bad="…L5 could not be read"`. Today an unrecognised `verdict` adds no part, so in a shell without `set -e` (a test harness that sources the lib) L5 silently passes on the base;
+  - `drill.sh:183–184` gets `|| echo 1`, as F8's own call already has.
+
+  Test: with `q` replaced by one that fails on its Nth call (or with the container stopped before L5), the drill ends `DRILL FAILED: DR9` with both DR9 lines present and exit 1. Mutant: the old `q` → the drill exits without its final line.
+
+**Met (no finding)**
+
+- **L0:** the four tables are named by `to_regclass`, and a missing one gives the ruled text and returns.
+- **L1:** the `LEFT JOIN` from `journal_entry` catches an entry with zero lines (`count = 0`, `sum` null, so the `HAVING` holds through the `OR`) as well as short and unbalanced entries. `NaN <> 0` is true. Ids go to stderr only, as ruled.
+- **L2:** grouped over `journal_line` by entity, so lines whose entry is missing still count.
+- **L3:**
+  - the four parts as ruled;
+  - the in-step part reads only existing counters of live entities, so a deleted counter is reported once;
+  - live and tombstoned are told apart by `purged_at`.
+- **L4:** a fixed list of 18, read per trigger from `pg_trigger` with `NOT tgisinternal`. Constraint triggers are not internal, so they are found. Missing → `absent`; any other mode → its letter.
+- **L5:**
+  - base only, with the window inclusive on full timestamps (`<` and `>`);
+  - `<m>` from whole seconds, rounded down in a PASS and up in a FAIL;
+  - at `T` it prints `0 min after`;
+  - `T` is either `START` (from `date -u`) or `--before`, which `drill.sh:38` validates against `^…Z$` before it reaches SQL.
+- **One line per instance:** a missing instance gets `FAIL DR9 <inst>: no restored instance to check`. SKIP happens only when both restored catalogs lack every ledger table, and one with and one without goes to `ledger_check`, whose L0 FAILs.
+- **F8 tied to the catalog:**
+  - the exemption needs both instances present, and reads each catalog with `|| echo 1`, so an unreadable catalog gives no exemption;
+  - DR12 is handled the same way;
+  - `need=2` for DR9;
+  - a SKIP alongside another FAIL is fallout, and the drill is FAILED anyway, so nothing passes.
+- **DR12:** a `to_regclass` that cannot be read counts as "chain present", so it FAILs rather than SKIPs.
+- **Reads and prints:** the new code reads only counts, sums compared with zero, trigger modes and `max(created_at)`. It prints counts, the newest timestamp and trigger names, plus failing entry ids to stderr. No amount, description, memo or account name is read out or printed.
+
+**Follow-ups (not blocking)**
+
+- **D2.** The L3 gap test (`min = 1 AND max = count`) misses a duplicate number that hides a gap (`1, 3, 3`). That cannot happen while the restored unique key `(entity_id, journal_number)` exists. Add `count(DISTINCT journal_number) <> count(*)` to the gap test so it does not lean on the key.
+- **D3.** The tombstone part checks the counter and `journal_entry`, but not `journal_line` or `ledger_account`. R15 says "no counter row and no journal rows". Lines without entries cannot survive the composite FK, so this is defence in depth: add `journal_line`, and, as information rather than a ruled failure, `ledger_account`.
+- **D4.** The minute count truncates to whole seconds before rounding up. An entry 20 min 0.4 s before `T` FAILs (the comparison is exact) but prints `20 min before … beyond the 20-minute window`. Round up from the untruncated difference in FAIL texts. This is cosmetic.
+- **D5.** L4 does not report a trigger that is not on the list (an extra trigger planted on a ledger table). No ruling asked for it. Worth a line when POLY-109 adds the chain triggers and the list changes anyway.
