@@ -144,10 +144,11 @@ inventory.md @ 3c701d3b, §4.
 
 ## For the Principal
 
-**P1. Account numbers typed into name fields.** The mask field takes 4 characters only, but the custodial account's name and institution are free text. A user can type "Checking 12345678" there, and the full number is then stored and shown to every viewer.
-- **A. Accept it.** Free text is the user's own words. Day-to-day cost: none.
-- **B. Refuse a run of 7 or more digits in the custodial name and institution** (a check constraint and the same rule in the form). Day-to-day cost: a name like "Account 1234567" is refused with a plain message; real institution names do not contain such runs.
-- **Recommendation: B.** The field sits right beside the number, which is where the mistake happens; it costs one constraint. Ledger account names and memos stay free text either way.
+**P1. Account numbers typed into name fields: decided A (Principal, issue comment @ 08bedb5e).** The custodial account's name and institution stay free text with no digit-run rule. No condition or test in S0 to S7 depends on P1; none is removed or added. qa writes no test that refuses a digit run in a name.
+
+This is an accepted risk and belongs in SECURITY §11 Open Risks (Accepted), next free number, approver the Principal. Draft for the Principal to see, then for the SECURITY edit after green:
+
+> **R-NN Full account numbers in free-text names.** The account-number field on a custodial account takes the last 4 characters only (C-34), but the account's name and institution are free text. A user who types a full account number there (for example "Checking 12345678") stores it, and every member of the entity, viewers included, then sees it on Custodial Accounts and in the derived ledger names. No rule refuses it, by the Principal's decision of 2026-12-04, taken against seceng's recommendation to refuse runs of 7 or more digits in those two fields. Exposure stays inside the entity's members (RLS, §4.2.1); it does not reach logs (C-33), and an export or a backup carries it like any other name. Ledger account names and memos are free text on the same terms. Rich Mosko (2026-12-04)
 
 **P2. Which characters a mask may hold.** Some brokerage numbers end in letters.
 - **A. Digits only.** Cost: a user whose number ends in a letter cannot enter a mask.
