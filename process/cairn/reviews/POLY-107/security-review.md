@@ -1,0 +1,77 @@
+# POLY-107 — security review of the build (seceng)
+
+Reviewed at e1dafb65: `packages/db/migrations/0033_ledger_tables.sql`, `0034_ledger_rules.sql`, `packages/ledger/src/index.ts`, `packages/db/sql/definers.json`, `packages/tenancy/permission-matrix.json`, the pgTAP and pin edits, `infra/ci/changes.mjs`, and the `tests/db/ledger-*.test.ts` files, all read against `security-conditions.md`. Nothing was run; the run of record is the lead's (88 files, 2488 passed, 1 skipped). No container.
+
+**Verdict: two must-fix findings (F1, F2), both small and in 0034. Everything else is met. Four follow-ups.**
+
+## Findings
+
+**F1 (must-fix). The open-entry trigger tells a caller whether an entry of another entity exists.** `0034:214–227`. `app.journal_line_open_entry()` is a `poly_journal` definer that reads `journal_entry` with `USING (true)`, by `NEW.entry_id` alone, and it fires before RLS `WITH CHECK` and before the foreign key. A line naming an existing entry of an entity the caller cannot see gets `42501`, `journal entry <id> is posted`. A line naming an id that does not exist gets the RLS text (an outsider) or `23503` (a manager of the line's entity). So any signed-in user holding a ledger UUID learns whether it exists in another tenant. That is the cross-tenant signal §5 rules out ("the two paths cannot be told apart").
+- Fix: return `NEW` unchanged, leaving RLS and the FK to refuse, unless `coalesce(app.has_role(NEW.entity_id, 'manager'), false)`. Then read the entry `WHERE e.id = NEW.entry_id AND e.entity_id = NEW.entity_id`. `poly_journal` already holds EXECUTE on `has_role` (R12).
+- Tests: an outsider, and a viewer of E, inserting a line labelled F (or E) on F's **committed** entry → the journal_line RLS text, not `is posted`. A manager of E inserting a line labelled E on F's committed entry → `23503` on `journal_line_entry_fk`, not `is posted`. The existing later-transaction case (`ledger-rules.test.ts:236`) stays `is posted`. Mutant: the scoping removed → the first two cases read `is posted`.
+
+**F2 (must-fix). The stamp's reversal check reads other entities.** `0034:168–172`. The R5 check selects `journal_entry o WHERE o.id IN (NEW.reverses_entry_id, NEW.replaces_entry_id)` with no entity condition. It runs after the manager check, so a manager of E who names an entry of F that is itself a reversal gets `23514`, `a reversal cannot be corrected`; any other F entry gets `23503`. That shows whether an F entry is a reversal.
+- Fix: add `AND o.entity_id = NEW.entity_id`.
+- Test: a manager of E naming, as `reverses_entry_id`, an entry of F that is a reversal → `23503`, not `23514`. Today's `ledger-rules.test.ts:218` names an ordinary F entry, so it cannot see this. Mutant: the condition removed → `23514`.
+
+Both findings need a known UUID (random v4), so the exposure is narrow. Both fixes are one condition each and close a cross-tenant signal the conditions explicitly rule out, so I hold them as must-fix.
+
+**Follow-ups (not blocking):**
+- **U1.** `postEntries` (`packages/ledger/src/index.ts:143`) sorts the `entityId` strings as given. Postgres orders `uuid` by bytes, which is lowercase-hex order. A caller passing upper or mixed case can take the locks in a different order from another caller: that is a `40P01`, a liveness issue, not integrity. Lower-case the ids before sorting, with a unit test. (POLY-64, the first multi-entity caller.)
+- **U2.** A replacement needs no reversal in the database. A raw `INSERT … replaces_entry_id = X` with no reversal of X commits; only `correctEntry` pairs them. No ruling made this a database rule, and a manager can post any balanced entry anyway. The cost is a badge in the UI that can claim "replacement" without a struck-through original. A deferred check (a replacement's original has a reversal in the same transaction) belongs with the UI badge issue.
+- **U3.** The `journal-counter-read` matrix note says "SELECT policy `app.has_role(entity_id,'viewer')`", but the policy (`0034:35–36`) is `entity_id = any(app.visible_entities())`. The two are equivalent for the three roles, and other read rows already use that form. Align the note's text with the policy (the architect's file).
+- **U4.** DR9 / DR12 (R15) are not in this build, by the lead's hold. Merging leaves `infra/drill.sh`'s DR9 tripwire red until the Principal's scope decision is built.
+
+## Rulings, met or not
+
+| Ruling | Met | Where |
+|---|---|---|
+| 0.1 owner, ENABLE + FORCE, nothing to PUBLIC | met | 0033:7,34,56,76; 0034:9–13 |
+| 0.2 `search_path = ''`, PUBLIC EXECUTE revoked | met | every new function (0034:66,76,128,135,147,190,216,233); revokes 0034:95,130,255 |
+| 0.3 definers owned by `poly_journal`, on the allowlist with `execute: []`, CREATE on `app` revoked | met | definers.json (5 new entries); 0034:122,290; owner EXECUTE taken back 0034:286–288 |
+| 0.4 `poly_journal` owns no table | met | tables are created in 0033 as `poly_owner` |
+| 0.5 no TRUNCATE/REFERENCES/TRIGGER for login roles; nothing for `poly_worker`; `poly_app` gains no EXECUTE | met | 0034:13–22 grant only what P1 lists |
+| 0.6 no cascading FK | met | 0033:77–85, all `no action` |
+| 0.7 bounds named | met | list below |
+| §1 balanced at commit, entry and line triggers, per entry, NaN refused | met | 0034:229–254, 269–274; 0033:49–51; numeric(20,4) refuses ±Infinity |
+| §2 no line after the entry's transaction | met, but see **F1** | 0034:214–227, 267 |
+| §3 / R1 append-only: statement + row + TRUNCATE, ALWAYS, invoker | met | 0034:62–114 |
+| X1 / R2 purge: `poly_purge` and a tombstone, tested positively | met | 0034:79–84; entity read 0034:51–52 (tombstones only) |
+| §4 / R6 / X5 forced actor, kind `session` only, `app.actor` never read | met | 0034:154–161, 179–180 |
+| §5 numbering: manager check before the counter, RLS text, P0002, created_txid forced | met | 0034:162–181 |
+| R3 / R11 backfill: column-exact, live-only policy, no ON CONFLICT, dropped and revoked, ends on `poly_owner` | met | 0034:276–284, 289 |
+| R12 `has_role` for `poly_journal`, under `poly_authz` | met | 0034:117–119 |
+| R13 counter UPDATE only by `poly_journal`, by one, `entity_id` checked as a second layer | met | 0034:69–70, 86–91; grant 0034:41 |
+| §6 composite keys, MATCH SIMPLE with `entity_id NOT NULL` | met | 0033:80–85 |
+| §7 / X2 mirror at commit, `23514`, line for line | met | 0034:186–210, 271 |
+| R5 a reversal cannot be corrected, reversed once | met, but see **F2** | 0034:168–172; 0033:23–24 |
+| X3 `posting_date_allowed`: EXECUTE `poly_journal` only, called from the stamp | met | 0034:126–130, 165 |
+| X4 ordered posting, no helper | met, see **U1** | index.ts:141–147 |
+| X6 no `poly_worker` grant | met | — |
+| X7 / R9 counter in `public`, matrix row | met | permission-matrix.json; see **U3** |
+| Ledger-account DELETE guard (Pin changes, gap) | met | 0034:106–109, 114 |
+| P1–P6 pins | met, values as ruled | pgTAP 02, 04, 07, 11, sign-in pins, definers.json |
+| R14 TRUNCATE per role, R14.3 pin without a membership grant | met | ledger-append-only.test.ts:49–100, 282–300 |
+| R7 fast-check | met | checked at 603b5b98 |
+| `infra/ci/changes.mjs` | met | `packages/ledger/` joins the tenancy tests and the db job. It only widens what runs |
+
+## Fixed bounds in the new code
+
+Each has a case at its edge in `ledger-bounds.test.ts` or `packages/ledger/src/input.test.ts`, which I checked by name:
+- Lines per entry: 2 minimum, 500 maximum (`MAX_LINES`, `line_no BETWEEN 1 AND 500`).
+- Amounts: `numeric(20,4)`, i.e. 16 integer digits and 4 places (package regex `^-?\d{1,16}(\.\d{1,4})?$`). A fifth place is refused by the package, and rounded rather than refused by the database (the test notes it). `native_amount <> 0`.
+- `fx_rate`: `numeric(20,10)`, `> 0` (package regex 10.10).
+- Text lengths: `description` ≤ 500, `source_ref` ≤ 200, `memo` ≤ 500, account `number` 1–20, `name` 1–120.
+- `currency` is `^[A-Z]{3}$`; `posting_date` must be finite; `journal_number` ≥ 1 (bigint).
+- `JE-` display: 6 digits minimum, unbounded above.
+
+## What the build does that no ruling covers
+
+- `balances()` (index.ts:186) sums under the caller's RLS, so a non-member gets an empty list, not an error. Acceptable.
+- `correctEntry` copies the original's memo into the reversal. Same entity, so acceptable.
+- An index on `journal_line (entity_id, account_id)` (0033:86). No security effect.
+
+## Tests weaker than the ruling
+
+- **F1** and **F2** above: no case names a **committed** entry of another entity on the open-entry path, and none names a **reversal** of another entity on the stamp's path.
+- Nothing else found. The R1 per-role table, the R13 table with its second layer, the R14 per-role TRUNCATE table and the 0A000 cases, X1's live-entity refusal and the row-trigger-alone case, the §5 no-wait cases (`lock_timeout` 1s), the `has_role` stub, `app.actor` ignored, the two offsetting entries, the savepoint cases, the catalog pins (`prosecdef`, `tgfoid`, `confmatchtype`, `confdeltype`, `tgenabled = 'A'`) and the R14.3 controls are each asserted with SQLSTATE and message as ruled.
