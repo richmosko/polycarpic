@@ -11,7 +11,9 @@ SELECT is((SELECT count(*)::int FROM pg_auth_members m WHERE m.member = 'poly_ap
 -- Table-level privileges (0003, 0007, 0009 tenant grants and SELECT on app.tx_identity): the list after 0017.
 CREATE TEMP TABLE want_tbl (rel text, priv text);
 INSERT INTO want_tbl VALUES ('app.tx_identity','SELECT'), ('drizzle.__drizzle_migrations','SELECT'),
-  ('public.audit_event','SELECT'), ('public.entity','SELECT'), ('public.membership','DELETE'), ('public.membership','SELECT'), ('public.notification','SELECT');
+  ('public.audit_event','SELECT'), ('public.entity','SELECT'), ('public.membership','DELETE'), ('public.membership','SELECT'), ('public.notification','SELECT'),
+  -- POLY-107 (seceng P1): the ledger reads. journal_entry has no table-level row: its SELECT is column-exact (created_txid is not readable).
+  ('public.entity_journal_counter','SELECT'), ('public.journal_line','SELECT'), ('public.ledger_account','SELECT');
 CREATE TEMP TABLE want_col (rel text, col text, priv text);
 INSERT INTO want_col VALUES
   ('public.entity','name','INSERT'), ('public.entity','name','UPDATE'), ('public.entity','self_user_id','INSERT'), ('public.entity','tax_classification','INSERT'),
@@ -24,7 +26,20 @@ INSERT INTO want_col VALUES
   ('public.invitation','expires_at','SELECT'), ('public.invitation','id','SELECT'),
   ('public.invitation','inviter_user_id','SELECT'), ('public.invitation','issued_via','SELECT'), ('public.invitation','revoked_at','SELECT'),
   ('public.invitation','role','SELECT'),
-  ('public.membership','role','UPDATE'), ('public.notification','read_at','UPDATE');
+  ('public.membership','role','UPDATE'), ('public.notification','read_at','UPDATE'),
+  -- POLY-107 (seceng P1): the ledger's column grants, exactly: 11 SELECT and 6 INSERT on journal_entry, 9 INSERT on journal_line, 7 INSERT and 2 UPDATE on ledger_account.
+  ('public.journal_entry','id','SELECT'), ('public.journal_entry','entity_id','SELECT'), ('public.journal_entry','journal_number','SELECT'),
+  ('public.journal_entry','posting_date','SELECT'), ('public.journal_entry','description','SELECT'), ('public.journal_entry','actor_kind','SELECT'),
+  ('public.journal_entry','actor_id','SELECT'), ('public.journal_entry','reverses_entry_id','SELECT'), ('public.journal_entry','replaces_entry_id','SELECT'),
+  ('public.journal_entry','source_ref','SELECT'), ('public.journal_entry','created_at','SELECT'), ('public.journal_entry','entity_id','INSERT'),
+  ('public.journal_entry','posting_date','INSERT'), ('public.journal_entry','description','INSERT'), ('public.journal_entry','reverses_entry_id','INSERT'),
+  ('public.journal_entry','replaces_entry_id','INSERT'), ('public.journal_entry','source_ref','INSERT'), ('public.journal_line','entry_id','INSERT'),
+  ('public.journal_line','entity_id','INSERT'), ('public.journal_line','line_no','INSERT'), ('public.journal_line','account_id','INSERT'),
+  ('public.journal_line','currency','INSERT'), ('public.journal_line','native_amount','INSERT'), ('public.journal_line','base_amount','INSERT'),
+  ('public.journal_line','fx_rate','INSERT'), ('public.journal_line','memo','INSERT'), ('public.ledger_account','entity_id','INSERT'),
+  ('public.ledger_account','number','INSERT'), ('public.ledger_account','name','INSERT'), ('public.ledger_account','parent_id','INSERT'),
+  ('public.ledger_account','class','INSERT'), ('public.ledger_account','normal_side','INSERT'), ('public.ledger_account','currency','INSERT'),
+  ('public.ledger_account','name','UPDATE'), ('public.ledger_account','parent_id','UPDATE');
 
 CREATE FUNCTION pg_temp.tbl_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
@@ -84,10 +99,10 @@ SELECT is(to_regprocedure('app.enter_asserted_user(uuid, uuid)')::text, NULL, 'a
 
 -- Granted to the role itself (the second reading).
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_table_grants WHERE grantee='poly_app'),
-  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.entity','public.membership','public.notification'],
-  'granted: table grants name only the tenant tables, tx_identity and __drizzle_migrations');
-SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.entity','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations')),
-  ARRAY['public.entity_type','public.invitation'], 'granted: column grants beyond the table-level ones are on entity_type and invitation only (no BetterAuth table, no email_challenge)');
+  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification'],
+  'granted: table grants name only the tenant tables, the ledger reads, tx_identity and __drizzle_migrations');
+SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations')),
+  ARRAY['public.entity_type','public.invitation','public.journal_entry'], 'granted: column grants beyond the table-level ones are on entity_type, invitation and journal_entry only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
   ARRAY['app.accept_offer','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.my_entity_members','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.owner_count','app.recent_auth_ok','app.revoke_my_session','app.second_step_required','app.visible_entities','app.withdraw_invitation'],
   'granted: routine_privileges lists exactly these functions (POLY-174 adds nine)');

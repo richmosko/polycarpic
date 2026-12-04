@@ -28,7 +28,16 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'update:public.notification.read_at',
     'insert:public.entity.type_id', 'insert:public.entity.name', 'insert:public.entity.tax_classification', 'insert:public.entity.self_user_id',
     -- POLY-174: no column of invitation is writable (SC C2.4); the allowances are removed so a re-grant fails here too
-    'insert:public.entity_type.name', 'insert:public.entity_type.kind', 'insert:public.entity_type.owner_user_id']
+    'insert:public.entity_type.name', 'insert:public.entity_type.kind', 'insert:public.entity_type.owner_user_id',
+    -- POLY-107 (seceng P3): exactly the ruled ledger write columns, 24 in all; nothing for poly_worker, nothing on the counter
+    'insert:public.journal_entry.entity_id', 'insert:public.journal_entry.posting_date', 'insert:public.journal_entry.description',
+    'insert:public.journal_entry.reverses_entry_id', 'insert:public.journal_entry.replaces_entry_id', 'insert:public.journal_entry.source_ref',
+    'insert:public.journal_line.entry_id', 'insert:public.journal_line.entity_id', 'insert:public.journal_line.line_no',
+    'insert:public.journal_line.account_id', 'insert:public.journal_line.currency', 'insert:public.journal_line.native_amount',
+    'insert:public.journal_line.base_amount', 'insert:public.journal_line.fx_rate', 'insert:public.journal_line.memo',
+    'insert:public.ledger_account.entity_id', 'insert:public.ledger_account.number', 'insert:public.ledger_account.name',
+    'insert:public.ledger_account.parent_id', 'insert:public.ledger_account.class', 'insert:public.ledger_account.normal_side',
+    'insert:public.ledger_account.currency', 'update:public.ledger_account.name', 'update:public.ledger_account.parent_id']
 $f$;
 
 CREATE FUNCTION pg_temp.battery_gaps(exempt text[], colallow text[] DEFAULT pg_temp.col_allow(), reasonex text[] DEFAULT pg_temp.reason_exemptions()) RETURNS TABLE (rel regclass, reason text) LANGUAGE sql AS $f$

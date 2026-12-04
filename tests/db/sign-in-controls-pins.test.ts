@@ -24,6 +24,10 @@ describe('11_poly_app_grants.sql bites (ruling R1: ten functions, no BetterAuth 
     [`SET LOCAL ROLE poly_owner; CREATE FUNCTION app.qa_plant_pub() RETURNS int LANGUAGE sql AS 'SELECT 1'; GRANT EXECUTE ON FUNCTION app.qa_plant_pub() TO PUBLIC; RESET ROLE`, 'a new app function granted to PUBLIC (effective only)'],
     ['REVOKE EXECUTE ON FUNCTION app.enter_session(text) FROM poly_app', 'a listed EXECUTE missing'],
     ['REVOKE EXECUTE ON FUNCTION app.my_second_step() FROM poly_app', 'my_second_step (RC1) missing from the eleven'],
+    // POLY-107 (seceng P2): three plants on the ledger tables, each a grant poly_app must never hold
+    ['GRANT UPDATE ON public.journal_entry TO poly_app', 'an UPDATE on journal_entry'],
+    ['GRANT INSERT (journal_number) ON public.journal_entry TO poly_app', 'an INSERT on journal_entry.journal_number'],
+    ['GRANT INSERT ON public.entity_journal_counter TO poly_app', 'an INSERT on the journal counter'],
   ];
   for (const [plant, label] of plants) it(`${label} turns 11 red [red if: 11 does not read that surface]`, () => { expect(run(body, plant).length, plant).toBeGreaterThanOrEqual(1); });
 });

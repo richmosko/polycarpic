@@ -151,6 +151,20 @@ describe('X1 and R2: the purge exception in the tombstone form', () => {
       expectRefused(runAs(f.db, 'poly_purge', `DELETE FROM public.${t} WHERE entity_id = '${B}'`), '42501', APPEND, t);
     expect(rows(B)).toEqual([2, 1, 1, 2]);
   });
+  // seceng d9e2ceb7, gap P3: ledger_account has the DELETE pair too. Mutant: no row guard -> poly_purge removes a live entity's unposted account.
+  it('ledger_account: poly_purge deleting an UNPOSTED account of a live entity is refused 42501 "journal rows are append-only"; owner and superuser too; poly_app and poly_worker by grant', async () => {
+    const C = await scratchEntity(f, O);
+    const free = must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ('${C}', 'free-1', 'Unposted', 'asset', 'debit', 'USD') RETURNING id`, f.db).rows[0][0];
+    const del = `DELETE FROM public.ledger_account WHERE id = '${free}'`;
+    expectRefused(runAs(f.db, 'poly_purge', del), '42501', APPEND, 'poly_purge');
+    expectRefused(runAs(f.db, 'poly_owner', del), '42501', APPEND, 'owner');
+    expectRefused(runAs(f.db, null, del), '42501', APPEND, 'superuser');
+    expectRefused(runAs(f.db, null, del, { replica: true }), '42501', APPEND, 'replica');
+    for (const role of ['poly_app', 'poly_worker']) expectRefused(runAs(f.db, role, del), '42501', 'permission denied for table ledger_account', role);
+    expect(count(`SELECT count(*) FROM public.ledger_account WHERE id = '${free}'`)).toBe(1);
+    // the guard is DELETE only: poly_app's UPDATE of name stays granted
+    expect(must(`SELECT has_column_privilege('poly_app', 'public.ledger_account', 'name', 'UPDATE')`, f.db).rows).toEqual([['t']]);
+  });
   it('poly_purge UPDATE and TRUNCATE are refused, even after the tombstone', async () => {
     await setup();
     tombstone(f.db, A);
