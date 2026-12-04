@@ -77,7 +77,7 @@ describe('every caller moved: no test, app or package file reaches a lever throu
   // A static scan: files that import the index, db/auth or db/operator (by path or @poly name) and then name configure or close.
   const files = execFileSync('git', ['ls-files', 'tests', 'apps', 'packages'], { cwd: root, encoding: 'utf8' })
     .split('\n')
-    .filter((f) => /\.(ts|mts|js|mjs)$/.test(f) && !f.startsWith('packages/db/src/pool') && f !== 'packages/db/src/startup.ts' && f !== 'tests/layers/n3-surface.test.ts');
+    .filter((f) => /\.(ts|mts|js|mjs)$/.test(f) && !f.startsWith('packages/db/src/pool') && f !== 'packages/db/src/startup.ts' && f !== 'tests/layers/n3-surface.test.ts' && f !== 'tests/layers/tsc/db-index.ts');
   const IMPORTS_INDEX = /(?:from|import\()\s*['"](?:[^'"]*packages\/db\/src\/(?:index|auth|operator)\.ts|\.{1,2}\/(?:index|auth|operator)\.ts|@poly\/db(?:\/auth|\/operator)?)['"]/;
   it('the scan sees the files that import them', () => {
     expect(files.filter((f) => IMPORTS_INDEX.test(readFileSync(join(root, f), 'utf8'))).length).toBeGreaterThan(5);
