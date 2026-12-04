@@ -367,6 +367,20 @@ Every drill case on a stack with the ledger tables needs that seed; without it, 
    - `21 min before … beyond the 20-minute window`;
    - `5 min after`;
    - `6 min after`.
+6b. **A query that cannot be read (security-review D1).** devops' wording is adopted. An unreadable result is never read as a pass, a zero or an empty set.
+   - The tables check (L0) unreadable → the line is `<inst>: L0 could not be read; newest entry unknown`, and it stands alone, as L0's missing-tables text does: nothing after it runs on that instance. It **carries the label `L0`**, because it reports a failed read, not the ruled missing-tables finding, and the two must be told apart.
+   - Any L1, L2, L3 or L4 query unreadable → the part `L<n> could not be read`, once per sub-check, in place of that sub-check's other parts. For L4 that means the whole part, not a per-trigger mode.
+   - The newest-entry query unreadable → the part `L5 could not be read`, on **both** instances. The dump line has no L5 window, but its PASS text must state the newest entry, so it cannot pass without one. The line ends `; newest entry unknown`.
+   - The PASS summary counts (entities, entries, lines) unreadable → the part `L0 could not be read`, here not standing alone.
+   - `ledger_exists` unreadable counts as "ledger present", never as "no ledger". So it can never produce a SKIP, and the instance goes on to `ledger_check`, whose own reads then FAIL. F8 already treats an unreadable catalog the same way.
+   - **End state for the D1 test**, with a query failing mid-check on one instance:
+     - that instance's DR9 line is FAIL with the part above;
+     - the other instance's DR9 line is present with its own result;
+     - DR10, DR11 and DR12 still print their lines, and F6 runs;
+     - the last line is `DRILL FAILED: DR9`, or DR9 among other ids that fail for their own reasons;
+     - the exit is 1, and the report is written when `--report` is given.
+
+     The drill never stops early on a ledger read.
 7. qa asserts each full text, not fragments: the label, the count and the trigger names with modes as given here.
 
 ## Bubble-up for the lead
