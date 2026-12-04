@@ -39,3 +39,10 @@ Principal's decisions, 2026-12-04. (1) Criterion 5 (raw rows attach through `pro
 ### @team-lead — 2026-12-04
 
 Principal's decision, 2026-12-04 (inventory O3): **A**. A custodial account is created through a command and API only (manager and up); the screen has no create control in this loop. The screen shows the list and an empty state the ux-designer draws first. The create dialog ("Manual account") arrives with POLY-64. Not decided: O4, P1, P2.
+
+### @team-lead — 2026-12-04
+
+Decisions, 2026-12-04.
+- **Principal (inventory O4, DESIGN OQ-CA1): A.** All four figures stay. A custodial account holding only cash shows market value = book = cash and Unrealized 0.00; one holding anything else shows "—" for market value and Unrealized; a group or total that includes a "—" account shows "—"; the totals card carries the line that prices are not available yet. Candidate (b) is removed from DESIGN.
+- **Team-lead (designer's points 2, 4, 5, under the loop's ordinary delegation):** the mask suffix on derived ledger account names follows ARCH's wording, "one institution holds two of a type" (criterion 1's "a second of the same type" is read that way); the empty state does not mention the API; with no market values, groups sort by book value.
+- Not decided: whether the card always shows the mask when one is on file (designer's point 3), P1, P2.
