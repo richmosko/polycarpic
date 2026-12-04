@@ -1,12 +1,36 @@
 // The ledger tables (ARCH §3.1, §3.2; POLY-107 ruling §1, §2.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY,
 // policies, grants, functions and triggers are hand-written in 0034_ledger_rules.sql, because the functions need these tables first.
 import { sql } from 'drizzle-orm';
-import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { entity } from './tenancy.ts';
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 const xid8 = customType<{ data: string }>({ dataType: () => 'xid8' });
+
+// POLY-108 (arch-ruling §1.1): a bank, brokerage or card account. No provider column (POLY-64's provider_account carries the mapping), and the
+// mask is the last four characters only, never a number.
+export const custodialAccount = pgTable(
+  'custodial_account',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull().references(() => entity.id),
+    createdAt: tstz('created_at').defaultNow().notNull(),
+    name: text('name').notNull(),
+    institution: text('institution').notNull(),
+    accountType: text('account_type').notNull(),
+    numberMask: text('number_mask'),
+    currency: text('currency').notNull().default('USD'),
+  },
+  (t) => [
+    unique('custodial_account_entity_id_id_key').on(t.entityId, t.id),
+    check('custodial_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 80`),
+    check('custodial_account_institution_check', sql`char_length(${t.institution}) BETWEEN 1 AND 80`),
+    check('custodial_account_account_type_check', sql`${t.accountType} IN ('checking','savings','brokerage','crypto_wallet','credit_card','tax_authority')`),
+    check('custodial_account_number_mask_check', sql`${t.numberMask} ~ '^[0-9A-Z]{4}$'`),
+    check('custodial_account_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+  ],
+).enableRLS();
 
 export const ledgerAccount = pgTable(
   'ledger_account',
@@ -20,6 +44,9 @@ export const ledgerAccount = pgTable(
     class: text('class').notNull(),
     normalSide: text('normal_side').notNull(),
     currency: text('currency').notNull(),
+    natureClass: text('nature_class'),
+    custodialAccountId: uuid('custodial_account_id'),
+    taxTag: text('tax_tag'),
   },
   (t) => [
     unique('ledger_account_entity_id_id_key').on(t.entityId, t.id),
@@ -30,6 +57,12 @@ export const ledgerAccount = pgTable(
     check('ledger_account_class_check', sql`${t.class} IN ('asset','liability','equity','income','expense')`),
     check('ledger_account_normal_side_check', sql`${t.normalSide} IN ('debit','credit')`),
     check('ledger_account_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    foreignKey({ name: 'ledger_account_custodial_fk', columns: [t.entityId, t.custodialAccountId], foreignColumns: [custodialAccount.entityId, custodialAccount.id] }),
+    check('ledger_account_nature_class_check', sql`${t.natureClass} IN ('cash','fixed_income','marketable','alternative')`),
+    check('ledger_account_nature_asset_check', sql`${t.natureClass} IS NULL OR ${t.class} = 'asset'`),
+    check('ledger_account_tax_tag_check', sql`${t.taxTag} IN ('st_gain','lt_gain')`),
+    uniqueIndex('ledger_account_custodial_nature_key').on(t.custodialAccountId, t.natureClass).where(sql`${t.custodialAccountId} IS NOT NULL AND ${t.natureClass} IS NOT NULL`),
+    uniqueIndex('ledger_account_entity_nature_key').on(t.entityId, t.natureClass).where(sql`${t.custodialAccountId} IS NULL AND ${t.natureClass} IS NOT NULL`),
   ],
 ).enableRLS();
 

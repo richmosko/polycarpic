@@ -2,6 +2,7 @@
   { "function": "app.job_targets(text)", "owner": "poly_authz", "execute": [] },
   { "function": "app.has_role(uuid, text)", "owner": "poly_authz", "execute": ["poly_app", "poly_journal", "poly_worker"] },
   { "function": "app.create_journal_counter()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.seed_chart()", "owner": "poly_journal", "execute": [] },
   { "function": "app.journal_entry_stamp()", "owner": "poly_journal", "execute": [] },
   { "function": "app.check_entry_balanced()", "owner": "poly_journal", "execute": [] },
   { "function": "app.journal_line_open_entry()", "owner": "poly_journal", "execute": [] },
