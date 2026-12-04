@@ -1,0 +1,24 @@
+---
+id: POLY-108f
+title: Validate: red tests and gate
+status: todo
+milestone: POLY-M2
+parent: POLY-108
+blocked_by: []
+assignee: qa-engineer
+paths: [tests/db/**, packages/ledger/src/custodial.test.ts, tests/layers/**, apps/web/tests/e2e/**, infra/ci/changes.mjs, tests/ci/**, process/cairn/reviews/POLY-108/**]
+stage: validate
+estimate.cost_usd: "40.00"
+estimate.gate_cycles: 4
+labels: []
+priority: P2
+pr: null
+created: 2026-12-04
+updated: 2026-12-04
+---
+
+qa-engineer on POLY-108: red tests first (db, ledger unit, API, lint cases, e2e), the existing tests the ruling §9.2 changes, planted faults, the gate.
+
+## Acceptance criteria
+
+- [ ] `process/cairn/reviews/POLY-108/red-run.md` and `gate.md` are written and the gate is signed.

@@ -1,0 +1,24 @@
+---
+id: POLY-108g
+title: Drill: ledger trigger list to 20
+status: todo
+milestone: POLY-M2
+parent: POLY-108
+blocked_by: []
+assignee: devops-engineer
+paths: [infra/backup/restore-lib.sh, tests/infra/backup/**, docs/INFRA/**, process/cairn/reviews/POLY-108/**]
+stage: build
+estimate.cost_usd: "10.00"
+estimate.gate_cycles: 2
+labels: []
+priority: P2
+pr: null
+created: 2026-12-04
+updated: 2026-12-04
+---
+
+devops-engineer on POLY-108: `LEDGER_TRIGGERS` gains the parent lock and the seed trigger, the PASS count goes 18 to 20, with the texts of security-conditions S3.4.
+
+## Acceptance criteria
+
+- [ ] The backup suite is green with the two new fault rows shown red on the fault.
