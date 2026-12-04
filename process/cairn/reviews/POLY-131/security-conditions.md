@@ -212,7 +212,7 @@ The pooled sites are `inTransaction` (`context.ts`) and the schema check in `sta
   would then carry the pg error, whose `client` field holds the connection settings and whose `detail` quotes row values.
 - **L2-3** Test asserts: the caller's error is the thrown object by identity; `release` got the ROLLBACK error by identity;
   the channel received type and SQLSTATE and no message or object; the original has no own property (enumerable or not)
-  holding anything of the ROLLBACK error (object, message, type or SQLSTATE); the backend pid is not handed out again by the pool.
+  holding anything of the ROLLBACK error (object, message, type or SQLSTATE); the client is removed from the pool, shown by `release` receiving the ROLLBACK error by identity (always a truthy Error), with a mutant that releases it healthy going red. pg-pool's documented contract does the rest: a truthy `release` argument removes and ends the client.
   Same for `startup.ts`, whose result is a status, not a throw:
   the channel report and `release(rollbackErr)` are asserted there.
 - **L2-4** Positive: a ROLLBACK that succeeds releases with no argument and the client is reused (`idleCount` 1).

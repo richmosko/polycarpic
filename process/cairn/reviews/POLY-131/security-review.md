@@ -59,6 +59,19 @@ New in this round:
 - **The echoed value is fine for a startup log.** It is a code literal, never a secret, and `JSON.stringify` quotes and escapes it, so a control character cannot forge a log line.
 - **SECURITY text at 39e7d1bd matches bd1a80c9.** The C-41 destructuring list already names `ownerDocument` and `contentDocument`, and the pool-safety text makes no claim the unknown-name change contradicts. No doc correction is needed.
 
+## L2-3 at the gate (qa gate.md @ 6d5477cc)
+
+**Met as tested; does not block.** L2-3's "the backend pid is not handed out again" asked for an outcome. The test proves our side of
+it: `release` receives the ROLLBACK error by identity, always a truthy Error (the raw one, or a constant one when the rejection is
+not an Error), and a mutant that releases the client healthy goes red. Removal is pg-pool's documented contract, read in the
+installed pg-pool 3.14.0: `_release` calls `_remove` whenever `err` is truthy, before any idle handling. Forcing a ROLLBACK
+failure on a live backend to check a real pid would add cost and no assurance. L2-3's wording is amended to say this.
+pg-pool also emits `release` with the error. Nothing in `pool.ts` listens to `release`, so the pg error object goes nowhere else.
+
+Follow-up, Low, not this loop: a test over a real `pg.Pool` with a stub `Client` (no database) that asserts `totalCount` drops,
+the stub's `end` is called, and the next `connect` gets a new client. It would pin the contract above against a pg-pool upgrade. It
+fits the F8 follow-up issue.
+
 ## Conditions checked and met
 
 - **LX lexer:**
