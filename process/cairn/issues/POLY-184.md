@@ -6,6 +6,7 @@ milestone: POLY-D
 parent: null
 blocked_by: []
 assignee: devops-engineer
+paths: [.github/workflows/ci.yml, infra/ci/**, tests/**, scripts/**, package.json, eslint.config.js, .claude/skills/finish-feature/**, docs/INFRA/**, docs/SECURITY/**, process/WORKFLOW.md, process/cairn/reviews/POLY-184/**, process/cairn/reviews/POLY-150/build-review.md, Dockerfile, .dockerignore, process/cairn/issues/POLY-184.md, process/cairn/issues/POLY-187.md, process/DECISIONS.md]
 labels: [ci, tooling]
 priority: P3
 pr: null
@@ -13,39 +14,27 @@ created: 2026-12-03
 updated: 2026-12-03
 ---
 
-Items left open when POLY-143 closed (2026-12-03), and the follow-ups that loop found. None blocks a feature. The inventories with evidence are `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`; the scope decision is `scope.md`.
+Follow-ups from POLY-143 and POLY-186. Scope set by the Principal on 2026-12-03: catch CI failures locally (A) and shorten CI runs (B). The local test harness items and the items left open moved to POLY-187. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md`, `inventory-devops.md` and `deploy-real.md`.
 
-## Carried over from POLY-143's criteria
+## A. Catch CI failures locally
 
-- [ ] The sign-up test seeds run through the `sql.ts` worker with one owner and entity per describe block (`tests/db/auth-signup-invite.test.ts`).
-- [ ] If the `db` job's same-day median on `main` passes its budget: the serial group runs beside the parallel one on a second Postgres cluster (POLY-141 ruling).
-- [ ] The host-psql fallback in `tests/db/helpers/pg.ts` checks for psql >= 16 or is removed.
-- [ ] `tests/infra/image` is explained on macOS (two local runs failed different tests each time, 2026-11-15).
-- [ ] Two runners can use the browser suite at once on one machine, or WORKFLOW gives the slot to one named runner per stage.
-- [ ] Harness containers: labels (marker, owner pid and start time, checkout path); `startServer()` removes labelled orphans; the container ends when its owner dies; `stop()` registered for exit, SIGINT and SIGTERM; `poly147-bench` and other fixed-name containers likewise; a one-line `pnpm` script removes labelled orphans; CI unaffected.
-
-## Found in POLY-143
-
-- [ ] `deploy-real` now sets the length of a full CI run (775 s on run 47193564807; its "Real deploy" step is about 600 s). `process/cairn/reviews/POLY-143/deploy-real.md` has the reading; decide what to cut.
-- [ ] `/finish-feature` skips the cairn suite when `pnpm pre-pr` was green on the same sha (the skill's text is pinned by tests: red test first). Deferred by the Principal, 2026-12-03.
-- [ ] `infra/ci/*` ships in the runtime image although the app runs none of it (Dockerfile copies the build stage's whole `/app`; `.dockerignore` does not drop `infra/`). seceng: P3, least privilege, not a hole.
-- [ ] The Compose pin (`infra/deploy/compose-version` 5.7.1) against Docker Desktop's 5.8.1 on the Principal's Mac: `pnpm pre-pr`'s Compose step fails locally. Moving the pin touches the checksums, the staging box, test fixtures and INFRA; 5.8.x is unmeasured against the policy lint.
-- [ ] ESLint does not cover `tests/ci` or `tests/db`.
-- [ ] `tests/db/web-server-limits.test.ts` needs `pnpm --filter @poly/web build` first.
-- [ ] Buildx cache for the image jobs.
-- [ ] `process/cairn/reviews/POLY-150/build-review.md` line 157 quotes a dummy secret; reword it so a gitleaks rule update cannot flag it.
-- [ ] `infra/ci/slot-waits.mjs` line 2: the usage comment shows two arguments, the script takes three.
-- [ ] No test pins that pre-pr's `full log:` line sits inside each failed step's own section.
-- [ ] The limit-tests e2e leg took 138 s in CI for 3 tests (82 to 107 s before): find the setup cost.
-- [ ] A second `workflow_dispatch` on a branch cancels the first (`concurrency` group by ref); say so in WORKFLOW's CI-dispatch note.
-- [ ] Every other OPEN row of the two inventories (container-suite lock, redundancy audit, cost attribution and loop caps).
-
-## Found in POLY-186
-
-- [ ] `pnpm pre-pr` builds the image and runs `infra/ci/image.sh check` against it, or says by name that it did not (today it leaves `image` to CI).
-- [ ] A check finds every workflow that calls a changed `infra/ci` script and compares their setup steps (`tests/ci/shared-script-setup.test.ts` covers `image.sh`; extend it to the other shared scripts or state why not).
+- [ ] `pnpm pre-pr` builds the image and runs `infra/ci/image.sh check` against it, or says by name that it did not.
+- [ ] A check finds every workflow that calls a shared `infra/ci` script and compares their setup steps (`tests/ci/shared-script-setup.test.ts` covers `image.sh`; extend it to the other shared scripts or state why not).
 - [ ] A check, or a pre-pr step, runs the tests that read a changed file by name (the POLY-100 pin test read `build.yml` as text and missed a host `node` call in the privileged job).
-- [ ] The `image` job sets the length of a full CI run (867 to 899 s on POLY-143's last runs): find what can be cut or cached.
+- [ ] `/finish-feature` skips the cairn suite when `pnpm pre-pr` was green on the same sha (the skill's text is pinned by tests: red test first). Agreed by the Principal, 2026-12-03.
+- [ ] ESLint covers `tests/ci` and `tests/db`.
+- [ ] `tests/db/web-server-limits.test.ts` builds `@poly/web` itself or fails by name when the build is missing.
+- [ ] `process/cairn/reviews/POLY-150/build-review.md` line 157 no longer quotes a dummy secret.
+- [ ] `infra/ci/slot-waits.mjs` line 2: the usage comment shows the three arguments the script takes.
+- [ ] A test pins that pre-pr's `full log:` line sits inside each failed step's own section.
+- [ ] WORKFLOW's CI-dispatch note says a second `workflow_dispatch` on a branch cancels the first.
+
+## B. Shorter CI runs
+
+- [ ] The `image` job (867 to 899 s on POLY-143's last runs) is shorter, with before and after figures from CI; any check removed or narrowed has seceng's review and the Principal's word first.
+- [ ] `deploy-real` (775 s on run 47193564807; its "Real deploy" step about 600 s) is shorter, or the decision to leave it is recorded with the reason; same rule for any check removed.
+- [ ] Buildx cache for the image jobs in `ci.yml`, or the reason it is refused. The privileged `build` job in `build.yml` keeps `no-cache` and gains no step.
+- [ ] The limit-tests e2e leg (138 s in CI for 3 tests; 82 to 107 s before): the setup cost is found and cut, or explained.
 
 ## Comments
 
@@ -60,3 +49,7 @@ Found at the close of POLY-143: the telemetry receiver test file showed two sepa
 Feature started. Branch: `feature/poly-184-ci-and-test-follow-ups-2`. POLY-186 (PR #193) merged first; its criterion 5 is ticked here from `build` run 47234474508 on 4bb013c6.
 
 Placed from devops-engineer's hand-off of 2026-12-03 (POLY-143, the withdrawn F9): two `vite build` runs of `apps/web` on one tree give 458 files, 451 byte-identical and 7 that differ, all from three random tokens: the build time (`version.json`, its `.br` and `.gz`, the `x-sveltekit-version` header in `build/server/chunks/internal.js`, and the `version.json` etag in `build/adapter-node.js`), the global name `__sveltekit_` plus six random characters (`build/server/chunks/instance.js`), and rolldown's `ROLLDOWN_FILE_URL_` ids (one `.map` file). Any later byte comparison of two web builds has to normalise these three first. Other route sets were not measured.
+
+### @team-lead — 2026-12-03
+
+Scope confirmed by the Principal, 2026-12-03: groups A and B; the harness items and the left-open items moved to POLY-187. The Principal also gave the word to drive this loop to its merge. Estimate before inventory: $80 to $120. Standing limits: the Compose pin is not changed; nothing is added to the privileged `build` job in `build.yml`; no scanner ignore; any check removed or narrowed comes to the Principal first.

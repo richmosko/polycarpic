@@ -1,0 +1,31 @@
+---
+id: POLY-187
+title: CI and test follow-ups 3
+status: backlog
+milestone: POLY-D
+parent: null
+blocked_by: []
+assignee: devops-engineer
+labels: [ci, tooling]
+priority: P3
+pr: null
+created: 2026-12-03
+updated: 2026-12-03
+---
+
+Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
+
+## Local test harness
+
+- [ ] The sign-up test seeds run through the `sql.ts` worker with one owner and entity per describe block (`tests/db/auth-signup-invite.test.ts`).
+- [ ] The host-psql fallback in `tests/db/helpers/pg.ts` checks for psql >= 16 or is removed.
+- [ ] `tests/infra/image` is explained on macOS (two local runs failed different tests each time, 2026-11-15).
+- [ ] Two runners can use the browser suite at once on one machine, or WORKFLOW gives the slot to one named runner per stage.
+- [ ] Harness containers: labels (marker, owner pid and start time, checkout path); `startServer()` removes labelled orphans; the container ends when its owner dies; `stop()` registered for exit, SIGINT and SIGTERM; `poly147-bench` and other fixed-name containers likewise; a one-line `pnpm` script removes labelled orphans; CI unaffected.
+
+## Left open
+
+- [ ] If the `db` job's same-day median on `main` passes its budget: the serial group runs beside the parallel one on a second Postgres cluster (POLY-141 ruling).
+- [ ] `infra/ci/*` ships in the runtime image although the app runs none of it (Dockerfile copies the build stage's whole `/app`; `.dockerignore` does not drop `infra/`). seceng: P3, least privilege, not a hole.
+- [ ] The Compose pin (`infra/deploy/compose-version` 5.7.1) against Docker Desktop's 5.8.1 on the Principal's Mac: `pnpm pre-pr`'s Compose step fails locally. Moving the pin touches the checksums, the staging box, test fixtures and INFRA; 5.8.x is unmeasured against the policy lint.
+- [ ] Every other OPEN row of the two POLY-143 inventories (container-suite lock, redundancy audit, cost attribution and loop caps).
