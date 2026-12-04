@@ -19,3 +19,4 @@ Lint items left open by the POLY-131 security review (`process/cairn/reviews/POL
 
 - [ ] F8: the session-SET lint refuses, in both modes, a plpgsql `EXECUTE` whose argument is not one plain string literal (`EXECUTE format(...)`, a string concatenated inside the SQL, a parenthesised string), as the migration file check's `dynamic-execute` already does. Needs seceng's ruling that no legitimate code is refused.
 - [ ] F3: decide whether mode `all` should fold a statement split across string literals joined by `+` (mode `sql` already does), or keep it as the stated limit recorded in SECURITY section 4.3.
+- [ ] L-2 pin: a test runs a real `pg.Pool` over a stub connection (no database) and shows that `release(err)` drops `totalCount` and ends the client, so a pg-pool upgrade that changed this is caught (seceng, POLY-131 L2-3).
