@@ -247,6 +247,18 @@ Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 
    - plain `TRUNCATE public.journal_line` and plain `TRUNCATE public.entity_journal_counter` (nothing references them): `42501`, `TRUNCATE on <table> is not permitted`;
    - a login role holding no TRUNCATE (`poly_app`, `poly_worker`, `poly_purge` by `SET ROLE`), any form: `42501`, `permission denied for table <first table>`.
    - **Mutant for `journal_entry`'s own trigger:** drop it in the test. The CASCADE form is then refused by `journal_line`'s trigger, so the message changes to `TRUNCATE on journal_line is not permitted`, and the exact-message assertion goes red. Dropping `journal_line`'s trigger instead leaves the CASCADE message unchanged but turns the plain `journal_line` case red. The P4 catalog count (25, `tgenabled = 'A'`) pins all four regardless.
+   - **Every role, TRUNCATE of each new table, any form (plain, CASCADE, two tables).** No role is dropped from the refusal loop. Postgres checks the schema first, then the privilege on each named table in statement order, then the foreign keys. So for a role without TRUNCATE the message names the **first table in the statement**, and the foreign-key `0A000` is never reached. `roles.sql` revokes `public` from PUBLIC and grants USAGE back only to the roles marked "yes" below:
+
+     | Role (by `SET ROLE` from the harness superuser unless noted) | USAGE on `public` | Expected |
+     |---|---|---|
+     | `poly_app`, `poly_auth`, `poly_worker` | yes | `42501`, `permission denied for table <first table>` |
+     | `poly_purge`, `poly_journal`, `poly_govern`, `poly_authz`, `poly_rollup`, `poly_graph`, `poly_stake` | yes | `42501`, `permission denied for table <first table>` (`poly_journal`'s counter grants hold no TRUNCATE) |
+     | `poly_operator`, `poly_migrator` (without `SET ROLE poly_owner`) | no | `42501`, `permission denied for schema public` (item 2) |
+     | `poly_backup` by `SET ROLE` | through `pg_read_all_data` | `42501`, `permission denied for table <first table>` |
+     | `poly_backup` logged in as itself (its role setting `default_transaction_read_only = on` applies) | — | `25006`, `cannot execute TRUNCATE TABLE in a read-only transaction` |
+     | `poly_owner`, superuser | owner / bypass | the rows above: `0A000` for a plain referenced table, otherwise `42501`, `TRUNCATE on <first table> is not permitted` |
+
+     Mutant for the login-role rows: a test-only `GRANT TRUNCATE ON public.journal_line TO <role>` (rolled back) moves that role to the trigger's message. The exact-message assertion goes red, which shows the grant layer is what refuses.
 2. **`poly_operator`, `TRUNCATE public.journal_line`:** `42501`, `permission denied for schema public` is the expected result. `poly_operator` holds CONNECT, USAGE on `app` and EXECUTE on one function, and no USAGE on `public` (roles.sql grants `public` USAGE to the others only). The outermost refusal is the right one. If that schema grant appears, the case must go red, so assert the message exactly, not only the code.
 3. **R10's `purged_at` pin, restated.** It runs over every role in `pg_roles`, by name and not by pattern:
    - (a) the set of roles `r` with `NOT r.rolsuper` and `has_column_privilege(r.oid, 'public.entity', 'purged_at', 'INSERT')` or `… 'UPDATE')` equals exactly `{poly_owner, pg_write_all_data}`. `pg_write_all_data` is named as the one built-in; no other `pg_*` role is excused. `has_column_privilege` counts inherited membership, so a login role granted `pg_write_all_data`, or any role granted the column, appears in the set and turns (a) red by itself;
