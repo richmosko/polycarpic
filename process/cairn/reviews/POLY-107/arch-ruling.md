@@ -244,3 +244,81 @@ class LedgerInputError extends Error { code: 'too_few_lines'|'unbalanced'|'bad_a
 - 7: agreed, the counter-creation function is a poly_journal definer.
 
 **Inventory item 7 (lock order):** X4, no helper; `postEntries` sorts. Item 10: Q4 above.
+
+## 8. Build review (architect, at e1dafb65)
+
+I read `packages/db/migrations/0033_ledger_tables.sql`, `0034_ledger_rules.sql`, `packages/ledger/src/index.ts`, `packages/db/sql/definers.json`, the matrix rows and the `tests/db/ledger-*.test.ts` titles, against §1, §2, §5 and the lead's comments. I ran nothing: the run of record is the lead's, on e1dafb65. A test cited below as covering an assertion is cited by file and title; its pass is the lead's run, not mine.
+
+**Contracts**
+
+| Contract | Result | Where |
+|---|---|---|
+| `ledger_account` columns, CHECKs, `UNIQUE (entity_id, id)` and `(entity_id, number)`, parent key | met | 0033:57–76, 85 |
+| `journal_entry` columns, bounds, links, unique reverses/replaces, one-link and not-self CHECKs | met | 0033:8–32, 80–81 |
+| `journal_line` columns, `numeric(20,4)`, NaN and zero-native CHECKs, `line_no` 1–500, both composite FKs | met | 0033:35–54, 82–83 |
+| counter: `last_number` only, CHECK ≥ 0 | met | 0033:1–5 |
+| Composite keys with a nullable member are MATCH SIMPLE; `entity_id` NOT NULL | met (default match type) | 0033:80–81, 85 |
+| No cascading key | met | 0033:77–85 |
+| FORCE RLS, REVOKE PUBLIC, poly_app column grants as ruled, no poly_worker grant (X6) | met | 0034:9–22 |
+| Policies: viewer+ read, manager+ insert, poly_journal and poly_purge role-targeted | met | 0034:24–60 |
+| Append-only: statement and row triggers, BEFORE TRUNCATE, invoker, ENABLE ALWAYS, on four tables (ledger_account DELETE only) | met | 0034:64–114 |
+| Purge exception in the tombstone form (X1) | met | 0034:80–82 |
+| has_role EXECUTE for poly_journal under SET ROLE poly_authz (X8) | met | 0034:117–119 |
+| Stamp order: marker → `session` kind → has_role → posting_date_allowed → reversal-of-reversal → counter UPDATE → force actor, number and created_txid | met | 0034:145–184 |
+| `posting_date_allowed` returns true, EXECUTE poly_journal only (X3) | met | 0034:126–130 |
+| Counter created by an ENABLE ALWAYS AFTER INSERT trigger on entity; P0002 when absent | met | 0034:133–141, 262–264, 175–176 |
+| Line only in its entry's transaction (created_txid, not xmin) | met | 0034:214–227, 267–268 |
+| Balance: deferred constraint triggers on entry and line, per entry, definer | met | 0034:231–254, 269–274 |
+| Mirror (X2): deferred, both-way EXCEPT over the ruled tuple, memo excluded | met | 0034:188–210, 271–272 |
+| Backfill per R11 (column-exact, live only, no ON CONFLICT, cleaned up) | met | 0034:278–284 |
+| Ends on poly_owner, CREATE on app revoked | met | 0034:289–290 |
+| Definer allowlist: five poly_journal functions with `execute: []`, has_role gains poly_journal | met | definers.json diff |
+| `packages/ledger` exports exactly §2.2's | met | index.ts:9–47, 56, 129, 141, 154, 186 |
+| Amounts as scaled bigint, no Number; bounds 16.4 digits, 500 lines, fx 10.10 | met | index.ts:50–87 |
+| `postEntries` inserts in ascending entity_id, returns in input order (X4) | met, follow-up F1 | index.ts:141–147 |
+| `correctEntry`: refusals first, replacement validated before any insert, reversal (negated, original's date) then replacement | met | index.ts:154–183 |
+| `balances` in SQL, `posting_date <= asOf` | met | index.ts:186–194 |
+| `formatJournalId` | met | index.ts:56–58 |
+| Layer map unchanged; `fast-check` exact-pinned root devDependency | met | layers.json (no diff), package.json |
+| Matrix: `journal-counter-read` and the two `post-split-group-correct` probes, which run | met | permission-matrix.json; ledger-matrix.test.ts |
+
+**§5 assertions:** each has a test.
+
+| # | Test file — title |
+|---|---|
+| 1 | ledger-tables — "an entry with no lines is refused at commit" |
+| 2 | ledger-tables — "separate statements, balanced by commit" + "unbalanced … refused at commit"; deferral catalog pin |
+| 3 | ledger-rules — "a balanced pair added to a committed entry in a later transaction is refused" + savepoint positive |
+| 4 | ledger-append-only — R1 per-role rows (owner, superuser, replica) |
+| 5, 5a | ledger-append-only — X1/R2 describe, incl. "UNPOSTED account of a live entity" and the row-trigger-layer case |
+| 6 | ledger-rules — "a role holding the columns … is overwritten"; "poly_app supplying … 42501" |
+| 7, 8 | ledger-numbering — "999 is overwritten"; ROLLBACK, COMMIT-refusal and savepoint reuse |
+| 9 | ledger-numbering — concurrency describe |
+| 10 | ledger-rules — "a viewer's refused insert, its transaction left open, does not block" + "refused at once while a manager holds the counter lock" + has_role stub |
+| 11, 11a | ledger-posting — X4 describe |
+| 12 | ledger-migration — "exactly one counter row, at 0, per live entity, and none for the tombstone" |
+| 13, 13(c) | ledger-rules — composite-key describe incl. the MATCH SIMPLE / NOT NULL catalog pin |
+| 14 | ledger-tables (NaN, Infinity) + ledger-bounds (infinity date, fifth decimal) |
+| 15 | packages/ledger input.test.ts — amounts describe |
+| 16, 16a | ledger-posting — correctEntry describe; ledger-mirror — eight refusals + two positives |
+| 17 | ledger-mirror — posting_date_allowed describe, incl. "counter is unchanged after it" |
+| 18 | ledger-posting — balances "not trivially zero"; ledger-property — 200+ operations |
+| 19 | ledger-numbering — poly_journal functions describe; ledger-append-only catalog pins |
+| 20 | ledger-matrix |
+| 21 | ledger-bounds |
+
+**Drift from the ruling:** none that changes a contract.
+- FORCE RLS and `REVOKE … FROM PUBLIC` are in 0034, not 0033 as §7 Q3 said. Harmless: both files apply in one transaction, and nothing is granted before them.
+- Trigger names not ruled in §2.1: `*_05_refuse` (statement) and `entity_90_journal_counter`.
+- `posting_date_allowed` is owned by poly_journal, which §2.1 did not specify.
+
+None needs a change.
+
+**Findings**
+
+- **Must-fix:** none.
+- **F1 (follow-up, POLY-64):** `postEntries` sorts ids by JS string order (index.ts:143). Postgres orders uuids by byte value, which matches only for lower-case input. A caller passing upper-case ids could take two entities' locks in the opposite order to another caller. The cost is liveness only: a deadlock is detected (40P01) and one side aborts, losing no integrity. Fix: compare `entityId.toLowerCase()`. Land it with POLY-64, the first multi-entity caller.
+- **F2 (follow-up):** the balance trigger fires once per line and sums the whole entry each time, so a 500-line entry does about 125,000 line reads at commit (unmeasured). Measure the cost of the 500-line bound before POLY-64's grouped posting uses it.
+- **F3 (open, qa):** red-run.md records the "own membership join, not has_role" mutant as invalid on its first run, with the corrected mutant waiting on a re-run. Assertion 10's has_role-stub test covers the same contract, so this does not block my review; qa closes it.
+- **F4 (follow-up):** `packages/ledger/src/index.test.ts` is still the stub "ledger stub loads". Remove it, or replace it with an export-set pin naming §2.2's exports, so an added export becomes a visible change.
+- **F5 (note):** the reversal's description is `Reversal of <uuid>` (index.ts:171). This is user-visible text; the ux-designer should word it before the "Correct entry" screen ships (DESIGN).
