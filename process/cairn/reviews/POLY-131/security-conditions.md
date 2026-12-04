@@ -25,8 +25,10 @@ text Postgres executes.** Where the two disagree, the checker must see more text
 - **LX-4 Dollar quotes.** `$tag$...$tag$` with an empty or identifier tag (letter or `_` first, then letters, digits, `_`),
   matched case-sensitively; the body ends at the first identical closing tag. `$1` is a parameter, not a tag; a `$` preceded
   by an identifier character (`a$b$`) is part of the identifier. The body's text stays in the scanned output (dollar bodies are
-  scanned, fail closed, as today). Comments inside a body are either kept or stripped by the same lexer run on the body
-  alone, so a comment inside a body can never run past the body's closing tag. Fixtures: `SELECT $x$--$x$; SET ROLE ...`
+  scanned, fail closed, as today). The closing tag is found first; the body is then stripped by the same lexer run on
+  the body alone (the arch review's form), so a comment inside a body is removed but can never run past the closing tag.
+  A body that is a plain string constant is stripped the same way: harmless, since an `EXECUTE` of a dollar-quoted argument
+  is refused (`dynamic-execute`). Fixtures: `SELECT $x$--$x$; SET ROLE ...`
   and `SELECT $x$/*$x$; SET ROLE ...` (the POLY-83 reproduction: today the block form hides the rest of the file), both on
   one line; a nested `$f$ ... $q$ ... $q$ ... $f$` body with a `SET ROLE` after it.
 - **LX-5 Quoted identifiers.** `"..."` with `""` as the escaped quote, and `U&"..."`, are kept whole. Fixture: an identifier
@@ -36,13 +38,28 @@ text Postgres executes.** Where the two disagree, the checker must see more text
   and a line comment holding a single quote. Postgres runs the SET; a non-nesting stripper ends the comment early, reads the
   quote as opening a string, and hides the SET. An unterminated block comment strips to end of input (Postgres refuses the
   statement, so nothing runs).
+  **Nesting is required, not optional.** "Ending at the first `*/` only exposes extra text" holds for a lexer that keeps
+  everything it does not drop, but the exposed text is lexed, and a quote inside it opens a false string that moves every later
+  boundary. Two measured or code-read cases: (a) the lint, measured on the current regexes at c7314bc7: a comment, a nested
+  comment, its close, a single quote, the outer close, then `SET search_path TO evil;` and a line comment holding a quote: the
+  rule returns false, and a quote-aware non-nesting lexer keeps the SET behind the false string, off the statement-start
+  anchor. (b) the file check, code-read: a comment, a nested comment, its close, a single quote, the outer close, then
+  `SELECT '--'; SET ROLE x;` on the same line. A non-nesting lexer reads quote-to-quote as a string, then takes the real
+  string's `--` as a comment and drops `'; SET ROLE x;`, which Postgres runs. Fixtures (a) and (b) are gate items.
 - **LX-7 Separation.** A removed comment is replaced by at least one space, so `SET/**/ROLE` is still two words.
 - **LX-8 Unterminated literal.** An unclosed `'`, `E'`, `"` or `$tag$` keeps the rest of the input in the scanned text.
 - **LX-9 Template slot.** In the lint, a `${}` hole (SLOT) is an opaque non-quote, non-comment character: it neither opens
   nor closes a literal or comment.
-- **LX-T Test.** One fixture table (input, expected verdict) is run against both lexers. If the two implementations stay
-  separate (the lint is `.mjs` outside the package graph), the table is a single shared file read by both test suites, so a
-  case added for one is run on both. Positive cases in the same table: a `--` inside a string with no SET after it passes;
+- **LX-T Test.** The form is two implementations with one shared case table in `tests/layers`. What must be identical:
+  (1) **the stripped text, byte for byte**: each row gives an input and the one expected stripped output, and both strippers
+  must return exactly that string, not only the same final verdict, since the checks after the strippers differ and a verdict
+  match can hide a lexer split; (2) each row also gives the expected verdict of each consumer (lint refuses or passes;
+  file-check `check` name or none), asserted with the message; (3) the table is the only home of lexer cases: no lexer
+  fixture lives only in one suite, and a test fails if either suite's lexer cases are not the table's rows; (4) the table
+  has at least one row for each of LX-1 to LX-9, tagged by id, and a test counts the tags so a construct cannot drop out;
+  (5) SLOT rows run against both (the TypeScript stripper treats U+0000 as an ordinary character, which must give the same
+  output); (6) each fail row is shown red on c7314bc7 by the same table, so the red run and the green run are one file.
+  Positive cases in the same table: a `--` inside a string with no SET after it passes;
   `UPDATE t SET x = '--'` passes the lint; drizzle's `--> statement-breakpoint` lines; every migration file in
   `packages/db/migrations/` still passes the file check, and every source file still passes the lint. If either flags existing
   code, stop and report (standing limit), do not exempt.
@@ -123,6 +140,19 @@ What a lint can refuse (gate items):
 - **H-7 Positives.** A dotted read of `el.innerHTML` (existing fixture), `el.textContent = x`, `bind:textContent`, an ordinary
   `obj[key] = v` with a variable key, and a stream's `res.write(…)` all pass.
 
+Per form from the inventory and arch review (ruling):
+
+| Form | Lint? | Ruling |
+|---|---|---|
+| `window.`/`globalThis.`/`self.document.write(…)` | yes | H-3, gate item. |
+| `Object.assign(el, { innerHTML })`, `{ ['inner' + 'HTML']: x }` | yes | H-4 and H-6, gate item. |
+| `el['inner' + 'HTML']`, `` el[`innerHTML`] `` | yes | H-6, gate item. |
+| `Reflect.set(el, 'innerHTML', x)`, `Object.defineProperty(el, 'innerHTML', …)` | yes | H-5 (a sink name as a string anywhere), gate item. The arch review's key-position rule alone misses these; H-5 is the form I require. |
+| `el.srcdoc = x`, `setAttribute('srcdoc', x)` | yes | add `srcdoc` to the sink names (H-4, H-5). A `srcdoc` frame inherits the page's policy, so script still cannot run; refused anyway, nothing needs it. |
+| alias of `document`: `const d = document`, `const { write } = document` | partial | worth it: refuse a declarator or assignment whose value is `document` (or `window.`/`globalThis.`/`self.document`), and destructuring `write`/`writeln` or a sink name from anything. Cheap; if it flags existing code, stop and report. The alias passed through a function parameter stays open: H-8. |
+| a key computed at run time (`el[k] = v`, `el[f()]`, a template with a hole) | no | H-8: recorded with reason, C-07 stands in. |
+| a third-party library that parses or inserts HTML | no | H-8: recorded, C-07 stands in. Adding such a dependency is a seceng review item. |
+
 What a lint cannot refuse, and what stands in:
 
 - **H-8** A key computed at run time (`el[k] = x` with `k` from data or a function), an alias (`const d = document; d.write(x)`,
@@ -154,6 +184,10 @@ pools, a test helper imported by product code), not against a malicious dependen
   by N3-1's key test.
 - **N3-4** Positive: every current caller (tests/db helpers, apps/web unit and e2e tests, packages/db's own tests, startup.ts's
   `configureAuthPool`) still works from the new path; `apps/auth` still cannot reach `configure` (it gets `configureAuthPool`).
+- **N3-R** I agree with the architect's R1 to R4: `close` comes off the index, `db/auth` and `db/operator` too, since
+  `close` resets the config and is the first half of a re-point. R4(b)'s identity comparison replaces N3-1's name check as the
+  gate assertion. Add to R4(a): the allow-list test also covers `db/migrate` (whatever imports it gets a client as
+  poly_migrator). The battery's `auth?.close?.()` must be changed, not left to go silent.
 - **N3-5 (recommended, small).** `appPool()` refuses unless the configured user is `poly_app`, and `workerPool()` unless it is
   `poly_worker`, matching the auth and operator seatbelts; test per pool with a wrong user, asserting the error class.
 
@@ -165,11 +199,17 @@ The pooled sites are `inTransaction` (`context.ts`) and the schema check in `sta
 - **L2-1** When ROLLBACK rejects, the client is released with an Error (pg destroys it) and is never returned to the pool.
   `context.ts` does this; `startup.ts` line 63 releases with no argument after a swallowed ROLLBACK failure and must not. Test
   with a fake client whose ROLLBACK rejects: `release` called once with an Error; pool `totalCount` drops by one.
-- **L2-2** Both errors reach the caller: the thrown error is the original (same class, so callers' `instanceof` checks and
-  web's error-to-status mapping are unchanged), with the ROLLBACK error attached (a named property or `cause` chain, the
-  builder's choice, asserted by the test). An `AggregateError` that replaces the original's class is refused.
-- **L2-3** The ROLLBACK error is logged once at error level without query text or parameters (a pg error's `detail` can hold row
-  values; C-33: declared fields only, as the existing pool-error logger does).
+- **L2-2** Both errors are reported, each to the party that can act on it: the caller receives the original error object
+  unchanged (same identity, class, `name`, `code`), so `respond.ts` and every `instanceof` branch behave as before; the
+  ROLLBACK error is the one passed to `client.release(rollbackErr)` (not a synthetic one) and is reported through the
+  lost-connection channel (`tell` in pool.ts) as pool name, error type and SQLSTATE, with no message text. This meets
+  "reports both errors". Not allowed: wrapping (AggregateError or a new class), and attaching the ROLLBACK error to the
+  original by `cause` or by any property, enumerable or not: a logger or `respond.ts` path that serialises the original
+  would then carry the pg error, whose `client` field holds the connection settings and whose `detail` quotes row values.
+- **L2-3** Test asserts: the caller's error is the thrown object by identity; `release` got the ROLLBACK error by identity;
+  the channel received type and SQLSTATE and no message or object; the original has no own property holding the ROLLBACK
+  error; the backend pid is not handed out again by the pool. Same for `startup.ts`, whose result is a status, not a throw:
+  the channel report and `release(rollbackErr)` are asserted there.
 - **L2-4** Positive: a ROLLBACK that succeeds releases with no argument and the client is reused (`idleCount` 1).
 
 ## Items with no security side
