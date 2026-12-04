@@ -54,3 +54,7 @@ Principal's decision, 2026-12-04 (security-conditions P1): **A, accept.** The cu
 ### @team-lead — 2026-12-04
 
 Principal's decision, 2026-12-04 (security-conditions P2): **B.** The mask is exactly 4 characters, digits and capital letters; lower-case input is accepted by the API and stored upper-cased (S2 as written). Not decided: whether the account card always shows the mask when one is on file (display only; the ruling proceeds without it).
+
+### @team-lead — 2026-12-04
+
+Principal's decision, 2026-12-04 (designer's point 3): **B.** The account card always shows the mask ("··4821") when one is on file. The "only when one institution holds two of a type" rule applies to the derived ledger account names alone. All of the Principal's questions for the ruling are now answered.
