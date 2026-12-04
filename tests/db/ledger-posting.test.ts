@@ -37,6 +37,15 @@ describe('postEntry', () => {
     expect(lineRows(p.id)).toEqual([['1', a.cash, 'USD', '10.0000', '10.0000'], ['2', a.sales, 'USD', '-4.0000', '-4.0000'], ['3', a.sales, 'USD', '-6.0000', '-6.0000']]);
     expect(one(`SELECT description, source_ref FROM public.journal_entry WHERE id = '${p.id}'`)).toEqual(['p', 'src-1']);
   });
+  // The line bound at the database edge (the package's validation is tested in input.test.ts): 500 lines post and commit, 501 are refused by the package.
+  it('an entry of 500 lines posts and commits with line_no 1..500 and a zero sum; 501 lines are refused by the package, nothing stored', async () => {
+    const { e, a } = await ent();
+    const mk = (count: number) => Array.from({ length: count }, (_, i) => ({ accountId: i % 2 === 0 ? a.cash : a.sales, currency: 'USD', nativeAmount: i % 2 === 0 ? '1.0000' : '-1.0000', baseAmount: i % 2 === 0 ? '1.0000' : '-1.0000' }));
+    const p = await post(O, e, mk(500));
+    expect(one(`SELECT count(*), min(line_no), max(line_no), sum(base_amount)::text FROM public.journal_line WHERE entry_id = '${p.id}'`)).toEqual(['500', '1', '500', '0.0000']);
+    await expect(post(O, e, mk(501))).rejects.toMatchObject({ code: 'too_many_lines' });
+    expect(entryCount(e)).toBe(1);
+  });
   it('a viewer is refused 42501 (the database, not the package) and nothing is stored', async () => {
     const { e, a } = await ent();
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e}', '${V}', 'viewer')`, f.db);

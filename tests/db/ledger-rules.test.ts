@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { open } from './helpers/founder';
-import { ID, expectRefused, fail, failOf, ledgerFixture, openSuper, postEntry, addLine, runAs, seedAccounts, type LedgerFx } from './helpers/ledger';
+import { ID, expectRefused, fail, failOf, ledgerFixture, openSuper, postEntry, addLine, runAs, scratchEntity, seedAccounts, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
 const M = ID.manager, V = ID.viewer, X = ID.outsider, O = ID.owner;
@@ -196,14 +196,26 @@ describe('the composite same-entity keys (G2): one test per key, each with a pos
     } finally { await c.end(); }
   });
   // Mutant: FK on entry_id alone: the line's entity label may differ from its entry's.
-  it('(b) a line labelled F, on F\'s own account, attached to E\'s entry is refused: 23503 on the entry key', async () => {
+  // The caller owns both E and a scratch entity G, so the open-entry trigger (F1) lets the line through to the key, and only the key can refuse.
+  // Mutant: FK on entry_id alone (the line's entity label may then differ from its entry's): the line commits.
+  it('(b) a line labelled G, on G\'s own account, attached to E\'s entry, by a caller who owns both: 23503 on the entry key', async () => {
+    const g = await scratchEntity(f, O);
+    const ag = seedAccounts(f.db, g, 'kb');
+    const c = await openSuper(f.db, O);
+    try {
+      const id = (await c.q(entry(f.S.entity)))[0].id;
+      const r = await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, g, ag.cash]));
+      expect(r?.code).toBe('23503');
+      expect(r?.constraint).toBe('journal_line_entry_fk');
+    } finally { await c.end(); }
+  });
+  it('(b) with the caller managing E only, the same line is refused earlier by the trigger with the journal_line RLS text (F1)', async () => {
     const { AF: b } = acc();
     const c = await openSuper(f.db, M);
     try {
       const id = (await c.q(entry(f.S.entity)))[0].id;
-      const r = await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, f.S.otherEntity, b.cash]));
-      expect(r?.code).toBe('23503');
-      expect(r?.constraint).toMatch(/entry/);
+      expect(await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, f.S.otherEntity, b.cash])))
+        .toMatchObject({ code: '42501', message: 'new row violates row-level security policy for table "journal_line"' });
     } finally { await c.end(); }
   });
   it('positive: same entity for line, entry and account passes the statement', async () => {
