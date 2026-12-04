@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-143 (CI and test-time follow-ups) merged 2026-12-03 via PR [#192](https://github.com/richmosko/polycarpic/pull/192); follow-ups on POLY-184 and POLY-185._
+_None. POLY-186 (Main build: image check fix) merged 2026-12-03 via PR [#193](https://github.com/richmosko/polycarpic/pull/193); its last criterion (the `build` run on `main` green to its end) is checked by the lead after the merge and ticked on the POLY-184 branch._
 
-- **Next:** the other POLY-D issue (POLY-131), then the start of POLY-M2. Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
+- **Next:** POLY-184 (CI and test follow-ups 2), then POLY-131 and the start of POLY-M2. POLY-143's web tidy-ups are on POLY-185. Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 

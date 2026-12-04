@@ -2,7 +2,7 @@
 # POLY-96: the one image build/scan the PR `image` job and build.yml share (ruling §1, §4).
 #   image.sh build [name]   build the root Dockerfile and load it locally (GIT_COMMIT from env or HEAD); never cached
 #   image.sh scan  [ref]    Trivy: fixable CRITICAL/HIGH and embedded secrets fail (C-82). ref = local image or registry@digest
-#   image.sh check [ref]    assert the built image: no package manager on PATH, no node_modules tree, non-root user (A4),
+#   image.sh check [ref]    (needs EXPECTED_ROUTES, from infra/ci/auth-route-count.mjs) assert the built image: no package manager on PATH, no node_modules tree, non-root user (A4),
 #                           no esbuild / drizzle-kit / vite / vitest / tsx / SvelteKit / drizzle-adapter in /app (POLY-86 S20)
 #   image.sh sbom  [ref]    CycloneDX SBOM of ref to $SBOM_OUT (default sbom.cdx.json)
 # A .trivyignore entry is one id per line followed by "# expires=YYYY-MM-DD issue=POLY-NN"; a line without both, or one
@@ -49,6 +49,9 @@ case "$cmd" in
     ;;
   check)
     ref="${2:-polycarpic:ci}"
+    # POLY-186: the count comes in from the caller's environment (infra/ci/auth-route-count.mjs, run where the workspace is installed). This mode runs no host node, so the privileged `build` job needs no install.
+    routes="${EXPECTED_ROUTES:-}"
+    [[ "$routes" =~ ^[1-9][0-9]*$ ]] || { echo "image check: EXPECTED_ROUTES must be the route count (a positive integer without a leading zero), got '${routes}'" >&2; exit 1; }
     # build.yml pushes straight to the registry and keeps no local copy, so fetch the pushed digest (never a tag)
     case "$ref" in *@sha256:*) docker pull -q "$ref" >/dev/null ;; esac
     user="$(docker image inspect --format '{{.Config.User}}' "$ref")"
@@ -68,13 +71,10 @@ case "$cmd" in
       [ "$(id -un)" = node ] || { echo "image check: process user is $(id -un)" >&2; bad=1; }
       exit $bad'
     # POLY-86 S20: the sign-in service's auth still starts with the build tooling gone (a removed package that better-auth imports at load
-    # fails here, not in production). The mailer seam (POLY-137 R1.5) takes `mailer`; the route count is AUTH_ROUTES' (POLY-143 D8: read from the source list at check time, so no number is kept here). No database: the schema probe logs an error and createAuth still resolves.
+    # fails here, not in production). The mailer seam (POLY-137 R1.5) takes `mailer`; the route count is AUTH_ROUTES' (POLY-143 D8: read from the source list by auth-route-count.mjs, so no number is kept here). No database: the schema probe logs an error and createAuth still resolves.
     smoke="const m = await import('/app/apps/auth/node_modules/@poly/auth/src/index.ts');
       const a = await m.createAuth(m.authOptions({ secret: 'smoke-'.repeat(8), baseURL: 'https://smoke.invalid', tlsMode: 'real-domain', requireClientIp: true, mailer: { send: async () => {} } }));
       if (typeof a.handler !== 'function' || Object.keys(m.AUTH_ROUTES).length !== Number(process.env.EXPECTED_ROUTES)) process.exit(1);"
-    routes="$(node --input-type=module --eval "const m = await import('./packages/auth/src/route-policy.ts'); console.log(Object.keys(m.AUTH_ROUTES).length);")" \
-      || { echo "image check: the route list could not be read from packages/auth/src/route-policy.ts" >&2; exit 1; }
-    case "$routes" in ''|*[!0-9]*|0) echo "image check: the route count read from the source is '$routes'" >&2; exit 1 ;; esac
     docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges -e EXPECTED_ROUTES="$routes" --entrypoint node "$ref" --input-type=module --eval "$smoke" >/dev/null 2>&1 \
       || { echo "image check: @poly/auth does not start in the built image" >&2; exit 1; }
     # POLY-168 R3.3 (seceng P3, P14): the common-password list and its licence ship, the image's own node loads the list, and web's

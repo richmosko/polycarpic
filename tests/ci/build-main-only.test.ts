@@ -33,7 +33,7 @@ esac
 `);
   chmodSync(join(bin, 'docker'), 0o755);
   const r = spawnSync('bash', [ci('image.sh'), 'check', `ghcr.io/richmosko/polycarpic@${DIGEST}`], {
-    cwd: ROOT, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, HOME: d },
+    cwd: ROOT, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, HOME: d, EXPECTED_ROUTES: '7' },
   });
   const pulled = existsSync(log) ? spawnSync('cat', [log], { encoding: 'utf8' }).stdout.trim().split('\n') : [];
   return { code: r.status, stderr: r.stderr ?? '', pulled };
