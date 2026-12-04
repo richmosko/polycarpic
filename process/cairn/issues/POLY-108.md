@@ -1,17 +1,17 @@
 ---
 id: POLY-108
 title: Custodial accounts
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107]
 assignee: null
-paths: [packages/ledger/**, packages/db/migrations/**, apps/web/src/routes/**]
+paths: [packages/ledger/**, packages/db/**, apps/web/src/**, apps/web/tests/e2e/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**, process/cairn/reviews/POLY-108/**, infra/ci/**, scripts/layers/**]
 labels: [ledger, db]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-12-04
 ---
 
 A custodial account (institution, account type, number mask, provider link) is its own record, and the ledger is organised by nature with a custodian sub-account under each nature class (Option C; ARCH §3.6; Principal 2026-11-06, 2026-11-07). Real estate and other no-custodian assets sit beside the nature classes, outside Allocation. Placed in M2 with the fake import (PM recommendation, adopted).
@@ -25,3 +25,9 @@ A custodial account (institution, account type, number mask, provider link) is i
 - [ ] The import adapter attaches each raw row to a custodial account through provider_account.
 - [ ] custodial_account table; partial unique index (custodial_account_id, nature_class); the per-entity seeded chart (four nature classes, Cash in Transit, Suspense, Opening Balance Equity, realized gains by holding period); tax authorities as custodials with no provider link.
 - [ ] custodial_account stores the account-number mask (last 4), never the full number; every read path, the viewer's included, shows only the mask (ARCH §2.4, §3.1, §6.1, from mosko-fintech 002).
+
+## Comments
+
+### @team-lead — 2026-12-04
+
+Feature started. Branch: `feature/poly-108-custodial-accounts`.
