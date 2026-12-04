@@ -52,7 +52,34 @@ export const SKIP = {
   guard: {
     'Checkout': 'this check makes its own clean checkout of HEAD',
   },
+  // POLY-184 A1: the image job. Only the build, the route count and the built-image check run here (no push, no login: image.sh build is CI's own code path).
+  image: {
+    'Start clock': 'CI timing record only',
+    'Checkout': 'this check makes its own clean checkout of HEAD',
+    'Set up Node': "uses the host's Node",
+    'Install pnpm': "uses the host's pnpm",
+    'Locate pnpm store': 'cache plumbing',
+    'Cache pnpm store': 'cache plumbing; the host store is shared',
+    'Install (lockfile frozen, lifecycle scripts blocked)': 'this check runs the same install itself, in its checkout',
+    'Install the pinned Compose (infra/deploy/compose-version)': "the installing is the operator's; the image steps run here use plain docker",
+    'The running Compose is the pinned one (fails on any other)': "lint's own step checks the pin; the image steps run here use plain docker",
+    'Install Trivy': 'Trivy scans are not run locally in this loop (install-trivy.sh is Linux-only and uses sudo)',
+    'Trivy scan of the local image (fixable critical/high, secrets)': 'Trivy scans are not run locally in this loop; CI runs them',
+    'Build the Postgres and Caddy derivatives': 'left to CI in this loop',
+    'Trivy scan of the Postgres and Caddy derivatives': 'Trivy scans are not run locally in this loop; CI runs them',
+    'Build the tools image': 'left to CI in this loop',
+    'Trivy scan of the tools image': 'Trivy scans are not run locally in this loop; CI runs them',
+    'Container tests (SHOW, archive_command, secret modes, Caddy headers, database stage)': 'container suites are left to CI in this loop',
+    'Record timing': 'CI timing record only',
+    'Upload CI timing': 'CI timing record only',
+    'Job report': 'CI timing record only',
+  },
 };
+// The suite step the finish-feature skip binds to (record-format.md): its recorded command is the one pre-pr ran, with the finish tier appended.
+const SUITE_STEP = 'Run cairn Python suite';
+// The image job runs only these steps here; any other step of it is refused by name (a push or login step added to the job never runs on this machine).
+const RUN_ONLY = { image: new Set(['Build the image (local, no push)', 'Sign-in route count from the source list (the image check\'s expected value; POLY-186)', 'Built-image check (no package manager, non-root)']) };
+export const NOT_RUN_ALWAYS = ['Trivy scans', 'Postgres, Caddy and tools image builds', 'image container tests', 'backup container tests'];
 // The one step whose body is replaced: CI's runner downloads the linux build, this host needs its own. Same pin file, same sha256 check.
 const GITLEAKS_STEP = 'gitleaks over the PR range (C-82)';
 // CI's own invocation line; the local scan is allowed only while CI's line is exactly this, so a change to CI's arguments cannot leave it behind.
@@ -77,6 +104,7 @@ const parseArgs = (argv) => {
     if (k === '--plan') a.plan = true;
     else if (k === '--no-install') a.install = false;
     else if (k === '--readers') a.readers = true;
+    else if (k === '--no-image') a.noImage = true;
     else if (k === '--changed') a.changed = val().split(',').map((x) => x.trim()).filter(Boolean);
     else if (k === '--keys') a.keys = val();
     else if (k === '--cairn-run') a.cairnRun = val();
@@ -106,6 +134,7 @@ export function evalIf(expr, keys, cairnRun) {
 
 const EXPR = /\$\{\{([^}]*)\}\}/g;
 const BASE_EXPR = 'github.event.pull_request.base.sha || inputs.base';
+const HEAD_EXPR = 'github.event.pull_request.head.sha || github.sha';
 /** Resolve the only two expressions ci.yml's lint/cairn/guard env use; refuse the rest by name. */
 export function resolveEnv(env, ctx) {
   const out = {};
@@ -114,6 +143,9 @@ export function resolveEnv(env, ctx) {
       const e = inner.trim();
       if (e === 'runner.temp') return ctx.runnerTemp;
       if (e === BASE_EXPR) return ctx.mergeBase;
+      if (e === HEAD_EXPR) return ctx.head;
+      const so = /^steps\.([\w-]+)\.outputs\.([\w-]+)$/.exec(e);
+      if (so) return `\u0001${so[1]}.${so[2]}\u0001`; // filled in when the step that sets it has run
       throw new Refusal(`env ${k} holds \${{ ${e} }}, which this check will not resolve (nothing is filled in from the local environment)`);
     });
   }
@@ -144,6 +176,7 @@ export function makePlan(workflowText, { jobs, keys, cairnRun, validateSkip, ctx
       if (skipReason !== undefined) { rows.push({ cls: 'skip', job, name, why: skipReason }); reasons.push(`skip  ${job}: ${name}: ${skipReason}`); return; }
       try {
         if (s.uses) throw new Refusal('a `uses:` step that is not in SKIP');
+        if (RUN_ONLY[job] && !RUN_ONLY[job].has(name)) throw new Refusal('a step of this job that is neither in SKIP nor one of the steps it is allowed to run here');
         if (typeof s.run !== 'string') throw new Refusal('a step with neither `run:` nor a classified `uses:`');
         if (s.run.includes('${{')) throw new Refusal('a `${{ }}` in the run body');
         const isGitleaks = SUBSTITUTE[job]?.[name]?.kind === 'gitleaks';
@@ -172,7 +205,7 @@ export function makePlan(workflowText, { jobs, keys, cairnRun, validateSkip, ctx
           subText = `sub: ${sub}`;
           reasons.push(`sub   ${job}: ${name}: ${sub}`);
         }
-        rows.push({ cls: 'run', job, name, run, env: { ...jobEnv, ...env }, substitute: typeof sub === 'string', gitleaks, subText });
+        rows.push({ cls: 'run', job, name, id: s.id, run, env: { ...jobEnv, ...env }, substitute: typeof sub === 'string', gitleaks, subText });
       } catch (e) {
         if (!(e instanceof Refusal)) throw e;
         rows.push({ cls: 'refuse', job, name });
@@ -284,7 +317,7 @@ async function main() {
 
   if (a.plan) {
     const wfPath = a.workflow ?? join(a.repo ?? SCRIPT_ROOT, '.github', 'workflows', 'ci.yml');
-    const ctx = { runnerTemp: '<runner.temp>', mergeBase: '<merge-base>' };
+    const ctx = { runnerTemp: '<runner.temp>', mergeBase: '<merge-base>', head: '<head>' };
     const p = makePlan(readFileSync(wfPath, 'utf8'), { jobs: a.jobs, keys: keysFromArg ?? new Set(), cairnRun: a.cairnRun ?? 'false', validateSkip: true, ctx });
     for (const r of p.rows) console.log(`${r.cls}\t${r.job}\t${r.name}${r.why ? `\t${r.why}` : r.subText ? `\t${r.subText}` : ''}`);
     for (const l of p.reasons) console.error(l);
@@ -300,6 +333,12 @@ async function main() {
   console.log(dirty
     ? `pre-pr: the working tree has uncommitted or untracked changes; this checks the committed HEAD ${head.slice(0, 8)} and they are NOT checked`
     : `pre-pr: checking the committed HEAD ${head.slice(0, 8)} in a clean checkout`);
+
+  // POLY-184 A4: a record of an earlier run is removed first, so a run that ends without the suite passing leaves none.
+  const absGitDir = git(repo, 'rev-parse', '--absolute-git-dir').stdout.trim();
+  const recordFile = absGitDir ? join(absGitDir, 'pre-pr-record.json') : '';
+  if (recordFile) rmSync(recordFile, { force: true });
+  const topLevel = git(repo, 'rev-parse', '--show-toplevel').stdout.trim();
 
   const scratch = mkdtempSync(join(tmpdir(), `polycarpic-pre-pr-${head.slice(0, 8)}-`));
   const checkout = join(scratch, 'checkout');
@@ -343,7 +382,15 @@ async function main() {
     const runnerTemp = join(scratch, 'runner-temp');
     mkdirSync(runnerTemp, { recursive: true });
     const wfPath = a.workflow ?? join(checkout, '.github', 'workflows', 'ci.yml');
-    const plan = makePlan(readFileSync(wfPath, 'utf8'), { jobs: a.jobs, keys, cairnRun, validateSkip: a.workflow === undefined, ctx: { runnerTemp, mergeBase } });
+    // POLY-184 A1: the image steps run by default when the diff turns the image key on and Docker answers; --no-image skips them. Either way the job is planned,
+    // so a new image step that cannot be classed is refused, and what did not run is named, never reported green.
+    const imageKey = keys.has('image');
+    let imageReason = '';
+    if (!imageKey) imageReason = 'no-image-key';
+    else if (a.noImage) imageReason = '--no-image';
+    else if (spawnSync('docker', ['info'], { encoding: 'utf8', timeout: 30000 }).status !== 0) imageReason = 'docker-unavailable';
+    const planJobs = imageKey && !a.jobs.includes('image') ? [...a.jobs, 'image'] : a.jobs;
+    const plan = makePlan(readFileSync(wfPath, 'utf8'), { jobs: planJobs, keys, cairnRun, validateSkip: a.workflow === undefined, ctx: { runnerTemp, mergeBase, head } });
     if (plan.refused.length) {
       for (const l of plan.refused) console.error(`pre-pr: refused: ${l}`);
       code = 2;
@@ -383,13 +430,26 @@ async function main() {
 
     // One group per job, run at once; each group's steps run in order, and a failed step does not stop the rest: every failure is reported at the end.
     const failures = [];
-    await Promise.all(a.jobs.map(async (job) => {
+    const results = new Map(); // `${job}\u0000${name}` -> 'ran-ok' | 'failed'
+    const notRunImage = plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').map((x) => x.name);
+    if (imageKey && imageReason) console.log(`pre-pr: image NOT built or checked: ${imageReason}; not run: ${notRunImage.join('; ')}`);
+    await Promise.all(planJobs.filter((j) => j !== 'image' || !imageReason).map(async (job) => {
       let n = 0;
+      const outFile = job === 'image' ? join(scratch, 'github-output-image') : baseEnv.GITHUB_OUTPUT; // the image job's step outputs are its own
+      if (job === 'image') writeFileSync(outFile, '');
+      const outputs = {};
       for (const r of plan.rows.filter((x) => x.job === job && x.cls === 'run')) {
         n += 1;
         const log = join(scratch, `${job}-${String(n).padStart(2, '0')}.log`); // one log per step: a failure shows its own output only
         writeFileSync(log, '');
-        const res = await runStep(r, { ...baseEnv, ...r.env }, checkout, log);
+        let res;
+        let env = { ...baseEnv, ...(job === 'image' ? { GITHUB_OUTPUT: outFile } : {}), ...r.env };
+        const missing = [];
+        for (const [k, v] of Object.entries(env)) env[k] = String(v).replace(/\u0001([\w-]+\.[\w-]+)\u0001/g, (_m, key) => { if (outputs[key] === undefined) missing.push(key); return outputs[key] ?? ''; });
+        if (missing.length) { writeFileSync(log, `pre-pr: step output ${missing.join(', ')} was never set by an earlier step, so this step is not run\n`); res = { ok: false, secs: 0 }; }
+        else res = await runStep(r, env, checkout, log);
+        if (job === 'image' && r.id) for (const m of readFileSync(outFile, 'utf8').matchAll(/^([\w-]+)=(.*)$/gm)) outputs[`${r.id}.${m[1]}`] = m[2];
+        results.set(`${job}\u0000${r.name}`, res.ok ? 'ran-ok' : 'failed');
         console.log(`  ${res.ok ? 'ok    ' : 'FAILED'} ${job}: ${r.name} (${res.secs.toFixed(0)}s)`);
         if (!res.ok) failures.push({ job, name: r.name, log, run: r.run });
       }
@@ -416,12 +476,32 @@ async function main() {
       }
     }
     if (failures.length) console.log(`\npre-pr: ${failures.length} step(s) failed: ${failures.map((f) => `${f.job}: ${f.name}`).join('; ')}`);
+    // POLY-184 A4: the record the /finish-feature skip reads (record-format.md). Written only by a default invocation, on a tree that was clean at the start, when the
+    // cairn Python suite step ran and exited 0 and no earlier step of the cairn job failed; a failed step elsewhere does not stop it (`overall` says red).
+    const statusOf = (r) => (r.cls === 'run' ? (results.get(`${r.job}\u0000${r.name}`) ?? 'not-run') : r.cls === 'skip' ? 'skipped' : 'not-run');
+    const recSteps = plan.rows.map((r) => ({ job: r.job, name: r.name, command: r.cls === 'run' ? r.run : '', status: statusOf(r) }));
+    const cairnSteps = recSteps.filter((r) => r.job === 'cairn');
+    const suiteAt = cairnSteps.findIndex((r) => r.name === SUITE_STEP);
+    const earlierOk = suiteAt >= 0 && cairnSteps.slice(0, suiteAt).every((r) => r.status === 'ran-ok' || r.status === 'skipped');
+    const imageRan = imageKey && !imageReason && plan.rows.filter((x) => x.job === 'image' && x.cls === 'run').every((x) => results.get(`image\u0000${x.name}`) === 'ran-ok');
+    if (recordFile && !dirty && a.workflow === undefined && a.repo === undefined && suiteAt >= 0 && cairnSteps[suiteAt].status === 'ran-ok' && earlierOk) {
+      const rec = {
+        schema: 1, commit: head, tree: git(repo, 'rev-parse', 'HEAD^{tree}').stdout.trim(), toplevel: topLevel, written: new Date().toISOString(), steps: recSteps,
+        image: imageRan ? 'ran-ok' : { status: 'not-run', reason: imageReason || 'a step failed' },
+        overall: failures.length ? 'red' : 'green', not_run: imageReason ? [...NOT_RUN_ALWAYS, 'image build and check'] : NOT_RUN_ALWAYS,
+      };
+      const tmp = `${recordFile}.${process.pid}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify(rec, null, 2)}\n`, { mode: 0o600 });
+      chmodSync(tmp, 0o600);
+      renameSync(tmp, recordFile);
+      console.log(`pre-pr: record written (${recordFile}): the cairn suite ran-ok on ${head.slice(0, 12)}`);
+    }
     const later = [];
     if (keys.has('node')) later.push('unit');
-    for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['image', 'image'], ['provision', 'provision'], ['backup', 'image backup step'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
+    for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['image', imageRan ? 'image (Trivy scans, derivative builds, container tests)' : 'image'], ['provision', 'provision'], ['backup', 'image backup step'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
     console.log(`pre-pr: left to CI${later.length ? `: ${later.join(', ')}` : ': nothing else'}`);
     code = failures.length ? 1 : 0;
-    if (!failures.length) console.log('pre-pr: green');
+    if (!failures.length) console.log(imageKey && imageReason ? `pre-pr: green (image NOT built or checked: ${imageReason})` : 'pre-pr: green');
   } finally {
     cleanup();
     process.exitCode = code;
