@@ -315,3 +315,19 @@ Not drawn this loop: link-health and reconciliation badges, the chevron details,
    - It stays out of the §4 API item and the §5 page DTO. The page load maps each item to the strict `custodialAccount` shape, `createdAt` dropped, before returning.
 6. **`Totals` over no non-card items** (an empty entity, or cards only): `market`, `book`, `cash` and `unrealized` are `null`, and `owed` and `net` follow §3. With one or more non-card items, `book` and `cash` are never `null`. The seam's `book: Decimal | null` matches this.
 7. **Order inside a type group** is the same as inside an institution group: `book` descending, then name, then id.
+
+## Addendum 2 (qa's two gaps)
+
+1. **Type group labels.** `rollUp` sets them, so `Group.label` is display text in both groupings. The texts are exported as `TYPE_GROUP_LABELS` from `packages/ledger`:
+   - `checking` → `Checking`
+   - `savings` → `Savings`
+   - `brokerage` → `Brokerage`
+   - `crypto_wallet` → `Crypto wallets`
+   - `credit_card` → `Credit cards`
+
+   The type group's `key` is the `account_type` value. `tax_authority` has no label because it is never in the list (§3). The page draws `label` as given.
+2. **`net` and `netOf` with no card.**
+   - When `owed` is `null`, `net` is `null`.
+   - `netOf` is always set by the same rule: `'market'` when `totals.market` is not `null`, else `'book'`. So an empty entity gives `'book'`.
+   - With `owed` null, the page draws no owed line at all: neither "Assets only." nor "net …".
+   - With `owed` set, the line is DESIGN's, ending "net" (when `netOf` is `'market'`) or "net book value" (when `'book'`), followed by `net`.
