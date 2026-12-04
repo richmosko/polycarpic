@@ -355,6 +355,17 @@ Every drill case on a stack with the ledger tables needs that seed; without it, 
    - the three L5 parts exactly as devops wrote them, plus `(<why>)` after `<T>` in the after-`T` case: `L5 newest entry <ts> is <m> min after <T> (<why>)`.
 
    `<ts>` and `<T>` are UTC with an explicit `Z` or `+00`. `<m>` is whole minutes.
+6a. **The window and its edges.** Both edges are inclusive: `T − 20 min ≤ newest ≤ T + 5 min` passes. The comparison uses the full timestamps (microseconds), never the rounded minutes. For qa's edge cases:
+   - exactly 20 min before → PASS;
+   - 20 min and 1 s before → FAIL, L5 case 2;
+   - exactly 5 min after → PASS;
+   - 5 min and 1 s after → FAIL, L5 case 2b.
+
+   An entry at or after `T` within the window passes with `newest entry <ts> (<m> min after <T>, <why>)`; an entry exactly at `T` prints `0 min after`. `<m>` is never negative. In a PASS text it is the difference rounded down; in a FAIL text it is rounded up. So the edge cases print, in order:
+   - `20 min before`;
+   - `21 min before … beyond the 20-minute window`;
+   - `5 min after`;
+   - `6 min after`.
 7. qa asserts each full text, not fragments: the label, the count and the trigger names with modes as given here.
 
 ## Bubble-up for the lead
