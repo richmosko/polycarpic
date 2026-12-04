@@ -1,0 +1,50 @@
+# POLY-131 security review of the build (seceng)
+
+Build read at 9ff035e0 (bb4a080a, a68c2440, 02467ab4, 9ff035e0) against `security-conditions.md` and
+`seceng-ruling-lint-hits.md`. Probes ran the real `poly/no-session-set` and `poly/no-html-sink` rules through ESLint's `Linter`,
+and `stripComments` from `scripts/layers/sql-text.mjs`, on the strings named below. The probe script stays in the session
+scratchpad and is not committed. The `.ts` copy has the same logic line for line, and the shared table holds them equal. No
+container suite was run.
+
+## Verdict
+
+**Blocked on F1 and F4.** Both are small fixes. Everything else listed meets its condition or is non-blocking.
+
+## Findings
+
+| Id | Severity | Blocks | Finding |
+|---|---|---|---|
+| F1 | Medium | yes | **A carriage return ends a line comment in Postgres; the lexer ends it at a newline only.** Postgres's scanner defines a line comment as `--` followed by non-newline characters, with newline being `[\n\r]` (`scan.l`, code-read; not run against a server). Both copies use `indexOf('\n')`, so `SELECT 1 -- a`, a lone CR, then `SET ROLE x;` strips to `SELECT 1  ` and the SET is gone (measured on `sql-text.mjs`). Lint, measured: a `DO` body holding `PERFORM 1; -- x`, a CR, then `SET search_path TO evil;` passes in mode `all`. File check: the same form hides a role switch. It is bounded by the database backstop: no role outside the eight, and the tracking insert refuses a file that ends off poly_owner. This breaks LX's safety property directly. Fix: end a line comment at the first `\n` or `\r` in both copies, and add an LX row (CR alone, and CR LF) to the shared table, shown red first. |
+| F2 | Low | no | **Two statement starts that W1 does not anchor.** The lint passes, measured: (a) `DO $$ BEGIN EXECUTE 'SET search_path TO evil'; END $$`, where the session SET runs as dynamic SQL inside one statement; (b) `CREATE FUNCTION f() … AS $$ SET search_path TO evil $$ LANGUAGE sql`, where the body starts with the SET. (b) needs CREATE, which no login role holds, so (a) is the one that matters. The file check is not affected: it scans string text unanchored. Fix if cheap (recommended in this loop): also treat `EXECUTE` followed by a quote, `E'` or a dollar tag, and an opening dollar tag, as statement starts. Otherwise a follow-up. |
+| F3 | Low | no | **Mode `all` tests each string literal alone.** A statement split across two literals joined by `+` (the first ends inside a quote, the second starts with `--`) hides a SET, measured in mode `all`. Mode `sql` folds the concatenation (W2) and refuses the same text when passed to `sql.raw`, measured. The trick has to be deliberate, and runs only in `packages/db` and `packages/auth`. Record it as a stated limit of the rule; extended mode still refuses a second statement. |
+| F4 | Low | yes | **The H table's alias row is only partly built.** My conditions' H table rules that destructuring `document`, `write`/`writeln` or a sink name from anything is refused. Not refused, measured: `const { document: d } = window; d.write(x)`, and `const { insertAdjacentHTML: f } = el; f.call(el, …)`. Also not refused, and cheap to add in the same change: `el.ownerDocument.write(x)`, `frame.contentDocument.write(x)` and `document.open().write(x)`. Fix: an `ObjectPattern` key named `document`, `write`, `writeln` or a sink name is refused. `isDocument` also accepts a member named `ownerDocument` or `contentDocument`, and a `document.open()` call. Add fixtures for each, in `.ts` and in `.svelte`. |
+| F5 | Info | no | **L-2 question (1).** `POOL_OF_KIND` is typed `Record<string, PoolName>` with a fallback to `'app'`, so a new wrapper kind with no entry reports under the wrong pool name without a word. No data is exposed: only the report's label is wrong. Recommend `Record<Kind, PoolName>` with no fallback, so the compiler demands the entry. The synthetic `Error('rollback failed')` for a non-Error rejection is fine: `release` only needs a truthy value to destroy the client, and the constant carries no data. |
+| F6 | Info | no | **L-2 question (2), "reported once": met.** `tell` records each client in a `WeakSet` before reporting. Whichever comes first, the client's own `error` event or `rollbackFailed`, reports, and the second is a no-op for that client. `release(err)` in pg-pool removes the client without emitting a pool `error`. One consequence: the existing 10-second per-pool bound can suppress a ROLLBACK report that follows another loss on the same pool. That is the channel's design, and the report is at most once, never twice. |
+
+## Conditions checked and met
+
+- **LX lexer:**
+  - LX-1, LX-2, LX-4 to LX-9 match the conditions in both copies, one shared table.
+  - LX-6 nests.
+  - `$1` is not a tag.
+  - Dollar bodies are stripped recursively and kept.
+  - An unterminated literal or body keeps the rest.
+- **LX-3:** narrowed per ruling R5/R6. The file check refuses any mention; the lint refuses the setting only where it is set; the message is a plain literal.
+- **S4:**
+  - Balanced, quote-aware split.
+  - Exactly three arguments, third the bare literal `true`.
+  - Every call visited (nested included, measured).
+  - Quoted and qualified names, and the `U&` name refused.
+- **W1 to W3:** as ruled, with F2 as the gap.
+- **H-1, H-2:** H-1 has the product-source scope (`poly/layers` and `poly/svelte` blocks). H-2: `poly/*` is disable-proofed, and inline config is inert in both blocks.
+- **H-3 to H-7:** `Reflect.set` with a sink name and `innerHTML +=` refused; outer and `srcdoc` reads pass (measured). A key built at run time (`[…].join('')`) is H-8, with C-07 standing in.
+- **N3:**
+  - `configure`, `close` and `PoolConfig` are off the index; `close` is off `db/auth` and `db/operator`; all are on `db/startup`.
+  - The identity test covers index, auth, operator, jobs and migrate.
+  - The allow-list test covers `db/startup` and `db/migrate`.
+  - N3-5 seatbelts on the app and worker pools.
+- **L-2:**
+  - Original error to the caller unchanged, with no property added.
+  - The raw ROLLBACK error goes to `release`, and both sites report through `tell` (type and SQLSTATE only).
+  - `startup.ts` fixed.
+- **Lint-hits ruling:** R1 to R7 as ruled (`.sql` fixtures outside the migrations folder; no new string splitting).
