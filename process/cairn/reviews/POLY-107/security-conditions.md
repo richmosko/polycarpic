@@ -82,9 +82,9 @@ Tables: `journal_entry`, `journal_line`, `entity_journal_counter` (DELETE and TR
 ## 6. Same-entity composite keys (G2)
 
 - **Refuses:** a line whose `account_id` belongs to another entity; a line whose `entity_id` differs from its entry's `entity_id`; `reverses_entry_id` / `replaces_entry_id` naming an entry of another entity. All `23503` (assert the constraint name).
-- **Form:** `ledger_account UNIQUE (entity_id, id)`, `journal_entry UNIQUE (entity_id, id)`; on `journal_line`, FK `(entity_id, account_id)` → `ledger_account (entity_id, id)` **and** FK `(entity_id, entry_id)` → `journal_entry (entity_id, id)`; the same pattern for the two entry self-references. Every FK column NOT NULL (or `MATCH FULL` for the nullable self-references).
+- **Form:** `ledger_account UNIQUE (entity_id, id)`, `journal_entry UNIQUE (entity_id, id)`; on `journal_line`, FK `(entity_id, account_id)` → `ledger_account (entity_id, id)` **and** FK `(entity_id, entry_id)` → `journal_entry (entity_id, id)`; the same pattern for the two entry self-references. Every FK column NOT NULL, except the optional link in `(entity_id, parent_id)`, `(entity_id, reverses_entry_id)` and `(entity_id, replaces_entry_id)`: those three are `MATCH SIMPLE` with `entity_id NOT NULL` (arch-ruling @ af5c9195, confirmed). `MATCH FULL` would refuse every parentless account and every ordinary entry. Under `MATCH SIMPLE` the pair is checked in full exactly when the link is set, because `entity_id` is never null. Guard: arch §5 13(c), a catalog pin of `confmatchtype = 's'` plus `attnotnull` on `entity_id`, and a cross-entity link refused with `23503`.
 - **Why the second FK:** `entity_id` is denormalised onto the line and RLS on the line reads it. With only the account FK, a manager of A and B can attach a B-labelled line on a B account to an A entry: A's balance check sums it, A's viewers never see it, B's books show half an entry.
-- **Looks right, is not:** FK on `account_id` alone; FK on `entry_id` alone; a nullable column in a composite FK under `MATCH SIMPLE` (NULL skips the check). One test per FK.
+- **Looks right, is not:** FK on `account_id` alone; FK on `entry_id` alone; `entity_id` nullable in a `MATCH SIMPLE` composite FK (a NULL entity_id skips the whole check). One test per FK.
 
 ## 7. correctEntry() (C-21, G6)
 
