@@ -92,8 +92,31 @@ Each change is allowed only by the exact amount stated. Any other change to thes
 | definer allowlist (`packages/db/sql/definers.json`, `tests/db/helpers/definers.ts`) | **yes** | exactly one entry, `app.seed_chart()`, owner `poly_journal`, attached to `entity`. `app.refuse_custodial_reparent()` is invoker and is not on it |
 | tests pinning `poly_journal`'s grants (the files listed in §9.2) | **yes, where they pin it** | exactly `INSERT (id, entity_id, number, name, parent_id, class, normal_side, currency, nature_class, tax_tag)` on `ledger_account` and the policy `ledger_account_seed_insert`. No SELECT, UPDATE or DELETE, and no temporary backfill grant left behind (M1). qa's red run lists which files moved |
 | `tests/infra/backup/ledger-check.test.ts:70, 76` | **yes** | `18 → 20`, with the two list entries and fault texts of S3.4 |
+| `apps/web/src/lib/api/openapi-contract.test.ts:30-47, 55` ("are exactly these sixteen") | **yes** | `WANT` gains exactly `GET /api/v1/entities/{id}/custodial-accounts` and `POST /api/v1/entities/{id}/custodial-accounts`, in sorted order, and the title's `sixteen` becomes `eighteen`. The comment above `WANT` may name POLY-108 for the two. Nothing removed or reordered otherwise; the `[red if: …]` clause unchanged |
 | any test counting a new entity's `ledger_account` rows (not listed in §9.2) | **yes, if found** | `+15` per entity created after 0036, nothing else. The C-13 probe gains no exemption; `tests/db/matrix.test.ts` moves only by `public.custodial_account` joining `read-books` and `chart-rules-edit` |
 
 **qa may start.**
+
+
+### The two new routes: what must be pinned
+
+The gate in `apps/web/src/hooks.server.ts` covers both routes by prefix (`isApi`, :66). That gate requires a live session, a same-origin JSON request for a POST (:74, `cross_origin`), and refuses with `second_step_required` (:145). Nothing new is built for them; these pins show the routes stay inside it:
+
+1. **Not public.** Neither path joins `PUBLIC_ROUTES` or `OPTIONAL_SESSION_ROUTES` (`apps/web/src/lib/public-routes`), and neither registry entry sets `public: true`. The existing exact-set test of those sets must not move. If it moves, it comes to me.
+2. **The gate fires on the new path.** In the API tests, against `POST /api/v1/entities/{id}/custodial-accounts`:
+   - no session → `401 {"code":"unauthenticated"}`;
+   - a foreign or missing `Origin` → `403 {"code":"cross_origin"}`;
+   - a session whose second step is required → `403 {"code":"second_step_required"}`.
+
+   Each case leaves no row. Against `GET`: no session → 401.
+3. **Published contract.**
+   - The registry entries publish `401: unauthenticated` and `403: gated` on both routes, `400` and `404` on POST, and `404` on GET.
+   - In `openapi.json` the POST request body carries `"additionalProperties":false`, its properties are exactly `name`, `institution`, `accountType`, `numberLast4`, and `numberLast4`'s `pattern` is `^[0-9A-Za-z]{4}$`.
+   - The 200 item schema's properties are exactly the §5 `custodialAccount` keys, so no number field other than `numberLast4`.
+   - These go beside the existing "request bodies are strict" cases in this file.
+4. **GET with a non-uuid `[id]`** → `404 {"code":"not_found"}`, as POST does (§4 did not state it for GET; this is that text).
+5. **Not required:**
+   - step-up, because §4.2.1 chart edit has none (S1);
+   - a rate limit. A manager can create custodials only in entities they manage, each create is a few rows, and the existing limits are on mail and sign-in paths. If abuse shows, it is a later issue, not a gap in this loop.
 
 **Addendum 1 @ 771690f9: M1 and M2 met, A1 and A3 adopted. Builders may start.**
