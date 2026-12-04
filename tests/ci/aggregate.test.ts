@@ -7,8 +7,10 @@ import { join } from 'node:path';
 import { node, ROOT, wf } from './helpers.ts';
 
 // The jobs ci.yml gates on each filter output, read from the job-level `if:` (the contract REQUIRED must mirror).
+// POLY-184 B1: the backup suite is its own job (`backup`), gated by the backup key; the aggregate requires it.
+const JOBS = ['lint', 'unit', 'e2e', 'db', 'image', 'backup', 'provision', 'deploy-real'];
 const ifOf = (job: string) => `${wf('ci.yml').jobs[job]?.if ?? ''}`;
-const wired = (out: string) => ['lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real'].filter((j) => new RegExp(`needs\\.changes\\.outputs\\.${out}\\b`).test(ifOf(j))).sort();
+const wired = (out: string) => JOBS.filter((j) => new RegExp(`needs\\.changes\\.outputs\\.${out}\\b`).test(ifOf(j))).sort();
 
 type Needs = Record<string, { result: string; outputs: Record<string, string> }>;
 const OUT = ['node', 'layers', 'db', 'image', 'ci', 'e2e', 'provision', 'backup', 'deploy']; // POLY-99: the backup suite key (gated step in the image job)
@@ -22,7 +24,7 @@ const base = (on: string[] = []): Needs => ({
   changes: { result: 'success', outputs: outputsFor(on) },
   guard: { result: 'success', outputs: {} },
   lint: { result: 'skipped', outputs: {} }, unit: { result: 'skipped', outputs: {} }, e2e: { result: 'skipped', outputs: {} },
-  db: { result: 'skipped', outputs: {} }, image: { result: 'skipped', outputs: {} }, provision: { result: 'skipped', outputs: {} }, 'deploy-real': { result: 'skipped', outputs: {} },
+  db: { result: 'skipped', outputs: {} }, image: { result: 'skipped', outputs: {} }, backup: { result: 'skipped', outputs: {} }, provision: { result: 'skipped', outputs: {} }, 'deploy-real': { result: 'skipped', outputs: {} },
 });
 const set = (n: Needs, job: string, result: string): Needs => ({ ...n, [job]: { ...n[job]!, result } });
 const agg = (needs: unknown, raw?: string) => node('aggregate.mjs', { env: { NEEDS: raw ?? JSON.stringify(needs) } }).code;
@@ -33,7 +35,7 @@ describe('aggregate.mjs', () => {
   });
   it('all jobs succeeded with every output true -> green', () => {
     let n = base(OUT);
-    for (const j of ['lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real']) n = set(n, j, 'success');
+    for (const j of JOBS) n = set(n, j, 'success');
     expect(agg(n)).toBe(0);
   });
   it('changes failed (filter error) -> red  [red if: changes result ignored; criterion 1 fail-closed]', () => {
@@ -42,11 +44,11 @@ describe('aggregate.mjs', () => {
   it('changes skipped -> red', () => { expect(agg(set(base(), 'changes', 'skipped'))).not.toBe(0); });
   it('guard failed -> red  [red if: guard not required]', () => { expect(agg(set(base(), 'guard', 'failure'))).not.toBe(0); });
   it('guard skipped -> red  [red if: guard may be skipped]', () => { expect(agg(set(base(), 'guard', 'skipped'))).not.toBe(0); });
-  for (const j of ['lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real']) {
+  for (const j of JOBS) {
     it(`${j} failure -> red`, () => { expect(agg(set(base(), j, 'failure'))).not.toBe(0); });
     it(`${j} cancelled -> red  [red if: only 'failure' is rejected]`, () => { expect(agg(set(base(), j, 'cancelled'))).not.toBe(0); });
   }
-  const keyed: [string, string][] = [['node', 'unit'], ['layers', 'lint'], ['ci', 'lint'], ['image', 'image'], ['db', 'db'], ['e2e', 'e2e'], ['provision', 'provision'], ['backup', 'image'], ['deploy', 'deploy-real']]; // T-real (ruling 3765f358): `deploy` gates one step of the image job, which runs on it
+  const keyed: [string, string][] = [['node', 'unit'], ['layers', 'lint'], ['ci', 'lint'], ['image', 'image'], ['db', 'db'], ['e2e', 'e2e'], ['provision', 'provision'], ['backup', 'image'], ['backup', 'backup'], ['deploy', 'deploy-real']]; // T-real (ruling 3765f358): `deploy` gates one step of the image job, which runs on it
   for (const [out, job] of keyed) {
     it(`output ${out}=true but ${job} skipped -> red (mis-wired if:)  [red if: output->job check removed or mapped wrong]`, () => {
       expect(agg(base([out]))).not.toBe(0);
@@ -57,6 +59,14 @@ describe('aggregate.mjs', () => {
       expect(agg(set(n, job, 'success'))).toBe(0);
     });
   }
+  it('POLY-184 B1: the backup job missing from NEEDS -> red  [red if: `app` does not read the backup job, so a red backup suite would not block the merge]', () => {
+    const n = base();
+    delete n.backup;
+    expect(agg(n)).not.toBe(0);
+  });
+  it('POLY-184 B1: backup=true, the image job green, the backup job skipped -> red  [red if: REQUIRED.backup does not list the backup job]', () => {
+    expect(agg(set(set(base(['backup']), 'image', 'success'), 'backup', 'skipped'))).not.toBe(0);
+  });
   it('unknown result string -> red', () => { expect(agg(set(base(), 'lint', 'weird'))).not.toBe(0); });
   it('a needed job missing from NEEDS -> red', () => {
     const n = base();
@@ -72,7 +82,7 @@ describe('aggregate.mjs', () => {
 
 // POLY-136 item 2 (ruling): one output can gate several jobs; the aggregate checks every one of them.
 describe('aggregate.mjs: every job an output gates (POLY-136 item 2)', () => {
-  const allOk = (on: string[]) => { let n = base(on); for (const j of ['lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real']) n = set(n, j, 'success'); return n; };
+  const allOk = (on: string[]) => { let n = base(on); for (const j of JOBS) n = set(n, j, 'success'); return n; };
   for (const [out, job] of [['node', 'lint'], ['node', 'image'], ['image', 'lint'], ['image', 'unit'], ['node', 'e2e'], ['image', 'e2e']] as const) {
     it(`output ${out}=true but ${job} skipped (the other jobs ran) -> red  [red if: REQUIRED maps ${out} to fewer jobs than ci.yml wires]`, () => {
       expect(agg(set(allOk([out]), job, 'skipped'))).not.toBe(0);
@@ -117,7 +127,7 @@ describe('aggregate.mjs: the changes outputs are validated (POLY-141 C20)', () =
 // POLY-101 B6 (seceng condition 10) and condition 6. A dispatch with a `base` filters a range the caller chooses, so its `app` is
 // never green; and the auth row's two jobs cannot be skipped while their keys are true.
 describe('aggregate.mjs: the auth row cannot be skipped (POLY-101)', () => {
-  const allOk = (on: string[]) => { let n = base(on); for (const j of ['lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real']) n = set(n, j, 'success'); return n; };
+  const allOk = (on: string[]) => { let n = base(on); for (const j of JOBS) n = set(n, j, 'success'); return n; };
   const withBase = (n: Needs, dispatchBase?: string) => node('aggregate.mjs', { env: { NEEDS: JSON.stringify(n), ...(dispatchBase === undefined ? {} : { DISPATCH_BASE: dispatchBase }) } });
   for (const [out, job] of [['node', 'lint'], ['layers', 'lint'], ['db', 'db']] as const) {
     it(`output ${out}=true, ${job} skipped, every other job success -> red naming the key and the job  [red if: REQUIRED drops ${job} from ${out}]`, () => {
