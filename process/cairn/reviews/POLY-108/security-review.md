@@ -88,7 +88,7 @@ Each change is allowed only by the exact amount stated. Any other change to thes
 |---|---|---|
 | `tests/db/ledger-append-only.test.ts:193, 200, 259`, `rows(B)` `[2, 1, 1, 2]` | **yes** | the `ledger_account` element only, `2 → 17` (+15, the seed). The other three elements do not move |
 | `tests/db/pgtap/04_tenancy.sql:68` refuse_truncate count | **yes** | `25 → 26`, and only by `custodial_account_91_no_truncate` |
-| `tests/db/pgtap/11_poly_app_grants.sql` | **yes** | `ledger_account` INSERT gains exactly `nature_class`, `custodial_account_id`, `tax_tag` (7 → 10); its UPDATE stays `name`, `parent_id`. `custodial_account` joins `want_tbl` as `SELECT` and the `role_table_grants` list. `col_allow()` gains exactly 9: those 3, plus 5 `insert:public.custodial_account.*` (`entity_id`, `name`, `institution`, `account_type`, `number_mask`) and 1 `update:public.custodial_account.name`. Nothing for `poly_worker` |
+| `tests/db/pgtap/11_poly_app_grants.sql` | **yes** | `ledger_account` INSERT gains exactly `nature_class`, `custodial_account_id`, `tax_tag` (7 → 10); its UPDATE stays `name`, `parent_id`. `custodial_account` joins `want_tbl` as `SELECT` and the `role_table_grants` list. Nothing for `poly_worker`. (The `col_allow()` change is in `02_rls_catalog.sql`: see Build run 1, row 1.) |
 | definer allowlist (`packages/db/sql/definers.json`, `tests/db/helpers/definers.ts`) | **yes** | exactly one entry, `app.seed_chart()`, owner `poly_journal`, attached to `entity`. `app.refuse_custodial_reparent()` is invoker and is not on it |
 | tests pinning `poly_journal`'s grants (the files listed in §9.2) | **yes, where they pin it** | exactly `INSERT (id, entity_id, number, name, parent_id, class, normal_side, currency, nature_class, tax_tag)` on `ledger_account` and the policy `ledger_account_seed_insert`. No SELECT, UPDATE or DELETE, and no temporary backfill grant left behind (M1). qa's red run lists which files moved |
 | `tests/infra/backup/ledger-check.test.ts:70, 76` | **yes** | `18 → 20`, with the two list entries and fault texts of S3.4 |
@@ -118,5 +118,45 @@ The gate in `apps/web/src/hooks.server.ts` covers both routes by prefix (`isApi`
 5. **Not required:**
    - step-up, because §4.2.1 chart edit has none (S1);
    - a rate limit. A manager can create custodials only in entities they manage, each create is a few rows, and the existing limits are on mail and sign-in paths. If abuse shows, it is a later issue, not a gap in this loop.
+
+
+## Build run 1
+
+Read from backend-108's log of all `tests/db` on its local build 76f6aa48 (`/Users/mosko/Projects/polycarpic/.claude/worktrees/backend-108/temp/db-all.log`): 13 of 90 files and 28 tests red. Every failure is classed below.
+
+### Must rule: the R11 mutant now green on the fault
+
+`tests/db/ledger-migration.test.ts:84-89`, "REVOKE of the entity grant removed". The mutant cuts 0034's `REVOKE … public.entity … poly_journal`, then checks the end state after every migration. 0036 grants poly_journal the same entity read for its backfill and revokes it, so the end state is clean and the guard test passes on the fault. **Not accepted as is.** The form:
+
+- **R11 reads 0034 alone.** The R11 block (the end-state test at :74 and both mutants at :84 and :91) runs the migrations through 0034 and stops there, as its title says ("the cleanup is cut from 0034"). The mutant is then red on the fault again. The DROP POLICY mutant stays red either way (0036's policy is `entity_seed_backfill`, a different name), but it moves with the block so that both mutants test the same thing.
+- **0036 gets the same pair of its own,** checked after 0036 with 0034 intact. `violations()` gains the M1 pins: poly_journal holds no SELECT on `ledger_account` (table or any column), and no policy named `%_backfill` exists on `entity` or `ledger_account`. Four mutants, each cut from 0036 only, each red:
+  - the REVOKE of the entity read;
+  - the REVOKE of the `ledger_account` read;
+  - the DROP of `entity_seed_backfill`;
+  - the DROP of `ledger_account_seed_backfill`.
+
+  A fifth case: 0036's end state is clean on the real files.
+- **0036 does not change** for this: re-granting and revoking within the file is the ruled form (Addendum 1 M1).
+- One mutant that cuts the REVOKE from both files is not enough. It shows that "some revoke" happens, not that each file cleans up after itself.
+
+### Existing tests beyond §9.2
+
+| Test | Red because | Ruling | Exact allowed move |
+|---|---|---|---|
+| `pgtap/02_rls_catalog.sql` test 21 (C-13 real chain: `ledger_account`, `custodial_account` `column_grant_not_allowlisted`) and test 102 (canaries dropped) | `col_allow()` (:26-40) does not name the new poly_app column grants | **yes** | `col_allow()` gains exactly 9 entries: `insert:public.ledger_account.nature_class`, `…custodial_account_id`, `…tax_tag`; `insert:public.custodial_account.entity_id`, `…name`, `…institution`, `…account_type`, `…number_mask`; `update:public.custodial_account.name`. No exemption, no reason entry. Test 102 then passes unedited |
+| `pgtap/11_poly_app_grants.sql` tests 2, 4, 12, 13 | the want lists lack `custodial_account` | **yes** | `custodial_account` is pinned exactly as `ledger_account` already is: in test 2's table list as `SELECT`; in test 4 the same per-column entries `ledger_account` has, for SELECT on every column, INSERT on the 5, UPDATE on `name`; in test 12's array and test 13's `NOT IN` list, `public.custodial_account`. `ledger_account` gains only its 3 INSERT columns. Titles may name the new table; nothing removed |
+| `pgtap/11_poly_app_grants.sql` tests 17, 18 (canaries) | test 2's want list, as above | **no edit** | they pass once tests 2 and 4 are updated; the canary SQL and its expected `qa_canary_149` stay as they are |
+| `sign-in-controls-pins.test.ts:18` "control: no plant, no failure" | 11 is red unplanted | **no edit** | it passes once 11 is updated |
+| `ledger-numbering.test.ts:240-249` "each poly_journal trigger function is attached only to its intended table" | `seed_chart` is not in `allowed`, so it falls into the default `['journal_line']` | **yes** | `allowed` gains exactly `seed_chart: ['entity']`. The fallback and `toBeGreaterThanOrEqual(5)` stay. `refuse_custodial_reparent` is invoker, owned by poly_owner, so it is not in this map |
+| `matrix.test.ts:46` and `:78` (reverse coverage, canary) and `ledger-matrix.test.ts:34` | `public.custodial_account` is in no matrix row | **no edit** | they pass when the architect adds `custodial_account` to `read-books` and `chart-rules-edit` in `permission-matrix.json` (O10, POLY-108b). No exemption or unlisted entry for it |
+| `pgtap/04_tenancy.sql` test 18 and `ledger-append-only.test.ts:192, 193, 200, 259` | as §9.2 | **yes**, as §9.2 | `25 → 26`; the fourth element `2 → 17` only. Line 192, `rows(A)`, moves the same way, since entity A is seeded as B is |
+
+### Red for reasons outside the rulings (no ruling needed; for the lead to route)
+
+- **`web-server*.test.ts`, `web-server-start.test.ts` (10), `ops-hardening.test.ts` S-7(b).** `apps/web/build/handler.js is missing`. The worktree has no web build. These are not build results. They are rerun after `pnpm --filter @poly/web build`. The S-7(b) crash case most likely shares the cause (unverified until the rerun).
+- **`custodial-seed.test.ts`.** These are qa's new tests, not existing ones, and the build looks right:
+  - **The `search_path` row is a harness misread.** The array's text form of the element `search_path=""` is `{"search_path=\"\""}`, which is what the log shows. The pin in `ledger-numbering.test.ts:230` reads the same catalog with `proconfig @> ARRAY['search_path=""']` and passed for `seed_chart`. qa uses that form.
+  - **The `null` vs `""` rows** are psql's `-tA` printing NULL as empty. qa reads with a NULL marker (`\pset null`) or `coalesce`.
+- **`custodial-tables.test.ts` purge case.** The fixture's superuser `INSERT INTO public.entity` meets `app.seat_creator()`'s `42501 no user in context`. That is a fixture defect: entity fixtures go through the helper the ledger tests use. Note that the scratch entities must exist before the assertion, as `ledger-append-only` builds them.
 
 **Addendum 1 @ 771690f9: M1 and M2 met, A1 and A3 adopted. Builders may start.**
