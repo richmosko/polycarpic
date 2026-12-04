@@ -25,3 +25,9 @@ Follow-ups from the POLY-107 loop on the restore drill's ledger check (DR9, DR12
 - [ ] The CI `backup` job took 13 min 56 s on run 47306724790 (about 8 min before) and is now the longest job; bring it back under the next-longest job or record why not.
 - [ ] `tests/infra/backup` sits outside `tsc` and eslint; a slip there shows only at run time.
 - [ ] POLY-116's drill gate accepts exit 0 only, which cannot happen before POLY-109 gives DR12 a verifier; note the dependency on POLY-116.
+
+## Comments
+
+### @team-lead — 2026-12-04
+
+Principal's ruling, 2026-12-04: **move**. R15a's L5 (newest entry within 20 minutes) is dropped from DR9; its purpose (no recent WAL lost) moves to DR4's restore-point check (replayed WAL end within archive_timeout of T). Not decided here: the exact DR4 wording and result texts, which seceng rules when POLY-190 is built. Until then the drill is as merged: a quiet or empty ledger ends `DRILL FAILED: DR9`.
