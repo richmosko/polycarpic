@@ -6,7 +6,7 @@
 
 ## Current Phase
 
-**Phase:** Implement — milestone `POLY-M1` Foundations closed 2026-12-02 by POLY-106 (PR [#190](https://github.com/richmosko/polycarpic/pull/190)); the next milestone is not started (`POLY-M2` is next in order). POLY-M1 was (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
+**Phase:** Implement — milestone `POLY-M1` Foundations closed 2026-12-02 by POLY-106 (PR [#190](https://github.com/richmosko/polycarpic/pull/190)); `POLY-M2` (Ledger, Import & Dashboard) started 2026-12-04 with POLY-107. POLY-M1 was (L0 platform, L1 identity & tenancy, L6 app shell; `process/cairn/milestones/POLY-M1.md`). Plan gate approved 2026-11-09 (POLY-127): ARCH v1.11, SECURITY v1.4, INFRA v1.2 and DESIGN v0.17 were approved at the gate; current versions are in each doc's header. `POLY-C` closed and archived. The first session's issues (POLY-76, 82, 83, 84, 85) are done; the look-and-feel reference is DESIGN's styled screens (`docs/DESIGN/styled-screens/`).  
 **Started:** 2026-11-09  
 **Driver agent:** backend-lead (qa-engineer drives Validate)  
 **Gate criteria:** _see [`WORKFLOW.md`](WORKFLOW.md)_
@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-131 (Layer lint follow-ups) merged 2026-12-04 via PR [#195](https://github.com/richmosko/polycarpic/pull/195) — ARCH v1.42.3, SECURITY v1.34.0; follow-ups on POLY-188._
+_None. POLY-107 (Ledger core) merged 2026-12-04 via PR [#196](https://github.com/richmosko/polycarpic/pull/196) — ARCH 1.43.3, SECURITY 1.36.0, INFRA 1.3.59; follow-ups on POLY-189 (ledger) and POLY-190 (restore drill)._
 
-- **Next:** the start of POLY-M2. Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-188 (two stated limits of the layer lint), POLY-185 (web tidy-ups). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
+- **Next:** the Principal's ruling on the restore drill's 20-minute check (POLY-190: as built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); then the rest of POLY-M2 in its order (POLY-108, POLY-109, POLY-130, POLY-64). Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-188 (two stated limits of the layer lint), POLY-185 (web tidy-ups). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 

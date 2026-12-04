@@ -259,3 +259,82 @@ scratch_report() {
   echo "scratch container: $SC"
   echo "connect: docker exec -it $SC psql -U postgres"
 }
+
+# The drill's ledger checks (POLY-107, security-conditions R15/R15a), in restore-lib.sh so drill.sh and the tests can source it (which plant a database in a
+# running Postgres container and call ledger_check on it; LEDGER_DB names the database, default polycarpic). No side effects on sourcing.
+# The caller defines `res <PASS|FAIL|SKIP> <id> <text>`, which writes the result line.
+#   ledger_exists <container>                       prints 1 when any of the four ledger tables is in public, else 0
+#   ledger_check <dump|base> <container> <T> [why]  one DR9 line; <T> is the drill start or the --before cutoff (UTC ISO), <why> its name in the L5 text
+
+# ---- the ledger checks (POLY-107, security-conditions R15/R15a): DR9 on each restored instance as postgres (RLS does not hide rows), DR12 the hash chain.
+LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
+# the ruled triggers, table:name; every one is ENABLE ALWAYS (a superuser in replica mode must be refused too)
+LEDGER_TRIGGERS='journal_entry:journal_entry_05_refuse journal_entry:journal_entry_90_append_only journal_entry:journal_entry_91_no_truncate
+journal_line:journal_line_05_refuse journal_line:journal_line_90_append_only journal_line:journal_line_91_no_truncate
+entity_journal_counter:entity_journal_counter_05_refuse entity_journal_counter:entity_journal_counter_90_append_only entity_journal_counter:entity_journal_counter_91_no_truncate
+ledger_account:ledger_account_05_refuse ledger_account:ledger_account_90_append_only ledger_account:ledger_account_91_no_truncate
+entity:entity_90_journal_counter journal_line:journal_line_10_open_entry journal_entry:journal_entry_10_stamp
+journal_entry:journal_entry_20_lines journal_entry:journal_entry_30_mirror journal_line:journal_line_20_balanced'
+# ledger_exists <container>: 1 when any ledger table is in the catalog
+ledger_exists() { # an unreadable catalog counts as "a ledger is there", so a broken instance never reads as an empty one
+  local out
+  out=$(docker exec -i "$1" psql -U postgres -X -tA -d "${LEDGER_DB:-polycarpic}" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in ('journal_entry','journal_line','ledger_account','entity_journal_counter')") || { echo 1; return; }
+  case "$out" in 0) echo 0 ;; *) echo 1 ;; esac
+}
+# ledger_check <dump|base> <container>: one DR9 line for the instance; L0 to L4, and L5 on the base only (the dump is a nightly snapshot)
+ledger_check() {
+  local inst=$1 c=$2 LEDGER_T=$3 LEDGER_TWHY=${4:-drill start} mode bad='' P0='' P1='' P2='' P3='' P4='' P5='' U1=0 U2=0 U3=0 U4=0 U5=0 missing n e entries lines k tb want t m newest verdict mins
+  # q never fails the shell: a psql or docker error is the text ?ERR, and each consumer turns it into its own "could not be read" part (a drill under set -e must still print its DR9 line)
+  q() { docker exec -i "$c" psql -U postgres -X -tA -d "${LEDGER_DB:-polycarpic}" -c "$1" || echo '?ERR'; }
+  # part <n> <text>: adds a part to sub-check n; unread <n>: sub-check n could not be read, which replaces all of its parts
+  part() { case "$1" in 0) P0=${P0:+$P0; }$2 ;; 1) P1=${P1:+$P1; }$2 ;; 2) P2=${P2:+$P2; }$2 ;; 3) P3=${P3:+$P3; }$2 ;; 4) P4=${P4:+$P4; }$2 ;; 5) P5=${P5:+$P5; }$2 ;; esac; }
+  unread() { case "$1" in 1) U1=1 ;; 2) U2=1 ;; 3) U3=1 ;; 4) U4=1 ;; 5) U5=1 ;; esac; }
+  # chk <label> <sql> <format with %s for the count>: a count other than 0 adds the part; an unreadable one marks the sub-check unreadable
+  chk() { local n; n=$(q "$2"); case "$n" in '' | *[!0-9]*) unread "${1#L}" ;; 0) ;; *) part "${1#L}" "${3//%s/$n}" ;; esac; }
+  missing=$(q "select concat_ws(', ', $(for t in $LEDGER_TABLES; do printf "case when to_regclass('public.%s') is null then 'public.%s' end, " "$t" "$t"; done | sed 's/, $//'))")
+  if [ "$missing" = '?ERR' ]; then res FAIL DR9 "$inst: L0 could not be read; newest entry unknown"; return; fi
+  if [ -n "$missing" ]; then res FAIL DR9 "$inst: the restored database has no $missing, so there is nothing to check"; return; fi
+  chk L1 "select count(*) from (select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0) x" 'L1 %s entries do not balance or have fewer than two lines'
+  if [ -n "$P1" ]; then
+    q "select e.id from public.journal_entry e left join public.journal_line l on l.entry_id = e.id group by e.id having count(l.id) < 2 or sum(l.base_amount) <> 0" >&2
+  fi
+  chk L2 "select count(*) from (select entity_id from public.journal_line group by entity_id having sum(base_amount) <> 0) x" 'L2 %s entities have a non-zero trial balance'
+  chk L3 "select count(*) from (select entity_id from public.journal_entry group by entity_id having min(journal_number) <> 1 or max(journal_number) <> count(*) or count(distinct journal_number) <> count(*)) x" 'L3 numbers are not 1..n without a gap in %s entities'
+  chk L3 "select count(*) from public.entity en where en.purged_at is null and not exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id)" 'L3 %s live entities have no counter row'
+  chk L3 "select count(*) from public.entity_journal_counter k join public.entity en on en.id = k.entity_id where en.purged_at is null and k.last_number <> coalesce((select max(journal_number) from public.journal_entry j where j.entity_id = k.entity_id), 0)" 'L3 the counter is not in step with the newest number in %s entities'
+  chk L3 "select count(*) from public.entity en where en.purged_at is not null and (exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id) or exists (select 1 from public.journal_entry j where j.entity_id = en.id))" 'L3 %s tombstoned entities hold a counter row or journal rows'
+  k=0; missing=''
+  for t in $LEDGER_TRIGGERS; do
+    want=${t#*:}; tb=${t%%:*}
+    mode=$(q "select coalesce((select tgenabled::text from pg_trigger where tgrelid = 'public.$tb'::regclass and tgname = '$want' and not tgisinternal), 'absent')")
+    case "$mode" in
+      A) k=$((k + 1)) ;;
+      D | O | R | absent) missing="${missing:+$missing, }$tb.$want (mode $mode)" ;;
+      *) unread 4 ;;
+    esac
+  done
+  if [ -n "$missing" ]; then part 4 "L4 a ledger trigger is missing or not ENABLE ALWAYS: $missing"; fi
+  e=$(q "select count(*) from public.entity where purged_at is null"); entries=$(q "select count(*) from public.journal_entry"); lines=$(q "select count(*) from public.journal_line")
+  case "$e/$entries/$lines" in *[!0-9/]* | */ | *//* | /*) part 0 "L0 could not be read" ;; esac
+  # L5 (R15a): the newest entry within [T - 20 min, T + 5 min]; the base only. min is minutes before T (negative: after).
+  # the window edges are inclusive and compared on full timestamps; <m> is whole minutes, never negative: rounded down in a PASS, up in a FAIL
+  IFS='|' read -r newest mfl mce dir verdict < <(q "select coalesce(to_char(max(created_at) at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), 'none'), coalesce(floor(abs(extract(epoch from (timestamptz '$LEDGER_T' - date_trunc('second', max(created_at))))) / 60)::text, ''), coalesce(ceil(abs(extract(epoch from (timestamptz '$LEDGER_T' - date_trunc('second', max(created_at))))) / 60)::text, ''), case when max(created_at) < timestamptz '$LEDGER_T' then 'before' else 'after' end, case when max(created_at) is null then 'none' when max(created_at) < timestamptz '$LEDGER_T' - interval '20 minutes' then 'old' when max(created_at) > timestamptz '$LEDGER_T' + interval '5 minutes' then 'future' else 'ok' end from public.journal_entry") || true
+  m=''
+  case "$verdict" in ok | old | future | none) ;; *) unread 5; newest=unknown ;; esac
+  if [ "$inst" = base ] && [ "$U5" = 0 ]; then
+    case "$verdict" in
+      ok) m=" ($mfl min $dir $LEDGER_T, $LEDGER_TWHY)" ;;
+      old) part 5 "L5 newest entry $newest is $mce min before $LEDGER_T ($LEDGER_TWHY), beyond the 20-minute window" ;;
+      future) part 5 "L5 newest entry $newest is $mce min after $LEDGER_T ($LEDGER_TWHY)" ;;
+      none) part 5 "L5 no journal entries, so the 20-minute window cannot be checked (newest entry none)" ;;
+    esac
+  fi
+  # assemble in order L0 to L5; an unreadable sub-check shows once and replaces its parts
+  for t in 0 1 2 3 4 5; do
+    case "$t" in 0) n=$P0 ; mode=0 ;; 1) n=$P1; mode=$U1 ;; 2) n=$P2; mode=$U2 ;; 3) n=$P3; mode=$U3 ;; 4) n=$P4; mode=$U4 ;; 5) n=$P5; mode=$U5 ;; esac
+    if [ "$mode" = 1 ]; then n="L$t could not be read"; fi
+    if [ -n "$n" ]; then bad="${bad:+$bad; }$n"; fi
+  done
+  if [ -n "$bad" ]; then res FAIL DR9 "$inst: $bad; newest entry $newest"
+  else res PASS DR9 "$inst: $e entities, $entries entries, $lines lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, $k ledger triggers armed; newest entry $newest$m"; fi
+}

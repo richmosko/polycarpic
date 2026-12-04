@@ -232,6 +232,20 @@
       "when": 1796180007113,
       "tag": "0032_notice_offer_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796361449205,
+      "tag": "0033_ledger_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796361517532,
+      "tag": "0034_ledger_rules",
+      "breakpoints": true
     }
   ]
 }

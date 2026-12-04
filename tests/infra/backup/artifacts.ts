@@ -52,8 +52,8 @@ export function plantObject(fake: Fake, major: string, dir: Dir, name: string, d
 }
 
 /** The real sets the globalSetup took (A nightly, B later poisoned nightly, P premigration, WAL) and the poison string. Read-only fixture files. */
-export function fixtures(): { A: Files; B: Files; P: Files; WAL: Files; poison: string } {
+export function fixtures(): { A: Files; B: Files; P: Files; WAL: Files; F: Files; WALF: Files; poison: string } {
   const root = process.env.POLY99_FIXTURES!;
   const load = (d: string): Files => Object.fromEntries(readdirSync(join(root, d)).map((n) => [n, readFileSync(join(root, d, n))]));
-  return { A: load('A'), B: load('B'), P: load('P'), WAL: load('WAL'), poison: readFileSync(join(root, 'poison'), 'utf8') };
+  return { A: load('A'), B: load('B'), P: load('P'), WAL: load('WAL'), F: load('F'), WALF: load('WALF'), poison: readFileSync(join(root, 'poison'), 'utf8') };
 }

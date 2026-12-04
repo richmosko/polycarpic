@@ -89,7 +89,7 @@ const CASES: [string[], string[], string][] = [
   [['tests/db/docker/Dockerfile'], ['db', 'e2e'], 'tests/db/docker dropped from `e2e`'],
   [['apps/migrate/x.ts'], ['node', 'db', 'e2e'], 'apps/migrate dropped from `e2e`'],
   [['tests/db/a.test.ts'], ['db'], '`e2e` widened to all of tests/db'],
-  [['docs/PRD/index.html', 'packages/ledger/src/a.ts'], ['node'], 'a docs path anywhere in the list suppressing the code path'],
+  [['docs/PRD/index.html', 'packages/ledger/src/a.ts'], ['node', 'db'], 'a docs path anywhere in the list suppressing the code path (as-was {node}; packages/ledger joined the tenancy db paths at f89b770a because tests/db imports it)'],
 ];
 
 describe('changes.mjs filter table', () => {

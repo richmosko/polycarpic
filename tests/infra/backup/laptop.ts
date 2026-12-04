@@ -45,7 +45,7 @@ export function laptop(s: Stack, fake?: Fake): Laptop {
   // age is a logging wrapper; the scratch containers get a --label so a test can find and remove its own
   // POLY99_SCRATCH_FAIL=1 makes `docker run` (the scratch start) fail at once after it is logged: a case that only needs to see whether the script GOT to the
   // scratch (a refusal exits before it; a mutant without the check reaches it) never pays for a real restore (ruling Guards @ 2bf5a6ba).
-  w(join(bin, 'docker'), `#!/bin/bash\nprintf '%s\\n' "$*" >> '${dockerLog}'\nif [ "$1" = run ] && [ -n "\${POLY99_SCRATCH_FAIL:-}" ]; then echo "docker: scratch start refused by the test shim" >&2; exit 125; fi\nexec '${realDocker}' "$@"\n`);
+  w(join(bin, 'docker'), `#!/bin/bash\nprintf '%s\\n' "$*" >> '${dockerLog}'\nif [ "$1" = run ] && [ -n "\${POLY99_SCRATCH_FAIL:-}" ]; then echo "docker: scratch start refused by the test shim" >&2; exit 125; fi\n# POLY-107e (D1): POLY107_FAIL_ON=<text> makes the POLY107_FAIL_NTH-th docker call whose arguments contain <text> fail like a psql error (exit 2), once; every other call goes through\nif [ -n "\${POLY107_FAIL_ON:-}" ] && [[ "$*" == *"$POLY107_FAIL_ON"* ]]; then n=$(cat '${dir}/failn' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '${dir}/failn'; if [ "$n" = "\${POLY107_FAIL_NTH:-1}" ]; then echo 'psql: simulated failure' >&2; exit 2; fi; fi\nexec '${realDocker}' "$@"\n`);
   w(join(bin, 'age'), `#!/bin/bash\nprintf '%s\\n' "$*" >> '${ageLog}'\nexec '${realAge}' "$@"\n`);
   w(join(bin, 'fdesetup'), `#!/bin/bash\nexit "$(cat '${join(dir, 'fde')}')"\n`);
   w(join(bin, 'uname'), `#!/bin/bash\nif [ "$1" = "-s" ] || [ $# = 0 ]; then echo Darwin; else exec /usr/bin/uname "$@"; fi\n`);
@@ -67,7 +67,7 @@ export function laptop(s: Stack, fake?: Fake): Laptop {
     dir, infra, log, dockerLog, ageLog, boxDir, identity, credential,
     sshLog: () => read(log), ageCalls: () => read(ageLog).split('\n').filter(Boolean), dockerCalls: () => read(dockerLog).split('\n').filter(Boolean),
     setFdesetup: (code) => writeFileSync(join(dir, 'fde'), String(code)),
-    resetLogs: () => { for (const f of [log, dockerLog, ageLog]) writeFileSync(f, ''); },
+    resetLogs: () => { for (const f of [log, dockerLog, ageLog]) writeFileSync(f, ''); rmSync(join(dir, 'failn'), { force: true }); },
     setBox: (o) => {
       rmSync(join(boxDir, 'premigration'), { recursive: true, force: true }); mkdirSync(join(boxDir, 'premigration'), { recursive: true });
       for (const [n, b] of Object.entries(o.files ?? {})) writeFileSync(join(boxDir, 'premigration', n), b);

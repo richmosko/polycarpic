@@ -66,6 +66,7 @@ scratch_warn_existing
 
 RESULTS=$WORK/results; : > "$RESULTS"
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+LEDGER_T=${BEFORE_ISO:-$START}; LEDGER_TWHY=$([ -n "$BEFORE_ISO" ] && echo '--before' || echo 'drill start')
 # res <PASS|FAIL|SKIP> <id> <text>
 res() { printf '%s %s %s\n' "$1" "$2" "$3" | tee -a "$RESULTS" | clean; }
 skip_rest() { local id; for id in "$@"; do res SKIP "$id" "$SKIPWHY"; done; }
@@ -92,7 +93,7 @@ if [ -n "$FAILED_ID" ]; then
   for id in DR1 DR2 DR11; do
     [ "$id" = "$FAILED_ID" ] || res SKIP "$id" "$SKIPWHY"
   done
-  skip_rest DR3 DR4 DR5 DR6 DR7 DR8 DR9
+  skip_rest DR3 DR4 DR5 DR6 DR7 DR8 DR9 DR12
 else
   dr1=''
   if [ "${STRAY_N:-0}" != 0 ]; then dr1="$STRAY_N stray objects in the bucket (names that are not <instance>/<major>/<dir>/<name>: the put-only key wrote them)"; fi
@@ -173,16 +174,28 @@ else
     else
       res FAIL DR8 "a public.session row lacks its app.session_handle row"
     fi
-    # ---- DR9: the ledger checks wait for a ledger
-    if [ "$(psql_in "$c" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relname in ('journal_entry','journal_entries','ledger_entry') and n.nspname in ('public','app','ledger')")" = 0 ]; then
-      res SKIP DR9 "the schema has no ledger yet (trial balance, hash chain, newest entry)"
-    else
-      res FAIL DR9 "a ledger table exists but the ledger checks are not implemented in this drill"
-    fi
   else
     SKIPWHY="not run: the dump restore failed"
     res FAIL DR8 "there is no restored dump instance to count sessions in (the dump restore failed; a data-only or partial load leaves nothing to check)"
-    skip_rest DR9
+  fi
+  # ---- DR9: ledger integrity, one line per instance; DR12: the hash chain (C-24) until POLY-109 verifies it
+  hasl_dump=0 hasl_base=0
+  if [ -n "$SC_DUMP" ]; then hasl_dump=$(ledger_exists "$SC_DUMP" || echo 1); fi
+  if [ -n "$SC_BASE" ]; then hasl_base=$(ledger_exists "$SC_BASE" || echo 1); fi
+  for which in dump base; do
+    if [ "$which" = dump ]; then c=$SC_DUMP; else c=$SC_BASE; fi
+    if [ -z "$c" ]; then res FAIL DR9 "$which: no restored instance to check"
+    elif [ "$hasl_dump" = 0 ] && [ "$hasl_base" = 0 ]; then res SKIP DR9 "$which: the schema has no ledger yet (balance, numbering and trigger checks)"
+    else ledger_check "$which" "$c" "$LEDGER_T" "$LEDGER_TWHY"; fi
+  done
+  chain=f
+  for c in $SC_DUMP $SC_BASE; do
+    if [ "$(psql_in "$c" -c "select to_regclass('public.journal_chain') is not null")" != f ]; then chain=t; fi
+  done
+  if [ "$chain" = f ]; then
+    res SKIP DR12 "no hash chain yet (C-24, POLY-109): the restored ledger's history is not verified; DR9 checks balance and numbering only, which a consistent superuser edit passes"
+  else
+    res FAIL DR12 "a hash-chain table exists but the chain verifier is not in this drill"
   fi
 fi
 
@@ -199,16 +212,29 @@ else
 fi
 
 # F6: every check must have a result line; DR5 and DR6 one per instance. A check that did not run is a FAIL, never a silent pass.
-# F8: a SKIP exempts DR9 only (no ledger yet). A SKIP of any other id with no FAIL anywhere in the run is itself a FAIL, so exit 3 is reached
-# only when the skipped set is exactly DR9; a SKIP that follows a FAIL is that failure's fallout.
+# F8: a SKIP of DR9 is accepted only when neither restored catalog has a ledger table, a SKIP of DR12 only when neither has public.journal_chain. A SKIP of any
+# other id, or one the catalog does not bear out, with no FAIL anywhere in the run is itself a FAIL; a SKIP that follows a FAIL is that failure's fallout.
 anyfail=$(awk '$1 == "FAIL" { n++ } END { print n + 0 }' "$RESULTS")
-for id in DR1 DR2 DR3 DR4 DR5 DR6 DR7 DR8 DR9 DR10 DR11; do
+cat_ledger=1 cat_chain=1 # unknown (no dump instance): no exemption
+if [ -n "$SC_DUMP" ] && [ -n "$SC_BASE" ]; then
+  cat_ledger=0 cat_chain=0
+  for c in "$SC_DUMP" "$SC_BASE"; do
+    [ "$(ledger_exists "$c" 2> /dev/null || echo 1)" = 0 ] || cat_ledger=1
+    [ "$(psql_in "$c" -c "select (to_regclass('public.journal_chain') is not null)::int" 2> /dev/null || echo 1)" = 0 ] || cat_chain=1
+  done
+fi
+for id in DR1 DR2 DR3 DR4 DR5 DR6 DR7 DR8 DR9 DR10 DR11 DR12; do
   need=1
-  case "$id" in DR5 | DR6) need=2 ;; esac
+  case "$id" in DR5 | DR6 | DR9) need=2 ;; esac
   have=$(awk -v i="$id" '$2 == i && $1 != "SKIP" { n++ } END { print n + 0 }' "$RESULTS")
   skipped=$(awk -v i="$id" '$2 == i && $1 == "SKIP" { n++ } END { print n + 0 }' "$RESULTS")
   if [ "$have" -lt "$need" ] && [ "$skipped" = 0 ]; then res FAIL "$id" "$id did not run"; fi
-  if [ "$id" != DR9 ] && [ "$skipped" != 0 ] && [ "$anyfail" = 0 ]; then res FAIL "$id" "$id skipped without a failure"; fi
+  if [ "$skipped" != 0 ] && [ "$anyfail" = 0 ]; then
+    exempt=0
+    if [ "$id" = DR9 ] && [ "$cat_ledger" = 0 ]; then exempt=1; fi
+    if [ "$id" = DR12 ] && [ "$cat_chain" = 0 ]; then exempt=1; fi
+    if [ "$exempt" = 0 ]; then res FAIL "$id" "$id skipped without a failure"; fi
+  fi
 done
 fails=$(awk '$1 == "FAIL" { print $2 }' "$RESULTS" | sort -u | tr '\n' ' ' | sed 's/ $//; s/ /, /g')
 skips=$(awk '$1 == "SKIP" { print $2 }' "$RESULTS" | sort -u | tr '\n' ' ' | sed 's/ $//; s/ /, /g')

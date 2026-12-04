@@ -1,0 +1,105 @@
+// The ledger tables (ARCH §3.1, §3.2; POLY-107 ruling §1, §2.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY,
+// policies, grants, functions and triggers are hand-written in 0034_ledger_rules.sql, because the functions need these tables first.
+import { sql } from 'drizzle-orm';
+import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { user } from './auth.ts';
+import { entity } from './tenancy.ts';
+
+const tstz = (name: string) => timestamp(name, { withTimezone: true });
+const xid8 = customType<{ data: string }>({ dataType: () => 'xid8' });
+
+export const ledgerAccount = pgTable(
+  'ledger_account',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull().references(() => entity.id),
+    createdAt: tstz('created_at').defaultNow().notNull(),
+    number: text('number').notNull(),
+    name: text('name').notNull(),
+    parentId: uuid('parent_id'),
+    class: text('class').notNull(),
+    normalSide: text('normal_side').notNull(),
+    currency: text('currency').notNull(),
+  },
+  (t) => [
+    unique('ledger_account_entity_id_id_key').on(t.entityId, t.id),
+    unique('ledger_account_entity_id_number_key').on(t.entityId, t.number),
+    foreignKey({ name: 'ledger_account_parent_fk', columns: [t.entityId, t.parentId], foreignColumns: [t.entityId, t.id] }),
+    check('ledger_account_number_check', sql`char_length(${t.number}) BETWEEN 1 AND 20`),
+    check('ledger_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 120`),
+    check('ledger_account_class_check', sql`${t.class} IN ('asset','liability','equity','income','expense')`),
+    check('ledger_account_normal_side_check', sql`${t.normalSide} IN ('debit','credit')`),
+    check('ledger_account_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+  ],
+).enableRLS();
+
+export const entityJournalCounter = pgTable(
+  'entity_journal_counter',
+  {
+    entityId: uuid('entity_id').primaryKey().references(() => entity.id),
+    lastNumber: bigint('last_number', { mode: 'bigint' }).notNull().default(sql`0`),
+  },
+  (t) => [check('entity_journal_counter_last_number_check', sql`${t.lastNumber} >= 0`)],
+).enableRLS();
+
+export const journalEntry = pgTable(
+  'journal_entry',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull().references(() => entity.id),
+    journalNumber: bigint('journal_number', { mode: 'bigint' }).notNull(),
+    postingDate: date('posting_date', { mode: 'string' }).notNull(),
+    description: text('description').notNull(),
+    actorKind: text('actor_kind').notNull(),
+    actorId: uuid('actor_id').notNull().references(() => user.id),
+    reversesEntryId: uuid('reverses_entry_id'),
+    replacesEntryId: uuid('replaces_entry_id'),
+    sourceRef: text('source_ref'),
+    createdTxid: xid8('created_txid').notNull(),
+    createdAt: tstz('created_at').defaultNow().notNull(),
+  },
+  (t) => [
+    unique('journal_entry_entity_id_journal_number_key').on(t.entityId, t.journalNumber),
+    unique('journal_entry_entity_id_id_key').on(t.entityId, t.id),
+    unique('journal_entry_reverses_entry_id_key').on(t.reversesEntryId),
+    unique('journal_entry_replaces_entry_id_key').on(t.replacesEntryId),
+    foreignKey({ name: 'journal_entry_reverses_fk', columns: [t.entityId, t.reversesEntryId], foreignColumns: [t.entityId, t.id] }),
+    foreignKey({ name: 'journal_entry_replaces_fk', columns: [t.entityId, t.replacesEntryId], foreignColumns: [t.entityId, t.id] }),
+    check('journal_entry_journal_number_check', sql`${t.journalNumber} >= 1`),
+    check('journal_entry_posting_date_check', sql`isfinite(${t.postingDate})`),
+    check('journal_entry_description_check', sql`char_length(${t.description}) <= 500`),
+    check('journal_entry_actor_kind_check', sql`${t.actorKind} IN ('user','rule','system')`),
+    check('journal_entry_source_ref_check', sql`char_length(${t.sourceRef}) <= 200`),
+    check('journal_entry_one_link_check', sql`num_nonnulls(${t.reversesEntryId}, ${t.replacesEntryId}) <= 1`),
+    check('journal_entry_not_self_check', sql`${t.reversesEntryId} <> ${t.id} AND ${t.replacesEntryId} <> ${t.id}`),
+  ],
+).enableRLS();
+
+export const journalLine = pgTable(
+  'journal_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entryId: uuid('entry_id').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    lineNo: integer('line_no').notNull(),
+    accountId: uuid('account_id').notNull(),
+    currency: text('currency').notNull(),
+    nativeAmount: numeric('native_amount', { precision: 20, scale: 4, mode: 'string' }).notNull(),
+    baseAmount: numeric('base_amount', { precision: 20, scale: 4, mode: 'string' }).notNull(),
+    fxRate: numeric('fx_rate', { precision: 20, scale: 10, mode: 'string' }),
+    memo: text('memo'),
+  },
+  (t) => [
+    unique('journal_line_entry_id_line_no_key').on(t.entryId, t.lineNo),
+    foreignKey({ name: 'journal_line_entry_fk', columns: [t.entityId, t.entryId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
+    foreignKey({ name: 'journal_line_account_fk', columns: [t.entityId, t.accountId], foreignColumns: [ledgerAccount.entityId, ledgerAccount.id] }),
+    index('journal_line_account_idx').on(t.entityId, t.accountId),
+    check('journal_line_line_no_check', sql`${t.lineNo} BETWEEN 1 AND 500`),
+    check('journal_line_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check('journal_line_native_amount_nan_check', sql`${t.nativeAmount} <> 'NaN'`),
+    check('journal_line_native_amount_nonzero_check', sql`${t.nativeAmount} <> 0`),
+    check('journal_line_base_amount_nan_check', sql`${t.baseAmount} <> 'NaN'`),
+    check('journal_line_fx_rate_check', sql`${t.fxRate} > 0 AND ${t.fxRate} <> 'NaN'`),
+    check('journal_line_memo_check', sql`char_length(${t.memo}) <= 500`),
+  ],
+).enableRLS();

@@ -197,8 +197,39 @@
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
+      "probe": [
+        {
+          "op": "insert",
+          "table": "public.journal_entry",
+          "sql": "insert into public.journal_entry (entity_id, posting_date, description) values (:entity, current_date, 'probe')"
+        },
+        {
+          "op": "insert",
+          "table": "public.journal_line",
+          "sql": "with a as (insert into public.ledger_account (entity_id, number, name, class, normal_side, currency) values (:entity, 'probe-9999', 'Probe', 'asset', 'debit', 'USD') returning id), e as (insert into public.journal_entry (entity_id, posting_date, description) values (:entity, current_date, 'probe') returning id) insert into public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) select e.id, :entity, 1, a.id, 'USD', 1, 1 from a, e"
+        }
+      ],
       "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). G1, G2, G4 and G5 are re-checked by the database at commit."
+    },
+    {
+      "id": "journal-counter-read",
+      "action": "Read the journal number counter",
+      "tables": [
+        "public.entity_journal_counter"
+      ],
+      "cells": {
+        "viewer": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": [
+        {
+          "op": "select",
+          "table": "public.entity_journal_counter",
+          "sql": "select entity_id from public.entity_journal_counter where entity_id = :entity"
+        }
+      ],
+      "note": "enforced by: SELECT policy app.has_role(entity_id,'viewer') TO poly_app. No login role holds INSERT, UPDATE, DELETE or TRUNCATE; the only writers are the poly_journal definers (A-23) and the purge for a tombstoned entity (C-21)."
     },
     {
       "id": "rule-auto-post-opt-in",
