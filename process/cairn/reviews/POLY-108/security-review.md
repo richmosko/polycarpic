@@ -95,3 +95,5 @@ Each change is allowed only by the exact amount stated. Any other change to thes
 | any test counting a new entity's `ledger_account` rows (not listed in §9.2) | **yes, if found** | `+15` per entity created after 0036, nothing else. The C-13 probe gains no exemption; `tests/db/matrix.test.ts` moves only by `public.custodial_account` joining `read-books` and `chart-rules-edit` |
 
 **qa may start.**
+
+**Addendum 1 @ 771690f9: M1 and M2 met, A1 and A3 adopted. Builders may start.**
