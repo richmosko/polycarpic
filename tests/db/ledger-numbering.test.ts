@@ -2,7 +2,7 @@
 // Written from the rulings, not from the build. Most of it passes as soon as the stamp trigger exists, so each case names the mutant that must turn it red.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must, psql } from './helpers/pg';
-import { open, pidOf, type Conn } from './helpers/founder';
+import { open, type Conn } from './helpers/founder';
 import { ID, expectRefused, fail, failOf, ledgerFixture, openSuper, postEntry, runAs, scratchEntity, seedAccounts, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
@@ -17,12 +17,12 @@ async function fresh() { const e = await scratchEntity(f, O); return { e, a: see
 const pair = (a: { cash: string; sales: string }) => [{ account: a.cash, amount: '2.0000' }, { account: a.sales, amount: '-2.0000' }];
 const lines = (c: Conn, e: string, id: string, a: { cash: string; sales: string }) =>
   c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 2, 2), ($1, $2, 2, $4, 'USD', -2, -2)`, [id, e, a.cash, a.sales]);
-async function waitingOn(pid: number, ms = 5000): Promise<boolean> {
-  for (const t0 = Date.now(); Date.now() - t0 < ms;) {
-    if (must(`SELECT count(*) FROM pg_stat_activity WHERE pid = ${pid} AND wait_event_type = 'Lock'`, f.db).rows[0][0] === '1') return true;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return false;
+// A blocked statement is shown by behaviour, not by the cluster views (tests/ci C5): it has not settled after a pause that a free one never needs.
+async function stillWaiting(p: Promise<unknown>, ms = 800): Promise<boolean> {
+  let settled = false;
+  p.then(() => { settled = true; }, () => { settled = true; });
+  await new Promise((r) => setTimeout(r, ms));
+  return !settled;
 }
 
 beforeAll(async () => { f = await ledgerFixture(); });
@@ -82,16 +82,15 @@ describe('gapless numbering per entity', () => {
 
 describe('concurrency: the counter row lock is held to commit', () => {
   // Mutant: max(journal_number) + 1, or SELECT-then-UPDATE without the row lock: the second poster does not wait.
-  it('a second poster on the same entity waits (pg_locks) until the first commits, then gets n+1', async () => {
+  it('a second poster on the same entity waits until the first commits, then gets n+1', async () => {
     const { e, a } = await fresh();
     const c1 = await open(f.db, { role: 'poly_app', user: O });
     const c2 = await open(f.db, { role: 'poly_app', user: O });
     try {
-      const pid2 = await pidOf(c2); // read before c2's blocking statement: a query queued behind it on the same connection would deadlock
       await c2.q(`SET LOCAL lock_timeout = '20s'`);
       const id1 = (await c1.q(ENTRY(e))).rows[0].id;
       const second = c2.q(ENTRY(e));
-      expect(await waitingOn(pid2), 'the second insert must be waiting on the counter lock').toBe(true);
+      expect(await stillWaiting(second), 'the second insert must be waiting on the counter lock').toBe(true);
       await lines(c1, e, id1, a);
       expect(await c1.commit()).toBeNull();
       const row = (await second).rows[0];
@@ -106,11 +105,10 @@ describe('concurrency: the counter row lock is held to commit', () => {
     const c1 = await open(f.db, { role: 'poly_app', user: O });
     const c2 = await open(f.db, { role: 'poly_app', user: O });
     try {
-      const pid2 = await pidOf(c2);
       await c2.q(`SET LOCAL lock_timeout = '20s'`);
       await c1.q(ENTRY(e));
       const second = c2.q(ENTRY(e));
-      expect(await waitingOn(pid2)).toBe(true);
+      expect(await stillWaiting(second)).toBe(true);
       await c1.q('ROLLBACK');
       const row = (await second).rows[0];
       expect(Number(row.journal_number)).toBe(1);
