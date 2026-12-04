@@ -68,3 +68,13 @@ layers.json was run) and the S4 case "inner call of a nested pair".
 2. After the lead's final L-2 form the earlier `rollbackFailure` property tests were replaced by a "nothing is added" test.
 3. Per the lead's form, the changed existing pins (the nine `24-svelte-html` fixtures whose expected rule name changed, and the
    moved migrations-check fixtures) are reviewed as-was against as-now at the gate.
+
+## Closed on 9ff035e0: the guards not shown red before
+
+Mutants applied to the built tree one at a time and reverted; each went red by the named test.
+- L-2 (rollback-failure.test.ts, 13 green on 9ff035e0): property added to the original; `cause` added; release given a synthetic
+  error; client released healthy (context.ts and startup.ts); original wrapped; channel not told; channel given the message.
+- 37-db-startup / N3 allow list: ledger allowed `db/startup` (fixture `fail-static-import-in-ledger` and the apps-only test red);
+  ledger allowed `db/migrate` (new fixture `fail-migrate-import-in-ledger` and the apps-only test red).
+- S4: the inner call of a nested pair skipped (case "the inner call of a nested pair is false" red); the inner call's arguments taken
+  for the third argument (true cast and dollar-quoted true red).
