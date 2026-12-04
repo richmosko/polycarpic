@@ -118,6 +118,34 @@ describe('who may post: the role check and where it runs (X8, security-condition
   });
 });
 
+describe('journal_line\'s own INSERT policy: only it can refuse (line-policy cover, lead e9f4e7ab)', () => {
+  const LINE_RLS = 'new row violates row-level security policy for table "journal_line"';
+  // The account and the open entry already exist, in this transaction, so neither the account policy, the entry policy nor the open-entry guard can be what refuses.
+  // The user is manager while the entry is made and is then demoted (or unseated) inside the same transaction, before the line is inserted as poly_app.
+  async function lineAs(uid: string, demote: string, role: 'poly_app' | null) {
+    const { AE: a } = acc();
+    const c = await openSuper(f.db, uid);
+    try {
+      if (uid === X) await c.q(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ($1, $2, 'manager')`, [f.S.entity, uid]);
+      else await c.q(`UPDATE public.membership SET role = 'manager' WHERE entity_id = $1 AND user_id = $2`, [f.S.entity, uid]);
+      const id = (await c.q(entry(f.S.entity)))[0].id;
+      await c.q(demote, [f.S.entity, uid]);
+      if (role) await c.q(`SET LOCAL ROLE ${role}`);
+      return await failOf(c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1)`, [id, f.S.entity, a.cash]));
+    } finally { await c.end(); }
+  }
+  // Mutant: journal_line's INSERT policy widened to WITH CHECK (true): both cases insert the line.
+  it('a viewer (demoted after making the entry) inserting a line on an existing account and open entry: 42501 with journal_line\'s RLS text', async () => {
+    expect(await lineAs(V, `UPDATE public.membership SET role = 'viewer' WHERE entity_id = $1 AND user_id = $2`, 'poly_app')).toMatchObject({ code: '42501', message: LINE_RLS });
+  });
+  it('an outsider (unseated after making the entry) inserting a line: 42501 with journal_line\'s RLS text', async () => {
+    expect(await lineAs(X, `DELETE FROM public.membership WHERE entity_id = $1 AND user_id = $2`, 'poly_app')).toMatchObject({ code: '42501', message: LINE_RLS });
+  });
+  it('positive: the same flow for a manager who stays manager inserts the line', async () => {
+    expect(await lineAs(M, `SELECT $1::uuid, $2::uuid`, 'poly_app')).toBeNull();
+  });
+});
+
 describe('the composite same-entity keys (G2): one test per key, each with a positive case', () => {
   const fkNames = () => must(`SELECT conname FROM pg_constraint WHERE contype = 'f' AND conrelid IN ('public.journal_line'::regclass, 'public.journal_entry'::regclass) ORDER BY 1`, f.db).rows.map((r) => r[0]);
   it('journal_line carries an FK on (entity_id, account_id) and one on (entity_id, entry_id); journal_entry two self-references on (entity_id, ...) with MATCH FULL', () => {
