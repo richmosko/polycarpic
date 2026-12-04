@@ -310,3 +310,8 @@ Not drawn this loop: link-health and reconciliation badges, the chevron details,
    A parent not found at (2) is `LedgerRefused` `not_found`, never a 500. qa adds a viewer of the **same** entity to §9.1 item 16: 404, and the custodial count is unchanged.
 3. **A1, adopted.** `subAccountFor` locks the nature parent `FOR UPDATE` before numbering a new child. Test: two `subAccountFor` calls for one new nature, on two connections, give one account and no 23505.
 4. **A3, adopted.** U5 scans `.ts`, `.js`, `.mjs`, `.cjs` and `.svelte`. §9.1 item 14 gains a `.svelte` negative, a `<script context="module">` or server block naming `public.journal_entry`.
+5. **`createdAt` on `CustodialItem` (qa's seam).** Yes: `createdAt: string`, the row's `created_at` as ISO 8601.
+   - `rollUp` uses it for the institution group label: the earliest member's spelling, with ties broken by `id`.
+   - It stays out of the §4 API item and the §5 page DTO. The page load maps each item to the strict `custodialAccount` shape, `createdAt` dropped, before returning.
+6. **`Totals` over no non-card items** (an empty entity, or cards only): `market`, `book`, `cash` and `unrealized` are `null`, and `owed` and `net` follow §3. With one or more non-card items, `book` and `cash` are never `null`. The seam's `book: Decimal | null` matches this.
+7. **Order inside a type group** is the same as inside an institution group: `book` descending, then name, then id.
