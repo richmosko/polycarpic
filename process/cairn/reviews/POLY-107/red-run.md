@@ -68,3 +68,34 @@ Finding: the journal_line probe's denial for viewer and outsider can come from t
 ## Line-policy cover (lead e9f4e7ab)
 
 tests/db/ledger-rules.test.ts, describe "journal_line's own INSERT policy": a viewer and an outsider insert a line against an account and an entry that already exist in the same transaction (the user is manager while the entry is made, demoted or unseated before the line, then the line is inserted as poly_app), so only journal_line's policy can refuse: 42501 `new row violates row-level security policy for table "journal_line"`; the manager who stays manager passes. Mutant for the build run: journal_line's INSERT policy widened to WITH CHECK (true): both refusals go red; the result for the matrix probe on the same mutant is recorded here once run (expected: the probe stays green, because its denial comes from the account insert).
+
+## Build run against 6918a7e6 (+ fe1c8fce): mutants (qa-107, 2026-12-04)
+
+Quiet-machine runs, one migration copy per mutant (POLY_DB_MIGRATIONS), the named files only. Passed/failed is the run's own summary. Unmutated: ledger files + pin files 312 passed; packages/ledger 16 passed.
+
+| Mutant (what was cut or changed) | Files | Result |
+|---|---|---|
+| balance triggers not deferred | tables | 6 pass, 12 red |
+| journal_entry_20_lines off | tables | 17/1 red (no lines) |
+| sum per transaction, not per entry | tables | 17/1 red (net-zero pair) |
+| count check removed | tables | 16/2 red |
+| statement refuse triggers off | append-only | 30/7 red |
+| triggers not ENABLE ALWAYS (entry, line) | append-only | 27/10 red |
+| TRUNCATE trigger off, entry / line | append-only | 36/1, 35/2 red |
+| purge: tombstone test removed / negated | append-only | 32/5 red each |
+| purge: role test removed from row trigger | append-only | first run 37/0 SURVIVED (statement trigger guards); new row-trigger-layer case, then 41/1 red |
+| refuse_journal_row made SECURITY DEFINER | append-only | 11/26 red |
+| ledger_account delete guard off | append-only | 36/1 red |
+| counter +2 allowed / entity_id compare removed / statement trigger not ALWAYS | append-only | 36/1, 36/1, 35/2 red |
+| stamp: actor honoured / number honoured / any marker kind / reads app.actor | rules, numbering | 22/1, 17/1, 22/1, 21/2 red |
+| stamp: role check after the counter | rules | first run 23/0 SURVIVED (aborts release locks); new "viewer refused at once while a manager holds the counter" case, then 23/1 red |
+| stamp: own membership join, not has_role | rules | red (the has_role stub case among them) |
+| counter +2 / max+1 without lock / entity trigger not ALWAYS | numbering | 9/9, 14/4, 17/1 red |
+| posting_date_allowed call removed / has_role grant removed | mirror, rules | 15/1, 5/18 red |
+| open-entry trigger off / xmin form | rules | 21/2, 22/1 red |
+| mirror trigger dropped | mirror | 8/8 red (all eight refusals) |
+| journal_line insert policy true | rules, matrix | 27/2 red |
+| poly_app UPDATE on entry / worker SELECT line / app INSERT journal_number | append-only, tables, rules, pgtap, pins | 132/4, 73/1, 76/3 red |
+| backfill removed / includes tombstones | migration | 6/1 red each |
+
+Harness faults found by the first build run and fixed (all mine): pid read behind a blocked statement, proconfig text compare, stub parameter names, original.id on a string, rounding case tripping the nonzero check, duplicate account number, concurrent calls sharing one session, psql NULL as empty, C5 on pg_stat_activity (waits now shown by behaviour), C5 on membership DDL (purged_at proof now a table-grant mutant plus two controls).
