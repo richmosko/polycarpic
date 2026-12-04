@@ -50,3 +50,17 @@ Feature started. Branch: `feature/poly-131-layer-lint-follow-ups`. Checked again
 ### @team-lead — 2026-12-03
 
 Scope confirmed by the Principal, 2026-12-04: the seven open items as acceptance criteria; the HPKE library sign-off moved to POLY-130. The Principal also gave the word to drive this loop to its merge. Estimate before inventory: $35 to $55. Standing limit: a lint rule is not loosened, and no existing code is exempted, without seceng's ruling; a finding that the tightened lint makes on existing code comes to the lead first.
+
+### @team-lead — 2026-12-03
+
+Lead decisions after the inventory (8a12940e), the architect's review (203333b3) and seceng's conditions (99904003). This is the form to build; a point not listed here is as those three files say, and where they differ this comment decides.
+
+- **Lexer (S4, S6, L-1).** Two implementations (`scripts/layers`, `packages/db/src/migrations-check.ts`), one shared case table in `tests/layers` that drives both and expects the same result (architect section 2; seceng LX conditions). In scope with it: `E''` backslash strings, nested block comments, `$1` is a parameter and not a dollar quote, a dollar body is still scanned and its own comments removed.
+- **W1** (a `SET` after `BEGIN`, `THEN`, `ELSE`, `LOOP` or `DO` inside a body): in scope.
+- **W2** (`sql.raw` and its siblings with a concatenation of literals) and **W3** (`set_config` with a literal `'role'` or `'session_authorization'` first argument): in scope if they flag nothing in the tree. If either flags existing code, the builder stops on that item and tells the lead what it flagged.
+- **HTML sinks.** One custom rule, `poly/no-html-sink`, in `.ts`, `.mjs`, `.js` and `.svelte`, not liftable by a disable comment (seceng H-2; architect section 2). `bind:innerHTML` keeps its selector in the svelte block. What a lint cannot refuse is recorded with seceng's reason and the control that stands in (H-8 onward). Hits on existing files, the lint's own source and fixtures included, come to the lead before any exemption.
+- **N3.** `configure`, `close` and `PoolConfig` leave the `@poly/db` index; `close` leaves `db/auth` and `db/operator`; all are exported from `db/startup` only (architect R1 to R4). Tests import them from `packages/db/src/startup.ts`. **N3-5** (the app and worker pools refuse a configured user other than their own) is in scope if no test or config uses another user for those pools; if one does, stop and tell the lead.
+- **L-2.** Two sites: `inTransaction` in `context.ts` and the schema check in `startup.ts`. The caller gets the original error object by identity, never wrapped or replaced. The raw ROLLBACK error goes to `client.release(err)`, so the connection is destroyed. It is reported once through the existing sanitised lost-connection channel (error type and SQLSTATE only). "Both errors reach the caller" is met by a named property on the original error holding the ROLLBACK error's type and SQLSTATE only, never the pg error object, which carries the connection's password and row values. This settles the difference between architect section 3 and seceng L2-2.
+- The criterion's word "runner" for L-2 is read as these two pooled sites; the migration runner holds no pooled connection.
+
+Not decided here: any exemption, any disable comment, any loosened rule. Estimate after the inventory: $50 to $70.
