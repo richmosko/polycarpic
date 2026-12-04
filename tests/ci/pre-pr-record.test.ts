@@ -14,7 +14,7 @@
 // The fixture repo holds ci.yml with every `run:` replaced by `true` except the steps a case needs; a stub docker records its calls. No container, no network.
 // Runs alone: pnpm vitest run --config tests/ci/vitest.config.ts tests/ci/pre-pr-record.test.ts --exclude '.claude/**'
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -96,7 +96,7 @@ describe('A4 writer: when a record is written (S11, F6, F7)', () => {
     const fx = fixture({ fail: { job: 'lint', name: 'Record timing' } });
     // a step in SKIP cannot be failed; fail the first lint step that is a plain run step instead
     const w = parse(readFileSync(join(fx.dir, '.github', 'workflows', 'ci.yml'), 'utf8')) as Workflow;
-    const victim = w.jobs.lint!.steps!.find((s) => typeof s.run === 'string' && !/gitleaks|actionlint/i.test(s.name ?? '') && !KEEP.has(s.name ?? ''))!;
+    const victim = w.jobs.lint!.steps!.find((s) => s.name === 'Layer map checks (criterion 6)')!; // runs under the layers key, not in SKIP
     victim.run = 'exit 1';
     writeFileSync(join(fx.dir, '.github', 'workflows', 'ci.yml'), stringify(w));
     git(fx.dir, 'commit', '-qam', 'fail one lint step');
@@ -146,7 +146,7 @@ describe('A4 writer: when a record is written (S11, F6, F7)', () => {
   it('the record is not inside the working tree, so no commit can carry it (S13)', () => {
     const fx = fixture();
     run(fx, noImage);
-    expect(recordPath(fx).startsWith(fx.dir + '/.git')).toBe(true);
+    expect(recordPath(fx).startsWith(realpathSync(fx.dir) + '/.git')).toBe(true);
     expect(git(fx.dir, 'status', '--porcelain').stdout).toBe('');
   });
 });
