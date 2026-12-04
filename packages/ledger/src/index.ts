@@ -66,6 +66,10 @@ function scaled(amount: unknown, what: string): bigint {
   return neg ? -v : v;
 }
 
+function checkId(id: unknown): void {
+  if (typeof id !== 'string' || !UUID.test(id)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+}
+
 function checkDate(d: unknown): string {
   if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new LedgerInputError('bad_date', 'a date is YYYY-MM-DD');
   const t = new Date(`${d}T00:00:00Z`);
@@ -128,6 +132,7 @@ async function insertLines(tx: Tx, entityId: string, entryId: string, lines: Lin
 
 /** Post one balanced entry. The database numbers it, stamps the actor and checks the balance again at commit. */
 export async function postEntry(tx: Tx, e: EntryInput): Promise<PostedEntry> {
+  checkId(e.entityId);
   validate(e);
   const entry = await insertEntry(tx, e, {});
   await insertLines(tx, e.entityId, entry.id, e.lines);
@@ -141,7 +146,7 @@ export async function postEntry(tx: Tx, e: EntryInput): Promise<PostedEntry> {
  */
 export async function postEntries(tx: Tx, es: EntryInput[]): Promise<PostedEntry[]> {
   for (const e of es) {
-    if (typeof e.entityId !== 'string' || !UUID.test(e.entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+    checkId(e.entityId);
     validate(e);
   }
   // Postgres orders a uuid by its bytes, which is lower-case hex order: compare the lower-cased text, so every caller takes the locks in one order.
