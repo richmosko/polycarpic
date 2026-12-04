@@ -235,6 +235,18 @@ describe('X1 and R2: the purge exception in the tombstone form', () => {
     expectRefused(runAs(f.db, null, `DELETE FROM public.journal_line WHERE entity_id = '${A}'`), '42501', APPEND, 'superuser');
     expect(rows(A).slice(0, 3)).toEqual([2, 1, 1]);
   });
+  // Second layer: the row trigger carries its own role test. With the statement trigger disabled (rolled back), only the row trigger can refuse.
+  // Mutant: the role test removed from refuse_journal_row (the statement trigger alone then guards, so the case above stays green).
+  it('row-trigger layer alone: with the statement trigger disabled in a rolled-back transaction, the superuser still cannot delete a tombstoned entity\'s rows (42501 append-only), poly_purge still can', async () => {
+    await setup();
+    tombstone(f.db, A);
+    for (const t of ['journal_line', 'journal_entry', 'entity_journal_counter', 'ledger_account']) {
+      expectRefused(runAs(f.db, null, `BEGIN; ALTER TABLE public.${t} DISABLE TRIGGER ${t}_05_refuse; DELETE FROM public.${t} WHERE entity_id = '${A}'; ROLLBACK;`), '42501', APPEND, t);
+    }
+    expect(rows(A).slice(0, 3)).toEqual([2, 1, 1]);
+    const r = runAs(f.db, null, `BEGIN; ALTER TABLE public.journal_line DISABLE TRIGGER journal_line_05_refuse; SET ROLE poly_purge; DELETE FROM public.journal_line WHERE entity_id = '${A}'; ROLLBACK;`);
+    expect(r.ok, r.err).toBe(true);
+  });
   it('poly_purge deletes the tombstoned entity\'s rows in dependency order and leaves the live entity intact', async () => {
     await setup();
     tombstone(f.db, A);
