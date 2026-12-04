@@ -28,7 +28,7 @@ const entry = (e: string, n: number) => `(select id from public.journal_entry wh
 
 /** a copy of the seeded source, `sql` run on it with the named tables' triggers off and put back to ENABLE ALWAYS afterwards */
 function copy(name: string, tables: string[], sql: string, after = ''): string {
-  const db = `lc_${name}`;
+  const db = `lc_${name.toLowerCase()}`;
   pg('postgres', `CREATE DATABASE ${db} TEMPLATE lc_base`); DBS.push(db);
   const off = tables.map((t) => `ALTER TABLE public.${t} DISABLE TRIGGER USER`).join('; ');
   const on = tables.map((t) => `ALTER TABLE public.${t} ENABLE ALWAYS TRIGGER ${TRIGGERS[t]!.join(', ENABLE ALWAYS TRIGGER ')}`).join('; ');
@@ -37,7 +37,7 @@ function copy(name: string, tables: string[], sql: string, after = ''): string {
   return db;
 }
 function check(db: string, inst: 'dump' | 'base', T: string, o: { why?: string; infra?: string } = {}) {
-  const script = `. '${o.infra ?? lap.infra}/backup/restore-lib.sh'; res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; LEDGER_DB=${db} ledger_check ${inst} ${pgContainer()} '${T}'${o.why ? ` '${o.why}'` : ''}`;
+  const script = `HERE='${o.infra ?? lap.infra}'; . "$HERE/backup/restore-lib.sh"; res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; LEDGER_DB=${db} ledger_check ${inst} ${pgContainer()} '${T}'${o.why ? ` '${o.why}'` : ''}`;
   const r = sh('bash', ['-c', script]);
   const m = /^(PASS|FAIL|SKIP) DR9 (.*)$/m.exec(r.out);
   const text = m?.[2] ?? '';
