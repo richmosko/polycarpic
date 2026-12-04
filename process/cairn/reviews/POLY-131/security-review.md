@@ -8,7 +8,9 @@ container suite was run.
 
 ## Verdict
 
-**Blocked on F1, F4 and B1** (B1 from the architect, fix ordered). Both are small fixes. Everything else listed meets its condition or is non-blocking.
+**Does not block** (re-review of 9ff035e0..af3e0279). F1, F4 and B1 are closed; nothing new blocks. F7 to F10 are new, Low or
+Info, and can wait for a follow-up; fold F7 in if another fix round happens anyway. The first-round table below is kept as the
+findings' text; their state is in the re-review section.
 
 ## Findings
 
@@ -21,6 +23,30 @@ container suite was run.
 | F4 | Low | yes | **The H table's alias row is only partly built.** My conditions' H table rules that destructuring `document`, `write`/`writeln` or a sink name from anything is refused. Not refused, measured: `const { document: d } = window; d.write(x)`, and `const { insertAdjacentHTML: f } = el; f.call(el, …)`. Also not refused, and cheap to add in the same change: `el.ownerDocument.write(x)`, `frame.contentDocument.write(x)` and `document.open().write(x)`. Fix: an `ObjectPattern` key named `document`, `write`, `writeln` or a sink name is refused. `isDocument` also accepts a member named `ownerDocument` or `contentDocument`, and a `document.open()` call. Add fixtures for each, in `.ts` and in `.svelte`. |
 | F5 | Info | no | **L-2 question (1); the ordered B2 fix closes it.** `POOL_OF_KIND` is typed `Record<string, PoolName>` with a fallback to `'app'`, so a new wrapper kind with no entry reports under the wrong pool name without a word. No data is exposed: only the report's label is wrong. Recommend `Record<Kind, PoolName>` with no fallback, so the compiler demands the entry. The synthetic `Error('rollback failed')` for a non-Error rejection is fine: `release` only needs a truthy value to destroy the client, and the constant carries no data. |
 | F6 | Info | no | **L-2 question (2), "reported once": met.** `tell` records each client in a `WeakSet` before reporting. Whichever comes first, the client's own `error` event or `rollbackFailed`, reports, and the second is a no-op for that client. `release(err)` in pg-pool removes the client without emitting a pool `error`. One consequence: the existing 10-second per-pool bound can suppress a ROLLBACK report that follows another loss on the same pool. That is the channel's design, and the report is at most once, never twice. |
+
+## Re-review at af3e0279 (f8c49393, af3e0279)
+
+Probed the same way as round one, on the code at af3e0279.
+
+| Id | State | Evidence |
+|---|---|---|
+| F1 | closed at af3e0279 | Both copies end a line comment at `\r` or `\n`. Measured in the lint: lone CR, CRLF and a CR inside a dollar body each refuse the hidden SET. The shared table has 10 CR rows. |
+| B1 | closed at f8c49393 | The tag is matched in place (sticky regex, `lastIndex` set on each call, so recursion is safe) at all three former sites, `callArguments` included. Measured: a 5000-character tag hiding a SET is refused, and so is a long-tag body that holds `', true)` inside set_config with a real `false` third argument. Rows at 4094, 4095, 4096, 4097, 5000 and 20000 characters in both the lexer table and the lint test. |
+| F4 | closed at af3e0279 | Measured refused: `{ document: d } = window`, a destructured `insertAdjacentHTML`, `ownerDocument.write`, `contentDocument.write`, `document.open().write` and `ownerDocument.defaultView.document.write`. Reads (`outerHTML`, a destructured `textContent`) pass. Residual: F7. |
+| F2 | closed at af3e0279 | Measured refused: `EXECUTE '…'`, `EXECUTE E'…'`, `EXECUTE $x$…$x$`, `EXECUTE /*c*/ '…'`, and a SQL function body that opens on SET. Pass: `EXECUTE 'SET LOCAL …'` and `EXECUTE 'SELECT 1'`, so no legitimate EXECUTE is flagged. Residual: F8. |
+| F5 | closed at f8c49393 | `POOL_OF_KIND` is `Record<Kind, PoolName>` with no fallback (B2). |
+| F3 | open, recorded limit | Unchanged. To be stated in C-41's sibling text for the session-SET rule (A-39) when I edit the doc. |
+| F6 | met | No change. |
+| B4 | checked | `assertSchemaNotBehind` calls the pool getter first, so a wrong `DATABASE_USER` surfaces as the pool's refusal, not as "not reachable". No data in the error. Agreed. |
+
+New in this round:
+
+| Id | Severity | In this loop? | Finding |
+|---|---|---|---|
+| F7 | Low | follow-up (fold in if another round happens) | The destructuring check misses the two new document names: `const { ownerDocument: d } = el; d.write(x)` and `const { contentDocument } = frame` pass (measured). Fix: add `ownerDocument` and `contentDocument` to `DESTRUCTURED`. C-07 stands in meanwhile. |
+| F8 | Low | follow-up | Dynamic SQL the anchors cannot read passes: `EXECUTE format('SET …')`, `EXECUTE 'SE' \|\| 'T …'` and `EXECUTE ('SET …')` (measured). This is the H-8 kind of limit for SQL: a built string cannot be read. Follow-up option: in modes `all` and `sql`, refuse a PL/pgSQL `EXECUTE` whose argument is not one plain literal, as the file check's `dynamic-execute` does. Nothing in the tree uses dynamic EXECUTE from app code. |
+| F9 | Low | follow-up | The lead's question on qa's caller-scan skips. `tests/layers/tsc/db-index.ts`, `tests/layers/n3-surface.test.ts` and `packages/db/src/startup.ts` are exact paths, which is fine. `!f.startsWith('packages/db/src/pool')` is a prefix, not a path: it skips `pool.ts`, `pool-errors.test.ts`, `pool-seatbelts.test.ts` and any future `packages/db/src/pool*` file or `pools/` folder. That skip was present at 9ff035e0. The boundary itself is held by the identity surface test and the lint, so this only weakens the "every caller moved" scan inside packages/db. Fix: list the three files exactly. |
+| F10 | Info | follow-up | The destructuring report reads "Destructuring  writes or parses…" (empty name). It should name the key. |
 
 ## Conditions checked and met
 
