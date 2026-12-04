@@ -107,7 +107,7 @@ How far a `/drive`-aimed [goal-driven loop](#goal-driven-loop-drive) runs before
   `node --test "scripts/cairn/tests/js/**/*.test.js"` from the repo root, where node
   expands the pattern itself; a bare directory path is not a discovery root for it.
 - **Pre-PR gate.** Before the PR, the lead runs `node infra/ci/changes.mjs --gate` on the branch diff (`git diff --no-renames -z --name-only $(git merge-base origin/main HEAD) HEAD`).
-  - `gate=light`: `pnpm pre-pr` green on the build-green sha, then one `gh workflow run ci.yml --ref <branch>` run green on the same sha (a second dispatch, or a push, on that branch cancels the first run still in flight: the workflow's concurrency group is per branch with cancel-in-progress), then the PR. No local container suites beyond the touched module's.
+  - `gate=light`: `pnpm pre-pr` green on the build-green sha, then one `gh workflow run ci.yml --ref <branch>` run green on the same sha (a second dispatch on the same branch cancels the first; a push does not cancel a dispatched run, but once the PR is open each push cancels its in-flight PR run), then the PR. No local container suites beyond the touched module's.
   - `gate=full` (a migration, auth, a deploy path, configuration, database code, web's security gate, secrets scanning, dependencies, the CI workflow, or the process workflow; the full list is `gateClass` in `infra/ci/changes.mjs`): the full local gate as before, `pnpm pre-pr`, the dispatch run, then the PR.
   - Either way, the PR's own run is the merge check, and a push after the PR opens follows the one-pusher rule.
   - The gate class does not decide the security review: a diff touching auth, data flow, secrets or a third-party integration gets seceng's review whatever its class.
