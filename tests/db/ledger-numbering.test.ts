@@ -130,6 +130,38 @@ describe('concurrency: the counter row lock is held to commit', () => {
       expect(await c2.commit()).toBeNull();
     } finally { await c1.end(); await c2.end(); }
   });
+  // X4 residual (lead's word on the gate): lock order is a package guarantee. Around the package, two transactions posting to A and B in opposite
+  // order by raw SQL deadlock; the database picks one victim (40P01) within a bounded time, the other commits, and neither entity has a gap.
+  it('raw SQL in opposite entity order as poly_app: one is refused 40P01 (deadlock detected), the other commits, no gap on either entity', async () => {
+    const A = await fresh(), B = await fresh();
+    const c1 = await open(f.db, { role: 'poly_app', user: O });
+    const c2 = await open(f.db, { role: 'poly_app', user: O });
+    try {
+      for (const c of [c1, c2]) await c.q(`SET LOCAL lock_timeout = '20s'`);
+      const a1 = (await c1.q(ENTRY(A.e))).rows[0].id;
+      const b2 = (await c2.q(ENTRY(B.e))).rows[0].id;
+      const t0 = Date.now();
+      const p1 = c1.q(ENTRY(B.e));
+      await new Promise((r) => setTimeout(r, 300)); // c1 is now queued behind c2's counter row
+      const p2 = c2.q(ENTRY(A.e));
+      const [r1, r2] = await Promise.allSettled([p1, p2]);
+      expect(Date.now() - t0, 'the deadlock is resolved within a bounded time').toBeLessThan(10_000);
+      const codes = [r1, r2].map((r) => (r.status === 'rejected' ? (r.reason as { code?: string }).code : 'ok'));
+      expect(codes.filter((c) => c === '40P01'), `exactly one victim: ${codes}`).toHaveLength(1);
+      expect(codes.filter((c) => c === 'ok'), `the other proceeds: ${codes}`).toHaveLength(1);
+      if (r1.status === 'fulfilled') { // c2 was the victim; c1 holds A's and B's counters
+        await lines(c1, A.e, a1, A.a);
+        await lines(c1, B.e, (r1.value as { rows: { id: string }[] }).rows[0]!.id, B.a);
+        expect(await c1.commit()).toBeNull();
+      } else {
+        await lines(c2, B.e, b2, B.a);
+        await lines(c2, A.e, (r2 as PromiseFulfilledResult<{ rows: { id: string }[] }>).value.rows[0]!.id, A.a);
+        expect(await c2.commit()).toBeNull();
+      }
+    } finally { await c1.end(); await c2.end(); }
+    expect(numbers(A.e)).toEqual([1]);
+    expect(numbers(B.e)).toEqual([1]);
+  });
   // Mutant: none known beyond a skipped retry: posting runs at READ COMMITTED; under REPEATABLE READ the second poster gets 40001 and leaves no gap.
   it('under REPEATABLE READ the second poster gets 40001 and no number is lost', async () => {
     const { e, a } = await fresh();
