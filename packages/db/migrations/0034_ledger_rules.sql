@@ -219,13 +219,22 @@ CREATE FUNCTION app.journal_line_open_entry() RETURNS trigger
   DECLARE
     v_tx pg_catalog.xid8;
   BEGIN
-    SELECT e.created_txid INTO v_tx FROM public.journal_entry e WHERE e.id = NEW.entry_id;
+    -- The user comes from app.current_user_id() and nothing else. No user in context: refused before any lookup, whoever the caller is.
+    IF app.current_user_id() IS NULL THEN
+      RAISE EXCEPTION 'no user in context' USING ERRCODE = '42501';
+    END IF;
+    -- A signed-in caller who does not manage the line's entity gets the row policy's own text before any lookup, so the answer is the same
+    -- for an entry that exists in another entity and one that does not.
+    IF NOT coalesce(app.has_role(NEW.entity_id, 'manager'), false) THEN
+      RAISE EXCEPTION 'new row violates row-level security policy for table "journal_line"' USING ERRCODE = '42501';
+    END IF;
+    SELECT e.created_txid INTO v_tx FROM public.journal_entry e WHERE e.id = NEW.entry_id AND e.entity_id = NEW.entity_id;
     IF FOUND AND v_tx <> pg_catalog.pg_current_xact_id() THEN
       RAISE EXCEPTION 'journal entry % is posted', NEW.entry_id USING ERRCODE = '42501';
     END IF;
     RETURN NEW;
   END
-  $fn$;--> statement-breakpoint
+    $fn$;--> statement-breakpoint
 
 -- The balance check, queued by an entry insert and by each line insert, run at commit. Per entry, over its own lines, and a definer
 -- so that no RLS filter can hide a line from the sum.
@@ -267,6 +276,7 @@ CREATE TRIGGER journal_entry_10_stamp BEFORE INSERT ON public.journal_entry
   FOR EACH ROW EXECUTE FUNCTION app.journal_entry_stamp();--> statement-breakpoint
 CREATE TRIGGER journal_line_10_open_entry BEFORE INSERT ON public.journal_line
   FOR EACH ROW EXECUTE FUNCTION app.journal_line_open_entry();--> statement-breakpoint
+ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_10_open_entry;--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER journal_entry_20_lines AFTER INSERT ON public.journal_entry
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER journal_entry_30_mirror AFTER INSERT ON public.journal_entry
