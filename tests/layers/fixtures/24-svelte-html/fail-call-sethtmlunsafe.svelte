@@ -1,5 +1,5 @@
 <!-- @virtual-path: apps/web/src/routes/x.svelte -->
-<!-- @expect: no-restricted-syntax -->
+<!-- @expect: poly/no-html-sink -->
 <!-- red if: a call of setHTMLUnsafe is not refused -->
 <script lang="ts">
   let el: HTMLElement;

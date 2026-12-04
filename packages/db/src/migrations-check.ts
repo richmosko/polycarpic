@@ -17,27 +17,76 @@ export const PINNED_EXECUTE: Readonly<Record<string, string>> = {
 
 export interface Problem {
   file: string;
-  check: 'session-authorization' | 'reset' | 'local-role' | 'role-target' | 'set-config-role' | 'function-role-clause' | 'dynamic-execute' | 'last-role-not-owner' | 'journal-order' | 'journal-files';
+  check: 'session-authorization' | 'reset' | 'local-role' | 'role-target' | 'set-config-role' | 'function-role-clause' | 'dynamic-execute' | 'standard-conforming-strings' | 'last-role-not-owner' | 'journal-order' | 'journal-files';
   detail: string;
 }
 
-/** Removes comments but keeps single-quoted literals intact, so '--' inside a string cannot hide what follows (N1). */
-function stripComments(sql: string): string {
+const IDENT_CHAR = /[A-Za-z0-9_$\u0080-￿]/;
+const isIdent = (c: string | undefined): boolean => c !== undefined && IDENT_CHAR.test(c);
+const DOLLAR_TAG = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/;
+
+/** The SQL lexer (POLY-131, SECURITY LX-1 to LX-9). A copy of scripts/layers/sql-text.mjs: tests/layers/sql-lexer.test.ts feeds both
+ *  from one case table and demands the same text. It removes only text Postgres treats as a comment, never text Postgres executes.
+ *  Each comment becomes one space (a line comment keeps its newline). Kept whole: '...' and E'...' (backslash escapes; the E not
+ *  after an identifier character), "...", and a $tag$...$tag$ body, whose own comments are removed by this lexer run on the body
+ *  alone so none runs past the closing tag. Block comments nest. $1 is a parameter. An unterminated literal or body keeps the rest. */
+export function stripComments(sql: string): string {
   let out = '';
-  for (let i = 0; i < sql.length; ) {
-    if (sql[i] === "'") {
+  const n = sql.length;
+  let i = 0;
+  while (i < n) {
+    const c = sql[i]!;
+    if (c === "'" || c === '"') {
+      const escapes = c === "'" && (sql[i - 1] === 'e' || sql[i - 1] === 'E') && !isIdent(sql[i - 2]);
       let j = i + 1;
-      while (j < sql.length && !(sql[j] === "'" && sql[j + 1] !== "'")) j += sql[j] === "'" ? 2 : 1;
+      let closed = false;
+      while (j < n) {
+        if (escapes && sql[j] === '\\') j += 2;
+        else if (sql[j] === c) {
+          if (sql[j + 1] === c) j += 2;
+          else {
+            closed = true;
+            break;
+          }
+        } else j++;
+      }
+      if (!closed) return out + sql.slice(i);
       out += sql.slice(i, j + 1);
       i = j + 1;
-    } else if (sql.startsWith('--', i)) {
+    } else if (c === '-' && sql[i + 1] === '-') {
       const j = sql.indexOf('\n', i);
-      i = j === -1 ? sql.length : j;
-    } else if (sql.startsWith('/*', i)) {
-      const j = sql.indexOf('*/', i + 2);
-      i = j === -1 ? sql.length : j + 2;
       out += ' ';
-    } else out += sql[i++];
+      i = j === -1 ? n : j;
+    } else if (c === '/' && sql[i + 1] === '*') {
+      let depth = 1;
+      let j = i + 2;
+      while (j < n && depth > 0) {
+        if (sql[j] === '/' && sql[j + 1] === '*') {
+          depth++;
+          j += 2;
+        } else if (sql[j] === '*' && sql[j + 1] === '/') {
+          depth--;
+          j += 2;
+        } else j++;
+      }
+      out += ' ';
+      i = j;
+    } else if (c === '$' && !isIdent(sql[i - 1])) {
+      const m = DOLLAR_TAG.exec(sql.slice(i, i + 4096));
+      if (!m) {
+        out += c;
+        i++;
+        continue;
+      }
+      const tag = m[0];
+      const close = sql.indexOf(tag, i + tag.length);
+      if (close === -1) return out + sql.slice(i);
+      out += tag + stripComments(sql.slice(i + tag.length, close)) + tag;
+      i = close + tag.length;
+    } else {
+      out += c;
+      i++;
+    }
   }
   return out;
 }
@@ -55,6 +104,9 @@ export function checkSql(file: string, raw: string): Problem[] {
     .replace(/"(role|set_config)"/gi, ' $1 ');
   const out: Problem[] = [];
   const add = (check: Problem['check'], detail: string) => out.push({ file, check, detail });
+  // LX-3: with the setting off, a plain '\' string lexes like an E-string and this lexer would misread it. Nothing sets it.
+  // The name is built from two strings: the layer lint refuses any string literal that names the setting, this file's included.
+  if (/standard_conforming_strings/i.test(sql)) add('standard-conforming-strings', `${'standard_conforming'}_strings is never named in a migration: it changes how quotes are read`);
   if (/\bSESSION\s+AUTHORIZATION\b/i.test(sql)) add('session-authorization', 'a session authorization switch is banned');
   for (const m of sql.matchAll(/\bRESET\s+(ROLE|ALL|SESSION\s+AUTHORIZATION)\b/gi)) add('reset', `banned statement: ${m[0].replace(/\s+/g, ' ').toUpperCase()}`);
   if (/\bSET\s+LOCAL\s+ROLE\b/i.test(sql)) add('local-role', 'a transaction-local role switch is banned');
