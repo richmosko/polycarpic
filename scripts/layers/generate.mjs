@@ -31,7 +31,7 @@ const HTML_INJECTION_SELECTORS = [
   { selector: `CallExpression > MemberExpression.callee${memberNamed(HTML_CALLS)}`, message: 'This call parses a string as HTML (C-41).' },
   { selector: `CallExpression > MemberExpression.callee[object.name="document"]:matches([property.name="write"], [property.name="writeln"], [property.value="write"], [property.value="writeln"])`, message: 'document.write parses a string as HTML (C-41).' },
 ];
-const GLOBALS =Object.fromEntries(['setTimeout', 'setInterval', 'setImmediate', 'execScript', 'globalThis', 'window', 'global', 'self'].map((g) => [g, 'readonly']));
+const GLOBALS = Object.fromEntries(['setTimeout', 'setInterval', 'setImmediate', 'execScript', 'globalThis', 'window', 'global', 'self'].map((g) => [g, 'readonly']));
 const DISABLE_PROOFED = ['boundaries/*', 'no-restricted-imports', 'poly/*', 'import-x/*', 'eslint-comments/*'];
 
 export function generateConfig(layers, opts = {}) {
