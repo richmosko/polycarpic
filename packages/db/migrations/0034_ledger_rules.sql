@@ -45,8 +45,73 @@ CREATE POLICY counter_journal_select ON public.entity_journal_counter FOR SELECT
 CREATE POLICY counter_journal_insert ON public.entity_journal_counter FOR INSERT TO poly_journal WITH CHECK (last_number = 0);--> statement-breakpoint
 CREATE POLICY counter_journal_update ON public.entity_journal_counter FOR UPDATE TO poly_journal USING (true) WITH CHECK (true);--> statement-breakpoint
 
--- No TRUNCATE on the counter either (the journal tables get their refusal with the append-only slice).
-CREATE TRIGGER entity_journal_counter_no_truncate BEFORE TRUNCATE ON public.entity_journal_counter FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+-- poly_purge (X1, R2): SELECT and DELETE on the four tables, and a read of the tombstone flag on entity. The DELETE itself is allowed only
+-- by the row trigger below, for a tombstoned entity.
+GRANT SELECT, DELETE ON public.journal_entry, public.journal_line, public.entity_journal_counter, public.ledger_account TO poly_purge;--> statement-breakpoint
+GRANT SELECT (id, purged_at) ON public.entity TO poly_purge;--> statement-breakpoint
+CREATE POLICY entity_purge_tombstones ON public.entity FOR SELECT TO poly_purge USING (purged_at IS NOT NULL);--> statement-breakpoint
+CREATE POLICY journal_entry_purge_select ON public.journal_entry FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY journal_entry_purge_delete ON public.journal_entry FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY journal_line_purge_select ON public.journal_line FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY journal_line_purge_delete ON public.journal_line FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY counter_purge_select ON public.entity_journal_counter FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY counter_purge_delete ON public.entity_journal_counter FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY ledger_account_purge_select ON public.ledger_account FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
+CREATE POLICY ledger_account_purge_delete ON public.ledger_account FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
+
+-- Append-only (C-21, R1, R13). Two SECURITY INVOKER functions, so current_user is the caller. The statement trigger fires even when RLS
+-- leaves no row to see, so the refusal is a SQLSTATE and never zero rows; the row trigger carries the purge test and the counter's +1 rule.
+CREATE FUNCTION app.refuse_journal_statement() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+  AS $fn$
+  BEGIN
+    IF TG_OP = 'DELETE' AND current_user = 'poly_purge' THEN RETURN NULL; END IF;
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'entity_journal_counter' AND current_user = 'poly_journal' THEN RETURN NULL; END IF;
+    RAISE EXCEPTION 'journal rows are append-only' USING ERRCODE = '42501';
+  END
+  $fn$;--> statement-breakpoint
+CREATE FUNCTION app.refuse_journal_row() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+  AS $fn$
+  BEGIN
+    IF TG_OP = 'DELETE' THEN
+      IF current_user = 'poly_purge'
+         AND EXISTS (SELECT 1 FROM public.entity e WHERE e.id = OLD.entity_id AND e.purged_at IS NOT NULL) THEN
+        RETURN OLD;
+      END IF;
+      RAISE EXCEPTION 'journal rows are append-only' USING ERRCODE = '42501';
+    END IF;
+    IF TG_TABLE_NAME = 'entity_journal_counter' AND current_user = 'poly_journal' THEN
+      IF NEW.entity_id IS DISTINCT FROM OLD.entity_id OR NEW.last_number IS DISTINCT FROM OLD.last_number + 1 THEN
+        RAISE EXCEPTION 'journal counter moves by one' USING ERRCODE = '42501';
+      END IF;
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'journal rows are append-only' USING ERRCODE = '42501';
+  END
+  $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.refuse_journal_statement(), app.refuse_journal_row() FROM PUBLIC;--> statement-breakpoint
+
+CREATE TRIGGER journal_entry_05_refuse BEFORE UPDATE OR DELETE ON public.journal_entry FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_journal_statement();--> statement-breakpoint
+CREATE TRIGGER journal_entry_90_append_only BEFORE UPDATE OR DELETE ON public.journal_entry FOR EACH ROW EXECUTE FUNCTION app.refuse_journal_row();--> statement-breakpoint
+CREATE TRIGGER journal_entry_91_no_truncate BEFORE TRUNCATE ON public.journal_entry FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+CREATE TRIGGER journal_line_05_refuse BEFORE UPDATE OR DELETE ON public.journal_line FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_journal_statement();--> statement-breakpoint
+CREATE TRIGGER journal_line_90_append_only BEFORE UPDATE OR DELETE ON public.journal_line FOR EACH ROW EXECUTE FUNCTION app.refuse_journal_row();--> statement-breakpoint
+CREATE TRIGGER journal_line_91_no_truncate BEFORE TRUNCATE ON public.journal_line FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+CREATE TRIGGER entity_journal_counter_05_refuse BEFORE UPDATE OR DELETE ON public.entity_journal_counter FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_journal_statement();--> statement-breakpoint
+CREATE TRIGGER entity_journal_counter_90_append_only BEFORE UPDATE OR DELETE ON public.entity_journal_counter FOR EACH ROW EXECUTE FUNCTION app.refuse_journal_row();--> statement-breakpoint
+CREATE TRIGGER entity_journal_counter_91_no_truncate BEFORE TRUNCATE ON public.entity_journal_counter FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+-- ledger_account: poly_app may still UPDATE name and parent_id, so only DELETE is guarded; poly_purge deletes a tombstoned entity's accounts only.
+CREATE TRIGGER ledger_account_05_refuse BEFORE DELETE ON public.ledger_account FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_journal_statement();--> statement-breakpoint
+CREATE TRIGGER ledger_account_90_append_only BEFORE DELETE ON public.ledger_account FOR EACH ROW EXECUTE FUNCTION app.refuse_journal_row();--> statement-breakpoint
+CREATE TRIGGER ledger_account_91_no_truncate BEFORE TRUNCATE ON public.ledger_account FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+-- ENABLE ALWAYS: a superuser in replica mode is refused too. The counter's and the accounts' truncate refusals are included.
+ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_05_refuse, ENABLE ALWAYS TRIGGER journal_entry_90_append_only, ENABLE ALWAYS TRIGGER journal_entry_91_no_truncate;--> statement-breakpoint
+ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_05_refuse, ENABLE ALWAYS TRIGGER journal_line_90_append_only, ENABLE ALWAYS TRIGGER journal_line_91_no_truncate;--> statement-breakpoint
+ALTER TABLE public.entity_journal_counter ENABLE ALWAYS TRIGGER entity_journal_counter_05_refuse, ENABLE ALWAYS TRIGGER entity_journal_counter_90_append_only, ENABLE ALWAYS TRIGGER entity_journal_counter_91_no_truncate;--> statement-breakpoint
+ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_05_refuse, ENABLE ALWAYS TRIGGER ledger_account_90_append_only, ENABLE ALWAYS TRIGGER ledger_account_91_no_truncate;--> statement-breakpoint
 
 -- (2) R12: the stamp trigger calls app.has_role itself, before it touches the counter. EXECUTE for poly_journal only; the function stays poly_authz's.
 SET ROLE poly_authz;--> statement-breakpoint
@@ -113,6 +178,23 @@ CREATE FUNCTION app.journal_entry_stamp() RETURNS trigger
   END
   $fn$;--> statement-breakpoint
 
+-- A line joins an entry only in the transaction that inserted it (security-conditions §2). created_txid is the top-level transaction id,
+-- so a savepoint does not matter. An entry that does not exist is left to the foreign key.
+CREATE FUNCTION app.journal_line_open_entry() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  DECLARE
+    v_tx pg_catalog.xid8;
+  BEGIN
+    SELECT e.created_txid INTO v_tx FROM public.journal_entry e WHERE e.id = NEW.entry_id;
+    IF FOUND AND v_tx <> pg_catalog.pg_current_xact_id() THEN
+      RAISE EXCEPTION 'journal entry % is posted', NEW.entry_id USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END
+  $fn$;--> statement-breakpoint
+
 -- The balance check, queued by an entry insert and by each line insert, run at commit. Per entry, over its own lines, and a definer
 -- so that no RLS filter can hide a line from the sum.
 CREATE FUNCTION app.check_entry_balanced() RETURNS trigger
@@ -139,9 +221,9 @@ CREATE FUNCTION app.check_entry_balanced() RETURNS trigger
     RETURN NULL;
   END
   $fn$;--> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced() FROM PUBLIC;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry() FROM PUBLIC;--> statement-breakpoint
 -- CREATE TRIGGER needs EXECUTE for its creator; poly_owner holds it only for this file.
-GRANT EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced() TO poly_owner;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry() TO poly_owner;--> statement-breakpoint
 
 SET ROLE poly_owner;--> statement-breakpoint
 
@@ -151,13 +233,15 @@ CREATE TRIGGER entity_90_journal_counter AFTER INSERT ON public.entity
 ALTER TABLE public.entity ENABLE ALWAYS TRIGGER entity_90_journal_counter;--> statement-breakpoint
 CREATE TRIGGER journal_entry_10_stamp BEFORE INSERT ON public.journal_entry
   FOR EACH ROW EXECUTE FUNCTION app.journal_entry_stamp();--> statement-breakpoint
+CREATE TRIGGER journal_line_10_open_entry BEFORE INSERT ON public.journal_line
+  FOR EACH ROW EXECUTE FUNCTION app.journal_line_open_entry();--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER journal_entry_20_lines AFTER INSERT ON public.journal_entry
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER journal_line_20_balanced AFTER INSERT ON public.journal_line
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
 
 -- (5) R11: one counter row at 0 for every live entity, written by poly_journal through its own INSERT policy. The temporary read of
--- entity is column-exact and limited to live rows, and is gone again in this file. No ON CONFLICT: a conflict fails the migration.
+-- entity is column-exact and limited to live rows, and is gone again in this file. A clash fails the migration loudly.
 GRANT SELECT (id, purged_at) ON public.entity TO poly_journal;--> statement-breakpoint
 CREATE POLICY entity_journal_backfill ON public.entity FOR SELECT TO poly_journal USING (purged_at IS NULL);--> statement-breakpoint
 SET ROLE poly_journal;--> statement-breakpoint
@@ -168,6 +252,6 @@ REVOKE SELECT (id, purged_at) ON public.entity FROM poly_journal;--> statement-b
 
 -- poly_journal granted poly_owner its EXECUTE, so poly_journal takes it back.
 SET ROLE poly_journal;--> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced() FROM poly_owner;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.create_journal_counter(), app.journal_entry_stamp(), app.check_entry_balanced(), app.journal_line_open_entry() FROM poly_owner;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
 REVOKE CREATE ON SCHEMA app FROM poly_journal;
