@@ -119,3 +119,10 @@ Mutants applied to the built tree one at a time and reverted; each went red by t
 - F7: `const { ownerDocument: d } = el; d.write(x)` and `const { contentDocument } = frame` refused, .ts and .svelte (red).
 - F10: the destructuring refusal's message must name the key (document, insertAdjacentHTML, setHTMLUnsafe, writeln, ownerDocument,
   contentDocument), in .ts and .svelte (red: the name is empty today).
+
+## B4 for the auth role
+
+`pool-seatbelts.test.ts`: `assertSchemaNotBehind('auth')` with a wrong user rejects with `AuthPoolRefused` and the exact message
+`the auth pool requires DATABASE_USER=poly_auth`, not SchemaBehindError; `schemaStatus('auth')` still resolves `unreachable`. Green at
+once on the build (no build change needed). Shown red against a mutant that swallows the pool getter's refusal in
+`assertSchemaNotBehind` (3 tests red: app, worker, auth).

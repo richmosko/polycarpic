@@ -61,6 +61,7 @@ describe.each([
 describe.each([
   ['app', 'poly_app', 'AppPoolRefused'],
   ['worker', 'poly_worker', 'WorkerPoolRefused'],
+  ['auth', 'poly_auth', 'AuthPoolRefused'],
 ] as const)('start-up with a wrong user on the %s pool', (name, own, errName) => {
   it('assertSchemaNotBehind rethrows the refusal, with its name and message', async () => {
     pool.configure({ [name]: env('poly_owner') });
