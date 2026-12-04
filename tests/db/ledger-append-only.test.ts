@@ -2,7 +2,7 @@
 // The per-role table of R1 is the plan. The trigger tests run as roles whose grants would let the statement through
 // (superuser, poly_owner), so they prove the trigger and not the grant. Each case names its mutant.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { must } from './helpers/pg';
+import { must, psql } from './helpers/pg';
 import { ID, expectRefused, ledgerFixture, postEntry, runAs, scratchEntity, seedAccounts, tombstone, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
@@ -67,13 +67,28 @@ describe('R1: refusal with a SQLSTATE, never zero rows, for every role', () => {
     for (const { role, o, sql } of trunc('TRUNCATE public.ledger_account')) expectRefused(runAs(f.db, role, sql, o), '0A000', FK0A, String(role));
     for (const { role, o, sql } of trunc('TRUNCATE public.ledger_account CASCADE')) expectRefused(runAs(f.db, role, sql, o), '42501', notPermitted('ledger_account'), String(role));
   });
-  it('a login role holding no TRUNCATE, any form: poly_app, poly_worker, poly_purge get "permission denied for table <first table>"; poly_operator "permission denied for schema public"', async () => {
+  // R14 item 1 (5f56e97c): every role, every form; no role is dropped from the loop. The message names the first table in the statement.
+  const FORMS = [['TRUNCATE public.journal_entry', 'journal_entry'], ['TRUNCATE public.journal_line', 'journal_line'], ['TRUNCATE public.journal_entry CASCADE', 'journal_entry'], ['TRUNCATE public.journal_entry, public.journal_line', 'journal_entry'], ['TRUNCATE public.ledger_account CASCADE', 'ledger_account'], ['TRUNCATE public.entity_journal_counter', 'entity_journal_counter']] as const;
+  const GRANTLESS = ['poly_app', 'poly_auth', 'poly_worker', 'poly_purge', 'poly_journal', 'poly_govern', 'poly_authz', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_backup'];
+  it('a role holding no TRUNCATE, any form: permission denied for table <first table> (by SET ROLE, every role with USAGE on public)', async () => {
     await seed();
-    for (const role of ['poly_app', 'poly_worker', 'poly_purge'])
-      for (const [sql, first] of [['TRUNCATE public.journal_entry', 'journal_entry'], ['TRUNCATE public.journal_line', 'journal_line'], ['TRUNCATE public.journal_entry CASCADE', 'journal_entry'], ['TRUNCATE public.ledger_account CASCADE', 'ledger_account'], ['TRUNCATE public.entity_journal_counter', 'entity_journal_counter']] as const)
-        expectRefused(runAs(f.db, role, sql), '42501', `permission denied for table ${first}`, `${role} ${sql}`);
-    // if a USAGE grant on public ever appears for poly_operator this goes red: the message is asserted exactly
-    expectRefused(runAs(f.db, 'poly_operator', 'TRUNCATE public.journal_line'), '42501', 'permission denied for schema public', 'poly_operator');
+    for (const role of GRANTLESS)
+      for (const [sql, first] of FORMS) expectRefused(runAs(f.db, role, sql), '42501', `permission denied for table ${first}`, `${role} ${sql}`);
+  });
+  it('poly_operator and poly_migrator (no USAGE on public) are refused at the schema: permission denied for schema public', () => {
+    // if a USAGE grant on public ever appears for either, this goes red: the message is asserted exactly
+    for (const role of ['poly_operator', 'poly_migrator'])
+      for (const [sql] of FORMS) expectRefused(runAs(f.db, role, sql), '42501', 'permission denied for schema public', `${role} ${sql}`);
+  });
+  it('poly_backup logged in as itself: 25006 "cannot execute TRUNCATE TABLE in a read-only transaction"', () => {
+    expectRefused(psql('TRUNCATE public.journal_line', f.db, { role: 'poly_backup' }), '25006', 'cannot execute TRUNCATE TABLE in a read-only transaction', 'poly_backup login');
+  });
+  // Mutant per role: a rolled-back GRANT TRUNCATE moves the role to the trigger's message, so the exact message shows the grant layer is what refuses.
+  it('mutant per role: with GRANT TRUNCATE on journal_line (rolled back) each role reaches the trigger: 42501 "TRUNCATE on journal_line is not permitted"', async () => {
+    await seed();
+    for (const role of GRANTLESS)
+      expectRefused(psql(`BEGIN; GRANT TRUNCATE ON public.journal_line TO ${role}; SET ROLE ${role}; TRUNCATE public.journal_line; ROLLBACK;`, f.db), '42501', notPermitted('journal_line'), `${role} with the grant`);
+    expectRefused(runAs(f.db, 'poly_app', 'TRUNCATE public.journal_line'), '42501', 'permission denied for table journal_line', 'the grant was rolled back');
   });
   it('the entity counter: DELETE and TRUNCATE are refused for owner and superuser; CASCADE on ledger_account and entity names the first table', async () => {
     await seed();
@@ -259,10 +274,16 @@ describe('X1 and R2: the purge exception in the tombstone form', () => {
     expect(must(`SELECT count(*) FROM pg_auth_members WHERE roleid = 'pg_write_all_data'::regrole`, f.db).rows[0][0]).toBe('0');
     expect(must(`SELECT array_agg(rolname ORDER BY rolname) FROM pg_roles WHERE rolsuper`, f.db).rows[0][0]).toBe('{postgres}');
   });
-  it('R14.3 mutants: GRANT pg_write_all_data TO poly_app, and GRANT UPDATE (purged_at) TO poly_purge, each rolled back, turn the pin red', () => {
+  // No membership DDL here (tests/ci db-harness C5: role membership is cluster state shared by every parallel test database). R14.3 (a483048d):
+  // the mutant is a table grant; the two controls need no grant at all.
+  it('R14.3 controls: the same query for SELECT lists poly_backup (inherited membership counts), and pg_read_all_data has at least one member', () => {
+    const readers = must(`SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper AND has_column_privilege(r.oid, 'public.entity', 'purged_at', 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0]);
+    expect(readers).toContain('poly_backup');
+    expect(Number(must(`SELECT count(*) FROM pg_auth_members WHERE roleid = 'pg_read_all_data'::regrole`, f.db).rows[0][0])).toBeGreaterThanOrEqual(1);
+  });
+  it('R14.3 mutant: GRANT UPDATE (purged_at) ON public.entity TO poly_purge (rolled back) turns the pin red', () => {
     const planted = (grant: string) => must(`BEGIN; ${grant}; SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper
       AND (has_column_privilege(r.oid, 'public.entity', 'purged_at', 'INSERT') OR has_column_privilege(r.oid, 'public.entity', 'purged_at', 'UPDATE')) ORDER BY 1; ROLLBACK;`, f.db).rows.map((r) => r[0]);
-    expect(planted('GRANT pg_write_all_data TO poly_app')).toContain('poly_app');
     expect(planted('GRANT UPDATE (purged_at) ON public.entity TO poly_purge')).toContain('poly_purge');
     expect(writers()).toEqual(['pg_write_all_data', 'poly_owner']);
   });

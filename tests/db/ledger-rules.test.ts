@@ -82,7 +82,20 @@ describe('who may post: the role check and where it runs (X8, security-condition
     const r = await fail(f.tenant(M, (tx) => f.q(tx, entry(f.S.otherEntity))));
     expect(r).toMatchObject({ code: '42501', message: RLS });
   });
-  // Mutant: the role check moved after the counter UPDATE: the viewer's aborted, still-open transaction holds E's counter lock.
+  // An aborted transaction releases its locks, so a refused insert cannot be seen holding the counter. The order is visible the other way round:
+  // a viewer who is refused must be refused at once, not queued behind a manager's open posting. Mutant: the role check after the counter UPDATE (55P03 here).
+  it('a viewer is refused at once while a manager holds the counter lock: 42501, not a wait (lock_timeout 1s)', async () => {
+    const m = await open(f.db, { role: 'poly_app', user: M });
+    try {
+      await m.q(entry(f.S.entity)); // the manager's open posting holds E's counter row
+      const v = await open(f.db, { role: 'poly_app', user: V });
+      try {
+        await v.q(`SET LOCAL lock_timeout = '1s'`);
+        expect(await failOf(v.q(entry(f.S.entity)))).toMatchObject({ code: '42501', message: RLS });
+      } finally { await v.end(); }
+    } finally { await m.end(); }
+  });
+  // The role check moved after the counter UPDATE is covered by the test above; this one asserts the other side: no lock is left behind.
   it('a viewer\'s refused insert, its transaction left open, does not block a manager posting on E (lock_timeout 1s, no 55P03)', async () => {
     const { AE: a } = acc();
     const v = await open(f.db, { role: 'poly_app', user: V });
