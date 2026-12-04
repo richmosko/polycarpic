@@ -137,3 +137,41 @@ Read: f2c5ba3a (F2), c2797334 (F1), 55f72f49 and d907873a (U1), against F1 as fr
 The superuser remains unbound by R-1. It can still `ALTER TABLE … DISABLE TRIGGER`, and in replica mode it can insert a whole new entry with its own column values (the stamp is origin-enabled). Detection of both rests on C-24's chain (POLY-109), which DR12 (R15) reports as not yet verified.
 
 **Verdict: F1, F2 and U1 are met.** No must-fix remains in this review. Follow-ups U2, U3, U4 and U5 stand as written.
+
+## Replica mode: the triggers that are still origin-only
+
+**Origin-only today** (`0034:275–285`, created with plain `CREATE [CONSTRAINT] TRIGGER`, so `tgenabled = 'O'`):
+- `journal_entry_10_stamp`: the marker, the manager check, the posting date, the reversal check, the counter, and the forced number, actor and `created_txid`.
+- `journal_entry_20_lines`: at least two lines.
+- `journal_entry_30_mirror`: a reversal mirrors its original.
+- `journal_line_20_balanced`: the entry balances at commit.
+
+**Why origin-only.** No ruling asked for more. R1 put the refusals (append-only, TRUNCATE, the counter) on ALWAYS, and F1 step 5 added the open-entry check. The stamp and the commit checks were left at Postgres's default.
+
+**What this leaves open.** A superuser who sets `session_replication_role = replica` can, in one transaction and with nothing but that one setting:
+- insert a `journal_entry` with its own `journal_number` (including a gap or a duplicate of a burned number, within the unique key), `actor_id`, `actor_kind`, `created_txid` and `posting_date`, without a marker;
+- give it lines that do not balance, or a single line;
+- write a "reversal" that does not mirror its original.
+
+The open-entry trigger (ALWAYS) still fires for the lines but refuses them, since there is no marker. That superuser has to set a forged marker first, which is possible because the superuser writes `app.tx_identity` freely. Detection today is DR9 L1/L2 at the next drill (unbalanced or short entries) and C-24's chain once POLY-109 lands.
+
+**What ENABLE ALWAYS on all four would close.** It closes the one-setting path. Replica mode is a setting that restore tools, ETL scripts and copy-paste runbooks set routinely, so a mistake or a careless script would then meet the same refusals as a direct insert. The stamp would also force the number, actor and `created_txid` in replica mode, so the counter stays gapless.
+
+**What it would not close.** A deliberate superuser can still:
+- `ALTER TABLE … DISABLE TRIGGER <name>`, or `DISABLE TRIGGER ALL`;
+- `CREATE OR REPLACE` the function;
+- forge a marker row;
+- write the counter directly with the trigger disabled.
+
+That is R-1, the accepted operator risk, unchanged. The difference is that every one of those is DDL, and DDL is logged (`log_statement = 'ddl'`, `postgresql.prod.conf:11`, checked by `infra/provision-check.sh`). A replica-mode `SET` plus `INSERT` is not logged.
+
+**Cost and breakage, checked:**
+- **Normal operation:** none. ALWAYS fires in origin mode exactly as origin-only does.
+- **Full restore (`pg_restore` of a full dump):** none. Triggers are created in post-data, after the rows are loaded, so they never fire on restored rows (R15).
+- **Data-only restore with `--disable-triggers`:** none. It emits `ALTER TABLE … DISABLE TRIGGER ALL`, which disables ALWAYS triggers too. It needs a superuser, as today.
+- **Data-only restore *without* `--disable-triggers`:** it would now fail on the first entry with `no user in context`. Today that path silently re-numbers every entry through the stamp (the counter is restored as data too), so failing is better than corrupting. INFRA's runbooks use full restores.
+- **Logical replication:** none in use. `wal_level` is not set in either conf, so it is the default `replica`, which cannot decode logically. The two slots are for physical streaming and base backups, and physical replay fires no triggers. If logical replication is ever adopted, ALWAYS triggers fire on the subscriber's apply worker, which holds no marker. The stamp and the open-entry check would then refuse every replicated row. The open-entry check (ALWAYS since F1) already has that property, as do the append-only triggers for a replicated purge. So adopting logical replication needs its own design whether or not this change is made.
+- **Test fixtures:** none of the ledger tests plants journal rows in replica mode. `ledger-migration.test.ts:38` seeds pre-0033 data, and `ledger-numbering.test.ts:193` inserts an entity, whose counter trigger is already ALWAYS. The drill's planted DR9 faults (R15, not yet built) must disable the named trigger in a rolled-back transaction, as F1 step 5 already requires.
+- **Build cost:** two `ALTER TABLE … ENABLE ALWAYS TRIGGER` statements in 0034. Four rows join the `tgenabled = 'A'` catalog pin. Four replica-mode refusal rows: the stamp → `no user in context`; and, with a forged marker plus the stamp disabled by name in a rolled-back transaction, unbalanced → `23514` `journal entry <id> is not balanced`, one line → `has fewer than two lines`, a non-mirror reversal → `does not mirror`. Each comes with its mutant (the trigger left `O` → commits).
+
+**Recommendation: do it in this loop.** It is the same argument F1 step 5 made for the open-entry check, applied to the invariant this loop exists to guarantee (balanced, numbered without gaps). The change costs two statements and four test rows, and breaks nothing in use. Leaving it means the ledger's core invariants yield to one unlogged setting, while UPDATE and DELETE do not. If the Principal prefers to close the loop as it stands, file it as a P2 follow-up under POLY-109 (the chain work, which reasons about the same superuser), and record replica-mode insertion in Open Risks under R-1. It should not be left as an unstated part of R-1.
