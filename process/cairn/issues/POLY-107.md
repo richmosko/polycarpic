@@ -34,3 +34,27 @@ Before this lands, rule the GL table name/schema: ARCH OQ-36 (v1.15.5). ARCH §3
 ### @team-lead — 2026-12-03
 
 Feature started. Branch: `feature/poly-107-ledger-core`.
+
+### @team-lead — 2026-12-03
+
+Form to build, after the inventory (d2948aef), seceng's conditions (19efbaf0) and the architect's ruling (66110e22). Where the two crossed, this names the form once. Rule used: where two forms meet the same condition, the one that loosens no existing pin wins; where one is stronger at small cost, the stronger wins.
+
+**Settled by both, not crossed**
+- OQ-36: the GL table is `public.ledger_account`. This issue builds the minimal table; POLY-108 adds the chart columns.
+- A line can be added only in its entry's own transaction (new; neither ARCH nor SECURITY had it). In this loop.
+- The balance check is queued from `journal_entry` too, sums per entry, and the two-entry offsetting case is a required test.
+- Append-only: statement-level and row-level BEFORE UPDATE OR DELETE plus BEFORE TRUNCATE, `ENABLE ALWAYS`, invoker. A refusal with a SQLSTATE for every role, never zero rows; no permissive policy is added. seceng's R1 per-role table is the test plan, and seceng's SQLSTATEs and messages are the ones asserted.
+- The numbering trigger checks the caller before it touches the counter.
+- Counter rows: the migration backfills live entities as `poly_journal`; a tombstoned entity gets none, and a posting to an entity with no counter fails closed (P0002). A reversal cannot be corrected, and an entry is reversed at most once.
+- `fast-check` as a pinned devDependency.
+
+**Crossings**
+- **X1, purge exception: the architect's form.** DELETE is allowed when `current_user = 'poly_purge'` and the row's entity is tombstoned (`purged_at IS NOT NULL`). No setting is read, so pgTAP 12 and pgTAP 02 `raw_context_read` stand unmodified and no exemption is needed. seceng's R2 proofs still apply: poly_purge's exact grants, no login role in poly_purge, and a delete of a tombstoned entity's rows that leaves a live entity's rows intact (and is refused for a live entity).
+- **X2, mirror check: seceng's form.** The database refuses a reversal that does not mirror its original (23514), by a deferred trigger.
+- **X3, `posting_date_allowed`: the architect's form.** Called from the `poly_journal` definer stamp trigger, EXECUTE for `poly_journal` only; poly_app's ten-function pin stands.
+- **X4, lock order: the architect's form.** No `app.lock_counters` helper. `postEntries` inserts in ascending `entity_id` order and the numbering trigger takes each lock at that entity's first insert. Tests: the order, and that a caller who manages one entity of two is refused before the second entity's counter is touched.
+- **X5:** the posting kind is `web` (the tree's name for a signed-in session).
+- **X6:** poly_worker gets no grant on the journal tables or the counter in this loop; its SELECT arrives with POLY-109's verifier.
+- **X7:** the counter is `public.entity_journal_counter`, with a matrix row.
+
+**Existing pins that change, each reviewed by qa as-was against as-now:** the tenancy matrix's active-row count (6 to 7, `post-split-group-correct` goes active) and the new counter row. Nothing else existing is loosened; anything else the build turns red comes to the lead first.
