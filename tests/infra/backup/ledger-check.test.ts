@@ -204,24 +204,19 @@ describe('every failing sub-check in ONE line, and each sub-check removed on its
     expect({ kind: r.kind, labels: r.labels, lines: r.out.split('\n').filter((l) => /^(PASS|FAIL|SKIP) DR9 /.test(l)).length }).toEqual({ kind: 'FAIL', labels: ['L1', 'L2', 'L3', 'L4', 'L5'], lines: 1 });
     expect(r.text).toMatch(/L1 1 entries do not balance.*L2 1 entities.*L3.*not in step.*L4.*journal_entry_90_append_only[^,;]*\bD\b.*L5 newest entry 2030-01-01T11:39:00Z is 21 min before 2030-01-01T12:00:00Z \(drill start\), beyond the 20-minute window; newest entry 2030-01-01T11:39:00Z$/);
   });
-  const REMOVE: Array<[string, RegExp]> = [
-    ['L1', /bad="\$\{bad:\+\$bad; \}L1 /g],
-    ['L2', /bad="\$\{bad:\+\$bad; \}L2 /g],
-    ['L3', /bad="\$\{bad:\+\$bad; \}L3 /g],
-    ['L4', /bad="\$\{bad:\+\$bad; \}L4 /g],
-    ['L5', /bad="\$\{bad:\+\$bad; \}L5 /g],
-  ];
+  // a sub-check removed at the one place its parts are assembled into the line (the loop over L0 to L5), so every part of it goes: the L1 to L3 `chk` lines, L4's `part 4`, L5's three
+  const REMOVE: Array<[string, RegExp]> = ['1', '2', '3', '4', '5'].map((n): [string, RegExp] => [`L${n}`, /if \[ -n "\$n" \]; then bad="\$\{bad:\+\$bad; \}\$n"; fi/]);
   for (const [id, re] of REMOVE) {
     it(`a ledger_check without ${id}: its part is gone and the other four stay (the fault is independently necessary)`, () => {
       need();
-      const m = lap.mutantInfra('backup/restore-lib.sh', re, `: "${id} `);
+      const m = lap.mutantInfra('backup/restore-lib.sh', re, `if [ -n "$n" ] && [ "$t" != ${id.slice(1)} ]; then bad="\${bad:+$bad; }$n"; fi`);
       const r = labelsOf(m);
       expect({ kind: r.kind, labels: r.labels }).toEqual({ kind: 'FAIL', labels: ['L1', 'L2', 'L3', 'L4', 'L5'].filter((l) => l !== id) });
     });
   }
   it('L5 run on the dump instance only (the mutant `[ "$inst" = dump ]`): the 21-minute-old base is not caught', () => {
     need();
-    const m = lap.mutantInfra('backup/restore-lib.sh', /if \[ "\$inst" = base \]; then/, 'if [ "$inst" = dump ]; then');
+    const m = lap.mutantInfra('backup/restore-lib.sh', /if \[ "\$inst" = base \] && \[ "\$U5" = 0 \]; then/, 'if [ "$inst" = dump ] \&\& [ "$U5" = 0 ]; then');
     expect(labelsOf(m).labels).toEqual(['L1', 'L2', 'L3', 'L4']);
     expect(check('lc_l5old', 'base', T, { infra: m }).kind).toBe('PASS'); // ...so the back-dated case passes under the mutant and the case above is red
   });
