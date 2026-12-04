@@ -77,3 +77,8 @@ Edits:
 - **§6.1:** the masking row names its guards.
 
 Checks run: `node scripts/layers/check.mjs` exit 0; `tests/layers/structure.test.ts` 47 of 47; `node infra/ci/check-bidi.mjs` exit 0.
+
+**F1 re-read @ 4209d590: met.**
+- The fix: ids are `group-{by}-{i}` on both the section and its heading.
+- `page.ssr.test.ts` passes 3 of 3.
+- With 4209d590^'s `+page.svelte` restored locally, the institution case is red for the right reason: `one id, no whitespace: expected 'group-bank y' not to match /\s/`, 1 failed and 2 passed. The type case stays green there because its keys hold no space.
