@@ -193,6 +193,49 @@ Anything else that turns red on this grant comes to the lead before it is change
   - the row trigger dropped: the `+ 2` row succeeds.
 - A superuser can still `SET ROLE poly_journal` and move a counter by one. That is R-1 (the superuser is unbound) and is out of scope here; POLY-109's chain makes a skipped number visible.
 
+## Pin changes
+
+Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 (read at 68980511), not from the build. A grant the build makes beyond them shows up as a red pin. Only qa-107 edits these files; the builder edits none of them. "Extended" means the pin's inventory grows by the ruled objects and its rule is unchanged. "Rule changed" means what the pin asserts is different. No pin is loosened beyond the ruled grants.
+
+**P1. `tests/db/pgtap/11_poly_app_grants.sql`: extended.**
+- `want_tbl` gains exactly `('public.entity_journal_counter','SELECT')`, `('public.journal_line','SELECT')`, `('public.ledger_account','SELECT')`. `journal_entry` gets no table-level row, because its SELECT is column-exact.
+- `want_col` gains exactly:
+  - `public.journal_entry` SELECT: `id`, `entity_id`, `journal_number`, `posting_date`, `description`, `actor_kind`, `actor_id`, `reverses_entry_id`, `replaces_entry_id`, `source_ref`, `created_at` (11; **not** `created_txid`);
+  - `public.journal_entry` INSERT: `entity_id`, `posting_date`, `description`, `reverses_entry_id`, `replaces_entry_id`, `source_ref` (6; **not** `id`, `journal_number`, `actor_kind`, `actor_id`, `created_txid`, `created_at`);
+  - `public.journal_line` INSERT: `entry_id`, `entity_id`, `line_no`, `account_id`, `currency`, `native_amount`, `base_amount`, `fx_rate`, `memo` (9; **not** `id`);
+  - `public.ledger_account` INSERT: `entity_id`, `number`, `name`, `parent_id`, `class`, `normal_side`, `currency` (7; **not** `id`, `created_at`);
+  - `public.ledger_account` UPDATE: `name`, `parent_id` (2).
+- The `role_table_grants` array (the "table grants name only…" case) becomes `app.tx_identity, drizzle.__drizzle_migrations, public.audit_event, public.entity, public.entity_journal_counter, public.journal_line, public.ledger_account, public.membership, public.notification`.
+- The `role_column_grants` case's `NOT IN` list gains the three tables that hold a table-level grant (`public.entity_journal_counter`, `public.journal_line`, `public.ledger_account`). Its expected array becomes `public.entity_type, public.invitation, public.journal_entry`.
+- The function cases (`fn_extra`, the twelve, `routine_privileges`) are **unchanged**: `poly_app` gains no EXECUTE (0.5, X3, X4).
+- No UPDATE, DELETE, TRUNCATE, REFERENCES or TRIGGER for `poly_app` on any of the four tables. That follows from the lists above, since `tbl_extra` and `col_extra` fail on any extra privilege.
+
+**P2. `tests/db/sign-in-controls-pins.test.ts`, the 11 control: unchanged.** It is red only because 11 is red, and it goes green when P1 lands. Add (a tightening) three plants that must each turn 11 red: `GRANT UPDATE ON public.journal_entry TO poly_app`; `GRANT INSERT (journal_number) ON public.journal_entry TO poly_app`; `GRANT INSERT ON public.entity_journal_counter TO poly_app`.
+
+**P3. `tests/db/pgtap/02_rls_catalog.sql`: extended.**
+- `pg_temp.col_allow()` gains exactly the `insert:` and `update:` entries for the P1 INSERT and UPDATE columns: 6 on `journal_entry`, 9 on `journal_line`, 7 INSERT and 2 UPDATE on `ledger_account`, 24 in all, each spelled `insert:public.<table>.<column>` or `update:public.<table>.<column>`. Nothing for `poly_worker` (X6), and nothing on the counter.
+- `no_truncate_trigger` gets **no** exemption. All four new tables carry a BEFORE TRUNCATE trigger (§3), so those failures (tests 21 and 96) go green from the build, not from a pin edit.
+- `exemptions()` and `reason_exemptions()` are unchanged. `raw_context_read`, `policy_public` and `policy_trivial_for_app` stay as they are: no new policy reads a setting (X1), and the `USING (true)` policies name only `poly_journal` and `poly_purge`.
+
+**P4. `tests/db/pgtap/04_tenancy.sql`.**
+- Test 10, the has_role / visible_entities / owner_count grantees: **extended**. The array becomes `has_role=>poly_app, has_role=>poly_journal, has_role=>poly_worker, owner_count=>poly_app, owner_count=>poly_worker, visible_entities=>poly_app, visible_entities=>poly_worker` (R12: `has_role` only).
+- Test 18, the `refuse_truncate` count: **extended**, from 21 to **25**. All four new tables (`journal_entry`, `journal_line`, `ledger_account`, `entity_journal_counter`) use `app.refuse_truncate()`, so the message is §3's `TRUNCATE on <table> is not permitted`. This is not a table-specific "append_only" TRUNCATE function. 22 is the wrong value; it would mean three tables lack the trigger or use another function.
+- Add (a tightening) one assertion: the four new tables' `refuse_truncate` triggers have `tgenabled = 'A'` (§3, ENABLE ALWAYS). The existing 21 keep their present state.
+
+**P5. `tests/db/pgtap/07_identity_marker.sql` test 82 (R8): extended.** The function list becomes 23 names, with `journal_entry_stamp` between `enter_session` and `my_second_step`. No other ledger function may read `tx_identity`: the open-entry, balance and mirror checks use `created_txid` and the lines, never the marker. A second new name is a build error, not a pin edit.
+
+**P6. `packages/db/sql/definers.json`: extended** (checked by `tests/db/pgtap.test.ts`).
+- The `app.has_role(uuid, text)` entry's `execute` becomes `["poly_app", "poly_journal", "poly_worker"]` (R12).
+- New entries, each owned by `poly_journal` with `execute: []`: the stamp (`app.journal_entry_stamp()`), counter creation (`app.create_journal_counter()`), balance (`app.check_entry_balanced()`), mirror (`app.check_reversal_mirror()`) and open-entry trigger functions, under their built signatures.
+- `poly_owner` holds EXECUTE on none of them after the file ends. The builder's note shows this was the run-1 defect, so the revoke is done by the grantor.
+- `app.posting_date_allowed(uuid, date)` is not a definer and is not listed. Its EXECUTE is `poly_journal` only (X3). The invoker guard functions (append-only, counter guard) are not listed either.
+
+**P7. Matrix: `tests/db/matrix.test.ts` and `tests/db/ledger-matrix.test.ts`: extended** (as qa set them at 9375249a). There are eight active ids, including `post-split-group-correct` and `journal-counter-read`. This needs R9's row in `packages/tenancy/permission-matrix.json`, which the architect owns; it is not in the file at 68980511. `tests/db/tenancy.test.ts`'s matrix describe needs no id edit if it iterates over the active rows.
+
+**P8. Unchanged:** `infra/postgres/gate-check.sql` (check 9 and the membership set); `second-step-gates.test.ts` N1; `auth-service-grants.test.ts`; `pgtap/08_poly_auth_grants.sql`; `pgtap/12_sign_in_controls.sql` (no new setting reader). If any of these goes red, the build is wrong, not the pin. `step-up-reauth.test.ts` T2 is not ruled here: if it is still red on the quiet run, it comes to the lead.
+
+**Gap found while deriving P3 (a condition, not a pin):** `ledger_account` gets `SELECT, DELETE TO poly_purge USING (true)` (§8) but no row-level DELETE guard. A `poly_purge` DELETE would then remove a **live** entity's accounts that have no lines; the FK from `journal_line` protects only accounts that have been posted to. `ledger_account` therefore gets the same pair as the journal tables, restricted to DELETE: the statement-level BEFORE DELETE trigger (`42501`, `journal rows are append-only`, unless `current_user = 'poly_purge'`) and the row-level tombstone test of §3, both invoker and ENABLE ALWAYS. Its UPDATE of `name` and `parent_id` by `poly_app` stays allowed. Test: `poly_purge` deleting an unposted account of a live entity → `42501`, `journal rows are append-only`; of a tombstoned entity → deleted.
+
 ## Bubble-up for the lead
 
 - **B1.** §2 and §5's manager pre-check are new to ARCH and SECURITY; both go into the docs when you release the doc edits.
