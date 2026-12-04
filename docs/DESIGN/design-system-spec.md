@@ -678,7 +678,18 @@ A cash-only account shows the same row with the three figures equal and a `$0.00
 
 **Permissions:** New provider item, token refresh, unlink, and Sync/Import file are Manager/Owner actions — a Viewer sees none of them (same posture as Transactions' posting actions, ARCH §2.4 permissions table).
 
-See `styled-screens/custodial-accounts.html`: two cards are open, Primary Checking for reconciliation and Brokerage for its lots sub-card with one security pulled down, and the provider-item dialog is shown open below the cards as the reference.
+**The number mask.** An account's name is followed by its mask, `··` and the last 4 in `--font-mono` at `--muted-foreground` (`··4821`), only when its institution holds a second account of the same type; when the second appears, the first takes its mask too, as the GL sub-account names do (§ General Ledger: tree & register). An account with no mask on file shows none. The mask is the only part of an account number any page shows, to every role; no page has a field for the full number, and a form that takes the mask takes exactly 4 characters, labelled for the last 4.
+
+**Nothing to show yet.** Each part of a card appears only when its source exists, and the card keeps its order without it:
+- **No provider link:** no link-health badge. **Nothing to reconcile against:** no reconciliation badge. **No details** (no reconciliation figure, no lots): no chevron, and the title starts at the card's edge. A card with none of the three is its header (name, mask, institution) and its figure row.
+- **No prices** (no price feed or no lots for the account's holdings): all four figures stay, so the card keeps one shape when prices arrive. An account holding only cash shows market value = book value = cash and a `$0.00` Unrealized. An account holding anything but cash (any non-cash nature-class sub-account with a balance) shows a dash for market value and Unrealized, and so does any group header or total that includes one. The totals card then adds the line "Prices are not available yet, so market value and Unrealized show only for accounts that hold cash alone.", and its owed line ends "net book value". Book value and cash are ledger figures and always show. With no market value anywhere, institutions sort by book value, largest first.
+- **A credit card** reads the same with or without badges: market and book value show what is owed as a negative, cash and Unrealized a dash.
+
+**An entity with no custodial accounts.** The totals card keeps its chrome and title, "All custodial accounts", with no count, no figures, no group-by toggle and no groups. One `.empty-state` paragraph: "No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash." For an owner or manager, while the page has no create control, it ends "Adding accounts from this page is not set up yet." (the empty-state convention: no milestone, no button). For a viewer it ends "An owner or manager of this entity adds them." When the New provider item dialog exists, the owner's and manager's sentence becomes the way to it.
+
+**The viewer's page** is the same page with no More menu: every action on Custodial Accounts lives there, and the More control renders only when the page has an action (§ Header). Card details and lots still open, read-only. A page with no action built shows every role the viewer's page.
+
+See `styled-screens/custodial-accounts.html`: two cards are open, Primary Checking for reconciliation and Brokerage for its lots sub-card with one security pulled down, and the provider-item dialog is shown open below the cards as the reference. The URL hash selects the other states: `#empty`, `#empty-viewer`, `#no-prices` and `#viewer`; `?dark` renders any of them dark.
 
 ---
 
@@ -1050,7 +1061,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Transactions | `transactions.html` | sidebar | "more" menu, tabs with count badges, expanded Pending row, cross-entity transfer draft, unmapped and mapped trade drafts, split grid, bulk bar, journal-entry modal |
 | General Ledger | `general-ledger.html` | sidebar | three tabs, expanded Journal entries row, date range popover |
 | Account register | `account-register.html` | sidebar (multi-crumb) | expanded register line |
-| Custodial Accounts | `custodial-accounts.html` | sidebar | group-by toggle (Institution on, Account type headers as a reference), card details (Primary Checking and Brokerage open, the rest collapsed), lots sub-card (AAPL pulled down), provider-item dialog |
+| Custodial Accounts | `custodial-accounts.html` | sidebar | group-by toggle (Institution on, Account type headers as a reference), card details (Primary Checking and Brokerage open, the rest collapsed), lots sub-card (AAPL pulled down), provider-item dialog; by hash: `#empty`, `#empty-viewer`, `#no-prices`, `#viewer` |
 | Allocation | `allocation.html` | sidebar | holdings popover and target editor popover (open, as references below the cards) |
 | Tax | `tax.html` | sidebar | Federal tab, danger tier (Q3 installment $200 short), close-due card, income allocated from pass-through entities |
 | Reports | `reports.html` | sidebar | dimmed statement previews, with the estimated-tax line on the Balance Sheet (review only, not shipped) |

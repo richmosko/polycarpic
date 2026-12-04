@@ -6,9 +6,10 @@
 <title>Styled screen — Custodial Accounts</title>
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../screen.css">
+<script src="js/custodial-accounts.js"></script>
 </head>
 <body>
-<!-- Custodial Accounts. A totals card, a group-by toggle (Institution by default, or Account type), then one card per physical account under group headers. A group header carries the account count and the summed market value, book value and cash; the Account type headers are shown as a reference below the groups. The default is Institution because a link and its sync, token and re-auth belong to one provider, so a broken link reads as one group. Every card shows the same three figures side by side, left to right: market value (cash + lots at the latest price), book value (the sum of the account's ledger sub-accounts, one per nature class) and cash (its cash sub-account, money-market funds included), then Unrealized; the order reads as "market and book include cash"; the totals card sums them across asset accounts, whichever grouping is on, and states what is owed on credit cards beside it. A credit card shows what is owed as a negative market and book value, with no cash or Unrealized, and that negative nets into its group. The card header carries two badges in a fixed order: link health first (caution tier for an expired or stale link that still has cached data), then reconciliation vs. GL, because a reconciliation is only as current as the link behind it. A card rests collapsed to its header and figures; a chevron left of the title opens its details. Details are the reconciliation line, then for an account that holds securities the lots sub-card with a pull-down per security. Two cards are shown open: Primary Checking for a known unposted delta (the custodian $42.00 below the GL by exactly one staged draft, with the muted badge and a link to Pending, not a break) and Brokerage for its lots, one security pulled down, with its own known delta from a staged trade waiting on a security mapping. Figures tie to the General Ledger tree: Brokerage book $200,110.00 = cash $13,504.98 + fixed income $60,816.21 + marketable $125,788.81. Sync pulls balances AND positions. The provider-item Dialog (More > New provider item) is shown open below the cards as the reference, same convention as the journal-entry modal. Viewers see no Sync / New / token-refresh / unlink actions. -->
+<!-- Custodial Accounts. A totals card, a group-by toggle (Institution by default, or Account type), then one card per physical account under group headers. A group header carries the account count and the summed market value, book value and cash; the Account type headers are shown as a reference below the groups. The default is Institution because a link and its sync, token and re-auth belong to one provider, so a broken link reads as one group. Every card shows the same three figures side by side, left to right: market value (cash + lots at the latest price), book value (the sum of the account's ledger sub-accounts, one per nature class) and cash (its cash sub-account, money-market funds included), then Unrealized; the order reads as "market and book include cash"; the totals card sums them across asset accounts, whichever grouping is on, and states what is owed on credit cards beside it. A credit card shows what is owed as a negative market and book value, with no cash or Unrealized, and that negative nets into its group. The card header carries two badges in a fixed order: link health first (caution tier for an expired or stale link that still has cached data), then reconciliation vs. GL, because a reconciliation is only as current as the link behind it. A card rests collapsed to its header and figures; a chevron left of the title opens its details. Details are the reconciliation line, then for an account that holds securities the lots sub-card with a pull-down per security. Two cards are shown open: Primary Checking for a known unposted delta (the custodian $42.00 below the GL by exactly one staged draft, with the muted badge and a link to Pending, not a break) and Brokerage for its lots, one security pulled down, with its own known delta from a staged trade waiting on a security mapping. Figures tie to the General Ledger tree: Brokerage book $200,110.00 = cash $13,504.98 + fixed income $60,816.21 + marketable $125,788.81. Sync pulls balances AND positions. The provider-item Dialog (More > New provider item) is shown open below the cards as the reference, same convention as the journal-entry modal. Viewers see no Sync / New / token-refresh / unlink actions. The mask, written ·· and the last 4, follows an account's name only when its institution holds a second account of the same type, so Brokerage and Roth IRA (both Brokerage at Custodian X) carry it and the Bank Y accounts do not. States by URL hash; no hash is the full reference above. #empty: an entity with no custodial accounts, seen by an owner or manager; there is no create control, so the card says so in plain words. #empty-viewer: the same for a viewer, who is told who adds accounts. #no-prices: the page with no price feed, no provider link and no lots. All four figures stay: a cash-only account shows market = book = cash with a $0.00 Unrealized, an account holding anything but cash shows a dash for both, so does any group or total that includes one, and the totals card says prices are not available yet. A card with no link and no details carries no badges and no chevron, and institutions sort by book value. #viewer: #no-prices for a viewer; it matches the owner's page because the page has no action to hide. -->
 <div class="shell">
   <aside class="sidebar" id="app-sidebar">
     <!-- Brand row (pass 12, Gemini pattern): expanded = logo + wordmark,
@@ -49,14 +50,15 @@
           <span class="entity-selector-name">Mosko (Person)</span>
           <span class="avatar-cluster"><span class="avatar">M</span></span>
         </button>
-        <span class="topbar-separator"></span>
-        <div class="more-menu-wrap">
+        <span class="topbar-separator" data-in="full"></span>
+        <div class="more-menu-wrap" data-in="full">
           <button class="icon-btn" title="More" aria-label="More actions" aria-haspopup="menu"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></span></button>
         </div>
       </div>
     </div>
 
   <main class="content" style="padding-top:8px;">
+  <div data-in="full">
     <div class="card custodial-totals">
       <div class="custodial-head">
         <span class="custodial-name">All custodial accounts <span class="institution">6 accounts · prices as of Oct 30 close</span></span>
@@ -83,7 +85,7 @@
       </div>
     <div class="card">
       <div class="custodial-head">
-        <span class="custodial-title"><button class="alloc-disclosure" type="button" aria-expanded="true" aria-controls="details-brokerage" aria-label="Hide Brokerage details"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><span class="custodial-name">Brokerage <span class="institution">Custodian X</span></span></span>
+        <span class="custodial-title"><button class="alloc-disclosure" type="button" aria-expanded="true" aria-controls="details-brokerage" aria-label="Hide Brokerage details"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><span class="custodial-name">Brokerage <span class="mono card-sub" title="Account number ending 4821">··4821</span> <span class="institution">Custodian X</span></span></span>
         <span class="custodial-meta"><span class="badge badge-positive-soft"><span class="status-dot"></span>Synced 14 min ago</span><a class="badge badge-muted" href="transactions.html?account=brokerage#pending" title="Open the staged draft in Pending, filtered to Brokerage"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>Known delta: 1 staged draft, −$812.40</a></span>
       </div>
       <div class="custodial-figs">
@@ -107,7 +109,7 @@
     </div>
     <div class="card">
       <div class="custodial-head">
-        <span class="custodial-title"><button class="alloc-disclosure" type="button" aria-expanded="false" aria-controls="details-roth-ira" aria-label="Show Roth IRA details"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></button><span class="custodial-name">Roth IRA <span class="institution">Custodian X</span></span></span>
+        <span class="custodial-title"><button class="alloc-disclosure" type="button" aria-expanded="false" aria-controls="details-roth-ira" aria-label="Show Roth IRA details"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></button><span class="custodial-name">Roth IRA <span class="mono card-sub" title="Account number ending 0917">··0917</span> <span class="institution">Custodian X</span></span></span>
         <span class="custodial-meta"><span class="badge badge-positive-soft"><span class="status-dot"></span>Synced 14 min ago</span><span title="Reconciliation vs. GL" class="badge badge-positive-soft"><span class="status-dot"></span>Clean · matches GL</span></span>
       </div>
       <div class="custodial-figs">
@@ -229,8 +231,8 @@
           <button class="tab" role="tab">Import file (CSV/OFX)</button>
         </div>
         <span class="eyebrow modal-section-label">Discovered accounts</span>
-        <div class="mapping-row"><span>Bank Y <span class="mono card-sub">•••1234</span> · checking</span><select class="select"><option>Primary Checking</option></select></div>
-        <div class="mapping-row"><span>Bank Y <span class="mono card-sub">•••5678</span> · savings</span><select class="select"><option>+ Create new</option></select></div>
+        <div class="mapping-row"><span>Bank Y <span class="mono card-sub">··1234</span> · checking</span><select class="select"><option>Primary Checking</option></select></div>
+        <div class="mapping-row"><span>Bank Y <span class="mono card-sub">··5678</span> · savings</span><select class="select"><option>+ Create new</option></select></div>
         <span class="eyebrow modal-section-label">Connection</span>
         <div class="kv-row"><span class="kv-label">Token refresh<span class="kv-help">Re-authenticate with the provider.</span></span><button class="btn btn-outline btn-sm"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></span>Refresh token</button></div>
         <div class="kv-row"><span class="kv-label">Unlink this provider item<span class="kv-help">The provider may keep access for up to 24 hours after unlinking.</span></span><button class="btn btn-outline btn-sm" style="color:var(--destructive);"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" x2="12" y1="12" y2="12"/><line x1="2" x2="22" y1="2" y2="22"/></svg></span>Unlink</button></div>
@@ -240,6 +242,146 @@
         </div>
       </div>
     </div>
+  </div>
+  <!-- ============ #empty and #empty-viewer: an entity with no custodial accounts ============ -->
+  <div data-in="empty empty-viewer">
+    <div class="card custodial-totals">
+      <div class="custodial-head">
+        <span class="custodial-name">All custodial accounts</span>
+      </div>
+      <p class="empty-state">No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash. <span data-in="empty">Adding accounts from this page is not set up yet.</span><span data-in="empty-viewer">An owner or manager of this entity adds them.</span></p>
+    </div>
+  </div>
+  <!-- ============ #no-prices and #viewer: no prices; market value and Unrealized show a dash where an account holds anything but cash ============ -->
+  <div data-in="no-prices viewer">
+    <div class="card custodial-totals">
+      <div class="custodial-head">
+        <span class="custodial-name">All custodial accounts <span class="institution">6 accounts</span></span>
+      </div>
+      <div class="custodial-figs">
+        <div class="custodial-fig"><span class="eyebrow">Market value · EOD</span><span class="custodial-fig-value"><span aria-label="No price yet">—</span></span></div>
+        <div class="custodial-fig"><span class="eyebrow">Book value · GL</span><span class="custodial-fig-value">$229,644.75</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Cash</span><span class="custodial-fig-value">$36,139.73</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Unrealized</span><span class="custodial-fig-value"><span aria-label="No price yet">—</span></span></div>
+      </div>
+      <p class="card-sub custodial-owed">Prices are not available yet, so market value and Unrealized show only for accounts that hold cash alone.</p>
+      <p class="card-sub custodial-owed">Assets only. Owed on credit cards <span class="mono">−$1,204.00</span>, net book value <span class="mono">$228,440.75</span>.</p>
+    </div>
+    <div class="custodial-toolbar">
+      <span class="card-sub">Group by</span>
+      <div class="tabs" role="tablist" aria-label="Group accounts by">
+        <button class="tab active" role="tab" aria-selected="true">Institution</button>
+        <button class="tab" role="tab" aria-selected="false">Account type</button>
+      </div>
+    </div>
+    <section class="custodial-group" aria-labelledby="no-prices-group-custodian-x">
+      <div class="custodial-group-head">
+        <h2 class="custodial-group-name" id="no-prices-group-custodian-x">Custodian X <span class="card-sub">2 accounts</span></h2>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono"><span aria-label="No price yet">—</span></span></span><span><span class="eyebrow">Book</span><span class="mono">$204,110.00</span></span><span><span class="eyebrow">Cash</span><span class="mono">$17,504.98</span></span></span>
+      </div>
+    <div class="card">
+      <div class="custodial-head">
+        <span class="custodial-title"><span class="custodial-name">Brokerage <span class="mono card-sub" title="Account number ending 4821">··4821</span> <span class="institution">Custodian X</span></span></span>
+      </div>
+      <div class="custodial-figs">
+        <div class="custodial-fig"><span class="eyebrow">Market value · EOD</span><span class="custodial-fig-value"><span aria-label="No price yet">—</span></span></div>
+        <div class="custodial-fig"><span class="eyebrow">Book value · GL</span><span class="custodial-fig-value">$200,110.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Cash</span><span class="custodial-fig-value">$13,504.98</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Unrealized</span><span class="custodial-fig-value"><span aria-label="No price yet">—</span></span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="custodial-head">
+        <span class="custodial-title"><span class="custodial-name">Roth IRA <span class="mono card-sub" title="Account number ending 0917">··0917</span> <span class="institution">Custodian X</span></span></span>
+      </div>
+      <div class="custodial-figs">
+        <div class="custodial-fig"><span class="eyebrow">Market value · EOD</span><span class="custodial-fig-value">$4,000.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Book value · GL</span><span class="custodial-fig-value">$4,000.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Cash</span><span class="custodial-fig-value">$4,000.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Unrealized</span><span class="custodial-fig-value">$0.00</span></div>
+      </div>
+    </div>
+    </section>
+    <section class="custodial-group" aria-labelledby="no-prices-group-bank-y">
+      <div class="custodial-group-head">
+        <h2 class="custodial-group-name" id="no-prices-group-bank-y">Bank Y <span class="card-sub">3 accounts</span></h2>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono">$17,430.75</span></span><span><span class="eyebrow">Book</span><span class="mono">$17,430.75</span></span><span><span class="eyebrow">Cash</span><span class="mono">$18,634.75</span></span></span>
+      </div>
+    <div class="card">
+      <div class="custodial-head">
+        <span class="custodial-title"><span class="custodial-name">Primary Checking <span class="institution">Bank Y</span></span></span>
+      </div>
+      <div class="custodial-figs">
+        <div class="custodial-fig"><span class="eyebrow">Market value · EOD</span><span class="custodial-fig-value">$17,634.75</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Book value · GL</span><span class="custodial-fig-value">$17,634.75</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Cash</span><span class="custodial-fig-value">$17,634.75</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Unrealized</span><span class="custodial-fig-value">$0.00</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="custodial-head">
+        <span class="custodial-title"><span class="custodial-name">Savings <span class="institution">Bank Y</span></span></span>
+      </div>
+      <div class="custodial-figs">
+        <div class="custodial-fig"><span class="eyebrow">Market value · EOD</span><span class="custodial-fig-value">$1,000.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Book value · GL</span><span class="custodial-fig-value">$1,000.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Cash</span><span class="custodial-fig-value">$1,000.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Unrealized</span><span class="custodial-fig-value">$0.00</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="custodial-head">
+        <span class="custodial-title"><span class="custodial-name">Visa — Bank Y <span class="institution">Credit card</span></span></span>
+      </div>
+      <div class="custodial-figs">
+        <div class="custodial-fig"><span class="eyebrow">Market value · EOD</span><span class="custodial-fig-value">−$1,204.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Book value · GL</span><span class="custodial-fig-value">−$1,204.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Cash</span><span class="custodial-fig-value"><span aria-label="Not applicable">—</span></span></div>
+        <div class="custodial-fig"><span class="eyebrow">Unrealized</span><span class="custodial-fig-value"><span aria-label="Not applicable">—</span></span></div>
+      </div>
+    </div>
+    </section>
+    <section class="custodial-group" aria-labelledby="no-prices-group-coinbase">
+      <div class="custodial-group-head">
+        <h2 class="custodial-group-name" id="no-prices-group-coinbase">Coinbase <span class="card-sub">1 account</span></h2>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono"><span aria-label="No price yet">—</span></span></span><span><span class="eyebrow">Book</span><span class="mono">$6,900.00</span></span><span><span class="eyebrow">Cash</span><span class="mono">$0.00</span></span></span>
+      </div>
+    <div class="card">
+      <div class="custodial-head">
+        <span class="custodial-title"><span class="custodial-name">Crypto Wallet <span class="institution">Coinbase</span></span></span>
+      </div>
+      <div class="custodial-figs">
+        <div class="custodial-fig"><span class="eyebrow">Market value · EOD</span><span class="custodial-fig-value"><span aria-label="No price yet">—</span></span></div>
+        <div class="custodial-fig"><span class="eyebrow">Book value · GL</span><span class="custodial-fig-value">$6,900.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Cash</span><span class="custodial-fig-value">$0.00</span></div>
+        <div class="custodial-fig"><span class="eyebrow">Unrealized</span><span class="custodial-fig-value"><span aria-label="No price yet">—</span></span></div>
+      </div>
+    </div>
+    </section>
+    <div class="custodial-group-ref">
+      <div class="eyebrow" style="margin-bottom:4px;">Grouped by Account type — group headers</div>
+      <div class="custodial-group-head">
+        <h3 class="custodial-group-name">Checking <span class="card-sub">1 account</span></h3>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono">$17,634.75</span></span><span><span class="eyebrow">Book</span><span class="mono">$17,634.75</span></span><span><span class="eyebrow">Cash</span><span class="mono">$17,634.75</span></span></span>
+      </div>
+      <div class="custodial-group-head">
+        <h3 class="custodial-group-name">Savings <span class="card-sub">1 account</span></h3>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono">$1,000.00</span></span><span><span class="eyebrow">Book</span><span class="mono">$1,000.00</span></span><span><span class="eyebrow">Cash</span><span class="mono">$1,000.00</span></span></span>
+      </div>
+      <div class="custodial-group-head">
+        <h3 class="custodial-group-name">Brokerage <span class="card-sub">2 accounts</span></h3>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono"><span aria-label="No price yet">—</span></span></span><span><span class="eyebrow">Book</span><span class="mono">$204,110.00</span></span><span><span class="eyebrow">Cash</span><span class="mono">$17,504.98</span></span></span>
+      </div>
+      <div class="custodial-group-head">
+        <h3 class="custodial-group-name">Crypto wallets <span class="card-sub">1 account</span></h3>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono"><span aria-label="No price yet">—</span></span></span><span><span class="eyebrow">Book</span><span class="mono">$6,900.00</span></span><span><span class="eyebrow">Cash</span><span class="mono">$0.00</span></span></span>
+      </div>
+      <div class="custodial-group-head">
+        <h3 class="custodial-group-name">Credit cards <span class="card-sub">1 account</span></h3>
+        <span class="custodial-group-figs"><span><span class="eyebrow">Market</span><span class="mono">−$1,204.00</span></span><span><span class="eyebrow">Book</span><span class="mono">−$1,204.00</span></span><span><span class="eyebrow">Cash</span><span class="mono">—</span></span></span>
+      </div>
+    </div>
+  </div>
   </main>
   </div>
 </div>
