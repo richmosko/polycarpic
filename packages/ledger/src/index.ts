@@ -36,7 +36,7 @@ export interface PostedEntry {
   replacesEntryId: string | null;
 }
 
-export type LedgerInputCode = 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   constructor(code: LedgerInputCode, message: string) {
@@ -51,6 +51,7 @@ const MAX_LINES = 500;
 const AMOUNT = /^-?\d{1,16}(\.\d{1,4})?$/;
 const FX_RATE = /^\d{1,10}(\.\d{1,10})?$/;
 const SCALE = 4;
+const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /** 'JE-000214': six digits minimum, more when needed. The number is text, so no float ever touches it. */
 export function formatJournalId(n: string): string {
@@ -139,8 +140,13 @@ export async function postEntry(tx: Tx, e: EntryInput): Promise<PostedEntry> {
  * come back in input order.
  */
 export async function postEntries(tx: Tx, es: EntryInput[]): Promise<PostedEntry[]> {
-  for (const e of es) validate(e);
-  const order = es.map((_, i) => i).sort((a, b) => (es[a]!.entityId < es[b]!.entityId ? -1 : es[a]!.entityId > es[b]!.entityId ? 1 : a - b));
+  for (const e of es) {
+    if (typeof e.entityId !== 'string' || !UUID.test(e.entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+    validate(e);
+  }
+  // Postgres orders a uuid by its bytes, which is lower-case hex order: compare the lower-cased text, so every caller takes the locks in one order.
+  const key = (i: number) => es[i]!.entityId.toLowerCase();
+  const order = es.map((_, i) => i).sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : a - b));
   const out: PostedEntry[] = new Array(es.length);
   for (const i of order) out[i] = await postEntry(tx, es[i]!);
   return out;
