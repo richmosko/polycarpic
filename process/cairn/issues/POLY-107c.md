@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-107
 blocked_by: []
 assignee: qa-engineer
-paths: [tests/**, packages/ledger/**, packages/db/src/**, process/cairn/reviews/POLY-107/**, process/cairn/issues/POLY-107.md]
+paths: [tests/**, packages/ledger/**, packages/db/src/**, infra/ci/**, process/cairn/reviews/POLY-107/**, process/cairn/issues/POLY-107.md]
 stage: execute
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 2
