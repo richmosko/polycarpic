@@ -34,7 +34,7 @@ describe('createCustodialBody', () => {
   it('trims name and institution to 1 to 80 characters with no control or bidi character  [red if: a bound or the pattern is gone]', () => {
     expect(createCustodialBody.parse({ ...body, name: '  Joint  ' }).name).toBe('Joint');
     expect(createCustodialBody.safeParse({ ...body, name: 'x'.repeat(80), institution: 'y'.repeat(80) }).success).toBe(true);
-    for (const v of ['', '   ', 'x'.repeat(81), 'a\nb', 'a‮b', 'a⁦b']) {
+    for (const v of ['', '   ', 'x'.repeat(81), 'a\nb', `a${String.fromCodePoint(0x202e)}b`, `a${String.fromCodePoint(0x2066)}b`]) {
       expect(createCustodialBody.safeParse({ ...body, name: v }).success, `name ${JSON.stringify(v)}`).toBe(false);
       expect(createCustodialBody.safeParse({ ...body, institution: v }).success, `institution ${JSON.stringify(v)}`).toBe(false);
     }
