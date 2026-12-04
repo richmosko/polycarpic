@@ -42,24 +42,46 @@ describe('R1: refusal with a SQLSTATE, never zero rows, for every role', () => {
       for (const role of roles) expectRefused(runAs(f.db, role, stmt(t, kind)), '42501', `permission denied for table ${t}`, role);
     });
   }
-  for (const t of tables) {
-    // Mutant: TRUNCATE left to "no grant" -> the owner and the superuser truncate.
-    it(`TRUNCATE ${t}: owner, superuser and replica-mode superuser get 42501 "TRUNCATE on ${t} is not permitted"; login roles and poly_purge get permission denied`, async () => {
-      await seed();
-      for (const [role, o] of [['poly_owner', {}], [null, {}], [null, { replica: true }]] as const)
-        expectRefused(runAs(f.db, role, stmt(t, 'TRUNCATE'), o), '42501', `TRUNCATE on ${t} is not permitted`, String(role));
-      for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator', 'poly_purge'])
-        expectRefused(runAs(f.db, role, stmt(t, 'TRUNCATE')), '42501', `permission denied for table ${t}`, role);
-    });
-  }
-  it('the entity counter: DELETE and TRUNCATE are refused for owner and superuser; TRUNCATE ... CASCADE on ledger_account and entity is refused', async () => {
+  // R14 (42d6f58a): Postgres checks privilege, then foreign keys, then fires BEFORE TRUNCATE triggers (named tables first). Exact messages.
+  const FK0A = 'cannot truncate a table referenced in a foreign key constraint';
+  const notPermitted = (t: string) => `TRUNCATE on ${t} is not permitted`;
+  const trunc = (sql: string) => [['poly_owner', {}], [null, {}], [null, { replica: true }]].map(([role, o]) => ({ role: role as string | null, o: o as { replica?: boolean }, sql }));
+  it('plain TRUNCATE of journal_entry (referenced by journal_line): owner, superuser and replica-mode superuser get 0A000 (a refusal that proves nothing about the trigger)', async () => {
+    await seed();
+    for (const { role, o, sql } of trunc('TRUNCATE public.journal_entry')) expectRefused(runAs(f.db, role, sql, o), '0A000', FK0A, String(role));
+  });
+  // Mutant: journal_entry's own trigger dropped -> the CASCADE form is refused by journal_line's trigger and the message names journal_line.
+  it('TRUNCATE journal_entry CASCADE, and TRUNCATE journal_entry, journal_line: 42501 "TRUNCATE on journal_entry is not permitted" (the first table\'s trigger fires first)', async () => {
+    await seed();
+    for (const sql of ['TRUNCATE public.journal_entry CASCADE', 'TRUNCATE public.journal_entry, public.journal_line'])
+      for (const { role, o } of trunc(sql)) expectRefused(runAs(f.db, role, sql, o), '42501', notPermitted('journal_entry'), `${role} ${sql}`);
+  });
+  // Mutant: journal_line's trigger dropped -> the plain TRUNCATE succeeds.
+  it('plain TRUNCATE of journal_line and of entity_journal_counter (nothing references them): 42501 "TRUNCATE on <table> is not permitted"', async () => {
+    await seed();
+    for (const t of ['journal_line', 'entity_journal_counter'])
+      for (const { role, o, sql } of trunc(`TRUNCATE public.${t}`)) expectRefused(runAs(f.db, role, sql, o), '42501', notPermitted(t), `${role} ${t}`);
+  });
+  it('ledger_account: plain TRUNCATE is 0A000 (referenced), the CASCADE form is 42501 "TRUNCATE on ledger_account is not permitted"', async () => {
+    await seed();
+    for (const { role, o, sql } of trunc('TRUNCATE public.ledger_account')) expectRefused(runAs(f.db, role, sql, o), '0A000', FK0A, String(role));
+    for (const { role, o, sql } of trunc('TRUNCATE public.ledger_account CASCADE')) expectRefused(runAs(f.db, role, sql, o), '42501', notPermitted('ledger_account'), String(role));
+  });
+  it('a login role holding no TRUNCATE, any form: poly_app, poly_worker, poly_purge get "permission denied for table <first table>"; poly_operator "permission denied for schema public"', async () => {
+    await seed();
+    for (const role of ['poly_app', 'poly_worker', 'poly_purge'])
+      for (const [sql, first] of [['TRUNCATE public.journal_entry', 'journal_entry'], ['TRUNCATE public.journal_line', 'journal_line'], ['TRUNCATE public.journal_entry CASCADE', 'journal_entry'], ['TRUNCATE public.ledger_account CASCADE', 'ledger_account'], ['TRUNCATE public.entity_journal_counter', 'entity_journal_counter']] as const)
+        expectRefused(runAs(f.db, role, sql), '42501', `permission denied for table ${first}`, `${role} ${sql}`);
+    // if a USAGE grant on public ever appears for poly_operator this goes red: the message is asserted exactly
+    expectRefused(runAs(f.db, 'poly_operator', 'TRUNCATE public.journal_line'), '42501', 'permission denied for schema public', 'poly_operator');
+  });
+  it('the entity counter: DELETE and TRUNCATE are refused for owner and superuser; CASCADE on ledger_account and entity names the first table', async () => {
     await seed();
     expectRefused(runAs(f.db, 'poly_owner', 'DELETE FROM public.entity_journal_counter'), '42501', APPEND, 'owner delete');
     expectRefused(runAs(f.db, null, 'DELETE FROM public.entity_journal_counter'), '42501', APPEND, 'superuser delete');
     expectRefused(runAs(f.db, null, 'TRUNCATE public.entity_journal_counter'), '42501', 'TRUNCATE on entity_journal_counter is not permitted');
-    const re = /^TRUNCATE on (journal_entry|journal_line|entity_journal_counter|ledger_account) is not permitted$/;
-    expectRefused(runAs(f.db, null, 'TRUNCATE public.ledger_account CASCADE'), '42501', re, 'ledger_account cascade');
-    expectRefused(runAs(f.db, null, 'TRUNCATE public.entity CASCADE'), '42501', /^TRUNCATE on [a-z_]+ is not permitted$/, 'entity cascade');
+    expectRefused(runAs(f.db, null, 'TRUNCATE public.ledger_account CASCADE'), '42501', notPermitted('ledger_account'), 'ledger_account cascade');
+    expectRefused(runAs(f.db, null, 'TRUNCATE public.entity CASCADE'), '42501', notPermitted('entity'), 'entity cascade');
     expect(count('SELECT count(*) FROM public.journal_entry')).toBeGreaterThan(0);
   });
   it('nothing changed: the posted rows are intact after every refusal above', async () => {
@@ -222,11 +244,26 @@ describe('X1 and R2: the purge exception in the tombstone form', () => {
       for (const c of ['purged_at', 'id']) expect(must(`SELECT has_column_privilege('poly_purge', 'public.entity', '${c}', '${p}')`, f.db).rows[0][0]).toBe('f');
     expect(must(`SELECT has_table_privilege('poly_purge', 'public.entity', 'DELETE')`, f.db).rows[0][0]).toBe('f');
   });
-  it('no login role is a member of poly_purge, and only poly_owner may write entity.purged_at (R10)', () => {
+  it('no login role is a member of poly_purge (R10)', () => {
     for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator', 'poly_backup'])
       expect(must(`SELECT pg_has_role('${role}', 'poly_purge', 'MEMBER')`, f.db).rows[0][0], role).toBe('f');
-    const w = must(`SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper AND r.rolname <> 'poly_owner'
-      AND (has_column_privilege(r.oid, 'public.entity', 'purged_at', 'INSERT') OR has_column_privilege(r.oid, 'public.entity', 'purged_at', 'UPDATE')) ORDER BY 1`, f.db).rows;
-    expect(w).toEqual([]);
+  });
+  // R14 item 3: by name over every role; has_column_privilege counts inherited membership.
+  const writers = () => must(`SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper
+    AND (has_column_privilege(r.oid, 'public.entity', 'purged_at', 'INSERT') OR has_column_privilege(r.oid, 'public.entity', 'purged_at', 'UPDATE')) ORDER BY 1`, f.db).rows.map((r) => r[0]);
+  // Mutants: a login role granted pg_write_all_data; a column UPDATE granted to poly_purge.
+  it('R14.3a: the non-superuser roles holding INSERT or UPDATE on entity.purged_at are exactly poly_owner and pg_write_all_data', () => {
+    expect(writers()).toEqual(['pg_write_all_data', 'poly_owner']);
+  });
+  it('R14.3b: pg_write_all_data has no members; R14.3c: the superuser set is the bootstrap role alone', () => {
+    expect(must(`SELECT count(*) FROM pg_auth_members WHERE roleid = 'pg_write_all_data'::regrole`, f.db).rows[0][0]).toBe('0');
+    expect(must(`SELECT array_agg(rolname ORDER BY rolname) FROM pg_roles WHERE rolsuper`, f.db).rows[0][0]).toBe('{postgres}');
+  });
+  it('R14.3 mutants: GRANT pg_write_all_data TO poly_app, and GRANT UPDATE (purged_at) TO poly_purge, each rolled back, turn the pin red', () => {
+    const planted = (grant: string) => must(`BEGIN; ${grant}; SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper
+      AND (has_column_privilege(r.oid, 'public.entity', 'purged_at', 'INSERT') OR has_column_privilege(r.oid, 'public.entity', 'purged_at', 'UPDATE')) ORDER BY 1; ROLLBACK;`, f.db).rows.map((r) => r[0]);
+    expect(planted('GRANT pg_write_all_data TO poly_app')).toContain('poly_app');
+    expect(planted('GRANT UPDATE (purged_at) ON public.entity TO poly_purge')).toContain('poly_purge');
+    expect(writers()).toEqual(['pg_write_all_data', 'poly_owner']);
   });
 });
