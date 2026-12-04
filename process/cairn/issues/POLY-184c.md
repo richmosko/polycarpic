@@ -6,7 +6,7 @@ milestone: POLY-D
 parent: POLY-184
 blocked_by: []
 assignee: devops-engineer
-paths: [.github/workflows/ci.yml, infra/ci/**, infra/docker/**, tests/**, scripts/**, package.json, eslint.config.js, .claude/skills/finish-feature/**, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-184/**, process/cairn/reviews/POLY-150/build-review.md, apps/web/Dockerfile, Dockerfile, .dockerignore]
+paths: [.github/workflows/ci.yml, infra/ci/**, infra/README.md, tests/**, scripts/**, package.json, eslint.config.js, .claude/skills/finish-feature/**, docs/INFRA/**, process/WORKFLOW.md, process/cairn/reviews/POLY-184/**, process/cairn/reviews/POLY-150/build-review.md, Dockerfile, .dockerignore]
 stage: execute
 estimate.cost_usd: "50.00"
 estimate.gate_cycles: 3
