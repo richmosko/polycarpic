@@ -1,0 +1,198 @@
+# POLY-107 architecture ruling (architect)
+
+Read against branch `feature/poly-107-ledger-core` at a34b2b34. Every claim below cites the tree file it was checked against, or is tagged `(unmeasured)`. Points where seceng may hold a different position are marked **[seceng?]**; the lead names the form for those.
+
+## 1. OQ-36: the GL table
+
+**Ruling: the GL table is `public.ledger_account`.** Same schema as every other tenant table (`public`); no new schema.
+
+Checked against the tree:
+- `packages/tenancy/permission-matrix.json` rows `read-books` and `chart-rules-edit` already name `public.ledger_account`, and `tests/db/matrix.test.ts` pins that `read-books` does not name `public.account`. The matrix fix the OQ asked for is already in; nothing to change there for the name.
+- ARCH §3.1's table already calls it `ledger_account`. Only the OQ-36 row is stale; it closes in the ARCH edit after green.
+- `public.account` is BetterAuth's (migration 0000) and stays on the C-13 exemption list (`tests/db/pgtap/02_rls_catalog.sql`).
+
+**What POLY-107 creates of it, and what it leaves to POLY-108.** The composite FK (criterion 2) needs the table to exist, so POLY-107 creates it with the columns a posting needs; POLY-108 adds `nature_class`, `custodial_account_id`, the default tax tag, the per-entity seed and the "class and currency freeze after first posting" guard, all as nullable or defaulted additions.
+
+```
+public.ledger_account
+  id           uuid PK DEFAULT gen_random_uuid()
+  entity_id    uuid NOT NULL REFERENCES entity(id)            -- NO ACTION; entity rows are tombstoned, never deleted
+  created_at   timestamptz NOT NULL DEFAULT now()
+  number       text NOT NULL CHECK (char_length(number) BETWEEN 1 AND 20)
+  name         text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 120)
+  parent_id    uuid NULL
+  class        text NOT NULL CHECK (class IN ('asset','liability','equity','income','expense'))
+  normal_side  text NOT NULL CHECK (normal_side IN ('debit','credit'))
+  currency     text NOT NULL CHECK (currency ~ '^[A-Z]{3}$')
+  UNIQUE (entity_id, id)                                     -- target of the composite FKs
+  UNIQUE (entity_id, number)
+  FOREIGN KEY (entity_id, parent_id) REFERENCES ledger_account(entity_id, id)   -- a parent is in the same entity
+```
+Grants (poly_app): SELECT; INSERT (entity_id, number, name, parent_id, class, normal_side, currency); UPDATE (name, parent_id) only. No DELETE for any login role. Policies: SELECT viewer+ (`entity_id = any((select app.visible_entities()))`), INSERT and UPDATE manager+ (`app.has_role(entity_id,'manager')`). Granting UPDATE of only name and parent now is stricter than ARCH's "mutable until first posting"; POLY-108 widens it together with its freeze guard.
+
+The `chart-rules-edit` and `read-books` rows stay inactive (they also name `rule`, `lot`, `draft`, which do not exist), so ledger_account's read and write cells are covered by qa's own tests, not the matrix runner.
+
+## 2. Contracts
+
+### 2.1 Database objects (one forward-only migration, or two: tables, then rules; builder's choice)
+
+Fixed bounds are named here; each gets an edge case (brief rule).
+
+**`public.entity_journal_counter`**
+```
+  entity_id    uuid PK REFERENCES entity(id)
+  last_number  bigint NOT NULL DEFAULT 0 CHECK (last_number >= 0)
+```
+The chain columns (`head_number`, `head_hash`) land with POLY-109, which also backfills them for existing rows. The migration **backfills one row at 0 for every existing entity with `purged_at IS NULL`** (staging has entities; a fresh-DB-only test passes without the backfill). Grants: poly_app SELECT only (viewer+ policy). poly_journal: SELECT, INSERT, UPDATE (last_number), each by a policy TO poly_journal; the INSERT policy's check is `last_number = 0`. poly_purge: SELECT, DELETE. No login role holds INSERT, UPDATE, DELETE or TRUNCATE. BEFORE TRUNCATE trigger refuses (battery's `no_truncate_trigger`).
+
+**`app.create_journal_counter()`** — AFTER INSERT ON entity FOR EACH ROW, SECURITY DEFINER, owner poly_journal, `search_path = ''`. Inserts `(NEW.id, 0)`. The only counter INSERT.
+
+**`public.journal_entry`**
+```
+  id                 uuid PK DEFAULT gen_random_uuid()
+  entity_id          uuid NOT NULL REFERENCES entity(id)
+  journal_number     bigint NOT NULL CHECK (journal_number >= 1)
+  posting_date       date NOT NULL CHECK (isfinite(posting_date))        -- 'infinity' is a valid date otherwise
+  description        text NOT NULL CHECK (char_length(description) <= 500)
+  actor_kind         text NOT NULL CHECK (actor_kind IN ('user','rule','system'))
+  actor_id           uuid NOT NULL REFERENCES "user"(id)                  -- ON DELETE NO ACTION (ARCH §3.1)
+  reverses_entry_id  uuid NULL
+  replaces_entry_id  uuid NULL
+  source_ref         text NULL CHECK (char_length(source_ref) <= 200)
+  created_txid       xid8 NOT NULL                                        -- forced by trigger; see late lines
+  created_at         timestamptz NOT NULL DEFAULT now()
+  UNIQUE (entity_id, journal_number)
+  UNIQUE (entity_id, id)
+  FOREIGN KEY (entity_id, reverses_entry_id) REFERENCES journal_entry(entity_id, id)
+  FOREIGN KEY (entity_id, replaces_entry_id) REFERENCES journal_entry(entity_id, id)
+  CHECK (num_nonnulls(reverses_entry_id, replaces_entry_id) <= 1)
+  CHECK (reverses_entry_id <> id AND replaces_entry_id <> id)
+  UNIQUE (reverses_entry_id)   -- partial or plain (NULLs distinct): an entry is reversed at most once
+  UNIQUE (replaces_entry_id)   -- and replaced at most once
+```
+poly_app INSERT columns: entity_id, posting_date, description, reverses_entry_id, replaces_entry_id, source_ref. **Not** id, journal_number, actor_kind, actor_id, created_txid, created_at. poly_app SELECT: every column except created_txid (column grant). These insert columns join `pg_temp.col_allow()` in 02_rls_catalog.sql, which needs seceng's review of that diff.
+
+**`public.journal_line`**
+```
+  id             uuid PK DEFAULT gen_random_uuid()
+  entry_id       uuid NOT NULL
+  entity_id      uuid NOT NULL
+  line_no        integer NOT NULL CHECK (line_no BETWEEN 1 AND 500)
+  account_id     uuid NOT NULL
+  currency       text NOT NULL CHECK (currency ~ '^[A-Z]{3}$')
+  native_amount  numeric(20,4) NOT NULL CHECK (native_amount <> 'NaN' AND native_amount <> 0)
+  base_amount    numeric(20,4) NOT NULL CHECK (base_amount <> 'NaN')
+  fx_rate        numeric(20,10) NULL CHECK (fx_rate > 0 AND fx_rate <> 'NaN')
+  memo           text NULL CHECK (char_length(memo) <= 500)
+  UNIQUE (entry_id, line_no)
+  FOREIGN KEY (entity_id, entry_id)   REFERENCES journal_entry(entity_id, id)
+  FOREIGN KEY (entity_id, account_id) REFERENCES ledger_account(entity_id, id)
+```
+The two composite FKs share `entity_id`, which is what makes G2 hold: the line, its entry and its account are one entity. `numeric(p,s)` refuses Infinity but **accepts NaN**, hence the explicit checks. `line_no` exists now because the POLY-109 canonical encoding needs a stable line order and an append-only table cannot be backfilled by UPDATE later. Category and tax-treatment tag are nullable additions for their own issues. poly_app INSERT columns: entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate, memo; SELECT all.
+
+**RLS (both journal tables):** ENABLE + FORCE. Per-command policies, roles named: SELECT TO poly_app viewer+; INSERT TO poly_app WITH CHECK `app.has_role(entity_id,'manager')`; SELECT TO poly_journal USING (true); SELECT and DELETE TO poly_purge USING (true). **poly_worker gets nothing in this issue**: auto-post and the verifier bring their own grants (POLY-64, POLY-109), so no `system:*` marker can post yet.
+
+**Triggers on `journal_entry`** (names carry the firing order, as `membership_03_*` does):
+- `journal_entry_10_stamp` BEFORE INSERT, `app.journal_entry_stamp()`, SECURITY DEFINER owner poly_journal, `search_path = ''`. In this order, and **every refusal before the counter is touched**: (1) read the marker; no marker, or kind other than `web` → 42501 `no_actor`; (2) `app.has_role(NEW.entity_id,'manager')` false → 42501 `not_allowed`; (3) `app.posting_date_allowed(NEW.entity_id, NEW.posting_date)` false → 42501 `posting_date_not_allowed`; (4) force `actor_kind = 'user'`, `actor_id = marker user`, `created_txid = pg_current_xact_id()` (top-level id, also in a savepoint); (5) `UPDATE entity_journal_counter SET last_number = last_number + 1 WHERE entity_id = NEW.entity_id RETURNING last_number INTO NEW.journal_number`; no row → 42501 `no_counter`. Step 2 before step 5 is the point: a viewer's refused insert must not hold the counter lock in an aborted, open transaction. Needs EXECUTE for poly_journal on `app.has_role` (today poly_app and poly_worker only, 0003 line 93) and on `app.posting_date_allowed`.
+- `journal_entry_20_lines` AFTER INSERT, CONSTRAINT trigger DEFERRABLE INITIALLY DEFERRED, `app.check_entry_balanced()`: the entry has ≥ 2 lines and Σ base_amount = 0, else 23514 `too_few_lines` / `unbalanced_entry`. **This one is not in ARCH §3.2.1**, which puts the trigger on journal_line only: an entry with zero lines never fires a line trigger and would commit.
+- `journal_entry_90_append_only` BEFORE UPDATE OR DELETE FOR EACH ROW, `app.refuse_posted_change()`, **invoker**, owner poly_owner (so `current_user` is the caller). UPDATE: always 42501 `append_only`, every role. DELETE: allowed only for the purge exception (below), else 42501 `append_only`.
+- `journal_entry_91_no_truncate` BEFORE TRUNCATE FOR EACH STATEMENT: always 42501 `append_only`, poly_purge included. TRUNCATE revoked from every login role.
+
+**Triggers on `journal_line`:**
+- `journal_line_10_open_entry` BEFORE INSERT, poly_journal definer: the entry's `created_txid = pg_current_xact_id()`, else 42501 `entry_closed`. **Not in ARCH §3.2.** Without it, a manager can append a balanced pair of lines to a committed entry in a later transaction: no UPDATE, no DELETE, balance still zero, entry changed. POLY-109's late-line trigger covers it only once every entry has a chain row.
+- `journal_line_20_balanced` AFTER INSERT, CONSTRAINT trigger DEFERRABLE INITIALLY DEFERRED, `app.check_entry_balanced()` (same function, per NEW.entry_id).
+- `journal_line_90_append_only`, `journal_line_91_no_truncate`: as on the entry.
+
+`app.check_entry_balanced()` is SECURITY DEFINER owner poly_journal (it already holds SELECT on both tables, ARCH §3.2.9) so RLS can never hide a line from the sum. **[seceng?]** This adds two functions to poly_journal's list in ARCH §3.3; the alternative (invoker) depends on the inserting role seeing every line.
+
+**Purge exception, position.** ARCH §3.2.2 names "the entity named in `app.purge_entity`", a setting. The tree forbids it: `tests/db/pgtap/12_sign_in_controls.sql` lines 96–98 pin that no function reads a setting other than `app.actor`, `poly.client_ip`, `poly.user_agent` and `role`, and ARCH §3.3 says the same. My position: DELETE passes iff `current_user = 'poly_purge'` **and** `public.entity.purged_at IS NOT NULL` for `OLD.entity_id`, i.e. the purge tombstones the entity before its first delete. Database state, not a setting, and no existing pin loosened. poly_purge then needs SELECT (id, purged_at) on entity. The criterion's "for the GUC entity" wording is replaced by "for a tombstoned entity". **[seceng?]**
+
+**`app.posting_date_allowed(uuid, date) RETURNS boolean`**: SQL, STABLE, returns true. EXECUTE to poly_journal only. **Not** to poly_app: `tests/db/pgtap` pins poly_app at exactly ten app functions (ARCH §3.3).
+
+**Numbering, stated as a contract:** gapless per entity under rollback and savepoint rollback; the counter row lock is held to commit, so a second posting on the same entity waits; different entities never contend. A caller-supplied `journal_number` is **refused for poly_app (42501, no column grant)** and **overwritten** for any role that does hold the column (owner, superuser): both are tested. That splits criterion 3's single word "overwritten" into its two real cases.
+
+### 2.2 `packages/ledger`
+
+Layer map: unchanged — `layers.json` `ledger`: layer 3, no subpaths, allow `["db", "tenancy"]`; ARCH §2's `data-consumes="db tenancy"` matches. Importers: `posting`, `securities`, `reports`, `tax`, `portfolio`, `web` (as `layers.json` already allows). `worker` does not import it. Nothing is confined; no reserved literal is added (the package calls no definer by name; the triggers do the work).
+
+Exports from `src/index.ts`, nothing else:
+```ts
+type Decimal = string;                       // ^-?\d{1,16}(\.\d{1,4})?$ ; never a JS number
+interface LineInput   { accountId: string; currency: string; nativeAmount: Decimal; baseAmount: Decimal; fxRate?: string; memo?: string }
+interface EntryInput  { entityId: string; postingDate: string /* YYYY-MM-DD */; description: string; sourceRef?: string; lines: LineInput[] }
+interface PostedEntry { id: string; entityId: string; journalNumber: string /* bigint as text */; postingDate: string;
+                        actorKind: 'user'|'rule'|'system'; actorId: string; reversesEntryId: string|null; replacesEntryId: string|null }
+postEntry(tx: Tx, e: EntryInput): Promise<PostedEntry>
+postEntries(tx: Tx, es: EntryInput[]): Promise<PostedEntry[]>            // inserts in ascending entityId order, returns in input order
+correctEntry(tx: Tx, originalId: string, replacement: Omit<EntryInput,'entityId'> | null): Promise<{ reversal: PostedEntry; replacement: PostedEntry | null }>
+balances(tx: Tx, entityId: string, asOf: string): Promise<{ accountId: string; balance: Decimal }[]>
+formatJournalId(n: string): string                                       // 'JE-000214'; six digits minimum, more when needed
+class LedgerInputError extends Error { code: 'too_few_lines'|'unbalanced'|'bad_amount'|'bad_date'|'too_many_lines'|'already_corrected'|'is_reversal' }
+```
+- Every function takes the caller's `Tx` (from `withSession`); the package opens no connection and sets nothing. Identity, role and numbering come from the database.
+- App-side checks mirror the database for error messages only (≥ 2 lines, ≤ 500 lines, Σ base = 0, amount pattern): sums in scaled `bigint` (×10⁴), never `Number`. No new dependency.
+- `correctEntry`: one call, inside the caller's transaction. Refuses (`is_reversal`) when the original is itself a reversal, and (`already_corrected`) when it is already reversed; the database's unique `reverses_entry_id` is the backstop under concurrency (23505). Writes the reversal first (every line negated, same accounts, currencies, line_no; `reverses_entry_id = original`; **posting_date = the original's**, so balances as of any date reflect the corrected books; `posting_date_allowed` is where a later period lock refuses that), then the replacement (`replaces_entry_id = original`, the caller's date). `replacement = null` writes the reversal only; `reverseEntry` is not exported.
+- `balances` sums `base_amount` per account for `posting_date <= asOf`, in SQL.
+
+**Not enforced by the database (app + tests only):** that a reversal mirrors its original; that a replacement's original is reversed in the same transaction; the multi-entity lock order. **[seceng?]** for whether any must move into a trigger.
+
+## 3. ARCH §3.2 against the tree
+
+1. §3.2.2 purge exception reads a setting (`app.purge_entity`); the tree's settings pin (pgTAP 12, ARCH §3.3) forbids it. Position in §2.1.
+2. §3.2.1 puts the balance trigger on journal_line only; an entry with no lines commits. Needs the entry-side trigger.
+3. §3.2.2 makes posted rows append-only but not closed to new lines; only §3.2.9 (POLY-109) closes them. Needs `journal_line_10_open_entry` now.
+4. §3.2.7 / criterion 3 "a caller-supplied number is overwritten": for poly_app the battery's column-grant allowlist (pgTAP 02 `col_allow`) means the column is not granted, so it is refused, not overwritten.
+5. §3.3 poly_journal's function list will grow by the stamp, balance and open-entry functions; poly_journal needs EXECUTE on `app.has_role` and `app.posting_date_allowed`.
+6. OQ-36 is already settled in §3.1 and the matrix; the OQ row is stale.
+7. §3.1's counter row describes `head_number` / `head_hash` as present; they land with POLY-109.
+8. Out of scope, noted: matrix row `map-linked-account` names `public.linked_account`; ARCH §3.1 calls the table `provider_account`. For POLY-108 or POLY-64.
+
+## 4. Matrix and test plumbing this issue triggers
+
+- `post-split-group-correct` names only journal_entry and journal_line, so it **becomes active** when they land and needs a probe, or `matrix.test.ts` fails "table landed without its matrix probe". `ACTIVE_AFTER_POLY_62` in `tests/db/matrix.test.ts` grows from six to seven ids. That is a pinned test edit (a tightening); the lead approves it.
+- `entity_journal_counter` is in no row: reverse coverage fails. **[seceng?]** My position: a new row `journal-counter-read` (tables `[public.entity_journal_counter]`, cells allow/allow/allow, select probe); it is role-scoped (viewer+), so not `unlisted`. A new row is a SECURITY §4.2.1 change, seceng's.
+- New `tests/db` file(s) join the **tenancy** area in `DB_AREAS` (infra/ci/changes.mjs); no new area (the KEYS list is pinned).
+- Property test: seeded PRNG in the test file (seed printed on failure), no `fast-check` dependency.
+
+## 5. Assertions that would pass a wrong build (for qa)
+
+1. **Zero-line entry.** Testing balance only with 1+ lines passes a line-only trigger. Insert an entry with no lines, COMMIT → 23514 `too_few_lines`.
+2. **Not deferred.** One multi-row `INSERT … VALUES (l1),(l2)` passes a non-deferred row trigger (it fires at statement end). Insert lines in **separate statements**; assert the error is raised by COMMIT; catalog: `condeferrable` and `condeferred` true on both constraint triggers.
+3. **Appending to a committed entry.** Commit a balanced entry; in a new transaction insert +X/−X lines on it → 42501 `entry_closed`. Positive case: lines in the entry's own transaction, including inside a savepoint.
+4. **Append-only tested as poly_app.** poly_app holds no UPDATE/DELETE/TRUNCATE, so it gets 42501 from privileges with no trigger at all. Run UPDATE, DELETE and TRUNCATE as **poly_owner** (and as superuser for TRUNCATE) and assert the message `append_only`; mutant: trigger dropped → the owner's UPDATE succeeds.
+5. **Purge exception tested only positively.** poly_purge DELETE on a tombstoned entity's rows passes; poly_purge DELETE on a live entity → `append_only`; poly_purge UPDATE → `append_only`; poly_purge TRUNCATE → refused.
+6. **Actor tested with a default.** A column DEFAULT passes "actor is me". Insert as a role holding the columns, in a transaction with a web marker for user A, supplying actor_kind `system` and actor_id B → stored `user` / A. As poly_app supplying them → 42501. No marker → 42501 `no_actor`.
+7. **Number tested as poly_app.** Refused by grants even with no trigger. Supply `journal_number = 999` as a column-holding role → stored is counter+1.
+8. **Sequence-backed number.** Unique-and-increasing passes a sequence. Post, ROLLBACK, post → same number; post, unbalanced → COMMIT fails → next post reuses it; savepoint rollback likewise.
+9. **max()+1 numbering.** Passes every sequential test. Two connections, same entity: the second blocks (`pg_locks` shows it waiting) until the first commits, then gets n+1; if the first rolls back, the second gets n.
+10. **Viewer holds the lock.** A viewer's refused insert in a transaction left open (aborted) must not block a manager posting on another connection (`lock_timeout = '1s'`, no 55P03). Mutant: numbering before the role check → blocks.
+11. **Lock order by input.** A test that always posts A then B passes an unsorted `postEntries`. Run `postEntries([B, A])` and `postEntries([A, B])` concurrently with a barrier → no 40P01; and assert insert order is ascending entityId whatever the input order.
+12. **Fresh-DB-only counter.** Migrate to 0032, create an entity, migrate to head → its counter row exists at 0; a purged entity gets none.
+13. **Composite FK one way only.** (a) line entity = entry's entity, account from another entity → 23503 naming the account FK; (b) line entity = the other entity, its own account, entry of the first → 23503 naming the entry FK. Positive case: same entity passes.
+14. **NaN and Infinity.** `'NaN'` base or native amount → 23514; `'Infinity'` → refused by the typmod (22003); `posting_date = 'infinity'` → 23514. Scale 5 (`0.00001`) is rounded by numeric(20,4) silently: the package must refuse it (`bad_amount`) before the database sees it.
+15. **Float sums in TS.** `0.1 + 0.2 − 0.3` lines must post (a float sum refuses them); `0.0001` and `−0.0001` post; 16 integer digits post, 17 are refused.
+16. **correctEntry counted, not checked.** Assert the reversal's lines are the exact negation (account, currency, line_no, amounts), `reverses_entry_id` and `replaces_entry_id` set, numbers n+1 then n+2, reversal dated as the original. Unbalanced replacement → neither entry persists and the counter is unchanged. Second correction of the same original → `already_corrected` and, through raw SQL, 23505. Correcting a reversal → `is_reversal`.
+17. **posting_date_allowed only called, never wired.** Replace it in the test database with one returning false → posting refused `posting_date_not_allowed`. Returns true by default. poly_app has no EXECUTE on it; the ten-function pin is unchanged.
+18. **Trial balance trivially zero.** A `balances()` returning nothing passes "Σ = 0". Over ≥ 200 random postings across ≥ 2 entities, including corrections and refused unbalanced attempts: per entity Σ balances = 0, at least one balance non-zero, and each balance equals an independent SQL sum as superuser.
+19. **Catalog.** Each poly_journal function is attached only to its intended table (pg_trigger.tgfoid → tgrelid); a direct call fails; the stamp and balance functions are SECURITY DEFINER with `search_path = ''`; the append-only function is invoker.
+20. **Matrix.** `post-split-group-correct` active with a probe: manager/owner insert allowed, viewer/outsider denied; the active pin is seven ids.
+21. **Bounds.** description 500/501, source_ref 200/201, memo 500/501, account number 20/21, name 120/121, line_no 500/501 (and 500/501 lines in the package), currency `USD` / `usd` / `USDX`.
+
+## 6. Against security-conditions.md (read at 19efbaf0)
+
+**Adopted; these override §2 and §5 where they differ:**
+- Every SQLSTATE and message in security-conditions §1–§7 replaces the tokens in §2.1 (`too_few_lines`, `append_only`, `entry_closed`, `no_actor`, `no_counter`, …). qa asserts seceng's texts. Exception: `posting_date_allowed`'s message is seceng's, its caller is as in crossing X3.
+- Append-only form per seceng §3 / R1: statement-level and row-level BEFORE UPDATE OR DELETE plus BEFORE TRUNCATE, all `ENABLE ALWAYS`, invoker; the counter gets the DELETE/TRUNCATE refusal and the BEFORE UPDATE "moves by one" trigger (§5). The per-role result table in R1 is the test plan.
+- The two-entry `+10/−5`, `+5/−10` case (§1), `MATCH FULL` on the nullable self-references (§6), no cascading FK (0.6), the backfill under `SET ROLE poly_journal` (R3), refusal of correcting a reversal (R5).
+- `fast-check` as a pinned devDependency (R7) instead of my seeded PRNG.
+- poly_purge also gets SELECT + DELETE on `ledger_account` (§8 table).
+- B4: a zero `base_amount` is allowed (an FX line can round to zero); a zero `native_amount` is not (§2.1 CHECK), so two all-zero lines cannot form an entry.
+
+**Crossings for the lead to name:**
+- **X1 Purge exception.** Seceng: `current_user = 'poly_purge'` and `OLD.entity_id = current_setting('app.purge_entity')`, with GUC-scoped poly_purge policies. Mine: `current_user = 'poly_purge'` and the entity is tombstoned (`purged_at IS NOT NULL`). Tree fact: the GUC form fails two existing pins unmodified: pgTAP 12 lines 96–98 (no function reads a setting other than four), and pgTAP 02 `raw_context_read` (no policy reads `current_setting`). The GUC form needs a seceng-ruled exemption in both.
+- **X2 Mirror check.** Seceng §7: the database refuses a reversal that does not mirror its original (23514). Mine: TypeScript and tests only. Seceng's is stronger; its cost is a deferred trigger that reads both entries' lines (unmeasured, small). I do not object if the lead picks it.
+- **X3 Where `posting_date_allowed` runs.** Seceng §7: invoker, called from the BEFORE INSERT path. If that path is invoker, poly_app needs EXECUTE on it, and pgTAP pins poly_app at exactly ten app functions. Mine: called from the poly_journal definer stamp trigger, EXECUTE poly_journal only.
+- **X4 `app.lock_counters(uuid[])`** (seceng R4, EXECUTE poly_app). Same ten-function pin. Mine: no helper; `postEntries` inserts in ascending entity_id order and the numbering trigger takes each lock at that entity's first insert, which gives the same order.
+- **X5 Marker kind.** Seceng §4 says the posting kind is `session`; the tree's kinds are `web`, `signup`, `system:<job>` (0011 line 10). Read `web`. Not a disagreement in substance.
+- **X6 poly_worker SELECT** on the journal tables and counter now (seceng §8) or with POLY-109's verifier (mine).
+- **X7 Counter schema.** Seceng §5 writes `app.entity_journal_counter`; ARCH and §2.1 say `public` (tenant data, read by poly_app under RLS, named by a matrix row).
