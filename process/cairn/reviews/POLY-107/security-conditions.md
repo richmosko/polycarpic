@@ -311,9 +311,9 @@ Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 
 - **No SKIP for L5.** A SKIP of DR9 is accepted only when no ledger table exists (R15, F8).
 - **Planted faults** (`tests/infra/backup/drill.test.ts`), each with its own case:
   - the happy run seeds its last entry just before the backup → PASS with `newest entry <ts>`;
-  - newest entry back-dated 21 minutes before `T` (by the harness superuser with the triggers disabled, as R15's other plants) → `FAIL DR9`, L5 case 2;
-  - a seeded ledger with accounts and counters but no entries → `FAIL DR9`, L5 case 3, `none`;
-  - one entry dated 10 minutes after `T` → `FAIL DR9`, L5 case 2b;
+  - every entry's `created_at` back-dated so that the newest is 21 minutes before `T` (on the restored base instance; the harness superuser names the triggers it disables, as R15's other plants do) → base `FAIL DR9`, **L5 case 2 only**. Back-dating only the newest entry would let the next one pass. The dump line is PASS;
+  - a seeded ledger with accounts and counters but no entries → base `FAIL DR9`, **L5 case 3 only**, `none`. L1 to L3 hold vacuously, since the counters are at 0. The dump line is PASS with `newest entry none`;
+  - one entry's `created_at` set 10 minutes after `T` (base) → base `FAIL DR9`, **L5 case 2b only**. The dump line is PASS;
   - mutant: L5 removed, or run on the dump instance only → the back-dated case passes, so the test is red.
 
 *Open question for the Principal (seceng recommends moving L5's purpose; not ruled).*
@@ -323,17 +323,18 @@ Each value below comes from these rulings and from arch-ruling.md §1 and §2.1 
 *F8, changed.* The SKIP exemption is no longer "DR9 unconditionally". The final loop re-checks the dump instance's catalog. `SKIP DR9` is accepted only if no ledger table exists there, and `SKIP DR12` only if `public.journal_chain` does not exist there. Any other SKIP with no FAIL in the run is `FAIL <id> "<id> skipped without a failure"`, DR9 and DR12 included. The `for id in …` list gains DR12, with one result line needed. Mutant: a drill whose DR9 block always prints SKIP, on a run where a ledger exists, must end `DRILL FAILED: DR9`.
 
 *Planted faults that must turn the drill red.* Each is a `tests/infra/backup/drill.test.ts` case. **Where they are planted:** in the restored scratch instance after the restore (both instances, as the DR8 mutants do), by the harness superuser naming each trigger it disables (`ALTER TABLE … DISABLE TRIGGER <name>`; replica mode no longer skips them), and setting it back to `ENABLE ALWAYS` afterwards unless the mode is the fault. These cases prove that each check catches its fault. What the dump and the base backup carry is proven by real backups: the happy run (a seeded source with a correction and a tombstone, last entry just before the backup) must PASS L0 to L5 through both restore paths, which proves the rows, the counters, `created_at` and all eighteen `'A'` modes survive both. **One fault must be source-side:** `journal_entry_90_append_only` disabled in the source before the backup → `FAIL DR9` L4 on **both** instance lines, naming it with mode `D`. That proves a non-default mode travels through the dump's post-data and the base backup, so a scratch plant is a fair stand-in for the rest. The faults (scratch-side unless marked):
-- one line deleted from a two-line entry → `FAIL DR9`, L1;
-- one line's `base_amount` changed by 0.0001 → `FAIL DR9`, L1 and L2;
-- an entry and its lines deleted from the middle of an entity's numbers → `FAIL DR9`, L3 gap;
-- a counter's `last_number` set one behind the entity's max → `FAIL DR9`, L3 counter;
-- a live entity's counter row deleted → `FAIL DR9`, L3 missing counter;
-- **source-side:** `journal_entry_90_append_only` disabled in the source before the backup → `FAIL DR9` L4 on both instance lines, naming it with mode `D`;
-- `journal_entry_30_mirror` set to `ENABLE` (origin) → `FAIL DR9` L4, naming it with mode `O`;
-- `journal_line_20_balanced` dropped → `FAIL DR9` L4, naming it as missing;
-- `public.journal_chain` created (empty) → `FAIL DR12`, the tripwire;
-- the dump instance not restored → `FAIL DR9 "dump: no restored instance to check"` beside DR8's FAIL; the base line still runs;
-- the F8 mutant above → `DRILL FAILED: DR9`;
+Each row names every sub-check that must fire, and only those: a case asserts the listed parts and no other `L<n>` part. A scratch plant goes on both restored instances, so both DR9 lines carry the listed parts unless the row says otherwise. Every plant is on a live entity, leaves `created_at` alone, and touches neither the newest entry nor any entry another entry reverses or replaces, so L5 and the FKs are not involved.
+- one line deleted from a two-line entry whose lines have non-zero `base_amount` → `FAIL DR9`, **L1 and L2**. The entry is short and unbalanced, and the entity's trial balance moves by the deleted amount. L3 does not fire, because the entry and its number remain;
+- one line's `base_amount` changed by 0.0001 → `FAIL DR9`, **L1 and L2**;
+- a balanced entry and all its lines deleted from the middle of an entity's numbers → `FAIL DR9`, **L3 gap only**. No other entry is unbalanced, the trial balance is unchanged, and the counter still equals the max;
+- a counter's `last_number` set one behind the entity's max → `FAIL DR9`, **L3 counter-not-in-step only**;
+- a live entity's counter row deleted → `FAIL DR9`, **L3 live-entity-without-counter only**. The in-step part compares existing counter rows, so an absent counter is reported once, not twice;
+- **source-side:** `journal_entry_90_append_only` disabled in the source before the backup → `FAIL DR9` **L4 only**, on **both** instance lines, naming it with mode `D`;
+- `journal_entry_30_mirror` set to `ENABLE` (origin) → `FAIL DR9` **L4 only**, naming it with mode `O`;
+- `journal_line_20_balanced` dropped → `FAIL DR9` **L4 only**, naming it as `absent`;
+- `public.journal_chain` created (empty) → `FAIL DR12`, the tripwire. Both DR9 lines stay PASS;
+- the dump instance not restored → `FAIL DR9 dump: no restored instance to check`, beside DR8's FAIL. The base DR9 line is PASS;
+- the F8 mutant above (DR9 always SKIP on a run with a ledger) → both DR9 lines SKIP, F8's `FAIL DR9 DR9 skipped without a failure`, and `DRILL FAILED: DR9`;
 - the happy run is a seeded ledger (two entities, a correction, one tombstoned entity with no rows), its last entry posted just before the backup. Its DR9 is PASS on both instance lines with the counts above, and the run ends `DRILL INCOMPLETE: not checked: DR12`, exit 3. To keep L5 independent of the suite's wall clock, the harness may pass `--before` a fixed offset after the seed (R15a's `T`), provided the test asserts that the run still selects the planted set and recovers the base through its WAL. Cases that cannot use that `--before` may FAIL DR9 by L5 only if they assert nothing about DR9.
 
 Every drill case on a stack with the ledger tables needs that seed; without it, L5 case 3 fails the case.
