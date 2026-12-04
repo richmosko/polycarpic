@@ -68,3 +68,46 @@ pre-pr's behaviour.
   this adds nothing a committed test file could not already do. Still, quote each one. Also, "reader tests NOT run here" lists
   `tests/infra` and `tests/layers` files that pre-pr's lint steps do run (`vitest run tests/layers`, `tests/infra/vitest.config.ts`). That
   wording misleads; it is not a gap.
+
+## Addendum: final review of 30975530..c90c0b27
+
+Read: the diff for `pre-pr.mjs`, `changes.mjs`, `docs/INFRA/index.html` and `infra/README.md`, and the `it(` lines of qa's F9 reds
+(3c72fc19) and `pre-pr-readers-covered.test.ts`. One probe: `selectReaders` for a change to `infra/ops/lib/stack.py` and for one to
+`packages/db/sql/roles.sql`, run with node, reading only. Nothing else run.
+
+**Verdict: not yet. Accept once F13 lands. F9, F10 and F12 are closed, and the INFRA text says what I ruled, apart from F13's one phrase.**
+
+- **F9 closed.** `imageKey` is now `evalIf(<image job's if:>, keys, cairnRun)`, read from the workflow being run. A Refusal there is
+  re-thrown by name, and the "left to CI" list follows the same value. qa's reds cover `--keys node` and `--keys backup`.
+- **F10 closed:** the tree is read as `${head}^{tree}`. **F12 closed:** each file name is quoted. The wording issue is replaced by F13.
+- **A3 tests/ci change: not a narrowing.** The selection is the same. A selected `tests/ci` file is skipped only when a planned `run` step
+  is exactly the whole `tests/ci` suite, with no file arguments, and one line names the step that covers it. qa pins both directions.
+
+### F13 (must-fix): selected `tests/infra` and `tests/layers` readers can now be dropped without a word
+
+`readerOther` now subtracts every `tests/layers/*` file and every top-level `tests/infra/*.test.*` file, on the grounds that "the lint
+job's own steps run them". Those steps are conditional: "Layer map checks" runs on `layers || node`, and "Infra lint fixtures" runs on
+`image || ci`. When the diff turns neither on, the selected files are neither run nor named. Before 00e6f019 they were at least named
+as not run. Probe:
+- A change to `infra/ops/lib/stack.py` turns on the provision and deploy keys, not image, ci, layers or node. It selects
+  `compose-real`, `env-wiring` and `provision-wiring` under `tests/infra`, and five `tests/layers` files. None of them runs and none is
+  named.
+- A change to `roles.sql` selects `tests/infra/backup-wiring.test.ts`. "Infra lint fixtures" does not run, and the file is not named.
+
+This is the S10 failure in another form: a test that reads the changed file by name passes silently. It is the POLY-100 class again for
+`provision-wiring`.
+
+Fix: subtract them the same way the `tests/ci` case does. Subtract a file only when the step that runs its directory is in the plan as
+`run`: `vitest run tests/layers` for `tests/layers`, and `-c tests/infra/vitest.config.ts` for top-level `tests/infra`. Otherwise either
+run the file (both are plain vitest with no container, like the `tests/ci` ones) or name it as not run. Running it is preferred. Red
+first: `--keys provision` plus a fixture `tests/infra` test that names a changed `infra/ops` file. That file runs or is named.
+
+### INFRA text
+
+- "Local check before the PR" matches the ruling: the image steps follow the job's own `if:`; no push, login or cache flag; "not run" is
+  named; Trivy and the container suites are left to CI; the record's conditions are F6, F7 and S11 to S13; and the skip covers only
+  the Python suite. One phrase is true only after F13: "lists the others by name".
+- "Build cache" matches B3 and F4: no buildx or layer cache in `ci.yml`, `image.sh build` always `--no-cache --pull`, the reasons for
+  the refusal (including the cache in main's scope that every pull request reads), `build.yml` with no cache, and the pin test named.
+- The backup-key row matches F1 to F3.
+- Note: pre-pr's "left to CI" list still labels the backup key "image backup step". It is now the `backup` job. This is wording only.
