@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
 assignee: backend-lead
-paths: [packages/db/migrations/**, packages/db/src/schema/**, packages/db/sql/definers.json, packages/ledger/src/index.ts, packages/ledger/src/index.test.ts, packages/ledger/src/custodial.ts, scripts/layers/**, layers.json, eslint.config.js]
+paths: [packages/db/migrations/**, packages/db/src/schema/**, packages/db/sql/definers.json, packages/ledger/src/index.ts, packages/ledger/src/index.test.ts, packages/ledger/src/custodial.ts, packages/ledger/src/errors.ts, scripts/layers/**, layers.json, eslint.config.js]
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 3
