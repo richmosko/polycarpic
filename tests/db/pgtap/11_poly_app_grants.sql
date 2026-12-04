@@ -13,7 +13,9 @@ CREATE TEMP TABLE want_tbl (rel text, priv text);
 INSERT INTO want_tbl VALUES ('app.tx_identity','SELECT'), ('drizzle.__drizzle_migrations','SELECT'),
   ('public.audit_event','SELECT'), ('public.entity','SELECT'), ('public.membership','DELETE'), ('public.membership','SELECT'), ('public.notification','SELECT'),
   -- POLY-107 (seceng P1): the ledger reads. journal_entry has no table-level row: its SELECT is column-exact (created_txid is not readable).
-  ('public.entity_journal_counter','SELECT'), ('public.journal_line','SELECT'), ('public.ledger_account','SELECT');
+  ('public.entity_journal_counter','SELECT'), ('public.journal_line','SELECT'), ('public.ledger_account','SELECT'),
+  -- POLY-108 (seceng S0.5): custodial_account is readable by poly_app.
+  ('public.custodial_account','SELECT');
 CREATE TEMP TABLE want_col (rel text, col text, priv text);
 INSERT INTO want_col VALUES
   ('public.entity','name','INSERT'), ('public.entity','name','UPDATE'), ('public.entity','self_user_id','INSERT'), ('public.entity','tax_classification','INSERT'),
@@ -39,7 +41,11 @@ INSERT INTO want_col VALUES
   ('public.journal_line','fx_rate','INSERT'), ('public.journal_line','memo','INSERT'), ('public.ledger_account','entity_id','INSERT'),
   ('public.ledger_account','number','INSERT'), ('public.ledger_account','name','INSERT'), ('public.ledger_account','parent_id','INSERT'),
   ('public.ledger_account','class','INSERT'), ('public.ledger_account','normal_side','INSERT'), ('public.ledger_account','currency','INSERT'),
-  ('public.ledger_account','name','UPDATE'), ('public.ledger_account','parent_id','UPDATE');
+  ('public.ledger_account','name','UPDATE'), ('public.ledger_account','parent_id','UPDATE'),
+  -- POLY-108 (seceng S0.5, S3): ledger_account INSERT gains exactly three columns (7 -> 10), UPDATE stays name and parent_id; custodial_account takes 5 INSERT and name UPDATE.
+  ('public.ledger_account','nature_class','INSERT'), ('public.ledger_account','custodial_account_id','INSERT'), ('public.ledger_account','tax_tag','INSERT'),
+  ('public.custodial_account','entity_id','INSERT'), ('public.custodial_account','name','INSERT'), ('public.custodial_account','institution','INSERT'),
+  ('public.custodial_account','account_type','INSERT'), ('public.custodial_account','number_mask','INSERT'), ('public.custodial_account','name','UPDATE');
 
 CREATE FUNCTION pg_temp.tbl_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
@@ -99,9 +105,9 @@ SELECT is(to_regprocedure('app.enter_asserted_user(uuid, uuid)')::text, NULL, 'a
 
 -- Granted to the role itself (the second reading).
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_table_grants WHERE grantee='poly_app'),
-  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification'],
+  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification'],
   'granted: table grants name only the tenant tables, the ledger reads, tx_identity and __drizzle_migrations');
-SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations')),
+SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations')),
   ARRAY['public.entity_type','public.invitation','public.journal_entry'], 'granted: column grants beyond the table-level ones are on entity_type, invitation and journal_entry only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
   ARRAY['app.accept_offer','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.my_entity_members','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.owner_count','app.recent_auth_ok','app.revoke_my_session','app.second_step_required','app.visible_entities','app.withdraw_invitation'],
