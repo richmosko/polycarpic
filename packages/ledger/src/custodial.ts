@@ -386,10 +386,9 @@ export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType
 
   const assets = items.filter((i) => i.accountType !== 'credit_card');
   const cards = items.filter((i) => i.accountType === 'credit_card');
-  // Over no non-card items every figure is null (arch-ruling Addendum 1 item 6).
-  const some = assets.length > 0;
-  const market = some ? sumAll(assets.map((i) => i.market)) : null;
-  const book = some ? sumAll(assets.map((i) => i.book)) : null;
+  // Over no non-card items the four sums are zero, an empty entity and a cards-only one alike (arch-ruling Addendum 3).
+  const market = sumAll(assets.map((i) => i.market));
+  const book = sumAll(assets.map((i) => i.book));
   const owed = cards.length === 0 ? null : sumAll(cards.map((i) => i.book));
   const lead = market ?? book;
   return {
@@ -399,8 +398,8 @@ export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType
       count: items.length,
       market,
       book,
-      cash: some ? sumAll(assets.map((i) => i.cash)) : null,
-      unrealized: some ? sumAll(assets.map((i) => i.unrealized)) : null,
+      cash: sumAll(assets.map((i) => i.cash)),
+      unrealized: sumAll(assets.map((i) => i.unrealized)),
       owed,
       net: owed === null || lead === null ? null : fromScaled(toScaled(lead) + toScaled(owed)),
       netOf: market !== null ? 'market' : 'book',
