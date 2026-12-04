@@ -89,7 +89,7 @@ Quiet-machine runs, one migration copy per mutant (POLY_DB_MIGRATIONS), the name
 | counter +2 allowed / entity_id compare removed / statement trigger not ALWAYS | append-only | 36/1, 36/1, 35/2 red |
 | stamp: actor honoured / number honoured / any marker kind / reads app.actor | rules, numbering | 22/1, 17/1, 22/1, 21/2 red |
 | stamp: role check after the counter | rules | first run 23/0 SURVIVED (aborts release locks); new "viewer refused at once while a manager holds the counter" case, then 23/1 red |
-| stamp: own membership join, not has_role | rules | first run INVALID (poly_journal holds no read of membership, so the joined function failed for everyone: 19 red for the wrong reason); corrected mutant (grant + policy for poly_journal, the join inlined) awaits a re-run |
+| stamp: own membership join, not has_role | rules | first run INVALID (poly_journal holds no read of membership, so the joined function failed for everyone: 19 red for the wrong reason); corrected mutant (grant + policy for poly_journal, the join inlined): 23 passed, 1 red, the has_role-stub case, as meant |
 | counter +2 / max+1 without lock / entity trigger not ALWAYS | numbering | 9/9, 14/4, 17/1 red |
 | posting_date_allowed call removed / has_role grant removed | mirror, rules | 15/1, 5/18 red |
 | open-entry trigger off / xmin form | rules | 21/2, 22/1 red |
