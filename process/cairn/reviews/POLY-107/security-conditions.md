@@ -63,8 +63,8 @@ Tables: `journal_entry`, `journal_line`, `entity_journal_counter` (DELETE and TR
 
 ## 4. Forced actor (C-23, A-5)
 
-- **Refuses:** an entry with no marker (`42501`, `no user in context`, the message `seat_creator` already uses); in this loop, a marker of any kind other than `web` (`signup`, `system:<job>`) → `42501`, `journal entries need a signed-in user`. `rule` and `system` actors arrive with POLY-64 under their own conditions.
-- **Allows:** a `web` marker → `actor_kind = 'user'`, `actor_id = app.current_user_id()`, whatever the caller supplied: refused by the missing column grant for `poly_app`, overwritten for a role that holds the columns (owner, superuser); both cases are tested, as for the journal number.
+- **Refuses:** an entry with no marker (`42501`, `no user in context`, the message `seat_creator` already uses); in this loop, a marker of any kind other than `session` (`auth`, `signup`, `system:<job>`) → `42501`, `journal entries need a signed-in user`. `rule` and `system` actors arrive with POLY-64 under their own conditions.
+- **Allows:** a `session` marker → `actor_kind = 'user'`, `actor_id = app.current_user_id()`, whatever the caller supplied: refused by the missing column grant for `poly_app`, overwritten for a role that holds the columns (owner, superuser); both cases are tested, as for the journal number.
 - **Form:** step 1 of the `poly_journal` definer stamp trigger (BEFORE INSERT on `journal_entry`), reading the marker (`app.tx_identity`, `xid = pg_current_xact_id_if_assigned()`), never `app.actor` or any other setting (`app.actor` is settable by every role). `actor_kind`, `actor_id` NOT NULL.
 - **Tests:** caller supplies another user's id and `actor_kind = 'system'` → stored as `user` / the marker's user; no marker → refused; `system:<job>` marker → refused; `app.actor` set to `'system'` by `poly_app` → ignored.
 - **Looks right, is not:** `DEFAULT app.current_user_id()` instead of a trigger (a supplied value wins); `coalesce(NEW.actor_id, current_user_id())` (same); reading `app.actor`.
@@ -130,7 +130,7 @@ The last row proves the row trigger directly, since no policy stands in front of
 
 **R5. Corrections (inventory item 9).** A second correction of the same original is refused by `UNIQUE (reverses_entry_id)` (`23505`), concurrent attempts included. An entry that is itself a reversal cannot be corrected or reversed (`23514`, `a reversal cannot be corrected`): re-reversing restores the original through a path the UI never shows. Correcting a replacement is allowed.
 
-**R6. Non-user actor kinds (inventory item 5).** As §4: in this loop only a `web` marker posts (X5); every other kind and no marker are refused, overwrite for the supplied values. POLY-64 opens `rule` under its own conditions.
+**R6. Non-user actor kinds (inventory item 5).** As §4: in this loop only a `session` marker posts (X5; the kinds are `signup`, `auth`, `session`, `system:<job>` since 0017); every other kind and no marker are refused, overwrite for the supplied values. POLY-64 opens `rule` under its own conditions.
 
 **R7. `fast-check` (inventory item 10).** Approved as a **devDependency only** of the package that holds the property test, exact version pinned, lockfile integrity hash committed; it must not appear in any runtime dependency list or in a built bundle. Its one transitive dependency (`pure-rand`) is pinned by the lockfile the same way. The test seeds are logged so a failing run reproduces.
 
