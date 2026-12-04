@@ -274,7 +274,8 @@ journal_line:journal_line_05_refuse journal_line:journal_line_90_append_only jou
 entity_journal_counter:entity_journal_counter_05_refuse entity_journal_counter:entity_journal_counter_90_append_only entity_journal_counter:entity_journal_counter_91_no_truncate
 ledger_account:ledger_account_05_refuse ledger_account:ledger_account_90_append_only ledger_account:ledger_account_91_no_truncate
 entity:entity_90_journal_counter journal_line:journal_line_10_open_entry journal_entry:journal_entry_10_stamp
-journal_entry:journal_entry_20_lines journal_entry:journal_entry_30_mirror journal_line:journal_line_20_balanced'
+journal_entry:journal_entry_20_lines journal_entry:journal_entry_30_mirror journal_line:journal_line_20_balanced
+ledger_account:ledger_account_40_parent_lock entity:entity_91_seed_chart'
 # ledger_exists <container>: 1 when any ledger table is in the catalog
 ledger_exists() { # an unreadable catalog counts as "a ledger is there", so a broken instance never reads as an empty one
   local out
