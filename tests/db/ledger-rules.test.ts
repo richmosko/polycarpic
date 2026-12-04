@@ -341,16 +341,24 @@ describe('F1: a line on a committed entry, one row per caller (the per-caller ta
   it('manager of F, line labelled E: 42501 and the journal_line RLS text', async () => {
     expect(norm(await asApp(X, P, E()), P)).toEqual({ code: '42501', message: RLS_LINE, constraint: null });
   });
-  // Mutant: step 4 removed (no lookup without a marker): these three commit or reach RLS.
-  it('poly_owner, no marker: 42501 "journal entry <P> is posted"', () => {
-    expectRefused(runAs(f.db, 'poly_owner', LINE(P, E(), acctOf(E()))), '42501', `journal entry ${P} is posted`, 'poly_owner');
+  // F1 frozen form (ee01ad53): with no user in context the trigger raises "no user in context" before any lookup, for every caller alike.
+  // Mutant: step 2 as a lookup of any form, or as RETURN NEW: marker-less poly_app reads "is posted" or commits; the superuser rows commit.
+  const NOUSER = 'no user in context';
+  it('poly_app with no marker (no enter_session), line labelled E: 42501 "no user in context"', () => {
+    expectRefused(runAs(f.db, 'poly_app', LINE(P, E(), acctOf(E()))), '42501', NOUSER, 'poly_app, no marker');
   });
-  it('superuser, no marker: 42501 "journal entry <P> is posted"', () => {
-    expectRefused(runAs(f.db, null, LINE(P, E(), acctOf(E()))), '42501', `journal entry ${P} is posted`, 'superuser');
+  it('poly_worker, no marker: 42501 "permission denied for table journal_line" (no INSERT grant; the privilege check runs before any trigger)', () => {
+    expectRefused(runAs(f.db, 'poly_worker', LINE(P, E(), acctOf(E()))), '42501', 'permission denied for table journal_line', 'poly_worker');
+  });
+  it('poly_owner, no marker: 42501 "no user in context"', () => {
+    expectRefused(runAs(f.db, 'poly_owner', LINE(P, E(), acctOf(E()))), '42501', NOUSER, 'poly_owner');
+  });
+  it('superuser, no marker: 42501 "no user in context"', () => {
+    expectRefused(runAs(f.db, null, LINE(P, E(), acctOf(E()))), '42501', NOUSER, 'superuser');
   });
   // Mutant: the trigger left ENABLE (origin): replica mode switches it off and the line commits (the foreign keys are off too).
-  it('superuser, no marker, session_replication_role = replica: 42501 "journal entry <P> is posted" (the trigger is ENABLE ALWAYS)', () => {
-    expectRefused(runAs(f.db, null, LINE(P, E(), acctOf(E())), { replica: true }), '42501', `journal entry ${P} is posted`, 'replica');
+  it('superuser, no marker, session_replication_role = replica: 42501 "no user in context" (the trigger is ENABLE ALWAYS)', () => {
+    expectRefused(runAs(f.db, null, LINE(P, E(), acctOf(E())), { replica: true }), '42501', NOUSER, 'replica');
     expect(Number(one(`SELECT count(*) FROM public.journal_line WHERE entry_id = '${P}'`)[0])).toBe(2);
   });
   // Mutant: step 2 as RETURN NEW: the superuser bypasses RLS, so a viewer's marker would let the line commit.
@@ -378,9 +386,22 @@ describe('F1: a line on a committed entry, one row per caller (the per-caller ta
       const viaP = await asApp(X, P, F());
       expect([viaP.code, viaP.constraint]).toEqual([foreign.code, foreign.constraint]);
     });
-    it('with no user in context a random uuid is left to the foreign key: superuser and poly_owner get 23503', () => {
-      for (const role of [null, 'poly_owner'] as const)
-        expect(runAs(f.db, role, LINE(RANDOM, E(), acctOf(E()))).sqlstate, String(role)).toBe('23503');
+    // Every caller who is not a manager of the line's entity gets the same result for a real committed entry as for an unknown id.
+    it('every marker-less caller, and the viewer-marked superuser, gets the same answer for P as for a random uuid', async () => {
+      const runs: [string, (p: string) => Promise<{ code: string; message: string }> | { code: string; message: string }][] = [
+        ['poly_app, no marker', (p) => { const r = runAs(f.db, 'poly_app', LINE(p, E(), acctOf(E()))); return { code: r.sqlstate ?? '', message: /ERROR:\s+\w+:\s+(.*)/.exec(r.err)?.[1] ?? '' }; }],
+        ['poly_worker, no marker', (p) => { const r = runAs(f.db, 'poly_worker', LINE(p, E(), acctOf(E()))); return { code: r.sqlstate ?? '', message: /ERROR:\s+\w+:\s+(.*)/.exec(r.err)?.[1] ?? '' }; }],
+        ['poly_owner', (p) => { const r = runAs(f.db, 'poly_owner', LINE(p, E(), acctOf(E()))); return { code: r.sqlstate ?? '', message: /ERROR:\s+\w+:\s+(.*)/.exec(r.err)?.[1] ?? '' }; }],
+        ['superuser', (p) => { const r = runAs(f.db, null, LINE(p, E(), acctOf(E()))); return { code: r.sqlstate ?? '', message: /ERROR:\s+\w+:\s+(.*)/.exec(r.err)?.[1] ?? '' }; }],
+        ['superuser, replica', (p) => { const r = runAs(f.db, null, LINE(p, E(), acctOf(E())), { replica: true }); return { code: r.sqlstate ?? '', message: /ERROR:\s+\w+:\s+(.*)/.exec(r.err)?.[1] ?? '' }; }],
+        ['superuser, viewer marker', async (p) => { const c = await openSuper(f.db, V); try { const x = await failOf(c.q(LINE(p, E(), acctOf(E())))); return { code: x?.code ?? 'committed', message: x?.message ?? '' }; } finally { await c.end(); } }],
+      ];
+      for (const [name, run] of runs) {
+        const a = await run(P), b = await run(RANDOM);
+        expect(b, name).toEqual(a);
+        expect(a.code, `${name} is refused`).toBe('42501');
+        expect(a.message, `${name} does not say posted`).not.toMatch(/is posted/);
+      }
     });
   });
 });
