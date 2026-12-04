@@ -22,7 +22,7 @@ A custodial account (institution, account type, number mask, provider link) is i
 - [ ] A custodial's book value is the sum of its ledger accounts; its cash is its cash account.
 - [ ] Real estate is an asset account outside the nature classes; it counts in net worth and the balance sheet and never in Allocation.
 - [ ] The Custodial Accounts screen groups by Institution or Account type; a card account shows owed as negative.
-- [ ] The import adapter attaches each raw row to a custodial account through provider_account.
+- [ ] The import adapter attaches each raw row to a custodial account through provider_account. — deferred to POLY-64
 - [ ] custodial_account table; partial unique index (custodial_account_id, nature_class); the per-entity seeded chart (four nature classes, Cash in Transit, Suspense, Opening Balance Equity, realized gains by holding period); tax authorities as custodials with no provider link.
 - [ ] custodial_account stores the account-number mask (last 4), never the full number; every read path, the viewer's included, shows only the mask (ARCH §2.4, §3.1, §6.1, from mosko-fintech 002).
 
@@ -31,3 +31,7 @@ A custodial account (institution, account type, number mask, provider link) is i
 ### @team-lead — 2026-12-04
 
 Feature started. Branch: `feature/poly-108-custodial-accounts`.
+
+### @team-lead — 2026-12-04
+
+Principal's decisions, 2026-12-04. (1) Criterion 5 (raw rows attach through `provider_account`) is deferred to POLY-64, which carries the same criterion; `provider_account` and the import adapter are not built here, and no empty table is created for them. (2) Plan confirmed: architect's inventory against the merged ledger first, then seceng's conditions, then the architect's ruling; qa and builders start after the ruling. Not decided: the estimate (after the inventory), and anything the inventory finds already met or needing a decision.
