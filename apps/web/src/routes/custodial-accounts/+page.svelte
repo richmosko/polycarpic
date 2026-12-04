@@ -1,5 +1,92 @@
 <script lang="ts">
-  import EmptyState from '../../lib/shell/EmptyState.svelte';
+  import AccountCard from '../../lib/custodial/AccountCard.svelte';
+  import { countOf, figure, owedLine } from '../../lib/custodial/display';
+  import Fig from '../../lib/custodial/Fig.svelte';
+  import { writeGroupBy, type GroupBy } from '../../lib/custodial/group-by';
+
+  let { data } = $props();
+  // The cookie chose the first render; a click changes the view at once and writes the cookie for the next load (per device).
+  let chosen = $state<GroupBy | null>(null);
+  const by = $derived(chosen ?? data.groupBy);
+  const groups = $derived(by === 'type' ? data.byType : data.byInstitution);
+  const pick = (next: GroupBy) => {
+    chosen = next;
+    writeGroupBy(next);
+  };
+  const t = $derived(data.totals);
+  const owed = $derived(t.owed === null ? null : owedLine(t.owed, t.net, t.netOf));
 </script>
 
-<EmptyState title="Custodial Accounts" />
+<svelte:head><title>Custodial Accounts · Polycarpic</title></svelte:head>
+
+<div class="flex flex-col gap-0">
+  <section class="bg-card text-card-foreground border-border rounded-lg border p-6 shadow-xs" aria-labelledby="custodial-totals">
+    <h2 id="custodial-totals" class="flex flex-wrap items-baseline gap-2 text-base font-semibold">
+      All custodial accounts
+      {#if t.count > 0}<span class="text-muted-foreground text-[13px] font-normal">{countOf(t.count)}</span>{/if}
+    </h2>
+    {#if t.count === 0}
+      <p class="text-muted-foreground py-2 text-[13px]">
+        No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash.
+        {data.canManage ? 'Adding accounts from this page is not set up yet.' : 'An owner or manager of this entity adds them.'}
+      </p>
+    {:else}
+      <div class="mt-3.5 grid grid-cols-2 gap-4 min-[1101px]:grid-cols-4">
+        <Fig large label="Market value · EOD" fig={figure(t.market, 'No price yet')} />
+        <Fig large label="Book value · GL" fig={figure(t.book, 'No price yet')} />
+        <Fig large label="Cash" fig={figure(t.cash, 'No price yet')} />
+        <Fig large label="Unrealized" fig={figure(t.unrealized, 'No price yet', true)} />
+      </div>
+      {#if !data.pricesAvailable}
+        <p class="text-muted-foreground mt-3 text-[13px]">Prices are not available yet, so market value and Unrealized show only for accounts that hold cash alone.</p>
+      {/if}
+      {#if owed}
+        <p class="text-muted-foreground mt-3 text-[13px]">
+          Assets only. Owed on credit cards <span class="font-mono">{owed.owed}</span>{#if owed.net !== null}, {owed.netWord} <span class="font-mono">{owed.net}</span>{/if}.
+        </p>
+      {/if}
+    {/if}
+  </section>
+
+  {#if t.count > 0}
+    <div class="mt-5 mb-1 flex items-center gap-2.5">
+      <span class="text-muted-foreground text-[13px]">Group by</span>
+      <div class="bg-muted inline-flex gap-0.5 rounded-md p-1" role="group" aria-label="Group accounts by">
+        {#each [['institution', 'Institution'], ['type', 'Account type']] as [value, label] (value)}
+          <button
+            type="button"
+            aria-pressed={by === value}
+            onclick={() => pick(value as GroupBy)}
+            class="focus-visible:ring-ring cursor-pointer rounded-sm px-3.5 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none {by === value
+              ? 'bg-card text-foreground shadow-xs'
+              : 'text-muted-foreground'}">{label}</button
+          >
+        {/each}
+      </div>
+    </div>
+
+    {#each groups as g (g.key)}
+      <section aria-labelledby="group-{g.key}">
+        <div class="mt-5 mb-2.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <h2 id="group-{g.key}" class="flex items-baseline gap-2 text-[15px] font-semibold">
+            {g.label}
+            <span class="text-muted-foreground font-normal">{countOf(g.count)}</span>
+          </h2>
+          <div class="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+            {#each [['Market', figure(g.market, 'No price yet')], ['Book', figure(g.book, 'No price yet')], ['Cash', figure(g.cash, 'Not applicable')]] as const as [label, fig] (label)}
+              <span class="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                <span class="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.06em] uppercase">{label}</span>
+                <span class="font-mono font-semibold tabular-nums">{#if fig.label}<span aria-label={fig.label}>{fig.text}</span>{:else}{fig.text}{/if}</span>
+              </span>
+            {/each}
+          </div>
+        </div>
+        <div class="flex flex-col gap-6">
+          {#each g.accounts as account (account.id)}
+            <AccountCard {account} />
+          {/each}
+        </div>
+      </section>
+    {/each}
+  {/if}
+</div>
