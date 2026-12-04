@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as pool from './pool.ts';
+import { assertSchemaNotBehind, schemaStatus, SchemaBehindError } from './startup.ts';
 
 let dir: string;
 const env = (user: string) => ({
@@ -52,5 +53,25 @@ describe.each([
     const p = get();
     expect(p).toBeDefined();
     expect(get()).toBe(p);
+  });
+});
+
+// POLY-131 B4 (architect build review): a refused pool is a wrong start-up configuration, not an unreachable database. The guard
+// rethrows the refusal as it is (name and message); the status read still never throws.
+describe.each([
+  ['app', 'poly_app', 'AppPoolRefused'],
+  ['worker', 'poly_worker', 'WorkerPoolRefused'],
+] as const)('start-up with a wrong user on the %s pool', (name, own, errName) => {
+  it('assertSchemaNotBehind rethrows the refusal, with its name and message', async () => {
+    pool.configure({ [name]: env('poly_owner') });
+    const e = await assertSchemaNotBehind(name).then(() => undefined, (x: unknown) => x);
+    expect(e, 'it threw').toBeInstanceOf(Error);
+    expect((e as Error).name).toBe(errName);
+    expect((e as Error).message).toBe(`the ${name} pool requires DATABASE_USER=${own}`);
+    expect(e).not.toBeInstanceOf(SchemaBehindError);
+  });
+  it('schemaStatus still never throws: it reports unreachable', async () => {
+    pool.configure({ [name]: env('poly_owner') });
+    await expect(schemaStatus(name)).resolves.toMatchObject({ state: 'unreachable' });
   });
 });

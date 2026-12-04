@@ -16,7 +16,7 @@ import util from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 import journal from '../migrations/meta/_journal.json' with { type: 'json' };
-import { withContextFreeTx } from './context.ts';
+import { withAuthSession, withContextFreeTx, withOperatorTx, withSession, withSignInTx, withSystem } from './context.ts';
 import * as pool from './pool.ts';
 import { schemaStatus } from './startup.ts';
 
@@ -214,5 +214,30 @@ describe('schemaStatus (startup.ts): ROLLBACK fails after a check', () => {
     expect(f.release).toHaveBeenCalledTimes(1);
     expect(f.release.mock.calls[0]?.[0]).toBeUndefined();
     expect(lost).toEqual([]);
+  });
+});
+
+// POLY-131 B2 (architect build review): the label the lost-connection channel gets is the pool the wrapper really used, for every
+// wrapper kind, with no fallback to 'app'. The wrapper's own setup may throw on the fake client's empty rows; that is still a failed
+// transaction whose ROLLBACK then fails, which is the path under test.
+const boom = async (): Promise<never> => {
+  throw new Error('fn failed');
+};
+describe.each([
+  ['withSession', 'app', () => pool.appPool(), () => withSession('h', boom)],
+  ['withAuthSession', 'auth', () => pool.authPool(), () => withAuthSession('t', boom)],
+  ['withSignInTx', 'auth', () => pool.authPool(), () => withSignInTx(boom)],
+  ['withContextFreeTx', 'auth', () => pool.authPool(), () => withContextFreeTx(boom)],
+  ['withSystem', 'worker', () => pool.workerPool(), () => withSystem('job', { entityId: 'e' }, boom)],
+  ['withOperatorTx', 'operator', () => pool.operatorPool(), () => withOperatorTx(boom)],
+] as const)('the channel label for %s', (_kind, label, getPool, call) => {
+  it(`is ${label}, once, and release gets the raw ROLLBACK error`, async () => {
+    const rb = rollbackError();
+    const f = fakeClient({ rollback: rb });
+    plant(getPool(), f);
+    await call().catch(() => undefined);
+    expect(lost).toEqual([{ pool: label, type: 'Error', code: '57P01' }]);
+    expect(f.release).toHaveBeenCalledTimes(1);
+    expect(f.release.mock.calls[0]![0]).toBe(rb);
   });
 });

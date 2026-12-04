@@ -78,3 +78,17 @@ Mutants applied to the built tree one at a time and reverted; each went red by t
   ledger allowed `db/migrate` (new fixture `fail-migrate-import-in-ledger` and the apps-only test red).
 - S4: the inner call of a nested pair skipped (case "the inner call of a nested pair is false" red); the inner call's arguments taken
   for the third argument (true cast and dollar-quoted true red).
+
+## Architect build review: B1, B2, B4, B5 (reds)
+
+- B1: `sql-lexer.test.ts` generates rows with a dollar tag of 4094, 4095, 4096, 4097, 5000 and 20000 characters (`--` inside, a SET
+  after the closing tag), run through both strippers, checkSql and the lint in all three modes. Red today: 4097, 5000, 20000 (18
+  tests); 4094 to 4096 pass (the old window's edge). The only fixed bounds in the three lexer sites are the three
+  `slice(i, i + 4096)` calls (sql-text.mjs twice, migrations-check.ts once).
+- B2: `rollback-failure.test.ts` asserts the channel label for withSession (app), withAuthSession, withSignInTx,
+  withContextFreeTx (auth), withSystem (worker), withOperatorTx (operator). Green on the build; shown red with `withSignInTx` mapped
+  to 'app'. The test cannot tell a missing entry from the fallback until the build drops the fallback: a missing key throws then.
+- B4: `pool-seatbelts.test.ts`: `assertSchemaNotBehind('app'|'worker')` with a wrong user rejects with `AppPoolRefused` /
+  `WorkerPoolRefused` and the exact message (not SchemaBehindError); `schemaStatus` resolves `unreachable`. Red today.
+- B5: `tests/layers/tsc/db-index.ts` gained three `@ts-expect-error` imports (PoolConfig type, configure, close) from the index.
+  Compiles today; shown red when the index re-exports PoolConfig (TS2578 unused directive).

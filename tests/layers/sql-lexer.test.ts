@@ -14,7 +14,23 @@ import * as check from '../../packages/db/src/migrations-check.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 interface Row { name: string; tags: string[]; input: string; stripped: string; lint: boolean; file: string[] }
-const rows: Row[] = JSON.parse(readFileSync(join(here, 'fixtures', 'sql-lexer-cases.json'), 'utf8')).rows;
+const fileRows: Row[] = JSON.parse(readFileSync(join(here, 'fixtures', 'sql-lexer-cases.json'), 'utf8')).rows;
+// POLY-131 B1 (architect build review): a dollar tag of any length ends the body at its first closing tag. Both copies once looked for
+// the tag in a fixed 4096-character window, so a longer tag was missed and the body's `--` hid a SET after the closing tag.
+// Generated here, not a 5000-character literal in the table. `total` counts the two dollar signs; the edge is the old window.
+const longTag = (total: number) => '$' + 'a'.repeat(total - 2) + '$';
+const longRows: Row[] = [4094, 4095, 4096, 4097, 5000, 20000].map((total) => {
+  const t = longTag(total);
+  return {
+    name: `a dollar tag of ${total} characters hides dash dash`,
+    tags: ['LX-4', 'B1'],
+    input: `SELECT ${t}--${t}; SET ROLE evil;`,
+    stripped: `SELECT ${t} ${t}; SET ROLE evil;`,
+    lint: true,
+    file: ['last-role-not-owner', 'role-target'],
+  };
+});
+const rows: Row[] = [...fileRows, ...longRows];
 
 const lintStripper = async (): Promise<(s: string) => string> =>
   (await import(pathToFileURL(join(root, 'scripts/layers/sql-text.mjs')).href)).stripComments;
