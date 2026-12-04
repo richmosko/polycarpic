@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { open } from './helpers/founder';
-import { ID, fail, failOf, ledgerFixture, openSuper, postEntry, seedAccounts, type LedgerFx } from './helpers/ledger';
+import { ID, fail, failOf, ledgerFixture, openSuper, postEntry, addLine, seedAccounts, type LedgerFx } from './helpers/ledger';
 
 let f: LedgerFx;
 const M = ID.manager, V = ID.viewer, X = ID.outsider, O = ID.owner;
@@ -226,6 +226,33 @@ describe('the composite same-entity keys (G2): one test per key, each with a pos
         expect(r?.constraint, col).toMatch(new RegExp(col.replace('_entry_id', '')));
       } finally { await c.end(); }
     }
+  });
+  // F2 (security-review @ 154b1b5e): the stamp's reversal check must not read other entities. Today a manager of E naming a REVERSAL of F gets 23514
+  // "a reversal cannot be corrected" (an F entry that is not a reversal gets 23503), which tells E's manager what kind of entry an F id is.
+  // Mutant: the entity condition removed from the check -> 23514 here.
+  it('a manager of E naming a reversal of F as reverses_entry_id or replaces_entry_id gets 23503, the same as for any other F entry (not 23514)', async () => {
+    const { AE: a } = acc();
+    const original = await f.tenant(M, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '1.0000' }, { account: a.sales, amount: '-1.0000' }]));
+    const reversal = await f.tenant(M, async (tx) => {
+      const id = (await f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description, reverses_entry_id) VALUES ($1, '2026-01-15', 'rev', $2) RETURNING id`, [f.S.entity, original]))[0].id as string;
+      await addLine(f, tx, f.S.entity, id, { account: a.cash, amount: '-1.0000' }, 1);
+      await addLine(f, tx, f.S.entity, id, { account: a.sales, amount: '1.0000' }, 2);
+      return id;
+    });
+    for (const col of ['reverses_entry_id', 'replaces_entry_id']) {
+      const c = await openSuper(f.db, X);
+      try {
+        const r = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, ${col}) VALUES ($1, '2026-02-01', 'x', $2)`, [f.S.otherEntity, reversal]));
+        expect(r?.code, col).toBe('23503');
+        expect(r?.constraint, col).toMatch(new RegExp(col.replace('_entry_id', '')));
+      } finally { await c.end(); }
+    }
+    // the same-entity refusal stays: a manager of F naming F's reversal gets 23514
+    const own = await openSuper(f.db, M);
+    try {
+      expect(await failOf(own.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, reverses_entry_id) VALUES ($1, '2026-02-01', 'x', $2)`, [f.S.entity, reversal])))
+        .toMatchObject({ code: '23514', message: 'a reversal cannot be corrected' });
+    } finally { await own.end(); }
   });
 });
 
