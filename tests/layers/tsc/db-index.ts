@@ -5,3 +5,6 @@ import type * as db from '@poly/db';
 type Expect<T extends true> = T;
 type Keys = keyof typeof db;
 export type NoSessionConstructor = Expect<Extract<Keys, `${'session' | 'Session'}UserId`> extends never ? true : false>;
+
+// POLY-131 N3: the pool settings are not on the index (they are on db/startup, apps only).
+export type NoConfigure = Expect<Extract<Keys, 'configure' | 'close' | 'PoolConfig'> extends never ? true : false>;
