@@ -1,6 +1,6 @@
 // What the Custodial Accounts page receives (POLY-108 ruling §5, seceng S2.4): the ledger's roll-up reduced to the strict account shape, so
 // nothing a row carries beyond the mask can reach the page. Server only: it uses the API schema.
-import type { CustodialItem, Group, Totals } from '@poly/ledger';
+import { rollUp, type CustodialItem, type Group, type Totals } from '@poly/ledger';
 import { z } from 'zod';
 import { custodialAccount } from '../api/schemas.ts';
 
@@ -53,9 +53,5 @@ export function viewOf(rolled: { byInstitution: Group[]; byType: Group[]; totals
   };
 }
 
-/** No entity, or none the caller can see: the page's empty state. */
-export const EMPTY_VIEW = {
-  totals: { count: 0, market: null, book: null, cash: null, unrealized: null, owed: null, net: null, netOf: 'book' as const },
-  byInstitution: [] as GroupView[],
-  byType: [] as GroupView[],
-};
+/** No entity, or none the caller can see: the same view an empty entity gets, from the one source (ruling Addendum 3, item 3). */
+export const emptyView = () => viewOf(rollUp([]));

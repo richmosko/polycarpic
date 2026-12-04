@@ -37,7 +37,8 @@
         <Fig large label="Cash" fig={figure(t.cash, 'No price yet')} />
         <Fig large label="Unrealized" fig={figure(t.unrealized, 'No price yet', true)} />
       </div>
-      {#if !data.pricesAvailable}
+      <!-- Only while some asset account shows a dash: with cash alone (or no asset account) there is nothing a price would change. -->
+      {#if !data.pricesAvailable && t.market === null}
         <p class="text-muted-foreground mt-3 text-[13px]">Prices are not available yet, so market value and Unrealized show only for accounts that hold cash alone.</p>
       {/if}
       {#if owed}
