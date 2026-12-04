@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: null
 blocked_by: [POLY-62, POLY-84]
 assignee: backend-lead
-paths: [packages/ledger/**, packages/db/**, packages/tenancy/**, tests/db/**, tests/layers/**, tests/ci/**, layers.json, eslint.config.js, package.json, pnpm-lock.yaml, infra/ci/**, docs/ARCH/**, docs/SECURITY/**, process/cairn/reviews/POLY-107/**, process/cairn/issues/POLY-107.md, process/DECISIONS.md]
+paths: [packages/ledger/**, packages/db/**, packages/tenancy/**, tests/db/**, tests/layers/**, tests/ci/**, tests/infra/**, layers.json, eslint.config.js, package.json, pnpm-lock.yaml, infra/**, docs/ARCH/**, docs/SECURITY/**, docs/INFRA/**, process/cairn/reviews/POLY-107/**, process/cairn/issues/POLY-107.md, process/DECISIONS.md]
 labels: [ledger, db]
 priority: null
 pr: null
@@ -70,3 +70,7 @@ One more crossing named, after seceng's R11 and R12 (security-conditions.md at b
 ### @team-lead — 2026-12-03
 
 Correction to crossing X5 of my "Form to build" comment: the posting kind is `session`, not `web`. qa-107 found it and I checked the tree: migration 0017 (line 26) sets `tx_identity_kind_check` to `signup`, `auth`, `session` or `system:<job>`, and `enter_session` writes `session` (0015 line 105). `web` was read from 0011, which later migrations replaced; no `web` row can be inserted any more. seceng's original text was right. The stamp accepts `session` only; `signup`, `auth` and `system:<job>` are refused with "journal entries need a signed-in user".
+
+### @team-lead — 2026-12-03
+
+Scope added by the Principal's word (2026-12-04, option A): the restore drill's ledger check is built in this loop, as sub-issue POLY-107e (devops-engineer). Reason: `infra/drill.sh` fails DR9 on purpose once a ledger table exists, so the ledger cannot merge with the drill red (CI run 47276779938, backup job). Form: seceng's R15 in `security-conditions.md`: DR9 real on both restores (tables present, every entry balances with two or more lines, trial balance zero, numbers gapless with counters in step, ledger triggers armed), a new DR12 for the hash chain that skips with "history is not verified" until POLY-109, F8's skip rule tied to the catalog. Held for the Principal: R15's removal of "newest entry within 20 minutes" from DR9. Also in this loop on seceng's recommendation (`security-review.md`, Replica mode): the stamp, lines, mirror and balance triggers become ENABLE ALWAYS. Review fixes F1 (frozen at ee01ad53), F2 and U1 are built at d907873a.
