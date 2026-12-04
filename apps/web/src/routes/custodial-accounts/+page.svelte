@@ -65,10 +65,11 @@
       </div>
     </div>
 
-    {#each groups as g (g.key)}
-      <section aria-labelledby="group-{g.key}">
+    {#each groups as g, i (g.key)}
+      <!-- The id is the grouping and the position, never the key: an institution key holds spaces, and aria-labelledby splits on them. -->
+      <section aria-labelledby="group-{by}-{i}">
         <div class="mt-5 mb-2.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <h2 id="group-{g.key}" class="flex items-baseline gap-2 text-[15px] font-semibold">
+          <h2 id="group-{by}-{i}" class="flex items-baseline gap-2 text-[15px] font-semibold">
             {g.label}
             <span class="text-muted-foreground font-normal">{countOf(g.count)}</span>
           </h2>
