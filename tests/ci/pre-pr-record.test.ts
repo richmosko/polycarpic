@@ -26,7 +26,7 @@ const SUITE = 'Run cairn Python suite';
 const SUITE_CMD = 'python3 scripts/cairn/run_tests.py --gate finish';
 const KEEP = new Set([SUITE, 'gitleaks over the PR range (C-82)', 'Build the image (local, no push)', 'Sign-in route count from the source list (the image check\'s expected value; POLY-186)', 'Built-image check (no package manager, non-root)']);
 
-type Opts = { suite?: number; fail?: { job: string; name: string }; dirty?: boolean; docker?: 'stub' | 'down' | 'none'; routes?: string };
+type Opts = { suite?: number; fail?: { job: string; name: string }; dirty?: boolean; docker?: 'stub' | 'down' | 'none'; routes?: string; imageIf?: string };
 type Fx = { dir: string; gitdir: string; docker: string; calls: string };
 const git = (cwd: string, ...a: string[]) => spawnSync('git', a, { cwd, encoding: 'utf8' });
 
@@ -40,6 +40,7 @@ function fixture(o: Opts = {}): Fx {
       if (o.fail && o.fail.job === id && s.name === o.fail.name) s.run = 'exit 1';
       if (id === 'cairn' && /Parse the real tracker/.test(s.name ?? '') && !(o.fail?.job === 'cairn' && o.fail.name === s.name)) s.run = 'true';
     }
+  if (o.imageIf) w.jobs.image!.if = o.imageIf;
   mkdirSync(join(d, '.github', 'workflows'), { recursive: true });
   writeFileSync(join(d, '.github', 'workflows', 'ci.yml'), stringify(w));
   mkdirSync(join(d, 'scripts', 'cairn'), { recursive: true });
@@ -238,5 +239,54 @@ describe('A1: the plan derives the image steps from ci.yml and refuses what it c
     const p = plan(w);
     expect(p.code).toBe(2);
     expect(p.err).toMatch(/Push it/);
+  });
+});
+
+// POLY-184 F9 (seceng build review 12edd3c0): CI's image job runs on image, node or backup, so pre-pr's image steps follow the image job's OWN `if:` in ci.yml,
+// not a hand-kept key. With the trigger on and the image not run, the output names it, "left to CI" lists image, and the last line is never a bare green.
+describe('F9: the image trigger is the image job\'s `if:`, read from ci.yml', () => {
+  const builds = (fx: Fx) => readFileSync(fx.calls, 'utf8').split('\n').filter((c) => / args=build /.test(c)).length;
+  const lastLine = (out: string) => out.trim().split('\n').pop() ?? '';
+  for (const key of ['node', 'backup', 'image'])
+    it(`--keys ${key}: the image is built and checked (docker answers)  [red if: only the image key triggers the build]`, () => {
+      const fx = fixture();
+      const r = run(fx, ['--keys', `layers,${key}`]);
+      expect(builds(fx), r.out + r.err).toBe(1);
+    });
+  for (const key of ['node', 'backup'])
+    it(`--keys ${key}, docker down: the output says the image was NOT built or checked, left to CI lists image, the last line is not a bare green  [red if: a node-only diff ends on a bare green]`, () => {
+      const fx = fixture({ docker: 'down' });
+      const r = run(fx, ['--keys', `layers,${key}`]);
+      expect(r.out).toMatch(/image NOT built or checked: docker-unavailable/);
+      expect(r.out).toMatch(/left to CI:[^\n]*\bimage\b/);
+      expect(lastLine(r.out)).not.toBe('pre-pr: green');
+    });
+  for (const key of ['node', 'backup'])
+    it(`--keys ${key} with --no-image: named with its reason, never a bare green`, () => {
+      const fx = fixture();
+      const r = run(fx, ['--keys', `layers,${key}`, '--no-image']);
+      expect(r.out).toMatch(/image NOT built or checked: --no-image/);
+      expect(lastLine(r.out)).not.toBe('pre-pr: green');
+      expect(builds(fx)).toBe(0);
+    });
+  it('--keys layers (no image trigger): no build, no NOT-built line  [control: the trigger is not "always"]', () => {
+    const fx = fixture();
+    const r = run(fx, ['--keys', 'layers']);
+    expect(builds(fx)).toBe(0);
+    expect(r.out).not.toMatch(/image NOT built/);
+  });
+  it('a ci.yml whose image job `if:` names only the e2e key: node no longer builds, e2e does  [red if: the trigger is a hand-kept key list]', () => {
+    const a = fixture({ imageIf: "needs.changes.outputs.e2e == 'true'" });
+    run(a, ['--keys', 'layers,node']);
+    expect(builds(a), 'node under the mutant').toBe(0);
+    const b = fixture({ imageIf: "needs.changes.outputs.e2e == 'true'" });
+    run(b, ['--keys', 'layers,e2e']);
+    expect(builds(b), 'e2e under the mutant').toBe(1);
+  });
+  it('a ci.yml whose image job `if:` is outside the grammar is refused with exit 2 naming the job  [red if: an unreadable trigger falls back to a default]', () => {
+    const fx = fixture({ imageIf: "github.actor == 'x'" });
+    const r = run(fx, ['--keys', 'layers,node']);
+    expect(r.code).toBe(2);
+    expect(r.out + r.err).toMatch(/image/);
   });
 });
