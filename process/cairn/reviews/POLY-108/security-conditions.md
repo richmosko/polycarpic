@@ -128,12 +128,14 @@ Not specified on purpose: the direct-call error of the seed function (S4.3); the
 16. Refusal asserted as "throws": every refusal asserts SQLSTATE and message (S6).
 17. API write by a viewer asserted only as "not 2xx": a build that lets the raw `42501` reach `withHandle` and answer 500 passes. Assert 404 `{"code":"not_found"}` (S6 row 10).
 
-## Answers to the inventory's open points (inventory.md @ 3c701d3b, §4)
+## Answers to the inventory
 
-- **O1: concurred.** No UPDATE widening on `ledger_account`; the columns are fixed at INSERT. Conditions and tests in S3.
-- **O2: concurred, ruled in S3.2** (`ledger_account_40_parent_lock`, invoker, ENABLE ALWAYS, joins L4; text S6 row 7). Whether a custodian sub-account's parent is right *at INSERT* (under its nature-class account) is integrity, not authorization: the architect's.
-- **O9: refuse, never truncate (S2).** DB: exactly 4, `^[0-9A-Z]{4}$`. API: accepts `^[0-9A-Za-z]{4}$` and upper-cases before the insert, so lower case is not refused but one form is stored. Letters at all is P2.
-- **O10: concurred.** `custodial_account` joins `read-books` (viewer+ read) and `chart-rules-edit` (manager+ write, no step-up) in `packages/tenancy/permission-matrix.json` (add it to POLY-108's `paths`). Both rows stay inactive, so S1's table is covered by qa's own tests, not the matrix runner. No `audit_event` for create or edit; the audited action is the provider mapping change (§4.2.1), which is POLY-64's.
+inventory.md @ 3c701d3b, §4.
+
+- **O1: accepted; S3 is written to it.** No UPDATE widening on `ledger_account`: `class`, `normal_side`, `currency`, `number`, `nature_class`, `custodial_account_id` and the tax tag are set at INSERT and never updated, so there is no freeze trigger and no race. What the earlier S3.3 to S3.6 become: S3.3 (the freeze must see every line) and S3.4 (the race) are gone, kept only as the conditions any future widening must meet (S3 opening paragraph). S3.5 (ENABLE ALWAYS) and S3.6 (the drill) now apply to the parent lock (S3.2 to S3.4 as numbered now), not to a freeze. **The drill list does not stay at 18:** the O2 parent lock is a trigger on a ledger table, ARCH §3.2 makes every such trigger ENABLE ALWAYS, and every ENABLE ALWAYS ledger trigger is in L4, so `LEDGER_TRIGGERS` gains `ledger_account:ledger_account_40_parent_lock` and the PASS text reads `19 ledger triggers armed`. It stays at 18 only if O2 is built some other way than a trigger, and I know of none.
+- **O2: ruled (S3.2).** `ledger_account_40_parent_lock`, BEFORE UPDATE, row-level, SECURITY INVOKER, ENABLE ALWAYS. It refuses a `parent_id` change on an account whose `nature_class` or `custodial_account_id` is not null: SQLSTATE `23514`, message `ledger account <id> is a custodian sub-account; its parent cannot change`, where `<id>` is the account's uuid (S6 row 7). Whether a sub-account's parent is right at INSERT is the architect's.
+- **O9: mine stands.** Refuse, never truncate. The database CHECK is `^[0-9A-Z]{4}$`, upper case only, not the inventory's `^[0-9A-Za-z]{4}$`: one stored form, so the derived "··4821" names and any later match against a provider's last 4 compare equal. The API accepts `^[0-9A-Za-z]{4}$` and upper-cases before the insert (S2.2). Letters at all remain P2; S2 is written to P2's option B.
+- **O10: concurred; the architect edits the file.** `custodial_account` joins `read-books` (viewer+ read) and `chart-rules-edit` (manager+ write, no step-up) in `packages/tenancy/permission-matrix.json`. The architect makes the edit under POLY-108b, since D6 is theirs, and the lead adds the path to 108b's `paths` (it is in no sub-issue's paths today). Both rows stay inactive, so qa's own tests cover S1's table, not the matrix runner. No `audit_event` for create or edit: the audited action is the provider mapping change (§4.2.1), which is POLY-64's.
 
 ## For the Principal
 
