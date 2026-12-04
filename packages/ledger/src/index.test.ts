@@ -9,6 +9,7 @@ test('the export list is exactly the ruled one', () => {
       'LedgerInputError',
       'LedgerRefused',
       'NATURE_CLASSES',
+      'TYPE_GROUP_LABELS',
       'balances',
       'correctEntry',
       'createCustodialAccount',

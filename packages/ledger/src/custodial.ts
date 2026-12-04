@@ -361,7 +361,7 @@ function group(key: string, label: string, members: CustodialItem[]): Group {
 }
 
 const TYPE_ORDER: AccountType[] = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card'];
-const TYPE_LABEL: Record<string, string> = { checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto wallets', credit_card: 'Credit cards' };
+export const TYPE_GROUP_LABELS: Readonly<Record<string, string>> = { checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto wallets', credit_card: 'Credit cards' };
 
 /** The screen's groups and totals from the items. Pure. */
 export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType: Group[]; totals: Totals } {
@@ -381,13 +381,15 @@ export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType
     });
   const byType = TYPE_ORDER.flatMap((t) => {
     const ms = items.filter((i) => i.accountType === t);
-    return ms.length === 0 ? [] : [group(t, TYPE_LABEL[t]!, ms)];
+    return ms.length === 0 ? [] : [group(t, TYPE_GROUP_LABELS[t]!, ms)];
   });
 
   const assets = items.filter((i) => i.accountType !== 'credit_card');
   const cards = items.filter((i) => i.accountType === 'credit_card');
-  const market = sumAll(assets.map((i) => i.market));
-  const book = sumAll(assets.map((i) => i.book));
+  // Over no non-card items every figure is null (arch-ruling Addendum 1 item 6).
+  const some = assets.length > 0;
+  const market = some ? sumAll(assets.map((i) => i.market)) : null;
+  const book = some ? sumAll(assets.map((i) => i.book)) : null;
   const owed = cards.length === 0 ? null : sumAll(cards.map((i) => i.book));
   const lead = market ?? book;
   return {
@@ -397,8 +399,8 @@ export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType
       count: items.length,
       market,
       book,
-      cash: sumAll(assets.map((i) => i.cash)),
-      unrealized: sumAll(assets.map((i) => i.unrealized)),
+      cash: some ? sumAll(assets.map((i) => i.cash)) : null,
+      unrealized: some ? sumAll(assets.map((i) => i.unrealized)) : null,
       owed,
       net: owed === null || lead === null ? null : fromScaled(toScaled(lead) + toScaled(owed)),
       netOf: market !== null ? 'market' : 'book',
