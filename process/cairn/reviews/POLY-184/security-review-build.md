@@ -111,3 +111,22 @@ first: `--keys provision` plus a fixture `tests/infra` test that names a changed
   the refusal (including the cache in main's scope that every pull request reads), `build.yml` with no cache, and the pin test named.
 - The backup-key row matches F1 to F3.
 - Note: pre-pr's "left to CI" list still labels the backup key "image backup step". It is now the `backup` job. This is wording only.
+
+## Addendum: F13 at bf7cadb7
+
+**Accept at bf7cadb7.** Read: the `pre-pr.mjs` diff `91e66a64..bf7cadb7`, the INFRA sentence, and the `it(` lines and fixture of
+`tests/ci/pre-pr-readers-lint-covered.test.ts` (6ad5aa45).
+
+- **F13 closed.** A `tests/layers` or top-level `tests/infra` reader is subtracted only when a planned `run` step has the covering
+  command. Otherwise it is named as not run. `readers.mjs` is unchanged, so my two probes give the same files as before. What changes
+  is how those files are reported.
+  - `infra/ops/lib/stack.py` turns on provision and deploy. Neither covering step is planned, so all eight selected files are named as not run.
+  - `roles.sql` does not turn on the infra step's keys (image or ci), so `backup-wiring` is named as not run.
+  
+  I reasoned this from the code; I did not run pre-pr. "Left to CI" now says `backup job`.
+- The INFRA sentence matches the code.
+- **F14 (note, fails safe, not blocking).** The layers match is `^pnpm exec vitest run tests\/layers$` against the whole `run:` body,
+  trimmed. In the real `ci.yml` that body has two lines (`node scripts/layers/check.mjs`, then the vitest line), so it never matches.
+  `tests/layers` readers are therefore always named "NOT run" even when the lint step does run them. qa's fixture writes a one-line
+  body, so the test does not see this. It over-reports rather than under-reports, so no check is narrowed. A later fix: match one line
+  of the body (the `m` flag), and give the fixture the real step body. Put it with F11 on POLY-187.
