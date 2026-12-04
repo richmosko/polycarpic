@@ -5,3 +5,25 @@
 Run on the branch tip with no build: `pnpm vitest run -c tests/db/vitest.config.ts tests/db/ledger-tables.test.ts --exclude '.claude/**'`.
 Result: 18 failed of 18, every one by `42P01 relation "public.<table>" does not exist` (or the catalog query returning no rows). The fixture itself
 (migrate, tenancy seed, withSession) runs clean up to the missing tables. Mutants for the cases that pass at once are recorded below once the build lands.
+
+## Slice 2: tests/db/ledger-append-only.test.ts
+
+No build: 23 of 24 red by 42P01 (missing tables); 1 fixture check green (the tombstone statement is accepted by the entity checks).
+
+## Mutant plan (run once the builder's tables exist; each result is recorded here with the run's own summary line)
+
+Each pin that passes at once on the build is shown red against its mutant, applied to the migrated test database, never to the source tree.
+
+| Pin | Mutant |
+|---|---|
+| balanced, multi-statement positive | balance constraint triggers made NOT DEFERRABLE |
+| zero-line entry refused | `journal_entry_20_lines` dropped |
+| per-entry sum (+10/-5, +5/-10) | sum per transaction instead of per entry |
+| one line refused | the count >= 2 test removed |
+| NaN refused by the CHECK | the NaN CHECK dropped |
+| UPDATE/DELETE as owner: refusal, not zero rows | statement-level append-only trigger dropped |
+| replica mode refused | triggers set to ENABLE (origin) |
+| TRUNCATE by owner/superuser | BEFORE TRUNCATE trigger dropped |
+| purge: live entity refused | row trigger's tombstone test removed or negated |
+| purge: owner refused on a tombstone | role test removed |
+| grant pins | a widened grant (poly_worker SELECT, poly_purge UPDATE) |
