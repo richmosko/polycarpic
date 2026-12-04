@@ -12,6 +12,7 @@ import { attach, pgContainer, sh, type Stack } from './stack.ts';
 
 let s: Stack, lap: Laptop;
 let setupError: string | null = null;
+let NEWEST = ''; // the seeded newest entry, as the result line prints it
 let TB = ''; // a T inside the window of the seeded newest entry: one minute after it
 const DBS: string[] = [];
 const pg = (db: string, sql: string) => s.superSql(sql, db);
@@ -51,6 +52,7 @@ beforeAll(() => {
     pg('postgres', 'CREATE DATABASE lc_base'); DBS.push('lc_base');
     const r = sh('bash', ['-c', `docker exec ${pgContainer()} pg_dump -U postgres polycarpic | docker exec -i ${pgContainer()} psql -U postgres -X -q -v ON_ERROR_STOP=1 -d lc_base`]);
     if (r.code !== 0) throw new Error(`copy of the seeded source: ${r.err.slice(-300)}`);
+    NEWEST = pg('lc_base', `select to_char(max(created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.journal_entry`);
     TB = pg('lc_base', `select to_char((max(created_at) + interval '1 minute') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.journal_entry`);
   } catch (e) { setupError = String((e as Error).message); }
 });
@@ -65,7 +67,7 @@ describe('ledger_check on the seeded ledger (R15 PASS text, R15a window)', () =>
     need();
     const r = check('lc_base', 'base', TB);
     expect(r.kind, r.out + r.err).toBe('PASS');
-    expect(r.text).toMatch(/^base: 2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 18 ledger triggers armed; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(1 min before /);
+    expect(r.text).toMatch(/^base: 2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 18 ledger triggers armed; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(1 min before \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ, drill start\)$/);
   });
   it('the same database on the dump instance passes and states the newest entry, with no window', () => {
     need();
@@ -76,13 +78,13 @@ describe('ledger_check on the seeded ledger (R15 PASS text, R15a window)', () =>
 });
 
 describe('each planted fault: the one failing sub-check, named, with its count (R15)', () => {
-  const faults: Array<{ name: string; tables: string[]; sql: string; labels: string[]; text: RegExp[] }> = [
-    { name: 'oneline', tables: ['journal_line'], sql: `DELETE FROM public.journal_line WHERE entry_id = ${entry(B, 1)} AND line_no = 2`, labels: ['L1', 'L2'], text: [/L1 1 entries do not balance or have fewer than two lines/, /L2 1 entities have a non-zero trial balance/] },
-    { name: 'amount', tables: ['journal_line'], sql: `UPDATE public.journal_line SET base_amount = base_amount + 0.0001 WHERE entry_id = ${entry(A, 1)} AND line_no = 1`, labels: ['L1', 'L2'], text: [/L1 1 entries do not balance/, /L2 1 entities have a non-zero trial balance/] },
-    { name: 'gap', tables: ['journal_line', 'journal_entry'], sql: `DELETE FROM public.journal_line WHERE entry_id = ${entry(A, 2)}; DELETE FROM public.journal_entry WHERE id = ${entry(A, 2)}`, labels: ['L3'], text: [/L3\b.*\bgap\b.*\b1\b/] },
-    { name: 'behind', tables: ['entity_journal_counter'], sql: `UPDATE public.entity_journal_counter SET last_number = last_number - 1 WHERE entity_id = ${A}`, labels: ['L3'], text: [/L3\b.*\bnot in step\b.*\b1\b/] },
-    { name: 'nocounter', tables: ['entity_journal_counter'], sql: `DELETE FROM public.entity_journal_counter WHERE entity_id = ${B}`, labels: ['L3'], text: [/L3 1 live entities have no counter row/] },
-    { name: 'tombstone', tables: ['entity_journal_counter'], sql: `INSERT INTO public.entity_journal_counter (entity_id, last_number) SELECT id, 0 FROM public.entity WHERE purged_at IS NOT NULL`, labels: ['L3'], text: [/L3\b.*\b1\b.*\btombstoned\b/] },
+  const faults: Array<{ name: string; tables: string[]; sql: string; labels: string[]; text: string[] }> = [
+    { name: 'oneline', tables: ['journal_line'], sql: `DELETE FROM public.journal_line WHERE entry_id = ${entry(B, 1)} AND line_no = 2`, labels: ['L1', 'L2'], text: ['L1 1 entries do not balance or have fewer than two lines', 'L2 1 entities have a non-zero trial balance'] },
+    { name: 'amount', tables: ['journal_line'], sql: `UPDATE public.journal_line SET base_amount = base_amount + 0.0001 WHERE entry_id = ${entry(A, 1)} AND line_no = 1`, labels: ['L1', 'L2'], text: ['L1 1 entries do not balance or have fewer than two lines', 'L2 1 entities have a non-zero trial balance'] },
+    { name: 'gap', tables: ['journal_line', 'journal_entry'], sql: `DELETE FROM public.journal_line WHERE entry_id = ${entry(A, 2)}; DELETE FROM public.journal_entry WHERE id = ${entry(A, 2)}`, labels: ['L3'], text: ['L3 numbers are not 1..n without a gap in 1 entities'] },
+    { name: 'behind', tables: ['entity_journal_counter'], sql: `UPDATE public.entity_journal_counter SET last_number = last_number - 1 WHERE entity_id = ${A}`, labels: ['L3'], text: ['L3 the counter is not in step with the newest number in 1 entities'] },
+    { name: 'nocounter', tables: ['entity_journal_counter'], sql: `DELETE FROM public.entity_journal_counter WHERE entity_id = ${B}`, labels: ['L3'], text: ['L3 1 live entities have no counter row'] },
+    { name: 'tombstone', tables: ['entity_journal_counter'], sql: `INSERT INTO public.entity_journal_counter (entity_id, last_number) SELECT id, 0 FROM public.entity WHERE purged_at IS NOT NULL`, labels: ['L3'], text: ['L3 1 tombstoned entities hold a counter row or journal rows'] },
   ];
   for (const f of faults) {
     it(`${f.name}: FAIL DR9 on the base, sub-checks ${f.labels.join(' and ')}, and nothing else`, () => {
@@ -90,17 +92,15 @@ describe('each planted fault: the one failing sub-check, named, with its count (
       const db = copy(f.name, f.tables, f.sql);
       const r = check(db, 'base', TB);
       expect({ kind: r.kind, labels: r.labels, text: r.text }).toMatchObject({ kind: 'FAIL', labels: f.labels });
-      for (const re of f.text) expect(r.text).toMatch(re);
-      expect(r.text).toMatch(/^base: /);
-      expect(r.text).toMatch(/; newest entry \d{4}-/); // the result line always states the newest entry
-      expect(check(db, 'dump', TB).labels).toEqual(f.labels); // L1 to L4 run on the dump as well
+      expect(r.text).toBe(`base: ${f.text.join('; ')}; newest entry ${NEWEST}`); // the full text (R15 result texts, exact), every failing sub-check its own part, the newest entry always stated
+      expect(check(db, 'dump', TB).text).toBe(`dump: ${f.text.join('; ')}; newest entry ${NEWEST}`); // L1 to L4 run on the dump as well
     });
   }
-  const modes: Array<{ name: string; trigger: string; sql: string; mode: string }> = [
-    { name: 'modeD', trigger: 'journal_entry_90_append_only', sql: 'ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_90_append_only', mode: 'D' },
-    { name: 'modeO', trigger: 'journal_entry_30_mirror', sql: 'ALTER TABLE public.journal_entry ENABLE TRIGGER journal_entry_30_mirror', mode: 'O' },
-    { name: 'modeR', trigger: 'journal_line_10_open_entry', sql: 'ALTER TABLE public.journal_line ENABLE REPLICA TRIGGER journal_line_10_open_entry', mode: 'R' },
-    { name: 'dropped', trigger: 'journal_line_20_balanced', sql: 'DROP TRIGGER journal_line_20_balanced ON public.journal_line', mode: 'absent' },
+  const modes: Array<{ name: string; table: string; trigger: string; sql: string; mode: string }> = [
+    { name: 'modeD', table: 'journal_entry', trigger: 'journal_entry_90_append_only', sql: 'ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_90_append_only', mode: 'D' },
+    { name: 'modeO', table: 'journal_entry', trigger: 'journal_entry_30_mirror', sql: 'ALTER TABLE public.journal_entry ENABLE TRIGGER journal_entry_30_mirror', mode: 'O' },
+    { name: 'modeR', table: 'journal_line', trigger: 'journal_line_10_open_entry', sql: 'ALTER TABLE public.journal_line ENABLE REPLICA TRIGGER journal_line_10_open_entry', mode: 'R' },
+    { name: 'dropped', table: 'journal_line', trigger: 'journal_line_20_balanced', sql: 'DROP TRIGGER journal_line_20_balanced ON public.journal_line', mode: 'absent' },
   ];
   for (const m of modes) {
     it(`${m.trigger} ${m.mode === 'absent' ? 'dropped' : `in mode ${m.mode}`}: FAIL DR9 L4 on both instances, naming it with the mode found`, () => {
@@ -109,8 +109,7 @@ describe('each planted fault: the one failing sub-check, named, with its count (
       for (const inst of ['base', 'dump'] as const) {
         const r = check(db, inst, TB);
         expect({ inst, kind: r.kind, labels: r.labels }).toEqual({ inst, kind: 'FAIL', labels: ['L4'] });
-        expect(r.text).toMatch(new RegExp(`${m.trigger}[^,;]*\\b${m.mode}\\b`));
-        expect(r.text).not.toMatch(/journal_entry_05_refuse/); // only the changed trigger is named
+        expect(r.text).toBe(`${inst}: L4 a ledger trigger is missing or not ENABLE ALWAYS: ${m.table}.${m.trigger} (mode ${m.mode}); newest entry ${NEWEST}`); // only the changed trigger is named
       }
     });
   }
@@ -130,25 +129,41 @@ describe('L5, the newest entry within 20 minutes of T on the base only (R15a)', 
     need();
     const r = check(at('l5in', '-19 minutes'), 'base', T, { why: '--before' });
     expect(r.kind, r.text).toBe('PASS');
-    expect(r.text).toMatch(/newest entry 2030-01-01T11:41:00Z \(19 min before 2030-01-01T12:00:00Z\)$/);
+    expect(r.text).toMatch(/newest entry 2030-01-01T11:41:00Z \(19 min before 2030-01-01T12:00:00Z, --before\)$/);
   });
   it('case 1b: 4 minutes after T passes (the clock-skew allowance)', () => {
     need();
-    expect(check(at('l5skew', '4 minutes'), 'base', T).kind).toBe('PASS');
+    expect(check(at('l5skew', '4 minutes'), 'base', T).text).toMatch(/\(4 min after 2030-01-01T12:00:00Z, drill start\)$/);
   });
+  // R15 6a: both edges inclusive, compared on the full timestamps; a PASS prints the minutes rounded down, a FAIL rounded up
+  const EDGES: Array<[string, string, string, RegExp]> = [
+    ['20min', '-20 minutes', 'PASS', /\(20 min before 2030-01-01T12:00:00Z, drill start\)$/],
+    ['20min1s', '-20 minutes -1 second', 'FAIL', /L5 newest entry 2030-01-01T11:39:59Z is 21 min before 2030-01-01T12:00:00Z \(drill start\), beyond the 20-minute window/],
+    ['at0', '0 minutes', 'PASS', /\(0 min after 2030-01-01T12:00:00Z, drill start\)$/],
+    ['5min', '5 minutes', 'PASS', /\(5 min after 2030-01-01T12:00:00Z, drill start\)$/],
+    ['5min1s', '5 minutes 1 second', 'FAIL', /L5 newest entry 2030-01-01T12:05:01Z is 6 min after 2030-01-01T12:00:00Z \(drill start\)/],
+  ];
+  for (const [n, delta, kind, re] of EDGES) {
+    it(`edge ${delta}: ${kind}`, () => {
+      need();
+      const r = check(at(`edge${n}`, delta), 'base', T);
+      expect({ kind: r.kind, text: r.text }).toMatchObject({ kind });
+      expect(r.text).toMatch(re);
+    });
+  }
   it('case 2: 21 minutes before T fails L5 alone, naming the entry time, the minutes, T and its name, and the 20-minute window', () => {
     need();
     const db = at('l5old', '-21 minutes');
     const r = check(db, 'base', T, { why: '--before' });
     expect({ kind: r.kind, labels: r.labels }).toEqual({ kind: 'FAIL', labels: ['L5'] });
-    expect(r.text).toMatch(/L5 newest entry 2030-01-01T11:39:00Z is 21 min before 2030-01-01T12:00:00Z \(--before\), beyond the 20-minute window; newest entry 2030-01-01T11:39:00Z$/);
+    expect(r.text).toMatch(/^base: L5 newest entry 2030-01-01T11:39:00Z is 21 min before 2030-01-01T12:00:00Z \(--before\), beyond the 20-minute window; newest entry 2030-01-01T11:39:00Z$/);
     expect(check(db, 'base', T).text).toMatch(/\(drill start\), beyond the 20-minute window/); // the default name of T
   });
   it('case 2b: 10 minutes after T fails L5 alone: "is 10 min after"', () => {
     need();
     const r = check(at('l5future', '10 minutes'), 'base', T);
     expect({ kind: r.kind, labels: r.labels }).toEqual({ kind: 'FAIL', labels: ['L5'] });
-    expect(r.text).toMatch(/L5 newest entry 2030-01-01T12:10:00Z is 10 min after 2030-01-01T12:00:00Z/);
+    expect(r.text).toMatch(/L5 newest entry 2030-01-01T12:10:00Z is 10 min after 2030-01-01T12:00:00Z \(drill start\); newest entry 2030-01-01T12:10:00Z$/);
   });
   it('case 3: accounts and counters but no entries: FAIL L5 alone, "no journal entries ... (newest entry none)"', () => {
     need();
@@ -187,7 +202,7 @@ describe('every failing sub-check in ONE line, and each sub-check removed on its
     need();
     const r = labelsOf();
     expect({ kind: r.kind, labels: r.labels, lines: r.out.split('\n').filter((l) => /^(PASS|FAIL|SKIP) DR9 /.test(l)).length }).toEqual({ kind: 'FAIL', labels: ['L1', 'L2', 'L3', 'L4', 'L5'], lines: 1 });
-    expect(r.text).toMatch(/L1 1 entries do not balance.*L2 1 entities.*L3.*not in step.*L4.*journal_entry_90_append_only[^,;]*\bD\b.*L5 newest entry 2030-01-01T11:39:00Z is 21 min before/);
+    expect(r.text).toMatch(/L1 1 entries do not balance.*L2 1 entities.*L3.*not in step.*L4.*journal_entry_90_append_only[^,;]*\bD\b.*L5 newest entry 2030-01-01T11:39:00Z is 21 min before 2030-01-01T12:00:00Z \(drill start\), beyond the 20-minute window; newest entry 2030-01-01T11:39:00Z$/);
   });
   const REMOVE: Array<[string, RegExp]> = [
     ['L1', /bad="\$\{bad:\+\$bad; \}L1 /g],

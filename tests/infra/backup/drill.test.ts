@@ -83,7 +83,7 @@ describe('drill.sh on the real set (R8: DR1-DR12, the last line, --report): two 
     expect(dr9.map((l) => l.kind)).toEqual(['PASS', 'PASS']);
     const COUNTS = '2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 18 ledger triggers armed; newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ';
     expect(dr9.find((l) => /^"?dump: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?dump: ${COUNTS}"?$`));
-    expect(dr9.find((l) => /^"?base: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?base: ${COUNTS} \\(\\d+ min before ${before[1]}\\)"?$`)); // L5 on the base only, T named
+    expect(dr9.find((l) => /^"?base: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?base: ${COUNTS} \\(\\d+ min before ${before[1]}, --before\\)$`)); // L5 on the base only, T and its source named (R15 result texts, exact)
     expect(c.DR12?.kind).toBe('SKIP');
     expect(c.DR12?.text).toMatch(/no hash chain yet \(C-24, POLY-109\)/);
     expect(c.DR8?.text, 'DR8 counts the one session the stack planted').toMatch(/\b1 sessions? counted/);
