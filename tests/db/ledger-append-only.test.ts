@@ -89,6 +89,38 @@ describe('catalog pins on the append-only triggers (security-conditions section 
   });
 });
 
+describe('R13: UPDATE on entity_journal_counter, a loud refusal for every role but poly_journal', () => {
+  const upd = (by = 'last_number + 1', extra = '') => `UPDATE public.entity_journal_counter SET last_number = ${by}${extra} WHERE entity_id = '${f.S.entity}'`;
+  const TBL = 'permission denied for table entity_journal_counter';
+  const lastNumber = () => count(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${f.S.entity}'`);
+  // Mutant: the statement-level trigger dropped -> the owner's UPDATE touches zero rows, no error.
+  it('owner, superuser and superuser in replica mode: 42501 "journal rows are append-only" (statement trigger, ENABLE ALWAYS)', () => {
+    expectRefused(runAs(f.db, 'poly_owner', upd()), '42501', APPEND, 'owner');
+    expectRefused(runAs(f.db, null, upd()), '42501', APPEND, 'superuser');
+    expectRefused(runAs(f.db, null, upd(), { replica: true }), '42501', APPEND, 'replica');
+  });
+  it('poly_app, poly_worker and poly_purge: 42501 permission denied (the grant layer)', () => {
+    for (const role of ['poly_app', 'poly_worker', 'poly_purge']) expectRefused(runAs(f.db, role, upd()), '42501', TBL, role);
+  });
+  // Mutant: no row trigger, or one that does not bind poly_journal: +2 / -1 / a moved entity_id pass.
+  it('poly_journal: +1 passes; +2, -1 and a changed entity_id are refused 42501 "journal counter moves by one"', () => {
+    const before = lastNumber();
+    const ok = runAs(f.db, 'poly_journal', upd());
+    expect(ok.ok, ok.err).toBe(true);
+    expect(lastNumber()).toBe(before + 1);
+    expectRefused(runAs(f.db, 'poly_journal', upd('last_number + 2')), '42501', 'journal counter moves by one', '+2');
+    expectRefused(runAs(f.db, 'poly_journal', upd('last_number - 1')), '42501', 'journal counter moves by one', '-1');
+    expectRefused(runAs(f.db, 'poly_journal', upd('last_number + 1', `, entity_id = '${f.S.otherEntity}'`)), '42501', 'journal counter moves by one', 'entity_id');
+    expect(lastNumber()).toBe(before + 1);
+  });
+  it('catalog: the counter statement trigger on UPDATE OR DELETE and the row UPDATE trigger are ENABLE ALWAYS and SECURITY INVOKER', () => {
+    const r = must(`SELECT (t.tgtype & 1), (t.tgtype & 2), (t.tgtype & 8), (t.tgtype & 16), t.tgenabled, p.prosecdef FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+      WHERE t.tgrelid = 'public.entity_journal_counter'::regclass AND NOT t.tgisinternal AND (t.tgtype & (8 | 16)) <> 0 ORDER BY t.tgtype, t.tgname`, f.db).rows.map((x) => x.join(','));
+    expect(r).toContain('0,2,8,16,A,f');
+    expect(r.some((x) => /^1,2,0,16,A,f$/.test(x) || /^1,2,8,16,A,f$/.test(x))).toBe(true);
+  });
+});
+
 describe('X1 and R2: the purge exception in the tombstone form', () => {
   let A: string, B: string;
   let ready = false;

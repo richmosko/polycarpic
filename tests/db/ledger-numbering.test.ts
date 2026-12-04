@@ -1,0 +1,221 @@
+// POLY-107c slice 4: the gapless journal number and the counter (A-23, security-conditions section 5 and R3, arch-ruling section 5 items 7-12, 19).
+// Written from the rulings, not from the build. Most of it passes as soon as the stamp trigger exists, so each case names the mutant that must turn it red.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { must, psql } from './helpers/pg';
+import { open, pidOf, type Conn } from './helpers/founder';
+import { ID, expectRefused, fail, failOf, ledgerFixture, openSuper, postEntry, runAs, scratchEntity, seedAccounts, type LedgerFx } from './helpers/ledger';
+
+let f: LedgerFx;
+const O = ID.owner;
+const ENTRY = (e: string) => `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ('${e}', '2026-03-01', 'n') RETURNING id, journal_number`;
+const numberOf = (id: string) => Number(must(`SELECT journal_number FROM public.journal_entry WHERE id = '${id}'`, f.db).rows[0][0]);
+const last = (e: string) => Number(must(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`, f.db).rows[0][0]);
+const numbers = (e: string) => must(`SELECT journal_number FROM public.journal_entry WHERE entity_id = '${e}' ORDER BY 1`, f.db).rows.map((r) => Number(r[0]));
+let seq = 0;
+/** A fresh Business owned by O with two accounts; its counter starts at 0. */
+async function fresh() { const e = await scratchEntity(f, O); return { e, a: seedAccounts(f.db, e, String(++seq)) }; }
+const pair = (a: { cash: string; sales: string }) => [{ account: a.cash, amount: '2.0000' }, { account: a.sales, amount: '-2.0000' }];
+const lines = (c: Conn, e: string, id: string, a: { cash: string; sales: string }) =>
+  c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 2, 2), ($1, $2, 2, $4, 'USD', -2, -2)`, [id, e, a.cash, a.sales]);
+async function waitingOn(pid: number, ms = 5000): Promise<boolean> {
+  for (const t0 = Date.now(); Date.now() - t0 < ms;) {
+    if (must(`SELECT count(*) FROM pg_stat_activity WHERE pid = ${pid} AND wait_event_type = 'Lock'`, f.db).rows[0][0] === '1') return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+}
+
+beforeAll(async () => { f = await ledgerFixture(); });
+afterAll(async () => { await f?.close(); });
+
+describe('gapless numbering per entity', () => {
+  // Mutant: a sequence or max()+1 gives 1,2,3 too; the cases below are what separate them.
+  it('postings number 1, 2, 3 from a counter that starts at 0; one transaction with two entries takes n and n+1', async () => {
+    const { e, a } = await fresh();
+    const ids = [await f.tenant(O, (tx) => postEntry(f, tx, e, pair(a)))];
+    ids.push(...await f.tenant(O, async (tx) => [await postEntry(f, tx, e, pair(a)), await postEntry(f, tx, e, pair(a))]));
+    expect(ids.map(numberOf)).toEqual([1, 2, 3]);
+    expect(last(e)).toBe(3);
+  });
+  // Mutant: a sequence (a rolled-back posting burns a number).
+  it('post, ROLLBACK, post: the same number is reused', async () => {
+    const { e, a } = await fresh();
+    await f.tenant(O, (tx) => postEntry(f, tx, e, pair(a)));
+    await fail(f.tenant(O, async (tx) => { await postEntry(f, tx, e, pair(a)); throw new Error('abandon'); })).catch(() => {});
+    const id = await f.tenant(O, (tx) => postEntry(f, tx, e, pair(a)));
+    expect(numberOf(id)).toBe(2);
+    expect(numbers(e)).toEqual([1, 2]);
+  });
+  it('a posting refused at COMMIT by the balance check leaves no gap: the next one reuses its number', async () => {
+    const { e, a } = await fresh();
+    const r = await fail(f.tenant(O, (tx) => postEntry(f, tx, e, [{ account: a.cash, amount: '2.0000' }, { account: a.sales, amount: '-1.0000' }])));
+    expect(r.code).toBe('23514');
+    expect(last(e)).toBe(0);
+    expect(numberOf(await f.tenant(O, (tx) => postEntry(f, tx, e, pair(a))))).toBe(1);
+  });
+  it('a posting inside a rolled-back savepoint leaves no gap', async () => {
+    const { e, a } = await fresh();
+    const c = await openSuper(f.db, O);
+    try {
+      await c.q('SAVEPOINT s');
+      await c.q(ENTRY(e));
+      await c.q('ROLLBACK TO SAVEPOINT s');
+      const r = await c.q(ENTRY(e));
+      expect(Number(r[0].journal_number)).toBe(1);
+      void a;
+    } finally { await c.end(); }
+  });
+  // Mutant: IF NEW.journal_number IS NULL THEN ...: the caller's value is kept.
+  it('a role holding the column that supplies journal_number 999 is overwritten: stored is counter + 1', async () => {
+    const { e } = await fresh();
+    const c = await openSuper(f.db, O);
+    try {
+      const r = await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, journal_number) VALUES ($1, '2026-03-01', 'n', 999) RETURNING journal_number`, [e]);
+      expect(Number(r[0].journal_number)).toBe(1);
+    } finally { await c.end(); }
+  });
+  it('journal_number is unique per entity: UNIQUE (entity_id, journal_number) is a constraint on journal_entry', () => {
+    const d = must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.journal_entry'::regclass AND contype = 'u'`, f.db).rows.map((r) => r[0]);
+    expect(d).toContain('UNIQUE (entity_id, journal_number)');
+  });
+});
+
+describe('concurrency: the counter row lock is held to commit', () => {
+  // Mutant: max(journal_number) + 1, or SELECT-then-UPDATE without the row lock: the second poster does not wait.
+  it('a second poster on the same entity waits (pg_locks) until the first commits, then gets n+1', async () => {
+    const { e, a } = await fresh();
+    const c1 = await open(f.db, { role: 'poly_app', user: O });
+    const c2 = await open(f.db, { role: 'poly_app', user: O });
+    try {
+      const id1 = (await c1.q(ENTRY(e))).rows[0].id;
+      const second = c2.q(ENTRY(e));
+      expect(await waitingOn(await pidOf(c2)), 'the second insert must be waiting on the counter lock').toBe(true);
+      await lines(c1, e, id1, a);
+      expect(await c1.commit()).toBeNull();
+      const row = (await second).rows[0];
+      expect(Number(row.journal_number)).toBe(2);
+      await lines(c2, e, row.id, a);
+      expect(await c2.commit()).toBeNull();
+    } finally { await c1.end(); await c2.end(); }
+    expect(numbers(e)).toEqual([1, 2]);
+  });
+  it('if the first rolls back, the waiting second gets n (no gap, no 23505)', async () => {
+    const { e, a } = await fresh();
+    const c1 = await open(f.db, { role: 'poly_app', user: O });
+    const c2 = await open(f.db, { role: 'poly_app', user: O });
+    try {
+      await c1.q(ENTRY(e));
+      const second = c2.q(ENTRY(e));
+      expect(await waitingOn(await pidOf(c2))).toBe(true);
+      await c1.q('ROLLBACK');
+      const row = (await second).rows[0];
+      expect(Number(row.journal_number)).toBe(1);
+      await lines(c2, e, row.id, a);
+      expect(await c2.commit()).toBeNull();
+    } finally { await c1.end(); await c2.end(); }
+    expect(numbers(e)).toEqual([1]);
+  });
+  // Mutant: one global lock or a table lock: different entities contend.
+  it('two entities never wait on each other (lock_timeout 1s, no 55P03)', async () => {
+    const x = await fresh(), y = await fresh();
+    const c1 = await open(f.db, { role: 'poly_app', user: O });
+    const c2 = await open(f.db, { role: 'poly_app', user: O });
+    try {
+      await c1.q(ENTRY(x.e));
+      await c2.q(`SET LOCAL lock_timeout = '1s'`);
+      const id = (await c2.q(ENTRY(y.e))).rows[0].id;
+      await lines(c2, y.e, id, y.a);
+      expect(await c2.commit()).toBeNull();
+    } finally { await c1.end(); await c2.end(); }
+  });
+  // Mutant: none known beyond a skipped retry: posting runs at READ COMMITTED; under REPEATABLE READ the second poster gets 40001 and leaves no gap.
+  it('under REPEATABLE READ the second poster gets 40001 and no number is lost', async () => {
+    const { e, a } = await fresh();
+    const c1 = await open(f.db, { role: 'poly_app', user: O });
+    const c2 = await openSuper(f.db, O, 'session', 'REPEATABLE READ');
+    try {
+      await c2.q('SELECT 1'); // the snapshot is taken before c1 commits
+      const id1 = (await c1.q(ENTRY(e))).rows[0].id;
+      const second = failOf(c2.q(ENTRY(e)));
+      await new Promise((r) => setTimeout(r, 300));
+      await lines(c1, e, id1, a);
+      expect(await c1.commit()).toBeNull();
+      expect((await second)?.code).toBe('40001');
+    } finally { await c1.end(); await c2.end(); }
+    const id = await f.tenant(O, (tx) => postEntry(f, tx, e, pair(a)));
+    expect(numberOf(id)).toBe(2);
+  });
+});
+
+describe('the counter and its creation (R3, R11)', () => {
+  // Mutant: a counter created on first use, or by a different INSERT path.
+  it('an entity created through poly_app has a counter row at 0 from the AFTER INSERT trigger', async () => {
+    const e = await scratchEntity(f, O);
+    expect(last(e)).toBe(0);
+  });
+  // Mutant: the entity trigger left ENABLE (origin): an entity created in replica mode has no counter (the e2e fixture does this).
+  it('an entity inserted in replica mode still gets its counter: the entity trigger is ENABLE ALWAYS', () => {
+    const r = psql(`BEGIN; SET LOCAL session_replication_role = replica;
+      INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'replica-co', 'business_pass_through', '${O}') RETURNING id; COMMIT;`, f.db);
+    expect(r.ok, r.err).toBe(true);
+    const id = must(`SELECT id FROM public.entity WHERE name = 'replica-co'`, f.db).rows[0][0];
+    expect(last(id)).toBe(0);
+    expect(must(`SELECT t.tgenabled FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid WHERE t.tgrelid = 'public.entity'::regclass AND p.proname = 'create_journal_counter'`, f.db).rows).toEqual([['A']]);
+  });
+  // Mutant: an entry for an entity with no counter row creates one, or numbers from nothing.
+  it('a posting to an entity with no counter row fails closed: P0002 "no journal counter for entity <id>", and none is created', async () => {
+    const { e } = await fresh();
+    must(`DO $$ DECLARE a text[]; t text; BEGIN
+      SELECT array_agg(tgname::text) INTO a FROM pg_trigger WHERE tgrelid = 'public.entity_journal_counter'::regclass AND tgenabled = 'A';
+      ALTER TABLE public.entity_journal_counter DISABLE TRIGGER USER;
+      DELETE FROM public.entity_journal_counter WHERE entity_id = '${e}';
+      ALTER TABLE public.entity_journal_counter ENABLE TRIGGER USER;
+      FOREACH t IN ARRAY a LOOP EXECUTE format('ALTER TABLE public.entity_journal_counter ENABLE ALWAYS TRIGGER %I', t); END LOOP;
+    END $$`, f.db);
+    const r = await fail(f.tenant(O, (tx) => f.q(tx, `INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-03-01', 'n')`, [e])));
+    expect(r.code).toBe('P0002');
+    expect(r.message).toBe(`no journal counter for entity ${e}`);
+    expect(must(`SELECT count(*) FROM public.entity_journal_counter WHERE entity_id = '${e}'`, f.db).rows[0][0]).toBe('0');
+    // the restore put every ALWAYS trigger back: the owner's DELETE is refused again
+    expectRefused(runAs(f.db, 'poly_owner', 'DELETE FROM public.entity_journal_counter'), '42501', 'journal rows are append-only');
+  });
+  it('no login role can INSERT a counter row (no grant); poly_journal can only INSERT at 0 (WITH CHECK last_number = 0)', () => {
+    for (const role of ['poly_app', 'poly_worker', 'poly_purge'])
+      expectRefused(runAs(f.db, role, `INSERT INTO public.entity_journal_counter (entity_id, last_number) VALUES (gen_random_uuid(), 0)`), '42501', 'permission denied for table entity_journal_counter', role);
+    const r = runAs(f.db, 'poly_journal', `INSERT INTO public.entity_journal_counter (entity_id, last_number) VALUES ('${f.S.entity}', 5)`);
+    expectRefused(r, '42501', 'new row violates row-level security policy for table "entity_journal_counter"', 'poly_journal at 5');
+  });
+  it('the counter holds no negative number (CHECK last_number >= 0)', () => {
+    const r = must(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.entity_journal_counter'::regclass AND contype = 'c'`, f.db).rows.map((x) => x[0]);
+    expect(r.some((d) => /last_number >= 0/.test(d))).toBe(true);
+  });
+});
+
+describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5 catalog, arch-ruling assertion 19)', () => {
+  const fns = () => must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, coalesce(p.proconfig::text, ''), has_function_privilege('public', p.oid, 'EXECUTE')
+    FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND pg_get_userbyid(p.proowner) = 'poly_journal' ORDER BY 1`, f.db).rows;
+  // Mutant: a definer owned by poly_owner, an open search_path, or EXECUTE left to PUBLIC.
+  it('every function owned by poly_journal is SECURITY DEFINER with an empty search_path and no PUBLIC execute', () => {
+    const r = fns();
+    const names = r.map((x) => x[0]);
+    for (const n of ['create_journal_counter', 'journal_entry_stamp', 'check_entry_balanced', 'check_reversal_mirror']) expect(names, n).toContain(n);
+    for (const x of r) { expect(x[2], `${x[0]} secdef`).toBe('t'); expect(x[3], `${x[0]} search_path`).toMatch(/search_path=""/); expect(x[4], `${x[0]} public execute`).toBe('f'); }
+  });
+  // Mutant: a definer re-attached to another table to borrow its grants.
+  it('each poly_journal trigger function is attached only to its intended table', () => {
+    const r = must(`SELECT p.proname, t.tgrelid::regclass::text FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+      WHERE NOT t.tgisinternal AND pg_get_userbyid(p.proowner) = 'poly_journal' ORDER BY 1, 2`, f.db).rows.map((x) => x.join('>'));
+    const allowed: Record<string, string[]> = {
+      create_journal_counter: ['entity'], journal_entry_stamp: ['journal_entry'], check_reversal_mirror: ['journal_entry'],
+      check_entry_balanced: ['journal_entry', 'journal_line'],
+    };
+    expect(r.length).toBeGreaterThanOrEqual(5);
+    for (const x of r) { const [fn, tbl] = x.split('>'); expect(allowed[fn!] ?? ['journal_line'], `${fn} on ${tbl}`).toContain(tbl); } // the open-entry function is unnamed in the rulings: it may sit on journal_line only
+  });
+  it('a direct call of a trigger function fails: 0A000 "trigger functions can only be called as triggers" for the superuser, permission denied for poly_app', () => {
+    for (const fn of ['app.create_journal_counter', 'app.journal_entry_stamp']) {
+      expectRefused(runAs(f.db, null, `SELECT ${fn}()`), '0A000', 'trigger functions can only be called as triggers', fn);
+      expectRefused(runAs(f.db, 'poly_app', `SELECT ${fn}()`), '42501', `permission denied for function ${fn.slice(4)}`, `${fn} as poly_app`);
+    }
+  });
+});

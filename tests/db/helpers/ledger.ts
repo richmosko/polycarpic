@@ -89,11 +89,11 @@ export function expectRefused(r: ReturnType<typeof psql>, code: string, message:
  * enter_session writes: the tree dropped 'web' in 0017). Superuser holds every column and bypasses RLS, so this is the way to
  * test "a role that holds the column" and the stamp's own refusals. `kind: null` writes no marker.
  */
-export async function openSuper(db: string, uid: string | null, kind: string | null = 'session') {
+export async function openSuper(db: string, uid: string | null, kind: string | null = 'session', iso?: string) {
   const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
   await c.connect();
   const q = (text: string, values?: unknown[]) => c.query({ text, values, queryMode: 'extended' });
-  await q('BEGIN');
+  await q(iso ? `BEGIN ISOLATION LEVEL ${iso}` : 'BEGIN');
   if (uid && kind) await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, $2)`, [uid, kind]);
   return {
     q: async (text: string, values?: unknown[]) => (await q(text, values)).rows as any[],

@@ -28,7 +28,7 @@ export const DB_AREAS = {
       /^apps\/worker\/src\/jobs\//, /^packages\/mail\//],
   },
   tenancy: {
-    tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api', 'offers', 'offers-api', 'ledger-tables', 'ledger-append-only', 'ledger-rules']),
+    tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api', 'offers', 'offers-api', 'ledger-tables', 'ledger-append-only', 'ledger-rules', 'ledger-numbering', 'ledger-migration']),
     paths: [/^packages\/tenancy\//, /^tests\/db\/pgtap\//,
       // POLY-129: entities-api runs web's real hooks and /api/v1 entity routes, which enter by @poly/auth/web
       /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/routes\/invitation\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\/src\/web/],
