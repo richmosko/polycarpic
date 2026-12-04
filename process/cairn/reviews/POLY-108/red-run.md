@@ -10,5 +10,11 @@ Run: `npx vitest run tests/layers/journal-sql.test.ts --exclude '.claude/**'` on
 Red: the import of `./custodial.ts` fails (module absent), 0 tests collected.
 Gaps not asserted: the label text of a type group; `Totals.net` when there is no card.
 
-## (a) db slice 1: `tests/db/custodial-tables.test.ts`, `custodial-seed.test.ts`
-Pending the container slot.
+## (a) db slice 1: `tests/db/custodial-tables.test.ts` (27), `custodial-seed.test.ts` (13)
+Run: `npx vitest run -c tests/db/vitest.config.ts <both files> --exclude '.claude/**'` on the tip with this commit: 40 failed, 0 passed (a worktree needs `pnpm install` first, or the migrate step cannot find `@poly/config`).
+Every failure is the absence of the build, none a harness fault:
+- 42P01 `relation "public.custodial_account" does not exist`: every table, grant, RLS, mask, delete and truncate case (27 in the tables file, via psql or poly_app).
+- 42703 `column ... nature_class does not exist` (the entity-nature index, the asset check, and the chart reads) and chart count 0 instead of 15 (created entity, fixture entities, replica-mode entity, sign-up Person).
+- 42883 `function app.seed_chart() does not exist` (the direct-call case expects 42501; the definer pins read empty sets).
+Two harness faults found and fixed on the first run (entity inserts as superuser need `tax_classification` and `founding_owner_user_id`); the rerun reds are the ones above.
+Texts that are Postgres's own, not ruled: 23505 for `ledger_account_entity_nature_key` (`duplicate key value violates unique constraint "ledger_account_entity_nature_key"`) and 23514 for `ledger_account_nature_asset_check` (`new row for relation "ledger_account" violates check constraint "ledger_account_nature_asset_check"`); both follow from the ruled names.

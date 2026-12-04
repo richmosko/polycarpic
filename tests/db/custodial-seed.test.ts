@@ -54,7 +54,7 @@ describe('the seeded chart', () => {
   });
   // Mutant: the trigger left ordinary (O): replica mode skips it, and "a chart with no counter" is a half-made entity.
   it('an entity inserted under session_replication_role = replica is still seeded', () => {
-    const r = runAs(f.db, null, `INSERT INTO public.entity (type_id, name) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-replica-seed');`, { replica: true });
+    const r = runAs(f.db, null, `INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-replica-seed', 'business_pass_through', '${ID.owner}');`, { replica: true });
     expect(r.ok, r.err).toBe(true);
     const e = must(`SELECT id FROM public.entity WHERE name = 'qa-replica-seed'`, f.db).rows[0]![0]!;
     expect(total(e)).toBe(15);

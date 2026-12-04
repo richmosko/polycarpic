@@ -151,7 +151,7 @@ describe('delete and truncate below poly_app (S1.5, S6 rows 4 and 5)', () => {
   it('poly_purge on a live entity is refused; on a tombstoned entity it deletes', () => {
     const live = seed('purge live');
     expectRefused(runAs(f.db, 'poly_purge', `DELETE FROM ${T} WHERE id = '${live}';`), '42501', APPEND, 'purge live');
-    const e = must(`INSERT INTO public.entity (type_id, name) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-purge-me') RETURNING id`, f.db).rows[0]![0]!;
+    const e = must(`INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-purge-me', 'business_pass_through', '${ID.owner}') RETURNING id`, f.db).rows[0]![0]!;
     const c = seed('purge dead', e);
     tombstone(f.db, e);
     const r = runAs(f.db, 'poly_purge', `DELETE FROM ${T} WHERE id = '${c}';`);
