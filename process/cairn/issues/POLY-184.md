@@ -1,7 +1,7 @@
 ---
 id: POLY-184
 title: CI and test follow-ups 2
-status: in-review
+status: done
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -70,3 +70,7 @@ Not decided here: anything about the Compose pin, the harness (POLY-187), or the
 ### @team-lead — 2026-12-03
 
 PR opened: https://github.com/richmosko/polycarpic/pull/194. Awaiting Validate. Recorded lead decisions for this loop: deploy-real left as it is; buildx cache refused; limit-tests leg explained and left; the A3 reader step keeps the fail-closed selection and runs no file twice; seceng's F11 and F14 filed on POLY-187.
+
+### @team-lead — 2026-12-03
+
+Validate passed; merging via PR #194 on the Principal's word for this loop. Closing. PR run 47249877516 on 43947fc4: all 14 jobs green.
