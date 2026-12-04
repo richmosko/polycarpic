@@ -95,9 +95,10 @@ describe('journal_line bounds', () => {
   it('a fifth decimal place is rounded by numeric(20,4), not refused: the package must refuse it first (see packages/ledger input tests)', async () => {
     const sp = `sp${++k}`;
     await c.q(`SAVEPOINT ${sp}`);
-    const row = (await c.q(`${LINE({ native_amount: '0.00004', base_amount: '0.00006' })} RETURNING native_amount::text n, base_amount::text b`, [entry, E, A.cash]))[0];
-    await c.q(`ROLLBACK TO SAVEPOINT ${sp}`);
-    expect([row.n, row.b]).toEqual(['0.0000', '0.0001']);
+    try {
+      const row = (await c.q(`${LINE({ native_amount: '0.00014', base_amount: '0.00006' })} RETURNING native_amount::text n, base_amount::text b`, [entry, E, A.cash]))[0];
+      expect([row.n, row.b]).toEqual(['0.0001', '0.0001']);
+    } finally { await c.q(`ROLLBACK TO SAVEPOINT ${sp}`); }
   });
 });
 

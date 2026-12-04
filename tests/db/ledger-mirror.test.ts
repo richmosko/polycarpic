@@ -66,12 +66,12 @@ describe('the mirror check (X2): a reversal must mirror its original, refused at
   }
   // Mutant: the mirror check not deferred: the reversal's lines do not exist when its entry row is inserted, so every correction would be refused (or the check passes on zero lines).
   it('catalog: the mirror trigger is a constraint trigger, deferrable and initially deferred, a poly_journal definer with an empty search_path', () => {
-    const r = must(`SELECT c.condeferrable, c.condeferred, p.prosecdef, pg_get_userbyid(p.proowner), coalesce(p.proconfig::text, '')
+    const r = must(`SELECT c.condeferrable, c.condeferred, p.prosecdef, pg_get_userbyid(p.proowner), coalesce(p.proconfig @> ARRAY['search_path=""'], false)::text
       FROM pg_trigger t JOIN pg_constraint c ON c.oid = t.tgconstraint JOIN pg_proc p ON p.oid = t.tgfoid
       WHERE t.tgname = 'journal_entry_30_mirror' AND t.tgrelid = 'public.journal_entry'::regclass`, f.db).rows;
     expect(r.length).toBe(1);
     expect(r[0]!.slice(0, 4)).toEqual(['t', 't', 't', 'poly_journal']);
-    expect(r[0]![4]).toMatch(/search_path=""/);
+    expect(r[0]![4]).toBe('true');
   });
   it('an entry that does not reverse anything is not subject to the mirror check (a plain entry still commits)', async () => {
     const { e, a } = await setup();
@@ -80,7 +80,11 @@ describe('the mirror check (X2): a reversal must mirror its original, refused at
 });
 
 describe('posting_date_allowed (X3, assertion 17)', () => {
-  const FN = `CREATE OR REPLACE FUNCTION app.posting_date_allowed(uuid, date) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false $$`;
+  // the stub keeps the built parameter names (CREATE OR REPLACE refuses a rename)
+  const FN = () => {
+    const names = must(`SELECT proargnames::text FROM pg_proc WHERE oid = 'app.posting_date_allowed(uuid, date)'::regprocedure`, f.db).rows[0][0]!.replace(/[{}]/g, '').split(',');
+    return `CREATE OR REPLACE FUNCTION app.posting_date_allowed(${names[0]} uuid, ${names[1]} date) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false $$`;
+  };
   it('returns true by default, for poly_journal; EXECUTE is held by poly_journal only', () => {
     const e = f.S.entity;
     expect(must(`SET ROLE poly_journal; SELECT app.posting_date_allowed('${e}', '2026-01-01')`, f.db).rows).toEqual([['t']]);
@@ -90,16 +94,16 @@ describe('posting_date_allowed (X3, assertion 17)', () => {
     expectRefused(runAs(f.db, 'poly_app', `SELECT app.posting_date_allowed('${e}', '2026-01-01')`), '42501', 'permission denied for function posting_date_allowed');
   });
   it('is SQL, STABLE, with an empty search_path', () => {
-    const r = must(`SELECT l.lanname, p.provolatile, coalesce(p.proconfig::text, '') FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang WHERE p.oid = 'app.posting_date_allowed(uuid, date)'::regprocedure`, f.db).rows[0]!;
+    const r = must(`SELECT l.lanname, p.provolatile, coalesce(p.proconfig @> ARRAY['search_path=""'], false)::text FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang WHERE p.oid = 'app.posting_date_allowed(uuid, date)'::regprocedure`, f.db).rows[0]!;
     expect(r.slice(0, 2)).toEqual(['sql', 's']);
-    expect(r[2]).toMatch(/search_path=""/);
+    expect(r[2]).toBe('true');
   });
   // Mutant: the stamp never calls it ("only called, never wired").
   it('with the function replaced by one returning false (rolled back), posting is refused 23514 "posting date not allowed"', async () => {
     const e = await scratchEntity(f, O);
     const c = await openSuper(f.db, O);
     try {
-      await c.q(FN);
+      await c.q(FN());
       const x = await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-01', 'd')`, [e]));
       expect(x).toMatchObject({ code: '23514', message: 'posting date not allowed' });
     } finally { await c.end(); }
@@ -111,7 +115,7 @@ describe('posting_date_allowed (X3, assertion 17)', () => {
     const e = await scratchEntity(f, O);
     const c = await openSuper(f.db, O);
     try {
-      await c.q(FN);
+      await c.q(FN());
       await failOf(c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-01', 'd')`, [e]));
     } finally { await c.end(); }
     expect(must(`SELECT last_number FROM public.entity_journal_counter WHERE entity_id = '${e}'`, f.db).rows[0][0]).toBe('0');

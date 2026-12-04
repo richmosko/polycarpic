@@ -110,6 +110,6 @@ describe('the trial balance is zero after random postings', () => {
       }
       expect(nonZero).toBeGreaterThan(0);
       expect(posted + refused + corrected, 'the plan ran 200+ operations').toBeGreaterThanOrEqual(200);
-    }), { seed, numRuns: 3, verbose: 0 });
+    }), { seed, numRuns: 3, verbose: 0, endOnFailure: true });
   }, 600_000);
 });

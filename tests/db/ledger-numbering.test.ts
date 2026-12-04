@@ -197,14 +197,14 @@ describe('the counter and its creation (R3, R11)', () => {
 });
 
 describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5 catalog, arch-ruling assertion 19)', () => {
-  const fns = () => must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, coalesce(p.proconfig::text, ''), has_function_privilege('public', p.oid, 'EXECUTE')
+  const fns = () => must(`SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef, coalesce(p.proconfig @> ARRAY['search_path=""'], false)::text, has_function_privilege('public', p.oid, 'EXECUTE')
     FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND pg_get_userbyid(p.proowner) = 'poly_journal' ORDER BY 1`, f.db).rows;
   // Mutant: a definer owned by poly_owner, an open search_path, or EXECUTE left to PUBLIC.
   it('every function owned by poly_journal is SECURITY DEFINER with an empty search_path and no PUBLIC execute', () => {
     const r = fns();
     const names = r.map((x) => x[0]);
     for (const n of ['create_journal_counter', 'journal_entry_stamp', 'check_entry_balanced', 'check_reversal_mirror']) expect(names, n).toContain(n);
-    for (const x of r) { expect(x[2], `${x[0]} secdef`).toBe('t'); expect(x[3], `${x[0]} search_path`).toMatch(/search_path=""/); expect(x[4], `${x[0]} public execute`).toBe('f'); }
+    for (const x of r) { expect(x[2], `${x[0]} secdef`).toBe('t'); expect(x[3], `${x[0]} search_path`).toBe('true'); expect(x[4], `${x[0]} public execute`).toBe('f'); }
   });
   // Mutant: a definer re-attached to another table to borrow its grants.
   it('each poly_journal trigger function is attached only to its intended table', () => {
