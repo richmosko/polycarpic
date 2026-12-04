@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107]
 assignee: null
-paths: [packages/ledger/**, packages/db/**, apps/web/src/**, apps/web/tests/e2e/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**, process/cairn/reviews/POLY-108/**, infra/ci/**, scripts/layers/**]
+paths: [packages/ledger/**, packages/db/**, packages/tenancy/permission-matrix.json, apps/web/src/**, apps/web/tests/e2e/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**, docs/INFRA/**, process/cairn/reviews/POLY-108/**, infra/ci/**, infra/drill.sh, infra/backup/**, scripts/layers/**]
 labels: [ledger, db]
 priority: null
 pr: null
