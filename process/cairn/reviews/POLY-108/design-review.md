@@ -37,3 +37,7 @@ So, for builders and qa:
 ## Must-fix for the build
 
 1. (a) above: an entity with no asset account shows `$0.00` totals, no prices line, and the plain "net" owed line.
+
+## Re-look on 4eb9e854
+
+Must-fix (a) is met, and the totals rule holds. Cards only: four `$0.00`, no prices line, "net −$1,204.00"; the Bank Y header nets the card and shows cash "—". Cash and card: figures, no prices line, owed line ends "net $16,430.75". No prices: unchanged from the first review.
