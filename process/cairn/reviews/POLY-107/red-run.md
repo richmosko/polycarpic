@@ -101,3 +101,5 @@ Quiet-machine runs, one migration copy per mutant (POLY_DB_MIGRATIONS), the name
 Harness faults found by the first build run and fixed (all mine): pid read behind a blocked statement, proconfig text compare, stub parameter names, original.id on a string, rounding case tripping the nonzero check, duplicate account number, concurrent calls sharing one session, psql NULL as empty, C5 on pg_stat_activity (waits now shown by behaviour), C5 on membership DDL (purged_at proof now a table-grant mutant plus two controls).
 
 Mutant validity check (qa-107): the other 37 each alter SQL that loads, and each red list is the assertion meant (counts above are specific: 1 to 10 red, except the semantic ones, 5/18 for the has_role grant cut and 11/26 for the invoker-to-definer change, where every posting or refusal changes by design).
+
+Property test mutants (qa-107): both balance triggers dropped: 0 passed, 1 red (the first generated plan's raw unbalanced attempt commits); balance triggers non-deferred: 0 passed, 1 red. Deadlock case (raw SQL, opposite entity order) passes unmutated (ledger-numbering 19 passed).
