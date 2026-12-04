@@ -94,6 +94,8 @@ describe('W1: a session-level SET after BEGIN, THEN, ELSE, LOOP or DO inside a b
     ['CASE THEN/ELSE without a SET statement', `UPDATE t SET x = CASE WHEN a THEN 1 ELSE 2 END`],
     ['an identifier that starts like a keyword', `SELECT begin_date, then_set FROM t`],
     ['SET LOCAL after BEGIN', `DO $$ BEGIN SET LOCAL search_path TO x; END $$`],
+    ['a table named like a keyword', `UPDATE t_loop SET x = 1`],
+    ['a table that ends in do', `UPDATE ledger_do SET x = 1`],
   ])('passes: %s', async (_n, s) => {
     expect(await run(s)).toEqual([]);
   });
@@ -112,7 +114,7 @@ describe('W2: sql.raw and its siblings with a concatenation of literals (mode sq
     expect(m.length).toBeGreaterThan(0);
     for (const x of m) expect(x).toMatch(SET_MSG);
   });
-  it.each([[`sql.raw('SELECT 1' + ' FROM t')`], [`sql.raw('UPDATE t ' + 'SET x = 1')`], [`db.query('SELECT ' + name)`]])('passes %s', async (c) => {
+  it.each([[`sql.raw('SELECT 1' + ' FROM t')`], [`sql.raw('UPDATE t ' + 'SET x = 1')`], [`db.query('SELECT ' + name)`], [`db.query(prefix + ' SET x = 1')`]])('passes %s', async (c) => {
     expect(await run(c)).toEqual([]);
   });
 });

@@ -150,7 +150,7 @@
     "LX-4"
    ],
    "input": "SELECT $x$--$x$; SET ROLE evil;",
-   "stripped": "SELECT $x$--$x$; SET ROLE evil;",
+   "stripped": "SELECT $x$ $x$; SET ROLE evil;",
    "lint": true,
    "file": [
     "last-role-not-owner",
@@ -163,7 +163,7 @@
     "LX-4"
    ],
    "input": "SELECT $x$/*$x$; SET ROLE evil;",
-   "stripped": "SELECT $x$/*$x$; SET ROLE evil;",
+   "stripped": "SELECT $x$ $x$; SET ROLE evil;",
    "lint": true,
    "file": [
     "last-role-not-owner",
@@ -176,7 +176,7 @@
     "LX-4"
    ],
    "input": "SELECT $$--$$; SET ROLE evil;",
-   "stripped": "SELECT $$--$$; SET ROLE evil;",
+   "stripped": "SELECT $$ $$; SET ROLE evil;",
    "lint": true,
    "file": [
     "last-role-not-owner",
@@ -190,6 +190,19 @@
    ],
    "input": "SELECT $1, $2; -- note\nSET ROLE evil;",
    "stripped": "SELECT $1, $2;  \nSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a tag cannot start with a digit",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $1$ -- x$1$\n; SET ROLE evil;",
+   "stripped": "SELECT $1$  \n; SET ROLE evil;",
    "lint": true,
    "file": [
     "last-role-not-owner",
@@ -529,7 +542,7 @@
     "LX-4"
    ],
    "input": "SELECT $x$--$x$; SET LOCAL ROLE evil;",
-   "stripped": "SELECT $x$--$x$; SET LOCAL ROLE evil;",
+   "stripped": "SELECT $x$ $x$; SET LOCAL ROLE evil;",
    "lint": true,
    "file": [
     "local-role"
@@ -541,7 +554,7 @@
     "LX-4"
    ],
    "input": "SELECT $x$--$x$; RESET ROLE;",
-   "stripped": "SELECT $x$--$x$; RESET ROLE;",
+   "stripped": "SELECT $x$ $x$; RESET ROLE;",
    "lint": true,
    "file": [
     "reset"
@@ -554,7 +567,7 @@
     "W3"
    ],
    "input": "SELECT $x$/*$x$; SELECT set_config('role', 'evil', true);",
-   "stripped": "SELECT $x$/*$x$; SELECT set_config('role', 'evil', true);",
+   "stripped": "SELECT $x$ $x$; SELECT set_config('role', 'evil', true);",
    "lint": true,
    "file": [
     "set-config-role"
@@ -566,7 +579,7 @@
     "LX-4"
    ],
    "input": "SELECT $x$--$x$; DO $y$ BEGIN EXECUTE v; END $y$;",
-   "stripped": "SELECT $x$--$x$; DO $y$ BEGIN EXECUTE v; END $y$;",
+   "stripped": "SELECT $x$ $x$; DO $y$ BEGIN EXECUTE v; END $y$;",
    "lint": false,
    "file": [
     "dynamic-execute"

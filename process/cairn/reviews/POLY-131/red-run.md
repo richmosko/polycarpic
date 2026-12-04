@@ -42,3 +42,29 @@ Seams named:
   success). The lost-connection callback gets one `{ pool, type, code }` per failed ROLLBACK, for `withContextFreeTx` pool `auth`,
   for `schemaStatus('app')` pool `app`. The backend-not-reused check is `release(err)` with the raw error (pg-pool destroys on a
   truthy argument); a pid-level check needs a container and is not in this batch.
+
+## Checked against a scratch reference (not committed) and mutants
+
+A throwaway reference build (lexer in both copies, S4 splitter, W1 to W3, `poly/no-html-sink`, L-2, N3 surface) took every test
+above to green except the N3 caller scan (the tests/db moves) and the lint-clean check on the real db sources (finding 2 below,
+the reference's own message string); it was then reverted. The table lost three wrong expectations on the way (a dollar body's own `--` and `/*` are stripped too, so
+`$x$--$x$` strips to `$x$ $x$`) and gained a row (`$1$` is no tag).
+
+Mutants shown red (each by a named test): lexer (non-nesting block comments, no E escapes, E after an identifier char, digit tags,
+dollar after an identifier char, body kept verbatim, body dropped, no dollar quotes, no quoted identifiers, line comment not one
+space, unterminated dollar body dropped or stripped, unterminated block comment kept); S4 (argument count unchecked, true at any
+depth, unbalanced call passes); W1 (each of BEGIN, THEN, ELSE, LOOP removed; no word boundary); W2 (off; non-literal part
+dropped); W3 (off; case-sensitive); HTML (no key visitor, no string visitor, no `+` fold, no `.concat` fold, no `window.` path, no
+alias rule, no `srcdoc`, member-assign only for one name, a read flagged); L-2 (release gets a made-up error, enumerable pg error on
+the original, a wrapped error); N3 (an alias `setup` on the index).
+Not shown red: the 37-db-startup fixtures (they ride the existing allow-list and relative-import rules; no mutant of
+layers.json was run) and the S4 case "inner call of a nested pair".
+
+## Findings for the lead (the standing limit applies)
+
+1. W1 flags existing code: `packages/db/src/migrations-check.test.ts:30`, the string `DO $$ BEGIN RESET ROLE; END $$;`
+   (BEGIN then RESET). The file already builds its other statements with a variable (`${S}`), so the build can avoid it without an
+   exemption, but the call is the lead's.
+2. LX-3 trap for the builder: `packages/db/src/migrations-check.ts` is linted in mode all, so a string literal there that spells
+   `standard_conforming_strings` (the check's detail message) trips the lint. Build the message without that spelling in one
+   literal, or use a regex literal for the match. `sql-lexer.test.ts` "the real db sources are clean" holds this.
