@@ -283,6 +283,10 @@ CREATE CONSTRAINT TRIGGER journal_entry_30_mirror AFTER INSERT ON public.journal
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_reversal_mirror();--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER journal_line_20_balanced AFTER INSERT ON public.journal_line
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.check_entry_balanced();--> statement-breakpoint
+-- Replica mode (session_replication_role) skips an origin trigger. The stamp, the balance checks and the mirror check are therefore ALWAYS too,
+-- so a session that sets replica mode cannot post an unnumbered, unbalanced or unmirrored entry. pg_restore --disable-triggers still switches them off.
+ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_10_stamp, ENABLE ALWAYS TRIGGER journal_entry_20_lines, ENABLE ALWAYS TRIGGER journal_entry_30_mirror;--> statement-breakpoint
+ALTER TABLE public.journal_line ENABLE ALWAYS TRIGGER journal_line_20_balanced;--> statement-breakpoint
 
 -- (5) R11: one counter row at 0 for every live entity, written by poly_journal through its own INSERT policy. The temporary read of
 -- entity is column-exact and limited to live rows, and is gone again in this file. A clash fails the migration loudly.
