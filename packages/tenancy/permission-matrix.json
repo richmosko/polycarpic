@@ -13,6 +13,7 @@
         "public.journal_entry",
         "public.journal_line",
         "public.ledger_account",
+        "public.custodial_account",
         "public.lot",
         "public.draft"
       ],
@@ -91,6 +92,7 @@
       "action": "Edit the chart of accounts; create or edit rules, including auto_post",
       "tables": [
         "public.ledger_account",
+        "public.custodial_account",
         "public.rule"
       ],
       "cells": {
