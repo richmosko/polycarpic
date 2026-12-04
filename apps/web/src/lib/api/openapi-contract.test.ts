@@ -31,6 +31,7 @@ const WANT = [
   'DELETE /api/v1/entities/{id}/members/{userId}',
   'DELETE /api/v1/invitations/{id}',
   'GET /api/v1/entities',
+  'GET /api/v1/entities/{id}/custodial-accounts',
   'GET /api/v1/entities/{id}/invitations',
   'GET /api/v1/entities/{id}/members',
   'GET /api/v1/health',
@@ -38,6 +39,7 @@ const WANT = [
   'GET /api/v1/me/offers',
   'PATCH /api/v1/entities/{id}/members/{userId}',
   'POST /api/v1/entities',
+  'POST /api/v1/entities/{id}/custodial-accounts',
   'POST /api/v1/entities/{id}/invitations',
   'POST /api/v1/entities/{id}/offers',
   'POST /api/v1/me/notices/read',
@@ -52,7 +54,7 @@ describe('the /api/v1 routes', () => {
     expect(exportedMethods(src).sort()).toEqual(['GET', 'OPTIONS', 'PATCH', 'POST']);
   });
 
-  it('are exactly these sixteen, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
+  it('are exactly these eighteen, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
     expect(onDisk()).toEqual(WANT);
     expect(ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(WANT);
   });
