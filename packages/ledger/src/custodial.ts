@@ -67,7 +67,7 @@ async function lockParents(tx: Tx, entityId: string, numbers: string[]): Promise
 /** The next child number under a parent: `P-NNN`, three digits, after the highest existing suffix. Call with the parent locked. */
 async function nextChildNumber(tx: Tx, entityId: string, parentNumber: string): Promise<string> {
   const res = await tx.execute<{ top: string | null }>(sql`
-    SELECT max(substring(a.number from ${parentNumber.length + 2})::bigint)::text AS top
+    SELECT max(substring(a.number from ${parentNumber.length + 2}::int)::bigint)::text AS top
     FROM public.ledger_account a
     WHERE a.entity_id = ${entityId}::uuid AND a.number ~ ${`^${parentNumber}-[0-9]+$`}`);
   const next = BigInt(res.rows[0]?.top ?? '0') + 1n;
