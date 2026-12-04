@@ -1,7 +1,7 @@
 ---
 id: POLY-108g
 title: Drill: ledger trigger list to 20
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []

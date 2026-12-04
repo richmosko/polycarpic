@@ -1,7 +1,7 @@
 ---
 id: POLY-108e
 title: Build: Custodial Accounts page and API
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
