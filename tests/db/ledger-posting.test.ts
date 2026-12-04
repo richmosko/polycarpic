@@ -90,12 +90,11 @@ describe('postEntries: insert order and lock order (X4, assertions 11 and 11a)',
   });
   // Mutant: the stamp's role check moved after the counter UPDATE (arch-ruling 11a).
   it('a caller who manages A but not B is refused 42501 over both, in both input orders and with B\'s id below and above A\'s; B\'s counter is never touched', async () => {
-    const mgr = await ent(O); // M is seated on A only
+    // three entities, sorted by id: A is the middle one, so a B below and a B above it always exist (random draws left the fixture short about one run in eight)
+    const three = [await ent(O), await ent(O), await ent(O)].sort((x, y) => (x.e < y.e ? -1 : 1));
+    const mgr = three[1]!; // M is seated on A only
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${mgr.e}', '${M}', 'manager')`, f.db);
-    // find B entities with an id below and one above A's
-    const lo: Array<Awaited<ReturnType<typeof ent>>> = [], hi: Array<Awaited<ReturnType<typeof ent>>> = [];
-    for (let i = 0; i < 14 && (lo.length === 0 || hi.length === 0); i++) { const b = await ent(O); (b.e < mgr.e ? lo : hi).push(b); }
-    expect(lo.length > 0 && hi.length > 0, 'the fixture found B ids on both sides of A').toBe(true);
+    const lo = [three[0]!], hi = [three[2]!];
     for (const b of [lo[0]!, hi[0]!]) for (const swap of [false, true]) {
       const before = last(b.e);
       const batch = [{ entityId: mgr.e, a: mgr.a }, { entityId: b.e, a: b.a }];
