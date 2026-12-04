@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ROOT, needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
 
 const w = wf('ci.yml');
-const NEW = ['changes', 'guard', 'lint', 'unit', 'e2e', 'db', 'image', 'provision', 'deploy-real'];
+const NEW = ['changes', 'guard', 'lint', 'unit', 'e2e', 'db', 'image', 'backup', 'provision', 'deploy-real'];
 const all = (j: Job) => JSON.stringify(j);
 const runOf = (j: Job) => steps(j).map((s) => s.run ?? '').join('\n');
 // POLY-143 D1: the cairn job's path detector is infra/ci/cairn-changes.sh (shared with the pre-PR check); its text is read with the job's own steps.

@@ -33,7 +33,7 @@ const runs = () => steps(w.jobs.e2e!).map((s) => `${s.run ?? ''}`).join('\n');
 
 describe('ci.yml: web e2e in the e2e job in legs (POLY-128 R9, POLY-133g)', () => {
   it('job set is the pinned one  [red if: an e2e/playwright job is added or dropped at top level]', () => {
-    expect(Object.keys(w.jobs).sort()).toEqual(['app', 'cairn', 'changes', 'db', 'deploy-real', 'e2e', 'guard', 'image', 'lint', 'provision', 'unit']);
+    expect(Object.keys(w.jobs).sort()).toEqual(['app', 'backup', 'cairn', 'changes', 'db', 'deploy-real', 'e2e', 'guard', 'image', 'lint', 'provision', 'unit']);
   });
   it('e2e runs `turbo run e2e` with --affected  [red if: the e2e step is missing or runs unaffected]', () => {
     expect(runs()).toMatch(/turbo run e2e[^\n]*--affected/);
