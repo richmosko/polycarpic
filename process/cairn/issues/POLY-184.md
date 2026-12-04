@@ -31,7 +31,7 @@ Follow-ups from POLY-143 and POLY-186. Scope set by the Principal on 2026-12-03:
 
 ## B. Shorter CI runs
 
-- [ ] The `image` job (867 to 899 s on POLY-143's last runs) is shorter, with before and after figures from CI; any check removed or narrowed has seceng's review and the Principal's word first.
+- [x] The `image` job (867 to 899 s on POLY-143's last runs) is shorter, with before and after figures from CI; any check removed or narrowed has seceng's review and the Principal's word first.
 - [x] `deploy-real` (775 s on run 47193564807; its "Real deploy" step about 600 s) is shorter, or the decision to leave it is recorded with the reason; same rule for any check removed.
 - [x] Buildx cache for the image jobs in `ci.yml`, or the reason it is refused. The privileged `build` job in `build.yml` keeps `no-cache` and gains no step.
 - [x] The limit-tests e2e leg (138 s in CI for 3 tests; 82 to 107 s before): the setup cost is found and cut, or explained.

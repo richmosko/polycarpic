@@ -19,7 +19,7 @@ author: qa-engineer
 | refusal: a commit after the record | checked after this file's commit, below |
 | gitleaks 8.30.1 over `origin/main..HEAD` | 28 commits, no leaks (A7) |
 
-## Criteria (all proven on the tree; B1 stays open until CI figures)
+## Criteria (all proven on the tree)
 
 | item | proof |
 |---|---|
@@ -36,7 +36,7 @@ author: qa-engineer
 | B2 | decision recorded: issue comment of 2026-12-03 (lead decisions) and inventory.md B2 |
 | B3 | refused: same comment, inventory.md B3; pinned by tests/ci/cache-refusal.test.ts (S15, S16, S17, mutants) |
 | B4 | explain and leave: same comment, inventory.md B4 |
-| B1 | tests/ci/backup-job.test.ts and aggregate.test.ts pass (F1 F2 F3 S17 S20 S23); the before and after CI figures are the open part |
+| B1 | tests/ci/backup-job.test.ts and aggregate.test.ts pass (F1 F2 F3 S17 S20 S23). CI job times (from the lead): image job 867 s before (run 47200667417, backup key on; 460 to 483 s without it) and 418 s after (run 47246004883 at c90c0b27), with the new backup job 435 s in parallel, both green. The wall time of a backup-key run falls by about 430 s; no check was dropped or made conditional (S20 pinned) |
 
 ## Security conditions with tests
 
@@ -46,3 +46,10 @@ S1 to S3, S5, S6 (pre-pr-record), S7 (shared-script-needs), S9, S10 (pre-pr-read
 
 - The Compose-pin failure above is the only red step; it is the local Compose version and not a change of this loop. CI installs the pin.
 - tests/db was not run (no database suite touches this loop's files except web-server-limits, which is pinned by source in web-build-guard.test.ts).
+
+## Re-gate at 3e2bb7f1 (after F13, bf7cadb7, and the no-docker test fix)
+
+- `tests/ci`: 54 files, 1317 / 1317 pass. `tests/infra`: 731 pass, 3 skipped. Both on this Mac.
+- A3 against F13: tests/ci/pre-pr-readers-lint-covered.test.ts (a reader is subtracted only when its covering step is planned as run; left to CI says `backup job`) passes together with pre-pr-readers.test.ts and pre-pr-readers-covered.test.ts. The A3 tick stands.
+- The no-docker test of pre-pr-record.test.ts now builds a PATH of linked tools without docker. **The Linux proof of that test is CI's** (run 47248115168 over c90c0b27..3e2bb7f1); it was not and cannot be run here.
+- Not re-run, as the lead said: the cairn suites, `pnpm pre-pr` with the image, gitleaks.
