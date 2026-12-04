@@ -1,7 +1,7 @@
 ---
 id: POLY-131
 title: Layer lint follow-ups
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: [POLY-82]
@@ -11,7 +11,7 @@ labels: [enabler]
 priority: P3
 pr: null
 created: 2026-11-09
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 
 Umbrella for the non-blocking findings from the architect's POLY-82 review (verdict comment on POLY-82 @ 173952f). One loop for the batch, not one issue each; add later layer-lint nits here.
@@ -35,3 +35,7 @@ Add to the batch, from the POLY-83 reviews (architect review 1 N3; seceng verdic
 ### @team-lead — 2026-12-01
 
 From POLY-134 (PR #180, 2026-12-02; verdict.md F2, F5 and security-review.md F1). The HTML-injection lint added there (`poly/svelte` block in `scripts/layers/generate.mjs`) covers the forms seceng listed, in `.svelte` files only. Not refused: `window.document.write(…)`, `Object.assign(el, { innerHTML })`, a computed key such as `el['inner' + 'HTML']` or a template-literal key, and any of the forms in a `.ts` file. None is in the source today, and the script policy still blocks injected script. Also a format nit: `const GLOBALS =Object` in generate.mjs is missing a space.
+
+### @team-lead — 2026-12-03
+
+Feature started. Branch: `feature/poly-131-layer-lint-follow-ups`. Checked against the tree at 2a9d21af: `spikes/` and `prototype/` are already gone (no tracked file under either), so that item is met; every other item is still open as written.
