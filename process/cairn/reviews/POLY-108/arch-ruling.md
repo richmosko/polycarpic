@@ -331,3 +331,17 @@ Not drawn this loop: link-health and reconciliation badges, the chevron details,
    - `netOf` is always set by the same rule: `'market'` when `totals.market` is not `null`, else `'book'`. So an empty entity gives `'book'`.
    - With `owed` null, the page draws no owed line at all: neither "Assets only." nor "net …".
    - With `owed` set, the line is DESIGN's, ending "net" (when `netOf` is `'market'`) or "net book value" (when `'book'`), followed by `net`.
+
+## Addendum 3 (design review must-fix (a): totals over no asset items; supersedes Addendum 1 item 6)
+
+1. **Zeros for both cases.** Over no non-card items, `rollUp` returns `market`, `book`, `cash` and `unrealized` as `'0.0000'`. That covers an empty entity and a cards-only one alike. The `some` guard goes.
+   - `market` and `unrealized` are `null` only when an included non-card item's are `null` (§3).
+   - `book` and `cash` are never `null`; the type may stay nullable.
+2. **`net` and `netOf`**, by the unchanged rule of Addendum 2:
+   - Cards-only: `owed` is the cards' sum, `netOf` is `'market'` (market is `'0.0000'`), and `net` equals `owed`. The owed line reads "… net −$X".
+   - Empty (count 0): `owed` and `net` are `null`, and `netOf` is `'market'`. The page draws no figures and no owed line.
+3. **One source for the empty view.** frontend's `EMPTY_VIEW` (`lib/custodial/view.ts`) becomes `viewOf(rollUp([]))`, so a page with no current entity and an empty entity get the same totals.
+4. **qa pins three cases:**
+   - `rollUp([])`: count 0, four `'0.0000'`, `owed` null, `net` null, `netOf` `'market'`.
+   - Cards-only, one card with book `-1204.0000`: four `'0.0000'`, `owed` `-1204.0000`, `net` `-1204.0000`, `netOf` `'market'`.
+   - One card plus one non-cash asset: `market`, `unrealized` and `net` follow the asset (`null`, `null`, book + owed), and `netOf` is `'book'`.
