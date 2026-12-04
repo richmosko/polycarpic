@@ -1618,8 +1618,8 @@ table.data-table tr.opening td { color: var(--muted-foreground); font-style: ita
 .custodial-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin: 20px 0 10px; }
 .custodial-group-name { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
 .custodial-group-name .card-sub { font-weight: 400; }
-.custodial-group-figs { display: flex; gap: 24px; font-size: 13px; }
-.custodial-group-figs > span { display: inline-flex; align-items: baseline; gap: 6px; }
+.custodial-group-figs { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 13px; }
+.custodial-group-figs > span { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .custodial-group-figs .mono { font-variant-numeric: tabular-nums; font-weight: 600; }
 .custodial-group-ref { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
 .custodial-group-ref .custodial-group-head { margin: 12px 0 0; }
