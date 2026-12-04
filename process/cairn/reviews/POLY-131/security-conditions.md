@@ -203,12 +203,15 @@ The pooled sites are `inTransaction` (`context.ts`) and the schema check in `sta
   unchanged (same identity, class, `name`, `code`), so `respond.ts` and every `instanceof` branch behave as before; the
   ROLLBACK error is the one passed to `client.release(rollbackErr)` (not a synthetic one) and is reported through the
   lost-connection channel (`tell` in pool.ts) as pool name, error type and SQLSTATE, with no message text. This meets
-  "reports both errors". Not allowed: wrapping (AggregateError or a new class), and attaching the ROLLBACK error to the
-  original by `cause` or by any property, enumerable or not: a logger or `respond.ts` path that serialises the original
-  would then carry the pg error, whose `client` field holds the connection settings and whose `detail` quotes row values.
+  "reports both errors". The original also carries one named property holding a plain object of exactly two strings: the
+  ROLLBACK error's type and its SQLSTATE (five characters, `[0-9A-Z]`, or absent). Not allowed: wrapping (AggregateError or a
+  new class), `cause`, or any property that holds the pg error object or its message, enumerable or not: a logger or
+  `respond.ts` path that serialises the original would then carry the pg error, whose `client` field holds the connection
+  settings and whose `detail` quotes row values. The summary never reaches a response body (`respond.ts` answers from its
+  fixed table).
 - **L2-3** Test asserts: the caller's error is the thrown object by identity; `release` got the ROLLBACK error by identity;
-  the channel received type and SQLSTATE and no message or object; the original has no own property holding the ROLLBACK
-  error; the backend pid is not handed out again by the pool. Same for `startup.ts`, whose result is a status, not a throw:
+  the channel received type and SQLSTATE and no message or object; the original's named property deep-equals `{ type, sqlstate }`
+  as strings and no own property (enumerable or not) holds the ROLLBACK error object or its message; the backend pid is not handed out again by the pool. Same for `startup.ts`, whose result is a status, not a throw:
   the channel report and `release(rollbackErr)` are asserted there.
 - **L2-4** Positive: a ROLLBACK that succeeds releases with no argument and the client is reused (`idleCount` 1).
 
