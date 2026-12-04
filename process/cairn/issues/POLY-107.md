@@ -58,3 +58,11 @@ Form to build, after the inventory (d2948aef), seceng's conditions (19efbaf0) an
 - **X7:** the counter is `public.entity_journal_counter`, with a matrix row.
 
 **Existing pins that change, each reviewed by qa as-was against as-now:** the tenancy matrix's active-row count (6 to 7, `post-split-group-correct` goes active) and the new counter row. Nothing else existing is loosened; anything else the build turns red comes to the lead first.
+
+### @team-lead — 2026-12-03
+
+One more crossing named, after seceng's R11 and R12 (security-conditions.md at b4301439) and the architect's view. It adds to the form of my earlier comment; nothing else changes.
+
+- **X8, where the manager check runs: seceng's form.** The `poly_journal` definer stamp trigger calls `app.has_role` itself, before it touches the counter, so "check before lock" is one function's own statement order and does not rest on two triggers' names. `poly_journal` (NOLOGIN) gets EXECUTE on `app.has_role` only, granted under `SET ROLE poly_authz` in 0034. `has_role` reads the caller from the transaction marker, not `current_user`, so inside the definer it still answers for the person posting; `poly_govern` already calls two functions of the same kind. No `journal_entry_05_role` trigger is built.
+  Why this one although it changes a pin: my rule prefers the form that loosens no pin only where both forms meet the condition equally. Here the security owner holds that the other form is the weaker guarantee, and the pin that changes is an inventory list extended by one no-login role under seceng's written ruling. The one existing pin that changes: the `has_role` entry of `packages/db/sql/definers.json` (grantees become poly_app, poly_journal, poly_worker), reviewed by qa as-was against as-now. Test: with `has_role` stubbed to false the insert is refused and the counter is not locked.
+- **Counter backfill (R11):** in 0034 under `SET ROLE poly_journal`, through a temporary SELECT on `entity (id, purged_at)` with a policy `USING (purged_at IS NULL)`, both dropped in the same file; one INSERT with no ON CONFLICT; the file ends on poly_owner. The migration test asserts poly_journal ends with no column privilege and no policy on `entity`, one counter row at 0 per live entity and none for a tombstone, and is shown red with the REVOKE removed.
