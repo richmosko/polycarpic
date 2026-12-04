@@ -89,7 +89,7 @@ Quiet-machine runs, one migration copy per mutant (POLY_DB_MIGRATIONS), the name
 | counter +2 allowed / entity_id compare removed / statement trigger not ALWAYS | append-only | 36/1, 36/1, 35/2 red |
 | stamp: actor honoured / number honoured / any marker kind / reads app.actor | rules, numbering | 22/1, 17/1, 22/1, 21/2 red |
 | stamp: role check after the counter | rules | first run 23/0 SURVIVED (aborts release locks); new "viewer refused at once while a manager holds the counter" case, then 23/1 red |
-| stamp: own membership join, not has_role | rules | red (the has_role stub case among them) |
+| stamp: own membership join, not has_role | rules | first run INVALID (poly_journal holds no read of membership, so the joined function failed for everyone: 19 red for the wrong reason); corrected mutant (grant + policy for poly_journal, the join inlined) awaits a re-run |
 | counter +2 / max+1 without lock / entity trigger not ALWAYS | numbering | 9/9, 14/4, 17/1 red |
 | posting_date_allowed call removed / has_role grant removed | mirror, rules | 15/1, 5/18 red |
 | open-entry trigger off / xmin form | rules | 21/2, 22/1 red |
@@ -99,3 +99,5 @@ Quiet-machine runs, one migration copy per mutant (POLY_DB_MIGRATIONS), the name
 | backfill removed / includes tombstones | migration | 6/1 red each |
 
 Harness faults found by the first build run and fixed (all mine): pid read behind a blocked statement, proconfig text compare, stub parameter names, original.id on a string, rounding case tripping the nonzero check, duplicate account number, concurrent calls sharing one session, psql NULL as empty, C5 on pg_stat_activity (waits now shown by behaviour), C5 on membership DDL (purged_at proof now a table-grant mutant plus two controls).
+
+Mutant validity check (qa-107): the other 37 each alter SQL that loads, and each red list is the assertion meant (counts above are specific: 1 to 10 red, except the semantic ones, 5/18 for the has_role grant cut and 11/26 for the invoker-to-definer change, where every posting or refusal changes by design).
