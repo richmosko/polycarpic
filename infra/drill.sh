@@ -180,8 +180,8 @@ else
   fi
   # ---- DR9: ledger integrity, one line per instance; DR12: the hash chain (C-24) until POLY-109 verifies it
   hasl_dump=0 hasl_base=0
-  if [ -n "$SC_DUMP" ]; then hasl_dump=$(ledger_exists "$SC_DUMP"); fi
-  if [ -n "$SC_BASE" ]; then hasl_base=$(ledger_exists "$SC_BASE"); fi
+  if [ -n "$SC_DUMP" ]; then hasl_dump=$(ledger_exists "$SC_DUMP" || echo 1); fi
+  if [ -n "$SC_BASE" ]; then hasl_base=$(ledger_exists "$SC_BASE" || echo 1); fi
   for which in dump base; do
     if [ "$which" = dump ]; then c=$SC_DUMP; else c=$SC_BASE; fi
     if [ -z "$c" ]; then res FAIL DR9 "$which: no restored instance to check"
