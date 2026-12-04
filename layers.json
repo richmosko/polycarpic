@@ -23,6 +23,7 @@
     "migrate":    { "dir": "apps/migrate",        "name": "@poly/migrate",    "layer": 6, "subpaths": [], "allow": ["config", "db", "db/migrate"] }
   },
   "sessionSetExempt": "packages/db/src/migrate.ts",
+  "journalSql": { "tables": ["journal_entry", "journal_line", "entity_journal_counter"], "allow": ["packages/ledger/src/", "packages/db/src/schema/ledger.ts"] },
   "confined": {
     "packages/db/src/new-user.ts": ["packages/db/src/context.ts"],
     "packages/db/src/jobs.ts": ["apps/worker/src/jobs/purge.ts", "apps/worker/src/jobs/mail.ts"],
