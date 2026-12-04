@@ -57,3 +57,29 @@ job's images, so moving it moves no row of my B2 table, **provided the `image` j
 - A3: the inventory's `git grep` of changed paths is literal-path only. S10 still applies: a test reading a path built at run
   time is run on any change under `infra/`, `.github/` or `Dockerfile`.
 - A2: S7's transitive follow (a script that calls another `infra/ci` script) is not in the inventory's plan. It is still a condition.
+
+## Addendum: `record-format.md` at 746b3e17
+
+Read against S1 to S6 and S11 to S14, together with `ci.yml`'s `cairn` job. Nothing run. **Accept, with F6 and F7 to build and F8 to settle in the skill text.**
+
+**The question: "another step failed, the cairn suite passed" is acceptable for the skip.** The skip replaces one local run of
+the Python suite. That suite's result depends on the committed tree, and the record binds the commit, the tree, the toplevel,
+a clean tree and the command. A lint, guard, image or Compose-pin failure says nothing about that suite. The red run still ends
+red, `overall` stays informational, and CI's required `cairn` job runs the suite again on the PR. The one way another step can
+matter is through the suite's own environment, which F6 covers.
+
+- **F6 (must-fix): the steps of the `cairn` job before the suite are `ran-ok` or skipped by design.** pre-pr runs on after a
+  failure, and the steps share `GITHUB_ENV`, `GITHUB_OUTPUT` and the checkout. So a failed earlier step in the same job
+  ("Parse the real tracker", the change detection) can leave the suite running in a changed or partial environment. Failures in
+  other jobs don't count. Test: a fixture where the step before the suite fails and the suite exits 0 writes no record.
+- **F7 (must-fix): no record when `--workflow` or `--repo` is given.** With `--workflow`, the SKIP validation is off and the step set
+  comes from a file other than `ci.yml`. With `--repo`, the checked repository is not the reader's. Only the default invocation
+  binds to what CI runs. Test: a run with either flag, the suite green, writes none.
+- **F8 (settle before the build): one command string.** CI runs `python3 scripts/cairn/run_tests.py` from the root, and pre-pr
+  appends `--gate finish`. The skill runs `( cd scripts/cairn && python3 run_tests.py --gate finish )`. A comparison of two different
+  strings means nothing unless the skill passes the root form. Preferred: the skill runs the suite in the root form, so it runs what it
+  passes. If that cannot be done, a test shows both forms collect the same test files.
+- Accept the rest: the git-dir location and mode 0600 (S13); deleting a stale record at start; whole 40-hex comparisons and the
+  `toplevel` match (S12); only the Python suite skipped, with the JS suite, svelte-check and `dist/` still run (S14); the image steps
+  taken from `ci.yml`, building in the clean checkout, with an inherited `EXPECTED_ROUTES` dropped, Trivy named as not run, and the
+  last line never a bare green while the image key is on (S1 to S6).
