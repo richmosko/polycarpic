@@ -24,6 +24,8 @@ packages/secrets per SECURITY §6.3 and C-30: HPKE (X25519 / HKDF-SHA256 / AES-2
 - [ ] A module-graph check shows the `@poly/secrets` index graph includes neither the open module nor the keyring reader. A fixture that imports the open module from the index fails the check (SECURITY A-39).
 - [ ] The keyring is read only from the mounted keyring file. With no file, open() and the opener factory fail closed with a named error, and seal() still works from the public keys.
 
+- [ ] SecEng confirms or replaces the HPKE library (`@hpke/core` + `@hpke/dhkem-x25519`, the architect's pick in the POLY-82 ruling) in this issue's design, and SECURITY §6.3 records the decision. Moved from POLY-131 (2026-12-04). The lint already bans `hpke-js` and `@hpke/*` outside `packages/secrets`, so the ban changes only if the pick does.
+
 ## Comments
 
 ### @team-lead — 2026-11-24

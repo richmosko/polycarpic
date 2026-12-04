@@ -79,7 +79,7 @@ describe('C6 reset_second_step (R6)', () => {
       expect(must(`SELECT second_step_at IS NOT NULL FROM public."user" WHERE id = '${id}'`, db).rows[0]![0], id).toBe('t');
     }
     const mod: any = await import('../../apps/worker/src/cli/user-reset-mfa.ts');
-    const { configure, close } = (await import('../../packages/db/src/index.ts')) as any;
+    const { configure, close } = (await import('../../packages/db/src/startup.ts')) as any;
     await close();
     configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
     const out: string[] = [];
@@ -118,7 +118,7 @@ describe('C6 the command (apps/worker/src/cli/user-reset-mfa.ts)', () => {
   it('exits 0 for a known user and 2 for an unknown email, prints no secret, and the user must re-enrol [red if: the command is absent or exits 0/1 on no match]', async () => {
     const mod: any = await import('../../apps/worker/src/cli/user-reset-mfa.ts').catch((x) => ({ __err: x }));
     expect(mod.__err, 'apps/worker/src/cli/user-reset-mfa.ts must exist and export runUserResetMfa').toBeUndefined();
-    const { configure, close } = (await import('../../packages/db/src/index.ts')) as any;
+    const { configure, close } = (await import('../../packages/db/src/startup.ts')) as any;
     const { dbEnv } = await import('./helpers/api');
     await close();
     configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
@@ -302,7 +302,7 @@ describe('POLY-171 A6: a refused reset queues nothing', () => {
 describe("POLY-171 A7: the command's lines", () => {
   const cli = async (email: string) => {
     const mod: any = await import('../../apps/worker/src/cli/user-reset-mfa.ts');
-    const { configure, close } = (await import('../../packages/db/src/index.ts')) as any;
+    const { configure, close } = (await import('../../packages/db/src/startup.ts')) as any;
     await close();
     configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
     let out = '';

@@ -88,7 +88,7 @@ describe('startup guard (db/startup assertSchemaNotBehind): refuse when the appl
     vi.resetModules();
     Object.assign(process.env, dbEnv('poly_app', db)); // startup reads process.env (unset => both pools read it)
     const g: any = await import('../../packages/db/src/startup.ts');
-    return g.assertSchemaNotBehind('poly_app');
+    return g.assertSchemaNotBehind('app');
   };
   const migrated = cloneMigrated;
   it('starts when current', async () => {

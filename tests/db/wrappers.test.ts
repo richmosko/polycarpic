@@ -14,7 +14,7 @@ const SEEDED_TARGET = { entityId: '33333333-3333-4333-8333-333333333333', connec
 let db: string;
 let m: any;
 let auth: any;
-let m0: any;
+let st: any; // db/startup: pool settings and close (POLY-131 N3)
 let operator: any;
 
 beforeAll(async () => {
@@ -22,14 +22,14 @@ beforeAll(async () => {
   const r = migrateCli(db, REAL_MIGRATIONS);
   expect(r.code, r.err + r.out).toBe(0);
   vi.resetModules();
-  m0 = await import('../../packages/db/src/index.ts');
-  await m0.close();
-  m0.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+  st = await import('../../packages/db/src/startup.ts');
+  await st.close();
+  st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
   m = await import('../../packages/db/src/index.ts');
   auth = await import('../../packages/db/src/auth.ts');
   operator = await import('../../packages/db/src/operator.ts'); // POLY-142 R3: the fourth wrapper, subpath @poly/db/operator
 });
-afterAll(async () => { await m?.close?.(); await auth?.close?.(); });
+afterAll(async () => { await st?.close?.(); });
 
 // tx is a drizzle db; clientOf (db/auth) exposes its pg client
 const q = (tx: any, text: string, p?: unknown[]) => auth.clientOf(tx).query(text, p).then((r: any) => r.rows);
@@ -88,15 +88,15 @@ describe('app.job_targets', () => {
 
 describe('withContextFreeTx', () => {
   it('a connection (poly_auth, the context-free kind) carrying a session-level app.user_id is not refused and still reads no identity  [red if: the wrapper still asserts the setting, or current_user_id() reads it]', async () => {
-    await auth.close(); // drop pooled backends so the next one is fresh and picks up the role setting
-    m.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) }); // close() resets the config
+    await st.close(); // drop pooled backends so the next one is fresh and picks up the role setting
+    st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) }); // close() resets the config
     must(`ALTER ROLE poly_auth IN DATABASE ${db} SET app.user_id = '${UID}'`);
     try {
       const got = await auth.withContextFreeTx(async (tx: any) => (await q(tx, `select app.current_user_id() is null as n, coalesce(current_setting('app.user_id', true), '') as raw`))[0]);
       expect(got).toEqual({ n: true, raw: UID });
     } finally {
-      await auth.close();
-      m.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+      await st.close();
+      st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
       must(`ALTER ROLE poly_auth IN DATABASE ${db} RESET app.user_id`);
     }
   });
@@ -145,29 +145,29 @@ describe('withOperatorTx (@poly/db/operator)', () => {
     expect(got).toEqual({ who: 'poly_operator', actor: 'operator:cli', read: '42501', step: false });
   });
   it('is_local: after commit and after rollback, the next checkout of a max:1 pool reads no operator actor  [red if: the setting is session-level and rides the backend]', async () => {
-    await operator.close();
-    m.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db), max: 1 });
+    await st.close();
+    st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db), max: 1 });
     try {
       await operator.withOperatorTx(async () => 'ok');
       await expect(operator.withOperatorTx(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
       const raw = await m.withSystem(SEEDED_JOB, SEEDED_TARGET, async (tx: any) => (await q(tx, `select coalesce(current_setting('app.actor', true), '') a`))[0].a).catch(() => 'n/a');
       expect(raw).not.toBe('operator:cli'); // a later transaction on the same backend carries no operator actor
     } finally {
-      await operator.close();
-      m.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+      await st.close();
+      st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
     }
   });
   it('a connection carrying an app.user_id is not refused: the setting means nothing to the operator path  [red if: the wrapper still asserts the setting]', async () => {
-    await operator.close();
-    m.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+    await st.close();
+    st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
     must(`ALTER ROLE poly_operator IN DATABASE ${db} SET app.user_id = '${UID}'`);
     try {
       let ran = false;
       await operator.withOperatorTx(async () => { ran = true; });
       expect(ran).toBe(true);
     } finally {
-      await operator.close();
-      m.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
+      await st.close();
+      st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), operator: dbEnv('poly_operator', db) });
       must(`ALTER ROLE poly_operator IN DATABASE ${db} RESET app.user_id`);
     }
   });
@@ -176,7 +176,8 @@ describe('withOperatorTx (@poly/db/operator)', () => {
       const x: any = await import(`../../packages/db/src/${f}.ts`);
       expect(Object.keys(x), f).not.toContain('withOperatorTx');
     }
-    expect(Object.keys(operator)).toEqual(expect.arrayContaining(['withOperatorTx', 'close']));
+    expect(Object.keys(operator)).toEqual(expect.arrayContaining(['withOperatorTx']));
+    expect(Object.keys(operator)).not.toContain('close'); // POLY-131 N3: close is on db/startup only
   });
 });
 

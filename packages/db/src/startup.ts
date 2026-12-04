@@ -3,9 +3,10 @@
 // imported as JSON so it ships in every bundle. Hash comparison stays in the runner; this is a read-only prefix test.
 // POLY-85 R7: schemaStatus is the one read; the guard and the status/health probe both sit on it.
 import journal from '../migrations/meta/_journal.json' with { type: 'json' };
-import { appPool, authPool, close, configure, workerPool } from './pool.ts';
+import type pg from 'pg';
+import { appPool, authPool, close, configure, rollbackFailed, workerPool } from './pool.ts';
 
-export { onConnectionLost, type LostConnection } from './pool.ts';
+export { onConnectionLost, configure, close, type LostConnection, type PoolConfig } from './pool.ts';
 
 export class SchemaBehindError extends Error {
   constructor(detail: string) {
@@ -33,16 +34,25 @@ export const EXPECTED_TAG = EXPECTED;
 /** Why the guard refuses, in the POLY-83 words. Internal: the status payload never carries it. */
 const detailOf = new WeakMap<SchemaStatus, string>();
 
-/** web passes nothing (poly_app); the worker passes 'worker' (poly_worker); the sign-in service passes 'auth' (poly_auth). Never throws: a connection error is `unreachable`. */
+/** The pool for a role name. An unknown name is the caller's bug and throws before any pool is opened (it once meant the worker pool). */
+function poolGetter(role: string): () => pg.Pool {
+  if (role === 'app') return appPool;
+  if (role === 'auth') return authPool;
+  if (role === 'worker') return workerPool;
+  throw new Error(`unknown pool name ${JSON.stringify(role)}: it must be app, auth or worker`);
+}
+
+/** web passes nothing (poly_app); the worker passes 'worker' (poly_worker); the sign-in service passes 'auth' (poly_auth). A database fault never throws: it is `unreachable`. An unknown pool name is a caller bug and throws. */
 export async function schemaStatus(role: 'app' | 'auth' | 'worker' = 'app'): Promise<SchemaStatus> {
   const mk = (state: SchemaState, applied: string | null, detail?: string): SchemaStatus => {
     const s = { state, expected: EXPECTED, applied };
     if (detail) detailOf.set(s, detail);
     return s;
   };
+  const getPool = poolGetter(role);
   let client;
   try {
-    client = await (role === 'app' ? appPool() : role === 'auth' ? authPool() : workerPool()).connect();
+    client = await getPool().connect();
   } catch {
     return mk('unreachable', null);
   }
@@ -60,13 +70,20 @@ export async function schemaStatus(role: 'app' | 'auth' | 'worker' = 'app'): Pro
   } catch {
     return mk('unreachable', null);
   } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    client.release();
+    // L-2: a ROLLBACK that fails destroys the backend (release gets the error) and is reported once, type and SQLSTATE only.
+    let failed: unknown;
+    let rollbackFailure = false;
+    await client.query('ROLLBACK').catch((r: unknown) => { failed = r; rollbackFailure = true; });
+    if (rollbackFailure) rollbackFailed(role, client, failed);
+    client.release(rollbackFailure ? (failed instanceof Error ? failed : new Error('rollback failed')) : undefined);
   }
 }
 
 /** Throws SchemaBehindError; the caller exits non-zero. `ahead` passes: the previous release must run on the newer schema. */
 export async function assertSchemaNotBehind(role: 'app' | 'auth' | 'worker' = 'app'): Promise<void> {
+  // A wrong DATABASE_USER is a refusal, not an unreachable database: the pool getter throws it before any connection (POLY-131 B4);
+  // schemaStatus, which never throws, would report it as unreachable.
+  poolGetter(role)();
   const s = await schemaStatus(role);
   if (s.state === 'unreachable') throw new SchemaBehindError('the database is not reachable');
   if (s.state === 'behind' || s.state === 'diverged') throw new SchemaBehindError(detailOf.get(s) ?? s.state);

@@ -94,8 +94,8 @@ describe('L3 the streak lives in the database, so a restart of auth leaves it un
     const f = await factor(e, mails);
     near(await lockOnce(e, f, TOTP), 15);
     lapseLock(e.db, f.u.id);
-    await e.dbm.close(); await e.dba.close();
-    e.dbm.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: dbEnv('poly_worker', e.db), operator: dbEnv('poly_operator', e.db) });
+    await e.st.close(); await e.st.close();
+    e.st.configure({ app: dbEnv('poly_app', e.db), auth: dbEnv('poly_auth', e.db), worker: dbEnv('poly_worker', e.db), operator: dbEnv('poly_operator', e.db) });
     const auth2 = await e.mk();
     const f2 = { ...f, auth: auth2 };
     near(await lockOnce(e, f2, TOTP), 30);

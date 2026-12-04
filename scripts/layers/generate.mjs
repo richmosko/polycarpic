@@ -21,17 +21,12 @@ const CRYPTO_NAMES = ['createCipheriv', 'createDecipheriv', 'publicEncrypt', 'pr
 const HPKE = ['@hpke/*', 'hpke-js'];
 const SVELTEKIT = ['@sveltejs/kit', '$app/*', '$env/*'];
 // Declared so no-implied-eval and no-eval resolve setTimeout(...) and globalThis.eval(...) to the real globals (POLY-87 S7).
-// C-41 (POLY-134 B1): the HTML-injection forms other than {@html}, refused in .svelte files.
-const HTML_SINKS = ['innerHTML', 'outerHTML'];
-const HTML_CALLS = ['insertAdjacentHTML', 'createContextualFragment', 'setHTMLUnsafe'];
-const memberNamed = (names) => `:matches(${names.map((n) => `[property.name="${n}"], [property.value="${n}"]`).join(', ')})`;
+// C-41: bind:innerHTML is a template directive, so it stays a selector in the svelte block. Every other HTML-injection form is the
+// poly/no-html-sink rule (POLY-131), enabled in the layers block and the svelte block.
 const HTML_INJECTION_SELECTORS = [
   { selector: 'SvelteDirective[kind="Binding"][key.name.name=/^(innerHTML|outerHTML)$/]', message: 'bind:innerHTML writes unsanitised HTML (C-41).' },
-  { selector: `AssignmentExpression > MemberExpression.left${memberNamed(HTML_SINKS)}`, message: 'Assigning innerHTML or outerHTML writes unsanitised HTML (C-41).' },
-  { selector: `CallExpression > MemberExpression.callee${memberNamed(HTML_CALLS)}`, message: 'This call parses a string as HTML (C-41).' },
-  { selector: `CallExpression > MemberExpression.callee[object.name="document"]:matches([property.name="write"], [property.name="writeln"], [property.value="write"], [property.value="writeln"])`, message: 'document.write parses a string as HTML (C-41).' },
 ];
-const GLOBALS =Object.fromEntries(['setTimeout', 'setInterval', 'setImmediate', 'execScript', 'globalThis', 'window', 'global', 'self'].map((g) => [g, 'readonly']));
+const GLOBALS = Object.fromEntries(['setTimeout', 'setInterval', 'setImmediate', 'execScript', 'globalThis', 'window', 'global', 'self'].map((g) => [g, 'readonly']));
 const DISABLE_PROOFED = ['boundaries/*', 'no-restricted-imports', 'poly/*', 'import-x/*', 'eslint-comments/*'];
 
 export function generateConfig(layers, opts = {}) {
@@ -62,6 +57,7 @@ export function generateConfig(layers, opts = {}) {
       rules: {
         'boundaries/dependencies': [2, { default: 'disallow', policies }],
         'poly/no-computed-import': 2,
+        'poly/no-html-sink': 2,
         ...(layers.confined ? { 'poly/confined-module': [2, { root, confined: layers.confined, packages: Object.fromEntries(names.map((x) => [x, pk[x].dir])) }] } : {}),
         ...(layers.reservedLiterals ? { 'poly/reserved-literal': [2, { root, reserved: layers.reservedLiterals }] } : {}),
         ...(layers.confinedMembers ? { 'poly/confined-member': [2, { root, members: layers.confinedMembers }] } : {}),
@@ -177,10 +173,11 @@ export function generateConfig(layers, opts = {}) {
     name: 'poly/svelte',
     files: ['**/*.svelte'],
     languageOptions: { parser: svelteParser, parserOptions: { parser: tseslint.parser } },
-    plugins: { svelte },
+    plugins: { svelte, poly },
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' },
     rules: {
       'svelte/no-at-html-tags': 2,
+      'poly/no-html-sink': 2,
       'no-restricted-syntax': [2, ...HTML_INJECTION_SELECTORS],
     },
   });

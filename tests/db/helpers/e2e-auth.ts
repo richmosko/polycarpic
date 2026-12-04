@@ -4,7 +4,7 @@
 // handle and inserts its app.session_handle row in the sign-in transaction. auth.api.signInEmail bypasses handleAuthRequest and runs
 // outside any transaction of ours, so it is not used.
 import { authOptions, createAuth, handleAuthRequest } from '../../../packages/auth/src/index.ts';
-import { close, configure } from '../../../packages/db/src/index.ts';
+import { close, configure } from '../../../packages/db/src/startup.ts';
 import { dbEnv } from './api.ts';
 import { legacyMailer } from './legacy-mailer.ts';
 

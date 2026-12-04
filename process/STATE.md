@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-184 (CI and test follow-ups 2) merged 2026-12-04 via PR [#194](https://github.com/richmosko/polycarpic/pull/194) — INFRA 1.3.57; follow-ups on POLY-187._
+_None. POLY-131 (Layer lint follow-ups) merged 2026-12-04 via PR [#195](https://github.com/richmosko/polycarpic/pull/195) — ARCH v1.42.3, SECURITY v1.34.0; follow-ups on POLY-188._
 
-- **Next:** POLY-131 and the start of POLY-M2. Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-185 (web tidy-ups). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
+- **Next:** the start of POLY-M2. Tooling follow-ups: POLY-187 (test harness, CI items left open), POLY-188 (two stated limits of the layer lint), POLY-185 (web tidy-ups). Staging runs `main` at 55f3b05 with `edge-4`; three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 

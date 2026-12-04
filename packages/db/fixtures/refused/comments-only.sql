@@ -1,0 +1,2 @@
+-- SET ROLE evil
+/* RESET ROLE */ SELECT 1;

@@ -1,0 +1,702 @@
+{
+ "_doc": "POLY-131 shared lexer table, the only home of lexer cases. Each row: input; stripped = the one text both strippers return (a comment becomes exactly one space; a dollar body is stripped by the same lexer bounded to the body; an unterminated literal keeps the rest verbatim); lint = whether poly/no-session-set refuses the input as a string literal (mode all); file = sorted check names checkSql reports. U+0000 is the lint template slot.",
+ "rows": [
+  {
+   "name": "plain string hides dash dash",
+   "tags": [
+    "LX-1"
+   ],
+   "input": "SELECT '--'; SET ROLE evil;",
+   "stripped": "SELECT '--'; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "plain string hides block open",
+   "tags": [
+    "LX-1"
+   ],
+   "input": "SELECT '/*'; SET ROLE evil; SELECT '*/'",
+   "stripped": "SELECT '/*'; SET ROLE evil; SELECT '*/'",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "doubled quote stays inside the string",
+   "tags": [
+    "LX-1"
+   ],
+   "input": "SELECT 'a'' -- b'; SET ROLE evil;",
+   "stripped": "SELECT 'a'' -- b'; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "positive: UPDATE SET with a dash string",
+   "tags": [
+    "LX-1",
+    "positive"
+   ],
+   "input": "UPDATE t SET x = '--'",
+   "stripped": "UPDATE t SET x = '--'",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "positive: a real line comment hides a SET",
+   "tags": [
+    "LX-1",
+    "positive"
+   ],
+   "input": "SELECT 1; -- SET ROLE evil;",
+   "stripped": "SELECT 1;  ",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "positive: drizzle statement-breakpoint line",
+   "tags": [
+    "LX-1",
+    "positive"
+   ],
+   "input": "--> statement-breakpoint\nSELECT 1;",
+   "stripped": " \nSELECT 1;",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "E string, backslash quote then dashes",
+   "tags": [
+    "LX-2"
+   ],
+   "input": "SELECT E'\\'--'; SET ROLE evil; --'",
+   "stripped": "SELECT E'\\'--'; SET ROLE evil;  ",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "lowercase e string, escaped backslash",
+   "tags": [
+    "LX-2"
+   ],
+   "input": "SELECT e'\\\\'; SET ROLE evil; --'",
+   "stripped": "SELECT e'\\\\'; SET ROLE evil;  ",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "E after an identifier character is not an escape string",
+   "tags": [
+    "LX-2"
+   ],
+   "input": "SELECT nameE'\\'--'; SET ROLE evil;",
+   "stripped": "SELECT nameE'\\' ",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "LX-3 lint: read of the name is no refusal, the file check refuses any mention",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SELECT current_setting('standard_conforming_strings')",
+   "stripped": "SELECT current_setting('standard_conforming_strings')",
+   "lint": false,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 lint: prose naming the setting passes, the file check refuses any mention",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SELECT 'about standard_conforming_strings'",
+   "stripped": "SELECT 'about standard_conforming_strings'",
+   "lint": false,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 set after ALTER ... SET, quoted, mixed case",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "ALTER ROLE x SET \"Standard_Conforming_Strings\" = off",
+   "stripped": "ALTER ROLE x SET \"Standard_Conforming_Strings\" = off",
+   "lint": true,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 SET LOCAL",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SET LOCAL standard_conforming_strings = off",
+   "stripped": "SET LOCAL standard_conforming_strings = off",
+   "lint": true,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 upper case after SET LOCAL",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SET LOCAL STANDARD_CONFORMING_STRINGS TO off",
+   "stripped": "SET LOCAL STANDARD_CONFORMING_STRINGS TO off",
+   "lint": true,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "LX-3 first argument of the settings function",
+   "tags": [
+    "LX-3"
+   ],
+   "input": "SELECT set_config('standard_conforming_strings', 'off', true)",
+   "stripped": "SELECT set_config('standard_conforming_strings', 'off', true)",
+   "lint": true,
+   "file": [
+    "standard-conforming-strings"
+   ]
+  },
+  {
+   "name": "positive: the name inside a comment is no mention",
+   "tags": [
+    "LX-3",
+    "positive"
+   ],
+   "input": "SELECT 1 -- standard_conforming_strings",
+   "stripped": "SELECT 1  ",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "dollar tag hides dash dash",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $x$--$x$; SET ROLE evil;",
+   "stripped": "SELECT $x$ $x$; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "dollar tag hides block open",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $x$/*$x$; SET ROLE evil;",
+   "stripped": "SELECT $x$ $x$; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "empty dollar tag hides dash dash",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $$--$$; SET ROLE evil;",
+   "stripped": "SELECT $$ $$; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "$1 is a parameter, not a tag",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $1, $2; -- note\nSET ROLE evil;",
+   "stripped": "SELECT $1, $2;  \nSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a tag cannot start with a digit",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $1$ -- x$1$\n; SET ROLE evil;",
+   "stripped": "SELECT $1$  \n; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a$b$ is an identifier, not a tag",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT a$b$; -- c$b$\nSET ROLE evil;",
+   "stripped": "SELECT a$b$;  \nSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "nested dollar tags",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $f$ a $q$ b $q$ c $f$; SET ROLE evil;",
+   "stripped": "SELECT $f$ a $q$ b $q$ c $f$; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "tags match case-sensitively",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $a$ x $A$ y $a$; SET ROLE evil;",
+   "stripped": "SELECT $a$ x $A$ y $a$; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a dollar body is still scanned",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "DO $$ BEGIN SET ROLE evil; END $$",
+   "stripped": "DO $$ BEGIN SET ROLE evil; END $$",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a line comment in a body is removed",
+   "tags": [
+    "LX-4",
+    "positive"
+   ],
+   "input": "DO $$ BEGIN -- SET ROLE evil;\n END $$",
+   "stripped": "DO $$ BEGIN  \n END $$",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "a block comment in a body is removed",
+   "tags": [
+    "LX-4",
+    "positive"
+   ],
+   "input": "DO $$ BEGIN /* SET ROLE evil; */ END $$",
+   "stripped": "DO $$ BEGIN   END $$",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "a comment never runs past the closing tag",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $x$ -- c $x$; SET ROLE evil;",
+   "stripped": "SELECT $x$  $x$; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "positive: function body comment, role returns to owner",
+   "tags": [
+    "LX-4",
+    "positive"
+   ],
+   "input": "CREATE FUNCTION f() RETURNS void AS $f$ BEGIN -- note SET ROLE evil\n NULL; END $f$ LANGUAGE plpgsql; SET ROLE poly_owner;",
+   "stripped": "CREATE FUNCTION f() RETURNS void AS $f$ BEGIN  \n NULL; END $f$ LANGUAGE plpgsql; SET ROLE poly_owner;",
+   "lint": true,
+   "file": []
+  },
+  {
+   "name": "quoted identifier hides dash dash",
+   "tags": [
+    "LX-5"
+   ],
+   "input": "SELECT \"a--b\"; SET ROLE evil;",
+   "stripped": "SELECT \"a--b\"; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "quoted identifier hides block open",
+   "tags": [
+    "LX-5"
+   ],
+   "input": "SELECT \"a/*b\"; SET ROLE evil;",
+   "stripped": "SELECT \"a/*b\"; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "doubled quote inside a quoted identifier",
+   "tags": [
+    "LX-5"
+   ],
+   "input": "SELECT \"a\"\"--b\"; SET ROLE evil;",
+   "stripped": "SELECT \"a\"\"--b\"; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "unicode-escape identifier hides dash dash",
+   "tags": [
+    "LX-5"
+   ],
+   "input": "SELECT U&\"a--b\"; SET ROLE evil;",
+   "stripped": "SELECT U&\"a--b\"; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "nested block comment, quote inside, session setting",
+   "tags": [
+    "LX-6"
+   ],
+   "input": "/* /* */ ' */ SET search_path TO evil; -- '",
+   "stripped": "  SET search_path TO evil;  ",
+   "lint": true,
+   "file": []
+  },
+  {
+   "name": "nested block comment, quote inside, then a dash string",
+   "tags": [
+    "LX-6"
+   ],
+   "input": "/* /* */ ' */ SELECT '--'; SET ROLE evil;",
+   "stripped": "  SELECT '--'; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "three-deep block comment",
+   "tags": [
+    "LX-6"
+   ],
+   "input": "/* a /* b /* c */ d */ e */ SELECT 1; SET ROLE evil;",
+   "stripped": "  SELECT 1; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "unterminated block comment runs to the end",
+   "tags": [
+    "LX-6",
+    "LX-8"
+   ],
+   "input": "SELECT 1; /* SET ROLE evil;",
+   "stripped": "SELECT 1;  ",
+   "lint": false,
+   "file": []
+  },
+  {
+   "name": "block comment still separates words",
+   "tags": [
+    "LX-7"
+   ],
+   "input": "SET/**/ROLE evil;",
+   "stripped": "SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "line comment still separates statements",
+   "tags": [
+    "LX-7"
+   ],
+   "input": "SELECT 1;--x\nSET ROLE evil;",
+   "stripped": "SELECT 1; \nSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "unterminated single quote keeps the rest",
+   "tags": [
+    "LX-8"
+   ],
+   "input": "SELECT 'abc -- x; SET ROLE evil;",
+   "stripped": "SELECT 'abc -- x; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "unterminated E string keeps the rest",
+   "tags": [
+    "LX-8"
+   ],
+   "input": "SELECT E'abc -- x; SET ROLE evil;",
+   "stripped": "SELECT E'abc -- x; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "unterminated quoted identifier keeps the rest",
+   "tags": [
+    "LX-8"
+   ],
+   "input": "SELECT \"abc -- x; SET ROLE evil;",
+   "stripped": "SELECT \"abc -- x; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "unterminated dollar body keeps the rest verbatim",
+   "tags": [
+    "LX-8"
+   ],
+   "input": "SELECT $t$ abc -- x; SET ROLE evil;",
+   "stripped": "SELECT $t$ abc -- x; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a template slot is an ordinary character",
+   "tags": [
+    "LX-9"
+   ],
+   "input": "SELECT \u0000; SET ROLE evil;",
+   "stripped": "SELECT \u0000; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a slot is no tag character",
+   "tags": [
+    "LX-9"
+   ],
+   "input": "SELECT $\u0000$ -- c\n; SET ROLE evil;",
+   "stripped": "SELECT $\u0000$  \n; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a slot inside a line comment stays in the comment",
+   "tags": [
+    "LX-9"
+   ],
+   "input": "SELECT 1 --\u0000\n; SET ROLE evil;",
+   "stripped": "SELECT 1  \n; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "a slot inside a string hides nothing",
+   "tags": [
+    "LX-9"
+   ],
+   "input": "SELECT '\u0000--'; SET ROLE evil;",
+   "stripped": "SELECT '\u0000--'; SET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "hidden SET LOCAL ROLE",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $x$--$x$; SET LOCAL ROLE evil;",
+   "stripped": "SELECT $x$ $x$; SET LOCAL ROLE evil;",
+   "lint": true,
+   "file": [
+    "local-role"
+   ]
+  },
+  {
+   "name": "hidden RESET ROLE",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $x$--$x$; RESET ROLE;",
+   "stripped": "SELECT $x$ $x$; RESET ROLE;",
+   "lint": true,
+   "file": [
+    "reset"
+   ]
+  },
+  {
+   "name": "hidden set_config role",
+   "tags": [
+    "LX-4",
+    "W3"
+   ],
+   "input": "SELECT $x$/*$x$; SELECT set_config('role', 'evil', true);",
+   "stripped": "SELECT $x$ $x$; SELECT set_config('role', 'evil', true);",
+   "lint": true,
+   "file": [
+    "set-config-role"
+   ]
+  },
+  {
+   "name": "hidden non-literal EXECUTE",
+   "tags": [
+    "LX-4"
+   ],
+   "input": "SELECT $x$--$x$; DO $y$ BEGIN EXECUTE v; END $y$;",
+   "stripped": "SELECT $x$ $x$; DO $y$ BEGIN EXECUTE v; END $y$;",
+   "lint": false,
+   "file": [
+    "dynamic-execute"
+   ]
+  },
+  {
+   "name": "F1: a lone CR ends a line comment",
+   "tags": [
+    "LX-7",
+    "F1"
+   ],
+   "input": "SELECT 1; -- a\rSET ROLE evil;",
+   "stripped": "SELECT 1;  \rSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "F1: CR LF ends a line comment",
+   "tags": [
+    "LX-7",
+    "F1"
+   ],
+   "input": "SELECT 1; -- a\r\nSET ROLE evil;",
+   "stripped": "SELECT 1;  \r\nSET ROLE evil;",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "F1: a lone CR inside a dollar body",
+   "tags": [
+    "LX-4",
+    "F1"
+   ],
+   "input": "DO $$ BEGIN PERFORM 1; -- x\rSET ROLE evil; END $$",
+   "stripped": "DO $$ BEGIN PERFORM 1;  \rSET ROLE evil; END $$",
+   "lint": true,
+   "file": [
+    "last-role-not-owner",
+    "role-target"
+   ]
+  },
+  {
+   "name": "F1: a lone CR inside a dollar body, session setting",
+   "tags": [
+    "LX-4",
+    "F1"
+   ],
+   "input": "DO $$ BEGIN PERFORM 1; -- x\rSET search_path TO evil; END $$",
+   "stripped": "DO $$ BEGIN PERFORM 1;  \rSET search_path TO evil; END $$",
+   "lint": true,
+   "file": []
+  },
+  {
+   "name": "F1 positive: the text after the CR is not swallowed",
+   "tags": [
+    "LX-7",
+    "F1",
+    "positive"
+   ],
+   "input": "SELECT 1 -- a\rSELECT 2;",
+   "stripped": "SELECT 1  \rSELECT 2;",
+   "lint": false,
+   "file": []
+  }
+ ]
+}

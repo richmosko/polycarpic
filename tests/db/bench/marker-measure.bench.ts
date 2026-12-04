@@ -16,7 +16,8 @@ const SID = '00000000-0000-4000-8000-0000000147d2';
 const sha = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const tree = process.env.BENCH_TREE ?? 'branch';
 let dbm: any;
-afterAll(async () => { await dbm?.close?.(); });
+let st: any;
+afterAll(async () => { await st?.close?.(); });
 
 const pct = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]!; };
 
@@ -32,8 +33,9 @@ async function measure(label: 'S' | 'L', entities: number) {
     ANALYZE;`, db);
   vi.resetModules();
   dbm = await import('../../../packages/db/src/index.ts');
-  await dbm.close();
-  dbm.configure({ app: dbEnv('poly_app', db), worker: dbEnv('poly_worker', db), max: 1 });
+  st = await import('../../../packages/db/src/startup.ts');
+  await st.close();
+  st.configure({ app: dbEnv('poly_app', db), worker: dbEnv('poly_worker', db), max: 1 });
   const once = () => dbm.withSession(handleFor(db, UID, SID), (tx: any) => tx.execute(dbm.sql`SELECT count(*) FROM public.entity`));
   const first = await once();
   expect(Number((first.rows ?? first)[0].count), 'the owner sees every seeded entity').toBe(entities);
@@ -43,7 +45,7 @@ async function measure(label: 'S' | 'L', entities: number) {
   const ms: number[] = [];
   for (let i = 0; i < N; i++) { const t = performance.now(); await once(); ms.push(performance.now() - t); }
   const wal = Number(must(`SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), '${before}')`, db).rows[0]![0]);
-  await dbm.close();
+  await st.close();
   const line = { tree, sha, case: label, p50_ms: +pct(ms, 0.5).toFixed(3), p95_ms: +pct(ms, 0.95).toFixed(3), wal_bytes_per_tx: +(wal / N).toFixed(1) };
   console.log(JSON.stringify(line));
   if (process.env.BENCH_OUT) appendFileSync(process.env.BENCH_OUT, JSON.stringify(line) + '\n');

@@ -4,13 +4,16 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { drizzle, NodePgTransaction, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PgDialect } from 'drizzle-orm/pg-core';
 import type pg from 'pg';
-import { appPool, authPool, operatorPool, workerPool } from './pool.ts';
+import { appPool, authPool, operatorPool, rollbackFailed, workerPool, type PoolName } from './pool.ts';
+
 import { enterNewUserOn } from './new-user.ts';
 
 export type Tx = NodePgDatabase;
 /** The handle withContextFreeTx passes: the one transaction kind that can enter a user it just inserted (R4). */
 export type ContextFreeTx = Tx & { enterNewUser(id: string): Promise<void> };
 type Kind = 'withSession' | 'withSystem' | 'withContextFreeTx' | 'withOperatorTx' | 'withAuthSession' | 'withSignInTx';
+/** The pool each wrapper draws from, named in the lost-connection report. Total over Kind: a new wrapper kind does not compile without one. */
+const POOL_OF_KIND: Record<Kind, PoolName> = { withSession: 'app', withAuthSession: 'auth', withSignInTx: 'auth', withContextFreeTx: 'auth', withSystem: 'worker', withOperatorTx: 'operator' };
 
 export class NestedContextError extends Error {
   constructor(inner: Kind, outer: Kind) {
@@ -145,7 +148,7 @@ async function inTransaction<T>(kind: Kind, getPool: () => pg.Pool, setup: (clie
       }) as AuthClient['query'],
     },
   };
-  let broken = false;
+  const broken = { failed: false, error: undefined as unknown };
   try {
     return await active.run(store, async () => {
       await client.query('BEGIN');
@@ -182,14 +185,16 @@ async function inTransaction<T>(kind: Kind, getPool: () => pg.Pool, setup: (clie
         if (done.command !== 'COMMIT') throw new TransactionAborted();
         return out;
       } catch (e) {
-        // a backend that cannot roll back is destroyed, not returned to the pool
-        await client.query('ROLLBACK').catch(() => { broken = true; });
+        // A backend that cannot roll back is destroyed, not returned to the pool: release gets the ROLLBACK error itself, and the
+        // lost-connection channel hears of it once (type and SQLSTATE only). The caller still gets `e`, unchanged and by identity.
+        await client.query('ROLLBACK').catch((r: unknown) => { broken.failed = true; broken.error = r; });
         throw e;
       }
     });
   } finally {
     store.live = false;
-    client.release(broken ? new Error('rollback failed') : undefined);
+    if (broken.failed) rollbackFailed(POOL_OF_KIND[kind], client, broken.error);
+    client.release(broken.failed ? (broken.error instanceof Error ? broken.error : new Error('rollback failed')) : undefined);
   }
 }
 

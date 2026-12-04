@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { callArguments, stripComments } from './sql-text.mjs';
 
 // Custom rules the boundaries plugin cannot express (ARCH §2.1, SECURITY A-39, A-40).
 // All of them are enabled from generate.mjs; none is configured by hand.
@@ -108,16 +109,40 @@ const noComputedImport = {
 // SET LOCAL ROLE | SESSION AUTHORIZATION, and set_config() unless its third argument is the literal true.
 // Other SET LOCAL, SET TRANSACTION and SET CONSTRAINTS pass (transaction-scoped).
 const SLOT = '\u0000';
-const SESSION_SET = /(^|;)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)/i;
+// POLY-131 W1: a statement start is also the text after BEGIN, THEN, ELSE, LOOP or DO (a PL/pgSQL body is one statement).
+const SESSION_SET = /(^|;|\b(?:BEGIN|THEN|ELSE|LOOP|DO)\b|\bEXECUTE\s+E?'|\$(?:[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$)\s*(RESET\s+\S|SET\s+(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)\S|SET\s+LOCAL\s+(ROLE|SESSION\s+AUTHORIZATION)\b)/i;
+const SET_CONFIG = /(?<![A-Za-z0-9_$])"?set_config"?\s*\(/gi;
+const UESCAPE_CALL = /U&"(?:[^"]|"")*"(?:\s*UESCAPE\s*'[^']')?\s*[(.]/i;
+// POLY-131 S4 + W3: every set_config call is visited (a nested one too). It needs exactly three top-level arguments, the third the
+// bare literal true, and a first argument that is not the role or session_authorization setting.
 const setConfigNotLocal = (text) => {
-  for (const m of text.matchAll(/set_config\s*\(([^)]*)\)/gi)) {
-    const third = m[1].split(',').slice(2).join(',').trim();
-    if (!/^(true|'true')$/i.test(third)) return true;
+  if (UESCAPE_CALL.test(text)) return true;
+  for (const m of text.matchAll(SET_CONFIG)) {
+    const args = callArguments(text, m.index + m[0].length - 1);
+    if (args === null || args.length !== 3) return true;
+    if (/^'\s*(role|session_authorization)\s*'$/i.test(args[0].trim())) return true;
+    if (!/^(true|'true')$/i.test(args[2].trim())) return true;
+  }
+  return false;
+};
+// LX-3 (seceng ruling R6): the quote-reading setting is refused where it is set: after SET (LOCAL, SESSION, ALTER ... SET), quoted or
+// not, and as the literal first argument of the settings function.
+const SCS_SET = /\bSET\s+(?:(?:LOCAL|SESSION)\s+)?"?standard_conforming_strings"?/i;
+const scsViaSetConfig = (text) => {
+  for (const m of text.matchAll(SET_CONFIG)) {
+    const args = callArguments(text, m.index + m[0].length - 1);
+    if (args !== null && /^'\s*standard_conforming_strings\s*'$/i.test(args[0].trim())) return true;
   }
   return false;
 };
 const sqlText = (node) =>
   node.type === 'TemplateLiteral' ? node.quasis.map((q) => q.value.cooked ?? '').join(SLOT) : staticValue(node);
+// POLY-131 W2: a concatenation is folded; a part that is not a literal becomes a slot.
+const foldSql = (node) =>
+  node.type === 'BinaryExpression' && node.operator === '+' ? foldSql(node.left) + foldSql(node.right)
+    : node.type === 'Literal' && typeof node.value === 'string' ? node.value
+    : node.type === 'TemplateLiteral' ? sqlText(node)
+    : SLOT;
 const SQL_CALLS = new Set(['raw', 'query', 'execute', 'unsafe']);
 const calleeName = (c) => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? c.property.name : null);
 const objectName = (c) => (c.type === 'MemberExpression' && c.object.type === 'Identifier' ? c.object.name : null);
@@ -130,10 +155,14 @@ const noSessionSet = {
   create(context) {
     const mode = context.options[0]?.mode ?? 'all';
     const test = (node, text) => {
-      // Comments are stripped first so a leading "-- note" or "/* c */" cannot hide the statement. No /m flag:
-      // a line that merely starts with SET inside UPDATE ... SET must not match.
-      if (text !== null) text = text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
-      if (text !== null && (SESSION_SET.test(text) || setConfigNotLocal(text))) {
+      // Comments are stripped first (quote-aware, sql-text.mjs) so a leading "-- note" or "/* c */" cannot hide the statement and a
+      // marker inside a string cannot hide the rest. No /m flag: a line that merely starts with SET inside UPDATE ... SET must not match.
+      if (text === null) return;
+      text = stripComments(text);
+      if (SCS_SET.test(text) || scsViaSetConfig(text)) {
+        // Refused only where it is set (seceng ruling R6): prose that merely names the setting passes.
+        context.report({ node, message: 'Session-level SET is refused (ARCH §3.3, SECURITY A-39): standard_conforming_strings must not be changed, it changes how this lint reads quotes.' });
+      } else if (SESSION_SET.test(text) || setConfigNotLocal(text)) {
         context.report({ node, message: 'Session-level SET is refused (ARCH §3.3, SECURITY A-39); use SET LOCAL inside the transaction.' });
       }
     };
@@ -151,7 +180,7 @@ const noSessionSet = {
         const name = calleeName(node.callee);
         if (!SQL_CALLS.has(name) || !node.arguments[0]) return;
         const a = node.arguments[0];
-        if (a.type === 'Literal' || a.type === 'TemplateLiteral') test(a, sqlText(a));
+        if (a.type === 'Literal' || a.type === 'TemplateLiteral' || a.type === 'BinaryExpression') test(a, foldSql(a));
       },
     };
   },
@@ -429,8 +458,84 @@ const confinedMember = {
   },
 };
 
+// ---- POLY-131: HTML-injection sinks (SECURITY C-41, H-1 to H-7) ---------------------------------------------------------
+// Refused in every product source file and every .svelte file; inline config is inert there (generate.mjs), so no disable comment lifts it.
+// A sink NAME as a string anywhere, an object key, an assignment target, a call, `document.write` through any path, and an alias of
+// `document`. A key built at run time, or a sink reached through a library, cannot be seen (H-8): C-07 stands in.
+const SINK_NAMES = new Set(['innerHTML', 'outerHTML', 'srcdoc', 'insertAdjacentHTML', 'setHTMLUnsafe', 'createContextualFragment']);
+const WRITE_ONLY_NAMES = new Set(['innerHTML', 'outerHTML', 'srcdoc']);
+// a string made only of literals joined by + or .concat(); null when any part is not static
+const fold = (node) => {
+  if (!node) return null;
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    const l = fold(node.left);
+    const r = l === null ? null : fold(node.right);
+    return r === null ? null : l + r;
+  }
+  if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && node.callee.property.name === 'concat') {
+    let s = fold(node.callee.object);
+    for (const a of node.arguments) s = s === null ? null : ((v) => (v === null ? null : s + v))(fold(a));
+    return s;
+  }
+  return null;
+};
+const memberName = (m) => (m.computed ? fold(m.property) : m.property.type === 'Identifier' ? m.property.name : null);
+const DOCUMENT_NAMES = new Set(['document', 'ownerDocument', 'contentDocument']);
+// the document itself, a path ending in one of its names, or the result of document.open() (F4)
+const isDocument = (n) =>
+  n.type === 'Identifier' ? n.name === 'document'
+    : n.type === 'MemberExpression' ? DOCUMENT_NAMES.has(memberName(n))
+    : n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && memberName(n.callee) === 'open' && isDocument(n.callee.object);
+const DESTRUCTURED = new Set([...SINK_NAMES, 'document', 'ownerDocument', 'contentDocument', 'write', 'writeln']);
+
+const noHtmlSink = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const report = (node, what) => context.report({ node, message: `${what} writes or parses unsanitised HTML (SECURITY C-41); build the node with the DOM, or sanitise first.` });
+    const check = (node, value) => {
+      if (value !== null && SINK_NAMES.has(value)) report(node, `The name ${value}`);
+    };
+    return {
+      Literal: (node) => typeof node.value === 'string' && check(node, node.value),
+      TemplateLiteral: (node) => node.expressions.length === 0 && check(node, node.quasis[0].value.cooked ?? null),
+      BinaryExpression(node) {
+        if (node.operator === '+' && node.parent.type !== 'BinaryExpression') check(node, fold(node));
+      },
+      CallExpression(node) {
+        const c = node.callee;
+        if (c.type !== 'MemberExpression') return;
+        if (c.property.name === 'concat' && !c.computed) check(node, fold(node));
+        const n = memberName(c);
+        if ((n === 'write' || n === 'writeln') && isDocument(c.object)) report(node, `document.${n}`);
+      },
+      MemberExpression(node) {
+        const n = memberName(node);
+        if (n === null) return;
+        const p = node.parent;
+        const assigned = p.type === 'AssignmentExpression' && p.left === node;
+        if (SINK_NAMES.has(n) && (!WRITE_ONLY_NAMES.has(n) || assigned) && !node.computed) report(node, `The property ${n}`);
+      },
+      Property(node) {
+        // F4: an object pattern may not pull out the document, write, writeln or a sink name
+        if (node.parent.type === 'ObjectPattern' && !node.computed && node.key.type === 'Identifier' && DESTRUCTURED.has(node.key.name)) report(node.key, `Destructuring ${node.key.name}`);
+        if (node.parent.type !== 'ObjectExpression' || node.computed) return;
+        if (node.key.type === 'Identifier' && SINK_NAMES.has(node.key.name)) report(node.key, `The key ${node.key.name}`);
+      },
+      VariableDeclarator(node) {
+        if (node.init && isDocument(node.init)) report(node, 'An alias of document');
+      },
+      AssignmentExpression(node) {
+        if (isDocument(node.right)) report(node, 'An alias of document');
+      },
+    };
+  },
+};
+
 export default {
   rules: {
+    'no-html-sink': noHtmlSink,
     'confined-module': confinedModule,
     'reserved-literal': reservedLiteral,
     'confined-member': confinedMember,

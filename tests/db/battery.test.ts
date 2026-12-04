@@ -14,6 +14,7 @@ const SID = '22222222-2222-4222-8222-222222222222';
 let db: string;
 let m: any;
 let auth: any;
+let st: any; // db/startup: the pool settings and close (apps-only entry, POLY-131 N3)
 
 const q = (tx: any, text: string, p?: unknown[]) => auth.clientOf(tx).query(text, p).then((r: any) => r.rows);
 const tenant = (uid: string, fn: (tx: any) => Promise<any>) => tenantBy(m, db, SID)(uid, fn);
@@ -53,14 +54,14 @@ beforeAll(async () => {
     INSERT INTO public.qa_canary_rls (owner_user_id) VALUES ('${A}'), ('${B}');
     INSERT INTO public.qa_canary_wc (owner_user_id) VALUES ('${A}'), ('${B}');`, db);
   vi.resetModules();
-  const m0 = await import('../../packages/db/src/index.ts');
-  await m0.close();
+  st = await import('../../packages/db/src/startup.ts');
+  await st.close();
   // S-3: a one-connection pool, so every checkout is the same dirty backend (the pid assertions stay as the second check)
-  m0.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 1 });
+  st.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 1 });
   m = await import('../../packages/db/src/index.ts');
   auth = await import('../../packages/db/src/auth.ts');
 });
-afterAll(async () => { await m?.close?.(); await auth?.close?.(); });
+afterAll(async () => { await st?.close?.(); });
 
 describe('inversion self-test (criterion 1)', () => {
   it('an unprotected canary leaks tenant B to tenant A; the protected twin does not (the probe has teeth)', async () => {
