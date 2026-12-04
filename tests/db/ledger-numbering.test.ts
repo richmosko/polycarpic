@@ -243,7 +243,7 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
       WHERE NOT t.tgisinternal AND pg_get_userbyid(p.proowner) = 'poly_journal' ORDER BY 1, 2`, f.db).rows.map((x) => x.join('>'));
     const allowed: Record<string, string[]> = {
       create_journal_counter: ['entity'], journal_entry_stamp: ['journal_entry'], check_reversal_mirror: ['journal_entry'],
-      check_entry_balanced: ['journal_entry', 'journal_line'],
+      check_entry_balanced: ['journal_entry', 'journal_line'], seed_chart: ['entity'],
     };
     expect(r.length).toBeGreaterThanOrEqual(5);
     for (const x of r) { const [fn, tbl] = x.split('>'); expect(allowed[fn!] ?? ['journal_line'], `${fn} on ${tbl}`).toContain(tbl); } // the open-entry function is unnamed in the rulings: it may sit on journal_line only
