@@ -146,6 +146,14 @@ There is no write row: no user action writes the counter, and its write refusals
 
 **R10. X1 checked against the tree (c58ef664).** No login role can set or clear `purged_at` today: `poly_app` holds `INSERT (type_id, name, tax_classification, self_user_id)` and `UPDATE (name, tax_classification)` on `entity`; `poly_govern` holds `INSERT (type_id, name, self_user_id)` and `UPDATE (founding_owner_user_id)` under a `WITH CHECK (false)` policy; and the tombstone CHECK ties `purged_at` to a nulled name, type and classification. Only the owner and the superuser can write it (R-1). A pgTAP pin is a condition of this loop: no role other than `poly_owner` holds INSERT or UPDATE on `entity.purged_at` (column privileges, both ways), so the grant POLY-114 adds to `poly_purge` is a visible, reviewed change.
 
+**R11. The backfill's temporary entity read (arch-ruling Q2, 441af7fe): accepted, with conditions.** `migrate.ts` applies every pending migration in one transaction, so the grant and the policy exist only inside it; no other session ever sees them. The alternative, the owner writing the rows, is worse: under FORCE RLS `poly_owner` would need a permanent INSERT policy on the counter, which is a second INSERT path that stays. Conditions:
+- the grant is column-exact, `SELECT (id, purged_at) ON public.entity TO poly_journal`, and the policy is `FOR SELECT TO poly_journal USING (purged_at IS NULL)`, not `USING (true)`;
+- the backfill is one `INSERT … SELECT id, 0 FROM public.entity WHERE purged_at IS NULL` under `SET ROLE poly_journal`, through the counter's INSERT policy, with **no `ON CONFLICT`**: no counter row can exist before this file, so a conflict means something is wrong and must fail the migration;
+- the policy is dropped and the grant revoked in the same file, before it ends, and the file ends on `poly_owner`; the migration file check passes unmodified;
+- the migration test asserts the end state: `has_column_privilege('poly_journal', 'public.entity', c, 'SELECT')` false for every column, no policy on `public.entity` names `poly_journal`, and exactly one counter row at 0 per live entity and none per tombstone. Mutant: the REVOKE or the DROP POLICY removed → red.
+
+The counter-creation trigger `ENABLE ALWAYS` and the `P0002` refusal for a missing counter match R3. One consequence to keep in view: a data-only restore run without `--disable-triggers` would make counter rows from the entity COPY and then collide on the counter COPY (`23505`). That fails loudly, which is the right failure; devops covers it with B3.
+
 ## Bubble-up for the lead
 
 - **B1.** §2 and §5's manager pre-check are new to ARCH and SECURITY; both go into the docs when you release the doc edits.
