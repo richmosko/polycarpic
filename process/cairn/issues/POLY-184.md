@@ -18,23 +18,23 @@ Follow-ups from POLY-143 and POLY-186. Scope set by the Principal on 2026-12-03:
 
 ## A. Catch CI failures locally
 
-- [ ] `pnpm pre-pr` builds the image and runs `infra/ci/image.sh check` against it, or says by name that it did not.
-- [ ] A check finds every workflow that calls a shared `infra/ci` script and compares their setup steps (`tests/ci/shared-script-setup.test.ts` covers `image.sh`; extend it to the other shared scripts or state why not).
-- [ ] A check, or a pre-pr step, runs the tests that read a changed file by name (the POLY-100 pin test read `build.yml` as text and missed a host `node` call in the privileged job).
-- [ ] `/finish-feature` skips the cairn suite when `pnpm pre-pr` was green on the same sha (the skill's text is pinned by tests: red test first). Agreed by the Principal, 2026-12-03.
-- [ ] ESLint covers `tests/ci` and `tests/db`.
-- [ ] `tests/db/web-server-limits.test.ts` builds `@poly/web` itself or fails by name when the build is missing.
-- [ ] `process/cairn/reviews/POLY-150/build-review.md` line 157 no longer quotes a dummy secret.
-- [ ] `infra/ci/slot-waits.mjs` line 2: the usage comment shows the three arguments the script takes.
-- [ ] A test pins that pre-pr's `full log:` line sits inside each failed step's own section.
-- [ ] WORKFLOW's CI-dispatch note says a second `workflow_dispatch` on a branch cancels the first.
+- [x] `pnpm pre-pr` builds the image and runs `infra/ci/image.sh check` against it, or says by name that it did not.
+- [x] A check finds every workflow that calls a shared `infra/ci` script and compares their setup steps (`tests/ci/shared-script-setup.test.ts` covers `image.sh`; extend it to the other shared scripts or state why not).
+- [x] A check, or a pre-pr step, runs the tests that read a changed file by name (the POLY-100 pin test read `build.yml` as text and missed a host `node` call in the privileged job).
+- [x] `/finish-feature` skips the cairn suite when `pnpm pre-pr` was green on the same sha (the skill's text is pinned by tests: red test first). Agreed by the Principal, 2026-12-03.
+- [x] ESLint covers `tests/ci` and `tests/db`.
+- [x] `tests/db/web-server-limits.test.ts` builds `@poly/web` itself or fails by name when the build is missing.
+- [x] `process/cairn/reviews/POLY-150/build-review.md` line 157 no longer quotes a dummy secret.
+- [x] `infra/ci/slot-waits.mjs` line 2: the usage comment shows the three arguments the script takes.
+- [x] A test pins that pre-pr's `full log:` line sits inside each failed step's own section.
+- [x] WORKFLOW's CI-dispatch note says a second `workflow_dispatch` on a branch cancels the first.
 
 ## B. Shorter CI runs
 
 - [ ] The `image` job (867 to 899 s on POLY-143's last runs) is shorter, with before and after figures from CI; any check removed or narrowed has seceng's review and the Principal's word first.
-- [ ] `deploy-real` (775 s on run 47193564807; its "Real deploy" step about 600 s) is shorter, or the decision to leave it is recorded with the reason; same rule for any check removed.
-- [ ] Buildx cache for the image jobs in `ci.yml`, or the reason it is refused. The privileged `build` job in `build.yml` keeps `no-cache` and gains no step.
-- [ ] The limit-tests e2e leg (138 s in CI for 3 tests; 82 to 107 s before): the setup cost is found and cut, or explained.
+- [x] `deploy-real` (775 s on run 47193564807; its "Real deploy" step about 600 s) is shorter, or the decision to leave it is recorded with the reason; same rule for any check removed.
+- [x] Buildx cache for the image jobs in `ci.yml`, or the reason it is refused. The privileged `build` job in `build.yml` keeps `no-cache` and gains no step.
+- [x] The limit-tests e2e leg (138 s in CI for 3 tests; 82 to 107 s before): the setup cost is found and cut, or explained.
 
 ## Comments
 
