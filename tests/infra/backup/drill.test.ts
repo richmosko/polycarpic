@@ -3,8 +3,8 @@
 // asserts each FAIL id. The set is the globalSetup's real one (backup.sh, archive-wal.sh), planted into fake-b2 per run.
 //
 // Pins 34-35 (test-plan.md): output lines are `PASS|FAIL|SKIP <id> <text>`; the last line `DRILL PASSED` (0), `DRILL PASSED WITH SKIPS: <ids>` (3) or
-// `DRILL FAILED: <ids>` (1); usage 2. Today's schema has no ledger, so DR9 is SKIP and the happy run is exit 3. DR8 is PASS when neither public.session nor
-// app.session_handle exists. DR10 (architect, POLY-99.md @ e585d393) runs on a probe object `<instance>/drill/probe-<UTC TS>` the drill uploads with the box
+// `DRILL FAILED: <ids>` (1); usage 2. The stack carries a seeded ledger (ledger-seed.ts, POLY-107e): DR9 is PASS on both restored instances and DR12 (the hash
+// chain, POLY-109) is SKIP, so the happy run is exit 3 `DRILL INCOMPLETE: not checked: DR12`. DR8 counts the one planted session. DR10 (architect, POLY-99.md @ e585d393) runs on a probe object `<instance>/drill/probe-<UTC TS>` the drill uploads with the box
 // key, never on a backup object: DELETE, `PUT ?retention` and `PUT ?object-lock` must be refused; a plain PUT over the probe's name passes only if the ORIGINAL
 // version (by fileId) still downloads with its original sha256. The drill must continue past a failed check so one run reports every FAIL id.
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,14 +17,14 @@ import { type Fake, attachFake } from './uploader.ts';
 
 let s: Stack, fake: Fake, lap: Laptop;
 let setupError: string | null = null;
-let SET: Files = {}, WAL: Files = {}, B: Files = {};
+let SET: Files = {}, WAL: Files = {}, B: Files = {}, FSET: Files = {}, FWAL: Files = {};
 let boxCred = '';
 let lastFault: { fresh: string; dumpName: string } | null = null;
 
 beforeAll(() => {
   try {
     s = attach(); fake = attachFake(); lap = laptop(s, fake);
-    ({ A: SET, WAL, B } = fixtures());
+    ({ A: SET, WAL, B, F: FSET, WALF: FWAL } = fixtures());
     boxCred = join(lap.dir, 'box-credential');
     writeFileSync(boxCred, `${KEY_ID}\n${APP_KEY}\n`); chmodSync(boxCred, 0o600);
   } catch (e) { setupError = String((e as Error).message); }
@@ -36,16 +36,21 @@ afterEach(() => { const ids = lap.scratches(); if (ids.length) sh('docker', ['rm
 const tsOf = (n: string) => /-(\d{8}T\d{6}Z)\.age$/.exec(n)![1]!;
 const TS0 = () => tsOf(Object.keys(SET)[0]!);
 /** plant the set (as the uploader leaves it) and the WAL; `rename` maps each set name, `replace` swaps the bytes of one kind, `siblingWrong` names kinds whose sibling lies */
-function plant(o: { rename?: (n: string) => string; replace?: Record<string, Buffer>; siblingWrong?: string[]; uploadedMs?: number } = {}) {
-  const up = o.uploadedMs ?? tsToMs(TS0()) + 60_000;
+function plant(o: { rename?: (n: string) => string; replace?: Record<string, Buffer>; siblingWrong?: string[]; uploadedMs?: number; set?: Files; wal?: Files } = {}) {
+  const set = o.set ?? SET, wal = o.wal ?? WAL;
+  const up = o.uploadedMs ?? tsToMs(tsOf(Object.keys(set)[0]!)) + 60_000;
   const rn = o.rename ?? ((n: string) => n);
-  for (const [n, b] of Object.entries(SET)) {
+  for (const [n, b] of Object.entries(set)) {
     const kind = n.split('-')[0]!;
     plantObject(fake, s.major, 'dump', rn(n), o.replace?.[kind] ?? b, up, { sibling: o.siblingWrong?.includes(kind) ? 'wrong' : true });
   }
-  for (const [n, b] of Object.entries(WAL)) plantObject(fake, s.major, 'wal', n, b, up);
+  for (const [n, b] of Object.entries(wal)) plantObject(fake, s.major, 'wal', n, b, up);
 }
 const DRILL = (extra: string[] = []) => ['--identity', lap.identity, '--read-credential', lap.credential, '--bucket', 'poly-test-bucket', '--box-credential', boxCred, '--instance', INSTANCE, ...extra];
+/** `--before` two minutes after a set's <TS>: R15a's T. The seed's last entry is posted just before that set's backup, so it is inside the 20-minute window whatever the suite's wall clock. */
+const beforeOf = (set: Files) => ['--before', new Date(tsToMs(tsOf(Object.keys(set)[0]!)) + 120_000).toISOString().replace(/\.\d+Z$/, 'Z')];
+/** every result line of one id, in order (DR9 has one per instance) */
+const lines = (out: string, id: string) => out.split('\n').flatMap((l) => { const m = new RegExp(`^(PASS|FAIL|SKIP) ${id} ?(.*)$`).exec(l); return m ? [{ kind: m[1]!, text: m[2]! }] : []; });
 const checks = (out: string) => Object.fromEntries(out.split('\n').flatMap((l) => { const m = /^(PASS|FAIL|SKIP) (DR\d+) ?(.*)$/.exec(l); return m ? [[m[2]!, { kind: m[1]!, text: m[3]! }]] : []; }));
 const last = (out: string) => out.trim().split('\n').pop() ?? '';
 
@@ -62,15 +67,25 @@ describe('drill.sh usage and hygiene (R8)', () => {
   });
 });
 
-describe('drill.sh on the real set (R8: DR1-DR11, the last line, --report): two real runs', () => {
-  it('the happy run: PASS on DR1-DR8, DR10, DR11; SKIP DR9 (no ledger yet) -> `DRILL INCOMPLETE: not checked: DR9`, exit 3; --report writes the markdown the lead files; the probe is the only new object', () => {
+describe('drill.sh on the real set (R8: DR1-DR12, the last line, --report): two real runs', () => {
+  it('the happy run, on the seeded ledger: PASS on DR1-DR11 with DR9 PASS on BOTH instances; SKIP DR12 (no hash chain yet) -> `DRILL INCOMPLETE: not checked: DR12`, exit 3; --report writes the markdown the lead files; the probe is the only new object', () => {
     plant();
     const report = join(lap.dir, 'drill-report.md');
-    const r = lap.run('drill.sh', DRILL(['--report', report]));
+    const before = beforeOf(SET);
+    const r = lap.run('drill.sh', DRILL(['--report', report, ...before]));
     const c = checks(r.out);
-    expect({ code: r.code, last: last(r.out), err: r.err.slice(-300) }).toEqual({ code: 3, last: 'DRILL INCOMPLETE: not checked: DR9', err: expect.any(String) }); // F6(b): a skipped check is not a pass
+    expect({ code: r.code, last: last(r.out), err: r.err.slice(-300) }).toEqual({ code: 3, last: 'DRILL INCOMPLETE: not checked: DR12', err: expect.any(String) }); // F6(b): a skipped check is not a pass
     for (const id of ['DR1', 'DR2', 'DR3', 'DR4', 'DR5', 'DR6', 'DR7', 'DR8', 'DR10', 'DR11']) expect(c[id]?.kind, `${id}: ${JSON.stringify(c[id])}`).toBe('PASS');
-    expect(c.DR9?.kind).toBe('SKIP');
+    // R15a: --before at a fixed offset is allowed only if the run still selects the planted set and recovers the base through its WAL: DR4 passes, and the report names that set and the cutoff
+    expect(c.DR4?.kind, `DR4: ${JSON.stringify(c.DR4)}`).toBe('PASS');
+    // R15: one DR9 line per instance, each PASS with its counts (2 entities, 7 entries, 16 lines: a correction and a tombstoned entity in the seed), every sub-check named in the PASS text, the newest entry's time
+    const dr9 = lines(r.out, 'DR9');
+    expect(dr9.map((l) => l.kind)).toEqual(['PASS', 'PASS']);
+    const COUNTS = '2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 18 ledger triggers armed; newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ';
+    expect(dr9.find((l) => /^"?dump: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?dump: ${COUNTS}"?$`));
+    expect(dr9.find((l) => /^"?base: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?base: ${COUNTS} \\(\\d+ min before ${before[1]}\\)"?$`)); // L5 on the base only, T named
+    expect(c.DR12?.kind).toBe('SKIP');
+    expect(c.DR12?.text).toMatch(/no hash chain yet \(C-24, POLY-109\)/);
     expect(c.DR8?.text, 'DR8 counts the one session the stack planted').toMatch(/\b1 sessions? counted/);
     expect(existsSync(report)).toBe(true);
     const md = readFileSync(report, 'utf8');
@@ -83,7 +98,9 @@ describe('drill.sh on the real set (R8: DR1-DR11, the last line, --report): two 
     expect(md).not.toContain(`${INSTANCE}/`);
     expect(md).not.toMatch(/\b[a-z0-9_-]+\/\d{2}\/(dump|wal|premigration)\//);
     for (const n of Object.keys(SET)) { expect(md).toContain(tsOf(n)); expect(md).toMatch(new RegExp(`\\b${n.split('-')[0]}\\b`)); expect(md).not.toContain(n); }
-    for (const id of ['DR1', 'DR2', 'DR3', 'DR4', 'DR5', 'DR6', 'DR7', 'DR8', 'DR9', 'DR10', 'DR11']) expect(md).toContain(id);
+    for (const id of ['DR1', 'DR2', 'DR3', 'DR4', 'DR5', 'DR6', 'DR7', 'DR8', 'DR9', 'DR10', 'DR11', 'DR12']) expect(md).toContain(id);
+    expect(md).toContain(before[1]!); // the cutoff the restore aimed at
+    expect(md).toContain(tsOf(Object.keys(SET)[0]!)); // and the set it selected
     expect(lap.dockerCalls().filter((l) => /^run /.test(l)).every((l) => /(^| )--rm( |$)/.test(l))).toBe(true); // an interrupted drill cannot leave a scratch behind
     expect(lap.scratches()).toEqual([]); // scratch containers are removed on exit
     const st = fake.store();
@@ -204,14 +221,14 @@ describe('F6(a): a check that did not run fails the verdict, whichever way it we
     expect(last(r.out)).toMatch(/^DRILL FAILED: .*\bDR10\b/);
     expect(r.out + r.err).toMatch(/DR10 did not run/);
   }, 300_000);
-  it('F8: a mutant that replaces DR10\'s block with `res SKIP DR10 "probe not run"`, on an otherwise clean real run, ends `DRILL FAILED: DR10` (exit 1): a SKIP on a run with no failure is itself a failure unless it is DR9; the happy run still ends `DRILL INCOMPLETE: not checked: DR9`', () => {
+  it('F8: a mutant that replaces DR10\'s block with `res SKIP DR10 "probe not run"`, on an otherwise clean real run, ends `DRILL FAILED: DR10` (exit 1): a SKIP on a run with no failure is itself a failure unless it is DR9; the happy run still ends `DRILL INCOMPLETE: not checked: DR12`', () => {
     plant();
     const m = lap.mutantInfra('drill.sh', /^if \[ "\$prc" != 0 \]; then[\s\S]*?^fi$/m, 'res SKIP DR10 "probe not run"');
-    const r = lap.run('drill.sh', DRILL(), { infra: m });
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: m });
     const c = checks(r.out);
     expect(c.DR10).toMatchObject({ kind: 'FAIL', text: expect.stringContaining('skipped without a failure') }); // the verdict turns the SKIP into a FAIL line
     expect(r.out).toMatch(/^SKIP DR10 probe not run$/m); // and the mutant did what it says
-    expect(Object.entries(c).filter(([id, v]) => id !== 'DR10' && id !== 'DR9' && v.kind === 'FAIL')).toEqual([]); // no other failure to hide behind
+    expect(Object.entries(c).filter(([id, v]) => id !== 'DR10' && v.kind === 'FAIL')).toEqual([]); // no other failure to hide behind
     expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: expect.stringMatching(/^DRILL FAILED: .*\bDR10\b/) });
   }, 600_000);
   it('a mutant whose DR5/DR6 loop silently skips the BASE instance, while both restores succeed, ends `DRILL FAILED` naming DR5 and DR6 (one result per instance is required)', () => {
@@ -224,3 +241,75 @@ describe('F6(a): a check that did not run fails the verdict, whichever way it we
   }, 600_000);
 });
 
+describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real run on the seeded stack', () => {
+  const DROP = 'DROP TABLE public.journal_line, public.journal_entry, public.entity_journal_counter, public.ledger_account CASCADE';
+  const inDump = (q: string) => `docker exec "$SC_DUMP" psql -U postgres -X -d polycarpic -c "${q}" > /dev/null`;
+  const inBase = (q: string) => `docker exec "$SC_BASE" psql -U postgres -X -d polycarpic -c "${q}" > /dev/null`;
+  const DUMP_LINE = /^(\s*)if restore_dump; then SC_DUMP=\$SC; else SC_DUMP=''; fi\s*$/m;
+  const BASE_LINE = /^(\s*)if restore_base; then SC_BASE=\$SC; else SC_BASE=''; fi\s*$/m;
+  const inst = (dr9: Array<{ kind: string; text: string }>, which: string) => dr9.find((l) => new RegExp(`^"?${which}: `).test(l.text));
+
+  it('SOURCE-SIDE FAULT: journal_entry_90_append_only disabled in the source before the backup, and a hash-chain table present: DR9 FAIL on BOTH instances naming it with mode D; DR12 FAIL; no other sub-check; `DRILL FAILED: DR9 DR12`, exit 1', () => {
+    plant({ set: FSET, wal: FWAL });
+    const r = lap.run('drill.sh', DRILL(beforeOf(FSET)));
+    const c = checks(r.out);
+    const dr9 = lines(r.out, 'DR9');
+    expect(dr9.map((l) => l.kind), r.out.slice(-1800)).toEqual(['FAIL', 'FAIL']);
+    for (const which of ['dump', 'base']) {
+      const l = inst(dr9, which);
+      expect(l?.text, JSON.stringify(dr9)).toMatch(/\bL4\b/);
+      expect(l?.text).toMatch(/journal_entry_90_append_only[^,;]*\bD\b/); // the mode found: the non-default mode travelled through the dump's post-data and the base backup
+      expect(l?.text).not.toMatch(/\bL[0-3]\b|\bL5\b/); // nothing else is wrong with the ledger
+      expect(l?.text).not.toMatch(/journal_entry_(05|91|10|20|30)_/); // and no other trigger is named
+    }
+    expect(c.DR4?.kind, `DR4: ${JSON.stringify(c.DR4)}`).toBe('PASS'); // the run selected the faulted set and recovered its base through its WAL
+    expect(c.DR12?.kind).toBe('FAIL');
+    expect(c.DR12?.text).toContain('a hash-chain table exists but the chain verifier is not in this drill');
+    expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: expect.stringMatching(/^DRILL FAILED: (?=.*\bDR9\b)(?=.*\bDR12\b)/) });
+  }, 600_000);
+
+  it('the dump instance not restored (pg_restore fails): FAIL DR8 beside `FAIL DR9 "dump: no restored instance to check"`; the base line still runs and PASSES', () => {
+    plant();
+    const m = lap.mutantInfra('backup/restore-lib.sh', /pg_restore -U postgres --create -d postgres/, 'false');
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: m });
+    const dr9 = lines(r.out, 'DR9');
+    expect(dr9, r.out.slice(-1500)).toHaveLength(2);
+    expect(inst(dr9, 'dump')).toMatchObject({ kind: 'FAIL', text: expect.stringContaining('dump: no restored instance to check') });
+    expect(inst(dr9, 'base')?.kind).toBe('PASS');
+    expect(checks(r.out).DR8?.kind).toBe('FAIL');
+    expect(r.code).toBe(1);
+    expect(last(r.out)).toMatch(/^DRILL FAILED: (?=.*\bDR8\b)(?=.*\bDR9\b)/);
+  }, 600_000);
+
+  it('F8: a DR9 block that always prints SKIP, on a run where the ledger exists, ends `DRILL FAILED: DR9` (exit 1), the SKIP itself turned into a FAIL', () => {
+    plant();
+    const m = lap.mutantInfra('drill.sh', /elif \[ "\$hasl_dump" = 0 \] && \[ "\$hasl_base" = 0 \]; then/, 'elif true; then');
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: m });
+    const dr9 = lines(r.out, 'DR9');
+    expect(r.out).toMatch(/^SKIP DR9 /m); // the mutant did what it says
+    expect(dr9.some((l) => l.kind === 'FAIL' && /skipped without a failure/.test(l.text)), JSON.stringify(dr9)).toBe(true);
+    expect(Object.entries(checks(r.out)).filter(([id, v]) => id !== 'DR9' && v.kind === 'FAIL')).toEqual([]);
+    expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: expect.stringMatching(/^DRILL FAILED: .*\bDR9\b/) });
+  }, 600_000);
+
+  it('F8, the SKIP that is allowed: the four ledger tables absent on BOTH restored instances (a --before older than the migration) -> SKIP DR9 on each line, accepted; the run ends `not checked` with DR9 and DR12, exit 3, no FAIL', () => {
+    plant();
+    let m = lap.mutantInfra('drill.sh', DUMP_LINE, `$1if restore_dump; then SC_DUMP=$SC; else SC_DUMP=''; fi; [ -z "$SC_DUMP" ] || ${inDump(DROP)}`);
+    m = lap.mutantInfraFrom(m, 'drill.sh', BASE_LINE, `$1if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi; [ -z "$SC_BASE" ] || ${inBase(DROP)}`);
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: m });
+    const dr9 = lines(r.out, 'DR9');
+    expect(dr9.map((l) => l.kind), r.out.slice(-1800)).toEqual(['SKIP', 'SKIP']);
+    expect(Object.entries(checks(r.out)).filter(([, v]) => v.kind === 'FAIL'), r.out.slice(-1800)).toEqual([]);
+    expect({ code: r.code, last: last(r.out) }).toEqual({ code: 3, last: expect.stringMatching(/^DRILL INCOMPLETE: not checked: (?=.*\bDR9\b)(?=.*\bDR12\b)/) });
+  }, 600_000);
+
+  it('the instances must agree: ledger tables absent on the dump instance only -> that line FAILs L0 (`the restored database has no ..., so there is nothing to check`), the base line still checks', () => {
+    plant();
+    const m = lap.mutantInfra('drill.sh', DUMP_LINE, `$1if restore_dump; then SC_DUMP=$SC; else SC_DUMP=''; fi; [ -z "$SC_DUMP" ] || ${inDump(DROP)}`);
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: m });
+    const dr9 = lines(r.out, 'DR9');
+    expect(inst(dr9, 'dump'), r.out.slice(-1800)).toMatchObject({ kind: 'FAIL', text: expect.stringMatching(/the restored database has no .*, so there is nothing to check/) });
+    expect(inst(dr9, 'base')?.kind).toBe('PASS');
+    expect(last(r.out)).toMatch(/^DRILL FAILED: .*\bDR9\b/);
+  }, 600_000);
+});
