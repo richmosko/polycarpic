@@ -418,4 +418,80 @@ describe('F1: a line on a committed entry, one row per caller (the per-caller ta
   });
 });
 
+// Replica mode (security-review "Replica mode" @ 464036c4): the stamp, the two-line check, the mirror check and the balance check are ENABLE ALWAYS, so a
+// superuser who sets session_replication_role = replica meets the same refusals as a direct insert, and the stamp still forces number, actor and txid.
+// Each row plants a forged marker (the superuser can write app.tx_identity) and supplies its own number, actor and created_txid, so on a build where the
+// trigger is origin-only the entry commits. Mutant for each: the trigger back to ENABLE (origin).
+describe('replica mode: the entry triggers fire (ENABLE ALWAYS)', () => {
+  let n = 0;
+  const fresh = async () => { const e = await scratchEntity(f, O); return { e, a: seedAccounts(f.db, e, `rp${++n}`) }; };
+  const ENTRY = `INSERT INTO public.journal_entry (entity_id, posting_date, description, journal_number, actor_kind, actor_id, created_txid, reverses_entry_id)
+    VALUES ($1, '2026-02-01', 'replica', $2, 'user', $3, pg_current_xact_id(), $4) RETURNING id`;
+  const line = (c: { q: any }, id: string, e: string, acct: string, no: number, amt: string) =>
+    c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [id, e, no, acct, amt]);
+  /** A superuser connection in replica mode holding a forged marker for the entity's owner. */
+  const replica = async () => { const c = await openSuper(f.db, O); await c.q(`SET LOCAL session_replication_role = replica`); return c; };
+
+  it('catalog: journal_entry_10_stamp, journal_entry_20_lines, journal_entry_30_mirror and journal_line_20_balanced are tgenabled A', () => {
+    const rows = must(`SELECT t.tgname, t.tgenabled FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgname IN ('journal_entry_10_stamp', 'journal_entry_20_lines', 'journal_entry_30_mirror', 'journal_line_20_balanced') ORDER BY 1`, f.db).rows;
+    expect(rows).toEqual([['journal_entry_10_stamp', 'A'], ['journal_entry_20_lines', 'A'], ['journal_entry_30_mirror', 'A'], ['journal_line_20_balanced', 'A']]);
+  });
+  // Mutant: the stamp left ENABLE: the entry commits with no marker.
+  it('an entry with no user in context: 42501 "no user in context", nothing stored', async () => {
+    const { e } = await fresh();
+    const c = await openSuper(f.db, null);
+    try {
+      await c.q(`SET LOCAL session_replication_role = replica`);
+      expect(await failOf(c.q(ENTRY, [e, 9001, O, null]))).toMatchObject({ code: '42501', message: 'no user in context' });
+    } finally { await c.end(); }
+    expect(Number(one(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${e}'`)[0])).toBe(0);
+  });
+  // Mutant: the stamp left ENABLE: the caller's number, actor and txid stand and the counter does not move.
+  it('with a marker, the stamp still forces the number from the counter, and the entry commits', async () => {
+    const { e, a } = await fresh();
+    const c = await replica();
+    try {
+      const id = (await c.q(ENTRY, [e, 9001, X, null]))[0].id;
+      await line(c, id, e, a.cash, 1, '2.0000'); await line(c, id, e, a.sales, 2, '-2.0000');
+      await c.commit();
+    } finally { await c.end(); }
+    expect(one(`SELECT journal_number, actor_id FROM public.journal_entry WHERE entity_id = '${e}'`)).toEqual(['1', O]);
+    expect(counter(e)).toBe(1);
+  });
+  // Mutant: journal_entry_20_lines left ENABLE: a one-line entry commits.
+  it('a one-line entry: 23514 "journal entry <id> has fewer than two lines" at commit', async () => {
+    const { e, a } = await fresh();
+    const c = await replica();
+    try {
+      const id = (await c.q(ENTRY, [e, 9002, O, null]))[0].id;
+      await line(c, id, e, a.cash, 1, '1.0000');
+      expect(await failOf(c.commit())).toMatchObject({ code: '23514', message: `journal entry ${id} has fewer than two lines` });
+    } finally { await c.end(); }
+    expect(Number(one(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${e}'`)[0])).toBe(0);
+  });
+  // Mutant: journal_line_20_balanced left ENABLE: an unbalanced entry commits.
+  it('an unbalanced entry: 23514 "journal entry <id> is not balanced" at commit', async () => {
+    const { e, a } = await fresh();
+    const c = await replica();
+    try {
+      const id = (await c.q(ENTRY, [e, 9003, O, null]))[0].id;
+      await line(c, id, e, a.cash, 1, '3.0000'); await line(c, id, e, a.sales, 2, '-2.0000');
+      expect(await failOf(c.commit())).toMatchObject({ code: '23514', message: `journal entry ${id} is not balanced` });
+    } finally { await c.end(); }
+    expect(Number(one(`SELECT count(*) FROM public.journal_line WHERE entity_id = '${e}'`)[0])).toBe(0);
+  });
+  // Mutant: journal_entry_30_mirror left ENABLE: a reversal that does not mirror its original commits.
+  it('a reversal that does not mirror its original (balanced, but 5 and -5 against 2 and -2): 23514 "journal entry <id> does not mirror <original>"', async () => {
+    const { e, a } = await fresh();
+    const original = await f.tenant(O, (tx) => postEntry(f, tx, e, [{ account: a.cash, amount: '2.0000' }, { account: a.sales, amount: '-2.0000' }]));
+    const c = await replica();
+    try {
+      const id = (await c.q(ENTRY, [e, 9004, O, original]))[0].id;
+      await line(c, id, e, a.cash, 1, '-5.0000'); await line(c, id, e, a.sales, 2, '5.0000');
+      expect(await failOf(c.commit())).toMatchObject({ code: '23514', message: `journal entry ${id} does not mirror ${original}` });
+    } finally { await c.end(); }
+    expect(Number(one(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${e}'`)[0])).toBe(1);
+  });
+});
+
 void O;
