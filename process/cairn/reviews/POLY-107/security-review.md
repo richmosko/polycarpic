@@ -178,7 +178,7 @@ That is R-1, the accepted operator risk, unchanged. The difference is that every
 
 ## Fix review (98f41622)
 
-Met. `0034` gains `ENABLE ALWAYS` for `journal_entry_10_stamp`, `journal_entry_20_lines` and `journal_entry_30_mirror` (one `ALTER TABLE` on `journal_entry`), and for `journal_line_20_balanced`. Every ledger trigger is now `'A'`, which is the sixteen R15 L4 lists.
+Met. `0034` gains `ENABLE ALWAYS` for `journal_entry_10_stamp`, `journal_entry_20_lines` and `journal_entry_30_mirror` (one `ALTER TABLE` on `journal_entry`), and for `journal_line_20_balanced`. Every ledger trigger is now `'A'`, which is the eighteen R15 L4 lists.
 - Nothing else changed: no grant, no function body, no policy.
 - It opens nothing. Origin-mode behaviour is identical. `--disable-triggers` and a full restore are unaffected, as the Replica-mode note says.
 - A data-only restore without `--disable-triggers` now fails on the first entry with `no user in context`, instead of renumbering.
