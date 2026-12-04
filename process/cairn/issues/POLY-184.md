@@ -1,7 +1,7 @@
 ---
 id: POLY-184
 title: CI and test follow-ups 2
-status: backlog
+status: in-progress
 milestone: POLY-D
 parent: null
 blocked_by: []
@@ -40,6 +40,13 @@ Items left open when POLY-143 closed (2026-12-03), and the follow-ups that loop 
 - [ ] A second `workflow_dispatch` on a branch cancels the first (`concurrency` group by ref); say so in WORKFLOW's CI-dispatch note.
 - [ ] Every other OPEN row of the two inventories (container-suite lock, redundancy audit, cost attribution and loop caps).
 
+## Found in POLY-186
+
+- [ ] `pnpm pre-pr` builds the image and runs `infra/ci/image.sh check` against it, or says by name that it did not (today it leaves `image` to CI).
+- [ ] A check finds every workflow that calls a changed `infra/ci` script and compares their setup steps (`tests/ci/shared-script-setup.test.ts` covers `image.sh`; extend it to the other shared scripts or state why not).
+- [ ] A check, or a pre-pr step, runs the tests that read a changed file by name (the POLY-100 pin test read `build.yml` as text and missed a host `node` call in the privileged job).
+- [ ] The `image` job sets the length of a full CI run (867 to 899 s on POLY-143's last runs): find what can be cut or cached.
+
 ## Comments
 
 ### @team-lead — 2026-12-03
@@ -47,3 +54,9 @@ Items left open when POLY-143 closed (2026-12-03), and the follow-ups that loop 
 Decided by the Principal (2026-12-03, at the close of POLY-143): build the `/finish-feature` skip of the tracker suite when `pnpm pre-pr` is green on the same sha. It is no longer an open question here. Also agreed as a working rule, not a build item: a hand-started CI run is for loops that change CI or its scripts, or a first full run of a large change; a small tested fix on an already-green branch goes straight to the PR.
 
 Found at the close of POLY-143: the telemetry receiver test file showed two separate timing faults in one day (the flush test, d7fc9c33; the session-vanish race, fixed in 7f615fea). If a third appears, review that file's timing-dependent tests as a set.
+
+### @team-lead — 2026-12-03
+
+Feature started. Branch: `feature/poly-184-ci-and-test-follow-ups-2`. POLY-186 (PR #193) merged first; its criterion 5 is ticked here from `build` run 47234474508 on 4bb013c6.
+
+Placed from devops-engineer's hand-off of 2026-12-03 (POLY-143, the withdrawn F9): two `vite build` runs of `apps/web` on one tree give 458 files, 451 byte-identical and 7 that differ, all from three random tokens: the build time (`version.json`, its `.br` and `.gz`, the `x-sveltekit-version` header in `build/server/chunks/internal.js`, and the `version.json` etag in `build/adapter-node.js`), the global name `__sveltekit_` plus six random characters (`build/server/chunks/instance.js`), and rolldown's `ROLLDOWN_FILE_URL_` ids (one `.map` file). Any later byte comparison of two web builds has to normalise these three first. Other route sets were not measured.
