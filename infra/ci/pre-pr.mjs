@@ -421,7 +421,14 @@ async function main() {
     const readerCiAll = readerTests.filter((f) => f.startsWith('tests/ci/'));
     const readerCi = suiteStep ? [] : readerCiAll;
     // tests/layers and the top-level tests/infra files are run by the lint job's own steps here; the rest need a database or containers.
-    const readerOther = readerTests.filter((f) => !f.startsWith('tests/ci/') && !f.startsWith('tests/layers/') && !/^tests\/infra\/[^/]+\.test\./.test(f));
+    // A tests/layers or top-level tests/infra file is subtracted only when the step that runs that whole directory is planned as run for these keys (those steps are gated);
+    // otherwise it is named as not run, like the database and container readers.
+    const planned = (re) => plan.rows.some((r) => r.cls === 'run' && re.test(r.run.trim()));
+    const layersCovered = planned(/^pnpm exec vitest run tests\/layers$/);
+    const infraCovered = planned(/^pnpm exec vitest run (-c|--config) tests\/infra\/vitest\.config\.ts$/);
+    const readerOther = readerTests.filter((f) => !f.startsWith('tests/ci/')
+      && !(layersCovered && f.startsWith('tests/layers/'))
+      && !(infraCovered && /^tests\/infra\/[^/]+\.test\./.test(f)));
     console.log(readerTests.length ? `pre-pr: reader tests: ${readerTests.length}\n${readerTests.map((f) => `  ${f}`).join('\n')}` : 'pre-pr: reader tests: none');
     if (readerOther.length) console.log(`pre-pr: reader tests NOT run here (their own suites need a database, containers or the unit job's setup): ${readerOther.join(', ')}`);
     if (suiteStep && readerCiAll.length) console.log(`pre-pr: the ${readerCiAll.length} reader test(s) under tests/ci are covered by the step "${suiteStep.name}" (${suiteStep.job}), which runs the whole suite; they are not run twice`);
@@ -507,7 +514,7 @@ async function main() {
     const later = [];
     if (keys.has('node')) later.push('unit');
     if (imageKey) later.push(imageRan ? 'image (Trivy scans, derivative builds, container tests)' : 'image');
-    for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['provision', 'provision'], ['backup', 'image backup step'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
+    for (const [k, j] of [['db', 'db'], ['e2e', 'e2e'], ['provision', 'provision'], ['backup', 'backup job'], ['deploy', 'deploy-real']]) if (keys.has(k)) later.push(j);
     console.log(`pre-pr: left to CI${later.length ? `: ${later.join(', ')}` : ': nothing else'}`);
     code = failures.length ? 1 : 0;
     if (!failures.length) console.log(imageKey && imageReason ? `pre-pr: green (image NOT built or checked: ${imageReason})` : 'pre-pr: green');
