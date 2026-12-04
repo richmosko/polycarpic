@@ -268,6 +268,20 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
     expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: expect.stringMatching(/^DRILL FAILED: (?=.*\bDR9\b)(?=.*\bDR12\b)/) });
   }, 600_000);
 
+  it('DR12 TRIPWIRE, scratch-side: an empty public.journal_chain created in both restored copies -> FAIL DR12 with the tripwire text, both DR9 lines PASS, `DRILL FAILED: DR12`, exit 1', () => {
+    plant();
+    const MK = 'CREATE TABLE public.journal_chain ()';
+    let m = lap.mutantInfra('drill.sh', DUMP_LINE, `$1if restore_dump; then SC_DUMP=$SC; else SC_DUMP=''; fi; [ -z "$SC_DUMP" ] || ${inDump(MK)}`);
+    m = lap.mutantInfraFrom(m, 'drill.sh', BASE_LINE, `$1if restore_base; then SC_BASE=$SC; else SC_BASE=''; fi; [ -z "$SC_BASE" ] || ${inBase(MK)}`);
+    const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: m });
+    const c = checks(r.out);
+    expect(lines(r.out, 'DR9').map((l) => l.kind), r.out.slice(-1800)).toEqual(['PASS', 'PASS']);
+    expect(c.DR12?.kind).toBe('FAIL');
+    expect(c.DR12?.text).toContain('a hash-chain table exists but the chain verifier is not in this drill');
+    expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: expect.stringMatching(/^DRILL FAILED: .*\bDR12\b/) });
+    expect(last(r.out)).not.toMatch(/\bDR9\b/);
+  }, 600_000);
+
   it('the dump instance not restored (pg_restore fails): FAIL DR8 beside `FAIL DR9 "dump: no restored instance to check"`; the base line still runs and PASSES', () => {
     plant();
     const m = lap.mutantInfra('backup/restore-lib.sh', /pg_restore -U postgres --create -d postgres/, 'false');
