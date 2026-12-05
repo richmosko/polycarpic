@@ -49,5 +49,7 @@ The drill's L4 fault rows (parent lock and seed trigger at `O`, dropped, disable
 ## Suite-time delta
 The six new `tests/db/custodial-*` files add 161 tests and 24.7 s of summed test time out of 719 s (3.4 %) in the parallel pool; the 4 new mutants in `ledger-migration` and the page, view and ledger unit cases add under 1 s. A control run with those files excluded was not possible (the config's own file lists override a CLI exclude: two attempts ran all 94 files at 354 s and 355 s), so the whole-run wall of 350 s has no same-day control from this machine; the CI job times on main are the comparison.
 
-## pre-pr
-Pending the tip that includes seceng's SECURITY edit.
+## pre-pr (on c83ffa7d, which holds seceng's R-41 edit; 276 s)
+Two steps fail, everything else passes (the rest of lint, unit, layers, docs checks):
+- **The Compose pin** (5.8.1 installed against the 5.7.1 pin): the known local red.
+- **ESLint `poly/journal-sql-in-ledger`, a finding of this loop:** `apps/web/tests/e2e/custodial-fixtures.ts:37` writes `journal_entry` and `journal_line` SQL for the e2e opening balances, and the U5 rule (which covers `apps/`) refuses it. The e2e files I ran never lint, so it shows only here. Not loosened by me: it needs either a fixture that posts through `@poly/ledger`, or seceng's written ruling for an allow entry for that one file. Open until the lead names which.
