@@ -1,7 +1,7 @@
 ---
 id: POLY-108b
 title: Plan: inventory, ruling and review
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-108/**, docs/ARCH/**, packages/tenancy/permis
 stage: plan
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "13.6617"
+actual.tokens: 35310079
+actual.gate_cycles: 8
+actual.wall_clock: 267
+ratio: "0.76"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-04

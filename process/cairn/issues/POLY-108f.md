@@ -1,7 +1,7 @@
 ---
 id: POLY-108f
 title: Validate: red tests and gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/db/**, packages/ledger/src/custodial.test.ts, tests/layers/**, app
 stage: review
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "14.3178"
+actual.tokens: 84556335
+actual.gate_cycles: 11
+actual.wall_clock: 370
+ratio: "0.36"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-04

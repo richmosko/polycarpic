@@ -1,7 +1,7 @@
 ---
 id: POLY-108a
 title: Plan: seceng conditions and reviews
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-108/**, docs/SECURITY/**]
 stage: plan
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "13.4339"
+actual.tokens: 34495736
+actual.gate_cycles: 13
+actual.wall_clock: 327
+ratio: "0.67"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-04

@@ -1,7 +1,7 @@
 ---
 id: POLY-108e
 title: Build: Custodial Accounts page and API
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-108
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/src/routes/custodial-accounts/**, apps/web/src/routes/api/v1/en
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "4.2068"
+actual.tokens: 26561401
+actual.gate_cycles: 4
+actual.wall_clock: 284
+ratio: "0.17"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-04
