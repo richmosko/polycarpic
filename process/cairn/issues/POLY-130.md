@@ -1,7 +1,7 @@
 ---
 id: POLY-130
 title: Secrets seam: seal, open, opener
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-82]
@@ -11,7 +11,7 @@ labels: [security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-24
+updated: 2026-12-04
 ---
 
 packages/secrets per SECURITY §6.3 and C-30: HPKE (X25519 / HKDF-SHA256 / AES-256-GCM), built with SecEng sign-off (ARCH §2.2). seal() is on the index, and web uses it. open() and the opener factory are on the `./open` subpath, which apps/worker alone may import (ARCH §2.1 layer map). The opener the worker hands to `ingest` is bound to one connection's AAD, so an adapter bug cannot open another connection's credential (SECURITY A-39). Key rotation (§6.4) is not in this issue. Gap filed 2026-11-09 from seceng's review of ARCH v1.12: no issue built the package.
@@ -31,3 +31,7 @@ packages/secrets per SECURITY §6.3 and C-30: HPKE (X25519 / HKDF-SHA256 / AES-2
 ### @team-lead — 2026-11-24
 
 From the M1 regroup (2026-11-25, architect's review): this issue needs the HPKE library sign-off that sits as a line on POLY-131 (layer lint follow-ups), which moved to POLY-D. Take that sign-off here, at this issue's ruling; do not wait for POLY-131.
+
+### @team-lead — 2026-12-04
+
+Feature started. Branch: `feature/poly-130-secrets-seam`. The Principal asked to drive this to completion (2026-12-05). Order: architect's inventory, seceng's conditions (including the HPKE library decision), architect's ruling, qa's red tests, backend build.

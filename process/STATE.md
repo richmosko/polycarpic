@@ -15,9 +15,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-108 (Custodial accounts) merged 2026-12-05 via PR [#197](https://github.com/richmosko/polycarpic/pull/197) — ARCH 1.44.0, SECURITY 1.37.0 (R-41, re-evaluated when POLY-64 builds the create screen); criterion 5 (provider account attach) deferred to POLY-64; follow-ups on POLY-189._
-
-- **Next:** POLY-130, POLY-64, POLY-109 in that order. POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-02 (55f3b05, `edge-4`), not read since the POLY-143, POLY-131, POLY-107 and POLY-108 merges. Three findings of the Principal's staging run are on POLY-180.
+- **Feature:** Secrets seam: seal, open, opener
+- **Issue:** POLY-130 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-130-secrets-seam`
+- **Started:** 2026-12-05
+- **Goal:** `packages/secrets` seals a provider credential to a public key and lets only the worker open it, through an opener bound to one connection.
+- **Status:** In Progress
+- **Next:** after this, POLY-64, then POLY-109. POLY-108 (Custodial accounts) merged 2026-12-05 via PR [#197](https://github.com/richmosko/polycarpic/pull/197); its criterion 5 and the R-41 re-evaluation sit on POLY-64. POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-02 (55f3b05, `edge-4`), not read since the POLY-143, POLY-131, POLY-107 and POLY-108 merges. Three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 
