@@ -18,13 +18,13 @@ A custodial account (institution, account type, number mask, provider link) is i
 
 ## Acceptance criteria
 
-- [ ] Creating a custodial account creates its ledger sub-accounts under the right nature classes, named institution plus type, with the mask added to both only when a second of the same type exists.
-- [ ] A custodial's book value is the sum of its ledger accounts; its cash is its cash account.
-- [ ] Real estate is an asset account outside the nature classes; it counts in net worth and the balance sheet and never in Allocation.
-- [ ] The Custodial Accounts screen groups by Institution or Account type; a card account shows owed as negative.
+- [x] Creating a custodial account creates its ledger sub-accounts under the right nature classes, named institution plus type, with the mask added to both only when a second of the same type exists. — tests/db/custodial-service.test.ts: "createCustodialAccount: the exact sub-accounts per type (O6, item 5)" and "sibling masks (O6 naming, items 3 and 4) > a second checking at one institution: the new sub-account is masked AND the first is renamed"
+- [x] A custodial's book value is the sum of its ledger accounts; its cash is its cash account. — tests/db/custodial-service.test.ts: "custodialSummary and natureTotals (items 6, 9, 10, 11) > lists one item per custodial, excluding tax authorities, with exact book, cash, market and unrealized strings"
+- [x] Real estate is an asset account outside the nature classes; it counts in net worth and the balance sheet and never in Allocation. — tests/db/custodial-service.test.ts: "createOtherAsset: parent 1, nature and custodial null, asset, debit, numbered 1-NNN" and "natureTotals sums nature accounts only: cash, marketable; not the house, not the card"
+- [x] The Custodial Accounts screen groups by Institution or Account type; a card account shows owed as negative. — apps/web/tests/e2e/custodial-accounts.spec.ts: "group by: Account type shows the type groups in the fixed order, the choice survives a reload, and a bad cookie gives Institution" and "the totals card: book and cash summed over assets, market and Unrealized dashes, the prices line, the owed line"
 - [ ] The import adapter attaches each raw row to a custodial account through provider_account. — deferred to POLY-64
-- [ ] custodial_account table; partial unique index (custodial_account_id, nature_class); the per-entity seeded chart (four nature classes, Cash in Transit, Suspense, Opening Balance Equity, realized gains by holding period); tax authorities as custodials with no provider link.
-- [ ] custodial_account stores the account-number mask (last 4), never the full number; every read path, the viewer's included, shows only the mask (ARCH §2.4, §3.1, §6.1, from mosko-fintech 002).
+- [x] custodial_account table; partial unique index (custodial_account_id, nature_class); the per-entity seeded chart (four nature classes, Cash in Transit, Suspense, Opening Balance Equity, realized gains by holding period); tax authorities as custodials with no provider link. — tests/db/custodial-ledger.test.ts: "uniqueness and checks (S6 row 8) > the partial indexes carry the ruled names and WHERE clauses"; tests/db/custodial-seed.test.ts: "the seeded chart > a created entity holds all 15 rows, row for row, and nothing else"; tests/db/custodial-tables.test.ts: "the table (0035)"
+- [x] custodial_account stores the account-number mask (last 4), never the full number; every read path, the viewer's included, shows only the mask (ARCH §2.4, §3.1, §6.1, from mosko-fintech 002). — tests/db/custodial-api.test.ts: "the canary as numberLast4 is 400 {\"code\":\"invalid\"}, leaves no row, and appears in no log line" and "a viewer reads the items with exactly the DTO keys, the mask and no longer number"; tests/db/custodial-tables.test.ts: "the mask check (S2, S6 row 1)"
 
 ## Comments
 
