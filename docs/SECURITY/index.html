@@ -26,8 +26,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.37.0</span>
-    <span><strong>Last updated:</strong> 2026-12-04</span>
+    <span><strong>Version:</strong> 1.38.0</span>
+    <span><strong>Last updated:</strong> 2026-12-05</span>
   </div>
 </header>
 
@@ -892,7 +892,7 @@ flowchart TB
         <li><code>web</code> is also the internet-facing process, and the most likely place for RCE or SSRF. So one <code>web</code> compromise would yield every bank token (T-31).</li>
         <li>Asymmetric sealing removes that path at about the same implementation cost.</li>
       </ul></li>
-    <li><strong>Algorithm.</strong> HPKE (RFC 9180) base mode: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM. The library (e.g. <code>@hpke/core</code>, or an equivalent over <code>node:crypto</code>) is pinned in the <code>packages/secrets</code> design file, with SecEng sign-off. No home-rolled construction.</li>
+    <li><strong>Algorithm.</strong> HPKE (RFC 9180) base mode: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM. The library is <code>@hpke/core</code>, pinned exactly in <code>packages/secrets/package.json</code>, using its own <code>DhkemX25519HkdfSha256</code>, <code>HkdfSha256</code> and <code>Aes256Gcm</code>, which run on Node's WebCrypto with no polyfill. <code>@hpke/dhkem-x25519</code> is not used: it computes X25519 in JavaScript, with the private scalar in a JS array. Only single-shot <code>seal</code> and <code>open</code> are called; no sender or recipient context is kept between calls. Private keys are imported by <code>packages/secrets</code> as non-extractable <code>CryptoKey</code>s, never through the library's key import, which makes them extractable. Its transitive <code>@hpke/common</code> is held by the frozen lockfile. Every version bump of either package is a SecEng review of the KEM, AEAD and context code. No home-rolled construction.</li>
     <li><strong>Binding.</strong> The HPKE <code>aad</code> is the canonical encoding of (<code>connection_id</code>, <code>entity_id</code>, <code>provider</code>, <code>key_id</code>, <code>alg_version</code>). A blob copied to another row fails to open (T-32).</li>
     <li><strong>Stored columns.</strong> <code>enc</code> (the encapsulated key), <code>ciphertext</code>, <code>key_id</code>, <code>alg_version</code>. These replace ARCH §3.1's "ciphertext + nonce + wrapped DEK + key_id".</li>
     <li><strong>Flows.</strong>
@@ -913,6 +913,13 @@ flowchart TB
         <li>Only <code>packages/secrets</code> imports the HPKE library.</li>
         <li><code>open()</code> is the <code>secrets/open</code> subpath. Only <code>apps/worker</code> may import it. <code>web</code> and <code>import</code> may import only the index, which seals.</li>
         <li>The index never imports the open module internally. Lint cannot see an import inside a package, so a check on the index's module graph holds this (A-39). The bundle scan of the <code>web</code> build (ARCH §7.6) is the second check.</li>
+        <li id="a-39"><strong>A-39: boundaries the resolver does not hold</strong> (a requirement on ARCH §2.1, §2.2). Where a package exposes something that only some packages may reach, and resolution would let others reach it, each of these holds:
+          <ul>
+            <li>Lint refuses the import outside the allowed packages, and no inline comment lifts that: directives are inert, and a disable comment naming a layer rule, a <code>poly/*</code> rule, or no rule fails lint.</li>
+            <li>What lint cannot see is held by a test. The <code>@poly/secrets</code> index's resolved import graph (static, type-only, re-export and dynamic imports) reaches neither the open module, the keyring module nor <code>node:fs</code>; planted fixtures for each import form fail it, and the walk from the open module reaches the keyring module.</li>
+            <li>An index exports only what every importer may hold. <code>@poly/secrets</code> exports <code>Opener</code> as a type only, and no <code>open</code> or opener value; <code>@poly/db</code> exports neither <code>withTenant</code> nor <code>sessionUserId</code>. A type test and an exact runtime export list pin each.</li>
+            <li>A capability handed across a boundary is bound to the one target it is for. The opener <code>worker</code> passes into <code>ingest</code> is built for one connection, takes no binding when used, and refuses another connection's sealed blob.</li>
+          </ul></li>
         <li>An inline <code>eslint-disable</code> of these rules fails lint (A-39). Resolution does not cover the subpath, because <code>web</code> declares <code>secrets</code> as a dependency, so lint is the only source-side guard.</li>
         <li><strong>This is a second line, not the boundary.</strong> TB-4 is held by the keyring: it is mounted into <code>worker</code> alone, and <code>web</code> connects as <code>poly_app</code>, which cannot read the sealed columns (C-31) or run <code>app.job_targets</code>. On the box, one image carries both entrypoints, so the open code is on <code>web</code>'s disk anyway. Without the key, it opens nothing.</li>
       </ul></li>
@@ -1768,7 +1775,7 @@ host  replication  all          all                reject</code></pre></li>
       <tr><td>A-26, A-27, A-37</td><td>ARCH §7.8, §2.2</td></tr>
       <tr><td>A-30, A-35</td><td>ARCH §3.4, §3.4a</td></tr>
       <tr><td>A-36</td><td>ARCH §3.3 roles, §7.2</td></tr>
-      <tr><td>A-39, A-40</td><td>ARCH §2.1, §3.1, §3.3, §6.2 (A-39's per-connection opener test is POLY-130's)</td></tr>
+      <tr><td>A-39, A-40</td><td>ARCH §2.1, §2.2, §3.1, §3.3, §6.2. A-39 is defined in §6.3 (Import boundary); its per-connection opener test is POLY-130's.</td></tr>
     </tbody>
   </table>
 
