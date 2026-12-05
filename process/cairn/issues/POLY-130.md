@@ -7,8 +7,9 @@ parent: null
 blocked_by: [POLY-82]
 assignee: backend-lead
 paths: [packages/secrets/**]
+estimate.cost_usd: "70.00"
 labels: [security]
-priority: null
+priority: P2
 pr: null
 created: 2026-11-08
 updated: 2026-12-04
