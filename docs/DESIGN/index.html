@@ -28,8 +28,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.34.0</span>
-    <span><strong>Last updated:</strong> 2026-12-02</span>
+    <span><strong>Version:</strong> 0.35.0</span>
+    <span><strong>Last updated:</strong> 2026-12-04</span>
   </div>
 </header>
 
@@ -413,10 +413,12 @@ flowchart TD
   </pre>
   <ul>
     <li><strong>Three figures on every account, left to right:</strong> market value (cash plus every position at the last EOD price); book value (the GL's cost basis, cash included — the GL's own balance for the mirrored account); cash balance; and Unrealized = market − book, signed and coloured per § Delta coloring. A cash-only account shows the same row with equal figures and a <code>$0.00</code> delta, so cards scan as columns. A totals card sums the four figures across accounts, with the price date. Cash sits last so the row reads as "market and book include cash" — the two totals first, the cash already inside them after.</li>
-    <li><strong>Group by Institution or Account type.</strong> A <code>Tabs</code> toggle under the totals card groups the account cards; Institution is the default, and the choice persists per user. A group header carries the account count and the summed market value, book value and cash. The totals card sums asset accounts whichever grouping is on.</li>
+    <li><strong>Group by Institution or Account type.</strong> A <code>Tabs</code> toggle under the totals card groups the account cards; Institution is the default, and the choice is remembered on this device (a cookie). A group header carries the account count and the summed market value, book value and cash. The totals card sums asset accounts whichever grouping is on.</li>
     <li><strong>A credit card is a liability.</strong> Market value and book value both show what is owed, as a negative; cash and Unrealized show a dash. The negative nets into its group, and the totals card states it beside the asset total.</li>
     <li><strong>The card rests collapsed.</strong> The header carries two badges in a fixed order, link health then reconciliation, because a reconciliation is only as current as the link behind it. A chevron left of the title opens the card's details: the custodian's figure against the GL and the link to any staged drafts, then, on an account that holds securities, the lots sub-card with its pull-down per security. Allocation's holdings popover links here and arrives with the cards of the accounts it lists open.</li>
     <li>An account's Unrealized figure equals its lots sub-card's total unrealized gain; the two must agree.</li>
+    <li><strong>Parts appear with their source.</strong> No provider link, no link-health badge; nothing to reconcile, no reconciliation badge; no details, no chevron. With no prices, all four figures stay: a cash-only account shows market = book = cash, an account holding anything else shows a dash for market value and Unrealized (as does any total that includes it), and the totals card says prices are not available yet; book value and cash always show. The number mask (<code>··4821</code>) follows the account's name on every card that has one on file.</li>
+    <li><strong>No accounts yet.</strong> The totals card keeps its chrome and says so in one paragraph, ending with how accounts get added: for a viewer, that an owner or manager adds them. Viewers see no More menu. States: <code>#empty</code>, <code>#empty-viewer</code>, <code>#no-prices</code>, <code>#viewer</code>.</li>
     <li><strong>Two nav items:</strong> General Ledger and Custodial Accounts are two separate nav items, not one screen behind a <code>Tabs</code> switch. Both read the same lot and journal data; the split is presentation, not a data fork.</li>
     <li><strong>Unapproved drafts are a known unposted delta, not a break.</strong> When the GL and custodian balances differ by exactly the account's staged drafts (e.g. an unmatched transfer leg not yet approved into Cash in Transit), the card shows the delta and lists those drafts, linking to Pending on Transactions; no danger tier. Only a difference the drafts do not explain is a break.</li>
     <li>A reconciliation break uses the danger tier (<code>--destructive</code>) and surfaces on the Dashboard glance too, not only here.</li>

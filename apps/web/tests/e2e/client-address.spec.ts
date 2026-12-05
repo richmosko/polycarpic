@@ -40,7 +40,7 @@ test('F3 six limited calls from one e2e address in a minute: the sixth answers 4
 });
 
 test('F7 a passkey sign-in sends the header on the fetches the page makes, WebAuthn ones included, and is recorded under it  [red if: Chromium drops the extra header on those fetches]', async ({ page, e2eAddress }) => {
-  const u = seed<Record<string, PasskeyUser>>('passkey-users.json')['pkint']!;
+  const u = seed<Record<string, PasskeyUser>>('passkey-users.json')['pkaddr']!;
   await virtualAuthenticator(page, { transport: 'internal', credential: u });
   const seen: Record<string, string | undefined> = {};
   page.on('request', async (r) => { const p = new URL(r.url()).pathname; if (p.startsWith('/api/auth/passkey/')) seen[p] = (await r.allHeaders())[HEADER]; });

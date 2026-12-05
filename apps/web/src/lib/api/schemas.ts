@@ -1,5 +1,6 @@
 // The /api/v1 request and response shapes (POLY-129 R3): the routes validate with them and openapi.ts publishes them. Server only:
 // it reads the creatable types from @poly/tenancy. Zod stays in apps/web. Imports carry .ts so scripts/openapi.ts runs under node.
+import { ACCOUNT_TYPES } from '@poly/ledger';
 import {
   CREATABLE_TYPES,
   TAX_BY_TYPE,
@@ -50,6 +51,32 @@ export const member = z.strictObject({
 }) satisfies z.ZodType<Omit<EntityMember, 'entityId'>>;
 
 export const created = z.strictObject({ id: z.uuid() });
+
+// Custodial accounts (POLY-108 ruling §4, §5; seceng S2). The full account number has no field anywhere: only its last four.
+/** A name or an institution: the entity-name rule, free text with digits allowed (Principal P1 A). */
+const custodialText = entityName;
+/** Exactly four digits or letters; the route upper-cases it before it is stored (S2.2). */
+const numberLast4 = z.string().regex(/^[0-9A-Za-z]{4}$/);
+export const createCustodialBody = z.strictObject({
+  name: custodialText,
+  institution: custodialText,
+  accountType: z.enum(ACCOUNT_TYPES),
+  numberLast4: numberLast4.optional(),
+});
+/** A ledger decimal as text: up to 16 whole digits and 4 places, never a number. */
+const amount = z.string().regex(/^-?\d{1,16}(\.\d{1,4})?$/);
+/** One account as a read path shows it (the list, the page): the mask and nothing longer, S2.4. */
+export const custodialAccount = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  institution: z.string(),
+  accountType: z.enum(ACCOUNT_TYPES),
+  numberLast4: z.string().regex(/^[0-9A-Z]{4}$/).nullable(),
+  book: amount,
+  cash: amount.nullable(),
+  market: amount.nullable(),
+  unrealized: amount.nullable(),
+});
 /** A lower's answer: the member, and the offered role the lower withdrew. */
 export const loweredMember = member.extend({ withdrawnOffer: role.nullable() });
 export const removedMember = z.strictObject({ withdrawnOffer: role.nullable() });

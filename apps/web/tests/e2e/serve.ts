@@ -196,6 +196,21 @@ for (const key of ['owner', 'member'] as const) {
   writeSecret(`off-${key}-secrets.json`, { secret: f.secret });
 }
 writeSecret('offers.json', seedOfferEntity({ db, must, asUserSql, users: offerUsers }));
+// POLY-108 (custodial-accounts.spec.ts): its own owner and viewer, enrolled and signed in here, and three entities nobody else lists.
+const { seedCustodialUsers, seedCustodial } = await import('./custodial-fixtures.ts');
+const custUsers = seedCustodialUsers({ db, hash, must });
+for (const key of ['owner', 'viewer'] as const) {
+  const f = await enrolTotp(`cus-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `cus-${key}.json`), JSON.stringify(state(f.verified)));
+}
+// The custodial accounts and their opening entries go through the ledger package in the owner's session, as the app writes them.
+const dbStart = await import('@poly/db/startup');
+dbStart.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 2 });
+const dbIndex = await import('@poly/db');
+const { tenantBy } = await import('../../../../tests/db/helpers/handle.ts');
+const ledger = await import('@poly/ledger');
+writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+await dbStart.close();
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
 writeFileSync(join(here, '.auth', 'user.json'), JSON.stringify({ cookies, origins: [] }));
 await close();

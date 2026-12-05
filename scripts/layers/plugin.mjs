@@ -186,6 +186,36 @@ const noSessionSet = {
   },
 };
 
+// ---- POLY-108 U5 (POLY-189): journal SQL stays in packages/ledger ----------------------------------------------------------
+// The journal tables are written in an order the ledger package owns (counter, entry, lines). Text that names one of them as an identifier,
+// bare, public.-qualified or double-quoted, is refused in every non-test source file outside the allow list. Comments are stripped first
+// (sql-text.mjs); a concatenation is folded, a part that is not a literal becomes a slot. Test files are out of scope.
+const journalSql = {
+  meta: {
+    type: 'problem',
+    schema: [{ type: 'object', properties: { root: { type: 'string' }, tables: { type: 'array', items: { type: 'string' } }, allow: { type: 'array', items: { type: 'string' } } }, required: ['root', 'tables', 'allow'], additionalProperties: false }],
+  },
+  create(context) {
+    const { root, tables, allow } = context.options[0];
+    const rel = relOf(context, root);
+    if (rel.startsWith('..') || TEST_FILE.test(rel) || allow.some((a) => rel === a || (a.endsWith('/') && rel.startsWith(a)))) return {};
+    const named = new RegExp(`(?<![A-Za-z0-9_$\\u0080-\\uffff])"?(?:${tables.join('|')})"?(?![A-Za-z0-9_$\\u0080-\\uffff])`);
+    const test = (node, text) => {
+      if (text === null) return;
+      if (named.test(stripComments(text))) {
+        context.report({ node, message: `Journal SQL belongs in packages/ledger: this text names a journal table (${tables.join(', ')}). Post and read through @poly/ledger (POLY-108 U5).` });
+      }
+    };
+    return {
+      Literal: (node) => typeof node.value === 'string' && test(node, node.value),
+      TemplateLiteral: (node) => test(node, sqlText(node)),
+      BinaryExpression(node) {
+        if (node.operator === '+' && node.parent.type !== 'BinaryExpression') test(node, foldSql(node));
+      },
+    };
+  },
+};
+
 const BANNED_MEMBERS = new Set(['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']);
 const ALLOWED_MEMBERS = new Set(['digest', 'sign', 'verify']);
 
@@ -545,6 +575,7 @@ export default {
     'no-banned-specifier': noBannedSpecifier,
     'no-computed-import': noComputedImport,
     'no-session-set': noSessionSet,
+    'journal-sql-in-ledger': journalSql,
     'no-webcrypto-members': noWebcryptoMembers,
   },
 };

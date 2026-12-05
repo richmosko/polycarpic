@@ -1,6 +1,38 @@
 import { expect, test } from 'vitest';
-import { name } from './index.ts';
+import * as ledger from './index.ts';
 
-test('ledger stub loads', () => {
-  expect(name).toBe('@poly/ledger');
+// F4 (POLY-189): the package's public surface, exactly. A dropped or renamed export fails here, and so does an export nobody ruled.
+test('the export list is exactly the ruled one', () => {
+  expect(Object.keys(ledger).sort()).toEqual(
+    [
+      'ACCOUNT_TYPES',
+      'LedgerInputError',
+      'LedgerRefused',
+      'NATURE_CLASSES',
+      'TYPE_GROUP_LABELS',
+      'balances',
+      'correctEntry',
+      'createCustodialAccount',
+      'createOtherAsset',
+      'custodialSummary',
+      'formatJournalId',
+      'name',
+      'natureTotals',
+      'postEntries',
+      'postEntry',
+      'rollUp',
+      'subAccountFor',
+    ].sort(),
+  );
+});
+
+test('the package name', () => {
+  expect(ledger.name).toBe('@poly/ledger');
+});
+
+test('formatJournalId pads to six digits and never truncates', () => {
+  expect(ledger.formatJournalId('1')).toBe('JE-000001');
+  expect(ledger.formatJournalId('214')).toBe('JE-000214');
+  expect(ledger.formatJournalId('999999')).toBe('JE-999999');
+  expect(ledger.formatJournalId('1234567')).toBe('JE-1234567');
 });

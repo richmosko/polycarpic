@@ -60,6 +60,7 @@ export function generateConfig(layers, opts = {}) {
         'poly/no-html-sink': 2,
         ...(layers.confined ? { 'poly/confined-module': [2, { root, confined: layers.confined, packages: Object.fromEntries(names.map((x) => [x, pk[x].dir])) }] } : {}),
         ...(layers.reservedLiterals ? { 'poly/reserved-literal': [2, { root, reserved: layers.reservedLiterals }] } : {}),
+        ...(layers.journalSql ? { 'poly/journal-sql-in-ledger': [2, { root, ...layers.journalSql }] } : {}),
         ...(layers.confinedMembers ? { 'poly/confined-member': [2, { root, members: layers.confinedMembers }] } : {}),
         // POLY-87 S7: nothing builds code from a string, so a reserved definer name cannot be assembled at run time.
         'no-eval': 2,
@@ -178,6 +179,7 @@ export function generateConfig(layers, opts = {}) {
     rules: {
       'svelte/no-at-html-tags': 2,
       'poly/no-html-sink': 2,
+      ...(layers.journalSql ? { 'poly/journal-sql-in-ledger': [2, { root, ...layers.journalSql }] } : {}),
       'no-restricted-syntax': [2, ...HTML_INJECTION_SELECTORS],
     },
   });

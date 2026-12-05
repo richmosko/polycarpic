@@ -37,7 +37,11 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.journal_line.base_amount', 'insert:public.journal_line.fx_rate', 'insert:public.journal_line.memo',
     'insert:public.ledger_account.entity_id', 'insert:public.ledger_account.number', 'insert:public.ledger_account.name',
     'insert:public.ledger_account.parent_id', 'insert:public.ledger_account.class', 'insert:public.ledger_account.normal_side',
-    'insert:public.ledger_account.currency', 'update:public.ledger_account.name', 'update:public.ledger_account.parent_id']
+    'insert:public.ledger_account.currency', 'update:public.ledger_account.name', 'update:public.ledger_account.parent_id',
+    -- POLY-108 (seceng S0.5, S3; build run 1): ledger_account INSERT gains exactly three columns; custodial_account takes five INSERT columns and name UPDATE. No exemption.
+    'insert:public.ledger_account.nature_class', 'insert:public.ledger_account.custodial_account_id', 'insert:public.ledger_account.tax_tag',
+    'insert:public.custodial_account.entity_id', 'insert:public.custodial_account.name', 'insert:public.custodial_account.institution',
+    'insert:public.custodial_account.account_type', 'insert:public.custodial_account.number_mask', 'update:public.custodial_account.name']
 $f$;
 
 CREATE FUNCTION pg_temp.battery_gaps(exempt text[], colallow text[] DEFAULT pg_temp.col_allow(), reasonex text[] DEFAULT pg_temp.reason_exemptions()) RETURNS TABLE (rel regclass, reason text) LANGUAGE sql AS $f$

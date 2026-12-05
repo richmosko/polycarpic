@@ -63,17 +63,17 @@ afterAll(() => {
 const need = () => { if (setupError) throw new Error(setupError); };
 
 describe('ledger_check on the seeded ledger (R15 PASS text, R15a window)', () => {
-  it('the seeded source passes on the base: counts, 18 triggers armed, newest entry with its minutes before T', () => {
+  it('the seeded source passes on the base: counts, 20 triggers armed, newest entry with its minutes before T', () => {
     need();
     const r = check('lc_base', 'base', TB);
     expect(r.kind, r.out + r.err).toBe('PASS');
-    expect(r.text).toMatch(/^base: 2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 18 ledger triggers armed; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(1 min before \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ, drill start\)$/);
+    expect(r.text).toMatch(/^base: 2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 20 ledger triggers armed; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(1 min before \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ, drill start\)$/);
   });
   it('the same database on the dump instance passes and states the newest entry, with no window', () => {
     need();
     const r = check('lc_base', 'dump', TB);
     expect(r.kind, r.out + r.err).toBe('PASS');
-    expect(r.text).toMatch(/^dump: 2 entities, 7 entries, 16 lines; .*18 ledger triggers armed; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    expect(r.text).toMatch(/^dump: 2 entities, 7 entries, 16 lines; .*20 ledger triggers armed; newest entry \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
   });
 });
 
@@ -110,6 +110,30 @@ describe('each planted fault: the one failing sub-check, named, with its count (
         const r = check(db, inst, TB);
         expect({ inst, kind: r.kind, labels: r.labels }).toEqual({ inst, kind: 'FAIL', labels: ['L4'] });
         expect(r.text).toBe(`${inst}: L4 a ledger trigger is missing or not ENABLE ALWAYS: ${m.table}.${m.trigger} (mode ${m.mode}); newest entry ${NEWEST}`); // only the changed trigger is named
+      }
+    });
+  }
+  // POLY-108 (security-conditions S3.4): the parent lock and the seed trigger are in L4; one row per trigger and mode, then both at once. Each row first proves the fault fired in the copy.
+  const PL = { table: 'ledger_account', trigger: 'ledger_account_40_parent_lock' };
+  const SC = { table: 'entity', trigger: 'entity_91_seed_chart' };
+  const plant = (t: { table: string; trigger: string }, mode: 'O' | 'absent' | 'D') =>
+    mode === 'absent' ? `DROP TRIGGER ${t.trigger} ON public.${t.table}` : mode === 'D' ? `ALTER TABLE public.${t.table} DISABLE TRIGGER ${t.trigger}` : `ALTER TABLE public.${t.table} ENABLE TRIGGER ${t.trigger}`;
+  const modeIn = (db: string, t: { table: string; trigger: string }) => pg(db, `select coalesce((select tgenabled::text from pg_trigger where tgrelid = 'public.${t.table}'::regclass and tgname = '${t.trigger}' and not tgisinternal), 'absent')`);
+  const L4 = 'L4 a ledger trigger is missing or not ENABLE ALWAYS: ';
+  const newRows: Array<{ name: string; plant: Array<[{ table: string; trigger: string }, 'O' | 'absent' | 'D']>; text: string }> = [];
+  for (const [key, t] of [['parentlock', PL], ['seedchart', SC]] as const) {
+    for (const mode of ['O', 'absent', 'D'] as const) newRows.push({ name: `${key}_${mode}`, plant: [[t, mode]], text: `${L4}${t.table}.${t.trigger} (mode ${mode})` });
+  }
+  newRows.push({ name: 'both_O', plant: [[PL, 'O'], [SC, 'O']], text: `${L4}${PL.table}.${PL.trigger} (mode O), ${SC.table}.${SC.trigger} (mode O)` });
+  for (const r0 of newRows) {
+    it(`${r0.name}: FAIL DR9 L4 on both instances, naming ${r0.plant.map(([t]) => t.trigger).join(' and ')} with the mode found`, () => {
+      need();
+      const db = copy(r0.name, [], '', r0.plant.map(([t, m]) => plant(t, m)).join('; '));
+      for (const [t, m] of r0.plant) expect(modeIn(db, t), `the fault fired on ${t.trigger}`).toBe(m); // the fault is in the copy before the drill reads it
+      for (const inst of ['base', 'dump'] as const) {
+        const r = check(db, inst, TB);
+        expect({ inst, kind: r.kind, labels: r.labels }).toEqual({ inst, kind: 'FAIL', labels: ['L4'] });
+        expect(r.text).toBe(`${inst}: ${r0.text}; newest entry ${NEWEST}`);
       }
     });
   }

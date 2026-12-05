@@ -53,9 +53,9 @@ export function seedPasskeyUsers(o: Seed): void {
     tokens[key] = bytes.toString('base64url');
   }
   writeFileSync(join(o.outDir, 'signup-invitations.json'), JSON.stringify(tokens), { mode: 0o600 });
-  // One passkey each: the button's two transports, the user-verification refusal, a held key, and a key the server does not know.
+  // One passkey each: the button's two transports, the user-verification refusal, a held key, a key the server does not know, and one for the client-address spec (a passkey's counter rises with each sign-in, so no two specs share one).
   const keyed: Record<string, PasskeyUser> = {};
-  for (const key of ['pkint', 'pkusb', 'pkuv', 'pkheld', 'pkgone'] as const) {
+  for (const key of ['pkint', 'pkusb', 'pkuv', 'pkheld', 'pkgone', 'pkaddr'] as const) {
     const id = user(key, `${key} passkey`);
     const k = o.softAuthenticator(o.origin);
     const passkeyId = o.must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('${key}', '${k.publicKey}', '${id}', '${k.credentialId}', 0, 'singleDevice', false, '${key === 'pkusb' ? 'usb' : 'internal'}') RETURNING id`, o.db).rows[0]![0]!;

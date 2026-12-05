@@ -1591,6 +1591,7 @@ table.data-table tr.opening td { color: var(--muted-foreground); font-style: ita
 .custodial-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .custodial-head .custodial-name { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
 .custodial-head .institution { font-size: 13px; font-weight: 400; color: var(--muted-foreground); }
+.custodial-head .custodial-name .mono { font-weight: 400; } /* the number mask */
 .custodial-head .custodial-balance { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; }
 .custodial-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .badge-warning-soft { background: color-mix(in srgb, var(--warning) 18%, var(--card)); color: var(--warning-foreground); border-color: color-mix(in srgb, var(--warning) 45%, var(--card)); }
@@ -1618,8 +1619,8 @@ table.data-table tr.opening td { color: var(--muted-foreground); font-style: ita
 .custodial-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin: 20px 0 10px; }
 .custodial-group-name { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
 .custodial-group-name .card-sub { font-weight: 400; }
-.custodial-group-figs { display: flex; gap: 24px; font-size: 13px; }
-.custodial-group-figs > span { display: inline-flex; align-items: baseline; gap: 6px; }
+.custodial-group-figs { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 13px; }
+.custodial-group-figs > span { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .custodial-group-figs .mono { font-variant-numeric: tabular-nums; font-weight: 600; }
 .custodial-group-ref { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
 .custodial-group-ref .custodial-group-head { margin: 12px 0 0; }

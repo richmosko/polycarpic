@@ -22,13 +22,17 @@ INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner
 UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}';`;
 
 /** A database at 0032 holding SEED; `mutate` rewrites a copy of 0034 before the last two migrations run. */
-function at0032(mutate?: (sql: string) => string) {
+/**
+ * `through`: the last migration run ('0034' for the R11 block, which tests 0034's own cleanup; undefined runs the whole chain).
+ * `tag`: which file `mutate` rewrites (0034 by default; POLY-108 adds the 0036 cleanup, so '0036' cuts that file only).
+ */
+function at0032(mutate?: (sql: string) => string, o: { through?: string; tag?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'poly107-mig-'));
   cpSync(REAL_MIGRATIONS, dir, { recursive: true });
   const full = journalOf(dir);
   const tags: string[] = full.entries.map((e: { tag: string }) => e.tag);
-  const rules = tags.find((t) => t.startsWith('0034_'));
-  expect(tags.some((t) => t.startsWith('0033_')) && rules, 'the chain has 0033 and 0034').toBeTruthy();
+  const rules = tags.find((t) => t.startsWith(`${o.tag ?? '0034'}_`));
+  expect(tags.some((t) => t.startsWith('0033_')) && rules, `the chain has 0033 and ${o.tag ?? '0034'}`).toBeTruthy();
   const upTo = { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0033') };
   expect(upTo.entries.at(-1).tag).toMatch(/^0032_/);
   const db = freshDb();
@@ -40,10 +44,10 @@ function at0032(mutate?: (sql: string) => string) {
     const f = join(dir, `${rules}.sql`);
     const before = readFileSync(f, 'utf8');
     const after = mutate(before);
-    expect(after, 'the mutant must change 0034').not.toBe(before);
+    expect(after, `the mutant must change ${o.tag ?? '0034'}`).not.toBe(before);
     writeFileSync(f, after);
   }
-  setJournal(dir, full);
+  setJournal(dir, o.through ? { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag.slice(0, 4) <= o.through!) } : full);
   return { db, run: () => migrateCli(db, dir) };
 }
 
@@ -56,13 +60,18 @@ function violations(db: string): string[] {
   if (must(`SELECT has_table_privilege('poly_journal', 'public.entity', 'SELECT')`, db).rows[0][0] === 't') out.push('poly_journal can SELECT entity');
   for (const [p] of must(`SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'entity' AND 'poly_journal' = ANY(roles)`, db).rows) out.push(`policy ${p} on entity names poly_journal`);
   if (must(`SELECT has_schema_privilege('poly_journal', 'app', 'CREATE')`, db).rows[0][0] === 't') out.push('poly_journal holds CREATE on app');
+  // POLY-108 (addendum 1, M1): 0036's temporary read of ledger_account is cleaned up too, and no *_backfill policy outlives its file.
+  if (must(`SELECT has_table_privilege('poly_journal', 'public.ledger_account', 'SELECT')`, db).rows[0][0] === 't') out.push('poly_journal can SELECT ledger_account');
+  for (const [c] of must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.ledger_account'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+    AND has_column_privilege('poly_journal', 'public.ledger_account', a.attname, 'SELECT')`, db).rows) out.push(`poly_journal can SELECT ledger_account.${c}`);
+  for (const [p, t] of must(`SELECT polname, polrelid::regclass::text FROM pg_policy WHERE polrelid IN ('public.entity'::regclass, 'public.ledger_account'::regclass) AND polname LIKE '%\\_backfill'`, db).rows) out.push(`policy ${p} on ${t} is a backfill policy left behind`);
   return out;
 }
 
 describe('0033 and 0034 over entities that already exist (R3, R11)', () => {
   let m: ReturnType<typeof at0032>;
   let ran: ReturnType<ReturnType<typeof at0032>['run']>;
-  beforeAll(() => { m = at0032(); ran = m.run(); });
+  beforeAll(() => { m = at0032(undefined, { through: '0034' }); ran = m.run(); }); // R11 reads 0034 alone (POLY-108 build run 1): 0036 re-grants and revokes the same entity read
   it('the run succeeds', () => { expect(ran.code, ran.err + ran.out).toBe(0); });
   // Mutant: no backfill (a fresh-DB-only test passes without it); a backfill that includes tombstones.
   it('exactly one counter row, at 0, per live entity, and none for the tombstone', () => {
@@ -82,14 +91,14 @@ describe('0033 and 0034 over entities that already exist (R3, R11)', () => {
 describe('R11 mutants: the end-state check is red when the cleanup is cut from 0034', () => {
   // Mutant: the REVOKE of the temporary entity read removed.
   it('REVOKE of the entity grant removed -> poly_journal can still SELECT entity columns', () => {
-    const m = at0032((sql) => sql.replace(/^[ \t]*REVOKE\b[^;]*\bpublic\.entity\b[^;]*poly_journal[^;]*;/gm, '-- cut'));
+    const m = at0032((sql) => sql.replace(/^[ \t]*REVOKE\b[^;]*\bpublic\.entity\b[^;]*poly_journal[^;]*;/gm, '-- cut'), { through: '0034' });
     const r = m.run();
     expect(r.code, r.err + r.out).toBe(0);
     expect(violations(m.db).some((v) => /can SELECT entity/.test(v)), JSON.stringify(violations(m.db))).toBe(true);
   });
   // Mutant: the DROP POLICY removed.
   it('DROP POLICY on entity removed -> a policy on entity still names poly_journal', () => {
-    const m = at0032((sql) => sql.replace(/^[ \t]*DROP POLICY\b[^;]*\bON public\.entity\b[^;]*;/gm, '-- cut'));
+    const m = at0032((sql) => sql.replace(/^[ \t]*DROP POLICY\b[^;]*\bON public\.entity\b[^;]*;/gm, '-- cut'), { through: '0034' });
     const r = m.run();
     expect(r.code, r.err + r.out).toBe(0);
     expect(violations(m.db).some((v) => /policy .* on entity names poly_journal/.test(v)), JSON.stringify(violations(m.db))).toBe(true);
@@ -100,4 +109,29 @@ describe('R11 mutants: the end-state check is red when the cleanup is cut from 0
     expect(rules).toBeTruthy();
     expect(readFileSync(join(REAL_MIGRATIONS, rules!), 'utf8')).not.toMatch(/ON\s+CONFLICT/i);
   });
+});
+
+// POLY-108 (security-review.md, Build run 1): 0036 re-grants poly_journal the entity read and a ledger_account read for its backfill, and
+// revokes both before the file ends. The R11 block above stops at 0034, so these are 0036's own: each cleanup statement is cut from 0036
+// alone, with 0034 intact, and the end state after the whole chain must be red on that fault. One mutant cutting both files would only show
+// that "some revoke" happens, not that each file cleans up after itself.
+describe('0036 cleanup (M1): the end state after the whole chain', () => {
+  it('is clean on the real files: no read of entity or ledger_account for poly_journal, no *_backfill policy, no CREATE on app', () => {
+    const m = at0032();
+    const r = m.run();
+    expect(r.code, r.err + r.out).toBe(0);
+    expect(violations(m.db)).toEqual([]);
+  });
+  const cut = (what: string, re: RegExp, want: RegExp) =>
+    it(`${what} -> the end state is red on the fault`, () => {
+      const m = at0032((sql) => sql.replace(re, '-- cut'), { tag: '0036' });
+      const r = m.run();
+      expect(r.code, r.err + r.out).toBe(0);
+      expect(violations(m.db).some((v) => want.test(v)), JSON.stringify(violations(m.db))).toBe(true);
+    });
+  // Mutants: each statement of 0036's cleanup removed on its own.
+  cut('REVOKE of the entity read removed from 0036', /^[ \t]*REVOKE\b[^;]*\bpublic\.entity\b[^;]*poly_journal[^;]*;/gm, /can SELECT entity/);
+  cut('REVOKE of the ledger_account read removed from 0036', /^[ \t]*REVOKE\b[^;]*\bpublic\.ledger_account\b[^;]*poly_journal[^;]*;/gm, /can SELECT ledger_account/);
+  cut('DROP of entity_seed_backfill removed from 0036', /^[ \t]*DROP POLICY\b[^;]*\bentity_seed_backfill\b[^;]*;/gm, /entity_seed_backfill/);
+  cut('DROP of ledger_account_seed_backfill removed from 0036', /^[ \t]*DROP POLICY\b[^;]*\bledger_account_seed_backfill\b[^;]*;/gm, /ledger_account_seed_backfill/);
 });

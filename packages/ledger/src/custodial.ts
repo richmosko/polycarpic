@@ -1,0 +1,408 @@
+// Custodial accounts (POLY-108 arch-ruling §2, §3): the bank, brokerage or card accounts an entity holds, the ledger sub-accounts made for each,
+// and the read the Custodial Accounts screen shows. Every function runs on the caller's transaction as the signed-in user (poly_app): no definer,
+// no connection opened here. The database's policies decide who may write; a refusal comes back as LedgerRefused, never as a raw 42501.
+import { sql, type Tx } from '@poly/db';
+import { LedgerInputError, LedgerRefused, type Decimal } from './errors.ts';
+
+export const ACCOUNT_TYPES = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card', 'tax_authority'] as const;
+export const NATURE_CLASSES = ['cash', 'fixed_income', 'marketable', 'alternative'] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+export type NatureClass = (typeof NATURE_CLASSES)[number];
+
+const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const MASK = /^[0-9A-Za-z]{4}$/;
+const TYPE_WORD: Record<AccountType, string> = {
+  checking: 'checking',
+  savings: 'savings',
+  brokerage: 'brokerage',
+  crypto_wallet: 'crypto wallet',
+  credit_card: 'credit card',
+  tax_authority: 'tax authority',
+};
+/** The seeded nature parents (arch-ruling §1.3). */
+const NATURE_PARENT: Record<NatureClass, string> = { cash: '11', fixed_income: '12', marketable: '13', alternative: '14' };
+/** The liability parent for a credit card's sub-account, and the asset root for other assets. */
+const CARDS_PARENT = '21';
+const ASSETS_ROOT = '1';
+
+const len = (s: string): number => Array.from(s).length;
+
+/** A 42501 anywhere in the error's cause chain is the database refusing this caller. */
+function refused(e: unknown): boolean {
+  for (let x: unknown = e, i = 0; x && typeof x === 'object' && i < 5; x = (x as { cause?: unknown }).cause, i++) {
+    if ((x as { code?: unknown }).code === '42501') return true;
+  }
+  return false;
+}
+async function guarded<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (refused(e)) throw new LedgerRefused();
+    throw e;
+  }
+}
+
+function baseName(institution: string, type: AccountType): string {
+  return `${institution} ${TYPE_WORD[type]}`;
+}
+
+type Parent = {
+  id: string;
+  number: string;
+};
+
+/** Lock the parent rows, in number order, and return them by number. A parent that is not there or not visible is `not_found`. */
+async function lockParents(tx: Tx, entityId: string, numbers: string[]): Promise<Map<string, Parent>> {
+  const wanted = [...new Set(numbers)].sort();
+  const res = await tx.execute<Parent>(sql`
+    SELECT a.id, a.number FROM public.ledger_account a
+    WHERE a.entity_id = ${entityId}::uuid AND a.number IN (${sql.join(wanted.map((n) => sql`${n}`), sql`, `)})
+    ORDER BY a.number FOR UPDATE`);
+  const out = new Map(res.rows.map((r) => [r.number, r]));
+  if (out.size !== wanted.length) throw new LedgerRefused();
+  return out;
+}
+
+/** The next child number under a parent: `P-NNN`, three digits, after the highest existing suffix. Call with the parent locked. */
+async function nextChildNumber(tx: Tx, entityId: string, parentNumber: string): Promise<string> {
+  const res = await tx.execute<{ top: string | null }>(sql`
+    SELECT max(substring(a.number from ${parentNumber.length + 2}::int)::bigint)::text AS top
+    FROM public.ledger_account a
+    WHERE a.entity_id = ${entityId}::uuid AND a.number ~ ${`^${parentNumber}-[0-9]+$`}`);
+  const next = BigInt(res.rows[0]?.top ?? '0') + 1n;
+  return `${parentNumber}-${next.toString().padStart(3, '0')}`;
+}
+
+interface NewAccount {
+  entityId: string;
+  parent: Parent;
+  name: string;
+  cls: 'asset' | 'liability';
+  nature: NatureClass | null;
+  custodialId: string | null;
+}
+async function insertLedgerAccount(tx: Tx, a: NewAccount): Promise<string> {
+  const number = await nextChildNumber(tx, a.entityId, a.parent.number);
+  const res = await tx.execute<{ id: string }>(sql`
+    INSERT INTO public.ledger_account (entity_id, number, name, parent_id, class, normal_side, currency, nature_class, custodial_account_id)
+    VALUES (${a.entityId}::uuid, ${number}, ${a.name}, ${a.parent.id}::uuid, ${a.cls}, ${a.cls === 'asset' ? 'debit' : 'credit'}, 'USD', ${a.nature}, ${a.custodialId}::uuid)
+    RETURNING id`);
+  return res.rows[0]!.id;
+}
+
+type CustodialRow = {
+  id: string;
+  institution: string;
+  account_type: AccountType;
+  number_mask: string | null;
+};
+
+/** Custodials of the entity with the same type and the same trimmed, case-folded institution, the one given included. */
+async function siblingsOf(tx: Tx, entityId: string, type: AccountType, institution: string): Promise<CustodialRow[]> {
+  const res = await tx.execute<CustodialRow>(sql`
+    SELECT c.id, c.institution, c.account_type, c.number_mask FROM public.custodial_account c
+    WHERE c.entity_id = ${entityId}::uuid AND c.account_type = ${type} AND lower(btrim(c.institution)) = lower(btrim(${institution}))
+    ORDER BY c.created_at, c.id`);
+  return res.rows;
+}
+
+const withMask = (base: string, mask: string | null): string => (mask === null ? base : `${base} ··${mask}`);
+
+export interface CreateCustodialInput {
+  entityId: string;
+  name: string;
+  institution: string;
+  accountType: AccountType;
+  numberLast4?: string;
+}
+
+/** Which ledger accounts a new custodial gets at create (arch-ruling §2 O6). */
+function subAccountPlan(type: AccountType): { parent: string; cls: 'asset' | 'liability'; nature: NatureClass | null }[] {
+  switch (type) {
+    case 'checking':
+    case 'savings':
+    case 'brokerage':
+      return [{ parent: NATURE_PARENT.cash, cls: 'asset', nature: 'cash' }];
+    case 'crypto_wallet':
+      return [{ parent: NATURE_PARENT.alternative, cls: 'asset', nature: 'alternative' }];
+    case 'credit_card':
+      return [{ parent: CARDS_PARENT, cls: 'liability', nature: null }];
+    case 'tax_authority':
+      return [];
+  }
+}
+
+/**
+ * Create a custodial account and its sub-accounts in the caller's transaction. Order is fixed (Addendum 1 M2): the custodial INSERT first, so a
+ * viewer or non-member is refused there; then the parent locks, the sibling read, the sub-account inserts and the sibling renames.
+ */
+export async function createCustodialAccount(tx: Tx, i: CreateCustodialInput): Promise<{ id: string }> {
+  if (typeof i.entityId !== 'string' || !UUID.test(i.entityId)) throw new LedgerInputError('bad_custodial', 'entityId is not a uuid');
+  for (const [k, v] of [['name', i.name], ['institution', i.institution]] as const) {
+    if (typeof v !== 'string' || len(v) < 1 || len(v) > 80) throw new LedgerInputError('bad_custodial', `${k} is 1 to 80 characters`);
+  }
+  if (!(ACCOUNT_TYPES as readonly string[]).includes(i.accountType)) throw new LedgerInputError('bad_custodial', 'accountType is not one of the account types');
+  if (i.numberLast4 !== undefined && (typeof i.numberLast4 !== 'string' || !MASK.test(i.numberLast4))) {
+    throw new LedgerInputError('bad_custodial', 'numberLast4 is exactly 4 letters or digits');
+  }
+  const mask = i.numberLast4 === undefined ? null : i.numberLast4.toUpperCase();
+
+  return guarded(async () => {
+    const made = await tx.execute<{ id: string }>(sql`
+      INSERT INTO public.custodial_account (entity_id, name, institution, account_type, number_mask)
+      VALUES (${i.entityId}::uuid, ${i.name}, ${i.institution}, ${i.accountType}, ${mask}) RETURNING id`);
+    const id = made.rows[0]!.id;
+    const plan = subAccountPlan(i.accountType);
+    if (plan.length === 0) return { id };
+
+    const parents = await lockParents(tx, i.entityId, plan.map((p) => p.parent));
+    const siblings = (await siblingsOf(tx, i.entityId, i.accountType, i.institution)).filter((s) => s.id !== id);
+    const base = baseName(i.institution, i.accountType);
+    const name = siblings.length > 0 ? withMask(base, mask) : base;
+    for (const p of plan) {
+      await insertLedgerAccount(tx, { entityId: i.entityId, parent: parents.get(p.parent)!, name, cls: p.cls, nature: p.nature, custodialId: id });
+    }
+    // A sibling's sub-account still named exactly as the base name gets its own mask now; a name a user edited is left alone.
+    for (const s of siblings) {
+      if (s.number_mask === null) continue;
+      const sBase = baseName(s.institution, s.account_type);
+      await tx.execute(sql`
+        UPDATE public.ledger_account SET name = ${withMask(sBase, s.number_mask)}
+        WHERE custodial_account_id = ${s.id}::uuid AND name = ${sBase}`);
+    }
+    return { id };
+  });
+}
+
+/** The ledger account a custodial holds for a nature class: get, or create under the entity's nature parent (ARCH §3.6). */
+export async function subAccountFor(tx: Tx, custodialId: string, nature: NatureClass): Promise<string> {
+  if (typeof custodialId !== 'string' || !UUID.test(custodialId)) throw new LedgerInputError('bad_custodial', 'custodialId is not a uuid');
+  if (!(NATURE_CLASSES as readonly string[]).includes(nature)) throw new LedgerInputError('bad_custodial', 'nature is not a nature class');
+  return guarded(async () => {
+    const found = await tx.execute<CustodialRow & { entity_id: string }>(sql`
+      SELECT c.id, c.entity_id, c.institution, c.account_type, c.number_mask FROM public.custodial_account c WHERE c.id = ${custodialId}::uuid`);
+    const c = found.rows[0];
+    if (!c) throw new LedgerRefused();
+    const existing = (): Promise<string | null> =>
+      tx
+        .execute<{ id: string }>(sql`SELECT a.id FROM public.ledger_account a WHERE a.custodial_account_id = ${c.id}::uuid AND a.nature_class = ${nature}`)
+        .then((r) => r.rows[0]?.id ?? null);
+    const before = await existing();
+    if (before) return before;
+
+    const parents = await lockParents(tx, c.entity_id, [NATURE_PARENT[nature]]);
+    // Another create may have committed while this one waited for the parent.
+    const after = await existing();
+    if (after) return after;
+    const siblings = await siblingsOf(tx, c.entity_id, c.account_type, c.institution);
+    const base = baseName(c.institution, c.account_type);
+    const name = siblings.length > 1 ? withMask(base, c.number_mask) : base;
+    return insertLedgerAccount(tx, { entityId: c.entity_id, parent: parents.get(NATURE_PARENT[nature])!, name, cls: 'asset', nature, custodialId: c.id });
+  });
+}
+
+/** An asset with no custodian, such as real estate (criterion 3): under Assets, no nature class, no custodial. */
+export async function createOtherAsset(tx: Tx, entityId: string, name: string): Promise<string> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_custodial', 'entityId is not a uuid');
+  if (typeof name !== 'string' || len(name) < 1 || len(name) > 120) throw new LedgerInputError('bad_custodial', 'name is 1 to 120 characters');
+  return guarded(async () => {
+    const parents = await lockParents(tx, entityId, [ASSETS_ROOT]);
+    return insertLedgerAccount(tx, { entityId, parent: parents.get(ASSETS_ROOT)!, name, cls: 'asset', nature: null, custodialId: null });
+  });
+}
+
+export interface CustodialItem {
+  id: string;
+  name: string;
+  institution: string;
+  accountType: AccountType;
+  numberLast4: string | null;
+  createdAt: string;
+  book: Decimal;
+  cash: Decimal | null;
+  market: Decimal | null;
+  unrealized: Decimal | null;
+}
+
+function checkAsOf(d: unknown): string {
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new LedgerInputError('bad_date', 'a date is YYYY-MM-DD');
+  const t = new Date(`${d}T00:00:00Z`);
+  if (Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== d) throw new LedgerInputError('bad_date', `${d} is not a calendar date`);
+  return d;
+}
+
+const ZERO = '0.0000';
+
+/**
+ * One item per custodial except tax authorities, with sums taken in SQL over lines dated on or before `asOf`. A card owing money has a negative
+ * book. Market and unrealized are null when the account holds anything but cash: no price feed exists yet.
+ */
+export async function custodialSummary(tx: Tx, entityId: string, asOf: string): Promise<CustodialItem[]> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+  checkAsOf(asOf);
+  const res = await tx.execute<{
+    id: string;
+    name: string;
+    institution: string;
+    account_type: AccountType;
+    number_mask: string | null;
+    created_at: string;
+    book: string;
+    cash: string;
+    non_cash: boolean;
+  }>(sql`
+    WITH bal AS (
+      SELECT a.custodial_account_id AS cid, a.nature_class, coalesce(sum(x.base_amount), 0) AS s
+      FROM public.ledger_account a
+      LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+                 WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+      WHERE a.entity_id = ${entityId}::uuid AND a.custodial_account_id IS NOT NULL
+      GROUP BY a.id)
+    SELECT c.id, c.name, c.institution, c.account_type, c.number_mask,
+           to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
+           coalesce(sum(b.s), 0)::numeric(24,4)::text AS book,
+           coalesce(sum(b.s) FILTER (WHERE b.nature_class = 'cash'), 0)::numeric(24,4)::text AS cash,
+           coalesce(bool_or(b.nature_class IS NOT NULL AND b.nature_class <> 'cash' AND b.s <> 0), false) AS non_cash
+    FROM public.custodial_account c LEFT JOIN bal b ON b.cid = c.id
+    WHERE c.entity_id = ${entityId}::uuid AND c.account_type <> 'tax_authority'
+    GROUP BY c.id ORDER BY c.created_at, c.id`);
+  return res.rows.map((r) => {
+    const card = r.account_type === 'credit_card';
+    return {
+      id: r.id,
+      name: r.name,
+      institution: r.institution,
+      accountType: r.account_type,
+      numberLast4: r.number_mask,
+      createdAt: r.created_at,
+      book: r.book,
+      cash: card ? null : r.cash,
+      market: r.non_cash ? null : r.book,
+      unrealized: r.non_cash || card ? null : ZERO,
+    };
+  });
+}
+
+/** The book reading Allocation uses: the sum over accounts that carry a nature class, in the nature order. Real estate is absent by construction. */
+export async function natureTotals(tx: Tx, entityId: string, asOf: string): Promise<{ nature: NatureClass; book: Decimal }[]> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+  checkAsOf(asOf);
+  const res = await tx.execute<{ nature: NatureClass; book: string }>(sql`
+    SELECT a.nature_class AS nature, coalesce(sum(x.base_amount), 0)::numeric(24,4)::text AS book
+    FROM public.ledger_account a
+    LEFT JOIN (SELECT l.account_id, l.base_amount FROM public.journal_line l JOIN public.journal_entry e ON e.id = l.entry_id
+               WHERE l.entity_id = ${entityId}::uuid AND e.posting_date <= ${asOf}::date) x ON x.account_id = a.id
+    WHERE a.entity_id = ${entityId}::uuid AND a.nature_class IS NOT NULL
+    GROUP BY a.nature_class`);
+  return res.rows.sort((p, q) => NATURE_CLASSES.indexOf(p.nature) - NATURE_CLASSES.indexOf(q.nature));
+}
+
+export interface Group {
+  key: string;
+  label: string;
+  count: number;
+  market: Decimal | null;
+  book: Decimal;
+  cash: Decimal | null;
+  accounts: CustodialItem[];
+}
+export interface Totals {
+  count: number;
+  market: Decimal | null;
+  book: Decimal | null;
+  cash: Decimal | null;
+  unrealized: Decimal | null;
+  owed: Decimal | null;
+  net: Decimal | null;
+  netOf: 'market' | 'book';
+}
+
+// Decimal strings summed as scaled bigints (4 places), never as floats. No digit bound here: a sum may be longer than one posting.
+function toScaled(d: Decimal): bigint {
+  const neg = d.startsWith('-');
+  const [int = '0', frac = ''] = (neg ? d.slice(1) : d).split('.');
+  const v = BigInt(int + frac.padEnd(4, '0').slice(0, 4));
+  return neg ? -v : v;
+}
+function fromScaled(v: bigint): Decimal {
+  const neg = v < 0n;
+  const s = (neg ? -v : v).toString().padStart(5, '0');
+  return `${neg ? '-' : ''}${s.slice(0, -4)}.${s.slice(-4)}`;
+}
+/** Sum, or null when any member is null. */
+function sumAll(xs: (Decimal | null)[]): Decimal | null {
+  let t = 0n;
+  for (const x of xs) {
+    if (x === null) return null;
+    t += toScaled(x);
+  }
+  return fromScaled(t);
+}
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const byBookThenName = (a: CustodialItem, b: CustodialItem): number => {
+  const d = toScaled(b.book) - toScaled(a.book);
+  return d > 0n ? 1 : d < 0n ? -1 : cmp(a.name, b.name) || cmp(a.id, b.id);
+};
+
+function group(key: string, label: string, members: CustodialItem[]): Group {
+  const accounts = [...members].sort(byBookThenName);
+  const cashes = accounts.map((a) => a.cash).filter((c): c is Decimal => c !== null);
+  return {
+    key,
+    label,
+    count: accounts.length,
+    market: sumAll(accounts.map((a) => a.market)),
+    book: sumAll(accounts.map((a) => a.book))!,
+    cash: cashes.length === 0 ? null : sumAll(cashes),
+    accounts,
+  };
+}
+
+const TYPE_ORDER: AccountType[] = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card'];
+export const TYPE_GROUP_LABELS: Readonly<Record<string, string>> = { checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto wallets', credit_card: 'Credit cards' };
+
+/** The screen's groups and totals from the items. Pure. */
+export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType: Group[]; totals: Totals } {
+  const inst = new Map<string, CustodialItem[]>();
+  for (const it of items) {
+    const k = it.institution.trim().toLowerCase();
+    inst.set(k, [...(inst.get(k) ?? []), it]);
+  }
+  const byInstitution = [...inst.entries()]
+    .map(([k, ms]) => {
+      const first = [...ms].sort((a, b) => cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id))[0]!;
+      return group(k, first.institution, ms);
+    })
+    .sort((a, b) => {
+      const d = toScaled(b.book) - toScaled(a.book);
+      return d > 0n ? 1 : d < 0n ? -1 : cmp(a.label, b.label);
+    });
+  const byType = TYPE_ORDER.flatMap((t) => {
+    const ms = items.filter((i) => i.accountType === t);
+    return ms.length === 0 ? [] : [group(t, TYPE_GROUP_LABELS[t]!, ms)];
+  });
+
+  const assets = items.filter((i) => i.accountType !== 'credit_card');
+  const cards = items.filter((i) => i.accountType === 'credit_card');
+  // Over no non-card items the four sums are zero, an empty entity and a cards-only one alike (arch-ruling Addendum 3).
+  const market = sumAll(assets.map((i) => i.market));
+  const book = sumAll(assets.map((i) => i.book));
+  const owed = cards.length === 0 ? null : sumAll(cards.map((i) => i.book));
+  const lead = market ?? book;
+  return {
+    byInstitution,
+    byType,
+    totals: {
+      count: items.length,
+      market,
+      book,
+      cash: sumAll(assets.map((i) => i.cash)),
+      unrealized: sumAll(assets.map((i) => i.unrealized)),
+      owed,
+      net: owed === null || lead === null ? null : fromScaled(toScaled(lead) + toScaled(owed)),
+      netOf: market !== null ? 'market' : 'book',
+    },
+  };
+}
