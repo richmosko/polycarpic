@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-130
 blocked_by: []
 assignee: backend-lead
-paths: [packages/secrets/**, pnpm-lock.yaml, package.json, scripts/layers/**, layers.json, eslint.config.js, tests/layers/**, process/cairn/reviews/POLY-130/**, process/cairn/issues/POLY-130.md]
+paths: [packages/secrets/**, packages/config/**, pnpm-lock.yaml, package.json, scripts/layers/**, layers.json, eslint.config.js, tests/layers/**, process/cairn/reviews/POLY-130/**, process/cairn/issues/POLY-130.md]
 stage: execute
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 3
