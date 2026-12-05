@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-11-13
+updated: 2026-12-04
 ---
 
 PRD §4 Story 2. Kickoff §2.6/§2.11: draft to confirm flow, DB-trigger-enforced immutability once posted. Source: docs/PRD/index.html
@@ -70,3 +70,7 @@ Tests:
 - malformed and oversized inputs are refused at the writer.
 
 Estimate: +3–4 loop-days and one more container, an RSS guess of 100–200 MB (`pricing.md` (e3), confidence M). It is independent of the identity design.
+
+### @team-lead — 2026-12-04
+
+From POLY-108 (Principal, 2026-12-04): when this issue builds the create control for custodial accounts, re-evaluate SECURITY R-41 (full account numbers typed into the name or institution fields; seceng's recommendation was to refuse runs of 7 or more digits). Bring the question to the Principal at this issue's ruling.

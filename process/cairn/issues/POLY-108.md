@@ -58,3 +58,7 @@ Principal's decision, 2026-12-04 (security-conditions P2): **B.** The mask is ex
 ### @team-lead — 2026-12-04
 
 Principal's decision, 2026-12-04 (designer's point 3): **B.** The account card always shows the mask ("··4821") when one is on file. The "only when one institution holds two of a type" rule applies to the derived ledger account names alone. All of the Principal's questions for the ruling are now answered.
+
+### @team-lead — 2026-12-04
+
+Principal's decision (2026-12-04): accepted risk R-41 (full account numbers in free-text names) is re-evaluated when POLY-64 builds the create screen. seceng fills the "Re-evaluate by" cell in SECURITY §11.
