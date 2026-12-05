@@ -1,7 +1,7 @@
 ---
 id: POLY-108
 title: Custodial accounts
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107]
@@ -66,3 +66,7 @@ Principal's decision (2026-12-04): accepted risk R-41 (full account numbers in f
 ### @team-lead — 2026-12-04
 
 PR opened: https://github.com/richmosko/polycarpic/pull/197. Awaiting Validate.
+
+### @team-lead — 2026-12-04
+
+Validate passed; merging via PR #197 on the Principal's word. Closing. Criterion 5 stays deferred to POLY-64.
