@@ -1,7 +1,7 @@
 ---
 id: POLY-108
 title: Custodial accounts
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107]
@@ -9,7 +9,7 @@ assignee: null
 paths: [packages/ledger/**, packages/db/**, packages/tenancy/permission-matrix.json, apps/web/src/**, apps/web/tests/e2e/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**, docs/INFRA/**, process/cairn/reviews/POLY-108/**, infra/ci/**, infra/drill.sh, infra/backup/**, scripts/layers/**]
 labels: [ledger, db]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/197
 created: 2026-11-08
 updated: 2026-12-04
 ---
@@ -62,3 +62,7 @@ Principal's decision, 2026-12-04 (designer's point 3): **B.** The account card a
 ### @team-lead — 2026-12-04
 
 Principal's decision (2026-12-04): accepted risk R-41 (full account numbers in free-text names) is re-evaluated when POLY-64 builds the create screen. seceng fills the "Re-evaluate by" cell in SECURITY §11.
+
+### @team-lead — 2026-12-04
+
+PR opened: https://github.com/richmosko/polycarpic/pull/197. Awaiting Validate.
