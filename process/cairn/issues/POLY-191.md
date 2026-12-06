@@ -43,3 +43,8 @@ Principal's decision 1 (2026-12-06), who makes drafts: form W1 + W5.
 - A `draft` row is written only under a manager's session, when the manager overrides, groups or confirms; one draft per raw row at most, by a unique constraint and an idempotent write.
 - Criterion 1 reads as: writing a draft twice for one raw row leaves one row. ARCH changes from "one draft per raw row" to "at most one".
 Not decided here: seceng's Q2 (database CHECK on ledger text), Q3 (G3 in the database), Q4 (raw payload on screen); dialog or inline posting; where rules come from in this loop; the "Pending" wording. Sources: seceng conditions bc36d2d8 (Q1), architect inventory fea99569 (§7 D3).
+
+### @team-lead — 2026-12-06
+
+Principal's decision 2 (2026-12-06), seceng's Q2: option A. `journal_entry.description` and `journal_line.memo` each get a database CHECK refusing control and bidirectional-control characters (the pattern of seceng's D31). The app still strips first; the CHECK is the backstop. The migration is tested over planted rows that hold such characters.
+Not decided here: Q3, Q4, dialog or inline posting, whether an override is stored before confirm, where rules come from, the "Pending" wording.
