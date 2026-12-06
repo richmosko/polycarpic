@@ -165,3 +165,28 @@ Exact texts added:
 |---|---|---|
 | link route | key unset, invalid, or refused by `seal()` | 503 `{code:'link_unavailable'}` |
 | web start log | key state | `credential public key: unset` / `credential public key: invalid` / `credential public key: ok (key_id <id>)` |
+
+## RC11: `entity_type` for the worker (the builder's second point)
+
+- **Measured:** 0003:291–292 reads `CREATE POLICY entity_type_select ON public.entity_type FOR SELECT TO poly_app, poly_worker USING (owner_user_id IS NULL OR owner_user_id = app.current_user_id() OR id IN (SELECT type_id FROM public.entity))`. 0003:300 grants SELECT on `(id, created_at, name, kind, system_key)` to `poly_app` and `poly_worker`.
+  - Once K14 revokes SELECT on `entity`, a worker SELECT on `entity_type` fails with 42501 `permission denied for table entity`. The policy's subquery runs with the caller's privileges.
+  - Under an `import_poll` marker, the policy would also show the linker's own custom types, through `owner_user_id = current_user_id()` and the entity subquery. That is a read outside the import tables.
+  - No worker code reads `entity_type`: `apps/worker/src` and `packages/refdata` were grepped, with no hit.
+- **Ruled: revoke it.** `entity_type` is a per-user tenant table, not reference data like prices or CPI.
+  - Revoke `poly_worker`'s SELECT on the five `entity_type` columns, and drop `poly_worker` from `entity_type_select`'s `TO` list.
+  - The worker then reads no tenant table outside the import tables.
+  - A later job that needs `entity_type` gets its own policy keyed on `app.job_entity_id()`, under K32.
+- **Changes this makes to earlier text.**
+  - K14's "`entity_type` stays" (the conditions; ruling §0 F2) no longer holds.
+  - K34's exception list becomes **`tx_identity_own` alone**.
+  - The section "Existing tests: additions to the guard table" changes as follows:
+    - `04_tenancy.sql` :84–85: the expected set of tables among the six on which `has_any_column_privilege('poly_worker', 'public.' || t, 'SELECT')` is true is **empty**. Write it as `NULL::text[]`, as the file's other empty sets are. The title is `poly_worker reads none of the six (K14, RC11)`.
+    - `tenancy.test.ts` :426–431: SELECT is `f` for all six, and the title is `poly_worker holds no privilege on any of the six (K14, RC11)`.
+    - The new 42501 reads cover all six tables. `entity_type` gives `permission denied for table entity_type`, because with no column grant the table check comes first.
+  - `grants.ts` deletes :263–267 (the `entity_type` columns), on top of K14's lines.
+- **A third existing test that moves, not in qa's list:** `tests/db/pgtap/07_identity_marker.sql` :112–114 and :117–119 (the K2 controls and the forged-setting zeros) run `poly_worker` over all six tables.
+  - After K14 and RC11, the `poly_worker` cases expect `'ERR:42501'` for each of the six. That holds both with a marker (the control) and with a forged setting.
+  - The `poly_app` cases are unchanged.
+  - Write it as two statements, one for each role, so the `poly_app` controls still prove that the zeros count.
+  - This is a tightening: a refusal replaces a row count.
+- **Test for RC11.** In `tests/db/import-policies.test.ts`, under a valid `import_poll` marker whose linker owns a custom entity type, `SELECT count(*) FROM public.entity_type` fails with 42501 `permission denied for table entity_type`. Beside it, the same SELECT through `withSession` as the linker counts the custom type (the positive control).
