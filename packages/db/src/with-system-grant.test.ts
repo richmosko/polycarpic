@@ -10,7 +10,9 @@ vi.mock('./pool.ts', () => {
       sent.push({ text: String(text), values });
       if (/enter_job/.test(String(text))) return { rows: [{ enter_job: '12345' }], command: 'SELECT' };
       if (/pg_current_xact_id_if_assigned/.test(String(text))) return { rows: [{ x: '12345' }], command: 'SELECT' };
-      return { rows: [], command: 'OK' };
+      // node-pg reports the statement's own command tag; context.ts treats a COMMIT that does not answer 'COMMIT' as an aborted transaction.
+      const tag = /^(BEGIN|COMMIT|ROLLBACK)/.exec(String(text))?.[1];
+      return { rows: [], command: tag ?? 'OK' };
     }),
     release: vi.fn(),
   };
