@@ -110,16 +110,14 @@ describe('R3 *_FILE semantics (criterion 1: a missing or empty file refuses star
     }
   });
   describe('text secrets (CREDENTIAL_KEYRING_FILE, worker)', () => {
-    it('multi-line content is allowed; one trailing newline removed; nothing else trimmed', () => {
-      const cfg = loadConfig('worker', good('worker', { CREDENTIAL_KEYRING_FILE: file('k1:aaa\nk2:bbb\n') }));
-      expect(secretOf(cfg, 'CREDENTIAL_KEYRING_FILE').reveal()).toBe('k1:aaa\nk2:bbb');
-    });
+    it('CREDENTIAL_KEYRING_FILE is refused in worker, even with a good multi-line file', () =>
+      expect(vars('worker', good('worker', { CREDENTIAL_KEYRING_FILE: file('k1 aaa\nk2 bbb\n') }))).toContain('CREDENTIAL_KEYRING_FILE'));
     it('an empty keyring file refuses', () => expect(vars('worker', good('worker', { CREDENTIAL_KEYRING_FILE: file('') }))).toContain('CREDENTIAL_KEYRING_FILE'));
   });
 
   describe('optional secrets', () => {
     // POLY-88 R9: the OAuth files come in pairs (a lone one is half_configured), so they are pinned in providers.test.ts, not here.
-    const optional: [Svc, string][] = [['auth', 'RESEND_API_KEY_FILE'], ['worker', 'RESEND_API_KEY_FILE'], ['web', 'PLAID_SECRET_FILE'], ['worker', 'PLAID_SECRET_FILE'], ['worker', 'PRICE_API_KEY_FILE'], ['worker', 'BLS_API_KEY_FILE'], ['worker', 'CREDENTIAL_KEYRING_FILE']];
+    const optional: [Svc, string][] = [['auth', 'RESEND_API_KEY_FILE'], ['worker', 'RESEND_API_KEY_FILE'], ['web', 'PLAID_SECRET_FILE'], ['worker', 'PLAID_SECRET_FILE'], ['worker', 'PRICE_API_KEY_FILE'], ['worker', 'BLS_API_KEY_FILE']];
     for (const [svc, v] of optional) {
       it(`${svc}: ${v} absent is fine`, () => expect(vars(svc, good(svc))).not.toContain(v));
       it(`${svc}: ${v} set to a good file is fine`, () => expect(checkConfig(svc, good(svc, { [v]: file('x\n'), ...(v === 'RESEND_API_KEY_FILE' ? { MAIL_FROM: 'no-reply@mail.example.com' } : {}) }))).toEqual([])); // R1.3: a key needs its sender address
@@ -131,6 +129,10 @@ describe('R3 *_FILE semantics (criterion 1: a missing or empty file refuses star
   describe('forbidden per service (TB-4) and unregistered names', () => {
     it('CREDENTIAL_KEYRING_FILE is refused in web, even with a good file', () => expect(vars('web', good('web', { CREDENTIAL_KEYRING_FILE: file('k\n') }))).toContain('CREDENTIAL_KEYRING_FILE'));
     it('CREDENTIAL_KEYRING_FILE is refused in migrate', () => expect(vars('migrate', good('migrate', { CREDENTIAL_KEYRING_FILE: file('k\n') }))).toContain('CREDENTIAL_KEYRING_FILE'));
+    it('CREDENTIAL_KEYRING_FILE is refused in auth and operator', () => {
+      expect(vars('auth', good('auth', { CREDENTIAL_KEYRING_FILE: file('k\n') }))).toContain('CREDENTIAL_KEYRING_FILE');
+      expect(vars('operator' as any, { ...good('worker'), DATABASE_USER: 'poly_operator', CREDENTIAL_KEYRING_FILE: file('k\n') })).toContain('CREDENTIAL_KEYRING_FILE');
+    });
     it('AUTH_SECRET_FILE is refused in migrate (the migrator password only)', () => expect(vars('migrate', good('migrate', { AUTH_SECRET_FILE: file('a\n') }))).toContain('AUTH_SECRET_FILE'));
     it('POLY-146: AUTH_SECRET_FILE is refused in worker and operator too (web alone holds it)', () => { for (const s of ['worker', 'operator'] as const) expect(vars(s as any, { ...good('worker'), DATABASE_USER: s === 'operator' ? 'poly_operator' : 'poly_worker', AUTH_SECRET_FILE: file('a\n') })).toContain('AUTH_SECRET_FILE'); });
     it('PRICE_API_KEY_FILE is refused in web', () => expect(vars('web', good('web', { PRICE_API_KEY_FILE: file('a\n') }))).toContain('PRICE_API_KEY_FILE'));

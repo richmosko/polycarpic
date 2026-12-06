@@ -131,10 +131,22 @@ describe('structure (R1, R7)', () => {
     const e = JSON.parse(readFileSync(join(ROOT, 'packages/config/package.json'), 'utf8')).exports;
     expect(Object.keys(e).sort()).toEqual(['.', './log']);
   });
-  it('secrets stays allow [] and reads no environment variable or file (R1)', () => {
+  it('secrets stays allow [] and reads no environment variable; only src/keyring.ts reads a file (R1, POLY-130 S6.1)', () => {
     expect(layers().secrets.allow).toEqual([]);
     const walk = (d: string): string[] => existsSync(d) ? (spawnSync('find', [d, '-name', '*.ts', '!', '-name', '*.test.ts'], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean) : [];
-    for (const f of walk(join(ROOT, 'packages/secrets/src'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/process\.env|node:fs|readFile/);
+    const READER = 'packages/secrets/src/keyring.ts';
+    const FS = /node:fs|['"]fs(?:\/promises)?['"]/;
+    const files = walk(join(ROOT, 'packages/secrets/src'));
+    const fsUsers: string[] = [];
+    for (const f of files) {
+      const text = readFileSync(f, 'utf8');
+      const rel = f.slice(ROOT.length + 1);
+      expect(text, f).not.toMatch(/process\.env|import\.meta\.env|readFile/);
+      if (FS.test(text)) fsUsers.push(rel);
+      if (rel !== READER) expect(text, f).not.toMatch(FS);
+    }
+    expect(fsUsers).toEqual([READER]); // positive: a renamed or emptied reader fails here, not an exemption that covers nothing
+    expect(readFileSync(join(ROOT, READER), 'utf8')).toMatch(/from 'node:fs'/);
   });
   it('migrate-config.ts is gone from packages/db and @poly/db/migrate no longer exports checkConfig (one validator)', () => {
     expect(existsSync(join(ROOT, 'packages/db/src/migrate-config.ts'))).toBe(false);
