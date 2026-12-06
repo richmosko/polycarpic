@@ -6,8 +6,10 @@ milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107, POLY-108, POLY-130]
 assignee: null
+paths: [packages/import/**, packages/db/**, apps/worker/**, apps/web/**]
+estimate.cost_usd: "150.00"
 labels: []
-priority: null
+priority: P2
 pr: null
 created: 2026-09-27
 updated: 2026-12-06
@@ -17,11 +19,12 @@ PRD §4 Story 2. Kickoff §2.6/§2.11: draft to confirm flow, DB-trigger-enforce
 
 ## Acceptance criteria
 
-- [ ] Each raw row attaches to a custodial account through provider_account (POLY-108).
-- [ ] Transactions group into one entry only within a single bank date (G3).
-- [ ] Confirm enforces gates G1 to G6 (ARCH §3.2a); apps/worker runs the import poll as an idempotent job unit.
+- [ ] Each raw row belongs to one provider_account and reaches a custodial account only through that provider_account's nullable mapping, never through a ledger account (ARCH §3.1, POLY-108). The fake source's accounts are mapped, and every row it writes resolves to its custodial account.
+- [ ] apps/worker runs the import poll as an idempotent job unit through `withSystem` (ARCH §2.3, §3.3). A second run over the same range inserts no raw row, and its import_batch counts every row it read as a duplicate.
 - [ ] The import poll in apps/worker passes `ingest` an opener bound to the job's one connection (built from `secrets/open`), never `open()` itself. `ingest` and the adapters type it with the type-only `Opener` from `@poly/secrets`; the fake source accepts it and opens nothing (ARCH §2.2, SECURITY A-39).
-- [ ] Raw rows de-duplicate structurally (ARCH §3.1, §6.1, from mosko-fintech 021): a unique de-dup hash with INSERT … ON CONFLICT DO NOTHING; re-running the same batch inserts no row, and the skipped rows are counted as duplicates on import_batch (ARCH §2.4).
+- [ ] Raw rows de-duplicate structurally (ARCH §3.1, §6.1, from mosko-fintech 021). `import` computes the hash, never the adapter, and stores it under a unique de-dup index written with INSERT … ON CONFLICT DO NOTHING. Re-running the same batch inserts no row, and the skipped rows are counted as duplicates on import_batch (ARCH §2.4).
+- [ ] Linking a connection mints a job grant, stores its hash, and seals it with `packages/secrets` under a binding the credential cannot open. `app.enter_job` refuses a call that carries no grant, a revoked grant, or a wrong grant, and each refusal is asserted by SQLSTATE and message. Under a valid grant, a `system:<job>` marker gets the import-path writes for the entity and connection it was entered for, and reads no other entity's rows and no table outside the import tables (POLY-145 e2).
+- [ ] A job whose linking user has lost their membership, or has deleted their account, writes 0 rows. Viewers never read `raw_transaction.payload`; manager and owner do (SECURITY C-60, T-41).
 
 ## Comments
 
@@ -78,3 +81,9 @@ From POLY-108 (Principal, 2026-12-04): when this issue builds the create control
 ### @team-lead — 2026-12-06
 
 Feature started. Branch: `feature/poly-64-import-adapter`.
+
+### @team-lead — 2026-12-06
+
+**Scope split (Principal, 2026-12-06; reviewed by architect and product-manager).** This issue keeps: the ImportAdapter interface and fake source, the raw store with structural de-dup, the worker's import poll, the scoped job grants (POLY-145 e2), the 0-rows half of C-60, and a server-side link and mapping path for the fake source (no UI). The acceptance criteria above were reworded to the architect's text. Moved out: drafts, rules and confirm with G1 to G6 → POLY-191; custodial create control and R-41 → POLY-192; link-health transitions and the notification centre → POLY-193; the connect dialog, unlink, Sync now and the schedule → POLY-194; attachments → POLY-195; the parser sandbox (e3) → POLY-196. Earlier comments on this issue that describe moved scope now describe those issues.
+
+Lead decisions under the Principal's loop grant of 2026-12-06: POLY-193 stays in POLY-M2; POLY-63, 65, 67, 71, 72 and 73 now wait on POLY-191; POLY-77 also waits on POLY-193 and POLY-196; POLY-109 still waits on this issue. NOT decided here, left to this loop's ruling with seceng: grant checks for jobs that have no connection (S1), how the worker reads the sealed grant and the schedule before the marker exists (S2), and how a grant is sealed apart from a credential (S3). Risk acceptances and the merge stay with the Principal.

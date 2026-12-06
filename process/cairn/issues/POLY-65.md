@@ -4,7 +4,7 @@ title: Transaction categorization + tax-treatment tagging
 status: backlog
 milestone: POLY-M2
 parent: null
-blocked_by: [POLY-64]
+blocked_by: [POLY-191]
 assignee: null
 labels: []
 priority: null

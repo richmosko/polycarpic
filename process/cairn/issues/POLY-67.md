@@ -4,7 +4,7 @@ title: Securities lot sub-ledger (book + daily market value)
 status: backlog
 milestone: POLY-M4
 parent: null
-blocked_by: [POLY-64, POLY-108]
+blocked_by: [POLY-191, POLY-108]
 assignee: null
 labels: []
 priority: null
