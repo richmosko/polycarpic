@@ -1,0 +1,52 @@
+---
+kind: review
+issue: POLY-191
+sub-issue: POLY-191b
+author: seceng
+base: f24963a7
+reviews: architect-ruling.md @ 76487139
+---
+# POLY-191 seceng review of the architect's ruling
+
+Read at f24963a7: `architect-ruling.md` (76487139) against `seceng-conditions.md` D1 to D58 (addenda 1 to 6), SECURITY §4.2.1, the redraw at cb49825e, and `apps/web/src/lib/server/rate-limit.ts`.
+
+**Verdict: approved, on condition that the ruling adopts RR1 to RR6 below as a ruling addendum.** None of them reopens a design choice. Each one closes a gap between the ruling's text and what the conditions require.
+
+## §9 departures
+
+| # | Departure | Verdict |
+|---|---|---|
+| 1 | D12 gains a fourth refusal: an import entry's line on a custodial-linked account must be the locked account of a custodial its raw rows touch | **Accepted.** It is stronger than D12. It closes a transfer that skips matching (POLY-71) and an offset onto another bank's balance. It also refuses an offset onto a touched custodial's non-cash sub-account (marketable, fixed income), which is right while G7 is unbuilt. Test C stands, with its positive twin. |
+| 2 | D5's text names `unposted` | **Accepted.** This is D55. |
+| 3 | D39 read as select-all over the loaded rows (at most 500), sent in parts of at most 100 | **Accepted.** It matches addendum 6. RR6 makes the ruling adopt addendum 6 whole: the ruling's base (840dbce7) predates it. |
+| 4 | D52's rule version travels as `?version=` | **Accepted.** The value is not secret, and the route validates it as an integer (400 otherwise). |
+| 5 | D4 and D11 owned by `poly_journal` | **Accepted.** It is NOLOGIN and NOBYPASSRLS, and the role membership set does not change. RR3 and RR4 pin what it gains. |
+| 6 | Bank details' description from `payee`, not `memo` | **Accepted.** `payee` is viewer-readable, NOT NULL, and the bank's own text. D57's reach is unchanged, and D21's canary test still covers the panel. My D57 named `memo` without checking what the adapters fill. |
+
+**One further departure the ruling does not list.** D37's precedence gains "then the most recently created" before "the lowest id". **Accepted:** it can decide nothing this loop. Only `equals` rules exist, and the unique `(entity_id, match_kind, pattern)` lets at most one of them match a payee. The ruling records it in §9 so that POLY-197 inherits it knowingly.
+
+## Required additions (RR)
+
+- **RR1. Offset accounts must be postable, checked by the server.** §4 defines `postableAccounts` and drops 41 and 42 from the picker, but no route refuses a non-postable account sent in a request. The composite FK (G2) and D12's fourth line stop another entity's account and custodial-linked accounts. They do not stop `15` (Cash in Transit), `31` (Opening Balance Equity), `41`/`42` (realized gains, whose tie to `lot_match` §4 protects), or a root or nature parent.
+  - Save (D45), every post basis (`rule`, `saved`, `chosen`) and the rule a create derives (D49) refuse an `offset_account_id` not in `postableAccounts(tx, entityId)`, read in the same transaction: 422 `invalid_account`, the same body as the FK case.
+  - A rule whose account later stops being postable yields no suggestion on read.
+  - Tests: a save and a post naming `15`, `31` and `41` each get 422 `invalid_account`, with no draft, rule or entry written. A positive twin uses `5`.
+- **RR2. The rate limiter keeps every existing limit.** §5 replaces the one `PER_ACCOUNT = 10` with per-action limits. Every action that exists today keeps 10 per account and its per-address limit unchanged, and only the four new actions take D42, D45 and D52's numbers. The existing `rate-limit.test.ts` cases stay as they are; a new case asserts an old action still answers 429 on its 11th call.
+- **RR3. The flip's shape.** `app.flip_raw_posted()` acts only when `OLD.entry_id IS NULL AND NEW.entry_id IS NOT NULL`, and updates only `NEW.raw_transaction_id` within `NEW.entity_id`. The policy reads exactly `raw_transaction_journal_flip … FOR UPDATE TO poly_journal USING (status = 'unposted') WITH CHECK (status = 'posted')`. `poly_journal` is granted `UPDATE (status)` and nothing wider on `raw_transaction`. Test: the function is attached only to `draft` (`tgfoid` → `tgrelid`), and a direct call fails.
+- **RR4. Everything `poly_journal` gains is listed and pinned.** `check_import_entry`, `draft_link_own_entry` and `flip_raw_posted` read `raw_transaction`, `provider_account`, `ledger_account`, `draft` and `journal_line`. The ruling must name each new SELECT grant and its policy (`TO poly_journal` only), with no new grant to any login role. `02_rls_catalog.sql` pins the list exactly: a planted extra grant to `poly_journal` goes red.
+- **RR5. Database refusals map by SQLSTATE and exact message.** Several refusals share 42501: the stamp, D11, D14, D16 and row security. The §4 mapping matches SQLSTATE plus the exact text, or the constraint name for 23503 and 23514. Anything unmatched is `failed`, answered 500 and logged as `web.error` `{type, code}`; never G6 by default. Test: a 42501 with an unlisted message (raised from a test-only trigger in a scratch schema) answers 500, not 422 G6.
+- **RR6. Addendum 6 is adopted.** That is D39 amended (the 500-row load, parts sent in sequence, the client's stop on 429, on a role-change stop or on any non-200, and no automatic retry), and D58's tests 44 to 47. §8's "1 to 43" reads "1 to 47".
+
+## Checked and agreed (no change)
+
+- **Grants and policies.** D2 (nothing names `poly_worker`), D13, D17 (no DELETE on `draft`), D18, D19 amended (no UPDATE on `rule`), D21 (no route selects the payload), D44 (nullable account and memo, version bumped by trigger), the actor CHECK `= 'user'`.
+- **Triggers.** Every trigger on `draft`, `rule` and the new ones on `journal_entry` is ENABLE ALWAYS. Their texts match D5, D10, D11, D12, D14, D16 and D28.
+- **Routes and rules.** The answers per route match D25, D39, D40, D45 and D52. `create_rule` only on a single row and never in Post selected (D48). `chosen` is refused in Post selected (D36).
+- **Client and pages.** The client boundary for `@poly/posting/checks` (D56) uses the existing confinement form, with a planted root import tested. The viewer load carries no name and no `actor_id` (D54).
+- **Drafts and posting.** No draft is written on read; a group is never saved. The entry's custodial leg is built from the raw rows, and the request's `amount` is only compared (D12, D37).
+- **The rename.** The migration touches only rows with the old status.
+- **The ledger text CHECKs** are added as validating.
+
+## Note for the architect (not a security condition)
+
+§4 sets `base = native, no fx` on the locked and offset lines. For a raw row whose currency is not the entity's base currency, that books a wrong base amount, with G1 still balancing. A single-row post is not covered by the "groups are single-currency" rule. If no adapter in this loop produces a non-base currency, say so in the ruling and have confirm refuse any row in a currency other than the locked account's (G5 `currency`). Otherwise the rate source has to be ruled.
