@@ -131,7 +131,7 @@ describe('R3 *_FILE semantics (criterion 1: a missing or empty file refuses star
     it('CREDENTIAL_KEYRING_FILE is refused in migrate', () => expect(vars('migrate', good('migrate', { CREDENTIAL_KEYRING_FILE: file('k\n') }))).toContain('CREDENTIAL_KEYRING_FILE'));
     it('CREDENTIAL_KEYRING_FILE is refused in auth and operator', () => {
       expect(vars('auth', good('auth', { CREDENTIAL_KEYRING_FILE: file('k\n') }))).toContain('CREDENTIAL_KEYRING_FILE');
-      expect(vars('operator', { ...good('worker'), DATABASE_USER: 'poly_operator', CREDENTIAL_KEYRING_FILE: file('k\n') })).toContain('CREDENTIAL_KEYRING_FILE');
+      expect(vars('operator' as any, { ...good('worker'), DATABASE_USER: 'poly_operator', CREDENTIAL_KEYRING_FILE: file('k\n') })).toContain('CREDENTIAL_KEYRING_FILE');
     });
     it('AUTH_SECRET_FILE is refused in migrate (the migrator password only)', () => expect(vars('migrate', good('migrate', { AUTH_SECRET_FILE: file('a\n') }))).toContain('AUTH_SECRET_FILE'));
     it('POLY-146: AUTH_SECRET_FILE is refused in worker and operator too (web alone holds it)', () => { for (const s of ['worker', 'operator'] as const) expect(vars(s as any, { ...good('worker'), DATABASE_USER: s === 'operator' ? 'poly_operator' : 'poly_worker', AUTH_SECRET_FILE: file('a\n') })).toContain('AUTH_SECRET_FILE'); });

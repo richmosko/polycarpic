@@ -281,7 +281,7 @@ describe('S7.4 / R7.22: the opener exposes nothing but use, and is frozen', () =
     const opener = await createOpener(bindingA, path);
     expect(Object.isFrozen(opener)).toBe(true);
     expect(() => { (opener as { use: unknown }).use = () => 'evil'; }).toThrow(TypeError);
-    expect(() => { (opener as Record<string, unknown>).extra = 1; }).toThrow(TypeError);
+    expect(() => { (opener as unknown as Record<string, unknown>).extra = 1; }).toThrow(TypeError);
     expect(Object.isExtensible(opener)).toBe(false);
     expect(Object.isSealed(opener)).toBe(true);
   });
