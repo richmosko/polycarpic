@@ -158,3 +158,37 @@ These replace D2, D16 and D34 word for word. D2b and the `system` draft actor ar
   22. A retry posts twice → send the same request twice: one entry per row.
   23. The response leaks → assert its keys exactly, and that no database message text appears in it.
   24. Bulk is not rate-bounded → the 7th request in a minute gets 429 and posts nothing.
+
+## Addendum 3: Principal's decision 6 (saved drafts; POLY-191 @ d631042d)
+
+- **D44. What a draft stores.** `offset_account_id` and `memo` are both nullable; NULL means "follow the rule" and "use the payee". `version integer NOT NULL DEFAULT 1` is bumped by +1 by a BEFORE UPDATE trigger (ENABLE ALWAYS) on every update, and `poly_app` holds no grant on it. The "changed from rule" marker is derived: `offset_account_id IS NOT NULL`. No flag column can disagree with it.
+- **D36 (widened).** A row's `basis` is one of:
+  - `{rule_id, rule_version}`: no stored override, as in D36/D37;
+  - `{saved: draft_version}` with `draft_version > 0`: a stored override.
+  For a saved basis, inline Post and Post selected accept the row, and the server, after D34's lock, posts only if:
+  - `draft_version` equals the locked row's version;
+  - the request's `offset_account_id` and `memo` equal the stored ones;
+  - D37's amount, date and side checks pass.
+  It posts the stored values. A rule change does not affect a saved row (the override wins). Anything else is `changed`.
+- **D45. The save route** (`posting.save`, manager): body `{draft_version, offset_account_id | null, memo | null}`. It runs D34: insert-if-missing, lock, version check, UPDATE. Answers:
+  - 200 `{draft_version}` (the new version);
+  - 400 for a bad body, including a memo over 500 characters or one matching D31's pattern (refused, not stripped: it is the manager's own text);
+  - 403 `forbidden` for a member below manager;
+  - 404 `not_found`, one answer for a non-member, an unknown id, another entity's row and a malformed id;
+  - 409 `stale` on a version mismatch;
+  - 409 `already_posted` when the draft has an `entry_id`;
+  - 422 `invalid_account` when the account FK fails: the same answer for another entity's account and one that does not exist;
+  - 429 `too_many` at 120 a minute per user;
+  - any other database error is a 500 logged as `web.error`.
+  With the route's role check deleted, a viewer's save writes 0 rows (D13).
+- **D46. Revert keeps the row.** Revert to the rule's choice is a save with `offset_account_id = null` (and, by its own control, `memo = null`). It is an UPDATE, so the version rises. The row is never deleted, and D17's "no DELETE grant" stands. Reason: deleting and later re-inserting would reset the version to 1, so a page loaded before the delete could pass the version check against a different proposal (the ABA case). Keeping the row also keeps who last changed it.
+- **D16 (amended).** The actor trigger sets `actor_kind`/`actor_id` on INSERT and on any UPDATE that changes `offset_account_id` or `memo`. The UPDATE that sets only `entry_id` leaves them as they were. A posted draft therefore keeps who chose its account, and the entry keeps who posted it (`journal_entry.actor_id`). These are two durable records, frozen by D14 and C-21, so a save writes no `audit_event`. A screen that names the saver follows G4-b (current members only; otherwise "another manager").
+- **D47. Wrong-build tests** (added to §9):
+  25. A saved-basis row posts the request's account → a request account that differs from the stored one is `changed`, and no entry is written.
+  26. Revert by delete and re-insert → load at version 2, another manager reverts, re-send at version 2: expect `changed`. Assert the row count stays 1 and the version is 3.
+  27. A rule edit after a save changes the saved row → it still posts the saved account (positive case).
+  28. The link UPDATE overwrites the actor → A saves, B posts: `draft.actor_id = A` and `journal_entry.actor_id = B`.
+  29. Viewer save at the database only → 0 rows, with the route's check removed.
+  30. Save on a posted draft → 409 `already_posted`. As owner, the database refuses with `a posted draft is frozen` (42501).
+  31. A memo with U+202E (and one per D31 range) → 400; inserted directly as owner, the CHECK refuses it (23514, the constraint's name asserted).
+  32. Save to another entity's account → 422 `invalid_account`, the same body as for an account id that does not exist.
