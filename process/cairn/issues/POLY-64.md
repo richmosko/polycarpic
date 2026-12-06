@@ -1,7 +1,7 @@
 ---
 id: POLY-64
 title: Provider-agnostic import adapter interface + fake source
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107, POLY-108, POLY-130]
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 
 PRD §4 Story 2. Kickoff §2.6/§2.11: draft to confirm flow, DB-trigger-enforced immutability once posted. Source: docs/PRD/index.html
@@ -74,3 +74,7 @@ Estimate: +3–4 loop-days and one more container, an RSS guess of 100–200 MB 
 ### @team-lead — 2026-12-04
 
 From POLY-108 (Principal, 2026-12-04): when this issue builds the create control for custodial accounts, re-evaluate SECURITY R-41 (full account numbers typed into the name or institution fields; seceng's recommendation was to refuse runs of 7 or more digits). Bring the question to the Principal at this issue's ruling.
+
+### @team-lead — 2026-12-06
+
+Feature started. Branch: `feature/poly-64-import-adapter`.
