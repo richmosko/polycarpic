@@ -160,23 +160,26 @@ describe('W15 and RC8: the grant stays in its callback', () => {
 });
 
 describe('K11: what the poll logs', () => {
-  it('a failure logs the job, entity_id, connection_id, the error name and its SQLSTATE, and nothing else of the error  [red if: the message, stack, grant or sealed blob is logged]', async () => {
+  // security-review.md @ 3dd4959d point 3: the closed log schema declares neither error_name nor sqlstate, so those keys were dropped and the line never carried the
+  // error. The ruled form passes the error itself (err: e); the shared logger reduces it to { type, code } and is tested in packages/config/src/log.test.ts.
+  it('a failure logs exactly { job, entity_id, connection_id, err } with err the thrown error itself, and no error_name or sqlstate key  [red if: the error is spread into fields the schema drops, or a message is passed]', async () => {
     const SECRET = 'leaky-message-4f9a';
-    H.ingestImpl = async () => { throw Object.assign(new Error(SECRET), { name: 'RefusedByDb', code: '42501', detail: SECRET, stack: `at ${SECRET}` }); };
+    const thrown = Object.assign(new Error(SECRET), { name: 'RefusedByDb', code: '42501', detail: SECRET });
+    H.ingestImpl = async () => { throw thrown; };
     const g = new Uint8Array(32).fill(0xab);
     H.grantBytes.set(C1, g);
     const { job, log } = await loadJob();
     await job.run().catch(() => {});
+    const calls = log.error.mock.calls.filter((c: unknown[]) => c[0] === 'import_poll.target');
+    expect(calls.length, 'positive control: the failure was logged at all, once per failed target').toBeGreaterThanOrEqual(1);
+    const [event, fields] = calls.find((c: any[]) => c[1].connection_id === C1) as [string, Record<string, unknown>];
+    expect(event).toBe('import_poll.target');
+    expect(Object.keys(fields).sort(), 'exactly these four keys').toEqual(['connection_id', 'entity_id', 'err', 'job']);
+    expect(fields).toMatchObject({ job: 'import_poll', entity_id: E1, connection_id: C1 });
+    expect(fields.err, 'the error itself, so the logger reduces it').toBe(thrown);
     const text = allLogged(log);
-    expect(text, 'positive control: the failure was logged at all').toContain('RefusedByDb');
-    expect(text).toContain('42501');
-    expect(text).toContain(E1);
-    expect(text).toContain(C1);
-    expect(text).toContain('import_poll');
-    expect(text).not.toContain(SECRET);
     expect(text).not.toContain('abababab'); // the grant as hex
     expect(text).not.toContain(Buffer.from(g).toString('base64'));
-    expect(text).not.toContain(Buffer.from(new Uint8Array(32).fill(0xab)).toString('base64'));
   });
   it('a success logs no sealed bytes, no hash and no grant  [red if: the schedule row is logged whole]', async () => {
     const { job, log } = await loadJob();
