@@ -48,3 +48,9 @@ Not decided here: seceng's Q2 (database CHECK on ledger text), Q3 (G3 in the dat
 
 Principal's decision 2 (2026-12-06), seceng's Q2: option A. `journal_entry.description` and `journal_line.memo` each get a database CHECK refusing control and bidirectional-control characters (the pattern of seceng's D31). The app still strips first; the CHECK is the backstop. The migration is tested over planted rows that hold such characters.
 Not decided here: Q3, Q4, dialog or inline posting, whether an override is stored before confirm, where rules come from, the "Pending" wording.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 3 (2026-12-06), seceng's Q3: option A. G3 (an entry's posting date equals the bank date of every raw row it consumes) is re-checked by the database at commit, in the same deferred trigger that checks the custodial leg (seceng D12). ARCH §3.2a's gate table changes to say so.
+Also noted under decision 2: the CHECK pattern includes the C1 control range, so the database refuses exactly what the app strips (seceng 9fa4d134); told to the Principal 2026-12-06.
+Not decided here: Q4, dialog or inline posting, whether an override is stored before confirm, where rules come from, the Posted tab, the "Pending" wording.
