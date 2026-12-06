@@ -57,3 +57,18 @@ Acceptance criteria 1 to 5 each have a green test with a killed planted fault; c
 ## Build review must-fixes (seceng B1, B2)
 - **B1** (`structure.test.ts`): the refusal is now one predicate, `wrongReads`, that adds `\bl?stat\(`, promises `open(`, and exactly one `openSync(` in `keyring.ts`. Nine planted texts are asserted caught (`statSync`, `fs.statSync`, `lstatSync`, `readFileSync`, `await stat`, `await lstat`, `fs.promises.stat`, a second `openSync` after `fstatSync`, promises `open`) beside a positive (the good shape passes). On the real `keyring.ts`, three edits (second `openSync`, `await stat(path)`, a `stat(path)` call) are each killed by the suite.
 - **B2** (`opener.test.ts`): prototype and class frozen; assigning `use`, `defineProperty` on `use`, adding a member to the constructor and replacing `toString` each throw `TypeError`; a second opener and the first still open. Red on the build as it stood (`Object.isFrozen(proto)` false). With both freeze lines added in a scratch edit: green. With only the prototype frozen: red (class not frozen). So the test asks for both lines.
+
+## Final gate on 47fa79a1 (the build with B2)
+Measured on `47fa79a1` (tracker commit 99f7241d on top changes no package file).
+| Command | Result |
+|---|---|
+| `pnpm --filter @poly/secrets test` | 10 files, 189 cases pass |
+| `pnpm --filter @poly/secrets typecheck` | exit 0 |
+| `pnpm --filter @poly/config test` | 8 files, 441 pass |
+| `pnpm --filter @poly/config typecheck` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `vitest run tests/layers --exclude '.claude/**'` (no `.svelte-kit` present) | 13 files, 1251 pass |
+
+Mutants, each run with only the named test file:
+- B1, `structure.test.ts` alone: a second `openSync(path)` for the read, `stat(path)` from `node:fs/promises`, and a `stat(path)` call are each killed by "S13.15: the file is read as openSync + fstatSync(fd) + readSync on one descriptor, with no path-based stat or second open". (An earlier `await stat` form was a syntax error and proved nothing; the valid form is the one counted.)
+- B2, `opener.test.ts` alone: both freeze lines removed, the prototype line only, and the class line only are each killed by "the prototype and its constructor are frozen; assigning or defining on them throws TypeError; a second opener still opens". The build as pushed is green.
