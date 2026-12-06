@@ -338,3 +338,60 @@ At this tip the non-owner set is `{poly_auth}`: 0013:577 grants it to `poly_app`
   - **The sealed grant:** it is inert without the worker's keyring, exactly as T-89 already says of the sealed credential blobs. The keyring is not in the database, so it is not in a backup.
   - **What a stolen `poly_backup` gains:** the map of entities and connections, plus sealed grants. That is a subset of what T-89 already names, since it reads every tenant's rows.
   - T-89's wording ("the sealed credential blobs (inert without the keyring)") gains "and job grants" in my SECURITY edit after green. That states the current design; it is not a new risk.
+
+## Existing tests: qa's second batch (`poly-64-moving-tests-2.md`, nine rows; each entry checked against 0037 and 0038 at 9540853f)
+
+All nine moves are additions the build names, and none loosens a pin. My grant read of 0038: `poly_app` at :53–84, `poly_worker` at :89–125, the K14/RC11 revokes at :136–143, `poly_authz` at :45–46 and :151, and the definers' EXECUTE at :220–279 and :315–326.
+
+1. **`pgtap/02_rls_catalog.sql` col_allow: right.** Add exactly 0038's column grants, column by column, and nothing else:
+   - `poly_app`:
+     - `provider_connection` SELECT on `(id, entity_id, created_at, provider, source_type, linked_by_user_id, link_health)`, and INSERT on `(entity_id, provider, source_type, enc, ciphertext, key_id, alg_version)`;
+     - `provider_account` INSERT on `(entity_id, connection_id, provider_account_ref, name, number_mask)`, and UPDATE on `(custodial_account_id, tracked)`;
+     - `import_batch` INSERT on `(entity_id, connection_id, status, range_from, range_to)`;
+     - `raw_transaction` INSERT on `(entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)`;
+     - `raw_transaction_payload` INSERT on `(raw_transaction_id, entity_id, payload)`.
+   - `poly_worker`:
+     - `provider_account` INSERT on the same five columns, and UPDATE on `(name)`;
+     - `import_batch` INSERT on the same five, and UPDATE on `(status, finished_at, inserted, duplicate, needs_category)`;
+     - `raw_transaction` INSERT on the same eleven;
+     - `raw_transaction_payload` INSERT on the same three.
+   - These match RC1 (no `linked_by_user_id`), RC2 (no UPDATE on `provider_connection`) and RC3 (the worker gets neither `custodial_account_id` nor `tracked`). Neither role gets `status` on `raw_transaction`.
+2. **`pgtap/04_tenancy.sql` :68: right.** 26 becomes 32, and the title gains `POLY-64: six, the five import tables and app.job_grant`. All six use `app.refuse_truncate()` (0038:343, :346–350).
+3. **`pgtap/10_session_handle.sql` :61: exempt `mint_job_grant` by signature, and pin its shape. The count names `mint_job_grant`, not `enter_job`.**
+   - The query counts functions that **`poly_app` or `poly_auth`** can execute. `enter_job` is executable by `poly_worker` alone (0038:220–221), so it is not counted, and the one function counted is `app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)` (0038:278–279).
+   - The pin exists so that no identity can be entered by hash. `mint_job_grant` enters no identity: it returns `void` and writes one `job_grant` row under K33's checks. So an exemption by signature is right, as for `invitation_live`.
+   - Exact clause: `AND p.oid IS DISTINCT FROM to_regprocedure('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)') -- POLY-64 K33: stores a grant's hash and sealed form; it enters nothing (its return type is pinned below)`.
+   - Add a pin beside the `invitation_live` one: `SELECT is((SELECT p.prorettype::regtype::text || ' set=' || p.proretset::text FROM pg_proc p WHERE p.oid = to_regprocedure('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)')), 'void set=false', 'POLY-64: the exempt mint_job_grant returns nothing: it enters nothing')`.
+   - The title gains `and mint_job_grant (POLY-64)`.
+   - **The worker side of "no entry by hash"**: `enter_job` takes the plaintext and hashes it. The test in `tests/db/import-enter-job.test.ts`, if it is not already there: presenting the row's stored `grant_hash` itself as `p_grant` gives 42501 `job grant refused`, beside the plaintext's positive case.
+4. **`pgtap/11_poly_app_grants.sql` :101, :109–110 and the lists: right.**
+   - "twelve" becomes "thirteen", naming `app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)`.
+   - Table-level SELECT on `provider_account`, `import_batch`, `raw_transaction` and `raw_transaction_payload` (0038:60, 69, 76, 83).
+   - The column-grant set gains row 1's `poly_app` columns, and `routine_privileges` gains `mint_job_grant`.
+   - No UPDATE or DELETE on `raw_transaction` or the payload table, and none on `provider_connection`.
+5. **`second-step-gates.test.ts` :819 (N1): right.** It adds exactly `app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)`.
+6. **`second-step-reset.test.ts` :458–473 (the R9/A8 snapshot): right, exactly these 38. I read each against 0038.**
+   - `poly_govern routine app.audit_connection_linked() [EXECUTE]` and `… app.audit_provider_account_mapped() [EXECUTE]`. Both are trigger functions **owned** by `poly_govern` (`SET ROLE poly_govern` at 0038:283), so the entry is the owner's own privilege. PUBLIC is revoked (:315), and `poly_owner`'s grant for trigger creation is taken back (:317, :326). No other role executes them.
+   - `poly_worker`:
+     - `import_batch`: INSERT on `connection_id`, `entity_id`, `range_from`, `range_to` and `status`; UPDATE on `duplicate`, `finished_at`, `inserted`, `needs_category` and `status` (0038:105–106);
+     - `provider_account`: INSERT on `connection_id`, `entity_id`, `name`, `number_mask` and `provider_account_ref`; UPDATE on `name` (:94–95);
+     - `raw_transaction`: INSERT on its eleven columns (:116);
+     - `raw_transaction_payload`: INSERT on its three (:125);
+     - EXECUTE on `job_connection_id()`, `job_entity_id()` and `job_schedule(text)` (:21, :243);
+     - table SELECT on the five import tables (:89, :93, :104, :115, :124).
+   - Nothing in the printed list is unruled. `removed: []` is right only because K14, K35 and RC11's revokes and `enter_job`'s new signature are already in the baseline qa moved under my earlier lines. The planted-grant case follows, at 38 + 7 + 1.
+7. **`sign-in-controls-pins.test.ts`:** follows row 4, with no change of its own. Right.
+8. **`ledger-rules.test.ts` :53–57: right.** The superuser helper that writes the `system:nightly` marker sets `job_entity_id` to the test entity and `job_connection_id` to NULL. That is allowed by K12, since the kind is not `system:import_poll`. The assertion and its message are unchanged.
+9. **Reverse coverage: one real row and one `unlisted` entry. qa edits `permission-matrix.json` (64c paths).**
+   - **`public.provider_account`: a real row.** §4.2.1 already has the action, "Map a linked account to a custodial GL account" (`map-linked-account`, :189–202). It names `public.linked_account`, a table that does not exist, so it was inactive.
+     - Its `tables` becomes `["public.provider_account"]`, and its note reads `enforced by: UPDATE policy on provider_account (custodial_account_id, tracked): manager+. The target must belong to the same entity (composite FK provider_account_custodial_fk). A mapping change writes an audit_event (provider_account.mapped).`
+     - Add an update probe: `update public.provider_account set tracked = tracked where entity_id = :entity`. Its fixture is tenancy.test's seeded account. It has no `fresh` flag, since there is no step-up per §4.2.1.
+     - `ACTIVE_AFTER_POLY_107` gains `map-linked-account`, making twelve active.
+     - I fix SECURITY §4.2.1's `linked_account` wording in my after-green edit.
+   - **`app.job_grant`: `unlisted`**, reason `not role-scoped: no login role holds any privilege on it; read and written only by app.enter_job, app.job_schedule and app.mint_job_grant (POLY-64 K4, K33); covered by tests/db/import-grants.test.ts and import-enter-job.test.ts`.
+   - The matrix.test canary count follows.
+
+**A recommendation, measured by the builder (it does not block the gate).**
+- 0038:45 grants `poly_authz` table-level SELECT on `provider_connection`, which includes the four sealed credential columns. No `poly_authz` definer reads them: `job_targets`, `job_schedule`, `enter_job` and `mint_job_grant` read `id`, `entity_id`, `provider`, `linked_by_user_id`, `link_health` and `xmin`.
+- Narrow it to `(id, entity_id, created_at, provider, source_type, linked_by_user_id, link_health)` **if** `mint_job_grant`'s positive case stays green. Its `xmin` check may need table-level SELECT (unmeasured).
+- If it does not stay green, keep the grant, and say so in the build record.
