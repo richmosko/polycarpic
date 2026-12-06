@@ -88,3 +88,8 @@ Not decided here: editable match text on a rule created from a transaction (sece
 
 Principal's decision 9 (2026-12-06), follow-on to decision 7: option A. A rule created from a transaction matches the payee exactly (seceng addendum 4 as written; the browser sends only the create flag). Editable match text with seceng's guard rails (worktree note temp/rule-text.md: substring of the row's own payee, at least 4 characters, server-counted rows with a second confirmation above 10, literal only, the text in the audit event) moves to POLY-197.
 Not decided here: who a viewer sees as the poster on the Posted tab (seceng's Q5), and the wording points 14 and 15.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 10 (2026-12-06), seceng's Q5: option A for this loop. On the Posted tab managers and owners see the poster's name (current members only; a former member reads as such, G4-b); a viewer sees "A manager". No new definer and no matrix change here. The Principal wants every member of an entity to see who the other members are; that change is filed as POLY-198 and will give viewers the name. Also filed from this loop's decisions: POLY-197 (rules management page); noted on POLY-65: the aggregator's category as the second source of a suggestion.
+Not decided here: the wording points 14 and 15 and the raw status value's name.
