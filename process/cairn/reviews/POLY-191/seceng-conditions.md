@@ -270,3 +270,48 @@ These replace D2, D16 and D34 word for word. D2b and the `system` draft actor ar
   45. The client carries on past a 429 → the stub answers 429 to part 2 of 3: part 3 is never sent, and its rows show as not attempted.
   46. An automatic retry → the stub fails part 1 with a 500: exactly one request is sent.
   47. The list is unbounded → seed 501 unposted rows: the load returns 500.
+
+## Addendum 7: decision 13 (multi-line entries) and Q6 = A, against the architect's shape note (architect-191 temp/poly-191-multiline-shape.md)
+
+- **D22 (replaced). `draft_line`, a child table.**
+  - Typed columns: `line_no` 1 to 50; `side IN ('debit','credit')`; `amount numeric(20,4) > 0` and not NaN; `memo` at most 500 characters under D31's CHECK.
+  - Composite FKs to `draft` and to `ledger_account` (`draft_line_account_fk`).
+  - RLS forced. SELECT for viewers and up; INSERT and DELETE for managers; no UPDATE grant. TRUNCATE is refused. Nothing names `poly_worker` (D2).
+  - `draft.offset_account_id` is dropped.
+- **L1. Line input.** In the API, `amount` is a decimal string matching `^[0-9]{1,14}(\.[0-9]{1,2})?$` and greater than 0, and `side` is `debit` or `credit`. Anything else is a 400 before any read. The server sets the sign: debit `+`, credit `−`. The database's CHECKs and G1 are the backstop.
+- **L2. Counts.** 1 to 50 manager lines per entry (`no_lines` and `too_many_lines` are 400), and at most 200 bank lines. Over a cap is a 400 before any read.
+- **L3. No line onto a custodial account.** RR1 applies to each line (422 `invalid_account`, nothing written). D12's multiset check and its fourth refusal are the database's layer. Each layer is tested with the other one absent.
+- **D12 (re-issued), L4. One bank line per raw row.** For each touched custodial, the multiset of the entry's `native_amount`s on its locked account equals the multiset of the consumed rows' `amount`s, compared both ways with `EXCEPT ALL`, sign included. The text is unchanged: `journal entry % custodial leg does not match its raw transactions` (23514). A raw row of amount 0 is refused at confirm as G5 `zero_amount`. The ruling's "a line netting to zero is omitted" is withdrawn.
+- **D44 and L5. The database bumps the version on every line change.** A statement trigger on `draft_line` (ENABLE ALWAYS) updates each parent `draft` that has `entry_id IS NULL`, so `version` rises, and the actor is re-stamped, on every save's INSERT or DELETE of lines. The "changed from rule" marker is "has lines".
+- **D14 for lines.** `draft_line_90_frozen` (ENABLE ALWAYS) refuses every INSERT, UPDATE and DELETE on the lines of a draft with `entry_id`, with `a posted draft is frozen` (42501). Its one exemption is narrow: `TG_OP = 'DELETE' AND current_user = 'poly_journal' AND` the parent draft's `entry_id IS NOT NULL`.
+- **D60. Lines are deleted at post, by the database (Q6 = A; the architect's trigger form).**
+  - `draft_70_drop_lines` is an AFTER UPDATE OF `entry_id` trigger on `draft`, ENABLE ALWAYS, firing only on `OLD.entry_id IS NULL AND NEW.entry_id IS NOT NULL`. It calls `app.drop_posted_lines()`: SECURITY DEFINER, owned by `poly_journal`, `search_path = ''`, running `DELETE FROM public.draft_line WHERE entity_id = NEW.entity_id AND draft_id = NEW.id` and nothing else.
+  - `draft_20_own_entry` (D11) limits it to drafts linked in that transaction.
+  - `posting.confirm` issues no DELETE on `draft_line`.
+  - The deletion bumps no version and re-stamps no actor (D44 bumps only drafts with `entry_id IS NULL`). Setting `entry_id` does not re-stamp either (D16 amended), so the draft keeps its saver.
+  - `poly_journal` gains exactly `SELECT (id, entity_id, draft_id)` and `DELETE` on `draft_line`, with policies `draft_line_journal_select` and `draft_line_journal_delete`, both `TO poly_journal USING (true)`. They are pinned in `02_rls_catalog.sql` with RR4's list. RR3's sentence becomes: "the raw status, and deleting a posted draft's lines, are the only writes poly_journal gains". `definers.json` gains `drop_posted_lines`, so the count goes from 98 to 99.
+  - A catalog test pins `drop_posted_lines` as the only `poly_journal`-owned function whose body names `draft_line`.
+- **D16 (amended again).** A draft's actor is the last saver. Test 28 stands: A saves, B posts the saved lines, so the draft names A and the entry names B.
+- **D36 (re-issued shape).**
+  - **Dialog post:** `rows[{raw_transaction_id, draft_version, amount, posted_date}]` (1 to 200) plus `lines[1..50]` plus `memo?` plus `create_rule?`. The bank lines are derived from the raw rows and never sent. Staleness is each row's `draft_version`.
+  - **Post selected and inline Post (Q6 = A):** these take one-line drafts only. Each Row carries `basis`, either `{rule_id, rule_version}` (D37's recompute, with one implied line for the full amount on the side opposite the bank's) or `{saved: draft_version, lines}` with exactly one line, which must equal the stored line (account, side, amount, memo); the server posts the stored line.
+  - A saved draft with more than one line, or one out of balance, is `needs_review` in Post selected and nothing is written for it. It gets no inline Post and posts only through the dialog.
+- **D45 (re-issued body).** `{draft_version, lines[0..50] | null, memo, create_rule?}`. `lines` is a full replacement; `null` or `[]` is a revert, which keeps the draft row (D46). Saving out of balance is allowed. L1, L2 and RR1 are checked per line.
+- **D48.** `create_rule` needs exactly one row and exactly one manager line; otherwise 400.
+- **RR5.** `draft_line_account_fk` maps to 422 `invalid_account`.
+- **D54.** `PostedRow.lines` comes from the journal through `ledger.entrySummaries`, under D54 and P1. The viewer's shape is unchanged.
+- **D59. Wrong-build tests** (48 onward). Tests 3 and 4 gain the multiset and zero-row cases; 17, 25 and 26 compare lines; 33 and 42 gain the two-line refusal.
+  48. L1: the amounts `-1`, `0`, `0.001`, `1e3`, `NaN` and a fifteen-figure whole number each give 400; `0.01` passes.
+  49. L1: a bad side gives 400.
+  50. L2: 51 lines give 400; 50 pass; 200 rows plus 50 lines post.
+  51. L3: a manager line on the touched cash account gives 422 through the app; a hand insert of it as `poly_app` fails D12 at COMMIT.
+  52. L4: rows of −50 and −50 booked as −60 and −40 fail D12. A zero-amount row gives `zero_amount`.
+  53. Mixed sides: bank +3,000.00, Income −4,000.00, Expenses +1,000.00 posts. With Expenses at 999.99 it is G1.
+  54. L5: a manager's hand insert of a line raises `version`. A manager's INSERT, UPDATE or DELETE on a posted draft's lines gives `a posted draft is frozen` (42501).
+  55. A per-line memo in each D31 range gives 400, and the database CHECK refuses it on a hand insert.
+  56. Q6 = A: a two-line saved row in Post selected is `needs_review` and writes no entry; inline Post is refused for it.
+  57. D60:
+      - A saves three lines and B posts them: the draft has no lines left, its actor is A, and its version equals the saved version.
+      - Posting one draft leaves another draft's lines untouched.
+      - A direct call of `app.drop_posted_lines()` fails, and `tgfoid` → `tgrelid` shows it attached only to `draft`.
+      - The fault case: with `draft_70_drop_lines` disabled as the owner in a test transaction, a post leaves the lines in place. That proves `confirm` itself deletes nothing.
