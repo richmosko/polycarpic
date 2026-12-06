@@ -1,0 +1,39 @@
+// The public key web seals job grants to (POLY-64 RC10). The value comes from @poly/config (the CREDENTIAL_PUBLIC_KEY_FILE row, web only);
+// this module reads no file. It is parsed once into a frozen Recipient or a reason, never throws, and never logs the key or the raw line.
+import { loadConfig } from '@poly/config';
+import type { Recipient } from '@poly/secrets';
+
+export type RecipientState = { state: 'ok'; recipient: Readonly<Recipient> } | { state: 'unset' } | { state: 'invalid' };
+
+const FORM = /^([a-z0-9][a-z0-9-]{0,31}) ([A-Za-z0-9_-]{43})$/;
+
+/** RC10b: one line, a 43-character canonical base64url key of exactly 32 bytes, not all zero. */
+export function parseRecipient(raw: string | undefined): RecipientState {
+  if (raw === undefined) return { state: 'unset' };
+  const m = FORM.exec(raw);
+  if (!m) return { state: 'invalid' };
+  const bytes = Buffer.from(m[2]!, 'base64url');
+  if (bytes.length !== 32 || bytes.toString('base64url') !== m[2] || bytes.every((b) => b === 0)) return { state: 'invalid' };
+  const recipient = Object.freeze({ key_id: m[1]!, publicKey: new Uint8Array(bytes) });
+  return { state: 'ok', recipient };
+}
+
+/** The start-up line: key state only, never bytes. */
+export const recipientLogLine = (s: RecipientState): string =>
+  s.state === 'ok' ? `credential public key: ok (key_id ${s.recipient.key_id})` : `credential public key: ${s.state}`;
+
+let cached: RecipientState | undefined;
+
+/** The one function the link route calls. Parsed once, on first use, from the running process's configuration. */
+export function recipientState(): RecipientState {
+  if (!cached) {
+    let raw: string | undefined;
+    try {
+      raw = loadConfig('web', process.env).secrets.CREDENTIAL_PUBLIC_KEY_FILE?.reveal();
+    } catch {
+      raw = undefined;
+    }
+    cached = parseRecipient(raw);
+  }
+  return cached;
+}

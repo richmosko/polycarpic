@@ -81,6 +81,22 @@ export const custodialAccount = z.strictObject({
 export const loweredMember = member.extend({ withdrawnOffer: role.nullable() });
 export const removedMember = z.strictObject({ withdrawnOffer: role.nullable() });
 export const entityParams = z.strictObject({ id: z.uuid() });
+
+// Import (POLY-64 ruling §6). The link body names a source and nothing else: no user, entity, grant, hash or sealed field (K21).
+export const linkBody = z.strictObject({ provider: z.literal('fake') });
+export const mapBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), tracked: z.boolean().optional() });
+export const providerAccountParams = z.strictObject({ id: z.uuid(), pa: z.uuid() });
+export const providerAccount = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  numberMask: z.string().regex(/^[0-9A-Z]{4}$/).nullable(),
+  tracked: z.boolean(),
+  custodialAccountId: z.uuid().nullable(),
+});
+export const linkedConnection = z.strictObject({
+  connection: z.strictObject({ id: z.uuid(), provider: z.string(), sourceType: z.string(), linkHealth: z.string() }),
+  accounts: providerAccount.array(),
+});
 export const memberParams = z.strictObject({ id: z.uuid(), userId: z.uuid() });
 export const health = z.strictObject({ ok: z.boolean() });
 
@@ -151,6 +167,7 @@ export const ERROR_CODES = [
   'not_higher',
   'send_limit',
   'too_many',
+  'link_unavailable',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */

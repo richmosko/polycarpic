@@ -1,6 +1,7 @@
 // The worker's job table (POLY-137 R5.2).
 import type { Fields } from '@poly/config/log';
 import type { Mailer } from '@poly/mail';
+import { IMPORT_POLL_EVERY_MS, importPoll } from './import-poll.ts';
 import { drainMail } from './mail.ts';
 import { purgeMailOutboxJob, purgeSignInRecordJob, purgeTxIdentityJob } from './purge.ts';
 import type { Job, JobLog } from './schedule.ts';
@@ -12,6 +13,7 @@ export function buildJobs(o: { mailer: Mailer | undefined; origin: string; log: 
     { name: 'purge.tx_identity', everyMs: 15 * MINUTE, run: purgeTxIdentityJob },
     { name: 'purge.sign_in_record', everyMs: 24 * 60 * MINUTE, run: purgeSignInRecordJob },
     { name: 'purge.mail_outbox', everyMs: 24 * 60 * MINUTE, run: purgeMailOutboxJob },
+    { name: 'import_poll', everyMs: IMPORT_POLL_EVERY_MS, run: () => importPoll(o.log) },
   ];
   if (o.mailer) {
     const mailer = o.mailer;

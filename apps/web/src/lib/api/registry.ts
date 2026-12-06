@@ -14,8 +14,11 @@ import {
   health,
   idParams,
   inviteBody,
+  linkBody,
+  linkedConnection,
   lookupBody,
   loweredMember,
+  mapBody,
   lowerMemberBody,
   member,
   memberParams,
@@ -25,6 +28,8 @@ import {
   offerBody,
   offerLookup,
   pendingInvitation,
+  providerAccount,
+  providerAccountParams,
   removedMember,
 } from './schemas.ts';
 
@@ -167,6 +172,20 @@ export const ROUTES: readonly ApiRoute[] = [
       404: refusal('not_found: no such entity, or the caller may not create here'),
       415: notJson,
     },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/connections',
+    summary: 'Link the fake source: a connection and its provider accounts (managers and owners, with a fresh confirmation)',
+    request: { params: entityParams, body: linkBody },
+    responses: { 201: ok('Linked', linkedConnection), ...sendRefusals, 503: refusal('link_unavailable: no usable credential public key is configured') },
+  },
+  {
+    method: 'PATCH',
+    path: '/api/v1/entities/{id}/provider-accounts/{pa}',
+    summary: "Map a provider account to a custodial account, or unmap it, and set whether it is tracked (managers and owners)",
+    request: { params: providerAccountParams, body: mapBody },
+    responses: { 200: ok('Updated', providerAccount), 400: refusal('invalid'), ...changing, 404: refusal('not_found: no such account, or the caller may not map here'), 415: notJson, 429: refusal('too_many') },
   },
   {
     method: 'POST',

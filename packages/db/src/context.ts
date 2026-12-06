@@ -261,12 +261,16 @@ export interface JobTarget {
   connectionId?: string | null;
 }
 
-/** A system job acting for one target's principal. Never context-free: errors unless exactly one principal resolves. */
-export async function withSystem<T>(job: string, target: JobTarget, fn: (tx: Tx) => Promise<T>): Promise<T> {
+/**
+ * A system job acting for one target's principal. Never context-free: errors unless the job grant matches and exactly one principal
+ * resolves (K9). The grant is the 32 raw bytes the worker opened from the sealed grant; it is a bind parameter, never logged or copied.
+ */
+export async function withSystem<T>(job: string, target: JobTarget, grant: Uint8Array, fn: (tx: Tx) => Promise<T>): Promise<T> {
   if (!JOB_NAME.test(job)) throw new TypeError(`withSystem: invalid job name ${JSON.stringify(job)}`);
+  if (!(grant instanceof Uint8Array) || grant.length !== 32) throw new TypeError('withSystem: a job grant is required');
   return inTransaction('withSystem', workerPool, async (c, store) => {
     try {
-      const res = await c.query('SELECT app.enter_job($1, $2, $3)', [job, target?.entityId, target?.connectionId ?? null]);
+      const res = await c.query('SELECT app.enter_job($1, $2, $3, $4)', [job, target?.entityId, target?.connectionId ?? null, grant]);
       store.marked = markedOf(res.rows[0]?.enter_job);
     } catch (e) {
       if ((e as { code?: string }).code === 'P0002') throw new NoPrincipalError(job);
