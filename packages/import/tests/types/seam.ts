@@ -62,6 +62,13 @@ export const rawAmount: string = raw.amount;
 export const rawTxnId: string | null = raw.providerTxnId;
 export const rawDate: string = raw.postedDate;
 export const rawPayee: string = raw.payee;
+export const rawAccountRef: string = raw.providerAccountRef;
+export const rawCurrency: string = raw.currency;
+export const rawMemo: string = raw.memo;
+export const rawPayload: unknown = raw.payload;
+export const accountsList: Promise<{ ref: string; name: string; numberMask: string | null }[]> = adapter.listAccounts(sealed);
+export const rangeFrom: string = range.from;
+export const rangeTo: string = range.to;
 // @ts-expect-error the adapter never computes the hash (ARCH §2.3): import does
 export const rawHash = raw.dedupHash;
 
