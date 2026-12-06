@@ -15,3 +15,6 @@ Run: `pnpm --dir packages/secrets exec vitest run`: 13 failed, 185 passed.
 - `src/seal.test.ts` 1 red: `purpose: 'X'` refused with no HPKE call.
 - `tests/types/surface.test.ts` 1 red: `Binding` has no `purpose`, so the literal is rejected and the `@ts-expect-error` for a missing purpose is unused.
 Green and unchanged: kat, keyring, import-effects, structure, surface, module-graph.
+
+## (b) thin slice: tests/db/import-tables.test.ts (27 tests)
+Run: `pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/import-tables.test.ts`: the suite fails in `beforeAll` (`42P01 relation "public.provider_connection" does not exist`), so all 27 tests are skipped. Red because 0037 does not exist. The assertions themselves are unproven until the tables exist; they are checked against the build at the thin-slice green, and a wrong test is fixed by qa.
