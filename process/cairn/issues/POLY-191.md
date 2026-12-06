@@ -7,7 +7,7 @@ parent: null
 blocked_by: [POLY-64]
 assignee: backend-lead
 paths: [packages/posting/**, packages/import/**, packages/ledger/**, packages/db/**, packages/ui/**, apps/web/**, apps/worker/**, infra/postgres/gate-check.sql, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-191/**, .github/workflows/**, infra/ci/**, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**]
-estimate.cost_usd: "205.00"
+estimate.cost_usd: "235.00"
 labels: []
 priority: P1
 pr: null
@@ -73,3 +73,8 @@ Not decided here: whether an override is stored before confirm, where rules come
 
 Principal's decision 6 (2026-12-06), designer's point 5: option B, saved drafts. A manager can save a changed account or memo without posting. The save writes the `draft` row under the manager's session; the row then shows the saved account with a "changed from rule" marker and a way back to the rule's choice; it persists for every member who can read drafts until it is posted. A saved draft is eligible for inline Post and "Post selected", with its saved version checked at posting (seceng widens D36 to cover it). The lead's recommendation changed from A to B after decision 5 added bulk posting. Estimate grows by about $20-30 (lead's figure), to roughly $170-240 for the loop.
 Not decided here: where rules come from, the Posted tab, the "Pending" wording.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 7 (2026-12-06), designer's point 12: option B. In the review dialog a manager can tick "always use this account for this payee" (final wording is the designer's), which creates a rule when the row is saved or posted; where a rule filled a row, the dialog names it and offers to remove that rule. No separate rules page, no rule list and no editing of a rule's match text in this loop. The full rules management page is filed for a later milestone at the Principal's request (see the new issue blocked by POLY-191 and POLY-65). Estimate grows by about $25-35 (lead's figure).
+Not decided here: the Posted tab, the "Pending" wording.
