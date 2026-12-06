@@ -40,4 +40,71 @@ A build that leaves `info` out on both sides passes every round-trip test. Add w
 - **M3:** the `try` wraps `suite.open` alone, and a throw from `fn` propagates as the same object after zeroing. Item 24 is added.
 - **M4:** `new Uint8Array(out)` is a view, and the ruling names the forbidden copies. Item 21 is extended.
 - **Seal:** it zeroes only its own encoded buffer, and any throw maps to `PublicKeyInvalid` with no `cause`. Both match point 5.
-- **Fixtures:** they stay on disk. That is accepted on the terms of point 4: qa runs lint and typecheck on the red commit, and any ignore or exclude entry needs my written ruling.
+- **Fixtures:** the graph fault trees are written into a `mkdtemp` directory at run time; none is committed and no ignore or exclude entry exists. `tests/types/surface.ts` stays on disk, outside the package tsconfig's `src`.
+
+## Build review: origin @ ac6e800a
+
+Against the ruling (c8e76fea and its last amendment 10f76eff), S1 to S13, and qa's `red-run.md`. **Verdict: two must-fixes (B1, B2), then go.** Everything else below is read and accepted.
+
+Run in this worktree on ac6e800a: `pnpm install --frozen-lockfile` passed. `pnpm --filter @poly/secrets test`: 10 files, 178 passed. `pnpm --filter @poly/secrets typecheck`: clean. `pnpm --filter @poly/config test`: 8 files, 441 passed. `eslint packages/secrets packages/config` and `scripts/layers/check.mjs`: no findings.
+
+### Must fix
+
+**B1. The S13.15 structure test misses two wrong reads (qa, `structure.test.ts`).** I ran its refusal regex against mutants of `keyring.ts`:
+- Caught: `statSync(path)`, `fs.statSync(path)`, `lstatSync(path)`, `readFileSync(path)`.
+- Not caught: `await stat(path)` from `node:fs/promises`, and a second `openSync(path)` for the read after an `fstatSync` on the first descriptor. Both reopen the swap race.
+
+Fix:
+- add `\bl?stat\(` to the refusal pattern;
+- assert `keyring.ts` contains exactly one `openSync(`;
+- add one planted case for each, shown caught.
+
+The code itself is right (see 2).
+
+**B2. Freeze the opener's prototype and class (backend in `open.ts`, qa in `opener.test.ts`).** The opener instance is frozen, but `BoundOpener.prototype` is not. Code in `worker` that holds one opener can reach the prototype through `Object.getPrototypeOf(opener)` and replace `use` for every opener in the process. That can happen by accident too, from a test double or a monkey-patch.
+
+Requirement: at module load, right after the class, run `Object.freeze(BoundOpener.prototype)` and `Object.freeze(BoundOpener)`. The `Keyring` class needs nothing: only `open.ts` imports it, and its instances sit in `#private` fields that nothing outside can reach.
+
+The test asserts, with an opener built from a good keyring:
+- `Object.isFrozen(Object.getPrototypeOf(opener))` and `Object.isFrozen(Object.getPrototypeOf(opener).constructor)` are both true;
+- in strict mode, `Object.getPrototypeOf(opener).use = () => 1` throws `TypeError`;
+- `Object.defineProperty(Object.getPrototypeOf(opener), 'use', { value: () => 1 })` throws `TypeError`;
+- after those attempts, a second opener from the same keyring still opens a good blob to the expected plaintext (the positive case);
+- planted fault: with the `Object.freeze(BoundOpener.prototype)` line removed, the assignment case fails. Show it red once and record that in `red-run.md`.
+
+### The points the lead asked about
+1. **Lockfile: go.** The `@hpke/core@1.10.1` and `@hpke/common@1.13.0` integrity hashes in the hunk equal the `npm view … dist.integrity` values I took on 2026-12-05 (S1). The importer entry pins `@hpke/core` `1.10.1` exactly. `@types/node@26.6.6` was already in the lockfile, and its hash equals the registry's. A real `pnpm install --frozen-lockfile` here passed. Hand-editing to keep eslint and vitest out of this diff is accepted: the result is what a frozen install verifies.
+2. **S13.15 by reading: go.** `readKeyringBytes` makes one `openSync(path, 'r')` and one `fstatSync(fd)`. Then `readSync` loops on that same descriptor up to `st.size`, and a short read zeroes the buffer and refuses. `closeSync` runs in `finally`. The rename from `readFile` only stops the helper's name from matching the test's `readFile\(` refusal. The test still catches a path-based `statSync` (mutants above), and B1 covers the two it misses.
+3. **M3 and M4 by reading: go.**
+   - In `use`, the `try` wraps only `await suite.open({ recipientKey, enc: sealed.enc, info: INFO }, sealed.ciphertext, aad)`.
+   - `const plain = new Uint8Array(out)` is a view. Nothing sits between it and `fn(plain)`: no `slice`, `from` or spread.
+   - `fn`'s throw propagates unchanged after `plain.fill(0)`.
+   - seal passes `info: INFO`.
+   - Opening the binding: the opener holds a copy of it (`{ ...binding }`), so a caller mutating the original after `createOpener` cannot rebind it.
+4. **`@types/node` 26.6.6 and `types: ["node"]`: go.** It is a devDependency, type-only, MIT, the same exact pin as `packages/config`, `db` and `mail`, and it does not reach the prod install. `types: ["node"]` narrows the ambient globals the package sees to Node's alone.
+5. **`tests/types/surface.ts`: go.** It imports the index only. Its ten negatives cover:
+   - `Opener` used as a value;
+   - `open` and `createOpener` on the index;
+   - `use` with three arguments, and with no callback;
+   - `keyring` and `binding` members;
+   - `alg_version: 2`.
+
+   The test also strips the directives and checks that each one fires.
+6. **`red-run.md`'s not-testable-by-outcome items, confirmed by reading:**
+   - seal's string plaintext is one `TextEncoder` buffer, passed to `suite.seal` as is and zeroed in `finally`.
+   - In the keyring, each decoded scalar, each PKCS#8 buffer and the file buffer are zeroed in `finally`.
+   - Keys are imported `extractable: false` with `['deriveBits']` only, and no library key import is used.
+   - seal touches no file and no environment.
+   - Residuals (S6.4, R-43): the whole keyring text passes through one `latin1` string, and the library may copy plaintext internally.
+
+### Keyring held as one string while it is parsed: accepted, residual restated
+`readKeyring` decodes the whole file into one `latin1` string. The regex captures are views of that string, so every private key sits in a V8 string that cannot be wiped until it is garbage-collected. That is wider than the residual S6.4 stated (one short-lived string per key, made while base64 is decoded). **Ruled: accepted, no change.**
+
+Parsing the `Buffer` line by line would still make one base64 string per key, so every key would still pass through a string. Avoiding strings entirely would need a hand-written base64url decoder. That is more code in the one module that handles private keys, for no gain in reach.
+
+The reach is the same as R-43's: someone who can read `worker`'s memory or a core dump of it. The imported `CryptoKey`s keep the same scalars in native memory for as long as the opener lives, and the same reader gets those anyway.
+
+**The residual, restated:** while the keyring is parsed, the file's whole text, every key included, is held in one JS string that cannot be wiped. Within one process it is no more exposed than the imported keys themselves. The core-dump hardening that R-43 points to (POLY-165) narrows both.
+
+### Not blocking (follow-ups, for the lead to place)
+- **N1.** Every `openSync` failure maps to `KeyringMissing`, including `EACCES`. That fails closed, but an operator whose `worker` user cannot read a root-owned 0400 file is told the file is missing. Proposal for POLY-77, the first real use: `ENOENT` and `ENOTDIR` give `KeyringMissing`, and every other error gives `KeyringInvalid` with a new reason, `unreadable`. That changes S8's text, so it is a conditions change, not a fix here.
