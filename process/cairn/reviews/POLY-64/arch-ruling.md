@@ -255,3 +255,12 @@ Seceng's guard table (in security-conditions.md), rows marked **moves**, plus th
    - K34's exception list (§0 F2) becomes **`tx_identity_own` alone**.
    - §8.1 item 12's K14 case covers six tables, `entity_type` included, with 42501 `permission denied for table entity_type`.
    - The existing tests that move are RC11's: `04_tenancy.sql` :84–85, `tenancy.test.ts` :426–431, `07_identity_marker.sql` :112–114 and :117–119.
+4. **RC12 and RC13 are adopted** (security-review.md @ 74eff8b7). Neither conflicts with ARCH: §2.2's API posture checks the body first (400 `invalid`) and then step-up (403 `step_up_required`), and §2.4's custodial-accounts command already answers 404 `not_found` to a viewer, a non-member and an unknown entity. The rate limit's place between those two is new and is RC12's.
+   - **§6, the answers:** RC12's table replaces any 403 `forbidden` in §6; no API route answers it.
+     - Link route order: 400 `invalid`, then 429 `too_many`, then 403 `step_up_required`, then 404 `not_found` (viewer, non-member, unknown entity, non-uuid id), then 503 `link_unavailable`.
+     - Map route order: 400, then 429, then 404. The 404 covers a viewer, a non-member, an unknown or foreign provider_account, and a foreign or unknown `custodialAccountId` (23503 maps to 404).
+     - No 4xx or 5xx response writes a row.
+   - **§1.2, K15 corrected:** `provider_connection`'s INSERT `WITH CHECK` uses `app.recent_auth_ok()`, not `app.step_up_fresh()`, which `poly_app` cannot run (0014:148–153). `linkFake` calls `SELECT app.recent_auth_ok()` first, in the same transaction, for the early 403.
+   - **§1.2, K33 corrected:** `mint_job_grant` requires the marker kind `'session'` (that is `withSession`'s kind, not `'web'`) and checks `app.step_up_fresh()`. 0038 grants `EXECUTE ON FUNCTION app.step_up_fresh() TO poly_authz`, and `grants.ts` gains that one line.
+   - **§0 F1:** the CHECK keeps the existing kinds, `kind IN ('web','signup','auth','session') OR kind ~ '^system:[a-z][a-z0-9_]{0,62}$'`, with K12's terms added.
+   - **§8.1:** every "web marker" means a `withSession` marker, of kind `'session'`. W18 is added: the fresh-step-up link inserts its row, and the stale one is refused.
