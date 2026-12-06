@@ -265,3 +265,24 @@ The two route texts (viewer on POST and PATCH; cross-entity map) are already in 
 - `SELECT array_agg(pg_get_userbyid(a.grantee)::text ORDER BY 1) FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE p.oid = 'app.step_up_fresh()'::regprocedure AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner` equals `{poly_auth,poly_authz}`.
 
 At this tip the non-owner set is `{poly_auth}`: 0013:577 grants it to `poly_app`, 0014:148–153 revokes that, and 0014:142–147 grants it to `poly_auth`. So `poly_authz` is the only addition. If the red run shows any other grantee, it comes to me before the expected list changes.
+
+## Existing tests: the web bundle list gains `@hpke/core` and `@hpke/common`
+
+- **`apps/web/bundle-packages.txt`: both entries confirmed**, in sorted position.
+  - SECURITY §6.3's link flow has web sealing, and C-30 says "web seals". With this loop's link route, `@poly/secrets`' index reaches the web server bundle for the first time, and its HPKE library comes with it.
+  - The versions are those reviewed under R-42: `@hpke/core` 1.10.1, pinned exactly in `packages/secrets/package.json`, and `@hpke/common` 1.13.0, held by the frozen lockfile.
+  - No other package may join the list in this loop without coming back to me.
+- **R-42 wording: no change needed.**
+  - It already covers this reach: "read plaintext tokens in `web` at link time and private keys in `worker`". The review on every bump of either package stays as written.
+  - It stays the Principal's either way. I propose no edit.
+- **The image scan's scope: unchanged.** One image carries both entrypoints (§6.3), so `@hpke/*` was already in the scanned image through the worker. Only the web build's own package list grows.
+- **Condition: what the web bundle must not contain.** C-30 names a bundle scan of the web build, and I grepped `tests/` and `infra/ci` and found none. This loop is the first in which web bundles `@poly/secrets`, so it adds one, in `tests/ci/audit-exemption.test.ts`'s real-build case, in the pattern of the `tldts` check beside it:
+  - **The server output** (`build/server`) holds none of these open-path markers:
+    - `credential_keyring`, the keyring path;
+    - `the credential keyring file is missing`;
+    - `the sealed credential did not open`;
+    - `no credential key for key_id`.
+  - Control: the server output does hold `the sealing public key is invalid`, `seal()`'s own text, so the search is not blind.
+  - **The client output** (`.svelte-kit/output/client` and `build/client`) holds none of `the sealing public key is invalid`, `the credential binding is invalid` or `DHKEM`. Sealing runs on the server only.
+  - Shown red: plant an import of `@poly/secrets/open` in a server file of a scratch copy. The open-path markers appear, and the case fails.
+  - This is a second line behind A-39's module-graph test. It is held because the bundle is what ships.
