@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-64
 blocked_by: []
 assignee: qa-engineer
-paths: [process/cairn/reviews/POLY-64/**, process/cairn/issues/POLY-64.md, packages/import/**, packages/db/**, packages/secrets/**, packages/tenancy/**, apps/worker/**, apps/web/**, tests/**, infra/ci/changes.mjs]
+paths: [process/cairn/reviews/POLY-64/**, process/cairn/issues/POLY-64.md, packages/import/**, packages/db/**, packages/secrets/**, packages/tenancy/**, packages/config/**, apps/worker/**, apps/web/**, tests/**, infra/ci/changes.mjs]
 stage: review
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 3
