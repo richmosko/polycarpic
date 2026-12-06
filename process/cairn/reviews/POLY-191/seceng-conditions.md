@@ -81,7 +81,7 @@ ARCH §3.2a names G1, G2, G4, G5 as database-checked; D12 adds G3 (Q3). Each che
 - **D31. Display and memo.** Payee and memo are stored verbatim in `raw_transaction` (evidence; already bounded 200/500). Wherever they are shown or copied:
   - rendered as Svelte text, never `{@html}` (the existing RC4 test already covers `apps/web/src`);
   - for display and for any copy into `journal_entry.description`, `journal_line.memo`, `draft` or `rule`, control characters (`\p{Cc}`) and bidirectional controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are removed, the text is NFC-normalised and cut to the column's bound (description and memo 500; display truncation by grapheme);
-  - new text columns on `draft` and `rule` carry a CHECK `!~ '[\x01-\x1f\x7f؜‎‏‪-‮⁦-⁩]'` (Q2 asks the same of the two ledger columns);
+  - new text columns on `draft` and `rule` carry a CHECK `!~ '[\x01-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]'` (Q2 asks the same of the two ledger columns);
   - a spreadsheet-formula prefix (`= + - @`, tab, CR) is kept as data: escaping it is the export's job (C-41), and this loop adds no export.
 
 ## 8. Idempotence and races
