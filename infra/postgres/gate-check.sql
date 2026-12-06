@@ -51,7 +51,9 @@ WITH logins AS (
          -- POLY-169 R9: the reset draws the read-out code (proof: tests/db/second-step-reset.test.ts R1)
          ('app.reset_second_step(text)', 'app.reset_code')
 ), def137(sig, owner, exec) AS (
-  VALUES ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
+  VALUES ('app.enter_job(text,uuid,uuid,bytea)', 'poly_authz', 'poly_worker'), ('app.job_schedule(text)', 'poly_authz', 'poly_worker'),
+         ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app'), -- POLY-64 (seceng add1dc63)
+         ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
          ('app.claim_mail()', 'poly_govern', 'poly_worker'), ('app.arm_hold_cancel(uuid,bytea)', 'poly_govern', 'poly_worker'),
          ('app.mail_sent(uuid)', 'poly_govern', 'poly_worker'), ('app.mail_failed(uuid,integer)', 'poly_govern', 'poly_worker'),
          ('app.purge_mail_outbox()', 'poly_purge', 'poly_worker'),
