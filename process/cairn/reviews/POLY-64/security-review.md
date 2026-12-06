@@ -96,3 +96,24 @@ None of RC1–RC9 below changes a seam or a test seam that qa has published. qa 
 | `provider_account` | `poly_worker` INSERT naming `custodial_account_id` or `tracked` | 42501 | `permission denied for table provider_account` |
 | `public.user` | hard DELETE of a linker's row | 23503 | `update or delete on table "user" violates foreign key constraint "provider_connection_linked_by_user_id_fkey" on table "provider_connection"` |
 | link and map routes | malformed body or extra key | 400 | `{code:'invalid'}` |
+
+## Existing tests: additions to the guard table
+
+qa's list (`qa-64/temp/poly-64-moving-tests.md`, lines 21–22) names two tests that K14 and K35 move and that my guard table missed. Both moves tighten a guard; neither loosens one. The changes are right with the exact forms below.
+
+- **`tests/db/pgtap/04_tenancy.sql`**
+  - **:38 (the EXECUTE set): right.**
+    - The expected array becomes exactly `ARRAY['has_role=>poly_app', 'has_role=>poly_journal', 'has_role=>poly_worker', 'owner_count=>poly_app', 'visible_entities=>poly_app']`.
+    - The title becomes `EXECUTE: has_role to poly_app, poly_journal and poly_worker; owner_count and visible_entities to poly_app only (K35)`.
+    - **:34 is unchanged and must stay green.** K36's `CREATE OR REPLACE` of `has_role` keeps it `STABLE`, `SECURITY DEFINER`, owned by `poly_authz`, with `search_path` pinned. If the build turns :34 red, the build is wrong; the pin does not move.
+  - **:84–85 ("poly_worker can read all six"): right, in this form.**
+    - Assert the exact set of tables, among the six, on which `has_any_column_privilege('poly_worker', 'public.' || t, 'SELECT')` is true. It must equal `ARRAY['entity_type']`, with the title `poly_worker reads entity_type only (K14)`.
+    - Use `has_any_column_privilege`, not `has_table_privilege`. `invitation` is granted by column, and `has_table_privilege(…,'SELECT')` is already false for it today, so a check built on it would pass with the nine column grants still in place.
+  - :89 stays.
+- **`tests/db/tenancy.test.ts`, :426–431: right, in this form.**
+  - The title becomes `poly_worker holds SELECT on entity_type only and no write privilege on any (K14)`.
+  - The write check (`fff` for each of the six) stays. The current body never checked SELECT, despite its title, so this adds a check.
+  - SELECT is checked with `has_any_column_privilege`, for the reason above: `t` for `entity_type`, and `f` for `entity`, `membership`, `invitation`, `notification` and `audit_event`.
+  - **The new 42501 reads.** Under a valid `import_poll` marker, each of the five tables refuses a SELECT with 42501 `permission denied for table <table>`.
+    - Each read sits beside its positive control: the same SELECT through `withSession` as the linker returns rows. This is the ruling's §8.1 #12.
+    - The linker's fixture must hold a row in each of the five tables, invitation included (the linker as owner, with a pending invitation). W7 needs this.
