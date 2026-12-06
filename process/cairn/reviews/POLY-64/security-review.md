@@ -426,3 +426,42 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
   - `poly_authz`'s SELECT can then be the seven columns plus `created_xid`.
   - The cost: one column, one changed line in the definer, one grant line, and the pins that move with them (`02_rls_catalog` col_allow, `import-grants`). That is under 0.1 loop-day (unmeasured).
   - **Where:** fold it into POLY-194, which next changes `provider_connection` (relink); not a new issue. The lead files it there as one comment.
+
+## The architect's addendum 1, item 7 (the link route's 404 narrows; read at architect-64 0b73d304, routes at e4bbfe4b)
+
+**Pass, with one change to the discriminator and the same rule applied to the map route.**
+
+1. **The narrowed 404 still leaks nothing.**
+   - A viewer, a non-member, an unknown entity and a non-uuid id (which `linkFake` inserts as the zero uuid) all fail at the same place: RLS `WITH CHECK` on the `provider_connection` INSERT, 42501 `new row violates row-level security policy for table "provider_connection"`.
+   - For an unknown entity, `has_role` is false. RLS is checked before the foreign key, which is an after-row trigger, so RLS fires first.
+   - So those four callers still get one byte-identical answer, timing aside (RC12 holds).
+   - Rule (b), the entity FK 23503, is reachable only in a race: an entity removed between the role check and the end of the statement. It answers the same 404.
+   - The route has no cross-entity case: it names only the route's entity.
+   - A step-up that lapses between the early `recent_auth_ok` check and the policy also gives the RLS message and a 404. That is rare and fails closed, so I accept it as is.
+2. **Matching the message string: acceptable only together with the failing statement. The sturdier discriminator is which statement failed.**
+   - Postgres raises the RLS refusal with SQLSTATE and message only: no table field, no constraint field. So the message is the only way to name the table from the error alone.
+   - The text is stable across versions, but `lc_messages` translates it. If it changed, every refusal would become a 500. That fails loudly, never a leak, and the viewer positive twin would catch it.
+   - **Rule, replacing (a) and (b):**
+     - `linkFake` runs the `provider_connection` INSERT alone, and catches errors **from that statement only**.
+     - It converts an error to a named `LinkRefused` only when the SQLSTATE is 42501 **and** the message is exactly the RLS text above, or the SQLSTATE is 23503 **and** `constraint` is exactly `provider_connection_entity_id_entity_id_fk`.
+     - The route maps `LinkRefused` to 404 `{code:'not_found'}`. Everything else goes to the 500.
+   - Why both halves:
+     - The statement scope keeps a 42501 from `provider_account`, from `mint_job_grant` (`job grant mint refused`), or from a drifted `poly_authz` grant from ever becoming a 404, whatever its message.
+     - The exact text keeps a `permission denied for table provider_connection` (a column-grant drift, such as an RC1 regression) from becoming a 404.
+   - The route no longer reads SQLSTATEs itself.
+3. **The map route has the same catch-all, and it narrows the same way.**
+   - At e4bbfe4b, `provider-accounts/[pa]/+server.ts` maps `ProviderAccountNotFound` **and every 42501 and 23503** to 404.
+   - Under RLS, a viewer's UPDATE matches 0 rows, giving `ProviderAccountNotFound`, never a 42501. So no caller-side case needs the 42501 mapping. A 42501 there is a bug, such as an update naming a column outside RC2's grant.
+   - **Rule:**
+     - 404 `{code:'not_found'}` only for `ProviderAccountNotFound`, and for 23503 whose `constraint` is exactly `provider_account_custodial_fk` (another entity's custodial account, or one that does not exist, which give the same answer).
+     - `mapAccount` converts that 23503, raised by its own UPDATE statement, to a named `MappingTargetNotFound`.
+     - Everything else, including any 42501 and a failure in the audit trigger, is rethrown to the logged 500.
+   - **Test, the fault case in qa's map-route file:**
+     - as the superuser, `REVOKE UPDATE (tracked) ON public.provider_account FROM poly_app`, and assert `has_column_privilege` is false, which shows the fault fired;
+     - a manager's PATCH with `tracked` gets 500 and one `web.error` line, and `custodial_account_id` is unchanged;
+     - re-grant in a `finally`.
+   - Positive twins: a viewer gets 404, and another entity's custodial account gets 404, neither with a `web.error` line.
+4. **What `web.error` carries: nothing it should not.**
+   - `@poly/config/log` reduces any `err` to `{type, code}` (log.ts:57–66, C-33). A pg error's message, `detail` (for example `Failing row contains (…)`, which for a CHECK on `provider_connection` or `job_grant` would quote the sealed columns or the hash), `where` and stack never reach the line.
+   - The line is `{event:'web.error', outcome:'error', err:{type, code}, status:500, route}`. The 500 body is `{message:'Internal Error'}` (hooks.server.ts:158–164).
+   - The fault tests assert the line's keys are exactly those, and that it contains neither the grant's bytes nor its hash. The grant is recovered as in W17, with a planted positive control.
