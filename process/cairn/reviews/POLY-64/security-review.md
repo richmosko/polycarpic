@@ -190,3 +190,52 @@ Exact texts added:
   - Write it as two statements, one for each role, so the `poly_app` controls still prove that the zeros count.
   - This is a tightening: a refusal replaces a row count.
 - **Test for RC11.** In `tests/db/import-policies.test.ts`, under a valid `import_poll` marker whose linker owns a custom entity type, `SELECT count(*) FROM public.entity_type` fails with 42501 `permission denied for table entity_type`. Beside it, the same SELECT through `withSession` as the linker counts the custom type (the positive control).
+
+## RC12: route texts for viewers and cross-entity mapping (qa's two gaps)
+
+Measured: `apps/web/src/routes/api/v1/entities/[id]/custodial-accounts/+server.ts`.
+- A viewer, a non-member, an unknown entity and a non-uuid id all get **404 `{code:'not_found'}`**, decided by the database's refusal and never by `can()`. The route logs nothing.
+- `readBody` answers 400 `invalid` for a body that is not JSON or does not fit the schema.
+- No API route answers 403 `forbidden`. My earlier row "403, existing forbidden shape" is **replaced** by the rows below.
+
+Step-up comes from the database, in the offers pattern (`packages/tenancy/src/offers.ts:95`, where 42501 `step_up_required` maps to 403).
+
+| Route | Case | Status | Body |
+|---|---|---|---|
+| POST link | body not JSON, wrong shape, or extra key | 400 | `{code:'invalid'}` |
+| POST link | 11th in a window | 429 | `{code:'too_many'}` |
+| POST link | no fresh step-up, whatever the role | 403 | `{code:'step_up_required'}` |
+| POST link | fresh step-up; viewer, non-member, unknown entity or non-uuid id | 404 | `{code:'not_found'}` |
+| POST link | key unset or invalid (RC10) | 503 | `{code:'link_unavailable'}` |
+| PATCH map | body invalid or extra key | 400 | `{code:'invalid'}` |
+| PATCH map | 11th in a window | 429 | `{code:'too_many'}` |
+| PATCH map | viewer, non-member, unknown entity, unknown provider_account, a provider_account of another entity, or a non-uuid id | 404 | `{code:'not_found'}` |
+| PATCH map | `custodialAccountId` of another entity, or one that does not exist (23503 from the composite FK) | 404 | `{code:'not_found'}` |
+
+- **The order on the link route:** body (400), then the limit (429), then step-up (403), then the database (404), then the key (503).
+  - The step-up check runs first, so it says nothing about the entity: a non-member gets the same 403 whether or not the entity exists, then the same 404 once stepped up.
+  - The key check sits after the 404, so a viewer learns nothing about the box's configuration.
+  - No 4xx or 5xx response writes a row.
+- **PATCH map's 404 cases:**
+  - Under RLS, an UPDATE by a viewer or non-member changes 0 rows. The route maps 0 rows to 404.
+  - The two 23503 cases answer the same body, so the response does not reveal whether another entity's custodial account id exists.
+  - A refused mapping writes no `provider_account.mapped` audit row.
+  - Tests: each row above, asserting status, body and zero writes, beside a same-entity manager positive case (200).
+
+## RC13: the step-up check and the web marker's kind (corrections found while measuring)
+
+- **Measured.**
+  - `app.step_up_fresh()` is not executable by `poly_app`: 0014:148–153 revokes it, and its EXECUTE goes to `poly_auth` and `poly_govern` (`grants.ts` :131, :235).
+  - `poly_app`'s step-up check is **`app.recent_auth_ok()`** (0015:135–150), a definer that refuses with 42501 `a web session is required` unless the marker's kind is `'session'`.
+  - `withSession` writes kind **`'session'`**, not `'web'`. The CHECK at 0015:24 allows `web`, `signup`, `auth`, `session` and `system:*`.
+- **K15, corrected.** The `WITH CHECK` on `provider_connection`'s INSERT uses `app.recent_auth_ok()` in place of `app.step_up_fresh()`.
+  - Written with `step_up_fresh()`, every link would fail 42501 with `permission denied for function step_up_fresh`. A test that only checks the stale-step-up refusal would pass that broken build.
+  - That makes **W18:** the fresh-step-up positive case must insert the row, and the stale case must be refused.
+- **The early 403.** `linkFake` runs `SELECT app.recent_auth_ok()` first, in the same transaction. If it returns false, it throws the `step_up_required` refusal before any write, and the route maps that to 403.
+- **K33, corrected.**
+  - `mint_job_grant` requires the marker's kind to be **`'session'`** (it was `'web'`).
+  - It checks step-up through `app.step_up_fresh()`. That needs `GRANT EXECUTE ON FUNCTION app.step_up_fresh() TO poly_authz`, which adds one line to `grants.ts` (`poly_authz routine app.step_up_fresh() [EXECUTE]`).
+  - The alternative of copying `recent_auth_ok`'s predicate inline is not chosen: one predicate should have one home.
+  - Its refusal text stays 42501 `step_up_required`.
+- **F1's CHECK** keeps the existing kinds: `kind IN ('web','signup','auth','session') OR kind ~ '^system:…'`, plus K12's terms.
+- **Every "web marker" in the ruling** (§8.1 #12's K36 twin) means a `withSession` marker, of kind `'session'`.
