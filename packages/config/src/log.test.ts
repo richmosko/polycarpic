@@ -177,3 +177,72 @@ describe('pino redact is a live backstop behind the allowlist', () => {
     expect(src).toMatch(/formatters/);
   });
 });
+
+// POLY-64 item 7 amendment (security-review.md @ 3dd4959d, "the logger takes a SQLSTATE from cause"): a wrapped database error keeps its SQLSTATE.
+// Rule under test: only when the Error's own `code` is undefined, follow `cause` (instanceof Error only) up to 3 steps and lift the first code that is five
+// upper-case characters; every step reads `cause` and `code` inside one try. Nothing else of any cause is logged.
+describe('err serialisation: a SQLSTATE is lifted from cause (POLY-64 item 7)', () => {
+  const withCode = (message: string, code: string, cause?: unknown): Error => Object.assign(new Error(message, cause === undefined ? undefined : { cause }), { code });
+  const chain = (depth: number, code = '42501'): Error => {
+    let e: Error = withCode(`canary ${CANARIES.memo} at the bottom`, code);
+    for (let i = 1; i < depth; i++) e = new Error(`link ${i}`, { cause: e });
+    return e;
+  };
+  it('an Error with no own code, whose cause carries 42501, logs exactly { type, code }, no canary, no dropped [red if: the cause is not read, or its message is logged]', () => {
+    const { log, json, out } = make();
+    const wrapper = new Error(`failed ${CANARIES.accountNumber}`, { cause: withCode(`permission denied ${CANARIES.token}`, '42501') });
+    expect((wrapper as any).code, 'the wrapper has no code of its own').toBeUndefined();
+    log.error('web.error', { err: wrapper });
+    expect(json()[0].err).toEqual({ type: 'Error', code: '42501' });
+    expect(json()[0]).not.toHaveProperty('dropped');
+    assertNoCanary(out(), 'a lifted SQLSTATE');
+  });
+  it('the depth: a code 3 causes down is lifted, one 4 down is not [red if: the walk is unbounded or shorter]', () => {
+    const three = make();
+    three.log.error('web.error', { err: chain(4) }); // wrapper -> cause -> cause -> cause (3 steps down)
+    expect(three.json()[0].err).toEqual({ type: 'Error', code: '42501' });
+    const four = make();
+    four.log.error('web.error', { err: chain(5) }); // 4 steps down
+    expect(four.json()[0].err).toEqual({ type: 'Error' });
+  });
+  it('a cause with an ECONNREFUSED-style code is not lifted (the pattern is five upper-case characters) [red if: any code is lifted]', () => {
+    const { log, json } = make();
+    log.error('web.error', { err: new Error('x', { cause: withCode('connect', 'ECONNREFUSED') }) });
+    expect(json()[0].err).toEqual({ type: 'Error' });
+  });
+  it('a plain-object cause { code: 42501 } is not followed (A: instanceof Error only) [red if: any object is followed]', () => {
+    const { log, json } = make();
+    log.error('web.error', { err: new Error('x', { cause: { code: '42501' } }) });
+    expect(json()[0].err).toEqual({ type: 'Error' });
+  });
+  it('an own code that is rejected is not replaced by the cause (B): { type } with dropped 1 [red if: the cause fills in after a rejected own code]', () => {
+    const { log, json, out } = make();
+    log.error('web.error', { err: withCode('x', `bad ${CANARIES.token}`, withCode('inner', '42501')) });
+    expect(json()[0].err).toEqual({ type: 'Error' });
+    expect(json()[0].dropped).toBe(1);
+    assertNoCanary(out(), 'a rejected own code');
+  });
+  it('a cycle (e.cause = e) ends with { type } and does not hang [red if: the walk has no step cap]', () => {
+    const { log, json } = make();
+    const e = new Error('loop');
+    (e as any).cause = e;
+    log.error('web.error', { err: e });
+    expect(json()[0].err).toEqual({ type: 'Error' });
+  });
+  it('a throwing cause getter, and a throwing code getter on the cause, each give { type } and never throw [red if: the walk is outside the try]', () => {
+    const a = new Error('x');
+    Object.defineProperty(a, 'cause', { get() { throw new Error('boom'); } });
+    const b = new Error('x', { cause: new Error('inner') });
+    Object.defineProperty(b.cause as Error, 'code', { get() { throw new Error('boom'); } });
+    for (const err of [a, b]) {
+      const { log, json } = make();
+      expect(() => log.error('web.error', { err })).not.toThrow();
+      expect(json()[0].err).toEqual({ type: 'Error' });
+    }
+  });
+  it('a positive control: the same wrapper with a code on the cause is lifted, so the negatives above are not a logger that lifts nothing [red if: the lift is never done]', () => {
+    const { log, json } = make();
+    log.error('web.error', { err: new Error('x', { cause: withCode('inner', '23505') }) });
+    expect(json()[0].err).toEqual({ type: 'Error', code: '23505' });
+  });
+});

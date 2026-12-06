@@ -11,7 +11,7 @@ import { cloneMigrated, dbEnv } from './helpers/api';
 import { must } from './helpers/sql';
 import { seedAccount, seedConnection } from './helpers/import';
 import { clearLog, grantsMinted, logLines, noteRandom, rawLog, webErrors, logStream } from './helpers/web-log';
-import { refusal, refused } from './helpers/web-api';
+import { lastThrown, refusal, refused } from './helpers/web-api';
 
 vi.mock('../../packages/config/src/log.ts', async (orig) => {
   const m = await orig<typeof import('../../packages/config/src/log.ts')>();
@@ -63,6 +63,15 @@ const rows = (e: string) => JSON.stringify([
   count(`SELECT count(*) FROM public.provider_account WHERE entity_id = '${e}'`),
   count(`SELECT count(*) FROM app.job_grant WHERE entity_id = '${e}'`),
 ]);
+/** item 7 amendment (security-review.md @ 3dd4959d): the thrown error has no code of its own and its cause carries the SQLSTATE, so the logged code is the logger's lift, not a top-level code. */
+function expectLifted(line: Record<string, any>): void {
+  const err = lastThrown() as (Error & { code?: unknown; cause?: unknown }) | undefined;
+  expect(err, 'the route threw').toBeInstanceOf(Error);
+  expect(err!.code, "the thrown error's own code is undefined").toBeUndefined();
+  expect((err!.cause as { code?: unknown } | undefined)?.code, "its cause's code is 42501").toBe('42501');
+  expect(line.err, 'err is exactly the lifted { type, code }').toEqual({ type: 'Error', code: '42501' });
+  expect(line, 'no dropped key').not.toHaveProperty('dropped');
+}
 const EXPECTED_KEYS = ['err', 'event', 'level', 'outcome', 'route', 'service', 'status', 'ts'];
 
 describe('the link route: a server-side refusal is a logged 500', () => {
@@ -83,6 +92,7 @@ describe('the link route: a server-side refusal is a logged 500', () => {
       const line = errs[0]!;
       expect(Object.keys(line).sort()).toEqual(EXPECTED_KEYS);
       expect(Object.keys(line.err).sort(), 'err is exactly {type, code}').toEqual(['code', 'type']);
+      expectLifted(line);
       expect(line).toMatchObject({ outcome: 'error', status: 500, route: '/api/v1/entities/[id]/connections' });
       // The grant the route drew is not in the log, in any form; a planted copy is flagged, so the scan can fail (security-conditions.md wrong build 17).
       const drawn = grantsMinted();
@@ -130,6 +140,7 @@ describe('the map route: a server-side refusal is a logged 500', () => {
       expect(errs, 'exactly one web.error line').toHaveLength(1);
       expect(Object.keys(errs[0]!).sort()).toEqual(EXPECTED_KEYS);
       expect(Object.keys(errs[0]!.err).sort()).toEqual(['code', 'type']);
+      expectLifted(errs[0]!);
       expect(errs[0]).toMatchObject({ outcome: 'error', status: 500, route: '/api/v1/entities/[id]/provider-accounts/[pa]' });
       // twins
       clearLog();

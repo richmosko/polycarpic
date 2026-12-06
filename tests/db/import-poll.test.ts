@@ -1,11 +1,25 @@
 // POLY-64c area (d), database half: the real withSystem (four-argument enter_job, the worker's pool, RLS under the job marker) driving the real
 // `ingest` with the fake source, on a real database. The unit half (stubs, two openers, RC8, W15) is apps/worker/src/jobs/import-poll.test.ts.
 // Sources: arch-ruling.md section 3 (ingest), security-conditions.md K13, K25, K26. Titles end [red if: <wrong build>].
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Opener, Sealed } from '@poly/secrets';
 import { dbEnv } from './helpers/api';
 import { seedGrant } from './helpers/job';
 import { ID, importFixture, must, scratchEntity, seedAccount, seedConnection, seedRaw, seedBatch, type ImportFx } from './helpers/import';
+
+// The stand-in for the opener (it opens nothing): it hands out the seeded plaintext for a connection, after an optional hook (used to revoke between the schedule read and the entry).
+const W = vi.hoisted(() => ({ grants: new Map<string, Uint8Array>(), beforeOpen: null as null | ((connectionId: string) => void) }));
+vi.mock('../../packages/secrets/src/open.ts', () => ({
+  createOpener: vi.fn(async (binding: { purpose: string; connection_id: string }) => ({
+    use: async (_sealed: unknown, fn: (g: Uint8Array) => Promise<unknown>) => {
+      if (binding.purpose !== 'job_grant') throw new Error('the fake source opens no credential');
+      W.beforeOpen?.(binding.connection_id);
+      const g = new Uint8Array(W.grants.get(binding.connection_id) ?? new Uint8Array(32).fill(7));
+      try { return await fn(g); } finally { g.fill(0); }
+    },
+  })),
+}));
 
 let f: ImportFx;
 let db: string;
@@ -103,6 +117,46 @@ describe('a poll under the real marker', () => {
     const before = count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${a.t.connectionId}'`);
     await expect(poll(a.t, a.grant)).rejects.toThrow(/principal/);
     expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${a.t.connectionId}'`)).toBe(before);
+  });
+});
+
+// POLY-64 item 7 amendment (security-review.md @ 3dd4959d, point 3 and the worker test): K11's error_name and sqlstate fields were never printed (the closed log schema
+// declares neither), and no test named import_poll.target. This runs the REAL importPoll with the REAL logger and the real database; only the opener is a stand-in
+// (it opens nothing: it hands out the seeded plaintext, after the test revokes the grant, which is the one race that reaches enter_job's refusal, since job_schedule lists live grants only).
+describe('K11: the worker\'s real import_poll.target line on a refused enter_job', () => {
+  it('a grant revoked after the schedule read: one line with job, entity_id, connection_id and err exactly { type, code: 42501 }, no dropped, no grant or hash [red if: the error is not logged, or its fields are dropped by the schema]', async () => {
+    const { createLogger } = await import('../../packages/config/src/log.ts');
+    const { importPoll } = await import('../../apps/worker/src/jobs/import-poll.ts');
+    const { Writable } = await import('node:stream');
+    const out: string[] = [];
+    const log = createLogger({ service: 'worker', stream: new Writable({ write(c, _e, cb) { out.push(String(c)); cb(); } }) });
+    const a = target(f.S.entity);
+    W.grants.set(a.t.connectionId, a.grant);
+    W.beforeOpen = (connectionId) => { if (connectionId === a.t.connectionId) must(`UPDATE app.job_grant SET revoked_at = now() WHERE connection_id = '${connectionId}'`, db); };
+    const before = count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${a.t.connectionId}'`);
+    // the measured refusal, from the same refusal made directly: the error's name is what the line must carry
+    must(`UPDATE app.job_grant SET revoked_at = now() WHERE connection_id = '${a.t.connectionId}'`, db);
+    const direct = await poll(a.t, a.grant).catch((e: Error & { code?: string }) => e);
+    expect((direct as { code?: string }).code, 'the fault fired: the database refuses the revoked grant (job grant refused, 42501)').toBe('42501');
+    must(`UPDATE app.job_grant SET revoked_at = NULL WHERE connection_id = '${a.t.connectionId}'`, db);
+    out.length = 0;
+    const result = await importPoll(log as never);
+    expect(count(`SELECT count(*) FROM app.job_grant WHERE connection_id = '${a.t.connectionId}' AND revoked_at IS NOT NULL`), 'the fault fired: the grant was revoked between the schedule read and the entry').toBe(1);
+    expect(result.failed, 'at least this target failed').toBeGreaterThanOrEqual(1);
+    const lines = out.join('').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const mine = lines.filter((l) => l.event === 'import_poll.target' && l.connection_id === a.t.connectionId);
+    expect(mine, 'exactly one import_poll.target line for the target').toHaveLength(1);
+    expect(mine[0]).toMatchObject({ job: 'import_poll', entity_id: a.t.entityId, connection_id: a.t.connectionId, err: { type: (direct as Error).name, code: '42501' } });
+    expect(Object.keys(mine[0].err).sort()).toEqual(['code', 'type']);
+    expect(mine[0], 'nothing was dropped by the closed schema').not.toHaveProperty('dropped');
+    expect(mine[0]).not.toHaveProperty('error_name');
+    expect(mine[0]).not.toHaveProperty('sqlstate');
+    // no grant, no hash: recovered as the seeded plaintext, with a planted positive control (security-conditions.md wrong build 17)
+    const forms = (g: Buffer) => [g.toString('hex'), g.toString('base64'), g.toString('base64url'), createHash('sha256').update(g).digest('hex'), createHash('sha256').update(g).digest('base64'), createHash('sha256').update(g).digest('base64url')];
+    const seen = (text: string) => forms(a.grant).filter((x) => text.includes(x));
+    expect(seen(`planted ${forms(a.grant)[0]}`), 'positive control: a planted grant is seen').not.toEqual([]);
+    expect(seen(out.join('')), 'the log carries neither the grant nor its hash').toEqual([]);
+    expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${a.t.connectionId}'`), 'nothing was written').toBe(before);
   });
 });
 

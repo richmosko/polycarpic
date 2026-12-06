@@ -59,7 +59,12 @@ const addressOf = (handle: string): string => {
   return a;
 };
 
+let thrown: unknown;
+/** The error the last request's route threw (undefined when it answered). */
+export const lastThrown = (): unknown => thrown;
+
 export async function api(method: Method, path: string, o: Opts = {}): Promise<Answer> {
+  thrown = undefined;
   const url = new URL(path, ORIGIN);
   const sent = o.raw ?? (o.body === undefined ? undefined : JSON.stringify(o.body));
   const headers = new Headers();
@@ -91,6 +96,7 @@ export async function api(method: Method, path: string, o: Opts = {}): Promise<A
   const { handle } = await import('../../../apps/web/src/hooks.server.ts');
   // Kit catches what a route throws and answers through handleError (a 500 with the fixed body, and a web.error line); handle alone does not, so this does.
   const res = await (handle as unknown as (a: unknown) => Promise<Response>)({ event, resolve }).catch(async (error: unknown) => {
+    thrown = error;
     const { handleError } = await import('../../../apps/web/src/hooks.server.ts');
     const out = await (handleError as unknown as (i: unknown) => unknown)({ error, event, status: 500, message: 'Internal Error', kind: 'unknown' });
     return new Response(JSON.stringify(out), { status: 500, headers: { 'content-type': 'application/json' } });
