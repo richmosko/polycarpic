@@ -1393,3 +1393,9 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** the finish step ran the same 3-minute suite a second time on the same commit. The record cannot be satisfied by another commit, another worktree or a changed file; a hand-forged record gains nothing, because CI runs the suite again on the PR.
 **Alternatives considered:** a record written only after a fully green run (it would never be written on a machine whose Compose is not the pinned version); skipping on the commit sha alone (a dirty tree would pass unchecked).
 **Approved by:** the Principal (2026-12-03: "ok, agree with 1 & 2 above"), on seceng's review (S11 to S14, F6 to F8).
+
+### 2026-12-06 — Accepted risks R-2 and R-41 reworded after the POLY-64 merge; R-2 is next revisited when POLY-77 seals the first real credential
+**Decision:** SECURITY §11 R-2 now states the worker's reach as built: SQL as `poly_worker` without the keyring enters no job; code execution in `worker` opens every job grant and reaches the import tables and sealed credentials of every linked entity, and nothing else. Its "why accepted" line says that reach is the residual of a process that must open every credential to poll. R-2's revisit trigger is "When POLY-77 seals the first real credential, and no later than 2027-03-31". R-41's revisit trigger names POLY-192, which builds the custodial create screen.
+**Why:** R-2 said the worker's reach was nil and would last "until POLY-64's scoping lands"; both stopped being true with the merge, and its trigger ("when POLY-64 lands") fired. Only the fake source's credentials exist today, so the risk becomes real when POLY-77 arrives. POLY-64 built no screen, so R-41's trigger pointed at the wrong issue.
+**Alternatives considered:** revisiting R-2 at POLY-191 as well (one more review round with no new exposure).
+**Approved by:** the Principal (2026-12-06: "1. accepted 2. accepted 3. agreed 4. accepted"), on seceng's proposed wording.
