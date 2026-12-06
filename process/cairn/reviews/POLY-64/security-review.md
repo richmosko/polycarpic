@@ -487,3 +487,41 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
    - The planted-import case (:136–144) calls the same `openPathMarkers`, through the same filter. So it is the proof that the narrowed scan still sees opening code in the built JS.
    - qa records, in the tests-red or build-green record, that this case and the clean-tree scan both pass at a commit that includes aaad3c86. That entry is the re-show.
    - If the planted case fails after the change, the filter is wrong, and the gate does not pass.
+
+## The architect's amendment to item 7: the logger takes a SQLSTATE from `cause` (read at architect-64 dd716a90)
+
+**Pass, with three tightenings to `errOf` and one finding about the worker line.**
+
+1. **What can match `^[0-9A-Z]{5}$`, and whether any of it leaks.**
+   - A SQLSTATE matches, and so does any other five-character upper-case code. Examples are Node's `EPIPE`, `EPERM`, `EBUSY`, `EINTR` and `EROFS`.
+   - Those are lifted too, so the field is "a five-character code", not proof of a SQLSTATE. That is harmless: the top-level rule already lets any `^[A-Z0-9_]{1,32}$` through (`log.schema.json` `err.code`; log-seceng M-3 keeps `ECONNREFUSED`). The lift is strictly narrower than what an error's own `code` may already carry, so it adds no reach.
+   - **The crafted chain:** a `cause` is set by code, but a value parsed from a request (JSON) can be passed as one. **Tightening A:** the walk follows a `cause` only when it is `instanceof Error`. A plain object such as `{code:'42501'}` stops the walk, so it gives `{type}`.
+   - **Tightening B:** the walk runs only when the Error's own `code` is `undefined`. An own code that is present but rejected (a canary, M-3) is dropped and counted as it is today, and nothing is lifted in its place. log-seceng :55–60 and :153–157 stay green unedited.
+   - **Tightening C:** every step reads only `cause` and `code`, inside one try. A cycle (`e.cause = e`) ends at the 3-step cap.
+2. **A change to the shared logger is right for this loop.**
+   - The gap is the logger's (C-33): every wrapped database error loses its SQLSTATE, so a drifted grant in any service reads as a bare `Error`.
+   - One rule in `errOf` fixes web, the worker and every later caller, and it emits no data the schema did not already allow.
+   - **Pins that move: none.** `log.test.ts:150` keeps its own `code` (`23505`), and its `cause` has no code. log-seceng's two dropped-code cases are kept by B. No other test asserts a missing `err.code` (grep of tests, apps and packages).
+   - `packages/config/src/log-seceng.test.ts` is not edited. The builder runs `packages/config` alone after the change.
+   - I add the lift rule to SECURITY C-33 in my after-green edit.
+3. **K11 and RC6: RC6 is untouched, and the worker line has had no pin at all.**
+   - RC6 pins Postgres's own log settings (`log_statement` and the rest) in `import-enter-job.test.ts`. That has nothing to do with what the worker logs, and it passes with or without a SQLSTATE.
+   - **The finding:** `log.schema.json` is closed and declares neither `error_name` nor `sqlstate`. So `import-poll.ts`'s `errFields` keys are **dropped by the logger** and counted in `dropped`, and the `import_poll.target` line has never carried the error at all.
+   - Nothing pins that line (grep: no test names `import_poll.target`). Switching to `err: e` is therefore required, not optional. `errFields` is deleted.
+4. **Tests I require** (qa, 64c).
+   - **`packages/config/src/log.test.ts`:**
+     - an Error with no own `code` and a canary message, whose `cause` (an Error) has code `42501` and a canary message, gives exactly `{type:'Error', code:'42501'}`. No canary appears in the line, and the line has no `dropped` key;
+     - the boundary: a code 3 causes down is lifted, and one 4 causes down is not;
+     - a cause with code `ECONNREFUSED` is not lifted (pattern);
+     - a plain-object cause `{code:'42501'}` gives `{type}` (A);
+     - an own `code` that is a canary, with a cause of `42501`, gives `{type}` with `dropped:1` (B);
+     - `e.cause = e` ends with `{type}`;
+     - a `cause` getter that throws, and a `code` getter that throws on the cause, each give `{type}`, never a throw.
+   - **The item 7 fault tests (the link route and the map route), in the fault-fired form:**
+     - assert the fault fired (`has_table_privilege` or `has_column_privilege` is false);
+     - the thrown error's own `code` is `undefined` while its cause's code is `42501`. That shows the lift, not a top-level code, produced the field;
+     - the `web.error` line's `err` equals exactly `{type:<the wrapper's measured name>, code:'42501'}`, with no `dropped` key and neither the grant's bytes nor its hash.
+   - **The worker test** (`apps/worker` or `import-enter-job`):
+     - a target whose grant is revoked as the superuser; first assert `revoked_at` is set (the fault fired);
+     - the poll logs exactly one `import_poll.target` line with `job`, `entity_id`, `connection_id` and `err` equal to `{type:<measured>, code:'42501'}`, and no `dropped` key;
+     - the line holds neither the plaintext grant nor its hash. The grant is recovered as in W17, with the planted positive control.
