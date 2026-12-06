@@ -34,3 +34,12 @@ Imported raw rows become draft entries that are reviewed and confirmed into the 
 Feature started. Branch: `feature/poly-191-import-drafts-confirm`.
 
 Inventory against the tree at 4311ca0a: `packages/posting` is a stub (7 lines); no `draft` or `rule` table exists; `raw_transaction` (status draft/posted) and its payload table landed in 0037/0038 with POLY-64; no web route reads imports yet. All seven criteria are open. Estimate: $130-180, comparable to POLY-107 ($111) plus a designed screen.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 1 (2026-12-06), who makes drafts: form W1 + W5.
+- The worker gets no new grant, policy or definer; R-2 and SECURITY §4.4 are unchanged.
+- No draft is written on read. The review list is `raw_transaction` (not yet posted) left-joined to `draft`; the rule suggestion is computed at read time in `packages/posting` and shown to viewer and above.
+- A `draft` row is written only under a manager's session, when the manager overrides, groups or confirms; one draft per raw row at most, by a unique constraint and an idempotent write.
+- Criterion 1 reads as: writing a draft twice for one raw row leaves one row. ARCH changes from "one draft per raw row" to "at most one".
+Not decided here: seceng's Q2 (database CHECK on ledger text), Q3 (G3 in the database), Q4 (raw payload on screen); dialog or inline posting; where rules come from in this loop; the "Pending" wording. Sources: seceng conditions bc36d2d8 (Q1), architect inventory fea99569 (§7 D3).
