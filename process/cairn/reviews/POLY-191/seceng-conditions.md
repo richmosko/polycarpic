@@ -231,3 +231,28 @@ These replace D2, D16 and D34 word for word. D2b and the `system` draft actor ar
   41. A payee with control and bidi characters → the stored pattern has none. A payee that is all such characters → 422 `rule_not_possible`.
   42. `create_rule` on inline Post or Post selected → 400.
   43. `UPDATE rule` as `poly_app` → `permission denied for table rule` (42501).
+
+## Addendum 5: decisions 9 to 11 and the lead's picks (POLY-191 @ 2c93e053)
+
+- **Decision 9.** Addendum 4 stands as written: exact match, and the browser sends only `create_rule`. The guard rails for editable text are on POLY-197.
+- **D55. Status value renamed (decision 11).** The raw row's status values are `unposted` and `posted`. Wherever these conditions say status `draft` for a raw row (D5, D34 and D34 re-issued), read `unposted`. D5's message becomes `a raw transaction changes only from unposted to posted` (42501). The rename migration:
+  - rewrites the CHECK to `status IN ('unposted','posted')` and the DEFAULT to `'unposted'`;
+  - updates existing rows inside the migration as the owner, which `raw_transaction_90_frozen` allows because no existing row is `posted`. If a posted row exists, the migration fails loudly; it never disables the trigger to get past it;
+  - adds no new grant.
+  The ingest code and the fixtures change in the same commit. A catalog test asserts the CHECK's exact values. The table `draft` keeps its name.
+- **D54. Posted tab (decision 8, with Q5 = A).**
+  - Read-only for every role: no Post, Correct entry or edit control, and its load issues no write (the D34 write-count test covers this route too).
+  - Rows are read under the caller's RLS: `journal_entry`/`journal_line` joined through `draft.entry_id` to `raw_transaction` for the payee. Never the payload (D21); the payee is rendered under D31.
+  - Pages hold at most 100 rows, with a server-side limit.
+  - Who posted: managers and owners see the name under G4-b (`app.my_entity_members()` only; a former member reads as such). A viewer sees "A manager" for every row. The response sent to a viewer carries no name and no `actor_id`, so the browser gets nothing the screen does not show.
+  - Test as viewer: a canary display name on the posting manager is absent from the response and the page, and the response carries no `actor_id` key.
+- **D40 (amended by the lead's pick).** The bulk result may name who posted a row first, under G4-b, only to the requesting manager. Everything else in D40 stands: no database text, and no row outside the request.
+- **D56. Checks-only module (the lead's pick).** `packages/posting`'s check table and evaluators are a subpath export (for example `@poly/posting/checks`) that imports nothing from `@poly/db`, `@poly/ledger`, `@poly/secrets`, `@poly/import` or `node:*`.
+  - The `layers.json` entry allows `apps/web` to import that subpath only. The existing layers test pins this, and a planted import of `@poly/posting` (the root) from `apps/web/src/lib` (client code) goes red.
+  - The checks the client runs are display only. The server runs the same table again in `posting.confirm()` (D35), and the database re-checks (D8 to D14). No client check result is ever an input to the server.
+  - The check texts hold no database message and no data beyond what the dialog already shows.
+- **D57. Bank details shown to viewers (the lead's pick).** Allowed under Q4 = A, because every field comes from a column viewers already read:
+  - the bank's description from `raw_transaction.memo`;
+  - the reference from `raw_transaction.provider_txn_id`;
+  - the import time from `import_batch.started_at`.
+  No field is read from `raw_transaction_payload`, and D21's canary test covers this panel. The panel's wording promises nothing about who can see it.
