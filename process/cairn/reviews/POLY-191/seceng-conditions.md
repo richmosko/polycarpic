@@ -127,3 +127,34 @@ These replace D2, D16 and D34 word for word. D2b and the `system` draft actor ar
   - a proposal is changed only by an UPDATE after that lock, under D32's version check. A raw row with no draft row counts as version 0, so if another manager stored a draft after the page was read, the action gets 409 `stale`;
   - writing twice for one raw row leaves one row and keeps a stored override (test: store an override, repeat the write, assert one row with the override intact);
   - no draft is written for a raw row in status `posted`: the unique key makes the INSERT a no-op, and D14 refuses the UPDATE.
+
+## Addendum 2: Principal's decision 5 (inline Post, select all, Post selected; POLY-191 @ f7760341)
+
+- **D35. One action.** Inline Post, Post selected and the dialog's Post all call `posting.confirm()` per row, with D10 to D16 and D32 unchanged. The route's "passes every check" flag, and the client's, are display hints only. With either deleted, a row that fails a gate is still refused.
+- **D36. What each row carries.** `{raw_transaction_id, draft_version, basis, offset_account_id, side, memo, amount, posted_date}`.
+  - `draft_version` is 0 when the list showed no draft row.
+  - `basis` is `{rule_id, rule_version}` when a rule supplied the account. Inline Post and Post selected accept only that basis; a row whose account the manager chose goes through the dialog.
+  - `rule.version` is an integer bumped by a BEFORE UPDATE trigger; `poly_app` holds no grant on it.
+- **D37. Detecting a change for a row with no draft row.** In the row's transaction, after D34's write and lock, the server recomputes the suggestion from the current rules with the same pure function the read used. The ruling names one deterministic precedence: equals, then starts_with, then contains; then the longest pattern; then the lowest rule id. The row posts only if:
+  - the recomputed `(rule_id, rule_version, offset_account_id)` equals the request's, so an edited, deleted or newly winning rule is caught;
+  - `draft_version` equals the locked draft's;
+  - `amount`, `posted_date` and the request's side match the raw row.
+  Otherwise the row is `changed` and nothing of it is written, the draft row included (roll the row's transaction back). The custodial leg is still derived from the raw row (D12), never from `amount`.
+- **D38. One transaction per row.** Rows run one after another, never in parallel. Each row has its own transaction and its own `session` marker. A refused row rolls back alone, returns its journal number, and posts nothing; the rows before it stay posted. The first refusal on G6 (role lost) stops the batch, and the rest are `not_attempted`.
+- **D39. Cap and validation.** At most 100 rows per request. Select all selects at most the loaded rows, and at most 100.
+  - Before any row is posted: 101 or more rows, a duplicate `raw_transaction_id`, or a malformed row is a 400.
+  - Every row is read under the caller's RLS within the one entity the request names. Any row not found is a 404 `not_found`, and nothing is posted.
+  - A time budget of 20 s: no new row starts after it, and the remaining rows are `not_attempted`.
+- **D40. The result.** One entry per request row, `{raw_transaction_id, status, journal_number?}`. `status` is one of `posted`, `changed`, `already_posted`, `needs_review` (a gate refused; the gate id rides along, D25), `not_attempted`, `failed` (a database error mapped to no gate, logged as `web.error`). The response carries no database message, no name and no row outside the request; for Post selected, `already_posted` names no other manager (G4-b applies to the dialog only). The summary text is built from these counts only. One log line per request, `posting.bulk` with `{entity_id, requested, and a count per status}`. No payee, memo, amount or account.
+- **D41. Retry.** Re-sending the same request posts no row twice: an already-linked row is `already_posted` (D14 and D34's lock).
+- **D42. Rate bounds** (the existing `rateLimiter`, per user): `posting.confirm` (the dialog and inline Post) 60 a minute; `posting.bulk` 6 a minute. Over a bound the request gets 429 `too_many` and nothing is posted.
+- **D43. Wrong-build tests** (added to §9):
+  16. Server trusts the client's "passes" flag → a bulk row with an account but no matching rule posts. Expect `needs_review` or `changed`, and no entry.
+  17. Only the rule's id is compared → an edited rule posts the old account. One case each for the rule edited, deleted and outranked by a new rule.
+  18. `draft_version` is ignored → another manager's stored override is overwritten. Expect `changed`.
+  19. One transaction for the whole batch → a later refusal rolls back earlier posts. Three rows, the middle one already posted by another session: expect 2 posted, 1 `already_posted`, and no gap in the counter.
+  20. No up-front validation → a request with 101 rows, or with a row of another entity, posts some rows. Expect 400 or 404 and zero entries.
+  21. The role is checked once per batch → demote the caller after row 1 (a test hook between rows): rows 2 and up are not posted.
+  22. A retry posts twice → send the same request twice: one entry per row.
+  23. The response leaks → assert its keys exactly, and that no database message text appears in it.
+  24. Bulk is not rate-bounded → the 7th request in a minute gets 429 and posts nothing.
