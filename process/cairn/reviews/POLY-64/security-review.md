@@ -310,3 +310,18 @@ At this tip the non-owner set is `{poly_auth}`: 0013:577 grants it to `poly_app`
 - The other active `step-up` rows without a `fresh` probe are **not a gap to file**:
   - §4.2 puts step-up recency in the route for those actions, and their endpoint tests hold it;
   - had any of them been enforced in the database, its probe would already fail its `allow` cell without `fresh`.
+
+## Build additions no ruling names (backend's worktree, read before its push)
+
+1. **`infra/postgres/gate-check.sql` :94–95: right.**
+   - `poly_app`'s exact EXECUTE set (`app_execute`, check 9) gains `app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)`. That matches K33 and 0038:278–279: REVOKE from PUBLIC, GRANT to `poly_app`.
+   - `job_entity_id`, `job_connection_id`, `job_scope` and `step_up_fresh` stay out of that set. So check 9 also holds RC5 and RC13 on the box: `poly_app` executes none of them.
+   - **Condition, three rows:** add the import definers to the gate's owner-and-executor list (`def137`, or a sibling CTE checked the same way), so a drifted box fails the gate and not only CI:
+     - `('app.enter_job(text,uuid,uuid,bytea)', 'poly_authz', 'poly_worker')`;
+     - `('app.job_schedule(text)', 'poly_authz', 'poly_worker')`;
+     - `('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app')`.
+2. **`packages/db/sql/definers.json` :31: right.** `step_up_fresh`'s owner stays `poly_govern`, and its EXECUTE is `["poly_auth", "poly_authz"]`. That is exactly RC13's addition, and it matches the grantee pin in `import-grants.test.ts`.
+3. **The 0038 TRUNCATE triggers: right.**
+   - All six import tables refuse TRUNCATE through `app.refuse_truncate()`: `raw_transaction` (:343), `job_grant`, `provider_connection`, `provider_account`, `import_batch` and `raw_transaction_payload` (:346–350).
+   - This matches the existing tenancy and ledger tables (C-13), and no role holds TRUNCATE anyway.
+   - Each is pinned by the C-13 per-table check that qa's batch moves.
