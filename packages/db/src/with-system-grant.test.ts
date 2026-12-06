@@ -30,11 +30,11 @@ const run = (grant: unknown) => withSystem('import_poll', { entityId: E, connect
 beforeEach(() => { sent.length = 0; });
 
 describe('K9: the grant argument of withSystem', () => {
-  it('positive: a 32-byte Uint8Array runs the callback and is the fourth bind of enter_job($1, $2, $3, $4)', async () => {
+  it('positive: a 32-byte Uint8Array runs the callback and is the fourth bind of the entering statement', async () => {
     const grant = new Uint8Array(32).fill(9);
     expect(await run(grant)).toBeNull();
     const enter = sent.find((s) => /enter_job/.test(s.text));
-    expect(enter?.text).toBe('SELECT app.enter_job($1, $2, $3, $4)');
+    expect(enter?.text).toMatch(/^SELECT app\.enter_job\(\$1, \$2, \$3, \$4\)$/);
     expect(enter?.values?.slice(0, 3)).toEqual(['import_poll', E, C]);
     expect(Buffer.from(enter?.values?.[3] as Uint8Array).equals(Buffer.alloc(32, 9))).toBe(true);
   });

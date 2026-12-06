@@ -4,8 +4,6 @@
 // name open qa fixed it here, and the builder takes it from this file.
 import { withSystem } from '@poly/db';
 import type { JobTarget, Tx } from '@poly/db';
-import { readSchedule } from '@poly/db/schedule';
-import type { ScheduleRow } from '@poly/db/schedule';
 import { seal } from '@poly/secrets';
 import type { Binding, Opener, Recipient, Sealed } from '@poly/secrets';
 import { dedupHash } from '../../src/hash.ts';
@@ -39,17 +37,7 @@ export const noGrant = withSystem('import_poll', target, async () => 1);
 // @ts-expect-error the grant is a Uint8Array, not a string (R-43)
 export const stringGrant = withSystem('import_poll', target, 'a-grant', async () => 1);
 
-// db/schedule: the schedule reader (K3), a confined subpath. The seven columns arrive as the target plus the sealed grant.
-export const rows: Promise<ScheduleRow[]> = readSchedule();
-declare const row: ScheduleRow;
-export const rowEntity: string = row.entityId;
-export const rowConnection: string = row.connectionId;
-export const rowProvider: string = row.provider;
-export const rowGrant: Sealed = row.grant;
-// @ts-expect-error the schedule never carries the linker
-export const rowLinker = row.linkedByUserId;
-// @ts-expect-error the schedule never carries the grant hash
-export const rowHash = row.grantHash;
+// db/schedule (K3) is confined to the poll job (poly/confined-module), so its row shape is pinned where that job is tested: apps/worker/src/jobs/import-poll.test.ts.
 
 // import/adapter (ARCH §2.3)
 declare const adapter: ImportAdapter;

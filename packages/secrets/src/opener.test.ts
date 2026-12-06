@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BindingInvalid, seal } from './index.ts';
 import type { Sealed } from './index.ts';
+import type { Binding } from './index.ts';
 import { KeyringInvalid, KeyringMissing, OpenFailed, SealedInvalid, UnknownKeyId, createOpener, open } from './open.ts';
 import { suite } from './suite.ts';
 import { allZero, bindingA, bindingB, genPair, rmDir, tmpDir, writeKeyring } from '../tests/support.ts';
@@ -219,7 +220,7 @@ describe('createOpener (S7.1, S13.5, S13.6)', () => {
   });
   it('an invalid binding is BindingInvalid naming the field, and wins over a missing file', async () => {
     for (const [b, f] of [[{ ...bindingA, connection_id: 'X' }, 'connection_id'], [{ ...bindingA, entity_id: 'X' }, 'entity_id'], [{ ...bindingA, provider: 'X' }, 'provider'], [{ ...bindingA, purpose: 'X' }, 'purpose']] as const) {
-      const err = await rejection(createOpener(b, `${dir}/none`));
+      const err = await rejection(createOpener(b as Binding, `${dir}/none`));
       expect(err).toBeInstanceOf(BindingInvalid);
       expect(err.message).toBe(`the credential binding is invalid: ${f}`);
     }

@@ -2,13 +2,14 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Binding } from '../src/index.ts';
 
 export const CONN_A = '00000000-0000-4000-8000-00000000000a';
 export const CONN_B = '00000000-0000-4000-8000-00000000000b';
 export const ENT_A = '00000000-0000-4000-8000-0000000000e1';
 export const ENT_B = '00000000-0000-4000-8000-0000000000e2';
-export const bindingA = { connection_id: CONN_A, entity_id: ENT_A, provider: 'simplefin', purpose: 'credential' as const };
-export const bindingB = { connection_id: CONN_B, entity_id: ENT_B, provider: 'simplefin', purpose: 'credential' as const };
+export const bindingA: Binding = { connection_id: CONN_A, entity_id: ENT_A, provider: 'simplefin', purpose: 'credential' };
+export const bindingB: Binding = { connection_id: CONN_B, entity_id: ENT_B, provider: 'simplefin', purpose: 'credential' };
 
 export type Pair = { scalar: Uint8Array; publicKey: Uint8Array; line: (keyId: string) => string };
 
