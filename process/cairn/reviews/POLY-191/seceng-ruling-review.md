@@ -62,3 +62,5 @@ Read at f24963a7: `architect-ruling.md` (76487139) against `seceng-conditions.md
   - A viewer gets the row as D54 shapes it: "A manager", no name and no `actor_id`.
   - The value is never echoed into the page.
   - Tests (qa): one case for each of these misses, asserting a response that matches the load without the parameter; the viewer case; a non-member, 404; the positive case, a manager's own posted row past the latest 100 returned with name, `postedAt` and `journalId`.
+
+**Unconditional** (seceng, 2026-12-06): read at d3f956de. Ruling addendum 4 adopts P1 word for word, and the ruling with addenda 1 to 4 and the design at bb813db7 leave nothing open.
