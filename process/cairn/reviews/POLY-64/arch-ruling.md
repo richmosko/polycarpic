@@ -264,3 +264,7 @@ Seceng's guard table (in security-conditions.md), rows marked **moves**, plus th
    - **§1.2, K33 corrected:** `mint_job_grant` requires the marker kind `'session'` (that is `withSession`'s kind, not `'web'`) and checks `app.step_up_fresh()`. 0038 grants `EXECUTE ON FUNCTION app.step_up_fresh() TO poly_authz`, and `grants.ts` gains that one line.
    - **§0 F1:** the CHECK keeps the existing kinds, `kind IN ('web','signup','auth','session') OR kind ~ '^system:[a-z][a-z0-9_]{0,62}$'`, with K12's terms added.
    - **§8.1:** every "web marker" means a `withSession` marker, of kind `'session'`. W18 is added: the fresh-step-up link inserts its row, and the stale one is refused.
+5. **One payload row per raw row.** `ingest` inserts exactly one `raw_transaction_payload` row for each `raw_transaction` row that its `ON CONFLICT … DO NOTHING RETURNING id` returns, in the same transaction.
+   - A skipped duplicate gets no payload row, and the stored payload is never replaced.
+   - The payload table's primary key on `raw_transaction_id` makes it at most one. Writing it for every inserted row makes it exactly one.
+   - A payload that does not fit (its CHECK) fails the whole run, which leaves no raw row without a payload.
