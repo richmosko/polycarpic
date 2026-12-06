@@ -49,7 +49,7 @@ describe('the function: one four-argument enter_job (wrong build 1)', () => {
       FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname = 'enter_job'`, db).rows;
     expect(r).toEqual([['p_job text, p_entity uuid, p_connection uuid, p_grant bytea', 'poly_authz', 't', 't', 'text']]);
     const who = must(`SELECT r.rolname FROM pg_roles r, pg_proc p WHERE p.proname = 'enter_job' AND p.pronamespace = 'app'::regnamespace
-      AND has_function_privilege(r.oid, p.oid, 'EXECUTE') AND r.rolcanlogin ORDER BY 1`, db).rows;
+      AND has_function_privilege(r.oid, p.oid, 'EXECUTE') AND r.rolcanlogin AND NOT r.rolsuper ORDER BY 1`, db).rows;
     expect(who).toEqual([['poly_worker']]);
   });
 });

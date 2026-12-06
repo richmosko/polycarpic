@@ -130,7 +130,7 @@
         {
           "op": "insert",
           "table": "public.raw_transaction",
-          "sql": "insert into public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash, status) select :entity, b.connection_id, b.id, a.id, current_date, 1, 'USD', 'probe', '', sha256(gen_random_uuid()::text::bytea), 'draft' from public.import_batch b join public.provider_account a on a.connection_id = b.connection_id where b.entity_id = :entity limit 1"
+          "sql": "insert into public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash) select :entity, b.connection_id, b.id, a.id, current_date, 1, 'USD', 'probe', '', sha256(gen_random_uuid()::text::bytea) from public.import_batch b join public.provider_account a on a.connection_id = b.connection_id where b.entity_id = :entity limit 1"
         }
       ],
       "note": "enforced by: Insert policy on import_batch and raw_transaction"

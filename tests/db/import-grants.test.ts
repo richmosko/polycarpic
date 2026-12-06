@@ -10,7 +10,8 @@ beforeAll(async () => { f = await importFixture(); db = f.db; });
 afterAll(async () => { await f?.close(); });
 
 const q = (sql: string) => must(sql, db).rows;
-const LOGINS = ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator', 'poly_backup'];
+// poly_backup is not here: it reads everything by design (C-79, pg_read_all_data, BYPASSRLS, read-only). Its half is the write-privilege test below.
+const LOGINS = ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator'];
 /** The columns of `table` on which `role` holds `priv`, as a sorted list (column-level or via a table-level grant). */
 const cols = (role: string, table: string, priv: string): string[] => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = '${table}'::regclass AND a.attnum > 0 AND NOT a.attisdropped
   AND has_column_privilege('${role}', '${table}', a.attname, '${priv}') ORDER BY a.attname COLLATE "C"`).map((r) => r[0]!);
@@ -45,6 +46,14 @@ describe('app.job_grant (K4 as the architect and seceng amended it): no login ro
   });
   it('positive control: the definers\' owner does hold the table, so the zeros above are not an empty catalog read [red if: the owner cannot write]', () => {
     expect(q(`SELECT has_table_privilege(pg_get_userbyid(relowner), 'app.job_grant', 'INSERT') FROM pg_class WHERE oid = 'app.job_grant'::regclass`)[0]![0]).toBe('t');
+  });
+});
+
+describe('poly_backup (C-79) reads the import tables and the grant table, and writes none of them', () => {
+  it('no INSERT, UPDATE, DELETE or TRUNCATE on any import table or app.job_grant [red if: the backup role gained a write]', () => {
+    for (const t of ['public.provider_connection', 'public.provider_account', 'public.import_batch', 'public.raw_transaction', 'public.raw_transaction_payload', 'app.job_grant'])
+      for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) expect(tablePriv('poly_backup', t, p), `${p} ${t}`).toBe(false);
+    expect(tablePriv('poly_backup', 'app.job_grant', 'SELECT'), 'positive control: the read-all role does read').toBe(true);
   });
 });
 
@@ -96,7 +105,7 @@ describe('poly_worker on the import tables (K13, RC3)', () => {
     }
   });
   it('the other roles hold nothing on the import tables: poly_auth, poly_operator, poly_migrator-as-login, poly_backup [red if: a stray grant]', () => {
-    for (const role of ['poly_auth', 'poly_operator', 'poly_backup']) for (const t of ['provider_connection', 'provider_account', 'import_batch', 'raw_transaction', 'raw_transaction_payload'])
+    for (const role of ['poly_auth', 'poly_operator']) for (const t of ['provider_connection', 'provider_account', 'import_batch', 'raw_transaction', 'raw_transaction_payload'])
       for (const p of ['SELECT', 'INSERT', 'UPDATE']) expect(cols(role, `public.${t}`, p), `${role} ${p} ${t}`).toEqual([]);
   });
 });

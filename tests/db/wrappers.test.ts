@@ -86,8 +86,13 @@ describe('withSystem', () => {
   // POLY-64 K19: the real job_targets body. UID is the linker of the seeded connection but holds no membership on the entity, so the grant is valid
   // and no principal resolves: P0002, and the callback never runs. (An unlisted job name or a null connection is refused earlier, in import-enter-job.)
   it('errors when no principal resolves (a valid grant, a linker with no membership: P0002); callback never runs', async () => {
+    // UID is the founder and holds an owner seat, so a second user links a connection and holds no membership: K19 resolves nobody.
+    const L = '44444444-4444-4444-8444-444444444444';
+    must(`INSERT INTO public."user" (id, name, email, email_verified) VALUES ('${L}', 'L', 'l64w@qa.test', true)`, db);
+    const lc = seedConnection(db, SEEDED_TARGET.entityId, L);
+    const lg = seedGrant(db, SEEDED_TARGET.entityId, lc);
     let ran = false;
-    await expect(m.withSystem(SEEDED_JOB, SEEDED_TARGET, GRANT, async () => { ran = true; })).rejects.toThrow(/principal|no target|resolve/i);
+    await expect(m.withSystem(SEEDED_JOB, { entityId: SEEDED_TARGET.entityId, connectionId: lc }, lg, async () => { ran = true; })).rejects.toThrow(/principal|no target|resolve/i);
     expect(ran).toBe(false);
   });
   it('a grant refused by the database is an error and the callback never runs', async () => {
