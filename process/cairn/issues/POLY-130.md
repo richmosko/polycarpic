@@ -1,7 +1,7 @@
 ---
 id: POLY-130
 title: Secrets seam: seal, open, opener
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-82]
@@ -55,3 +55,7 @@ Principal, 2026-12-06: approved two sentences added to R-43 after the build revi
 ### @team-lead — 2026-12-05
 
 PR opened: https://github.com/richmosko/polycarpic/pull/198. Gate green on 47fa79a1 (gate.md); seceng and architect build reviews go. Awaiting CI and the Principal's word to merge.
+
+### @team-lead — 2026-12-05
+
+Validate passed; merging via PR #198 on the Principal's word. Closing.
