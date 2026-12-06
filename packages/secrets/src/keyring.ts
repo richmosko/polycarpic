@@ -36,7 +36,7 @@ export class Keyring {
   }
 }
 
-function readFile(path: string): Buffer {
+function readKeyringBytes(path: string): Buffer {
   let fd: number;
   try {
     fd = openSync(path, 'r');
@@ -67,7 +67,7 @@ function readFile(path: string): Buffer {
 }
 
 export async function readKeyring(path: string): Promise<Keyring> {
-  const file = readFile(path);
+  const file = readKeyringBytes(path);
   const scalars: Buffer[] = [];
   try {
     let text = file.toString('latin1');
