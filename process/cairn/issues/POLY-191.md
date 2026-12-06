@@ -110,3 +110,7 @@ Lead's picks on points between the designer, the architect and seceng (not the P
 ### @team-lead — 2026-12-06
 
 Principal's decision 12 (2026-12-06), the restore drill: option A. This loop's guards and POLY-64's raw-row freeze are added to the restore drill's trigger list in POLY-109, written there as a required item (architect D12 option b). Until then the drill does not check them; the Principal was told the reach (no access gained; a restore that lost these triggers would not be flagged) before choosing.
+
+### @team-lead — 2026-12-06
+
+Decision 13 (Principal, 2026-12-06): general multi-line entries, in this loop. An import entry is locked bank lines (one per bank transaction, never merged) plus the manager's own lines (one or more; each its own account, side, amount, memo; mixed sides allowed), tied only by debits = credits. "Group" is the same dialog with more than one bank line. This replaces "one offsetting account per draft" and "one bank line per bank account". The lead's earlier pick "split filed" is withdrawn: it was the Principal's call and was not put to them. Estimate +$40 to $60 (about $295 to $315 for the loop). Design, ruling addendum and seceng addendum follow before the build starts.
