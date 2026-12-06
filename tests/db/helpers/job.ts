@@ -3,6 +3,8 @@
 // Entering is the worker's exact statement, over the extended protocol, as poly_worker (security-conditions.md K9, "Exact texts").
 import { createHash, randomBytes } from 'node:crypto';
 import { tx } from './auth-tx';
+import { seedConnection } from './import';
+import { psql } from './pg';
 import { must } from './sql';
 import type { Q } from './second-step';
 
@@ -25,3 +27,20 @@ export const enter = (q: Q, entity: string, connection: string | null, grant: Bu
 /** Enter and then run `fn`, all in one worker transaction. */
 export const marked = <T>(db: string, entity: string, connection: string, grant: Buffer, fn: (q: Q) => Promise<T>, commit = false): Promise<T> =>
   asWorker(db, async (q) => { await enter(q, entity, connection, grant); return fn(q); }, commit);
+
+/** Superuser: a persistent Business `entity` (made under a session marker and a second step for `user`, both removed again in the same transaction), a
+ *  connection linked by `user`, and its grant. For the older suites whose withSystem now needs a real target; `user` must exist. */
+export function seedJobTarget(db: string, entity: string, user: string, name = `qa-job-${entity.slice(-4)}`): { connectionId: string; grant: Buffer } {
+  const mk = psql(`BEGIN;
+    INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${user}', true);
+    UPDATE public."user" SET two_factor_enabled = true WHERE id = '${user}';
+    INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${user}', NULL, 'session');
+    INSERT INTO public.entity (id, type_id, name, tax_classification) VALUES ('${entity}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through');
+    DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
+    DELETE FROM public.two_factor WHERE user_id = '${user}';
+    UPDATE public."user" SET two_factor_enabled = false WHERE id = '${user}';
+    COMMIT;`, db);
+  if (!mk.ok) throw new Error(`seedJobTarget: ${mk.err}`);
+  const connectionId = seedConnection(db, entity, user);
+  return { connectionId, grant: seedGrant(db, entity, connectionId) };
+}

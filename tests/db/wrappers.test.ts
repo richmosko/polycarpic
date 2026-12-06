@@ -6,11 +6,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { REAL_MIGRATIONS, dbEnv, freshDb, migrateCli } from './helpers/api';
 import { must, psql } from './helpers/pg';
 import { handleFor } from './helpers/handle';
+import { seedConnection } from './helpers/import';
+import { seedGrant } from './helpers/job';
 
 const UID = '11111111-1111-4111-8111-111111111111';
 const SID = '22222222-2222-4222-8222-222222222222';
-const SEEDED_JOB = 'qa_job';
-const SEEDED_TARGET = { entityId: '33333333-3333-4333-8333-333333333333', connectionId: null };
+// POLY-64: a job enters with a connection and its grant, and only import_poll is on K2's list. The entity, the connection (linked by UID) and its
+// grant are seeded in beforeAll; the connection id and the grant are filled in there.
+const SEEDED_JOB = 'import_poll';
+const SEEDED_TARGET: { entityId: string; connectionId: string } = { entityId: '33333333-3333-4333-8333-333333333333', connectionId: '' };
+let GRANT: Buffer;
 let db: string;
 let m: any;
 let auth: any;
@@ -21,6 +26,20 @@ beforeAll(async () => {
   db = freshDb();
   const r = migrateCli(db, REAL_MIGRATIONS);
   expect(r.code, r.err + r.out).toBe(0);
+  // The entity is made under a session marker and a second step, as tests/db/identity-marker.test.ts does; both are removed again in the same transaction.
+  must(`INSERT INTO public."user" (id, name, email, email_verified) VALUES ('${UID}', 'U', 'w64@qa.test', true)`, db);
+  const mk = psql(`BEGIN;
+    INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${UID}', true);
+    UPDATE public."user" SET two_factor_enabled = true WHERE id = '${UID}';
+    INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${UID}', NULL, 'session');
+    INSERT INTO public.entity (id, type_id, name, tax_classification) VALUES ('${SEEDED_TARGET.entityId}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-w64', 'business_pass_through');
+    DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
+    DELETE FROM public.two_factor WHERE user_id = '${UID}';
+    UPDATE public."user" SET two_factor_enabled = false WHERE id = '${UID}';
+    COMMIT;`, db);
+  expect(mk.ok, mk.err).toBe(true);
+  SEEDED_TARGET.connectionId = seedConnection(db, SEEDED_TARGET.entityId, UID);
+  GRANT = seedGrant(db, SEEDED_TARGET.entityId, SEEDED_TARGET.connectionId);
   vi.resetModules();
   st = await import('../../packages/db/src/startup.ts');
   await st.close();
@@ -64,16 +83,23 @@ describe('withSession (the tenant entry)', () => {
 });
 
 describe('withSystem', () => {
-  it('errors when no principal resolves (M1: job_targets returns zero rows for every job); callback never runs', async () => {
+  // POLY-64 K19: the real job_targets body. UID is the linker of the seeded connection but holds no membership on the entity, so the grant is valid
+  // and no principal resolves: P0002, and the callback never runs. (An unlisted job name or a null connection is refused earlier, in import-enter-job.)
+  it('errors when no principal resolves (a valid grant, a linker with no membership: P0002); callback never runs', async () => {
     let ran = false;
-    await expect(m.withSystem('no_such_job', { entityId: UID, connectionId: null }, async () => { ran = true; })).rejects.toThrow(/principal|no target|resolve/i);
+    await expect(m.withSystem(SEEDED_JOB, SEEDED_TARGET, GRANT, async () => { ran = true; })).rejects.toThrow(/principal|no target|resolve/i);
+    expect(ran).toBe(false);
+  });
+  it('a grant refused by the database is an error and the callback never runs', async () => {
+    let ran = false;
+    await expect(m.withSystem(SEEDED_JOB, SEEDED_TARGET, new Uint8Array(32).fill(1), async () => { ran = true; })).rejects.toThrow(/job grant refused/);
     expect(ran).toBe(false);
   });
 });
 
 describe('withSystem job name', () => {
   it.each(['Bad-Name', '1abc', '', 'a'.repeat(64)])('rejects job %j before touching the database', async (job) => {
-    await expect(m.withSystem(job, { entityId: UID, connectionId: null }, async () => {})).rejects.toThrow();
+    await expect(m.withSystem(job, { entityId: UID, connectionId: null }, new Uint8Array(32), async () => {})).rejects.toThrow();
   });
 });
 
@@ -107,11 +133,11 @@ describe('no nesting: all sixteen ordered pairs (self-nesting included), each re
   // superuser replaces the body in THIS test database only (owner stays poly_authz) so the outer-system pairs run.
   beforeAll(() => {
     must(`CREATE OR REPLACE FUNCTION app.job_targets(job text) RETURNS TABLE (entity_id uuid, principal_user_id uuid, connection_id uuid)
-          LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ select '${SEEDED_TARGET.entityId}'::uuid, '${UID}'::uuid, null::uuid $$`, db);
+          LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ select '${SEEDED_TARGET.entityId}'::uuid, '${UID}'::uuid, '${SEEDED_TARGET.connectionId}'::uuid $$`, db);
   });
   const w: Record<string, (fn: () => Promise<unknown>) => Promise<unknown>> = {
     tenant: (fn) => m.withSession(handleFor(db, UID, SID), fn),
-    system: (fn) => m.withSystem(SEEDED_JOB, SEEDED_TARGET, fn),
+    system: (fn) => m.withSystem(SEEDED_JOB, SEEDED_TARGET, GRANT, fn),
     ctxfree: (fn) => auth.withContextFreeTx(fn),
     operator: (fn) => operator.withOperatorTx(fn),
   };
@@ -150,7 +176,7 @@ describe('withOperatorTx (@poly/db/operator)', () => {
     try {
       await operator.withOperatorTx(async () => 'ok');
       await expect(operator.withOperatorTx(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
-      const raw = await m.withSystem(SEEDED_JOB, SEEDED_TARGET, async (tx: any) => (await q(tx, `select coalesce(current_setting('app.actor', true), '') a`))[0].a).catch(() => 'n/a');
+      const raw = await m.withSystem(SEEDED_JOB, SEEDED_TARGET, GRANT, async (tx: any) => (await q(tx, `select coalesce(current_setting('app.actor', true), '') a`))[0].a).catch(() => 'n/a');
       expect(raw).not.toBe('operator:cli'); // a later transaction on the same backend carries no operator actor
     } finally {
       await st.close();

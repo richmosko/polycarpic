@@ -107,7 +107,10 @@ SELECT ok((SELECT NOT prosecdef AND provolatile = 's' AND proconfig IS NULL AND 
   'app.current_user_id() is invoker, STABLE, no SET clause, owned by poly_owner');
 SELECT is((SELECT pg_get_userbyid(proowner)::text FROM pg_proc WHERE oid='app.job_targets(text)'::regprocedure), 'poly_authz', 'app.job_targets owned by poly_authz');
 SELECT ok((SELECT proconfig = ARRAY['search_path=""'] FROM pg_proc WHERE oid='app.job_targets(text)'::regprocedure), 'app.job_targets pins search_path to empty');
-SELECT is((SELECT count(*)::int FROM app.job_targets('any_job')), 0, 'M1: job_targets returns zero rows for every job');
+-- POLY-64 K19 (retires M1): the real body. On a database with no connection, every job name still returns zero rows; the rows-returned cases
+-- (linker role, deletion, link_health) are in tests/db/import-enter-job.test.ts, where a connection can be seeded.
+SELECT is((SELECT count(*)::int FROM app.job_targets('any_job')), 0, 'K2: a job name not on the list returns zero rows, not an error');
+SELECT is((SELECT count(*)::int FROM app.job_targets('import_poll')), 0, 'K19: import_poll returns zero rows when no connection exists');
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
   WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=p.oid AND d.deptype='e')
   AND has_function_privilege('public', p.oid, 'EXECUTE')), 0, 'no user function is executable by PUBLIC');
