@@ -295,6 +295,23 @@ Seceng's guard table (in security-conditions.md), rows marked **moves**, plus th
      
      Any 42501, any other error and a failure in the audit trigger go to the logged 500.
    - **What `web.error` carries:** `@poly/config/log` reduces `err` to `{type, code}` (log.ts:57–66, C-33). The line is exactly `{event:'web.error', outcome:'error', err:{type, code}, status:500, route}`, and the body is `{message:'Internal Error'}`. A pg error's message, `detail`, `where` and stack never reach the log.
+   - **Where the code comes from (option (c), in `errOf`).** Drizzle wraps the pg error, so the top-level `code` is undefined. Measured on backend-64 caadf673, the line then carries `{type:'Error'}` only.
+     - The worker's K11 fields have the same gap: `import-poll.ts` `errFields` reads `e.code`, so `sqlstate` is `null`.
+     - **Rule, in `packages/config/src/log.ts` `errOf`:** when `v` is an `Error` whose own `code` is `undefined`, follow `.cause` at most 3 levels, and take the first cause whose `code` is a string matching `^[0-9A-Z]{5}$`, a SQLSTATE.
+     - Nothing else is read from the chain: not its message, `detail`, `constraint` or `type`. A non-SQLSTATE code (`ECONNREFUSED`) is not lifted.
+     - A getter that throws while walking the chain gives `{type}` alone, never a throw.
+     - An Error's own `code` keeps precedence, so `log.test.ts:150` stays green.
+     - **Why one home:** (a) fixes web alone and leaves the worker's K11 gap. (b) fixes two call sites and leaves every other wrapped error. (d) drops the operator signal: a drifted grant should read as 42501 in the log.
+     - The blast radius: every service's `err` may gain a five-character code it already had one level down. That code is under the schema's existing `code` pattern, and it carries no data.
+     - `import-poll.ts` logs `err: e` through the logger in place of its hand-built `errFields`, so K11's SQLSTATE comes from the same rule.
+   - **Tests (qa):**
+     - `packages/config/src/log.test.ts`:
+       - an `Error` with no `code`, whose `cause` has `code:'42501'` and a canary message, gives `{type:'Error', code:'42501'}` with no canary;
+       - a cause code `ECONNREFUSED`, and a SQLSTATE 4 levels down, are not lifted;
+       - a throwing `cause` getter gives `{type:'Error'}`.
+     - The item 7 fault tests assert `err` equals `{type:'Error', code:'42501'}`, not merely that it has the right keys.
+     - The worker test asserts `err.code` on a refused `enter_job`.
+   - **§7:** 64d adds `packages/config/src/log.ts` and `apps/worker/src/jobs/import-poll.ts`, both already within 64d's paths. 64c adds `packages/config/src/log.test.ts`.
    - **Tests (qa):**
      - **Link fault** (`tests/db/import-link-post.test.ts`):
        - as the superuser, `REVOKE INSERT ON app.job_grant FROM poly_authz`, and assert `has_table_privilege` is false (the fault fired);
