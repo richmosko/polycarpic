@@ -93,3 +93,16 @@ Not decided here: who a viewer sees as the poster on the Posted tab (seceng's Q5
 
 Principal's decision 10 (2026-12-06), seceng's Q5: option A for this loop. On the Posted tab managers and owners see the poster's name (current members only; a former member reads as such, G4-b); a viewer sees "A manager". No new definer and no matrix change here. The Principal wants every member of an entity to see who the other members are; that change is filed as POLY-198 and will give viewers the name. Also filed from this loop's decisions: POLY-197 (rules management page); noted on POLY-65: the aggregator's category as the second source of a suggestion.
 Not decided here: the wording points 14 and 15 and the raw status value's name.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 11 (2026-12-06), wording: (1) the tab for transactions waiting to be booked is "For review", not "Pending" (designer's point 14; it replaces the tab name in DESIGN 5.3 / transactions.html); (2) the merge action is "Group into 1 entry", beside "Post N entries" (point 15; it replaces "Group & Summarize"); (3) the raw row's status value `draft` is renamed `unposted` in this loop's migration (not shown on screen).
+This closes the Principal's decisions before the ruling: 1 (W1 + W5), 2 (CHECK on ledger text), 3 (G3 in the database), 4 (no payload on screen), 5 (dialog plus inline Post, select all, Post selected), 6 (saved drafts), 7 (rule from a transaction, remove), 8 (minimal Posted tab), 9 (exact-match rules), 10 (viewer sees "A manager" until POLY-198), 11 (wording).
+
+Lead's picks on points between the designer, the architect and seceng (not the Principal's; each is reviewable at the ruling):
+- Staleness of a rule-following row: recompute and compare (seceng D37), not a rule-set version. Saved drafts: the draft version.
+- Refusal bodies: a 422 names the failed gate and carries no database text; after a 409 the page reloads and shows who posted; many-row posts answer 200 with one outcome per row (the architect's lean, held to seceng D25 and D35 to D43).
+- Live checks in the dialog: a checks-only part of `packages/posting` with no database code, importable by web through one `layers.json` entry, so screen, server and tests share one table of check texts. seceng reviews it in the ruling.
+- Names in refusals and the bulk result: allowed under G4-b (current members only).
+- Bank details (bank's description, reference, import time) is shown to viewers too.
+- Split is filed, not built; a rule sets the account only (category is POLY-65's).
