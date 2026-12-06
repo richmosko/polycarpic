@@ -342,5 +342,16 @@ REVOKE EXECUTE ON FUNCTION app.refuse_posted_raw() FROM PUBLIC;--> statement-bre
 CREATE TRIGGER raw_transaction_90_frozen BEFORE UPDATE OR DELETE ON public.raw_transaction FOR EACH ROW EXECUTE FUNCTION app.refuse_posted_raw();--> statement-breakpoint
 CREATE TRIGGER raw_transaction_91_no_truncate BEFORE TRUNCATE ON public.raw_transaction FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
 ALTER TABLE public.raw_transaction ENABLE ALWAYS TRIGGER raw_transaction_90_frozen, ENABLE ALWAYS TRIGGER raw_transaction_91_no_truncate;--> statement-breakpoint
+-- Every other import table refuses TRUNCATE the same way (ARCH §3.3), whatever its role or replica mode.
+CREATE TRIGGER job_grant_91_no_truncate BEFORE TRUNCATE ON app.job_grant FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+CREATE TRIGGER provider_connection_91_no_truncate BEFORE TRUNCATE ON public.provider_connection FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+CREATE TRIGGER provider_account_91_no_truncate BEFORE TRUNCATE ON public.provider_account FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+CREATE TRIGGER import_batch_91_no_truncate BEFORE TRUNCATE ON public.import_batch FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+CREATE TRIGGER raw_transaction_payload_91_no_truncate BEFORE TRUNCATE ON public.raw_transaction_payload FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+ALTER TABLE app.job_grant ENABLE ALWAYS TRIGGER job_grant_91_no_truncate;--> statement-breakpoint
+ALTER TABLE public.provider_connection ENABLE ALWAYS TRIGGER provider_connection_91_no_truncate;--> statement-breakpoint
+ALTER TABLE public.provider_account ENABLE ALWAYS TRIGGER provider_account_91_no_truncate;--> statement-breakpoint
+ALTER TABLE public.import_batch ENABLE ALWAYS TRIGGER import_batch_91_no_truncate;--> statement-breakpoint
+ALTER TABLE public.raw_transaction_payload ENABLE ALWAYS TRIGGER raw_transaction_payload_91_no_truncate;--> statement-breakpoint
 
 REVOKE CREATE ON SCHEMA app FROM poly_authz, poly_govern;

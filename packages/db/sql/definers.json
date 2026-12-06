@@ -28,7 +28,7 @@
   { "function": "app.own_person_exempt(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
   { "function": "app.second_step_needed()", "owner": "poly_authz", "execute": ["poly_govern"] },
   { "function": "app.second_step_required()", "owner": "poly_authz", "execute": ["poly_app"] },
-  { "function": "app.step_up_fresh()", "owner": "poly_govern", "execute": ["poly_auth"] },
+  { "function": "app.step_up_fresh()", "owner": "poly_govern", "execute": ["poly_auth", "poly_authz"] },
   { "function": "app.enrol_proof(p_by text)", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.enrolment_grant_live()", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.check_factor_removal(p_user uuid, p_kind text, p_id uuid)", "owner": "poly_govern", "execute": ["poly_auth"] },

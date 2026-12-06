@@ -90,7 +90,9 @@ WITH logins AS (
          -- POLY-174: the offers' definers (an invitation is written through these alone)
          ('app.issue_invitation(uuid,text,text)'), ('app.issue_offer(uuid,uuid,text)'), ('app.withdraw_invitation(uuid)'),
          ('app.accept_offer(uuid)'), ('app.decline_offer(uuid)'), ('app.my_offers()'), ('app.my_offer_by_token(bytea)'),
-         ('app.entity_invitations()'), ('app.my_notices()')
+         ('app.entity_invitations()'), ('app.my_notices()'),
+         -- POLY-64 K33: the one definer poly_app calls to mint a job grant (RC13: a fresh step-up, kind session)
+         ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)')
 ), member_want(m, r, inh, st, adm) AS (
   -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the seven definer-owner roles
   -- (inherit false, set true, admin false); poly_backup holds pg_read_all_data (its inherit and set are not compared).
