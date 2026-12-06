@@ -7,7 +7,7 @@ parent: null
 blocked_by: [POLY-64]
 assignee: backend-lead
 paths: [packages/posting/**, packages/import/**, packages/ledger/**, packages/db/**, packages/ui/**, apps/web/**, apps/worker/**, infra/postgres/gate-check.sql, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-191/**, .github/workflows/**, infra/ci/**, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**]
-estimate.cost_usd: "235.00"
+estimate.cost_usd: "255.00"
 labels: []
 priority: P1
 pr: null
@@ -78,3 +78,8 @@ Not decided here: where rules come from, the Posted tab, the "Pending" wording.
 
 Principal's decision 7 (2026-12-06), designer's point 12: option B. In the review dialog a manager can tick "always use this account for this payee" (final wording is the designer's), which creates a rule when the row is saved or posted; where a rule filled a row, the dialog names it and offers to remove that rule. No separate rules page, no rule list and no editing of a rule's match text in this loop. The full rules management page is filed for a later milestone at the Principal's request (see the new issue blocked by POLY-191 and POLY-65). Estimate grows by about $25-35 (lead's figure).
 Not decided here: the Posted tab, the "Pending" wording.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 8 (2026-12-06), the Posted tab (designer's points 8 and 11): option A. A minimal, read-only Posted tab is built in this loop: date, payee, amount, account, Journal ID and who posted; grouped rows show as separate rows sharing one Journal ID; viewers can read it. No correcting, reversing or filters. The toast's View link and the "all caught up" button lead there. The lead told the Principal this is the last scope addition the lead would support in this loop. Estimate grows by about $15-25 (lead's figure).
+Not decided here: editable match text on a rule created from a transaction (seceng's guard rails are in its worktree temp/rule-text.md), and the wording points 14 and 15.
