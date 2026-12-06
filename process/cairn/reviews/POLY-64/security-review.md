@@ -304,3 +304,9 @@ At this tip the non-owner set is `{poly_auth}`: 0013:577 grants it to `poly_app`
   - **Condition:** `matrix.test.ts` pins that the set of rows carrying any `fresh: true` probe is exactly the set of rows whose `note` contains `step-up`, intersected with the active rows. Today that is `['link-connection']`.
   - Why: `fresh` would otherwise be a quiet way to make a probe pass on a row that should not need step-up, or to mask a missing step-up requirement.
   - The link probe names no `linked_by_user_id`, which is consistent with RC1.
+
+**The `fresh` pin, revised (qa's a3f3e933): accepted.**
+- The form: active rows with a `fresh` probe are a subset of the rows whose note says `step-up`, and they equal exactly `['link-connection']`. That holds the guard I asked for: `fresh` cannot spread to another row without editing this pin.
+- The other active `step-up` rows without a `fresh` probe are **not a gap to file**:
+  - §4.2 puts step-up recency in the route for those actions, and their endpoint tests hold it;
+  - had any of them been enforced in the database, its probe would already fail its `allow` cell without `fresh`.
