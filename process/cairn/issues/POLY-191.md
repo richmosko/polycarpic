@@ -68,3 +68,8 @@ Principal's decision 5 (2026-12-06), where a draft is posted: the review dialog 
 - "Post selected" in the bulk bar, posting one entry per selected row (not a group), for rows that pass every check; rows that do not are left in the list and counted in a result summary.
 Every path goes through the same server action and database checks as the dialog and posts exactly what was displayed; a row that changed since the page loaded is not posted and is reported. The inline expansion in DESIGN 5.3 / transactions.html is removed. Estimate grows by about $20-30.
 Not decided here: whether an override is stored before confirm, where rules come from, the Posted tab, the "Pending" wording.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 6 (2026-12-06), designer's point 5: option B, saved drafts. A manager can save a changed account or memo without posting. The save writes the `draft` row under the manager's session; the row then shows the saved account with a "changed from rule" marker and a way back to the rule's choice; it persists for every member who can read drafts until it is posted. A saved draft is eligible for inline Post and "Post selected", with its saved version checked at posting (seceng widens D36 to cover it). The lead's recommendation changed from A to B after decision 5 added bulk posting. Estimate grows by about $20-30 (lead's figure), to roughly $170-240 for the loop.
+Not decided here: where rules come from, the Posted tab, the "Pending" wording.
