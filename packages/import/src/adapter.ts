@@ -1,0 +1,51 @@
+// The provider-agnostic import adapter (ARCH §2.3). An adapter fetches; it never computes the de-dup hash (import does, K25) and never
+// writes a row. A credential reaches it sealed: the adapter is built with an Opener and opens it only inside `use`.
+import type { Sealed } from '@poly/secrets';
+
+/** An inclusive date range, ISO yyyy-mm-dd. */
+export interface Range {
+  from: string;
+  to: string;
+}
+
+export interface ProviderAccountInfo {
+  ref: string;
+  name: string;
+  /** The last four characters only, never a number (SECURITY A-9). */
+  numberMask: string | null;
+}
+
+export interface RawTxn {
+  providerAccountRef: string;
+  postedDate: string;
+  /** A decimal string, as the provider reported it. */
+  amount: string;
+  currency: string;
+  payee: string;
+  /** Empty when the provider gave none; ingest stores an empty memo as NULL. */
+  memo: string;
+  providerTxnId: string | null;
+  /** The provider's record with account numbers, PANs and credential fields already redacted by the adapter. */
+  payload: unknown;
+}
+
+export interface ReportedBalance {
+  providerAccountRef: string;
+  asOf: string;
+  amount: string;
+  currency: string;
+}
+
+export type Capability = 'transactions' | 'balances' | 'holdings' | 'trades';
+
+export interface ImportAdapter {
+  readonly id: string;
+  readonly capabilities: readonly Capability[];
+  /** Exchange the connect input for a sealed credential; null for a source that stores none. */
+  connect(input: unknown): Promise<Sealed | null>;
+  listAccounts(cred: Sealed | null): Promise<ProviderAccountInfo[]>;
+  fetchTransactions(cred: Sealed | null, accountRef: string, range: Range): Promise<RawTxn[]>;
+  fetchBalances(cred: Sealed | null, accountRef: string): Promise<ReportedBalance[]>;
+  /** Provider-side revocation (PRD §5). */
+  revoke(cred: Sealed | null): Promise<void>;
+}
