@@ -1,13 +1,15 @@
 ---
 id: POLY-191
 title: Import drafts and confirm
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
-assignee: null
+assignee: backend-lead
+paths: [packages/posting/**, packages/import/**, packages/ledger/**, packages/db/**, packages/ui/**, apps/web/**, apps/worker/**, infra/postgres/gate-check.sql, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-191/**, .github/workflows/**, infra/ci/**, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**]
+estimate.cost_usd: "150.00"
 labels: []
-priority: null
+priority: P1
 pr: null
 created: 2026-12-06
 updated: 2026-12-06
@@ -24,3 +26,11 @@ Imported raw rows become draft entries that are reviewed and confirmed into the 
 - [ ] A viewer sees drafts; only manager and above confirm; a viewer never sees raw payload.
 - [ ] A rule applied to a draft is visible and can be overridden before confirm.
 - [ ] The review screen is designed first (ux-designer), with empty, loading and gate-failure states.
+
+## Comments
+
+### @team-lead — 2026-12-06
+
+Feature started. Branch: `feature/poly-191-import-drafts-confirm`.
+
+Inventory against the tree at 4311ca0a: `packages/posting` is a stub (7 lines); no `draft` or `rule` table exists; `raw_transaction` (status draft/posted) and its payload table landed in 0037/0038 with POLY-64; no web route reads imports yet. All seven criteria are open. Estimate: $130-180, comparable to POLY-107 ($111) plus a designed screen.
