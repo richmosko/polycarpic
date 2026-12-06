@@ -91,3 +91,7 @@ Lead decisions under the Principal's loop grant of 2026-12-06: POLY-193 stays in
 ### @team-lead — 2026-12-06
 
 **Lead note, 2026-12-06 (form for the job marker's reach).** The form is seceng's, as pushed at 398d6791 in `process/cairn/reviews/POLY-64/security-conditions.md` ("F2: the form that stands"): `app.current_user_id()` is unchanged under a job marker; the worker's policies match `app.job_entity_id()` and `app.job_connection_id()` and re-check the linker's role on every statement; the worker's SELECT on entity, membership, audit_event, notification and invitation is revoked; a pin over `pg_policies` (K34) refuses any worker policy that does not check the job's own entity. My messages on this point crossed seceng's addendum twice; nothing was built on either. Not decided by the lead: the form itself, which is seceng's ruling.
+
+### @team-lead — 2026-12-06
+
+**Lead note, 2026-12-06, replacing the note above.** The form for the job marker's reach is seceng's file as pushed at 278b785a: addendum A1 whole. `app.current_user_id()` is NULL under a `system:*` marker; import policies read the definer `app.job_scope()`, which re-checks the linker's role on each call; the worker's SELECT on entity, membership, audit_event, notification and invitation is revoked; K34 pins every worker policy to `job_scope()`. This was seceng's own first written ruling; my two messages naming the other form are withdrawn. Nothing was built on either.
