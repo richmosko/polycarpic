@@ -1,0 +1,117 @@
+---
+kind: review
+issue: POLY-191
+sub-issue: POLY-191b
+author: seceng
+base: b77c90a8
+---
+# POLY-191 security conditions (before the ruling)
+
+Read at b77c90a8: POLY-191, POLY-191b, the standing brief; ARCH §3.2 (two-way link, actor, journal ID), §3.2a (G1 to G7), the `draft`/`rule` row of the data table; SECURITY §4.2, §4.2.1, §4.4, R-2, C-41; migrations 0033 to 0038; `packages/import/src/ingest.ts`; `apps/worker/src/jobs/import-poll.ts`; `apps/web/src/lib/api/schemas.ts`; the POLY-64 conditions.
+
+The ruling cites these by number (D1…). A condition the ruling does not adopt, or adopts with other text, comes back to me through the lead before the build. Error texts below are the test's expected texts unless the ruling names others; a ruling that renames one names the new text exactly, and the test takes the ruling's text. Questions Q1 to Q4 at the end go to the Principal; nothing that depends on one is built before it is answered.
+
+Convention: "refused with `X` (SQLSTATE)" means the test asserts both the SQLSTATE and the exact message. Every refusal test has a positive case beside it (the same statement on a row the guard lets through succeeds).
+
+## 1. Roles: who does what
+
+- **D1. Confirm runs as `poly_app` under a `session` marker** (`withSession`), as a member holding manager or owner. It posts through `@poly/ledger` only; `journal_entry_stamp` already refuses any other marker kind (`journal entries need a signed-in user`, 42501) and forces `actor_kind = 'user'`. No definer posts, and no code path in `packages/posting` opens a transaction with any other role.
+- **D2. The worker's reach.** Whether this loop widens it is Q1. Until Q1 is answered, the build assumes option A: **no new grant, policy or definer names `poly_worker`**, R-2 and §4.4 stay as written, and the draft step runs in `web` under a manager's session. If the Principal picks option B, D2b replaces this condition word for word.
+  - **D2b (only if Q1 = B).** `poly_worker` gains `INSERT (entity_id, raw_transaction_id)` on `draft` and nothing else: no SELECT, UPDATE or DELETE on `draft`, no grant on `rule`, `ledger_account`, `custodial_account`, `journal_entry` or `journal_line`. One policy `draft_worker_insert … FOR INSERT TO poly_worker WITH CHECK (entity_id = app.job_entity_id() AND app.has_role(entity_id, 'manager') AND EXISTS (SELECT 1 FROM public.raw_transaction r WHERE r.entity_id = draft.entity_id AND r.id = draft.raw_transaction_id AND r.connection_id = app.job_connection_id() AND r.status = 'draft'))`. The insert uses `ON CONFLICT DO NOTHING` (needs no SELECT). Every other draft column takes its default; the proposal columns are NULL. The pgTAP pin over `pg_policies` for `poly_worker` (keyed on the job's entity) is extended to `draft`, not loosened.
+- **D3. No auto-post.** No grant or policy lets `poly_worker` INSERT `journal_entry` or `journal_line` in this loop. `actor_kind` stays `'user'` on every entry. If the `rule` table carries an `auto_post` column at all, it is `boolean NOT NULL DEFAULT false CHECK (auto_post = false)`, no login role holds INSERT or UPDATE on it, and `auto_post_by_user_id` does not exist yet. (Preferred: the column is absent until the auto-post issue.)
+- **D4. Raw rows flip only by trigger.** `poly_app` gains **no** UPDATE or DELETE privilege on `raw_transaction` or `raw_transaction_payload`. The flip to `posted` is done by an AFTER UPDATE OF `entry_id` trigger on `draft`, `SECURITY DEFINER`, `SET search_path = ''`, owned by a NOLOGIN NOBYPASSRLS role (`poly_journal` or one the ruling names), which holds `UPDATE (status)` on `raw_transaction` through a policy `TO <that role>` only. EXECUTE is revoked from PUBLIC; the function is attached only to `draft` (pgTAP: `pg_trigger.tgfoid` → `tgrelid`), and a direct call fails.
+- **D5. Raw row change guard.** A BEFORE UPDATE trigger on `raw_transaction`, ENABLE ALWAYS, refuses any update that changes a column other than `status`, or changes `status` other than `'draft'` → `'posted'`: refused with `a raw transaction changes only from draft to posted` (42501). It runs after the existing `raw_transaction_90_frozen` in name order or is merged into it; either way a posted row still answers `a posted raw transaction is frozen` (42501).
+- **D6. New tables are born forced.** `draft` and `rule`: RLS enabled and forced in the migration that creates them, `REVOKE ALL … FROM PUBLIC`, TRUNCATE refused by `app.refuse_truncate()` (ENABLE ALWAYS), as the import tables of 0037/0038.
+- **D7. Purge.** `draft` and `rule` join whatever purge path the import tables get. The import tables have none today (`raw_transaction_90_frozen` refuses a purge's DELETE of a posted row); that gap is pre-existing and is the lead's to file, not this loop's to build. This loop adds no `poly_purge` exception that the import tables lack.
+
+## 2. Gates the database re-checks at commit
+
+ARCH §3.2a names G1, G2, G4, G5 as database-checked; D12 adds G3 (Q3). Each check holds with the app's gate code deleted, and with `session_replication_role = replica` (ENABLE ALWAYS on every trigger below).
+
+- **D8. G1, unchanged.** `check_entry_balanced` stays as built: `journal entry % has fewer than two lines` / `journal entry % is not balanced` (23514). The ruling does not alter it.
+- **D9. G2.** Every account a draft or rule names is a composite FK `(entity_id, <account>_id)` → `ledger_account (entity_id, id)`; `draft (entity_id, raw_transaction_id)` → `raw_transaction (entity_id, id)`; `draft (entity_id, entry_id)` → `journal_entry (entity_id, id)`; `rule (entity_id, provider_account_id)` → `provider_account` when the rule names one. A draft of entity A cannot link an entry of entity B (FK violation 23503).
+- **D10. G4, linked.** One draft per raw row: `UNIQUE (raw_transaction_id)`. `draft.entry_id` is NULL until confirm. A deferred constraint trigger (DEFERRABLE INITIALLY DEFERRED, ENABLE ALWAYS, definer) on `journal_entry` insert and on `draft` update of `entry_id` refuses at commit:
+  - an entry whose `source_ref` is the import marker and that has no linked draft: `journal entry % is linked to no draft` (23514). A manual entry therefore cannot pose as imported.
+  - an entry with a linked draft whose `source_ref` is not the import marker: `journal entry % links drafts but is not marked imported` (23514).
+  - a raw row in status `posted` with no draft whose `entry_id` is set: `raw transaction % is posted without an entry` (23514). (Reachable as the table owner; the test does it that way, with triggers enabled.)
+  The import marker is one fixed literal the ruling names (for example `import`), and carries no payee, memo or provider text.
+- **D11. Link only to a new entry.** A BEFORE UPDATE trigger on `draft` (ENABLE ALWAYS) refuses setting `entry_id` to an entry whose `created_txid` is not `pg_current_xact_id()`: `draft % can only link an entry of its own transaction` (42501). Without it, linking a draft to an old entry would skip G5, which fires on the entry's insert.
+- **D12. G5 and G3, the custodial leg (with Q3).** A deferred constraint trigger (ENABLE ALWAYS, definer, reading through no RLS filter) on `journal_entry` insert, for an entry that has linked drafts, reads the consumed raw rows **from `raw_transaction`, never from the draft's proposal or the request**, and refuses at commit:
+  - a consumed raw row whose `provider_account.custodial_account_id` is NULL: `raw transaction % has no custodial account` (23514);
+  - for each custodial account touched, the sum of the entry's `native_amount` on that custodial's cash ledger account (the liability account for a credit card; the ruling names the exact lookup from `ledger_account.custodial_account_id`) differs from the sum of those raw rows' `amount`, or the line currency differs from the rows' currency: `journal entry % custodial leg does not match its raw transactions` (23514). Sign is compared, not magnitude alone.
+  - (Q3) any consumed raw row's `posted_date` differs from the entry's `posting_date`: `journal entry % date differs from its raw transactions` (23514).
+- **D13. G6.** Draft INSERT/UPDATE and rule INSERT/UPDATE/DELETE policies are `TO poly_app … app.has_role(entity_id, 'manager')`; the journal policies and stamp are unchanged. A viewer's confirm writes 0 rows and is refused by the database with the app's role check removed.
+- **D14. Frozen draft.** A BEFORE UPDATE OR DELETE trigger on `draft` (ENABLE ALWAYS) refuses any change to a draft whose `OLD.entry_id IS NOT NULL`: `a posted draft is frozen` (42501). With D11 and the raw frozen trigger, a second confirm of the same draft fails three ways; each guard gets an isolating test (D33).
+- **D15. Frozen raw row, as built.** `raw_transaction_90_frozen` stays: UPDATE and DELETE of a posted row are refused with `a posted raw transaction is frozen` (42501), for every role. The test runs as the table owner (as `poly_app` the privilege error, also 42501, would hide the trigger) and asserts the message.
+- **D16. Actor on drafts.** `draft.actor_kind`/`actor_id` (PRD "actor on every draft row") are NOT NULL and forced on INSERT and UPDATE by a BEFORE trigger from `app.tx_identity`, as `journal_entry_stamp` does: `session` → `user` and the session user; (Q1 = B only) `system:import_poll` → `system` and the linker. `poly_app` holds no grant on either column; a caller-supplied value is overwritten.
+
+## 3. Row-level security and what a viewer reads
+
+- **D17. Draft policies.** SELECT: `entity_id = any ((SELECT app.visible_entities())::uuid[])` (viewer and up). INSERT and UPDATE: manager. **No DELETE grant** to any login role this loop (dismissing a draft is not in scope; a scope change brings it back to me).
+- **D18. Column grants on `draft` for `poly_app`.** INSERT only `(entity_id, raw_transaction_id)` plus the proposal columns; UPDATE only the proposal columns and `entry_id`. Never `actor_kind`, `actor_id`, `raw_transaction_id`, `entity_id` on UPDATE, or any timestamp the trigger sets.
+- **D19. Rule policies.** SELECT viewer and up (a viewer sees which rule pre-filled a draft). INSERT, UPDATE, DELETE manager. A rule's DELETE is allowed (it has no posted state); its audit event (D29) survives it.
+- **D20. No payload in a draft.** No `draft` or `rule` column is copied from `raw_transaction_payload`. A draft's display fields (date, payee, memo, amount, currency, account name and last-4) are read by join from `raw_transaction` and `provider_account`, which viewers already read; no draft column stores a copy of the payload or any `jsonb` derived from it. No view, function or definer added in this loop reads `raw_transaction_payload`.
+- **D21. Payload off the wire.** No route, load function or API response in this loop selects `raw_transaction_payload` for any role (Q4: stronger form). The viewer test seeds a canary string in the payload only and asserts it is absent from the drafts API body and the rendered page, for viewer **and** manager.
+- **D22. Proposal shape.** If the draft carries proposed lines as `jsonb`, a CHECK bounds it: `jsonb_typeof = 'array'`, at most 50 elements, `pg_column_size ≤ 16384`. The custodial leg is not in the proposal at all (it is derived from the raw rows at confirm, D12), so no request can propose it.
+
+## 4. Permission matrix (SECURITY §4.2.1)
+
+- **D23. The rows I expect after this loop** (I edit SECURITY after the ruling):
+  - Read drafts: viewer ✓, manager ✓, owner ✓ (row 1, unchanged). Read rules: viewer ✓ (added to row 1).
+  - Read raw payload: ✗ / ✓ / ✓ in the database (unchanged); the note adds that no screen ships it in this loop (Q4).
+  - Create or edit a draft; confirm a draft (post): ✗ / ✓ / ✓, **no step-up**. "Delete a draft" is struck from the row for this loop (D17).
+  - Create, edit or delete a rule (no auto-post): ✗ / ✓ / ✓, **no step-up**, audit event (D29).
+  - Rule auto-post opt-in: unchanged, marked not built.
+- **D24. Step-up.** None of confirm, draft edit or rule edit needs step-up. Reason: each is a daily action, a wrong post is corrected by Correct entry and stays on the record, and no action here moves money, admits a person or exposes a credential. This is the matrix as written, not a new acceptance. Auto-post opt-in, when built, is reconsidered then.
+- **D25. Answers.** Write routes: 400 bad body; 403 `forbidden` for a member below manager; 404 `not_found`, one answer for a non-member, an unknown id, another entity's draft and a malformed id; 409 `already_posted` when a draft in the request has an `entry_id`; 409 `stale` per D32; 422 with a `GateResult` naming the failed gate. A database error that maps to no gate is a 500 logged as `web.error` with `{type, code}`; the database's message text never reaches the browser. The `can()` check is UI only: with it deleted, the database refuses (D13).
+
+## 5. Rules as stored user input
+
+- **D26. What a rule matches.** Literal text only: `match_kind IN ('contains','equals','starts_with')`, `pattern` 1 to 100 characters, compared case-insensitively against `raw_transaction.payee` after NFC normalisation. Optional: one `provider_account_id` (D9), an amount range `amount_min ≤ amount_max` as `numeric(20,4)`, a sign. No regular expression and no SQL `LIKE`/`SIMILAR TO`/`~` built from a pattern: matching runs in TypeScript with `String.prototype.includes`/`startsWith`/`===` on normalised strings, or in SQL with `strpos(lower(…), lower($1))`. A test asserts no `new RegExp(` and no `RegExp(` call takes rule text in `packages/posting` (grep in the test file, red on a planted call).
+- **D27. What a rule sets.** In this loop: the offset ledger account (D9) and nothing that posts. Category is POLY-65's and is set only if the ruling scopes it, under the same FK rule. A rule never writes `entry_id`, never calls confirm, and is never applied at confirm time: confirm posts the values in the request (D32), so a rule edited between review and confirm changes nothing already shown.
+- **D28. Bounds.** At most 200 rules per entity (a BEFORE INSERT count under a lock on the entity's rules, or the ruling's form): refused with `rule limit reached` (54000). Rule `name`, if any, 1 to 80 characters with no control or bidi character (D31's CHECK). A draft shows the id and name of the rule that pre-filled it, and the user's override replaces the value and clears the rule mark.
+
+## 6. Audit
+
+- **D29. Rule changes.** A `poly_govern` definer AFTER trigger on `rule` (ENABLE ALWAYS) writes `audit_event` in the changing transaction: kinds `rule.created`, `rule.updated`, `rule.deleted`; actor from the marker, as `audit_connection_linked`; payload `{rule_id, fields}` where `fields` lists the changed column names and the old and new account ids. Never the pattern text, a payee or an amount.
+- **D30. Confirm.** No `audit_event` per confirm: the journal entry is the record (actor forced, append-only, numbered, chained from POLY-109), and the draft's `entry_id` links the raw rows. A refused confirm is logged as `posting.gate_failed` with `{entity_id, gate, draft_count}` only, never payee, memo, amount or account name (C-33).
+
+## 7. Untrusted bank text
+
+- **D31. Display and memo.** Payee and memo are stored verbatim in `raw_transaction` (evidence; already bounded 200/500). Wherever they are shown or copied:
+  - rendered as Svelte text, never `{@html}` (the existing RC4 test already covers `apps/web/src`);
+  - for display and for any copy into `journal_entry.description`, `journal_line.memo`, `draft` or `rule`, control characters (`\p{Cc}`) and bidirectional controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are removed, the text is NFC-normalised and cut to the column's bound (description and memo 500; display truncation by grapheme);
+  - new text columns on `draft` and `rule` carry a CHECK `!~ '[\x01-\x1f\x7f؜‎‏‪-‮⁦-⁩]'` (Q2 asks the same of the two ledger columns);
+  - a spreadsheet-formula prefix (`= + - @`, tab, CR) is kept as data: escaping it is the export's job (C-41), and this loop adds no export.
+
+## 8. Idempotence and races
+
+- **D32. Confirm.** One transaction: lock the drafts `SELECT … FOR UPDATE` in id order (no deadlock on overlapping groups); refuse 409 `already_posted` if any has `entry_id`; refuse 409 `stale` if any draft's version (a `version integer` bumped by trigger, or `xmin`, as the ruling names) differs from the one the request carries; insert the entry through `@poly/ledger`; set `entry_id`; commit. The request carries every offset line; the server derives the custodial leg from the raw rows (D12) and never takes it from the request. Group size at most 200 drafts.
+- **D33. Two managers, one draft.** Two concurrent confirms of the same draft: exactly one journal entry commits, the other gets 409 `already_posted` (or, with the app's lock removed, `a posted draft is frozen`, 42501), the entity's counter has no gap, and the raw row is posted once. Isolating cases: D11, D14 and the raw frozen trigger each refuse alone with the other two disabled (as owner, in a test transaction).
+- **D34. Draft step re-run.** The draft step is `INSERT … ON CONFLICT (raw_transaction_id) DO NOTHING` for raw rows in status `draft`; never `DO UPDATE`. Running it twice, or during a confirm, creates no second draft, overwrites no edit or rule mark, and creates no draft for a posted row. Processing is bounded per call (at most 1000 rows; the ruling may name another number).
+
+## 9. Tests that would pass a wrong build (for qa)
+
+Each is a case qa must write so that the named wrong build goes red.
+1. Payload checks run only as viewer → a manager-only leak passes. D21 checks both roles, with a canary only in the payload.
+2. Frozen raw row tested as `poly_app` → passes on "permission denied" with the trigger gone. Test as owner; assert the message.
+3. G5 tested only with a wrong magnitude → a sign flip passes. Include a sign-flipped leg and a wrong-currency leg.
+4. G5 tested through `posting.confirm()` only → an app that computes the leg right hides a missing trigger. Insert entry, lines and draft link by hand as `poly_app` with a wrong custodial sum; expect D12's text at COMMIT.
+5. Draft linked to an old entry (D11) not tested → G5 bypass passes.
+6. Manual entry with the import `source_ref` and no draft not tested → D10's first case passes unchecked.
+7. Viewer confirm tested only at the route → a missing DB policy passes. Run the write as `poly_app` with a viewer's session.
+8. Race test run sequentially → a missing row lock passes. Use two connections and a barrier; assert one entry and no counter gap.
+9. Re-run test on an unedited draft → a `DO UPDATE` that wipes edits passes. Edit the draft, re-run, assert the edit stands.
+10. Rule matching tested with plain words → a regex build passes. Use a pattern `a+.*(b|c)[` (invalid as regex) and `.*`: the first matches only the literal text, the second matches only a payee containing `.*`.
+11. Rule audit asserted by count only → a payload that leaks the pattern passes. Assert the payload keys exactly.
+12. Bidi test with U+202E only → U+2066 to U+2069, U+200E/F and U+061C pass. One case per range; assert removal in the page and the stored description.
+13. Replica-mode not tested → a trigger left ENABLE (origin) passes. Repeat D10, D11, D12, D14 under `SET session_replication_role = replica` as owner.
+14. Worker reach (Q1 = A) not pinned → a stray `GRANT … TO poly_worker` on `draft` or `rule` passes. A catalog test: `poly_worker` holds no privilege on either table (and, Q1 = B, exactly D2b's).
+15. Gate failure mapped by message only → a DB message leak passes. Assert the 422 body carries the gate id and no database text.
+
+## Questions for the Principal (via the lead)
+
+- **Q1. Who makes drafts: does the worker's reach grow?** Mechanism: the hourly import job writes raw rows as the linking manager. Option A (recommended): the worker gets nothing new; drafts are made by the web app under a signed-in manager's session (on upload, on opening the review screen, inside confirm). Attacker reach: unchanged (R-2 as written). Cost: a viewer who opens the screen before any manager sees pending rows without rule pre-fill. Option B: the worker may insert an empty draft (two columns) for raw rows of its own connection, nothing else. Reach: a compromised worker can create empty drafts for rows it can already create; it reads and sets nothing new. Cost: one grant, one policy, a catalog pin, and R-2/§4.4 text changed before their POLY-77 review.
+- **Q2. Refuse control and bidi characters in ledger text in the database?** Mechanism: `journal_entry.description` and `journal_line.memo` are free text; an import copies bank text into them. Option A (recommended): a CHECK on both columns (D31's pattern), so no path (a later import, a manual entry, a script) stores them. Cost: one migration line each; the migration fails if an existing row holds one. Option B: strip in the app only. Reach of B: any path that skips the app's function stores reversed or hidden text that every member and every export then shows.
+- **Q3. Re-check G3 (one bank date per entry) in the database?** ARCH has G3 in the app only. Option A (recommended): in D12's trigger, a few lines, no new trigger. Option B: app only; a bug or a hand-built entry posts a weekly summary with one date, which misstates when cash moved.
+- **Q4. Ship the raw payload to any screen in this loop?** The database lets managers read it. Option A (recommended): no screen or API returns it in this loop. Option B: a manager-only "raw details" panel. Reach of B: the most PII-dense field we hold reaches every manager's browser cache. Cost of A: none unless the design draws such a panel.
