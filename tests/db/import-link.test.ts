@@ -35,7 +35,7 @@ async function world() {
   return { e, owner, manager, viewer, outsider, connection, pa, ca1: cust('Main'), ca2: cust('Second') };
 }
 type W = Awaited<ReturnType<typeof world>>;
-const row = (pa: string) => must(`SELECT custodial_account_id, tracked FROM public.provider_account WHERE id = '${pa}'`, db).rows[0]!;
+const row = (pa: string) => must(`SELECT coalesce(custodial_account_id::text, 'NULL'), tracked FROM public.provider_account WHERE id = '${pa}'`, db).rows[0]!;
 const mapped = (e: string) => count(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${e}' AND kind = 'provider_account.mapped'`);
 
 describe('PATCH: the mapping', () => {
@@ -62,7 +62,7 @@ describe('PATCH: the mapping', () => {
     const r = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null, tracked: false });
     expect(r.status, r.text).toBe(200);
     expect(r.body).toEqual({ id: w.pa, name: 'Fake Checking', numberMask: null, tracked: false, custodialAccountId: null });
-    expect(row(w.pa)).toEqual([null, 'f']);
+    expect(row(w.pa)).toEqual(['NULL', 'f']);
     const payloads = must(`SELECT payload::text FROM public.audit_event WHERE entity_id = '${w.e}' AND kind = 'provider_account.mapped' ORDER BY created_at`, db).rows.map((x) => JSON.parse(x[0]!));
     expect(payloads).toEqual([{ provider_account_id: w.pa, from: null, to: w.ca1 }, { provider_account_id: w.pa, from: w.ca1, to: null }]);
   });
@@ -112,10 +112,10 @@ describe('PATCH: the mapping', () => {
       const r = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null, tracked: i % 2 === 0 });
       expect(r.status, `request ${i + 1}: ${r.text}`).toBe(200);
     }
-    expect(row(w.pa)).toEqual([null, 'f']);
+    expect(row(w.pa)).toEqual(['NULL', 'f']);
     const eleventh = await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: null, tracked: true });
     expect(refusal(eleventh)).toEqual(refused(429, 'too_many'));
-    expect(row(w.pa), 'the eleventh wrote nothing').toEqual([null, 'f']);
+    expect(row(w.pa), 'the eleventh wrote nothing').toEqual(['NULL', 'f']);
   });
 });
 

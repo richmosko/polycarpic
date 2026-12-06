@@ -61,8 +61,8 @@ describe('K14 and RC11: under a job marker, six tenant tables refuse the worker 
   it.each(SIX)('%s: SELECT as the worker is 42501 "permission denied for table %s"; the same SELECT through withSession as the linker returns rows (positive control) [red if: a revoke or a TO-list change is missing]', async (t) => {
     expect(await refusal(asJob((q) => q(`SELECT count(*) FROM public.${t}`)))).toEqual(denied(t));
     // The linker's fixture holds a row in each: members of E, the audit trail, notifications, a pending invitation, a custom type (W7).
-    const n = await web(M, async (tx) => Number((await wq(tx, `SELECT count(*) AS n FROM public.${t}`))[0].n));
-    expect(n, `positive control: the linker reads ${t} through withSession`).toBeGreaterThan(0);
+    const n = await web(['invitation', 'audit_event'].includes(t) ? ID.owner : M, async (tx) => Number((await wq(tx, `SELECT count(*) AS n FROM public.${t}`))[0].n));
+    expect(n, `positive control: a member who may read ${t} does, through withSession`).toBeGreaterThan(0);
   });
 });
 
@@ -113,18 +113,19 @@ describe('K13: the worker reads and writes only the marker\'s own entity AND con
     expect(await refusal(asJob(ins(E, C2))), 'another connection, same entity').toEqual(rls('import_batch'));
     expect(await refusal(asJob(ins(E2, C3))), 'another entity').toEqual(rls('import_batch'));
   });
+  // The worker's INSERT names no status: the column default is 'draft' and the worker holds no INSERT on status (K13, RC3 spirit); the ruling is silent, so no refusal is pinned.
   // Wrong build 6 (the composite FK): a raw row under connection C1 that points at C2's provider_account is refused by the FK, a different error from RLS.
   it('INSERT into raw_transaction: C1 with its own account is accepted; the scope fault (C2) is an RLS 42501; the FK fault (C1 with C2\'s account) is 23503 [red if: the scope is by entity, or the FK is by account id alone]', async () => {
-    const ins = (e: string, c: string, b: string, pa: string, h: number) => (q: any) => q(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash, status)
-      VALUES ($1, $2, $3, $4, DATE '2026-01-09', 1, 'USD', 'p', '', decode(repeat($5, 32), 'hex'), 'draft')`, [e, c, b, pa, h.toString(16).padStart(2, '0')]);
+    const ins = (e: string, c: string, b: string, pa: string, h: number) => (q: any) => q(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash)
+      VALUES ($1, $2, $3, $4, DATE '2026-01-09', 1, 'USD', 'p', '', decode(repeat($5, 32), 'hex'))`, [e, c, b, pa, h.toString(16).padStart(2, '0')]);
     await expect(asJob(ins(E, C1, B1, PA1, 0x71))).resolves.toBeDefined();
     expect(await refusal(asJob(ins(E, C2, B2, PA2, 0x72))), 'scope: another connection').toEqual(rls('raw_transaction'));
     const [code] = await refusal(asJob(ins(E, C1, B1, PA2, 0x73)));
     expect(code, 'FK: the account belongs to another connection').toBe('23503');
   });
   it('the de-dup insert as the worker inserts once and skips the repeat (the real ON CONFLICT path under RLS) [red if: the conflict clause is not allowed through the policy]', async () => {
-    const stmt = (q: any) => q(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash, status)
-      VALUES ($1, $2, $3, $4, DATE '2026-01-10', 2, 'USD', 'dup', '', decode(repeat('7a', 32), 'hex'), 'draft') ON CONFLICT (entity_id, dedup_hash) DO NOTHING RETURNING id`, [E, C1, B1, PA1]);
+    const stmt = (q: any) => q(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash)
+      VALUES ($1, $2, $3, $4, DATE '2026-01-10', 2, 'USD', 'dup', '', decode(repeat('7a', 32), 'hex')) ON CONFLICT (entity_id, dedup_hash) DO NOTHING RETURNING id`, [E, C1, B1, PA1]);
     const got = await asJob(async (q) => [(await stmt(q)).rows.length, (await stmt(q)).rows.length]);
     expect(got).toEqual([1, 0]);
   });

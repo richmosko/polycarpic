@@ -45,9 +45,9 @@ function isolated(entity = E) {
 
 describe('the function: one four-argument enter_job (wrong build 1)', () => {
   it('exactly one app.enter_job exists, with arguments p_job text, p_entity uuid, p_connection uuid, p_grant bytea, owner poly_authz, search_path empty, EXECUTE poly_worker only [red if: the three-argument form is left as an overload]', () => {
-    const r = must(`SELECT pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), p.prosecdef, p.proconfig::text, pg_get_function_result(p.oid)
+    const r = must(`SELECT pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), p.prosecdef, (p.proconfig = ARRAY['search_path=""']), pg_get_function_result(p.oid)
       FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname = 'enter_job'`, db).rows;
-    expect(r).toEqual([['p_job text, p_entity uuid, p_connection uuid, p_grant bytea', 'poly_authz', 't', '{search_path=""}', 'text']]);
+    expect(r).toEqual([['p_job text, p_entity uuid, p_connection uuid, p_grant bytea', 'poly_authz', 't', 't', 'text']]);
     const who = must(`SELECT r.rolname FROM pg_roles r, pg_proc p WHERE p.proname = 'enter_job' AND p.pronamespace = 'app'::regnamespace
       AND has_function_privilege(r.oid, p.oid, 'EXECUTE') AND r.rolcanlogin ORDER BY 1`, db).rows;
     expect(who).toEqual([['poly_worker']]);
@@ -215,7 +215,7 @@ describe('mint_job_grant (K33, RC13) as poly_app through a real session', () => 
   it('poly_worker cannot call it: 42501 "permission denied for function mint_job_grant"; poly_app can see the function and the owner is poly_authz [red if: EXECUTE is wider]', async () => {
     expect(await refusal(asWorker(db, (q) => q('SELECT app.mint_job_grant($1, $2, $3, $4, $5, $6)', ['00000000-0000-4000-8000-000000000001', Buffer.alloc(32), Buffer.alloc(1), Buffer.alloc(1), 'k1', 1]))))
       .toEqual(['42501', 'permission denied for function mint_job_grant']);
-    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig::text FROM pg_proc WHERE proname = 'mint_job_grant' AND pronamespace = 'app'::regnamespace`, db).rows).toEqual([['poly_authz', 't', '{search_path=""}']]);
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, (proconfig = ARRAY['search_path=""']) FROM pg_proc WHERE proname = 'mint_job_grant' AND pronamespace = 'app'::regnamespace`, db).rows).toEqual([['poly_authz', 't', 't']]);
   });
   it('the grant row is not writable directly by poly_app or poly_worker: INSERT is 42501 "permission denied for table job_grant" [red if: a login role holds a privilege on the table]', async () => {
     for (const role of ['poly_app', 'poly_worker']) {

@@ -13,10 +13,10 @@ const q = (sql: string) => must(sql, db).rows;
 const LOGINS = ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator', 'poly_backup'];
 /** The columns of `table` on which `role` holds `priv`, as a sorted list (column-level or via a table-level grant). */
 const cols = (role: string, table: string, priv: string): string[] => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = '${table}'::regclass AND a.attnum > 0 AND NOT a.attisdropped
-  AND has_column_privilege('${role}', '${table}', a.attname, '${priv}') ORDER BY 1 COLLATE "C"`).map((r) => r[0]!);
+  AND has_column_privilege('${role}', '${table}', a.attname, '${priv}') ORDER BY a.attname COLLATE "C"`).map((r) => r[0]!);
 const tablePriv = (role: string, table: string, priv: string): boolean => q(`SELECT has_table_privilege('${role}', '${table}', '${priv}')`)[0]![0] === 't';
 const fnPriv = (role: string, sig: string): boolean => q(`SELECT has_function_privilege('${role}', '${sig}'::regprocedure, 'EXECUTE')`)[0]![0] === 't';
-const ALL = (table: string) => q(`SELECT attname FROM pg_attribute WHERE attrelid = '${table}'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY 1 COLLATE "C"`).map((r) => r[0]!);
+const ALL = (table: string) => q(`SELECT attname FROM pg_attribute WHERE attrelid = '${table}'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attname COLLATE "C"`).map((r) => r[0]!);
 const sig = {
   enter_job: 'app.enter_job(text, uuid, uuid, bytea)', job_schedule: 'app.job_schedule(text)', mint_job_grant: 'app.mint_job_grant(uuid, bytea, bytea, bytea, text, integer)',
   job_targets: 'app.job_targets(text)', entity: 'app.job_entity_id()', connection: 'app.job_connection_id()', visible: 'app.visible_entities()', owner: 'app.owner_count(uuid)', has_role: 'app.has_role(uuid, text)',
@@ -148,9 +148,9 @@ describe('functions: who may execute what', () => {
     expect(r[0]![0]).toBe('{poly_auth,poly_authz}');
   });
   it('the new definers are SECURITY DEFINER with an empty search_path, owned by poly_authz (job_schedule, mint_job_grant, enter_job) [red if: an invoker function, or a path that resolves names]', () => {
-    const r = q(`SELECT proname, pg_get_userbyid(proowner), prosecdef, proconfig::text FROM pg_proc WHERE pronamespace = 'app'::regnamespace
+    const r = q(`SELECT proname, pg_get_userbyid(proowner), prosecdef, (proconfig = ARRAY['search_path=""']) FROM pg_proc WHERE pronamespace = 'app'::regnamespace
       AND proname IN ('enter_job', 'job_schedule', 'mint_job_grant') ORDER BY 1`);
-    expect(r).toEqual([['enter_job', 'poly_authz', 't', '{search_path=""}'], ['job_schedule', 'poly_authz', 't', '{search_path=""}'], ['mint_job_grant', 'poly_authz', 't', '{search_path=""}']]);
+    expect(r).toEqual([['enter_job', 'poly_authz', 't', 't'], ['job_schedule', 'poly_authz', 't', 't'], ['mint_job_grant', 'poly_authz', 't', 't']]);
   });
   it('the scope readers are invoker functions (built like current_user_id), not definers [red if: a definer would run as its owner and read the table]', () => {
     expect(q(`SELECT proname, prosecdef FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('job_entity_id', 'job_connection_id') ORDER BY 1`)).toEqual([['job_connection_id', 'f'], ['job_entity_id', 'f']]);
