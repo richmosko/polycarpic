@@ -46,3 +46,7 @@ Two intermittent failures seen during the POLY-107 loop, neither in code that lo
 ### @team-lead — 2026-12-06
 
 Three follow-ups found during POLY-64, none caused by it. (1) `tests/infra/backup/uploader.test.ts:42` ("R4 the run…") races with real WAL archiving: the stack's Postgres runs the production config (`archive_mode` on, `archive_timeout` 300) and `archive-wal.sh` writes into the same `wal` spool the test plants into, so a real segment archived between `clearSpool()` and `runUploader()` adds a `verified` line (seen once: PR #199 run 47643179676, an extra `…00000001000000000000000A.age`). Fix the harness so the planted set is isolated from live archiving; qa's diagnosis was `temp/2026-12-06-qa-uploader-diagnosis.md` in its worktree. (2) `tests/ci/pre-pr-gitleaks.test.ts` "the pin with a leading v" runs 4.7 to 5.4 s against a 5 s limit in a whole `tests/ci` run on the Principal's Mac (2.7 s alone); it passes in CI. (3) seceng, POLY-64 build review (`security-review.md`, C-33): `errOf` in `packages/config/src/log.ts` reads an error's own `code` and `name` outside any try, so an Error whose getter throws makes the logger throw.
+
+### @team-lead — 2026-12-06
+
+Correction to the comment above: item (1), the uploader WAL race, was fixed inside POLY-64 after it failed two PR runs in a row (not rare: both about 7.5 minutes into the job). `tests/infra/backup/uploader.test.ts` now runs with the stack's Postgres paused, per seceng's ruling in `process/cairn/reviews/POLY-64/security-review.md` @ b39f6b11 (A1 to A4). Items (2) and (3) remain open here.
