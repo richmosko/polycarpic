@@ -176,7 +176,7 @@ Against the screen:
 
 Backend publishes the seam first, as stubs that throw `not built` (§4 signatures, `checks.ts` complete). qa writes red against it. One thin slice (single-row dialog post, viewer list) goes green before the rest (tests-meet-a-build-early).
 
-- Every §9 wrong-build case in seceng's conditions (1 to 43), with §3's texts.
+- Every §9 wrong-build case in seceng's conditions (1 to 47, after Addendum 1's RR6), with §3's texts.
 - Mine:
   - A. The rename: the migration over a planted `draft`-status row leaves it `unposted`, and a posted row unchanged.
   - B. Ledger text: a planted entry description with U+202E fails the migration's constraint add (run against a scratch copy); `postEntry` with a bidi memo throws `bad_text`; one case per D31 range.
@@ -219,3 +219,57 @@ Changes to make:
 - §2.4: For review / Posted.
 - §4.2: Flow, with the raw flip by trigger.
 - §12: open questions for split, rules management and the payload panel.
+
+## Addendum 1: seceng's review (8dc44139) and conditions addendum 6 (f24963a7)
+
+seceng approved the six §9 departures. This addendum adopts RR1 to RR6 and the review's currency note, and records one more departure. Where it differs from the body above, this addendum governs.
+
+- **§9 item 7, departure recorded.** D37's precedence gains "then the most recently created" before "then the lowest id" (§4). It decides nothing this loop: only `equals` rules exist, and the unique `(entity_id, match_kind, pattern)` lets at most one match a payee. POLY-197 inherits it.
+
+- **RR1, adopted. The server refuses a non-postable offset.**
+  - Save (D45), every post basis (`rule`, `saved`, `chosen`) and a rule's derived account (D49) refuse an `offset_account_id` that is not in `postableAccounts(tx, entityId)` (§4's rule), read in the same transaction: 422 `invalid_account`, the same body as the FK case. Nothing is written: no draft, rule or entry.
+  - On read, a rule whose account is not postable gives no suggestion; the row shows "No account yet".
+  - Tests: a save and a post naming `15`, `31` and `41` each get 422 `invalid_account`, with zero draft, rule and entry rows written; a positive twin uses `5`.
+
+- **RR2, adopted. Existing rate limits are unchanged.** The actions that exist today (`send`, `accept`, `decline`, `lookup`, `link`, `map`) keep `PER_ACCOUNT = 10` and `PER_ADDRESS = 30`. Only `post` (60), `post_selected` (6), `save` (120) and `rule_remove` (30) take new per-account limits, each a minute. The existing `rate-limit.test.ts` cases stay as written; a new case asserts `map`'s 11th call answers 429.
+
+- **RR3, adopted. The flip's shape.**
+  - `app.flip_raw_posted()` acts only when `OLD.entry_id IS NULL AND NEW.entry_id IS NOT NULL`. It runs `UPDATE public.raw_transaction SET status = 'posted' WHERE entity_id = NEW.entity_id AND id = NEW.raw_transaction_id`, and nothing else.
+  - The policy is exactly `CREATE POLICY raw_transaction_journal_flip ON public.raw_transaction FOR UPDATE TO poly_journal USING (status = 'unposted') WITH CHECK (status = 'posted')`.
+  - `GRANT UPDATE (status) ON public.raw_transaction TO poly_journal` is the only write grant it gains.
+  - Test: `tgfoid` → `tgrelid` shows the function attached only to `draft`, and a direct call fails.
+
+- **RR4, adopted. Everything poly_journal gains, all column-exact, each with one policy `… FOR SELECT TO poly_journal USING (true)`, and no grant to any login role:**
+
+  | Table | New SELECT columns | Policy |
+  |---|---|---|
+  | `raw_transaction` | `id, entity_id, provider_account_id, posted_date, amount, currency, status` | `raw_transaction_journal_select` |
+  | `provider_account` | `id, entity_id, custodial_account_id` | `provider_account_journal_select` |
+  | `custodial_account` | `id, entity_id, account_type` | `custodial_account_journal_select` |
+  | `ledger_account` | `id, custodial_account_id, class, nature_class` (added to the existing `entity_id, number`) | existing `ledger_account_seed_backfill` (0036:95) |
+  | `draft` | `id, entity_id, raw_transaction_id, entry_id` | `draft_journal_select` |
+
+  `journal_entry` and `journal_line` are already fully readable to poly_journal (0034:39, 42-43). `02_rls_catalog.sql` pins poly_journal's full grant and policy list exactly, so a planted extra grant goes red.
+
+- **RR5, adopted. Database refusals map by SQLSTATE and exact text (`%` = the uuid slot, matched as `[0-9a-f-]{36}`) or by constraint name. Anything not listed is `failed`: a 500 logged `web.error {type, code}`, never G6.**
+
+  | SQLSTATE | Text or constraint | Maps to |
+  |---|---|---|
+  | 23514 | `journal entry % has fewer than two lines`, `journal entry % is not balanced` | G1 |
+  | 23503 | `journal_line_account_fk`, `draft_offset_account_fk`, `rule_offset_account_fk` | 422 `invalid_account` (G2) |
+  | 23514 | `journal entry % date differs from its raw transactions` | G3 `dates_differ` |
+  | 23514 | `journal entry % is linked to no draft`, `journal entry % links drafts but is not marked imported`, `raw transaction % is posted without an entry` | G4 `already_posted` |
+  | 42501 | `draft % can only link an entry of its own transaction`, `a posted draft is frozen`, `a posted raw transaction is frozen` | G4 `already_posted` |
+  | 23514 | `raw transaction % has no custodial account` | G5 `unmapped_account` |
+  | 23514 | `journal entry % custodial leg does not match its raw transactions`, `journal entry % posts to a custodial account its raw transactions do not touch` | G5 `bank_line_mismatch` |
+  | 42501 | `new row violates row-level security policy for table "journal_entry"` (the stamp), and the same for `"journal_line"` and `"draft"` | G6 `not_manager` |
+  | 23514 | `posting date not allowed` | G6 |
+  | 54000 | `rule limit reached` | 422 `rule_limit_reached` |
+  | 23505 | `rule_entity_id_match_kind_pattern_key` | 409 `rule_exists` |
+
+  `journal entries need a signed-in user` and `drafts need a signed-in user` are not mapped: under `withSession` they mean a broken session path, so they are `failed`. The constraint names `draft_offset_account_fk`, `rule_offset_account_fk` and `rule_entity_id_match_kind_pattern_key` are fixed by this addendum. Test: a 42501 with an unlisted message, raised from a test-only trigger in a scratch schema, answers 500, not 422 G6.
+
+- **RR6, adopted. Conditions addendum 6.** D39 amended: For review loads at most 500 rows by a server-side limit, with a plain line on the page when more exist; select all takes the loaded rows (at most 500, at most 5 parts). The browser sends the parts in sequence, each after the previous answer. It stops on a 429, on a part whose result carries D38's role-change stop, or on any non-200, and the unsent rows count as `not_attempted`. Nothing is retried automatically. D58's tests 44 to 47 join §8.
+
+- **Currency (the review's note), ruled.** No adapter in this loop produces a non-USD row: the fake source is USD only (`fake.ts:26`), and every seeded and custodial ledger account is USD. So base = native holds only when the row, the locked account and the entity's base currency are all USD. `confirm` refuses any row whose currency differs from its locked account's currency, or from USD: G5 `currency`, with the designer's text "This transaction is in {currency}; only US dollars post for now." No FX rate source is ruled. It comes with the first adapter that can send another currency (POLY-77's file import), and the D12 trigger's currency comparison stays the database backstop.
+
