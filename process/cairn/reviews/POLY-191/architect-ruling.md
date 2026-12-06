@@ -299,3 +299,91 @@ All 24 states map to §6 and Addendum 1. #post-many-stopped is RR6's stop on a 4
   - A viewer gets the row as D54 shapes it: "A manager", no name and no `actor_id`.
   - The value is never echoed into the page.
   - Tests (qa): one case for each of these misses, asserting a response that matches the load without the parameter; the viewer case; a non-member, 404; the positive case, a manager's own posted row past the latest 100 returned with name, `postedAt` and `journalId`.
+
+## Addendum 5: multi-line entries (decision 13, Q6 = A, design e0fb0a7c)
+
+Decision 13: an import entry is one locked bank line per bank transaction, plus one or more of the manager's lines, tied only by G1. Q6 = A: a saved draft with more than one manager's line posts only from the dialog. This addendum governs wherever it differs from §2 to §8 and Addenda 1 to 4.
+
+**§2 Schema.**
+- **New table `draft_line`** (0039):
+  - columns: `id`; `entity_id`; `draft_id`; `line_no smallint` (CHECK 1 to 50); `account_id uuid NULL`; `side text` (CHECK `IN ('debit','credit')`); `amount numeric(20,4)` (CHECK `> 0`, not NaN, and `amount = round(amount, 2)`: cents only, L1); `memo text NULL` (500 characters at most, D31's CHECK `draft_line_memo_text_check`);
+  - `UNIQUE (draft_id, line_no)` and `UNIQUE (entity_id, id)`;
+  - composite FKs: `(entity_id, draft_id)` → `draft`; `(entity_id, account_id)` → `ledger_account`, named `draft_line_account_fk`.
+- **Why a table, not D22's jsonb:** a table gives a per-line FK (D9 and G2 in the database) and per-line CHECKs. jsonb cannot carry an FK.
+- **`account_id` is nullable** so that a half-finished split can be saved. A NULL account fails G2 at post. An amount is required.
+- **`draft.offset_account_id` is dropped.** D44's "changed from rule" is now "the draft has lines". `draft.memo` stays as the entry's description.
+- §4's line "one locked line per custodial = the sum" is withdrawn. §8 test D (zero net) is withdrawn too: nothing is aggregated any more.
+
+**§3 Database rules.**
+- **Version bump (`draft_line_50_bump`).** An AFTER INSERT, UPDATE or DELETE statement trigger on `draft_line`, invoker. It SELECTs the touched drafts with `entry_id IS NULL`, then UPDATEs only those, so `draft_10_stamp` bumps `version` and re-stamps the actor. D16 reads: re-stamp on an UPDATE that leaves `entry_id` unchanged.
+- **Frozen (`draft_line_90_frozen`).** BEFORE INSERT, UPDATE or DELETE, ENABLE ALWAYS. It raises `a posted draft is frozen` (42501) when the parent has `entry_id`. The one exemption is `TG_OP = 'DELETE' AND current_user = 'poly_journal' AND` the parent draft's `entry_id IS NOT NULL` (seceng's condition a).
+- **Lines deleted at post (`draft_70_drop_lines`).** AFTER UPDATE OF `entry_id` ON `draft`, per row, ENABLE ALWAYS. It acts only when `OLD.entry_id IS NULL AND NEW.entry_id IS NOT NULL`.
+  - It calls `app.drop_posted_lines()`: SECURITY DEFINER, owned by poly_journal, and running only `DELETE FROM public.draft_line WHERE entity_id = NEW.entity_id AND draft_id = NEW.id`.
+  - confirm deletes nothing itself.
+  - Setting `entry_id` does not re-stamp, so the saver stays the proposer (test 28).
+- **D12 per row.** For each custodial touched, the multiset of `native_amount` on its locked account equals the multiset of the consumed rows' `amount`s: same count, same values, sign included. The text is unchanged: `journal entry % custodial leg does not match its raw transactions`. D12's other checks and §3's untouched-custodial line stand.
+- **Grants.**
+  - poly_app on `draft_line`:
+    - SELECT for viewers and up;
+    - INSERT `(entity_id, draft_id, line_no, account_id, side, amount, memo)` and DELETE for managers, under the `draft` policies' role tests;
+    - no UPDATE: a save replaces the lines.
+  - `draft`'s INSERT and UPDATE column lists lose `offset_account_id`.
+  - poly_journal gains exactly `SELECT (id, entity_id, draft_id)` and `DELETE` on `draft_line`, with `draft_line_journal_select` and `draft_line_journal_delete`, both `TO poly_journal USING (true)`. They are pinned in `02_rls_catalog.sql` with RR4 (seceng's condition b).
+  - RR3's last sentence reads: "the raw status, and deleting a posted draft's lines, are the only writes poly_journal gains".
+  - `definers.json` gains `drop_posted_lines`.
+- **RR5 gains** `draft_line_account_fk` → 422 `invalid_account` (G2) and `draft_line_memo_text_check` → 400 `invalid`; the amount CHECKs (> 0, NaN, cents) → 400 `invalid`.
+
+**§4 Seams.**
+- **The entry confirm builds:**
+  - one bank line per consumed raw row, in the request's row order: the row's locked account, `native_amount` = the row's amount with its sign, memo = `cleanBankText(payee)`;
+  - then the manager's lines in order, a debit as `+amount` and a credit as `−amount`;
+  - base = native (USD only, Addendum 1);
+  - 1 to 200 bank lines plus 1 to 50 manager's lines, inside the ledger's `MAX_LINES`.
+- **Types:**
+  - `ManagerLine = {account_id: uuid|null, side, amount: decimal string, memo: string|null}`;
+  - `LineDTO = ManagerLine & {path: string|null}`;
+  - `ReviewRow.proposal` is `{kind: 'rule', rule_id, rule_version, account_id, path}` (one implied line: the full amount, opposite the bank line), `{kind: 'saved', draft_version, lines: LineDTO[]}` or `{kind: 'none'}`;
+  - `PostedRow` gains `lines: LineDTO[]`, the entry's manager's lines. `entrySummaries` returns the non-bank lines with paths, read under D54 and P1. The account column's "Split · N lines" comes from `lines.length`.
+- **`@poly/posting/checks` codes:**
+  - G1 `unbalanced`, carrying the signed difference;
+  - G2 `no_account` (a line with a NULL account; the design's "Line 2 needs an account");
+  - G2 `invalid_account`;
+  - `no_lines`, `too_many_lines`, `bad_line_amount` and `bad_line_side`, each a 400 `invalid` at the server;
+  - `memoProblem` per line;
+  - G5 `zero_amount`: a raw row of amount 0 cannot post, because its bank line would be a zero line, which `journal_line` refuses.
+
+**§5 Routes** (same four; the bodies change):
+- **Dialog post:** `{rows: [{raw_transaction_id, draft_version, amount, posted_date}] (1..200), lines: ManagerLine[1..50], memo?, create_rule?}`. Bank lines are derived and never sent. Each row's `draft_version` is the staleness check (0 = no draft); a rule change does not touch a dialog post (D27). RR1 applies per line.
+- **Post selected and inline Post:**
+  - The Row basis is `{rule_id, rule_version}` (D37's recompute) or `{saved: draft_version, line}`, where `line` must equal the one stored line exactly.
+  - A saved draft with more than one line, or whose saved line or lines fail G1 or G2, gives `needs_review`, and nothing is written for that row (Q6 = A).
+- **Save (PUT):** `{draft_version, lines: ManagerLine[0..50] | null, memo, create_rule?}`.
+  - `lines` is a full replacement; `null` or `[]` means "follow the rule".
+  - Unbalanced lines and lines with no account are saved; such a row offers Review only.
+  - RR1 applies per line that has an account.
+- **`create_rule`** needs exactly one row and exactly one manager's line, with an account. Otherwise 400.
+- **A group's dialog** opens with each transaction's proposal: one line for a rule row, all saved lines for a saved row, and one line with no account for a row with neither. Its manager's lines exist only in the post request.
+
+**§6 Design mapping.**
+- Checked at e0fb0a7c: a split row is Review only ("A split posts from Review."), and Post selected skips it and names it, giving `needs_review` if sent; a group opens with each transaction's own lines; the last manager's line has no remove button (post needs at least one line, and save's `[]` means "follow the rule"); a $0.00 row is Review only, with the dialog's Post disabled through G5 `zero_amount`; Save draft is allowed out of balance.
+- The new states map to this addendum: #split, #out-of-balance and #mixed-sides; #group's replacement; the saved split on For review and Posted; the viewer's saved split.
+- The new refusals:
+  - more than 50 lines → 400 `too_many_lines`;
+  - a group transaction changed or posted → 409 `stale` or `already_posted`, Close only;
+  - zero amount → G5 `zero_amount`.
+- "A line goes to a bank account the entry's transactions don't come from" is unreachable from the app: RR1 refuses a custodial account first, as `invalid_account` ("That account isn't available"), and the picker lists none. Only the database backstop (G5 `bank_line_mismatch`) can raise it.
+
+**§8 Tests (with seceng's addendum 7).**
+- `draft_line`: catalog, RLS, grants and frozen.
+- The version bump: a manager inserts a line by hand, and the version rises.
+- Lines deleted at post: the version and actor stay the saver's (A saves, B posts).
+- Fault (seceng's condition c): with `draft_70` disabled as owner in a test transaction, a post leaves the lines in place.
+- Posting one draft leaves another draft's lines intact. A direct call of `drop_posted_lines()` fails. `tgfoid` → `tgrelid` shows it attached only to `draft`. A catalog test shows it is the only poly_journal function naming `draft_line`.
+- Nullable account: a manager's hand insert of another entity's account fails 23503 `draft_line_account_fk`; saving a NULL-account line works; a NULL-account line at post gives G2 `no_account` and no entry; such a row in Post selected is `needs_review`.
+- Line validation: a 51st line → 400; an amount of 0, negative, NaN or with more than 2 decimals (e.g. 0.001, test 48) → 400; a bad side → 400; a line on 15, 31 or 41 → 422; a NULL account at post → G2 `no_account`.
+- What posts: the paycheck (bank +3,000.00, Income −4,000.00, Expenses +1,000.00) posts; the vendor check split across two accounts posts.
+- Bulk: a multi-line saved row in post-selected → `needs_review`, with nothing written.
+- `create_rule` with two lines → 400. A zero-amount row → `zero_amount`.
+- D12's multiset: −60/−40 against −50/−50 → G5.
+- The Posted tab lists the manager's lines, with the D54 shape for a viewer.
+- Matrix: `draft_line` joins the `draft-write` and `read-drafts-rules` rows.
