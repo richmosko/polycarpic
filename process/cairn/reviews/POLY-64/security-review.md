@@ -395,3 +395,20 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
 - 0038:45 grants `poly_authz` table-level SELECT on `provider_connection`, which includes the four sealed credential columns. No `poly_authz` definer reads them: `job_targets`, `job_schedule`, `enter_job` and `mint_job_grant` read `id`, `entity_id`, `provider`, `linked_by_user_id`, `link_health` and `xmin`.
 - Narrow it to `(id, entity_id, created_at, provider, source_type, linked_by_user_id, link_health)` **if** `mint_job_grant`'s positive case stays green. Its `xmin` check may need table-level SELECT (unmeasured).
 - If it does not stay green, keep the grant, and say so in the build record.
+
+10. **`pgtap/07_identity_marker.sql`'s R8 function list gains `audit_connection_linked` and `audit_provider_account_mapped`: right. They belong, read at 0038:280–329 at 9540853f.**
+    - **What they are:** trigger functions, `SECURITY DEFINER`, owned by `poly_govern`, with `SET search_path = ''`. They follow the pattern of `audit_membership` (0011).
+    - **Who executes them:** PUBLIC is revoked. `poly_owner` holds EXECUTE only while it creates the triggers, and it is revoked again in the same file (:315–326). No login role executes either one, and a trigger needs no EXECUTE from the caller.
+    - They read the marker (`app.tx_identity`, under `tx_identity_own`, whose `TO` list already has `poly_govern`) for the actor, which is why the R8 reader list must name them.
+    - **The triggers:**
+      - `provider_connection_50_audit` runs AFTER INSERT;
+      - `provider_account_50_audit` runs AFTER UPDATE OF `custodial_account_id`, only when the value changes;
+      - both are `ENABLE ALWAYS`.
+    - **What they write:** one `audit_event` row in the changing transaction.
+      - `connection.linked` has payload `{connection_id, provider}` (K11).
+      - `provider_account.mapped` has payload `{provider_account_id, from, to}`: custodial account ids (K15, K24).
+      - `actor_user_id` is `app.current_user_id()`.
+    - **What cannot reach `audit_event`:** neither payload names `enc`, `ciphertext`, `key_id`, `alg_version`, a grant or a hash. The grant is minted after the insert, into `app.job_grant`, which these functions never read.
+    - **Who can fire them:** only `poly_app`, in a `session` transaction. `poly_app` alone inserts `provider_connection` (step-up through `recent_auth_ok`) and alone updates `custodial_account_id`; the worker holds neither privilege (RC3). So a `system:*` actor never reaches them.
+    - The CASE maps `signup`, `auth` and `session` to `user`, and any other kind to itself. A `web` kind cannot arrive, because the insert policy requires a `session` marker, so the gap from `audit_membership`'s `web` → `user` is harmless.
+    - **Pins to hold:** the R8 list entry; owner, `prosecdef` and `proconfig` beside the other definers; no EXECUTE grantee (row 6's snapshot shows only the owner's own); and the K11 and K24 payload tests already in `import-link` and `import-policies`.
