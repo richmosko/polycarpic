@@ -2601,7 +2601,7 @@ ol.backup-codes { margin-top: 0; }
 .panel-empty .btn { margin-top: 8px; }
 
 /* Confirm dialog. */
-.modal-layer .je-modal.confirm-modal { max-width: 680px; }
+.modal-layer .je-modal.confirm-modal { max-width: 800px; }
 .confirm-modal .je-modal-head { align-items: center; }
 .dialog-close { margin-right: -8px; }
 .cl-jid { white-space: nowrap; }
@@ -2632,6 +2632,39 @@ ol.backup-codes { margin-top: 0; }
 .cl-note { grid-column: 3 / -1; font-size: 12px; color: var(--muted-foreground); margin-top: 4px; }
 .cl-note > .icon { vertical-align: -2px; margin-right: 4px; }
 .cl-note-more { display: block; margin-top: 4px; }
+/* Lines grid: locked bank lines, then the manager's own lines (DESIGN 5.3.1). */
+.ml-box { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 12px 10px; background: var(--card); }
+.ml-row { display: grid; grid-template-columns: 60px minmax(0, 1.25fr) minmax(0, 1fr) 104px 104px 28px; column-gap: 8px; align-items: center; padding: 5px 0; font-size: 13px; }
+.ml-head { font-size: 12px; color: var(--muted-foreground); padding: 6px 0 4px; border-bottom: 1px solid var(--border); }
+.ml-num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ml-head .ml-num { font-family: inherit; }
+.ml-label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
+.ml-row:not(.is-bank) .ml-label { padding-left: 18px; }
+.ml-acct, .ml-memo { min-width: 0; }
+.ml-acct .acct-path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-row.is-bank { color: var(--muted-foreground); }
+.ml-row.is-bank .ml-memo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-select { width: 100%; }
+.draft-offset-acct .leg-side { display: inline-block; min-width: 2.5ch; }
+.ml-acct .acct-mid { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ml-acct .acct-more { display: inline; }
+.ml-input { width: 100%; height: 32px; font-size: 13px; }
+.ml-money { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ml-rm .icon-btn { width: 28px; height: 28px; color: var(--muted-foreground); }
+.ml-note { font-size: 12px; color: var(--muted-foreground); padding: 0 0 6px 68px; }
+.ml-note .icon { vertical-align: -2px; margin-right: 4px; }
+.ml-bank-note { border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 2px; }
+.ml-add-row { padding: 4px 0 0 60px; }
+.ml-add { gap: 6px; }
+.ml-after { font-size: 12px; color: var(--muted-foreground); padding: 4px 0 0 68px; }
+.ml-after .icon { vertical-align: -2px; margin-right: 4px; }
+.ml-after .cl-note-more { margin-top: 4px; }
+.ml-total { border-top: 1px dashed var(--border); margin-top: 8px; padding-top: 8px; font-weight: 500; }
+.ml-total-label { grid-column: 1 / 4; font-size: 12px; color: var(--muted-foreground); font-weight: 400; }
+.ml-diff { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-size: 12px; padding-right: 36px; }
+.ml-diff.is-balanced { color: var(--positive); }
+.ml-diff.is-off { color: var(--destructive); }
+
 .list-limit { margin: 0 0 12px; font-size: 13px; color: var(--muted-foreground); }
 .list-limit-end { margin: 12px 0 0; }
 .link-btn { background: none; border: none; padding: 0; font: inherit; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: var(--radius-sm); }
@@ -2782,4 +2815,39 @@ ol.backup-codes { margin-top: 0; }
   .footer-hint { flex: 1 1 100%; margin-bottom: 4px; }
   .confirm-modal .je-modal-footer .btn { flex: 1; justify-content: center; min-height: 44px; }
   .toast { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+}
+
+@media (max-width: 760px) {
+  .ml-head { display: none; }
+  .ml-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; grid-template-areas: "label label rm" "acct acct acct" "memo memo memo" "dr cr cr"; row-gap: 6px; padding: 10px 0; }
+  .ml-row + .ml-row { border-top: 1px solid var(--border); }
+  .ml-head + .ml-row, .ml-note + .ml-row, .ml-bank-note { border-top: none; }
+  .ml-row:not(.is-bank) > .ml-acct, .ml-row:not(.is-bank) > .ml-memo { display: flex; flex-direction: column; gap: 2px; }
+  .ml-row:not(.is-bank) > .ml-acct::before, .ml-row:not(.is-bank) > .ml-memo::before { content: attr(data-label); font-size: 12px; color: var(--muted-foreground); }
+  .ml-row > .ml-label { grid-area: label; padding-left: 0 !important; }
+  .ml-row > .ml-acct { grid-area: acct; }
+  .ml-row > .ml-memo { grid-area: memo; }
+  .ml-row > .ml-num:nth-child(4) { grid-area: dr; }
+  .ml-row > .ml-num:nth-child(5) { grid-area: cr; }
+  .ml-row > .ml-rm { grid-area: rm; justify-self: end; }
+  .ml-row .ml-num { text-align: left; display: flex; flex-direction: column; gap: 2px; }
+  .ml-row .ml-num::before { content: attr(data-label); font-family: var(--font-sans, inherit); font-size: 12px; color: var(--muted-foreground); }
+  .ml-row.is-bank { grid-template-areas: "label label rm" "acct acct acct" "memo memo memo" "dr cr cr"; }
+  .ml-row.is-bank > .ml-num:empty { display: none; }
+  .ml-row.is-bank > .ml-num:not(:empty) { grid-column: 1 / -1; grid-area: auto; flex-direction: row; gap: 8px; }
+  .ml-row.is-bank .ml-memo { white-space: normal; }
+  .ml-acct .acct-path { white-space: normal; }
+  .ml-input, .ml-select { min-height: 40px; height: 40px; font-size: 16px; }
+  .ml-rm .icon-btn { width: 40px; height: 40px; }
+  .ml-note, .ml-after { padding-left: 0; }
+  .ml-add-row { padding-left: 0; }
+  .ml-add { min-height: 40px; }
+  .ml-total { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "label label" "dr cr"; }
+  .ml-total > .ml-total-label { grid-area: label; }
+  .ml-total > .ml-num:nth-child(2) { grid-area: dr; }
+  .ml-total > .ml-num:nth-child(3) { grid-area: cr; }
+  .ml-total > .ml-rm { display: none; }
+  .ml-diff { justify-content: flex-start; padding-right: 0; }
+  .ml-acct .acct-mid { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
+  .ml-acct .acct-more { display: none; }
 }

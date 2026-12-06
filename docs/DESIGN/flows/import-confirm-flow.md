@@ -37,7 +37,7 @@ flowchart TD
   liveCheck -- no --> splitGrid
   liveCheck -- yes --> post
   action -- group --> bulkSelect[Checkbox-select rows,\nbulk action bar appears]
-  bulkSelect --> groupModal[Group into 1 entry dialog:\none locked line per account,\none line per offset account]
+  bulkSelect --> groupModal[Group into 1 entry dialog:\none locked bank line per transaction,\nyour lines under them]
   groupModal --> post
   action -- approve --> post[User presses Post: in the dialog,\non a ready row, or Post N entries\nfor a selection, one entry each]
   post --> gate{Posting gate:\nbalanced, accounting equation,\ndate match, one entry per draft}
