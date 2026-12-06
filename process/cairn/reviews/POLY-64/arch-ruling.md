@@ -247,3 +247,11 @@ Seceng's guard table (in security-conditions.md), rows marked **moves**, plus th
    - **§7, POLY-64c gains** RC10c's tests (unset, malformed and all-zero key → 503, each with zero rows; a valid key → 201 and the grant opens), in the link route's test file, and a unit test `apps/web/src/lib/server/recipient.test.ts`.
    - Compose is not touched. Box wiring goes to POLY-165, and RC10e's risk decision goes to POLY-77.
    - **ARCH, after green:** §3.1 records the variable alongside web's secret-file list.
+3. **RC11 is adopted (security-review.md @ 6785e097): `entity_type` is a tenant table, not reference data.**
+   - `entity_type_select` (0003:291–292) reads `public.entity` in a subquery, and shows the linker's own custom types through `owner_user_id = current_user_id()`.
+   - This replaces §0 F2's "`entity_type` stays as reference data". In its place:
+     - revoke `poly_worker`'s SELECT on `entity_type`'s five columns (0003:300; `grants.ts` :263–267);
+     - drop `poly_worker` from `entity_type_select`'s `TO` list.
+   - K34's exception list (§0 F2) becomes **`tx_identity_own` alone**.
+   - §8.1 item 12's K14 case covers six tables, `entity_type` included, with 42501 `permission denied for table entity_type`.
+   - The existing tests that move are RC11's: `04_tenancy.sql` :84–85, `tenancy.test.ts` :426–431, `07_identity_marker.sql` :112–114 and :117–119.
