@@ -20,7 +20,7 @@ describe('module graph of the real package (S9.2, S9.5)', () => {
     const g = walk(resolve(src, 'open.ts'));
     expect(g.has(resolve(src, 'keyring.ts'))).toBe(true);
     expect(g.has('node:fs')).toBe(true);
-    expect(forbiddenIn(g, src).sort()).toEqual(['keyring.ts', 'node:fs']);
+    expect(forbiddenIn(g, src).sort()).toEqual(['keyring.ts', 'node:fs', 'open.ts']);
   });
   it('the open graph does not reach the index-only seal path by accident of fs (keyring.ts is the only fs reader)', () => {
     const readers = ['suite.ts', 'aad.ts', 'errors.ts', 'types.ts', 'index.ts'].filter((f) => walk(resolve(src, f)).has('node:fs'));

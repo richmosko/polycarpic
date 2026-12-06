@@ -134,6 +134,7 @@ describe('S8: one OpenFailed for every way of not opening (S13.9)', () => {
       expect(spy).toHaveBeenCalledTimes(1);
       expectOpenFailed(err);
       expect(inspect(err, { depth: 5 })).not.toContain('LEAK');
+      spy.mockRestore();
     }
   });
   it('a synchronous throw from the library is also one OpenFailed', async () => {
@@ -281,7 +282,8 @@ describe('S7.4 / R7.22: the opener exposes nothing but use, and is frozen', () =
     expect(Object.isFrozen(opener)).toBe(true);
     expect(() => { (opener as { use: unknown }).use = () => 'evil'; }).toThrow(TypeError);
     expect(() => { (opener as Record<string, unknown>).extra = 1; }).toThrow(TypeError);
-    expect(() => { delete (opener as Record<string, unknown>).use; }).toThrow(TypeError);
+    expect(Object.isExtensible(opener)).toBe(false);
+    expect(Object.isSealed(opener)).toBe(true);
   });
   it('after the failed overwrite use still works', async () => {
     const opener = await createOpener(bindingA, path);

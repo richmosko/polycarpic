@@ -47,13 +47,12 @@ describe('seal (S4, S5)', () => {
     expect(Array.from(plain)).toEqual([1, 2, 3, 4]);
     expect(Buffer.from(p.publicKey).equals(Buffer.from(pub))).toBe(true);
   });
-  it('seal uses the single-shot suite.seal exactly once and never a sender context (S2.2)', async () => {
+  // S2.2: "no createSenderContext" is asserted structurally (structure.test.ts): the library's own single-shot seal calls it internally, so a spy cannot tell.
+  it('seal uses the single-shot suite.seal exactly once', async () => {
     const p = await genPair();
     const one = vi.spyOn(suite, 'seal');
-    const ctx = vi.spyOn(suite, 'createSenderContext');
     await seal('x', bindingA, { key_id: 'k1', publicKey: p.publicKey });
     expect(one).toHaveBeenCalledTimes(1);
-    expect(ctx).not.toHaveBeenCalled();
   });
   it('seal needs no keyring file: it works while the Compose mount path is absent', async () => {
     const p = await genPair();
