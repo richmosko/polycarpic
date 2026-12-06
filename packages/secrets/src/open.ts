@@ -69,6 +69,10 @@ class BoundOpener implements Opener {
   }
 }
 
+// One opener's methods must not be replaceable for every opener in the process.
+Object.freeze(BoundOpener.prototype);
+Object.freeze(BoundOpener);
+
 export async function createOpener(
   binding: Binding,
   keyringPath: string = KEYRING_PATH,
