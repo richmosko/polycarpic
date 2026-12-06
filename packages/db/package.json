@@ -9,7 +9,8 @@
     "./migrate": "./src/migrate.ts",
     "./startup": "./src/startup.ts",
     "./operator": "./src/operator.ts",
-    "./jobs": "./src/jobs.ts"
+    "./jobs": "./src/jobs.ts",
+    "./schedule": "./src/schedule.ts"
   },
   "scripts": {
     "test": "vitest run",

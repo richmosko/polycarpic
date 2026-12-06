@@ -94,12 +94,14 @@ export function expectRefused(r: ReturnType<typeof psql>, code: string, message:
  * enter_session writes: the tree dropped 'web' in 0017). Superuser holds every column and bypasses RLS, so this is the way to
  * test "a role that holds the column" and the stamp's own refusals. `kind: null` writes no marker.
  */
-export async function openSuper(db: string, uid: string | null, kind: string | null = 'session', iso?: string) {
+/** POLY-64 K12: a `system:*` marker carries job_entity_id, so `entity` is the test entity for those kinds; job_connection_id stays NULL (allowed unless the kind is system:import_poll). */
+export async function openSuper(db: string, uid: string | null, kind: string | null = 'session', iso?: string, entity?: string) {
   const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
   await c.connect();
   const q = (text: string, values?: unknown[]) => c.query({ text, values, queryMode: 'extended' });
   await q(iso ? `BEGIN ISOLATION LEVEL ${iso}` : 'BEGIN');
-  if (uid && kind) await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, $2)`, [uid, kind]);
+  if (uid && kind?.startsWith('system:')) await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind, job_entity_id, job_connection_id) VALUES (pg_current_xact_id(), $1, NULL, $2, $3, NULL)`, [uid, kind, entity]);
+  else if (uid && kind) await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, $2)`, [uid, kind]);
   return {
     q: async (text: string, values?: unknown[]) => (await q(text, values)).rows as any[],
     commit: () => q('COMMIT'),

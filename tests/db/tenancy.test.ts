@@ -9,7 +9,8 @@ import { activeRows, checkProbe, loadMatrix, runAs, runnableEntries, type Actor,
 import { must, psql, url } from './helpers/pg';
 import { pgmod } from './helpers/second-step';
 import { ID, seedTenancy, type Seed } from './helpers/tenancy';
-import { tenantBy } from './helpers/handle';
+import { sessionWithHandle, tenantBy } from './helpers/handle';
+import { seedAccount, seedBatch, seedConnection, seedRaw } from './helpers/import';
 import { tryIssue, tryOffer, tryWithdraw, uncapInstanceMail } from './helpers/offers';
 
 const SID = '22222222-2222-4222-8222-222222222222';
@@ -24,6 +25,8 @@ const q = (tx: any, text: string, p?: unknown[]) => auth.clientOf(tx).query(text
 const raw = (tx: any, text: string, p?: unknown[]) => auth.clientOf(tx).query(text, p);
 const tenant = (uid: string, fn: (tx: any) => Promise<any>) => tenantBy(m, db, SID)(uid, fn);
 const free = (fn: (tx: any) => Promise<any>) => auth.withContextFreeTx(fn);
+// POLY-64 RC13: a matrix probe flagged `fresh` runs in a session that has passed a step-up, as the link route's own caller has.
+const tenantFresh = (uid: string, fn: (tx: any) => Promise<any>) => m.withSession(sessionWithHandle(db, uid, { fresh: true }).handle, fn);
 // POLY-152: the context-free kind runs as poly_auth, which holds no has_role / visible_entities / owner_count (R2). The no-identity read of those
 // definers is asked of poly_app itself: a plain connection, in a transaction, with no marker.
 const bare = async <T>(text: string, p?: unknown[]): Promise<T> => {
@@ -73,6 +76,13 @@ beforeAll(async () => {
   S = await seedTenancy({ db, tenant, q, provisionPerson });
   E = S.entity;
   F = S.otherEntity;
+  // POLY-64: the import matrix rows (read-raw-payload, upload-csv-ofx, link-connection) probe E, so E holds a connection (linked by the manager), an
+  // account, a batch, a raw row and its payload. Without them an `allow` select would read 0 rows and the probe could not tell allow from deny.
+  const conn = seedConnection(db, E, ID.manager);
+  const acct = seedAccount(db, E, conn, 'tenancy-1');
+  const batch = seedBatch(db, E, conn);
+  const rawId = seedRaw(db, E, conn, batch, acct, 1);
+  must(`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) VALUES ('${rawId}', '${E}', '{"k":1}'::jsonb)`, db);
 });
 afterAll(async () => { await st?.close?.(); });
 
@@ -423,10 +433,13 @@ describe('append-only and insert-only tables (criterion 5)', () => {
 
 describe('workers (ruling R4)', () => {
   // Mutation: GRANT INSERT/UPDATE/DELETE on any of the six to poly_worker.
-  it('poly_worker holds SELECT on all six and no write privilege on any', () => {
+  it('poly_worker holds no privilege on any of the six (K14, RC11)', () => {
     for (const t of ['entity_type', 'entity', 'membership', 'invitation', 'notification', 'audit_event']) {
-      const p = must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((x) => `has_table_privilege('poly_worker', 'public.${t}', '${x}')`).join(', ')}`, db).rows[0];
+      const p = must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((x) => `has_table_privilege('poly_worker', 'public.${t}', '${x}')`).join(', ')}, has_any_column_privilege('poly_worker', 'public.${t}', 'SELECT')`, db).rows[0];
       expect(p[1] + p[2] + p[3], `${t} write privileges`).toBe('fff');
+      // has_any_column_privilege, not has_table_privilege: invitation is granted by column (seceng's condition on K14).
+      expect(p[4], `${t} any-column SELECT`).toBe('f');
+      expect(p[0], `${t} table SELECT`).toBe('f');
     }
   });
 });
@@ -440,7 +453,7 @@ describe('the §4.2.1 matrix rows for these tables (criterion 6), probed as four
     for (const r of active) {
       const entries = runnableEntries(db, r);
       if (entries.length === 0) bad.push(`${r.id}: active and empty`);
-      for (const p of entries) bad.push(...(await checkProbe(db, r, p, fx(), (a: Actor, sql: string) => runAs(tenant, raw, fx(), a, sql))));
+      for (const p of entries) bad.push(...(await checkProbe(db, r, p, fx(), (a: Actor, sql: string) => runAs(p.fresh ? tenantFresh : tenant, raw, fx(), a, sql))));
     }
     return { active, bad };
   };

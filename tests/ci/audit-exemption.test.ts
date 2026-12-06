@@ -85,6 +85,23 @@ describe('the bundle holds exactly the committed packages and never picomatch (R
     return spawnSync('node', [mjs, web, copyList ? join(web, 'bundle-packages.txt') : list], { encoding: 'utf8', timeout: 60_000 });
   }
   const PKG = 'tailwindcss/defaultTheme';
+  const PLANT_OPEN = `import { open } from '@poly/secrets/open'; export const plantedOpen = (sealed: never, binding: never) => open(sealed, binding, (p) => p.length);\n`;
+  const filesUnder = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(join(dir, d.name)) : [join(dir, d.name)])) : []);
+  /** The open path's texts found in the server output, seal()'s control, and the sealing texts found in the client output (source maps included). */
+  function openPathMarkers(w: string): { server: string[]; control: boolean; client: string[] } {
+    const text = (files: string[]) => files.filter((f) => !f.endsWith('.map')).map((f) => readFileSync(f, 'utf8')); // a source map embeds whole source files, tree-shaken code included
+    const server = text(filesUnder(join(w, 'build/server')));
+    const client = text([...filesUnder(join(w, '.svelte-kit/output/client')), ...filesUnder(join(w, 'build/client'))]);
+    expect(server.length, 'precondition: the build has server output').toBeGreaterThan(0);
+    expect(client.length, 'precondition: the build has client output').toBeGreaterThan(10);
+    const OPEN = ['credential_keyring', 'the credential keyring file is missing', 'the sealed credential did not open', 'no credential key for key_id'];
+    const SEAL_ONLY = ['the sealing public key is invalid', 'the credential binding is invalid', 'DHKEM'];
+    return {
+      server: OPEN.filter((m) => server.some((t) => t.includes(m))),
+      control: server.some((t) => t.includes('the sealing public key is invalid')),
+      client: SEAL_ONLY.filter((m) => client.some((t) => t.includes(m))),
+    };
+  }
 
   it('the real sources build to exactly the committed list, with a non-empty package record on both sides  [red if: the list rots, or the record is empty and equal to an empty list]', () => {
     const r = check();
@@ -108,15 +125,27 @@ describe('the bundle holds exactly the committed packages and never picomatch (R
       expect(client.filter((f) => readFileSync(f, 'utf8').includes(marker)), marker).toEqual([]);
       expect(server.some((s) => s.includes(marker)), `control: the server output holds ${marker}`).toBe(true);
     }
+    // POLY-64 (seceng, security-review.md "web bundle list gains @hpke", C-30): the web bundle seals and never opens. The server output holds none of the
+    // open path's texts; seal()'s own text is the control that the search is not blind. The client holds no sealing code at all.
+    const found = openPathMarkers(web);
+    expect(found.server, 'the web server output holds open-path code').toEqual([]);
+    expect(found.control, "control: the server output holds seal()'s own text").toBe(true);
+    expect(found.client, 'the client output holds sealing or HPKE code').toEqual([]);
   }, 300_000);
 
-  it('a package imported by a server file only is refused as not in the committed list  [red if: the server side is not read]', () => {
+  // Shown red in the same build (no extra build: the plant of @poly/secrets/open rides on this copy): the open-path markers appear in the server output, so the scan above can fail.
+  it('a package imported by a server file only is refused as not in the committed list; and a server file importing @poly/secrets/open puts the open path in the output, which the scan sees  [red if: the server side is not read, or the scan reads the wrong directory or the wrong markers]', () => {
     const r = check((w) => {
       writeFileSync(join(w, 'src/lib/plant-server.ts'), `import theme from '${PKG}'; export const planted = Object.keys(theme).length;\n`);
       appendFileSync(join(w, 'src/hooks.server.ts'), `\nimport { planted } from './lib/plant-server'; export const plantedServer = planted;\n`);
+      writeFileSync(join(w, 'src/lib/plant-open.ts'), PLANT_OPEN);
+      appendFileSync(join(w, 'src/hooks.server.ts'), `\nimport { plantedOpen } from './lib/plant-open'; export const plantedOpenUse = plantedOpen;\n`);
     }, 'server');
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/not in the committed list: tailwindcss/);
+    const found = openPathMarkers(web);
+    expect(found.server.length, `the planted import must put open-path text in the server output; found ${JSON.stringify(found)}`).toBeGreaterThan(0);
+    expect(found.control).toBe(true);
   }, 300_000);
 
   it('a package imported by a client-only file (hooks.client.ts) is refused too  [red if: only the server build or its maps are read]', () => {

@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -42,3 +42,11 @@ Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the 
 Two intermittent failures seen during the POLY-107 loop, neither in code that loop touched:
 - e2e `providers.spec.ts:209` (the reset page on a common password: the alert did not appear within 5 s) failed once in run 47287876601; it passed in runs 47281956510 and 47306724790 on the same branch.
 - `tests/ci/pre-pr-gitleaks.test.ts` "the pin with a leading v, and the bare pin" failed once locally while a container suite was running on the same Mac; it passed alone (16 of 16) and in the next whole run (1317 passed).
+
+### @team-lead — 2026-12-06
+
+Three follow-ups found during POLY-64, none caused by it. (1) `tests/infra/backup/uploader.test.ts:42` ("R4 the run…") races with real WAL archiving: the stack's Postgres runs the production config (`archive_mode` on, `archive_timeout` 300) and `archive-wal.sh` writes into the same `wal` spool the test plants into, so a real segment archived between `clearSpool()` and `runUploader()` adds a `verified` line (seen once: PR #199 run 47643179676, an extra `…00000001000000000000000A.age`). Fix the harness so the planted set is isolated from live archiving; qa's diagnosis was `temp/2026-12-06-qa-uploader-diagnosis.md` in its worktree. (2) `tests/ci/pre-pr-gitleaks.test.ts` "the pin with a leading v" runs 4.7 to 5.4 s against a 5 s limit in a whole `tests/ci` run on the Principal's Mac (2.7 s alone); it passes in CI. (3) seceng, POLY-64 build review (`security-review.md`, C-33): `errOf` in `packages/config/src/log.ts` reads an error's own `code` and `name` outside any try, so an Error whose getter throws makes the logger throw.
+
+### @team-lead — 2026-12-06
+
+Correction to the comment above: item (1), the uploader WAL race, was fixed inside POLY-64 after it failed two PR runs in a row (not rare: both about 7.5 minutes into the job). `tests/infra/backup/uploader.test.ts` now runs with the stack's Postgres paused, per seceng's ruling in `process/cairn/reviews/POLY-64/security-review.md` @ b39f6b11 (A1 to A4). Items (2) and (3) remain open here.

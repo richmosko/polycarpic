@@ -15,7 +15,9 @@ INSERT INTO want_tbl VALUES ('app.tx_identity','SELECT'), ('drizzle.__drizzle_mi
   -- POLY-107 (seceng P1): the ledger reads. journal_entry has no table-level row: its SELECT is column-exact (created_txid is not readable).
   ('public.entity_journal_counter','SELECT'), ('public.journal_line','SELECT'), ('public.ledger_account','SELECT'),
   -- POLY-108 (seceng S0.5): custodial_account is readable by poly_app.
-  ('public.custodial_account','SELECT');
+  ('public.custodial_account','SELECT'),
+  -- POLY-64 (seceng second batch row 4; 0038:60,69,76,83): table-level SELECT on four import tables. No UPDATE or DELETE on raw_transaction or the payload table, and none on provider_connection.
+  ('public.provider_account','SELECT'), ('public.import_batch','SELECT'), ('public.raw_transaction','SELECT'), ('public.raw_transaction_payload','SELECT');
 CREATE TEMP TABLE want_col (rel text, col text, priv text);
 INSERT INTO want_col VALUES
   ('public.entity','name','INSERT'), ('public.entity','name','UPDATE'), ('public.entity','self_user_id','INSERT'), ('public.entity','tax_classification','INSERT'),
@@ -45,7 +47,49 @@ INSERT INTO want_col VALUES
   -- POLY-108 (seceng S0.5, S3): ledger_account INSERT gains exactly three columns (7 -> 10), UPDATE stays name and parent_id; custodial_account takes 5 INSERT and name UPDATE.
   ('public.ledger_account','nature_class','INSERT'), ('public.ledger_account','custodial_account_id','INSERT'), ('public.ledger_account','tax_tag','INSERT'),
   ('public.custodial_account','entity_id','INSERT'), ('public.custodial_account','name','INSERT'), ('public.custodial_account','institution','INSERT'),
-  ('public.custodial_account','account_type','INSERT'), ('public.custodial_account','number_mask','INSERT'), ('public.custodial_account','name','UPDATE');
+  ('public.custodial_account','account_type','INSERT'), ('public.custodial_account','number_mask','INSERT'), ('public.custodial_account','name','UPDATE'),
+  -- POLY-64 (seceng second batch row 1 and 4): 0038's poly_app column grants, exactly. provider_connection has no table-level SELECT, so its seven readable columns are listed
+  -- (the four sealed ones are not); no linked_by_user_id on INSERT (RC1), no UPDATE on provider_connection (RC2); neither role gets status on raw_transaction.
+  ('public.provider_connection','id','SELECT'),
+  ('public.provider_connection','entity_id','SELECT'),
+  ('public.provider_connection','created_at','SELECT'),
+  ('public.provider_connection','provider','SELECT'),
+  ('public.provider_connection','source_type','SELECT'),
+  ('public.provider_connection','linked_by_user_id','SELECT'),
+  ('public.provider_connection','link_health','SELECT'),
+  ('public.provider_connection','entity_id','INSERT'),
+  ('public.provider_connection','provider','INSERT'),
+  ('public.provider_connection','source_type','INSERT'),
+  ('public.provider_connection','enc','INSERT'),
+  ('public.provider_connection','ciphertext','INSERT'),
+  ('public.provider_connection','key_id','INSERT'),
+  ('public.provider_connection','alg_version','INSERT'),
+  ('public.provider_account','entity_id','INSERT'),
+  ('public.provider_account','connection_id','INSERT'),
+  ('public.provider_account','provider_account_ref','INSERT'),
+  ('public.provider_account','name','INSERT'),
+  ('public.provider_account','number_mask','INSERT'),
+  ('public.provider_account','custodial_account_id','UPDATE'),
+  ('public.provider_account','tracked','UPDATE'),
+  ('public.import_batch','entity_id','INSERT'),
+  ('public.import_batch','connection_id','INSERT'),
+  ('public.import_batch','status','INSERT'),
+  ('public.import_batch','range_from','INSERT'),
+  ('public.import_batch','range_to','INSERT'),
+  ('public.raw_transaction','entity_id','INSERT'),
+  ('public.raw_transaction','connection_id','INSERT'),
+  ('public.raw_transaction','batch_id','INSERT'),
+  ('public.raw_transaction','provider_account_id','INSERT'),
+  ('public.raw_transaction','posted_date','INSERT'),
+  ('public.raw_transaction','amount','INSERT'),
+  ('public.raw_transaction','currency','INSERT'),
+  ('public.raw_transaction','payee','INSERT'),
+  ('public.raw_transaction','memo','INSERT'),
+  ('public.raw_transaction','provider_txn_id','INSERT'),
+  ('public.raw_transaction','dedup_hash','INSERT'),
+  ('public.raw_transaction_payload','raw_transaction_id','INSERT'),
+  ('public.raw_transaction_payload','entity_id','INSERT'),
+  ('public.raw_transaction_payload','payload','INSERT');
 
 CREATE FUNCTION pg_temp.tbl_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
@@ -86,31 +130,33 @@ SELECT is((SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.r
   AND (has_sequence_privilege('poly_app', c.oid, 'USAGE') OR has_sequence_privilege('poly_app', c.oid, 'SELECT') OR has_sequence_privilege('poly_app', c.oid, 'UPDATE'))), 0,
   'effective: poly_app holds no sequence privilege in public, app, drizzle');
 
--- EFFECTIVE EXECUTE over every function in public, app, drizzle (PUBLIC included): exactly the twelve (seceng F2; RC1 adds app.my_second_step, POLY-129 R1 app.my_entity_members).
+-- EFFECTIVE EXECUTE over every function in public, app, drizzle (PUBLIC included): exactly the thirteen (POLY-64 adds app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer); seceng F2; RC1 adds app.my_second_step, POLY-129 R1 app.my_entity_members).
 CREATE TEMP TABLE want_fn (sig text);
 INSERT INTO want_fn VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.visible_entities()'), ('app.owner_count(uuid)'),
   ('app.second_step_required()'), ('app.enter_session(text)'), ('app.my_sessions()'), ('app.recent_auth_ok()'), ('app.revoke_my_session(uuid)'), ('app.my_second_step()'), ('app.my_entity_members()'),
   -- POLY-174 R1 and A1: the offer definers
   ('app.issue_invitation(uuid,text,text)'), ('app.issue_offer(uuid,uuid,text)'), ('app.withdraw_invitation(uuid)'), ('app.accept_offer(uuid)'), ('app.decline_offer(uuid)'),
-  ('app.my_offers()'), ('app.my_offer_by_token(bytea)'), ('app.entity_invitations()'), ('app.my_notices()');
+  ('app.my_offers()'), ('app.my_offer_by_token(bytea)'), ('app.entity_invitations()'), ('app.my_notices()'),
+  -- POLY-64 K33: the one new function the web may execute (seceng second batch row 4)
+  ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)');
 CREATE FUNCTION pg_temp.fn_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
     SELECT p.oid::regprocedure::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname IN ('public','app','drizzle') AND has_function_privilege('poly_app', p.oid, 'EXECUTE') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
     EXCEPT SELECT to_regprocedure(sig)::text FROM want_fn WHERE to_regprocedure(sig) IS NOT NULL) q $f$;
-SELECT is(pg_temp.fn_extra(), '{}'::text[], 'effective: poly_app executes no function outside the twelve (PUBLIC included; enter_asserted_user and every enter_* but enter_session are out)');
+SELECT is(pg_temp.fn_extra(), '{}'::text[], 'effective: poly_app executes no function outside the thirteen (PUBLIC included; enter_asserted_user and every enter_* but enter_session are out)');
 SELECT is((SELECT array_agg(sig ORDER BY sig) FROM want_fn WHERE to_regprocedure(sig) IS NULL OR NOT has_function_privilege('poly_app', to_regprocedure(sig), 'EXECUTE')), NULL::text[],
-  'effective: poly_app executes every one of the twelve (a missing or ungranted function is listed)');
+  'effective: poly_app executes every one of the thirteen (a missing or ungranted function is listed)');
 SELECT is(to_regprocedure('app.enter_asserted_user(uuid, uuid)')::text, NULL, 'app.enter_asserted_user does not exist (dropped, so a grant can never bring it back)');
 
 -- Granted to the role itself (the second reading).
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_table_grants WHERE grantee='poly_app'),
-  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification'],
+  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.import_batch','public.journal_line','public.ledger_account','public.membership','public.notification','public.provider_account','public.raw_transaction','public.raw_transaction_payload'],
   'granted: table grants name only the tenant tables, the ledger reads, tx_identity and __drizzle_migrations');
-SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations')),
-  ARRAY['public.entity_type','public.invitation','public.journal_entry'], 'granted: column grants beyond the table-level ones are on entity_type, invitation and journal_entry only (no BetterAuth table, no email_challenge)');
+SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations','public.import_batch','public.provider_account','public.raw_transaction','public.raw_transaction_payload')),
+  ARRAY['public.entity_type','public.invitation','public.journal_entry','public.provider_connection'], 'granted: column grants beyond the table-level ones are on entity_type, invitation, journal_entry and provider_connection (POLY-64) only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
-  ARRAY['app.accept_offer','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.my_entity_members','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.owner_count','app.recent_auth_ok','app.revoke_my_session','app.second_step_required','app.visible_entities','app.withdraw_invitation'],
+  ARRAY['app.accept_offer','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.mint_job_grant','app.my_entity_members','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.owner_count','app.recent_auth_ok','app.revoke_my_session','app.second_step_required','app.visible_entities','app.withdraw_invitation'],
   'granted: routine_privileges lists exactly these functions (POLY-174 adds nine)');
 SELECT is((SELECT array_agg(schemaname||'.'||tablename||' '||policyname ORDER BY 1) FROM pg_policies WHERE 'poly_app' = ANY (roles) AND tablename IN ('email_challenge','session','user','account','verification','two_factor','passkey','session_handle','sign_in_record','second_step_streak')), NULL::text[],
   'no policy naming poly_app on email_challenge or any BetterAuth table (email_challenge_own is dropped)');

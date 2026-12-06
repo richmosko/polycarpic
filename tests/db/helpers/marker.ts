@@ -10,6 +10,7 @@ export const asUserSql = (uid: string, db: string): string =>
 /** POLY-149: a poly_auth transaction's entry (enter_auth_session) from a live session made here, for scripts run as poly_auth. */
 export const asAuthSql = (uid: string, db: string): string =>
   `\nSELECT app.enter_auth_session($1) \\bind '${sessionWithHandle(db, uid).token}' \\g /dev/null\n`;
-export const asJobSql = (job: string, entity: string, connection: string): string =>
-  `\nSELECT app.enter_job($1, $2, $3) \\bind '${job}' '${entity}' '${connection}' \\g /dev/null\n`;
+/** POLY-64: the grant is the fourth bind, a bytea sent in hex text form (psql has no NULL parameter, so a null grant is tested through node-pg). */
+export const asJobSql = (job: string, entity: string, connection: string, grant: Uint8Array): string =>
+  `\nSELECT app.enter_job($1, $2, $3, $4) \\bind '${job}' '${entity}' '${connection}' '\\x${Buffer.from(grant).toString('hex')}' \\g /dev/null\n`;
 export const newUserSql = (uid: string): string => `\nSELECT app.enter_new_user($1) \\bind '${uid}' \\g /dev/null\n`;

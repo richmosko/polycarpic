@@ -127,6 +127,7 @@ describe('BindingInvalid at seal (S3.3), before the recipient and before crypto'
       [{ ...bindingA, connection_id: 'ABCDEF00-0000-4000-8000-000000000001' }, 'k1', 'connection_id'],
       [{ ...bindingA, entity_id: 'x' }, 'k1', 'entity_id'],
       [{ ...bindingA, provider: 'Plaid' }, 'k1', 'provider'],
+      [{ ...bindingA, purpose: 'X' }, 'k1', 'purpose'],
       [bindingA, 'K1', 'key_id'],
     ];
     for (const [b, key_id, field] of cases) {

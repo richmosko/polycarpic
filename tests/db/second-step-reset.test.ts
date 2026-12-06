@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ROOT, server, url } from './helpers/pg';
 import { ENTER_SESSION, sessionWithHandle } from './helpers/handle';
 import { codeOf, fixture, pgmod, fails, msgOf } from './helpers/second-step';
-import { BASE_GRANTS as PRE_OFFERS, RESET_CODE_GRANTS, grantSnapshot, withOffers } from './helpers/grants';
+import { BASE_GRANTS as PRE_OFFERS, IMPORT_GRANTS, RESET_CODE_GRANTS, grantSnapshot, withOffers } from './helpers/grants';
 
 // POLY-174: the base is the earlier snapshot with 0031's ruled changes (helpers/grants.ts OFFER_GRANTS).
 const BASE_GRANTS = withOffers(PRE_OFFERS);
@@ -456,11 +456,12 @@ describe('POLY-169 R10: a reset by hand-typed SQL', () => {
 });
 
 describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege snapshot changes by exactly the ruled entries', () => {
-  const want = [...BASE_GRANTS, ...RESET_CODE_GRANTS].sort();
+  const RULED = [...RESET_CODE_GRANTS, ...IMPORT_GRANTS]; // POLY-169 R9 and POLY-64 (38 import entries)
+  const want = [...BASE_GRANTS, ...RULED].sort();
   const diff = (now: string[]) => ({ added: now.filter((x) => !BASE_GRANTS.includes(x)).sort(), removed: BASE_GRANTS.filter((x) => !now.includes(x)) });
   it('R9 [red]: poly_operator, poly_worker and poly_govern hold what they held, plus poly_govern on app.reset_code and app.confirm_reset_code (tables, columns, sequences, routines, schemas, memberships) [red if: the migration grants or revokes anything else]', () => {
     const now = grantSnapshot(cloneMigrated());
-    expect(diff(now)).toEqual({ added: [...RESET_CODE_GRANTS].sort(), removed: [] });
+    expect(diff(now)).toEqual({ added: [...RULED].sort(), removed: [] });
     expect(now).toEqual(want);
   });
   it('R9 [red]: no runtime login role holds any privilege on app.reset_code, at table or column level [red if: any role but poly_govern can reach the table]', () => {
@@ -473,7 +474,7 @@ describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege s
   it('R9 [red]: a planted grant on app.reset_code to a second role is named by the snapshot [red if: the snapshot cannot see it]', () => {
     const planted = cloneMigrated();
     must('GRANT SELECT ON app.reset_code TO poly_operator', planted);
-    expect(diff(grantSnapshot(planted)).added).toEqual([...RESET_CODE_GRANTS, 'poly_operator table app.reset_code [SELECT]'].sort());
+    expect(diff(grantSnapshot(planted)).added).toEqual([...RULED, 'poly_operator table app.reset_code [SELECT]'].sort());
   });
   it('A3.2: a planted SELECT (password) on public.account for poly_govern is named: it reads has_password and never the hash [red if: the snapshot cannot see a column grant]', () => {
     const planted = cloneMigrated();
@@ -523,7 +524,7 @@ describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege s
     const planted = cloneMigrated();
     must(`GRANT SELECT ON app.mail_outbox TO poly_operator; GRANT UPDATE (name) ON public."user" TO poly_worker;
       GRANT EXECUTE ON FUNCTION app.reset_second_step(text) TO poly_worker; GRANT CREATE ON SCHEMA app TO poly_govern`, planted);
-    expect(diff(grantSnapshot(planted)).added.filter((x) => !RESET_CODE_GRANTS.includes(x)).sort()).toEqual([
+    expect(diff(grantSnapshot(planted)).added.filter((x) => !RESET_CODE_GRANTS.includes(x) && !IMPORT_GRANTS.includes(x)).sort()).toEqual([
       'poly_govern schema app [CREATE USAGE]',
       'poly_operator table app.mail_outbox [SELECT]',
       'poly_worker column public.user.name [UPDATE]',

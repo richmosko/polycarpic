@@ -449,6 +449,10 @@ importers:
       '@poly/secrets':
         specifier: workspace:*
         version: link:../secrets
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
 
   packages/ledger:
     dependencies:

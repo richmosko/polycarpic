@@ -54,7 +54,7 @@ describe('forced actor (C-23, A-5)', () => {
   it('a marker of kind signup, auth or system:<job> is refused in this loop: 42501 "journal entries need a signed-in user"', async () => {
     acc();
     for (const kind of ['signup', 'auth', 'system:nightly']) {
-      const c = await openSuper(f.db, M, kind);
+      const c = await openSuper(f.db, M, kind, undefined, f.S.entity);
       try { expect(await failOf(c.q(entry(f.S.entity))), kind).toMatchObject({ code: '42501', message: NO_ACTOR }); } finally { await c.end(); }
     }
   });

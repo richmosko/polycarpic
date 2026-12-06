@@ -59,7 +59,7 @@ describe('N1: the definer result must be a string', () => {
     it(`withSystem: ${name} fails the same way  [red if: markedOf is removed or unchecked]`, async () => {
       enterRow = row as Record<string, unknown> | undefined;
       let ran = false;
-      const x = await withSystem('qa_job', { entityId: E, connectionId: null }, async () => { ran = true; }).then(() => null, (e: unknown) => e as Error);
+      const x = await withSystem('qa_job', { entityId: E, connectionId: null }, new Uint8Array(32).fill(7), async () => { ran = true; }).then(() => null, (e: unknown) => e as Error);
       expect(x?.name).toBe('IdentityMarkerLost');
       expect(ran).toBe(false);
       expect(sent.some((t) => /^COMMIT/.test(t))).toBe(false);

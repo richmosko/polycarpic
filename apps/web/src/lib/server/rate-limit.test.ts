@@ -1,4 +1,5 @@
 // POLY-174 R3, seceng O6: the offer routes' limits. Titles end [red if: <mutation>].
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createRateLimiter, PER_ACCOUNT, PER_ADDRESS, WINDOW_MS } from './rate-limit.ts';
 
@@ -49,5 +50,23 @@ describe('the offer rate limiter', () => {
     expect(limiter.take('decline', 'u1', '10.0.0.1')).toBe(false);
     t.at += WINDOW_MS;
     expect(limiter.take('decline', 'u1', '10.0.0.1')).toBe(true);
+  });
+});
+
+// POLY-64 (arch-ruling §6): the link and map routes call limit('link', ...) and limit('map', ...). Each is its own action with its own 10-per-account bucket.
+describe('the link and map actions', () => {
+  it("LimitedAction names 'link' and 'map' [red if: the routes would have to cast, or share another action's bucket]", () => {
+    const src = readFileSync(new URL('./rate-limit.ts', import.meta.url), 'utf8');
+    const union = /export type LimitedAction = ([^;]+);/.exec(src)?.[1] ?? '';
+    for (const a of ['link', 'map']) expect(union, a).toContain(`'${a}'`);
+  });
+  it('link and map each admit 10 per account and refuse the 11th, independently of each other and of send [red if: they share a bucket]', () => {
+    const { limiter } = clock();
+    for (let i = 0; i < PER_ACCOUNT; i++) expect(limiter.take('link' as never, 'u1', '10.0.0.1'), `link ${i}`).toBe(true);
+    expect(limiter.take('link' as never, 'u1', '10.0.0.1')).toBe(false);
+    expect(limiter.take('map' as never, 'u1', '10.0.0.2'), 'map has its own bucket').toBe(true);
+    expect(limiter.take('send', 'u1', '10.0.0.3'), 'send has its own bucket').toBe(true);
+    for (let i = 1; i < PER_ACCOUNT; i++) limiter.take('map' as never, 'u1', '10.0.0.2');
+    expect(limiter.take('map' as never, 'u1', '10.0.0.2')).toBe(false);
   });
 });

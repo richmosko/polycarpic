@@ -51,7 +51,9 @@ WITH logins AS (
          -- POLY-169 R9: the reset draws the read-out code (proof: tests/db/second-step-reset.test.ts R1)
          ('app.reset_second_step(text)', 'app.reset_code')
 ), def137(sig, owner, exec) AS (
-  VALUES ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
+  VALUES ('app.enter_job(text,uuid,uuid,bytea)', 'poly_authz', 'poly_worker'), ('app.job_schedule(text)', 'poly_authz', 'poly_worker'),
+         ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app'), -- POLY-64 (seceng add1dc63)
+         ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
          ('app.claim_mail()', 'poly_govern', 'poly_worker'), ('app.arm_hold_cancel(uuid,bytea)', 'poly_govern', 'poly_worker'),
          ('app.mail_sent(uuid)', 'poly_govern', 'poly_worker'), ('app.mail_failed(uuid,integer)', 'poly_govern', 'poly_worker'),
          ('app.purge_mail_outbox()', 'poly_purge', 'poly_worker'),
@@ -90,7 +92,9 @@ WITH logins AS (
          -- POLY-174: the offers' definers (an invitation is written through these alone)
          ('app.issue_invitation(uuid,text,text)'), ('app.issue_offer(uuid,uuid,text)'), ('app.withdraw_invitation(uuid)'),
          ('app.accept_offer(uuid)'), ('app.decline_offer(uuid)'), ('app.my_offers()'), ('app.my_offer_by_token(bytea)'),
-         ('app.entity_invitations()'), ('app.my_notices()')
+         ('app.entity_invitations()'), ('app.my_notices()'),
+         -- POLY-64 K33: the one definer poly_app calls to mint a job grant (RC13: a fresh step-up, kind session)
+         ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)')
 ), member_want(m, r, inh, st, adm) AS (
   -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the seven definer-owner roles
   -- (inherit false, set true, admin false); poly_backup holds pg_read_all_data (its inherit and set are not compared).

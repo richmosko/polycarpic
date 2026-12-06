@@ -10,6 +10,8 @@ import { cloneMigrated, dbEnv } from './helpers/api';
 import { DB_PKG, psql, server, url } from './helpers/pg';
 import { must } from './helpers/sql';
 import { ENTER_SESSION, handleFor } from './helpers/handle';
+import { seedConnection } from './helpers/import';
+import { seedGrant } from './helpers/job';
 
 const pgmod = createRequire(join(DB_PKG, 'package.json'))('pg');
 const U = '00000000-0000-4000-8000-0000000147b1';
@@ -17,6 +19,10 @@ const V = '00000000-0000-4000-8000-0000000147b2'; // the victim: no test ever en
 const W = '00000000-0000-4000-8000-0000000147b3';
 const S = '00000000-0000-4000-8000-0000000147c1';
 const E = '00000000-0000-4000-8000-0000000147e1';
+// POLY-64: a job now enters with a grant for (entity, connection), and only import_poll is on K2's list. The seeded job_targets body below is keyed
+// on the connection: C answers the linker U, CTWO two principals, CNULL a null principal, CNONE no row. Each connection has its own seeded grant.
+let C = ''; let CTWO = ''; let CNULL = ''; let CNONE = '';
+let GR: Buffer; let GTWO: Buffer; let GNULL: Buffer; let GNONE: Buffer;
 const NOT_ALONE = 'an identity definer must be called on its own';
 const HAS_ID = 'this transaction already has an identity';
 const FIRST_WRITE = 'the identity marker must be the first write of its transaction';
@@ -60,10 +66,24 @@ async function inTx<T>(role: string | null, fn: (c: any) => Promise<T>): Promise
 beforeAll(async () => {
   db = cloneMigrated();
   must(`INSERT INTO public."user" (id, name, email, email_verified) VALUES ('${U}', 'U', 'u147@qa.test', true), ('${V}', 'V', 'v147@qa.test', true), ('${W}', 'W', 'w147@qa.test', true)`, db);
-  jobTargets(`select '${E}'::uuid, '${U}'::uuid, null::uuid where job = 'qa_job'
-    union all select '${E}'::uuid, '${U}'::uuid, null::uuid where job = 'qa_two'
-    union all select '${E}'::uuid, '${V}'::uuid, null::uuid where job = 'qa_two'
-    union all select '${E}'::uuid, null::uuid, null::uuid where job = 'qa_nullp'`);
+  // The entity E is persistent for the job cases (a connection and its grant reference it). It is made as the seat() below makes it: under a
+  // session marker and a second step, which are then removed so no other test sees them.
+  const mk = psql(`BEGIN;
+    INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${U}', true);
+    UPDATE public."user" SET two_factor_enabled = true WHERE id = '${U}';
+    INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');
+    INSERT INTO public.entity (id, type_id, name, tax_classification) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-147-job', 'business_pass_through');
+    DELETE FROM app.tx_identity WHERE xid = pg_current_xact_id();
+    DELETE FROM public.two_factor WHERE user_id = '${U}';
+    UPDATE public."user" SET two_factor_enabled = false WHERE id = '${U}';
+    COMMIT;`, db);
+  if (!mk.ok) throw new Error(`fixture entity: ${mk.err}`);
+  C = seedConnection(db, E, U); CTWO = seedConnection(db, E, U); CNULL = seedConnection(db, E, U); CNONE = seedConnection(db, E, U);
+  GR = seedGrant(db, E, C); GTWO = seedGrant(db, E, CTWO); GNULL = seedGrant(db, E, CNULL); GNONE = seedGrant(db, E, CNONE);
+  jobTargets(`select '${E}'::uuid, '${U}'::uuid, '${C}'::uuid where job = 'import_poll'
+    union all select '${E}'::uuid, '${U}'::uuid, '${CTWO}'::uuid where job = 'import_poll'
+    union all select '${E}'::uuid, '${V}'::uuid, '${CTWO}'::uuid where job = 'import_poll'
+    union all select '${E}'::uuid, null::uuid, '${CNULL}'::uuid where job = 'import_poll'`);
   vi.resetModules();
   dbm = await import('../../packages/db/src/index.ts');
   st = await import('../../packages/db/src/startup.ts');
@@ -79,7 +99,7 @@ afterAll(async () => { await st?.close?.(); });
 const tenant = <T>(id: string, fn: (tx: any) => Promise<T>) => dbm.withSession(handleFor(db, id, S), fn);
 /** POLY-149: the tenant entry's canonical call, with a live handle for `id`. */
 const enterAsUser = (c: any, id: string) => q(c, ENTER_SESSION, [handleFor(db, id)]);
-const system = <T>(job: string, fn: (tx: any) => Promise<T>) => dbm.withSystem(job, { entityId: E, connectionId: null }, fn);
+const system = <T>(job: string, fn: (tx: any) => Promise<T>, conn: string = C, grant: Uint8Array = GR) => dbm.withSystem(job, { entityId: E, connectionId: conn }, grant, fn);
 const rows = async (tx: any, text: string) => (await dba.clientOf(tx).query(text)).rows;
 const raw = (text: string) => dbm.sql.raw(text);
 
@@ -94,16 +114,16 @@ describe('R2 the exact-call check: an identity definer answers only its own call
     expect(r).toEqual({ user_id: V, kind: 'session' });
   });
   // The shapes enter_session refuses (second item, subselect, literal, DO block) are pinned in session-handle-enter.test.ts.
-  it('enter_job refuses the same shapes as poly_worker, and its canonical call succeeds (kind system:qa_job)  [red if: enter_job lacks the check]', async () => {
+  it('enter_job refuses the same shapes as poly_worker, and its canonical call succeeds (kind system:import_poll)  [red if: enter_job lacks the check]', async () => {
     const ok = await inTx('poly_worker', async (c) => {
-      await q(c, 'SELECT app.enter_job($1, $2, $3)', ['qa_job', E, null]);
+      await q(c, 'SELECT app.enter_job($1, $2, $3, $4)', ['import_poll', E, C, GR]);
       return (await q(c, `SELECT user_id::text, kind FROM app.tx_identity WHERE xid = pg_current_xact_id_if_assigned()`)).rows[0];
     });
-    expect(ok).toEqual({ user_id: U, kind: 'system:qa_job' });
+    expect(ok).toEqual({ user_id: U, kind: 'system:import_poll' });
     for (const run of [
-      (c: any) => q(c, 'SELECT app.enter_job($1, $2, $3), 1', ['qa_job', E, null]),
-      (c: any) => q(c, `SELECT app.enter_job('qa_job', '${E}', NULL)`),
-      (c: any) => q(c, 'SELECT * FROM (SELECT app.enter_job($1, $2, $3)) s', ['qa_job', E, null]),
+      (c: any) => q(c, 'SELECT app.enter_job($1, $2, $3, $4), 1', ['import_poll', E, C, GR]),
+      (c: any) => q(c, `SELECT app.enter_job('import_poll', '${E}', '${C}', '\\x00'::bytea)`),
+      (c: any) => q(c, 'SELECT * FROM (SELECT app.enter_job($1, $2, $3, $4)) s', ['import_poll', E, C, GR]),
     ]) {
       const x = await inTx('poly_worker', (c) => fails(run(c)));
       expect(codeOf(x), msgOf(x)).toBe('42501');
@@ -131,7 +151,7 @@ describe('R2 the exact-call check: an identity definer answers only its own call
   it('a null argument is refused 22004 identity is required, and a bad job name 22023  [red if: the argument checks are missing]', async () => {
     const y = await inTx('poly_app', (c) => fails(q(c, ENTER_SESSION, [null])));
     expect(codeOf(y)).toBe('22004');
-    const z = await inTx('poly_worker', (c) => fails(q(c, 'SELECT app.enter_job($1, $2, $3)', ['Bad-Name', E, null])));
+    const z = await inTx('poly_worker', (c) => fails(q(c, 'SELECT app.enter_job($1, $2, $3, $4)', ['Bad-Name', E, C, GR])));
     expect(codeOf(z), msgOf(z)).toBe('22023');
     expect(msgOf(z)).toContain('invalid job name');
   });
@@ -178,7 +198,7 @@ describe('(iii) every enter_* refuses when a marker already exists; the tenant e
       const a = await attempt(mark, 'poly_app', ENTER_SESSION, [handleFor(db, V)]);
       expect(codeOf(a), msgOf(a)).toBe('42501');
       expect(msgOf(a)).toContain(HAS_ID);
-      const j = await attempt(mark, 'poly_worker', 'SELECT app.enter_job($1, $2, $3)', ['qa_job', E, null]);
+      const j = await attempt(mark, 'poly_worker', 'SELECT app.enter_job($1, $2, $3, $4)', ['import_poll', E, C, GR]);
       expect(codeOf(j), msgOf(j)).toBe('42501');
       expect(msgOf(j)).toContain(HAS_ID);
       const id = uid();
@@ -299,7 +319,7 @@ describe('K1 readers see only their own transaction\'s row; the read side never 
     expect(unmarked).toBe(0);
     const marked = await tenant(W, async (tx) => Number((await rows(tx, 'SELECT count(*) AS n FROM app.tx_identity'))[0].n));
     expect(marked).toBe(1);
-    const worker = await system('qa_job', async (tx) => Number((await rows(tx, 'SELECT count(*) AS n FROM app.tx_identity'))[0].n));
+    const worker = await system('import_poll', async (tx) => Number((await rows(tx, 'SELECT count(*) AS n FROM app.tx_identity'))[0].n));
     expect(worker).toBe(1);
   });
   it('BEGIN READ ONLY, a forged setting: current_user_id() is NULL with no error, and no transaction id was assigned  [red if: the body calls pg_current_xact_id(), or reads the setting]', async () => {
@@ -315,15 +335,15 @@ describe('K1 readers see only their own transaction\'s row; the read side never 
 
 // ---------------------------------------------------------------- the wrappers, and each definer's kind
 describe('J1/J3 the wrappers write the marker, each definer its own kind', () => {
-  it('withSession kind is session; withSystem kind is system:qa_job with the principal from job_targets  [red if: a wrapper or definer takes the kind from the caller, or withSystem names a user]', async () => {
+  it('withSession kind is session; withSystem kind is system:import_poll with the principal from job_targets  [red if: a wrapper or definer takes the kind from the caller, or withSystem names a user]', async () => {
     expect(await tenant(U, async (tx) => (await rows(tx, `SELECT user_id::text u, session_id::text s, kind FROM app.tx_identity WHERE xid = pg_current_xact_id_if_assigned()`))[0])).toEqual({ u: U, s: S, kind: 'session' });
-    expect(await system('qa_job', async (tx) => (await rows(tx, `SELECT user_id::text u, session_id::text s, kind FROM app.tx_identity WHERE xid = pg_current_xact_id_if_assigned()`))[0])).toEqual({ u: U, s: null, kind: 'system:qa_job' });
+    expect(await system('import_poll', async (tx) => (await rows(tx, `SELECT user_id::text u, session_id::text s, kind FROM app.tx_identity WHERE xid = pg_current_xact_id_if_assigned()`))[0])).toEqual({ u: U, s: null, kind: 'system:import_poll' });
   });
   it('zero rows, two rows, or a null principal from job_targets is NoPrincipalError and the callback never runs  [red if: enter_job takes the first row, or the P0002 is not rethrown]', async () => {
-    for (const job of ['qa_none', 'qa_two', 'qa_nullp']) {
+    for (const [name, conn, grant] of [['no row', CNONE, GNONE], ['two rows', CTWO, GTWO], ['a null principal', CNULL, GNULL]] as const) {
       let ran = false;
-      const x = await fails(system(job, async () => { ran = true; }));
-      expect(x?.name, `${job}: ${msgOf(x)}`).toBe('NoPrincipalError');
+      const x = await fails(system('import_poll', async () => { ran = true; }, conn, grant));
+      expect(x?.name, `${name}: ${msgOf(x)}`).toBe('NoPrincipalError');
       expect(ran).toBe(false);
     }
   });
@@ -337,14 +357,14 @@ describe('J1/J3 the wrappers write the marker, each definer its own kind', () =>
     const seat = (kind: string) => psql(`BEGIN;
       INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${U}', true);
       UPDATE public."user" SET two_factor_enabled = true WHERE id = '${U}';
-      INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, '${kind}');
+      INSERT INTO app.tx_identity (xid, user_id, session_id, kind${kind.startsWith('system:') ? ', job_entity_id, job_connection_id' : ''}) VALUES (pg_current_xact_id(), '${U}', NULL, '${kind}'${kind.startsWith('system:') ? `, '${E}', '${C}'` : ''});
       SELECT set_config('app.actor', 'forged', true);
       INSERT INTO public.entity (id, type_id, name, tax_classification) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-147-${kind.replace(/\W/g, '')}', 'business_pass_through') ON CONFLICT DO NOTHING;
       INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${W}', 'viewer') ON CONFLICT DO NOTHING;
       SELECT actor FROM public.audit_event WHERE subject_user_id = '${W}' AND kind = 'membership.created'; ROLLBACK;`, db);
-    const job = seat('system:qa_job');
+    const job = seat('system:import_poll');
     expect(job.ok, job.err).toBe(true);
-    expect(job.rows.flat()).toContain('system:qa_job');
+    expect(job.rows.flat()).toContain('system:import_poll');
     const web = seat('session');
     expect(web.ok, web.err).toBe(true);
     expect(web.rows.flat()).toContain('user');
@@ -368,12 +388,12 @@ describe('S6 the commit check, and S1 a statement cannot leave the transaction',
     expect(Number(must(`SELECT count(*) FROM public.entity WHERE name = 'qa-147-s6'`, db).rows[0]![0])).toBe(0);
   });
   it('the same for withSystem  [red if: the check is only in withSession]', async () => {
-    const x = await fails(system('qa_job', async (tx) => { await tx.execute(raw('COMMIT')); }));
+    const x = await fails(system('import_poll', async (tx) => { await tx.execute(raw('COMMIT')); }));
     expect(x?.name, msgOf(x)).toBe('IdentityMarkerLost');
   });
   it('happy path: nothing is thrown when the transaction that carried the marker commits  [red if: the check compares the wrong id]', async () => {
     await expect(tenant(U, async (tx) => rows(tx, 'SELECT 1'))).resolves.toBeDefined();
-    await expect(system('qa_job', async (tx) => rows(tx, 'SELECT 1'))).resolves.toBeDefined();
+    await expect(system('import_poll', async (tx) => rows(tx, 'SELECT 1'))).resolves.toBeDefined();
   });
   it('S1(a) DO $$BEGIN COMMIT; END$$ inside a drizzle savepoint is refused 42501 (no plpgsql for poly_app); the user is still in context afterwards  [red if: poly_app can run DO]', async () => {
     const got = await tenant(U, async (tx) => {
@@ -441,7 +461,7 @@ describe('(i) every poly_app and poly_worker query is extended: a two-statement 
     it(`(a) the wrappers: ${JSON.stringify(s)} through withSession, withSystem and withOperatorTx  [red if: a pool still sends simple-protocol queries]`, async () => {
       const t = await fails(tenant(U, (tx) => tx.execute(raw(s))));
       expect(codeOf(t), msgOf(t)).toBe('42601');
-      const w = await fails(system('qa_job', (tx) => tx.execute(raw(s))));
+      const w = await fails(system('import_poll', (tx) => tx.execute(raw(s))));
       expect(codeOf(w), msgOf(w)).toBe('42601');
       const o = await fails(dbo.withOperatorTx((tx: any) => tx.execute(raw(s))));
       expect(codeOf(o), msgOf(o)).toBe('42601');

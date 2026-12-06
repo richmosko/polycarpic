@@ -8,6 +8,7 @@ import { seedInvitation, tokenHash } from './helpers/invitation';
 import { asUserSql, newUserSql } from './helpers/marker';
 import { must, psql, psqlSession } from './helpers/pg';
 import { handleFor, withHandle } from './helpers/handle';
+import { seedJobTarget } from './helpers/job';
 
 let e: Env;
 beforeAll(async () => { e = await boot(); });
@@ -194,11 +195,14 @@ describe('condition 14: the step is not on the db index or db/auth, nor on the t
     const u = must(`INSERT INTO public."user" (name, email) VALUES ('T', 't-${uid()}@qa.test') RETURNING id`, e.db).rows[0]![0]!;
     const has = await e.dbm.withSession(handleFor(e.db, u, '00000000-0000-4000-8000-0000000000e2'), async (tx: any) => 'enterNewUser' in tx || typeof tx.enterNewUser !== 'undefined');
     expect(has).toBe(false);
-    // withSystem: M1's job_targets returns no rows, so (as wrappers.test.ts does) the superuser replaces its body in THIS database only
-    const target = { entityId: '33333333-3333-4333-8333-333333333333', connectionId: null };
+    // withSystem: POLY-64 needs a real entity, a connection linked by `u` and its grant; the superuser replaces job_targets' body in THIS database only
+    // so the principal resolves without a membership (as wrappers.test.ts does)
+    const entityId = '33333333-3333-4333-8333-333333333333';
+    const seeded = seedJobTarget(e.db, entityId, u);
+    const target = { entityId, connectionId: seeded.connectionId };
     must(`CREATE OR REPLACE FUNCTION app.job_targets(job text) RETURNS TABLE (entity_id uuid, principal_user_id uuid, connection_id uuid)
-      LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ select '${target.entityId}'::uuid, '${u}'::uuid, null::uuid $$`, e.db);
-    const sysHas = await e.dbm.withSystem('qa_job', target, async (tx: any) => 'enterNewUser' in tx || typeof tx.enterNewUser !== 'undefined');
+      LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ select '${target.entityId}'::uuid, '${u}'::uuid, '${target.connectionId}'::uuid $$`, e.db);
+    const sysHas = await e.dbm.withSystem('import_poll', target, seeded.grant, async (tx: any) => 'enterNewUser' in tx || typeof tx.enterNewUser !== 'undefined');
     expect(sysHas, 'a withSystem Tx has no enterNewUser').toBe(false);
     // control, so this cannot pass on a missing step everywhere: the context-free handle has it
     let ctlHas = false;

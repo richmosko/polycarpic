@@ -35,8 +35,8 @@ SELECT is((SELECT array_agg(p.proname::text || ':' || p.provolatile::text || ':'
 SELECT is((SELECT array_agg(g ORDER BY g COLLATE "C") FROM (SELECT p.proname::text || '=>' || pg_get_userbyid(a.grantee) AS g
     FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
     WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('has_role', 'visible_entities', 'owner_count') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner) x),
-  ARRAY['has_role=>poly_app', 'has_role=>poly_journal', 'has_role=>poly_worker', 'owner_count=>poly_app', 'owner_count=>poly_worker', 'visible_entities=>poly_app', 'visible_entities=>poly_worker'],
-  'EXECUTE on the three goes to poly_app and poly_worker only, not PUBLIC');
+  ARRAY['has_role=>poly_app', 'has_role=>poly_journal', 'has_role=>poly_worker', 'owner_count=>poly_app', 'visible_entities=>poly_app'],
+  'EXECUTE: has_role to poly_app, poly_journal and poly_worker; owner_count and visible_entities to poly_app only (K35)');
 
 -- membership is read by the definers through a role-targeted policy
 SELECT is((SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = 'public.membership'::regclass AND p.polcmd = 'r'
@@ -65,7 +65,7 @@ SELECT is((SELECT array_agg(c.relname::text || '.' || p.proname::text ORDER BY c
   ARRAY['audit_event.refuse_change', 'entity.check_entity', 'entity.seat_creator', 'invitation.gate_owner_changes', 'membership.audit_membership', 'membership.gate_owner_changes', 'membership.keep_an_owner'],
   'check_entity, seat_creator, gate_owner_changes (membership and invitation), audit_membership, keep_an_owner and refuse_change are attached');
 SELECT is((SELECT count(*)::int FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
-    WHERE NOT t.tgisinternal AND p.proname = 'refuse_truncate' AND (t.tgtype & 32) = 32 AND (t.tgtype & 1) = 0 AND (t.tgtype & 2) = 2), 26, 'BEFORE TRUNCATE statement trigger (POLY-108: twenty-six, custodial_account added; POLY-107: twenty-five, journal_entry, journal_line, ledger_account and entity_journal_counter added, each with the message TRUNCATE on <table> is not permitted; POLY-174: twenty-one, app.instance_setting added;POLY-169: twenty, app.reset_code added; POLY-137: nineteen, the two tables of the method hold and the mail outbox added; POLY-150: seventeen, the three step-up tables of Addendum 3 A3 and the two method tables of Addendum 5 added) on the six tenancy tables, the identity marker, the two second-step tables, the session handle, the sign-in record and the streak (POLY-147, POLY-89, POLY-153 R1, POLY-149 R2 and R3)');
+    WHERE NOT t.tgisinternal AND p.proname = 'refuse_truncate' AND (t.tgtype & 32) = 32 AND (t.tgtype & 1) = 0 AND (t.tgtype & 2) = 2), 32, 'BEFORE TRUNCATE statement trigger (POLY-64: thirty-two, six added: the five import tables and app.job_grant; POLY-108: twenty-six, custodial_account added; POLY-107: twenty-five, journal_entry, journal_line, ledger_account and entity_journal_counter added, each with the message TRUNCATE on <table> is not permitted; POLY-174: twenty-one, app.instance_setting added;POLY-169: twenty, app.reset_code added; POLY-137: nineteen, the two tables of the method hold and the mail outbox added; POLY-150: seventeen, the three step-up tables of Addendum 3 A3 and the two method tables of Addendum 5 added) on the six tenancy tables, the identity marker, the two second-step tables, the session handle, the sign-in record and the streak (POLY-147, POLY-89, POLY-153 R1, POLY-149 R2 and R3)');
 -- POLY-107 (seceng P4): the four ledger tables' refuse_truncate triggers are ENABLE ALWAYS, so session_replication_role = replica does not switch them off.
 SELECT is((SELECT array_agg(c.relname::text || ':' || t.tgenabled::text ORDER BY c.relname COLLATE "C") FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc p ON p.oid = t.tgfoid
     WHERE NOT t.tgisinternal AND p.proname = 'refuse_truncate' AND c.relname IN ('journal_entry', 'journal_line', 'ledger_account', 'entity_journal_counter')),
@@ -82,7 +82,7 @@ SELECT is((SELECT array_agg(c.relname::text || '.' || t.tgname || ':' || CASE WH
 SELECT is((SELECT array_agg(t || ':' || r ORDER BY t COLLATE "C", r COLLATE "C") FROM unnest(ARRAY['entity', 'invitation', 'notification', 'audit_event']) t
     CROSS JOIN unnest(ARRAY['poly_app', 'poly_worker']) r WHERE has_table_privilege(r, 'public.' || t, 'DELETE')), NULL::text[], 'nobody deletes entity, invitation, notification or audit_event');
 SELECT is((SELECT array_agg(t ORDER BY t COLLATE "C") FROM unnest(ARRAY['entity_type', 'entity', 'membership', 'invitation', 'notification', 'audit_event']) t
-    WHERE NOT has_any_column_privilege('poly_worker', 'public.' || t, 'SELECT')), NULL::text[], 'poly_worker can read all six');
+    WHERE has_any_column_privilege('poly_worker', 'public.' || t, 'SELECT')), NULL::text[], 'poly_worker reads none of the six (K14, RC11)');
 SELECT is(has_table_privilege('poly_app', 'public.membership', 'INSERT'), false, 'poly_app holds no INSERT on membership (O2: seats come from definers)');
 SELECT is((SELECT array_agg(c ORDER BY c COLLATE "C") FROM unnest(ARRAY['entity_type.owner_user_id', 'invitation.token_hash']) c
     WHERE has_column_privilege('poly_app', 'public.' || split_part(c, '.', 1), split_part(c, '.', 2), 'SELECT')

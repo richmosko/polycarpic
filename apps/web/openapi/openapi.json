@@ -110,7 +110,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -146,7 +147,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -362,7 +364,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -398,7 +401,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -434,7 +438,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -470,7 +475,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -506,7 +512,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -527,6 +534,402 @@
           }
         ],
         "summary": "Create an entity; the caller becomes its founder and owner"
+      }
+    },
+    "/api/v1/entities/{id}/connections": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "provider": {
+                    "const": "fake",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accounts": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "custodialAccountId": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "numberMask": {
+                            "anyOf": [
+                              {
+                                "pattern": "^[0-9A-Z]{4}$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tracked": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "numberMask",
+                          "tracked",
+                          "custodialAccountId"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "connection": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "linkHealth": {
+                          "type": "string"
+                        },
+                        "provider": {
+                          "type": "string"
+                        },
+                        "sourceType": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "provider",
+                        "sourceType",
+                        "linkHealth"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "connection",
+                    "accounts"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Linked"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, or the caller does not own it"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "link_unavailable: no usable credential public key is configured"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Link the fake source: a connection and its provider accounts (managers and owners, with a fresh confirmation)"
       }
     },
     "/api/v1/entities/{id}/custodial-accounts": {
@@ -663,7 +1066,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -699,7 +1103,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -735,7 +1140,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -859,7 +1265,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -895,7 +1302,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -931,7 +1339,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -967,7 +1376,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1003,7 +1413,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1143,7 +1554,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1179,7 +1591,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1215,7 +1628,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1322,7 +1736,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1358,7 +1773,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1394,7 +1810,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1430,7 +1847,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1466,7 +1884,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1502,7 +1921,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1538,7 +1958,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1643,7 +2064,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1679,7 +2101,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1715,7 +2138,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1816,7 +2240,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1852,7 +2277,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1888,7 +2314,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1924,7 +2351,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -1960,7 +2388,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2109,7 +2538,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2145,7 +2575,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2181,7 +2612,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2217,7 +2649,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2253,7 +2686,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2289,7 +2723,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2399,7 +2834,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2435,7 +2871,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2471,7 +2908,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2507,7 +2945,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2543,7 +2982,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2579,7 +3019,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2615,7 +3056,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2636,6 +3078,347 @@
           }
         ],
         "summary": "Offer a seated member a higher role (the sole owner, with a fresh confirmation)"
+      }
+    },
+    "/api/v1/entities/{id}/provider-accounts/{pa}": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pa",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "custodialAccountId": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tracked": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "custodialAccountId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "custodialAccountId": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "numberMask": {
+                      "anyOf": [
+                        {
+                          "pattern": "^[0-9A-Z]{4}$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tracked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "numberMask",
+                    "tracked",
+                    "custodialAccountId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Updated"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such account, or the caller may not map here"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Map a provider account to a custodial account, or unmap it, and set whether it is tracked (managers and owners)"
       }
     },
     "/api/v1/health": {
@@ -2724,7 +3507,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2760,7 +3544,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2796,7 +3581,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2832,7 +3618,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2953,7 +3740,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -2989,7 +3777,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3066,7 +3855,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3102,7 +3892,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3138,7 +3929,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3174,7 +3966,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3295,7 +4088,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3331,7 +4125,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3440,7 +4235,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3476,7 +4272,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3512,7 +4309,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3548,7 +4346,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3584,7 +4383,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3620,7 +4420,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3723,7 +4524,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3759,7 +4561,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3795,7 +4598,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3831,7 +4635,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3867,7 +4672,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3903,7 +4709,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -3978,7 +4785,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -4014,7 +4822,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -4050,7 +4859,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -4086,7 +4896,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -4122,7 +4933,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }
@@ -4158,7 +4970,8 @@
                         "already_member",
                         "not_higher",
                         "send_limit",
-                        "too_many"
+                        "too_many",
+                        "link_unavailable"
                       ],
                       "type": "string"
                     }

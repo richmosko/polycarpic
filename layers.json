@@ -2,7 +2,7 @@
   "version": 1,
   "layers": { "0": "Platform", "1": "Identity", "2": "Sources", "3": "Books", "4": "Posting", "5": "Insight", "6": "Delivery" },
   "packages": {
-    "db":         { "dir": "packages/db",         "name": "@poly/db",         "layer": 0, "subpaths": ["./auth", "./migrate", "./startup", "./operator", "./jobs"], "allow": [] },
+    "db":         { "dir": "packages/db",         "name": "@poly/db",         "layer": 0, "subpaths": ["./auth", "./migrate", "./startup", "./operator", "./jobs", "./schedule"], "allow": [] },
     "config":     { "dir": "packages/config",     "name": "@poly/config",     "layer": 0, "subpaths": ["./log"], "allow": [] },
     "mail":       { "dir": "packages/mail",       "name": "@poly/mail",       "layer": 0, "subpaths": ["./fake"], "allow": [] },
     "auth":       { "dir": "packages/auth",       "name": "@poly/auth",       "layer": 1, "subpaths": ["./web"], "allow": ["db", "db/auth", "tenancy", "mail"] },
@@ -19,7 +19,7 @@
     "ui":         { "dir": "packages/ui",         "name": "@poly/ui",         "layer": 6, "subpaths": [], "allow": [] },
     "web":        { "dir": "apps/web",            "name": "@poly/web",        "layer": 6, "subpaths": [], "allow": ["config", "config/log", "db", "db/startup", "auth/web", "tenancy", "secrets", "import", "refdata", "ledger", "securities", "posting", "reports", "tax", "portfolio", "ui"] },
     "auth-app":   { "dir": "apps/auth",           "name": "@poly/auth-app",   "layer": 6, "subpaths": [], "allow": ["config", "config/log", "db/startup", "auth", "mail"] },
-    "worker":     { "dir": "apps/worker",         "name": "@poly/worker",     "layer": 6, "subpaths": [], "allow": ["config", "config/log", "db", "db/startup", "db/operator", "db/jobs", "mail", "tenancy", "tenancy/operator-invitation", "tenancy/operator-reset", "secrets", "secrets/open", "import", "refdata", "securities", "posting", "tax"] },
+    "worker":     { "dir": "apps/worker",         "name": "@poly/worker",     "layer": 6, "subpaths": [], "allow": ["config", "config/log", "db", "db/startup", "db/operator", "db/jobs", "db/schedule", "mail", "tenancy", "tenancy/operator-invitation", "tenancy/operator-reset", "secrets", "secrets/open", "import", "refdata", "securities", "posting", "tax"] },
     "migrate":    { "dir": "apps/migrate",        "name": "@poly/migrate",    "layer": 6, "subpaths": [], "allow": ["config", "db", "db/migrate"] }
   },
   "sessionSetExempt": "packages/db/src/migrate.ts",
@@ -27,6 +27,7 @@
   "confined": {
     "packages/db/src/new-user.ts": ["packages/db/src/context.ts"],
     "packages/db/src/jobs.ts": ["apps/worker/src/jobs/purge.ts", "apps/worker/src/jobs/mail.ts"],
+    "packages/db/src/schedule.ts": ["apps/worker/src/jobs/import-poll.ts"],
     "packages/db/src/operator.ts": ["apps/worker/src/cli/user-invite.ts", "apps/worker/src/cli/user-reset-mfa.ts"],
     "packages/tenancy/src/operator-invitation.ts": ["apps/worker/src/cli/user-invite.ts"],
     "packages/tenancy/src/operator-reset.ts": ["apps/worker/src/cli/user-reset-mfa.ts"]
@@ -34,6 +35,8 @@
   "reservedLiterals": {
     "enter_new_user": ["packages/db/src/new-user.ts"],
     "enter_job": ["packages/db/src/context.ts"],
+    "job_schedule": ["packages/db/src/schedule.ts"],
+    "mint_job_grant": ["packages/import/src/link.ts"],
     "enter_auth_session": ["packages/db/src/context.ts"],
     "provision_person": ["packages/tenancy/src/index.ts"],
     "purge_tx_identity": ["packages/db/src/jobs.ts"],

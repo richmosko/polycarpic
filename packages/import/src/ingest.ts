@@ -1,0 +1,93 @@
+// One import run on a job's transaction (ruling §3). The batch is inserted, the adapter fetched, and each row inserted with
+// ON CONFLICT (entity_id, dedup_hash) DO NOTHING (K26): the counts come from what RETURNING gave back, never from the input.
+// The run sees no grant; the worker's marker (job_entity_id / job_connection_id) is what the policies read.
+import { sql, type JobTarget, type Tx } from '@poly/db';
+import type { Opener } from '@poly/secrets';
+import type { ImportAdapter, Range } from './adapter.ts';
+import { fakeAdapter } from './adapters.ts';
+import { canonicalAmount, dedupHash, normalizePayee } from './hash.ts';
+
+export type { Range } from './adapter.ts';
+
+export interface IngestResult {
+  batchId: string;
+  inserted: number;
+  duplicate: number;
+}
+
+type Row = Record<string, unknown>;
+
+/** The adapter for a provider id. A provider with no adapter here is refused, not skipped. */
+function adapterFor(provider: string, opener: Opener): ImportAdapter {
+  if (provider === 'fake') return fakeAdapter(opener);
+  throw new Error(`no import adapter for provider ${provider}`);
+}
+
+function scope(target: JobTarget): { entityId: string; connectionId: string } {
+  if (!target.connectionId) throw new TypeError('ingest: a connection is required');
+  return { entityId: target.entityId, connectionId: target.connectionId };
+}
+
+export async function ingest(tx: Tx, credentialOpener: Opener, target: JobTarget, range: Range): Promise<IngestResult> {
+  const { entityId, connectionId } = scope(target);
+  const conn = (await tx.execute(sql`SELECT provider FROM public.provider_connection WHERE id = ${connectionId}`)).rows as Row[];
+  if (conn.length !== 1) throw new Error('ingest: the connection is not visible to this job');
+  const adapter = adapterFor(conn[0]!.provider as string, credentialOpener);
+
+  const batchId = (
+    (await tx.execute(sql`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to)
+      VALUES (${entityId}, ${connectionId}, 'running', ${range.from}, ${range.to}) RETURNING id`)).rows as Row[]
+  )[0]!.id as string;
+
+  const accounts = (await tx.execute(sql`SELECT id, provider_account_ref FROM public.provider_account
+    WHERE connection_id = ${connectionId} AND tracked ORDER BY provider_account_ref`)).rows as Row[];
+
+  let read = 0;
+  let inserted = 0;
+  for (const acct of accounts) {
+    const ref = acct.provider_account_ref as string;
+    const accountId = acct.id as string;
+    const txns = await adapter.fetchTransactions(null, ref, range);
+    // The ordinal separates identical rows of one day. Adapter order is the order; it is used only when there is no provider txn id.
+    const seen = new Map<string, number>();
+    for (const t of txns) {
+      read++;
+      let ordinal = 0;
+      if (t.providerTxnId === null) {
+        const key = JSON.stringify([t.postedDate, canonicalAmount(t.amount), normalizePayee(t.payee)]);
+        ordinal = seen.get(key) ?? 0;
+        seen.set(key, ordinal + 1);
+      }
+      const hash = Buffer.from(
+        t.providerTxnId !== null
+          ? dedupHash({ providerAccountId: accountId, providerTxnId: t.providerTxnId })
+          : dedupHash({ providerAccountId: accountId, providerTxnId: null, postedDate: t.postedDate, amount: t.amount, payee: t.payee, ordinal }),
+      );
+      const row = (await tx.execute(sql`INSERT INTO public.raw_transaction
+          (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)
+        VALUES (${entityId}, ${connectionId}, ${batchId}, ${accountId}, ${t.postedDate}, ${t.amount}, ${t.currency}, ${t.payee}, ${t.memo === '' ? null : t.memo}, ${t.providerTxnId}, ${hash})
+        ON CONFLICT (entity_id, dedup_hash) DO NOTHING RETURNING id`)).rows as Row[];
+      if (row.length === 0) continue;
+      inserted++;
+      await tx.execute(sql`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload)
+        VALUES (${row[0]!.id as string}, ${entityId}, ${JSON.stringify(t.payload)}::jsonb)`);
+    }
+  }
+  const duplicate = read - inserted;
+  await tx.execute(sql`UPDATE public.import_batch SET status = 'done', finished_at = now(), inserted = ${inserted}, duplicate = ${duplicate} WHERE id = ${batchId}`);
+  return { batchId, inserted, duplicate };
+}
+
+/**
+ * The failed-run record (RC8): a second job transaction, under the same grant, after `ingest` threw and its own transaction rolled back.
+ * It carries no error text, only the range and the status.
+ */
+export async function recordFailedBatch(tx: Tx, target: JobTarget, range: Range): Promise<string> {
+  const { entityId, connectionId } = scope(target);
+  const id = (
+    (await tx.execute(sql`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to)
+      VALUES (${entityId}, ${connectionId}, 'running', ${range.from}, ${range.to}) RETURNING id`)).rows as Row[]
+  )[0]!.id as string;
+  await tx.execute(sql`UPDATE public.import_batch SET status = 'failed', finished_at = now() WHERE id = ${id}`);
+  return id;
+}

@@ -53,15 +53,38 @@ describe('definer allowlist (C-15): every SECURITY DEFINER function is in packag
   });
 });
 
+// POLY-64: a file whose source calls finish() must reach it. finish() prints the plan line `1..N`, and N is the number of assertions that ran, so a script that
+// stopped early (a quote left open, a \q, a command that swallowed the rest) cannot read as green on the lines it did print. Returns the problems.
+export function unreached(source: string, lines: string[]): string[] {
+  if (!/finish\(\)/.test(source)) return [];
+  const plan = lines.map((l) => /^1\.\.(\d+)$/.exec(l)).find(Boolean);
+  if (!plan) return ['the file never reached finish(): no 1..N line in its output'];
+  const ran = lines.filter((l) => /^(not )?ok /.test(l)).length;
+  return Number(plan[1]) === ran ? [] : [`the plan says ${plan[1]} assertions, the output holds ${ran}`];
+}
+
+describe('the pgTAP early-stop guard (POLY-64)', () => {
+  it('reports a script that stops before finish(), and passes one that reaches it [red if: the guard is dropped]', () => {
+    const src = "SELECT no_plan(); SELECT ok(true, 'a'); \\q\nSELECT * FROM finish();";
+    expect(unreached(src, ['ok 1 - a'])).toEqual(['the file never reached finish(): no 1..N line in its output']);
+    expect(unreached(src, ['ok 1 - a', '1..2'])).toEqual(['the plan says 2 assertions, the output holds 1']);
+    expect(unreached(src, ['ok 1 - a', '1..1'])).toEqual([]);
+    expect(unreached('SELECT 1', ['ok 1 - a'])).toEqual([]); // a file without finish() keeps the older checks only
+  });
+});
+
 describe('pgTAP catalog invariants', () => {
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
     it(f, () => {
       const r = psql(readFileSync(join(dir, f), 'utf8'), db);
+      const counted = r.out.split('\n');
+      console.info(`pgtap ${f}: ${counted.filter((l) => /^ok /.test(l)).length} ok, ${counted.filter((l) => /^not ok /.test(l)).length} not ok${r.err ? ', psql error' : ''}`);
       expect(r.err, 'psql error').toBe('');
       const lines = r.out.split('\n');
       const bad = lines.filter((l) => /^not ok/.test(l) || /^# Looks like you failed/.test(l));
       expect(bad, lines.join('\n')).toEqual([]);
       expect(lines.filter((l) => /^ok /.test(l)).length).toBeGreaterThan(0);
+      expect(unreached(readFileSync(join(dir, f), 'utf8'), lines)).toEqual([]);
     });
   }
 });

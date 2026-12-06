@@ -1,0 +1,39 @@
+---
+id: POLY-194
+title: Connection management
+status: backlog
+milestone: POLY-M2
+parent: null
+blocked_by: [POLY-64]
+assignee: null
+labels: []
+priority: null
+pr: null
+created: 2026-12-06
+updated: 2026-12-06
+---
+
+The screens and jobs for managing a provider connection: the connect dialog (discover the provider's accounts, map each to a custodial account), unlink (enqueues a revoke job: the worker revokes at the provider, then deletes the row, ARCH §3.1), Sync now, and the per-entity import schedule (`entity_import_settings`). POLY-64 builds the server-side link and mapping path for the fake source; this issue builds what the user sees and the rest. Found as unhomed scope by the architect's split review on 2026-12-06.
+
+## Acceptance criteria
+
+- [ ] A manager or above links a connection from the UI and maps each discovered provider account to a custodial account, or leaves it untracked.
+- [ ] Unlink revokes at the provider through a worker job, then deletes the connection; the job grant is revoked first.
+- [ ] Sync now runs one poll for one connection and shows its batch result.
+- [ ] The import schedule is set per entity and the worker follows it.
+- [ ] A viewer sees connections and their state but no link, unlink or sync control.
+- [ ] The dialog and controls are designed first (ux-designer).
+
+## Comments
+
+### @team-lead — 2026-12-06
+
+Carried from POLY-64 (seceng, `process/cairn/reviews/POLY-64/security-review.md` @ 0f6580fe, and the F2 section's D2). (1) The permission-matrix rows unlink-connection and relink-token stay inactive in `packages/tenancy/permission-matrix.json` behind `requires: app.unlink_connection` / `app.relink_connection`. This issue creates exactly those functions, or changes `requires` in the same commit. (2) `app.job_grant` is keyed on `connection_id` in POLY-64, so a relink cannot keep a revoked grant row beside a new one; this issue decides the key and whether revoked rows are kept. (3) The hourly `import_poll` interval was ruled for the fake source only; this issue owns the schedule.
+
+### @team-lead — 2026-12-06
+
+Carried from POLY-64 (seceng, `process/cairn/reviews/POLY-64/security-review.md` @ 2c6cdf52). `poly_authz` (NOLOGIN, owner of the job definers) holds table-level SELECT on `provider_connection`, sealed columns included, because `app.mint_job_grant` checks `xmin` and Postgres refuses system columns under column-level SELECT (measured in POLY-64: SQLSTATE 42501, the link route 9 red of 27; reverted). Form ruled for this issue, which next changes the table: add `created_xid xid8 DEFAULT pg_current_xact_id()` that no login role can write; `mint_job_grant` checks it in place of `xmin`; `poly_authz` then gets column-level SELECT on the seven non-sealed columns. Estimate under 0.1 loop-day, unmeasured. seceng rates the residual as nil beyond T-30 and T-89 until then.
+
+### @team-lead — 2026-12-06
+
+Carried from POLY-64's architect build review (`process/cairn/reviews/POLY-64/arch-build-review.md` @ 3cd36de8, advisory 2). Deleting a connection is refused once it has raw rows: `raw_transaction_account_fk`, `raw_transaction_batch_fk` and `import_batch_connection_fk` are NO ACTION, while `provider_account` and `job_grant` cascade. Unlink must decide what happens to imported rows: keep them and stop the connection, or remove them.

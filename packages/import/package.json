@@ -13,5 +13,8 @@
   "dependencies": {
     "@poly/db": "workspace:*",
     "@poly/secrets": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6"
   }
 }

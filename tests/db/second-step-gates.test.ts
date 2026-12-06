@@ -831,7 +831,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
     const members = 'app.my_entity_members()'; // POLY-129 R1 (seceng S6): the members list's one definer
     // POLY-174 R1 and addendum A1: nine definers for offers; each reads or writes only what the marker user may.
     const offerNine = ['app.issue_invitation(uuid,text,text)', 'app.issue_offer(uuid,uuid,text)', 'app.withdraw_invitation(uuid)', 'app.accept_offer(uuid)', 'app.decline_offer(uuid)', 'app.my_offers()', 'app.my_offer_by_token(bytea)', 'app.entity_invitations()', 'app.my_notices()'];
-    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine].filter((f) => !twelve.includes(f)).sort());
+    // POLY-64 K33 (seceng second batch row 5): exactly one more, the minting definer the link route calls.
+    const mint = 'app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)';
+    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint].filter((f) => !twelve.includes(f)).sort());
     expect(must(`SELECT has_function_privilege('poly_auth', 'app.reset_second_step(text)', 'EXECUTE')`, db).rows[0]![0]).toBe('f');
     // R1.5 (d88aa7ae): the group a function is in is part of the pin. The three (and reset_second_step) carry the exact-call check, which
     // reads current_query(); the seven helpers do not, so a function that moves between groups fails here.

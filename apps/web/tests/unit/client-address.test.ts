@@ -108,7 +108,7 @@ describe('F11 the e2e preview config is the base config with one preview entry r
       expect(base.preview!.proxy!['/api/auth']!.target).toBe('http://127.0.0.1:4567');
       expect(e2e.preview!.proxy!['/api/auth']!.target).toBe(base.preview!.proxy!['/api/auth']!.target);
     });
-  });
+  }, 60_000); // the first load of the two vite configs is billed here: 3.1 s on the CI runner (run 47647565023) against the default 5 s
   it('host-like variables do not reach the target  [red if: a variable other than the port builds the host]', async () => {
     const saved = { ...process.env };
     Object.assign(process.env, { AUTH_PUBLIC_PORT: '4568', AUTH_PUBLIC_HOST: 'evil.example', AUTH_HOST: 'evil.example', E2E_AUTH_HOST: 'evil.example' });

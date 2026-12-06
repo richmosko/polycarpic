@@ -42,14 +42,20 @@
       "id": "read-raw-payload",
       "action": "Read the raw provider payload (raw_transaction.payload)",
       "tables": [
-        "public.raw_transaction"
+        "public.raw_transaction_payload"
       ],
       "cells": {
         "viewer": "deny",
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
+      "probe": [
+        {
+          "op": "select",
+          "table": "public.raw_transaction_payload",
+          "sql": "select raw_transaction_id from public.raw_transaction_payload where entity_id = :entity"
+        }
+      ],
       "note": "enforced by: Policy or column grant through a manager+ view. The payload is the least-curated, most PII-dense field we hold."
     },
     {
@@ -115,7 +121,18 @@
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
+      "probe": [
+        {
+          "op": "insert",
+          "table": "public.import_batch",
+          "sql": "insert into public.import_batch (entity_id, connection_id, status, range_from, range_to) select :entity, c.id, 'running', current_date, current_date from public.provider_connection c where c.entity_id = :entity limit 1"
+        },
+        {
+          "op": "insert",
+          "table": "public.raw_transaction",
+          "sql": "insert into public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash) select :entity, b.connection_id, b.id, a.id, current_date, 1, 'USD', 'probe', '', sha256(gen_random_uuid()::text::bytea) from public.import_batch b join public.provider_account a on a.connection_id = b.connection_id where b.entity_id = :entity limit 1"
+        }
+      ],
       "note": "enforced by: Insert policy on import_batch and raw_transaction"
     },
     {
@@ -129,11 +146,19 @@
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
+      "probe": [
+        {
+          "op": "insert",
+          "table": "public.provider_connection",
+          "fresh": true,
+          "sql": "insert into public.provider_connection (entity_id, provider, source_type) values (:entity, 'fake', 'aggregator')"
+        }
+      ],
       "note": "manager: ✓ step-up; owner: ✓ step-up; enforced by: Insert policy on provider_connection. The linking user becomes linked_by_user_id."
     },
     {
       "id": "unlink-connection",
+      "requires": ["app.unlink_connection"],
       "action": "Unlink a connection",
       "tables": [
         "public.provider_connection"
@@ -148,6 +173,7 @@
     },
     {
       "id": "relink-token",
+      "requires": ["app.relink_connection"],
       "action": "Refresh a provider token (relink)",
       "tables": [
         "public.provider_connection"
@@ -164,15 +190,21 @@
       "id": "map-linked-account",
       "action": "Map a linked account to a custodial GL account",
       "tables": [
-        "public.linked_account"
+        "public.provider_account"
       ],
       "cells": {
         "viewer": "deny",
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
-      "note": "enforced by: UPDATE policy on linked_account: manager+. The target account must belong to the same entity (composite FK). A mapping change writes an audit_event, because it redirects where bank data posts."
+      "probe": [
+        {
+          "op": "update",
+          "table": "public.provider_account",
+          "sql": "update public.provider_account set tracked = tracked where entity_id = :entity"
+        }
+      ],
+      "note": "enforced by: UPDATE policy on provider_account (custodial_account_id, tracked): manager+. The target must belong to the same entity (composite FK provider_account_custodial_fk). A mapping change writes an audit_event (provider_account.mapped)."
     },
     {
       "id": "sync-now",
@@ -653,6 +685,10 @@
     {
       "table": "app.mail_outbox",
       "reason": "not role-scoped: no login role holds any privilege on it; written by the notice triggers and the worker's mail definers (poly_govern), purged by purge_mail_outbox (poly_purge); covered by tests/db/worker-mail-jobs.test.ts (POLY-137 ruling R3.1)"
+    },
+    {
+      "table": "app.job_grant",
+      "reason": "not role-scoped: no login role holds any privilege on it; read and written only by app.enter_job, app.job_schedule and app.mint_job_grant (POLY-64 K4, K33); covered by tests/db/import-grants.test.ts and import-enter-job.test.ts"
     },
     {
       "table": "app.instance_setting",
