@@ -54,10 +54,28 @@ export function passes(r: Rule, v: unknown): boolean {
   return false;
 }
 
+/** A wrapper (drizzle's) hides the driver's SQLSTATE one level down. Only for an Error with no code of its own: follow `.cause` at most
+ *  three levels, only through Errors, read `cause` and `code` only, and lift the first code shaped like a SQLSTATE. Any throw gives undefined. */
+function liftedCode(v: Error): string | undefined {
+  try {
+    let cur: unknown = v;
+    for (let i = 0; i < 3; i++) {
+      cur = (cur as { cause?: unknown }).cause;
+      if (!(cur instanceof Error)) return undefined;
+      const c = (cur as { code?: unknown }).code;
+      if (typeof c === 'string' && /^[0-9A-Z]{5}$/.test(c)) return c;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 /** err -> { type, code } with each part checked; null when nothing survives (type is required). */
 function errOf(v: unknown): { err: { type: string; code?: string } | null; dropped: number } {
   const type = v instanceof Error ? v.name : (v as { type?: unknown } | null)?.type;
-  const code = v instanceof Error ? (v as { code?: unknown }).code : (v as { code?: unknown } | null)?.code;
+  let code = v instanceof Error ? (v as { code?: unknown }).code : (v as { code?: unknown } | null)?.code;
+  if (v instanceof Error && code === undefined) code = liftedCode(v);
   if (v === null || typeof v !== 'object' || !passes(ERR_RULES.get('type')!, type)) return { err: null, dropped: 1 };
   // a plain object other than { type, code } is not an error shape
   if (!(v instanceof Error) && Object.keys(v).some((k) => k !== 'type' && k !== 'code')) return { err: null, dropped: 1 };

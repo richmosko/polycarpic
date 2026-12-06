@@ -14,12 +14,6 @@ const WINDOW_DAYS = 30;
 const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
 export const lastDays = (now: Date, days: number): Range => ({ from: isoDay(new Date(now.getTime() - days * 86_400_000)), to: isoDay(now) });
 
-/** K11: only the error's name and its SQLSTATE are logged, never a message (which could carry a bind parameter). */
-const errFields = (e: unknown): Fields => ({
-  error_name: e instanceof Error ? e.name : 'unknown',
-  sqlstate: typeof (e as { code?: unknown })?.code === 'string' ? ((e as { code: string }).code) : null,
-});
-
 async function pollOne(row: ScheduleRow, range: Range): Promise<void> {
   const grantOpener = await createOpener({ purpose: 'job_grant', connection_id: row.connectionId, entity_id: row.entityId, provider: row.provider });
   const credentialOpener = await createOpener({ purpose: 'credential', connection_id: row.connectionId, entity_id: row.entityId, provider: row.provider });
@@ -46,7 +40,7 @@ export async function importPoll(log: JobLog, now: Date = new Date()): Promise<F
       polled++;
     } catch (e) {
       failed++;
-      log.error('import_poll.target', { job: 'import_poll', entity_id: row.entityId, connection_id: row.connectionId, ...errFields(e) });
+      log.error('import_poll.target', { job: 'import_poll', entity_id: row.entityId, connection_id: row.connectionId, err: e });
     }
   }
   return { targets: targets.length, polled, failed };
