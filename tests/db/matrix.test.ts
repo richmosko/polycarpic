@@ -14,8 +14,8 @@ const row = (over: Partial<MatrixRow>): MatrixRow => ({
   id: 'canary', action: 'canary action', tables: ['public.qa_canary_rls'], cells: { viewer: 'deny', manager: 'allow', owner: 'allow' }, probe: null, ...over,
 });
 // POLY-107: post-split-group-correct goes active with journal_entry and journal_line; journal-counter-read is the new row for entity_journal_counter.
-// POLY-64 adds read-raw-payload, upload-csv-ofx and link-connection; unlink-connection and relink-token wait on functions POLY-194 builds (K16).
-const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-counter-read', 'link-connection', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list', 'read-raw-payload', 'upload-csv-ofx'];
+// POLY-64 adds read-raw-payload, upload-csv-ofx, link-connection and map-linked-account (provider_account); unlink-connection and relink-token wait on functions POLY-194 builds (K16).
+const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-counter-read', 'link-connection', 'map-linked-account', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list', 'read-raw-payload', 'upload-csv-ofx'];
 
 beforeAll(() => {
   db = freshDb();
@@ -30,7 +30,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
   });
 
   // Mutation: any of the five rows' probe set back to null, or a typo in one of its table names, turns this red.
-  it('exactly the eleven rows of POLY-62, POLY-107 and POLY-64 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
+  it('exactly the twelve rows of POLY-62, POLY-107 and POLY-64 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
     const { rows } = loadMatrix();
     const { active, inactive, unresolved } = activeRows(db, rows);
     console.info(`permission matrix: ${active.length} active, ${inactive.length} inactive of ${rows.length}`);
@@ -47,7 +47,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
   it('reverse coverage: every real relation is named by a row, the exemption list or the unlisted list', () => {
     const m = loadMatrix();
     expect(coverageGaps(db, m.rows, m.unlisted ?? [], exemptions())).toEqual([]);
-    expect(m.unlisted?.map((u) => u.table).sort()).toEqual(['app.email_challenge', 'app.enrolment_grant', 'app.instance_setting', 'app.mail_outbox', 'app.method_hold', 'app.reset_code', 'app.second_step_streak', 'app.session_handle', 'app.sign_in_record', 'app.step_up_challenge', 'app.step_up_pending', 'app.step_up_totp', 'app.tx_identity', 'public.entity_type', 'public.notification']);
+    expect(m.unlisted?.map((u) => u.table).sort()).toEqual(['app.email_challenge', 'app.enrolment_grant', 'app.instance_setting', 'app.job_grant', 'app.mail_outbox', 'app.method_hold', 'app.reset_code', 'app.second_step_streak', 'app.session_handle', 'app.sign_in_record', 'app.step_up_challenge', 'app.step_up_pending', 'app.step_up_totp', 'app.tx_identity', 'public.entity_type', 'public.notification']);
     // ruling N4: the cover for an unlisted table is its per-table cross-tenant test in tenancy.test.ts. POLY-147: the identity
     // marker is not role-scoped, so its cover is the K1 test in identity-marker.test.ts (one transaction sees only its own row).
     // Red-if: that test is deleted or renamed, or the table is unlisted-with-no-cover. The rule stays strict for the other two.
@@ -56,6 +56,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
       'app.email_challenge': { file: 'second-step-challenge.test.ts', needle: () => 'a code is six digits, stored as sha256', why: 'the code-storage and read-privilege test in second-step-challenge.test.ts' },
       'app.enrolment_grant': { file: 'second-step-challenge.test.ts', needle: () => 'a right code mints exactly one open grant', why: 'the grant test in second-step-challenge.test.ts' },
       'app.instance_setting': { file: 'offers.test.ts', needle: () => 'no poly login role writes app.instance_setting', why: 'the no-write test in offers.test.ts (POLY-174 R1.1)' },
+      'app.job_grant': { file: 'import-grants.test.ts', needle: () => 'holds no privilege on any column and no table privilege', why: 'the no-privilege test in import-grants.test.ts (POLY-64 K4)' },
       'app.method_hold': { file: 'auth-method-hold.test.ts', needle: () => 'no login role holds SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES or TRIGGER on either table', why: 'the no-privilege test in auth-method-hold.test.ts (POLY-137 R3.1)' },
       'app.mail_outbox': { file: 'auth-method-hold.test.ts', needle: () => 'no login role holds SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES or TRIGGER on either table', why: 'the no-privilege test in auth-method-hold.test.ts (POLY-137 R3.1)' },
       'app.reset_code': { file: 'second-step-reset.test.ts', needle: () => 'no runtime login role holds any privilege on app.reset_code', why: 'the no-privilege test in second-step-reset.test.ts (POLY-169 R9)' },

@@ -190,15 +190,21 @@
       "id": "map-linked-account",
       "action": "Map a linked account to a custodial GL account",
       "tables": [
-        "public.linked_account"
+        "public.provider_account"
       ],
       "cells": {
         "viewer": "deny",
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
-      "note": "enforced by: UPDATE policy on linked_account: manager+. The target account must belong to the same entity (composite FK). A mapping change writes an audit_event, because it redirects where bank data posts."
+      "probe": [
+        {
+          "op": "update",
+          "table": "public.provider_account",
+          "sql": "update public.provider_account set tracked = tracked where entity_id = :entity"
+        }
+      ],
+      "note": "enforced by: UPDATE policy on provider_account (custodial_account_id, tracked): manager+. The target must belong to the same entity (composite FK provider_account_custodial_fk). A mapping change writes an audit_event (provider_account.mapped)."
     },
     {
       "id": "sync-now",
@@ -679,6 +685,10 @@
     {
       "table": "app.mail_outbox",
       "reason": "not role-scoped: no login role holds any privilege on it; written by the notice triggers and the worker's mail definers (poly_govern), purged by purge_mail_outbox (poly_purge); covered by tests/db/worker-mail-jobs.test.ts (POLY-137 ruling R3.1)"
+    },
+    {
+      "table": "app.job_grant",
+      "reason": "not role-scoped: no login role holds any privilege on it; read and written only by app.enter_job, app.job_schedule and app.mint_job_grant (POLY-64 K4, K33); covered by tests/db/import-grants.test.ts and import-enter-job.test.ts"
     },
     {
       "table": "app.instance_setting",

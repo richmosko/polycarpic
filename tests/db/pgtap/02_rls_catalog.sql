@@ -41,7 +41,16 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     -- POLY-108 (seceng S0.5, S3; build run 1): ledger_account INSERT gains exactly three columns; custodial_account takes five INSERT columns and name UPDATE. No exemption.
     'insert:public.ledger_account.nature_class', 'insert:public.ledger_account.custodial_account_id', 'insert:public.ledger_account.tax_tag',
     'insert:public.custodial_account.entity_id', 'insert:public.custodial_account.name', 'insert:public.custodial_account.institution',
-    'insert:public.custodial_account.account_type', 'insert:public.custodial_account.number_mask', 'update:public.custodial_account.name']
+    'insert:public.custodial_account.account_type', 'insert:public.custodial_account.number_mask', 'update:public.custodial_account.name',
+    -- POLY-64 (seceng, security-review.md second batch row 1): exactly 0038's column grants, no linked_by_user_id (RC1), no UPDATE on provider_connection (RC2),
+    -- neither custodial_account_id nor tracked for the worker (RC3), no status on raw_transaction. poly_app and poly_worker share this list.
+    'insert:public.provider_connection.entity_id', 'insert:public.provider_connection.provider', 'insert:public.provider_connection.source_type', 'insert:public.provider_connection.enc', 'insert:public.provider_connection.ciphertext', 'insert:public.provider_connection.key_id', 'insert:public.provider_connection.alg_version',
+    'insert:public.provider_account.entity_id', 'insert:public.provider_account.connection_id', 'insert:public.provider_account.provider_account_ref', 'insert:public.provider_account.name', 'insert:public.provider_account.number_mask',
+    'update:public.provider_account.custodial_account_id', 'update:public.provider_account.tracked', 'update:public.provider_account.name',
+    'insert:public.import_batch.entity_id', 'insert:public.import_batch.connection_id', 'insert:public.import_batch.status', 'insert:public.import_batch.range_from', 'insert:public.import_batch.range_to',
+    'update:public.import_batch.status', 'update:public.import_batch.finished_at', 'update:public.import_batch.inserted', 'update:public.import_batch.duplicate', 'update:public.import_batch.needs_category',
+    'insert:public.raw_transaction.entity_id', 'insert:public.raw_transaction.connection_id', 'insert:public.raw_transaction.batch_id', 'insert:public.raw_transaction.provider_account_id', 'insert:public.raw_transaction.posted_date', 'insert:public.raw_transaction.amount', 'insert:public.raw_transaction.currency', 'insert:public.raw_transaction.payee', 'insert:public.raw_transaction.memo', 'insert:public.raw_transaction.provider_txn_id', 'insert:public.raw_transaction.dedup_hash',
+    'insert:public.raw_transaction_payload.raw_transaction_id', 'insert:public.raw_transaction_payload.entity_id', 'insert:public.raw_transaction_payload.payload']
 $f$;
 
 CREATE FUNCTION pg_temp.battery_gaps(exempt text[], colallow text[] DEFAULT pg_temp.col_allow(), reasonex text[] DEFAULT pg_temp.reason_exemptions()) RETURNS TABLE (rel regclass, reason text) LANGUAGE sql AS $f$

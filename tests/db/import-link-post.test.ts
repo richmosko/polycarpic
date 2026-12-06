@@ -113,6 +113,8 @@ describe('POST: a link with a valid recipient key', () => {
     expect(g).toEqual([t.e, '{import_poll}', '32', 't', 't', 'k1', '1', 't']);
     const payload = one(`SELECT payload::text FROM public.audit_event WHERE entity_id = '${t.e}' AND kind = 'connection.linked'`);
     expect(payload).not.toMatch(/grant|hash|ciphertext|\benc\b|key_id|alg_version/i);
+    // seceng (second batch row 10, K11): exactly {connection_id, provider}, nothing sealed.
+    expect(JSON.parse(payload), 'the audit payload is exactly {connection_id, provider}').toEqual({ connection_id: r.body.connection.id, provider: 'fake' });
   });
   // Wrong build 12 and RC10c: the stored grant opens through a grant opener built from the matching private key, and its hash matches.
   it('the stored sealed grant opens under the matching private key, as a job_grant, to 32 bytes whose sha256 is grant_hash; it does not open as a credential [red if: the seal purpose, key or hash differ]', async () => {

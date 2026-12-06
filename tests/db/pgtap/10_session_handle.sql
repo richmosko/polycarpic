@@ -57,10 +57,14 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.
   AND p.oid IS DISTINCT FROM to_regprocedure('app.invitation_live(bytea)') -- POLY-88, seceng: exempt by signature; its return type is pinned below
   -- POLY-174: two more that take an invitation token's hash, never a session's: the signed-in lookup of the caller's own offer
   -- (SC C3.3, bound to the marker user) and the sign-up cap's note (O4, which re-checks the cap). Exempt by signature.
-  AND p.oid IS DISTINCT FROM to_regprocedure('app.my_offer_by_token(bytea)') AND p.oid IS DISTINCT FROM to_regprocedure('app.note_new_account_cap(bytea,text)')), 0,
-  'no function a login role can execute takes a bytea other than the two invitation definers, begin_step_up (a WebAuthn challenge hash, POLY-150 Addendum 3 A3.1) and invitation_live(bytea) (POLY-88); no entry by hash');
+  AND p.oid IS DISTINCT FROM to_regprocedure('app.my_offer_by_token(bytea)') AND p.oid IS DISTINCT FROM to_regprocedure('app.note_new_account_cap(bytea,text)')
+  AND p.oid IS DISTINCT FROM to_regprocedure('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)') -- POLY-64 K33: stores a grant's hash and sealed form; it enters nothing (its return type is pinned below)
+  ), 0,
+  'no function a login role can execute takes a bytea other than the two invitation definers, begin_step_up (a WebAuthn challenge hash, POLY-150 Addendum 3 A3.1) and invitation_live(bytea) (POLY-88) and mint_job_grant (POLY-64); no entry by hash');
 SELECT is((SELECT p.prorettype::regtype::text || ' set=' || p.proretset::text FROM pg_proc p WHERE p.oid = to_regprocedure('app.invitation_live(bytea)')), 'boolean set=false',
   'POLY-88: the exempt invitation_live answers one boolean and is not SETOF: it enters nothing');
+SELECT is((SELECT p.prorettype::regtype::text || ' set=' || p.proretset::text FROM pg_proc p WHERE p.oid = to_regprocedure('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)')), 'void set=false',
+  'POLY-64: the exempt mint_job_grant returns nothing: it enters nothing');
 SELECT is((SELECT array_agg(p.proname || ':' || pg_get_userbyid(p.proowner) || ':' || p.prosecdef::text || ':' || ('search_path=""' = ANY (coalesce(p.proconfig, '{}')))::text || ':' || coalesce(array_length(p.proconfig, 1), 0)::text ORDER BY p.proname)
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proname IN ('enter_session','my_sessions','revoke_my_session','recent_auth_ok','attach_session_handle','session_needs_handle')),
   ARRAY['attach_session_handle:poly_authz:true:true:1','enter_session:poly_authz:true:true:1','my_sessions:poly_authz:true:true:1',

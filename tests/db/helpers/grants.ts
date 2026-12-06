@@ -40,6 +40,52 @@ export const grantSnapshot = (db: string, roles: string[] = THREE): string[] => 
  * else. A later reset replaces the row by DELETE then INSERT, so only three columns are ever updated. Both definers are poly_govern's, so
  * their owner executes them. has_password is the one column of public.account poly_govern gains beside the two it held.
  */
+/**
+ * POLY-64 (seceng, security-review.md second batch row 6): the 38 entries 0037 and 0038 add to the three snapshotted roles, each read against the migration.
+ * poly_govern owns the two audit trigger functions (its own EXECUTE); poly_worker gets the import tables' column grants, the table SELECTs and EXECUTE on the
+ * scope readers and job_schedule. No poly_operator entry; poly_app is not snapshotted here (its list is tests/db/pgtap/11_poly_app_grants.sql).
+ */
+export const IMPORT_GRANTS = [
+  'poly_govern routine app.audit_connection_linked() [EXECUTE]',
+  'poly_govern routine app.audit_provider_account_mapped() [EXECUTE]',
+  'poly_worker column public.import_batch.connection_id [INSERT]',
+  'poly_worker column public.import_batch.duplicate [UPDATE]',
+  'poly_worker column public.import_batch.entity_id [INSERT]',
+  'poly_worker column public.import_batch.finished_at [UPDATE]',
+  'poly_worker column public.import_batch.inserted [UPDATE]',
+  'poly_worker column public.import_batch.needs_category [UPDATE]',
+  'poly_worker column public.import_batch.range_from [INSERT]',
+  'poly_worker column public.import_batch.range_to [INSERT]',
+  'poly_worker column public.import_batch.status [INSERT UPDATE]',
+  'poly_worker column public.provider_account.connection_id [INSERT]',
+  'poly_worker column public.provider_account.entity_id [INSERT]',
+  'poly_worker column public.provider_account.name [INSERT UPDATE]',
+  'poly_worker column public.provider_account.number_mask [INSERT]',
+  'poly_worker column public.provider_account.provider_account_ref [INSERT]',
+  'poly_worker column public.raw_transaction.amount [INSERT]',
+  'poly_worker column public.raw_transaction.batch_id [INSERT]',
+  'poly_worker column public.raw_transaction.connection_id [INSERT]',
+  'poly_worker column public.raw_transaction.currency [INSERT]',
+  'poly_worker column public.raw_transaction.dedup_hash [INSERT]',
+  'poly_worker column public.raw_transaction.entity_id [INSERT]',
+  'poly_worker column public.raw_transaction.memo [INSERT]',
+  'poly_worker column public.raw_transaction.payee [INSERT]',
+  'poly_worker column public.raw_transaction.posted_date [INSERT]',
+  'poly_worker column public.raw_transaction.provider_account_id [INSERT]',
+  'poly_worker column public.raw_transaction.provider_txn_id [INSERT]',
+  'poly_worker column public.raw_transaction_payload.entity_id [INSERT]',
+  'poly_worker column public.raw_transaction_payload.payload [INSERT]',
+  'poly_worker column public.raw_transaction_payload.raw_transaction_id [INSERT]',
+  'poly_worker routine app.job_connection_id() [EXECUTE]',
+  'poly_worker routine app.job_entity_id() [EXECUTE]',
+  'poly_worker routine app.job_schedule(text) [EXECUTE]',
+  'poly_worker table public.import_batch [SELECT]',
+  'poly_worker table public.provider_account [SELECT]',
+  'poly_worker table public.provider_connection [SELECT]',
+  'poly_worker table public.raw_transaction [SELECT]',
+  'poly_worker table public.raw_transaction_payload [SELECT]',
+];
+
 export const RESET_CODE_GRANTS = [
   'poly_govern column app.reset_code.attempts [UPDATE]',
   'poly_govern column app.reset_code.confirmed_session_id [UPDATE]',

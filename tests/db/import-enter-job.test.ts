@@ -116,6 +116,14 @@ describe('refusals, in the ruled order, each with SQLSTATE and message', () => {
     expect(await refusal(run(Buffer.alloc(32, 3), JOB, bare)), 'no grant row').toEqual(['42501', 'job grant refused']);
     await expect(run(y.grant, JOB, y.conn)).resolves.toBeDefined();
   });
+  // seceng (second batch row 3, "no entry by hash"): enter_job takes the plaintext and hashes it, so the stored hash itself is not a grant.
+  it('7b. the stored grant_hash presented as the grant: 42501 "job grant refused", beside the plaintext that enters [red if: the lookup compares the grant to the hash column directly]', async () => {
+    const t = isolated();
+    const stored = Buffer.from(one(`SELECT encode(grant_hash, 'hex') FROM app.job_grant WHERE connection_id = '${t.conn}'`), 'hex');
+    expect(stored.length, 'the stored hash is 32 bytes, so the length check passes and the lookup is what refuses').toBe(32);
+    expect(await refusal(run(stored, JOB, t.conn))).toEqual(['42501', 'job grant refused']);
+    await expect(run(t.grant, JOB, t.conn)).resolves.toBeDefined();
+  });
   it('8. a revoked grant: the CORRECT plaintext of a revoked row is 42501 "job grant refused" (wrong build 3) [red if: revoked_at is not checked]', async () => {
     const g = Buffer.alloc(32, 0x5a);
     const conn = seedConnection(db, E, M);
