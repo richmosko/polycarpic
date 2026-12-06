@@ -3,7 +3,7 @@
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
 import { withSession } from '@poly/db';
-import { LinkUnavailable, linkFake, StepUpRequired } from '@poly/import';
+import { LinkRefused, LinkUnavailable, linkFake, StepUpRequired } from '@poly/import';
 import { readBody, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { entityParams, linkBody } from '../../../../../../lib/api/schemas.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
@@ -11,8 +11,6 @@ import { recipientState } from '../../../../../../lib/server/recipient.ts';
 import type { RequestHandler } from './$types';
 
 const log = createLogger({ service: 'web' });
-
-const sqlstate = (e: unknown): string | undefined => (e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code;
 
 export const POST: RequestHandler = ({ locals, params, request }) =>
   withHandle(locals, async (handle) => {
@@ -35,9 +33,8 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
     } catch (e) {
       if (e instanceof StepUpRequired) throw new HttpError(403, 'step_up_required');
       if (e instanceof LinkUnavailable) throw new HttpError(503, 'link_unavailable');
-      // A viewer, a non-member or an unknown entity: the database refused the insert (42501), and the foreign key refuses a missing one (23503).
-      const code = sqlstate(e);
-      if (code === '42501' || code === '23503') throw new HttpError(404, 'not_found');
+      // A viewer, a non-member or an unknown entity: linkFake names the refusal of its own insert. Anything else is a logged 500.
+      if (e instanceof LinkRefused) throw new HttpError(404, 'not_found');
       throw e;
     }
   });

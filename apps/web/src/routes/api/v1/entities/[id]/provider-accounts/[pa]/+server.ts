@@ -3,7 +3,7 @@
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
 import { withSession } from '@poly/db';
-import { mapAccount, ProviderAccountNotFound } from '@poly/import';
+import { mapAccount, MappingTargetNotFound, ProviderAccountNotFound } from '@poly/import';
 import { readBody, reply, withHandle } from '../../../../../../../lib/api/respond.ts';
 import { mapBody, providerAccountParams } from '../../../../../../../lib/api/schemas.ts';
 import { limit } from '../../../../../../../lib/server/rate-limit.ts';
@@ -24,9 +24,8 @@ export const PATCH: RequestHandler = ({ locals, params, request }) =>
       log.info('provider_account.mapped', { outcome: 'ok', entity_id: ids.data.id });
       return reply(200, account);
     } catch (e) {
-      // Not a manager, no such account, or another entity's custodial account (the composite FK, 23503): one answer for all three.
-      const code = (e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code;
-      if (e instanceof ProviderAccountNotFound || code === '42501' || code === '23503') throw new HttpError(404, 'not_found');
+      // Not a manager, no such account, or another entity's custodial account: one answer. Anything else is a logged 500, never not_found.
+      if (e instanceof ProviderAccountNotFound || e instanceof MappingTargetNotFound) throw new HttpError(404, 'not_found');
       throw e;
     }
   });

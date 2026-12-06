@@ -42,6 +42,30 @@ export class LinkUnavailable extends Error {
   }
 }
 
+/** The link's own provider_connection INSERT was refused for the caller's standing: a viewer, a non-member or an unknown entity (ruling A1.7). */
+export class LinkRefused extends Error {
+  constructor() {
+    super('link refused');
+    this.name = 'LinkRefused';
+  }
+}
+
+/** The custodial account named by a mapping is another entity's or does not exist (23503 on provider_account_custodial_fk). */
+export class MappingTargetNotFound extends Error {
+  constructor() {
+    super('mapping target not found');
+    this.name = 'MappingTargetNotFound';
+  }
+}
+
+type PgFields = { code?: string; message?: string; constraint?: string };
+/** The pg error fields, whether drizzle wrapped the error (its `cause`) or not. */
+const pgFields = (e: unknown): PgFields => {
+  const o = e as (PgFields & { cause?: PgFields }) | null;
+  return o?.cause?.code !== undefined ? o.cause : (o ?? {});
+};
+const RLS_CONNECTION = 'new row violates row-level security policy for table "provider_connection"';
+
 type Row = Record<string, unknown>;
 const toAccount = (r: Row): MappedAccount => ({
   id: r.id as string,
@@ -54,10 +78,18 @@ const toAccount = (r: Row): MappedAccount => ({
 export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient | null): Promise<LinkResult> {
   // RC13: the early 403, first in the transaction. The database enforces the same in the INSERT policy and in mint_job_grant.
   if ((await tx.execute(sql`SELECT app.recent_auth_ok() AS ok`)).rows[0]?.ok !== true) throw new StepUpRequired();
-  const conn = (
-    (await tx.execute(sql`INSERT INTO public.provider_connection (entity_id, provider, source_type)
-      VALUES (${scope.entityId}, 'fake', 'aggregator') RETURNING id, provider, source_type, link_health`)).rows as Row[]
-  )[0]!;
+  // Only this statement's refusals are the caller's standing; any other error, here or later, propagates to a logged 500.
+  let conn: Row;
+  try {
+    conn = (
+      (await tx.execute(sql`INSERT INTO public.provider_connection (entity_id, provider, source_type)
+        VALUES (${scope.entityId}, 'fake', 'aggregator') RETURNING id, provider, source_type, link_health`)).rows as Row[]
+    )[0]!;
+  } catch (e) {
+    const f = pgFields(e);
+    if ((f.code === '42501' && f.message === RLS_CONNECTION) || (f.code === '23503' && f.constraint === 'provider_connection_entity_id_entity_id_fk')) throw new LinkRefused();
+    throw e;
+  }
   const connectionId = conn.id as string;
 
   const accounts: MappedAccount[] = [];
@@ -90,9 +122,16 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
 
 /** Map a provider account to a custodial account (or unmap with null) and set whether it is tracked. A manager's decision (§4.2.1). */
 export async function mapAccount(tx: Tx, providerAccountId: string, change: { custodialAccountId: string | null; tracked?: boolean }, entityId?: string): Promise<MappedAccount> {
-  const rows = (await tx.execute(sql`UPDATE public.provider_account
-      SET custodial_account_id = ${change.custodialAccountId}, tracked = COALESCE(${change.tracked ?? null}::boolean, tracked)
-    WHERE id = ${providerAccountId} AND (${entityId ?? null}::uuid IS NULL OR entity_id = ${entityId ?? null}::uuid) RETURNING id, name, number_mask, tracked, custodial_account_id`)).rows as Row[];
+  let rows: Row[];
+  try {
+    rows = (await tx.execute(sql`UPDATE public.provider_account
+        SET custodial_account_id = ${change.custodialAccountId}, tracked = COALESCE(${change.tracked ?? null}::boolean, tracked)
+      WHERE id = ${providerAccountId} AND (${entityId ?? null}::uuid IS NULL OR entity_id = ${entityId ?? null}::uuid) RETURNING id, name, number_mask, tracked, custodial_account_id`)).rows as Row[];
+  } catch (e) {
+    const f = pgFields(e);
+    if (f.code === '23503' && f.constraint === 'provider_account_custodial_fk') throw new MappingTargetNotFound();
+    throw e;
+  }
   if (rows.length === 0) throw new ProviderAccountNotFound();
   return toAccount(rows[0]!);
 }
