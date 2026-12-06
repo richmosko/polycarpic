@@ -8,6 +8,7 @@ import { tx } from './helpers/auth-tx';
 import { asWorker, enter, marked, seedGrant } from './helpers/job';
 import { ID, importFixture, must, psql, scratchEntity, seedAccount, seedBatch, seedConnection, seedRaw, type ImportFx } from './helpers/import';
 import { sessionWithHandle } from './helpers/handle';
+import { expectRefused } from './helpers/ledger';
 import { codeOf, fails, msgOf } from './helpers/second-step';
 
 let f: ImportFx;
@@ -163,13 +164,11 @@ describe('RC3 and the freeze: what the worker cannot change', () => {
     const posted = must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash, status)
       VALUES ('${E}', '${C2}', '${B2}', '${PA2}', DATE '2026-01-11', 3, 'USD', 'posted', '', decode(repeat('7b', 32), 'hex'), 'posted') RETURNING id`, db).rows[0]![0]!;
     expect(must(`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${draft}'`, db).ok).toBe(true);
+    // security-review.md @ 0721b030 B2: the code and the message, not "some SQLSTATE" (a refusal asserted only as "it fails" has hidden a broken guard before).
     for (const sql of [`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${posted}'`, `DELETE FROM public.raw_transaction WHERE id = '${posted}'`]) {
-      const r = psql(sql, db);
-      expect(r.ok, sql).toBe(false);
-      expect(r.sqlstate, r.err).not.toBeNull();
+      expectRefused(psql(sql, db), '42501', 'a posted raw transaction is frozen', sql);
     }
-    const t = psql('TRUNCATE public.raw_transaction CASCADE', db);
-    expect(t.ok, 'TRUNCATE is refused by the statement trigger').toBe(false);
+    expectRefused(psql('TRUNCATE public.raw_transaction CASCADE', db), '42501', 'TRUNCATE on raw_transaction is not permitted', 'TRUNCATE is refused by the statement trigger');
     expect(count(`SELECT count(*) FROM public.raw_transaction WHERE id = '${posted}'`)).toBe(1);
   });
 });

@@ -7,8 +7,11 @@ import { tx } from './helpers/auth-tx';
 import { ENTER, JOB, asWorker, enter, marked, seedGrant } from './helpers/job';
 import { ID, importFixture, must, psql, seedAccount, seedConnection, type ImportFx } from './helpers/import';
 import { codeOf, fails, msgOf } from './helpers/second-step';
+import { sessionWithHandle } from './helpers/handle';
+import { openSuper } from './helpers/ledger';
 
 let f: ImportFx;
+let withSession: (handle: string, fn: (tx: any) => Promise<any>) => Promise<any>;
 let db: string;
 let E: string;
 let C: string; // E's connection, linked by M
@@ -19,6 +22,7 @@ const ALONE = 'an identity definer must be called on its own';
 beforeAll(async () => {
   f = await importFixture();
   db = f.db;
+  ({ withSession } = (await import('../../packages/db/src/index.ts')) as any);
   E = f.S.entity;
   C = seedConnection(db, E, M);
   G = seedGrant(db, E, C);
@@ -231,6 +235,99 @@ describe('mint_job_grant (K33, RC13) as poly_app through a real session', () => 
         ['00000000-0000-4000-8000-000000000001', E, Buffer.alloc(32), Buffer.alloc(1), Buffer.alloc(1)])));
       expect(r, role).toEqual(['42501', 'permission denied for table job_grant']);
     }
+  });
+});
+
+// security-review.md @ 0721b030 B1: the other rows of K33's refusal table, as poly_app through a real session (withSession), each asserting SQLSTATE and message
+// beside the positive mint. The "red if" of each case is the fault it catches: the check it names removed from app.mint_job_grant (0038:246-276).
+describe('B1: mint_job_grant refusals, each alone, beside the positive mint (K33, RC13)', () => {
+  const MINT = 'SELECT app.mint_job_grant($1, $2, $3, $4, $5, $6)';
+  const GOOD = { hash: Buffer.alloc(32, 9), enc: Buffer.from([1, 2, 3]), ct: Buffer.from([4, 5, 6]), key: 'k1', alg: 1 as number };
+  type Args = Partial<typeof GOOD>;
+  const margs = (c: string, a: Args = {}) => { const x = { ...GOOD, ...a }; return [c, x.hash, x.enc, x.ct, x.key, x.alg]; };
+  const NEWCONN = `INSERT INTO public.provider_connection (entity_id, provider, source_type) VALUES ($1, 'fake', 'aggregator') RETURNING id`;
+  const MINT_REFUSED = ['42501', 'job grant mint refused'] as const;
+  const wq = (t: any, text: string, v: unknown[] = []) => f.q(t, text, v);
+  /** The user's session (fresh step-up unless `fresh` is false), a connection inserted in the SAME transaction under it, then the mint with `a`. */
+  async function mintAs(uid: string, a: Args = {}, o: { fresh?: boolean; ageBeforeMint?: boolean; twice?: boolean } = {}): Promise<string> {
+    const s = sessionWithHandle(db, uid, { fresh: o.fresh ?? true });
+    return withSession(s.handle, async (t: any) => {
+      const c = (await wq(t, NEWCONN, [E]))[0].id as string;
+      if (o.ageBeforeMint) must(`UPDATE public.session SET recent_auth_at = now() - interval '1 day' WHERE id = '${s.id}'`, db);
+      await wq(t, MINT, margs(c, a));
+      if (o.twice) await wq(t, MINT, margs(c, a));
+      return c;
+    });
+  }
+  /** A superuser transaction with a `kind` marker for `marker`, in which `linker` links a connection under E and the mint is called: the one way to vary the linker, the role or the kind alone. */
+  async function mintSuper(marker: string, linker: string, kind: string, a: Args = {}): Promise<void> {
+    const c = await openSuper(db, marker, kind);
+    try {
+      const id = (await c.q(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ($1, 'fake', 'aggregator', $2) RETURNING id`, [E, linker]))[0].id as string;
+      await c.q(MINT, margs(id, a));
+    } finally { await c.end(); }
+  }
+  const linkerUser = (role: 'manager' | 'viewer') => {
+    const n = ++seq;
+    const uid = `00000000-0000-4000-8000-00000064${String(n).padStart(4, '0')}`;
+    must(`INSERT INTO public."user" (id, name, email) VALUES ('${uid}', 'L${n}', 'l64-${n}@qa.test')`, db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${uid}', '${role}')`, db);
+    return uid;
+  };
+
+  it('e. the positive mint (a manager, a fresh step-up, a connection linked in the same transaction) stores a row with jobs = {import_poll}, the hash, and no jobs argument to pass [red if: the stored array is not the ruled one]', async () => {
+    const c = await mintAs(linkerUser('manager'));
+    expect(must(`SELECT jobs::text, encode(grant_hash, 'hex'), entity_id::text, revoked_at IS NULL FROM app.job_grant WHERE connection_id = '${c}'`, db).rows)
+      .toEqual([['{import_poll}', GOOD.hash.toString('hex'), E, 't']]);
+  });
+  it('a. called inside a larger statement: 42501 "an identity definer must be called on its own", beside the exact call [red if: the exact-call check is missing]', async () => {
+    const s = sessionWithHandle(db, linkerUser('manager'), { fresh: true });
+    expect(await refusal(withSession(s.handle, async (t: any) => {
+      const c = (await wq(t, NEWCONN, [E]))[0].id as string;
+      await wq(t, 'SELECT app.mint_job_grant($1, $2, $3, $4, $5, $6), 1', margs(c));
+    }))).toEqual(['42501', ALONE]);
+    await expect(mintAs(linkerUser('manager'))).resolves.toBeDefined();
+  });
+  it('b. a stale step-up (the connection inserted while fresh, the session then aged by the superuser): 42501 "step_up_required", beside the fresh mint [red if: step_up_fresh() is not checked in mint]', async () => {
+    expect(await refusal(mintAs(linkerUser('manager'), {}, { ageBeforeMint: true }))).toEqual(['42501', 'step_up_required']);
+    await expect(mintAs(linkerUser('manager'))).resolves.toBeDefined();
+  });
+  it('c. a connection inserted in an earlier transaction: 42501 "job grant mint refused" (the xmin check), beside the same-transaction mint [red if: the xmin term is missing]', async () => {
+    const uid = linkerUser('manager');
+    const earlier = seedConnection(db, E, uid);
+    const s = sessionWithHandle(db, uid, { fresh: true });
+    expect(await refusal(withSession(s.handle, (t: any) => wq(t, MINT, margs(earlier))))).toEqual([...MINT_REFUSED]);
+    await expect(mintAs(uid)).resolves.toBeDefined();
+  });
+  // The linker, the role and the marker kind are varied alone in a superuser transaction (a poly_app session cannot link a connection as another user, or as a viewer, or under an auth marker).
+  // The twin of each is the same call with the one term made right: it gets past the precondition and stops at step_up_required (a superuser marker has no session).
+  it('c. another user\'s connection (linked_by_user_id is not the marker user): 42501 "job grant mint refused"; the same call with the marker user as linker passes the precondition [red if: the linker term is missing]', async () => {
+    const m1 = linkerUser('manager'); const m2 = linkerUser('manager');
+    await expect(mintSuper(m2, m1, 'session')).rejects.toMatchObject({ code: '42501', message: 'job grant mint refused' });
+    await expect(mintSuper(m2, m2, 'session')).rejects.toMatchObject({ code: '42501', message: 'step_up_required' });
+  });
+  it('c. a viewer as linker: 42501 "job grant mint refused"; a manager passes the precondition [red if: has_role(manager) is not checked]', async () => {
+    const v = linkerUser('viewer'); const m = linkerUser('manager');
+    await expect(mintSuper(v, v, 'session')).rejects.toMatchObject({ code: '42501', message: 'job grant mint refused' });
+    await expect(mintSuper(m, m, 'session')).rejects.toMatchObject({ code: '42501', message: 'step_up_required' });
+  });
+  it('c. a non-session marker (auth): 42501 "job grant mint refused"; the session kind passes the precondition [red if: the marker kind is not checked]', async () => {
+    const m = linkerUser('manager');
+    await expect(mintSuper(m, m, 'auth')).rejects.toMatchObject({ code: '42501', message: 'job grant mint refused' });
+    await expect(mintSuper(m, m, 'session')).rejects.toMatchObject({ code: '42501', message: 'step_up_required' });
+  });
+  it.each([
+    ['p_hash of 31 bytes', { hash: Buffer.alloc(31, 9) }],
+    ['an empty p_enc', { enc: Buffer.alloc(0) }],
+    ['an empty p_ciphertext', { ct: Buffer.alloc(0) }],
+    ["p_key_id 'K1'", { key: 'K1' }],
+    ['p_alg_version 2', { alg: 2 }],
+  ] as const)('c. %s: 42501 "job grant mint refused" with every other argument right, beside the right call [red if: that argument is not checked]', async (_n, bad) => {
+    expect(await refusal(mintAs(linkerUser('manager'), bad as Args))).toEqual([...MINT_REFUSED]);
+    await expect(mintAs(linkerUser('manager'))).resolves.toBeDefined();
+  });
+  it('d. a second mint for the same connection: 23505 duplicate key value violates unique constraint "job_grant_pkey" [red if: the table lets a second grant in for one connection]', async () => {
+    expect(await refusal(mintAs(linkerUser('manager'), {}, { twice: true }))).toEqual(['23505', 'duplicate key value violates unique constraint "job_grant_pkey"']);
   });
 });
 

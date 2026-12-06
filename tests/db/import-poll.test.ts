@@ -162,4 +162,35 @@ describe('K11: the worker\'s real import_poll.target line on a refused enter_job
   });
 });
 
+// Criterion 1 (POLY-64.md; the architect's build review, advisory): every row the fake source writes reaches its custodial account only through
+// provider_account's mapping, and an unmapped account's rows reach none. link -> map (as the manager, through withSession and the column grant) -> poll -> join.
+describe('criterion 1: raw rows resolve to their custodial account through the mapping alone', () => {
+  it('after mapping two of the fake\'s three accounts and polling, every row joins to its account\'s custodial account, and the unmapped account\'s rows join to none [red if: a row carries its own custodial link, or reaches one through a ledger account]', async () => {
+    const a = target(f.S.entity);
+    const { sessionWithHandle } = await import('./helpers/handle');
+    const cust = (name: string) => must(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${f.S.entity}', '${name}', 'Bank Y', 'checking') RETURNING id`, db).rows[0]![0]!;
+    const c1 = cust('Main'); const c2 = cust('Second');
+    const accounts = must(`SELECT id, provider_account_ref FROM public.provider_account WHERE connection_id = '${a.t.connectionId}' ORDER BY provider_account_ref`, db).rows as string[][];
+    expect(accounts, 'the fake source links three accounts').toHaveLength(3);
+    const [pa1, pa2, pa3] = accounts.map((r) => r[0]!);
+    const handle = sessionWithHandle(db, M, { fresh: true }).handle;
+    await dbm.withSession(handle, async (tx: any) => {
+      for (const [pa, c] of [[pa1, c1], [pa2, c2]] as const) await f.q(tx, `UPDATE public.provider_account SET custodial_account_id = $1 WHERE id = $2`, [c, pa]);
+    });
+    const ran = await poll(a.t, a.grant);
+    expect(ran.inserted, 'the poll wrote rows').toBeGreaterThan(0);
+    const joined = must(`SELECT r.provider_account_id, coalesce(ca.id::text, 'NONE') FROM public.raw_transaction r JOIN public.provider_account pa ON pa.id = r.provider_account_id
+      LEFT JOIN public.custodial_account ca ON ca.id = pa.custodial_account_id WHERE r.connection_id = '${a.t.connectionId}'`, db).rows as (string | null)[][];
+    const by = (pa: string) => joined.filter((r) => r[0] === pa);
+    expect(by(pa1!).length, 'positive control: the first mapped account has rows').toBeGreaterThan(0);
+    expect(by(pa2!).length, 'positive control: the second mapped account has rows').toBeGreaterThan(0);
+    expect(by(pa3!).length, 'positive control: the unmapped account has rows').toBeGreaterThan(0);
+    expect(by(pa1!).every((r) => r[1] === c1), 'the first account\'s rows resolve to its custodial account').toBe(true);
+    expect(by(pa2!).every((r) => r[1] === c2), 'the second account\'s rows resolve to its own').toBe(true);
+    expect(by(pa3!).every((r) => r[1] === 'NONE'), 'the unmapped account\'s rows resolve to none').toBe(true);
+    expect(joined.length, 'every row of the connection is accounted for').toBe(by(pa1!).length + by(pa2!).length + by(pa3!).length);
+    expect(Number(must(`SELECT count(*) FROM information_schema.columns WHERE table_name = 'raw_transaction' AND column_name IN ('custodial_account_id', 'ledger_account_id')`, db).rows[0]![0]), 'a raw row names neither a custodial nor a ledger account itself').toBe(0);
+  });
+});
+
 void seedRaw; void seedBatch;
