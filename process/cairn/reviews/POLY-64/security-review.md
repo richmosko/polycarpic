@@ -546,3 +546,89 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
   - The worker failure test (the real logger) asserts the `import_poll.target` line's keys are exactly `ts, level, service, event, job, entity_id, connection_id, err` (plus `commit` if the worker sets it), and that the line has no `dropped` key. The ids equal the target's, and `err` is as ruled in the cause-lift section.
 - **SECURITY:** in my after-green edit, the §9 "Logged" list gains "connection UUID (worker job lines)".
 - **The architect's item 7 text needs no line.** The field list is K11's, and `packages/config/**` is already in 64c's and 64d's paths. The builder edits the schema; qa edits the two pins.
+
+## Build review at 7f58c05f (read from the code and from 0037/0038; migrations unchanged since 9540853f)
+
+**Verdict: pass with two conditions. B1 blocks the merge, and B2 is a one-line strengthening in the same commit. The code meets every condition. The gaps are in the tests.**
+
+### Conditions
+
+| Condition | Result | Evidence (code; test) |
+|---|---|---|
+| K1 the no-connection list is empty | met | `enter_job`: `p_connection IS NULL` gives 42501 `job % requires a connection`; `import-enter-job` |
+| K2 `{import_poll}` | met | `enter_job` `NOT IN ('import_poll')`, and `job_schedule` and `job_targets` filter the same; `import-enter-job` "is not allowed" |
+| K3 `job_schedule` | met | owner `poly_authz`, `search_path ''`, exact-call text, the seven columns, unrevoked, joined to `job_targets`, EXECUTE `poly_worker` only; `import-grants`, `import-enter-job` |
+| K4 and K33 `job_grant` through definers | met | no login role holds a privilege on it, there are owner policies only, PK `connection_id`, a composite FK; `import-enter-job` ("not writable directly"), `import-grants` |
+| K5 and K6 purpose in the AAD, two openers | met | `aad.ts` format byte 0x02 and purpose; `import-poll.ts` passes only `credentialOpener` to `ingest`; `aad.test`, `opener.test`, `import-poll.test` |
+| K7 bytes and zeroing | met | `link.ts`: `randomBytes(32)`, never a string, `fill(0)` in a `finally`; seam type tests |
+| K8 the stored form | met | `job_grant_hash_check` (32), and the sealed columns NOT NULL; `import-tables` |
+| K9 presentation | met | the three-argument form is dropped (0038); `withSystem` refuses a non-`Uint8Array` or a length other than 32 before any query; `with-system-grant.test` |
+| K10 compare inside the database, before the principal | met | the `sha256(p_grant) = grant_hash` EXISTS runs before `job_targets`; `import-enter-job` 7b (the stored hash refused, the plaintext enters) |
+| K11 audit, logging and the RC6 pin | met | `audit_connection_linked` payload `{connection_id, provider}`; `import_poll.target` logs `err: e`; `import-enter-job` (Postgres log settings), `import-poll.test` |
+| K12 marker scope | met | 0037:62–66, three CHECKs; `import-enter-job` (23514 cases) |
+| K13 worker policies | met | `TO poly_worker` only, keyed on entity, connection and `has_role(manager)`; the payload is scoped through its parent row; `import-policies`, and wrong build 13 (the mid-run removal) |
+| K14, K35, K36, RC11 | met | 0038:136–143 and :41; `has_role`'s job term; `import-policies`, `14_import.sql` |
+| K15 web policies | met | as ruled, including the separate payload table, manager and up; `import-policies`, matrix probes |
+| K16 unlink and relink gated | met | `requires: app.unlink_connection` and `app.relink_connection`; `matrix.test` |
+| K17 and K27 hash and payload | met | the revised form: viewers read `dedup_hash`, and the payload stays manager and up; matrix row read-raw-payload probes the payload table |
+| K18 and K19 | met | `job_targets`: linker is manager or owner, user exists, `link_health = 'ok'`, no fallback; `import-enter-job` P0002 |
+| K20 and RC7 | met | `provider_connection_linked_by_user_id_fkey`, NO ACTION; `import-tables` (the text) |
+| K21 the routes | met | the body is schema-validated; the response is ids, names, masks and mapping only |
+| K22 and RC13 step-up | met at the route and the policy; **mint not tested** | `recent_auth_ok` first in the transaction and in the INSERT policy; `step_up_fresh` in mint. See B1 |
+| K23 rate limit | met | `import-link-post` (`too_many`) |
+| K24 audit in the same transaction | met | AFTER triggers, ENABLE ALWAYS; `import-link` |
+| K25 and K26 de-dup | met | `hash.ts`: `v1`, then `provider_account_id` first, u16 length prefixes; `raw_transaction_entity_id_dedup_hash_key`; `hash.test` golden vector |
+| K34 policy pin | met | `14_import.sql` |
+| RC1 and RC2 | met | DEFAULT `app.current_user_id()`, no INSERT on `linked_by_user_id`, no UPDATE grant; `import-policies` (the exact texts) |
+| RC3 | met | the worker's INSERT and UPDATE columns leave out the mapping; `import-policies` |
+| RC4 | met | `layers.json` `reservedLiterals.mint_job_grant` |
+| RC5 | met | EXECUTE `poly_worker` and `poly_authz`; `import-grants` |
+| RC8 | met | the failed batch runs inside the same `grantOpener.use` callback; `import-poll.test` (`fill(0)`) |
+| RC9 and D3 | met | the membership term decides; the carries are on POLY-115 |
+| RC10 and RC12 | met | 503 `link_unavailable` after the insert; one 404 for all caller-side cases (below) |
+| Item 7 and the second batch | met | below |
+
+### The four points asked
+
+1. **qa's 9d3efdc9, the map twins without the fault: the reasoning is right, and RC12 holds in normal operation.**
+   - `mapAccount` always names `tracked` in its SET (`COALESCE(…, tracked)`). So revoking `UPDATE (tracked)` from `poly_app` refuses the statement at the privilege check, which Postgres runs at executor start, before any row is filtered by RLS. Under that fault every caller, viewer and manager alike, gets the 500.
+   - That is a fault of the role, not of the caller's standing, so it tells no caller anything about an entity.
+   - In normal operation `poly_app` holds the column. A viewer's UPDATE passes the privilege check, and RLS (`provider_account_update`, manager) filters it to 0 rows, giving `ProviderAccountNotFound` and 404. A foreign or missing custodial account gives `MappingTargetNotFound` and the same 404. RC12 is intact.
+   - Running the twins with the grant held is the right test.
+2. **The routes and `linkFake` after item 7: met.**
+   - `linkFake` scopes the catch to the `provider_connection` INSERT alone. It converts to `LinkRefused` only on 42501 with the exact RLS text, or on 23503 on `provider_connection_entity_id_entity_id_fk`.
+   - `pgFields` reads the driver error one `cause` down. It is statement-scoped, so that depth is enough.
+   - `mapAccount` converts only 23503 on `provider_account_custodial_fk`.
+   - Both routes now map only the named classes to 404. Everything else goes to `handleError`, which answers 500 and logs `web.error`. `import-fault-500` covers both faults.
+3. **`errOf`'s lift and the schema field: met.**
+   - `liftedCode` runs only for an Error with no own `code`. It walks at most 3 causes, through `instanceof Error` only, reads only `cause` and `code`, inside one try, and the pattern is `^[0-9A-Z]{5}$`. That is tightenings A to C as ruled.
+   - `connection_id` is in `log.schema.json` with the uuid pattern and length 36. The pins in `log.test` and `log-seceng` are add-only.
+   - Non-blocking, and pre-existing, not this loop's: `errOf` reads the top-level `code` and `name` outside any try, so an Error whose own `code` getter throws makes the logger throw. File it as a C-33 follow-up, not here.
+4. **Nothing loosened.**
+   - In the diff, every `@ts-expect-error` is a deliberate type-test refusal: the seam and surface tests, and RC1's. There is no `eslint-disable`, `.skip`, `.only`, `todo`, `skipIf` or `gitleaks:allow`, and `.gitleaksignore` is untouched.
+   - `gate-check.sql` gains exactly the three ruled rows. `definers.json` narrows `visible_entities` and `owner_count` to `poly_app` (K35), adds the ruled definers, and grows `step_up_fresh` to `{poly_auth, poly_authz}` (RC13).
+   - The `changes.mjs` additions widen what triggers the db areas, which means more CI, never less.
+
+### Conditions before the merge
+
+- **B1 (blocks): `mint_job_grant`'s refusals have no tests.** Only the "as `poly_worker`" row of K33's text table is covered. The table's other rows, which are the only guards on how a grant enters `app.job_grant`, appear in no test (grep for `job grant mint refused` and `job_grant_pkey` in tests). qa adds to `import-enter-job.test.ts`, as `poly_app` through a real session, each asserting SQLSTATE **and** message beside the positive mint:
+  - (a) called inside a larger statement gives 42501 `an identity definer must be called on its own`;
+  - (b) a stale step-up, with the connection inserted in a step-up-fresh transaction and then the step-up aged by the superuser, gives 42501 `step_up_required`;
+  - (c) 42501 `job grant mint refused` for each precondition alone:
+    - a connection inserted in an earlier transaction (the xmin check);
+    - another user's connection (the linker check);
+    - a viewer;
+    - `p_hash` of 31 bytes;
+    - an empty `p_enc`;
+    - an empty `p_ciphertext`;
+    - `p_key_id` `'K1'`;
+    - `p_alg_version` 2;
+    - a non-`session` marker (`auth`);
+  - (d) a second mint for the same connection gives 23505 `duplicate key value violates unique constraint "job_grant_pkey"`;
+  - (e) the positive mint stores `jobs = {import_poll}` whatever the caller passes. Its signature takes no jobs argument, so assert the stored array.
+- **B2 (same commit): the posted-freeze test asserts its code.**
+  - `import-policies.test.ts:165–169` checks only that some SQLSTATE came back.
+  - Assert 42501 `a posted raw transaction is frozen` for both the UPDATE and the DELETE, and the refuse-truncate message for the TRUNCATE.
+  - A refusal asserted only as "it fails" has hidden a broken guard before.
+
+After B1 and B2, the verdict becomes **pass**, with no new risk to accept. I edit SECURITY when the lead calls the build green.
