@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-05
+updated: 2026-12-06
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -33,3 +33,7 @@ Decomposition 2026-11-08: scope settled by the data-source ruling (2026-11-06, O
 From POLY-130's build review (seceng, N1 and N3), to do where the keyring is first really used:
 - N1: any failure to open the keyring file, a permission error included, is reported as `KeyringMissing`. It refuses safely, but an operator whose worker cannot read a root-owned 0400 file is told the file is missing. Give it its own named error; that changes the error texts, so it is a conditions change with seceng.
 - N3: if `readSync` throws partway through the keyring file, the partly filled buffer is not zeroed and a raw fs error escapes (its message carries the path, never key bytes). Zero the buffer and map the error in the same change as N1.
+
+### @team-lead — 2026-12-06
+
+Carried from POLY-64 (seceng, RC10d and RC10e in `process/cairn/reviews/POLY-64/security-review.md` @ 465a42b1). **A decision for the Principal before this issue seals a real credential.** Web seals to whatever public key its mounted file `CREDENTIAL_PUBLIC_KEY_FILE` names; nothing ties that key to the worker's keyring. Someone who can alter web's mounted file (host or Compose access, or a tampered image) could have every credential linked meanwhile sealed to their own key and open it later, offline, from any database dump or backup. In POLY-64 the reach is nil: only job grants are sealed, and a grant sealed to a foreign key makes the poll fail loudly. The stronger option, which seceng recommends building here: at start the worker publishes the public keys of its keyring through a worker-only definer into a table `poly_app` can read but not write, and link refuses a recipient not in that table. Cost: one table, one definer, one startup write, about half a loop-day (unmeasured).
