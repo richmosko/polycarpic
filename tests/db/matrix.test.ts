@@ -91,6 +91,17 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
     }
   });
 
+  // POLY-64 (seceng, security-review.md "The fresh probe flag"): `fresh` holds step-up constant for a probe, so it may only appear on a row whose note
+  // names step-up. Otherwise it would quietly make a probe pass on a row that should not need one, or mask a missing step-up requirement.
+  it('the active rows carrying a fresh probe are exactly [link-connection], all naming step-up  [red if: fresh is put on another row, or a step-up row loses it]', () => {
+    const { rows } = loadMatrix();
+    const { active } = activeRows(db, rows);
+    const withFresh = active.filter((r) => (r.probe ?? []).some((p) => p.fresh === true)).map((r) => r.id).sort();
+    const stepUp = active.filter((r) => /step-up/.test(r.note ?? '')).map((r) => r.id).sort();
+    expect(stepUp, 'every fresh row names step-up in its note').toEqual(expect.arrayContaining(withFresh));
+    expect(withFresh).toEqual(['link-connection']);
+  });
+
   it('canary: a row whose table exists but has no probe fails activation; with a probe it passes; a missing table, a missing function or db:false stays inactive', () => {
     must(`CREATE TABLE public.qa_canary_rls (id int)`, db);
     try {
