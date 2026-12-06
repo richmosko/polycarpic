@@ -315,21 +315,33 @@ Exact texts added:
 | `job_scope` | as `poly_app` | 42501 | `permission denied for function job_scope` |
 | worker UPDATE of `provider_account.custodial_account_id` or `tracked` | | 42501 | `permission denied for table provider_account` |
 
-## F2: the form that stands is addendum A1, whole
+## F2: the form that stands is K13, K14 and K34
 
-- **Addendum A1 stands whole:** K28 (`current_user_id()` returns NULL under `system:*`), K29 and its pins (a) to (c), K30, K31 (K14's revokes stay), K32, K33, the separate payload table, and the 32-byte `bytea` grant. The architect has withdrawn his own nulling draft, which answered the `has_role` point. **That withdrawal changes nothing in A1.** K30 already answers it: no three-argument `has_role`, and the live check of the linker's role sits inside `job_scope`.
+- **K13 and K14 stand.** `app.current_user_id()` is **not** changed, and it keeps returning the linker under a job marker. Of addendum A1, these are **withdrawn**:
+  - K28;
+  - K29's three conditions, (a) to (c). No guard is opened, so they are not needed;
+  - K30's `job_scope`. No accessor is needed: policies read K12's `app.job_entity_id()` and `app.job_connection_id()`, and `has_role` keeps working;
+  - K31's F2 test case;
+  - K32's sentence on `actor_user_id`;
+  - A1's exact-text row for `job_scope`.
+
+  What stays from A1: F1 and K12; no three-argument `has_role`; K14, with its own case; K32's rule that a later job gets reach only from its own policies; K33; the separate payload table; the 32-byte `bytea` grant; and every other item.
 - **Measured** at the tip of this branch: `grep '^poly_worker' tests/db/helpers/grants.ts | grep -iE 'journal|ledger|custodial|account|posting'` matches nothing. poly_worker holds no grant on any ledger or custodial table. Its tenant SELECTs are the five tables in K14, plus `entity_type`.
-- **K30, corrected (the architect's catch).** An invoker `job_scope()` cannot read `membership` once K31 revokes poly_worker's SELECT on it. So `job_scope()` is a **SECURITY DEFINER** function:
-  - owned by `poly_authz`, with `SET search_path = ''`;
-  - EXECUTE for `poly_worker` alone, revoked from PUBLIC;
-  - **no arguments.** It reads only the current transaction's `app.tx_identity` row, through the `tx_identity_own` policy that `poly_authz` is already under, and `public.membership`, as `has_role` does (0003:23).
-  - With no arguments it cannot be asked about any other user, entity or transaction. A pgTAP pin holds its owner, `prosecdef`, `proconfig`, an empty argument list and the EXECUTE set.
-- **K34, a guard that F2 does not replace.** A pgTAP pin over `pg_policies`:
-  - every policy whose `roles` include `poly_worker`, on a table in `public` or `app`, has a `qual` (and a `with_check`, where set) that calls `app.job_scope()`;
-  - the exceptions are a fixed list: `entity_type_select` (reference data) and `tx_identity_own`;
-  - it is shown red on a planted policy written `TO poly_worker USING (entity_id = any(app.visible_entities()))`.
-  
-  F2 makes that planted policy return nothing today. K34 keeps it from being written at all, so a later change to `current_user_id` cannot reopen it.
+- **What not nulling `current_user_id` costs, and the guards that pay for it.**
+  - **K34:** a pgTAP pin over `pg_policies`.
+    - Every policy whose `roles` include `poly_worker`, on a table in `public` or `app`, has a `qual` (and a `with_check`, where set) that calls `app.job_entity_id()`.
+    - The exceptions are a fixed list: `entity_type_select` (reference data) and `tx_identity_own`.
+    - It is shown red on a planted policy written `TO poly_worker USING (entity_id = any(app.visible_entities()))`.
+    - With K14's revokes, the five `TO poly_app, poly_worker` policies drop `poly_worker`, so the pin starts green.
+  - **K35:** revoke EXECUTE on `app.visible_entities()` and `app.owner_count(uuid)` from `poly_worker`. Under a job marker, these would list the linker's entities and their owner counts.
+    - After K14, no policy that applies to `poly_worker` calls either function, and no worker code does: `apps/worker/src`, `packages/db/src/jobs.ts` and `packages/mail/src` were grepped and contain no call.
+    - `grants.ts` moves by those two lines.
+  - **K36:** `app.has_role` gains one term: under a `system:*` marker it returns false unless `$1 = app.job_entity_id()`.
+    - Without it, a job could ask `has_role(E, r)` for any entity E and learn the linker's role there, a membership oracle on the linker.
+    - `web` and `signup` behaviour is unchanged, because `job_entity_id()` is NULL there and the term applies only to system kinds.
+    - Pins: under an `import_poll` marker for entity A, `has_role(B,'viewer')` is false where the linker owns B. The positive twin is `has_role(A,'manager')`, which is true.
+- **What not nulling gains.** No guard that treats a NULL user as "no identity" opens to a job, so the list in K29 stays closed with no pin to maintain. A job's `audit_event` rows keep `actor_user_id` set to the linker, with the actor taken from the marker's kind.
+- **K13's live check, restated.** `app.has_role(entity_id, 'manager')` runs on every statement against the linker. That is the C-60 mid-run check (wrong build 13).
 - **The `job_grant` primary key (the architect's second point): accepted for this loop.** `connection_id` stays the primary key, and A1's 23505 text `job_grant_pkey` stands.
   - That differs from K4's partial unique index and from K11's "a relink keeps the revoked row".
   - In this loop no path revokes or relinks: unlink and relink stay gated under K16, and the revoked-grant tests seed `revoked_at` as the superuser.
