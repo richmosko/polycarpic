@@ -12,7 +12,7 @@ labels: [security]
 priority: P2
 pr: null
 created: 2026-11-08
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 packages/secrets per SECURITY §6.3 and C-30: HPKE (X25519 / HKDF-SHA256 / AES-256-GCM), built with SecEng sign-off (ARCH §2.2). seal() is on the index, and web uses it. open() and the opener factory are on the `./open` subpath, which apps/worker alone may import (ARCH §2.1 layer map). The opener the worker hands to `ingest` is bound to one connection's AAD, so an adapter bug cannot open another connection's credential (SECURITY A-39). Key rotation (§6.4) is not in this issue. Gap filed 2026-11-09 from seceng's review of ARCH v1.12: no issue built the package.
@@ -36,3 +36,10 @@ From the M1 regroup (2026-11-25, architect's review): this issue needs the HPKE 
 ### @team-lead — 2026-12-04
 
 Feature started. Branch: `feature/poly-130-secrets-seam`. The Principal asked to drive this to completion (2026-12-05). Order: architect's inventory, seceng's conditions (including the HPKE library decision), architect's ruling, qa's red tests, backend build.
+
+### @team-lead — 2026-12-05
+
+Principal's decisions, 2026-12-05 (seceng's conditions S14):
+- R-A (one maintainer publishes the HPKE library): accepted with the exact pin, frozen lockfile, the 3-day release wait, provenance, and a seceng diff review on every bump. Not vendored.
+- R-B (plaintext credentials cannot be wiped from Node memory): accepted for this issue; the hardening (core dumps off for worker, refuse inspector and heap-snapshot flags at worker start) is filed as a follow-up on POLY-165.
+Lead's picks: seal() takes the public key and key_id from its caller; the CREDENTIAL_KEYRING_FILE registry row is removed here so packages/secrets is the keyring's only reader; init-keyring stays POLY-165 F13; ImportAdapter's cred to Opener is POLY-64's.
