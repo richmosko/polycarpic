@@ -43,3 +43,7 @@ Principal's decisions, 2026-12-05 (seceng's conditions S14):
 - R-A (one maintainer publishes the HPKE library): accepted with the exact pin, frozen lockfile, the 3-day release wait, provenance, and a seceng diff review on every bump. Not vendored.
 - R-B (plaintext credentials cannot be wiped from Node memory): accepted for this issue; the hardening (core dumps off for worker, refuse inspector and heap-snapshot flags at worker start) is filed as a follow-up on POLY-165.
 Lead's picks: seal() takes the public key and key_id from its caller; the CREDENTIAL_KEYRING_FILE registry row is removed here so packages/secrets is the keyring's only reader; init-keyring stays POLY-165 F13; ImportAdapter's cred to Opener is POLY-64's.
+
+### @team-lead — 2026-12-05
+
+Correction to the lead's pick above: the CREDENTIAL_KEYRING_FILE registry row is not removed. seceng ruled it stays with `services: []`, so config refuses it in every service and the plain-variable refusal in development is kept. Removing it would have loosened that check.
