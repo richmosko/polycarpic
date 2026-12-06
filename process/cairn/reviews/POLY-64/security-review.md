@@ -525,3 +525,24 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
      - a target whose grant is revoked as the superuser; first assert `revoked_at` is set (the fault fired);
      - the poll logs exactly one `import_poll.target` line with `job`, `entity_id`, `connection_id` and `err` equal to `{type:<measured>, code:'42501'}`, and no `dropped` key;
      - the line holds neither the plaintext grant nor its hash. The grant is recovered as in W17, with the planted positive control.
+
+## `connection_id` in the closed log schema (the `import_poll.target` line)
+
+**`connection_id` joins the schema, with the same pattern and maxLength as `entity_id`.** K11's field list for that line stands: `job`, `entity_id`, `connection_id`, `err`.
+
+- **What it reveals, and to whom.**
+  - The value is `provider_connection.id`, `gen_random_uuid()` (0037:52): opaque and random. It carries no provider, account, number, name or credential, and it is no capability. Acting on a connection needs the job grant (K4) or a tenant session under RLS.
+  - A log reader is the operator, or whoever reads the log pipeline or a log backup. They learn that the entity, already logged as `entity_id`, has a connection with that id, and that its poll failed with `{type, code}`.
+  - The operator can already learn the same from the database. A log-only reader learns only the connection count per entity, and only from failures.
+  - Without the field, an entity with two connections gives failure lines that cannot be told apart, so a drifted grant on one connection cannot be traced. The field earns its place.
+- **The exact schema text** (`packages/config/log.schema.json`, after `entity_id`):
+  `"connection_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "maxLength": 36 },`
+- **Pins that move: two lines, add-only.**
+  - `packages/config/src/log.test.ts:40`: the exact key list gains `'connection_id'`.
+  - `packages/config/src/log-seceng.test.ts:74`: the parity sample gains `connection_id: UUID`. That test fails with "add a sample for schema key connection_id" until it does, and that is the guard working. Nothing else in log-seceng is edited.
+  - `tests/ci/changes.test.ts:54` already routes `log.schema.json` to node and db, so no change there.
+- **Tests (qa, 64c):**
+  - `log.test.ts`: `connection_id: UUID` is kept. A canary value (`CANARIES.token`) and an upper-case uuid are each dropped and counted (`dropped:1`), and the canary never appears in the line.
+  - The worker failure test (the real logger) asserts the `import_poll.target` line's keys are exactly `ts, level, service, event, job, entity_id, connection_id, err` (plus `commit` if the worker sets it), and that the line has no `dropped` key. The ids equal the target's, and `err` is as ruled in the cause-lift section.
+- **SECURITY:** in my after-green edit, the §9 "Logged" list gains "connection UUID (worker job lines)".
+- **The architect's item 7 text needs no line.** The field list is K11's, and `packages/config/**` is already in 64c's and 64d's paths. The builder edits the schema; qa edits the two pins.
