@@ -259,3 +259,9 @@ Each of these extends an exact list; none loosens a guard. All three are right, 
    - "eighteen" becomes "twenty". The comment on :29 gains `and POLY-64's two (ruling §6)`.
 
 The two route texts (viewer on POST and PATCH; cross-entity map) are already in RC12, at 74eff8b7.
+
+**RC13, addition (where the step-up grant is pinned).** `grants.ts` does not snapshot `poly_authz`, so RC13's grant is pinned in `tests/db/import-grants.test.ts`, against the function's **full** grantee list. qa's `has_function_privilege` alone would also pass with an extra grant to `poly_app`. The pin:
+- the owner of `app.step_up_fresh()` is `poly_govern` (0013:108–112);
+- `SELECT array_agg(pg_get_userbyid(a.grantee)::text ORDER BY 1) FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE p.oid = 'app.step_up_fresh()'::regprocedure AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner` equals `{poly_auth,poly_authz}`.
+
+At this tip the non-owner set is `{poly_auth}`: 0013:577 grants it to `poly_app`, 0014:148–153 revokes that, and 0014:142–147 grants it to `poly_auth`. So `poly_authz` is the only addition. If the red run shows any other grantee, it comes to me before the expected list changes.
