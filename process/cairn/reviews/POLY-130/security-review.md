@@ -32,3 +32,12 @@ A build that leaves `info` out on both sides passes every round-trip test. Add w
    - **Preferred:** each graph-fixture tree is written by the test into a `mkdtemp` directory and walked there. Then neither lint nor typecheck reads it, and no ignore is ever proposed.
    - **If they stay on disk:** qa runs `pnpm lint` and `pnpm --filter @poly/secrets typecheck` on the red commit. Any refusal comes to the lead. An eslint `ignores` or tsconfig `exclude` entry for them needs seceng's written ruling, because it narrows what a guard reads.
 5. **R2, seal zeroes only its own buffer: go.** The UTF-8 encoding of a string is the package's own buffer: it is what `suite.seal` receives, and the `finally` zeroes it. A caller's `Uint8Array` belongs to the caller, and mutating it would surprise the caller. The web route that receives the token owns that buffer's lifetime (POLY-77). Any throw from `deserializePublicKey` or `suite.seal` maps to `PublicKeyInvalid` with no `cause`. An all-zero key deserializes and fails only at `suite.seal`, as measured in S1.
+
+### Re-read: ruling amendment @ c8e76fea
+**All met; go.** The item numbers are this file's M1 to M4. (The lead's M1 to M5 counted the keyring row first, and that was already met at b9570310.)
+- **M1:** both calls are written in full, `info: INFO` on both and `enc: sealed.enc` on open. Item 23 is added.
+- **M2:** `walk(entry, self)` resolves the package's own names through an `exports`-derived map, and an unmapped `@poly/secrets/…` specifier fails the walk. The self-reference fault tree is added.
+- **M3:** the `try` wraps `suite.open` alone, and a throw from `fn` propagates as the same object after zeroing. Item 24 is added.
+- **M4:** `new Uint8Array(out)` is a view, and the ruling names the forbidden copies. Item 21 is extended.
+- **Seal:** it zeroes only its own encoded buffer, and any throw maps to `PublicKeyInvalid` with no `cause`. Both match point 5.
+- **Fixtures:** they stay on disk. That is accepted on the terms of point 4: qa runs lint and typecheck on the red commit, and any ignore or exclude entry needs my written ruling.
