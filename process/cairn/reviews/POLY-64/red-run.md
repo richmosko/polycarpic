@@ -59,3 +59,9 @@ Not run in a container (no slot yet; the file seeds a connection and accounts th
 
 - Seam: the two schedule negatives (ScheduleRow has no linkedByUserId, no grantHash) are not re-homed at type level: db/schedule is confined to import-poll.ts, and a relative-path import to get round that rule is what it forbids. The runtime pins are tests/db/import-enter-job.test.ts (job_schedule returns exactly the seven columns) and apps/worker/src/jobs/import-poll.test.ts (no grant_hash in the logged text).
 - pgTAP on origin 7010e74c plus these commits: 15 files, 751 ok and 14 not ok; the 14 are 02 (2), 04 (1), 07 (1, row 10), 10 (1), 11 (8), each tied to a row of temp/poly-64-moving-tests-2.md.
+
+## Addendum 1 item 7: the 404 narrowing (tests/db/import-fault-500.test.ts, helpers/web-log.ts, web-api.ts catch)
+- Red on origin d60deda9 build: link fault (poly_authz INSERT on app.job_grant revoked, has_table_privilege shown false first) answers 404 not_found where 500 is ruled; map fault (poly_app UPDATE (tracked) revoked, has_column_privilege shown false) answers 404 where 500 is ruled. Both fail at the status assertion, after the fault-fired check.
+- Not yet exercised on a green build: the one-web.error-line key check, the grant/hash log scan (positive control planted, grant recorded through a wrapper on node:crypto randomBytes), the viewer/unknown-entity/foreign-custodial twins.
+- Harness: web-api.ts now answers a thrown route error through the real handleError (Kit does this; handle alone did not), and web-log.ts captures the real logger output via vi.mock of createLogger in the test file.
+- After the second-batch pins (627ed6d3): pgTAP 15 files, 766 ok, 0 not ok; full tests/db 101 files, 2868 passed, 1 skipped.

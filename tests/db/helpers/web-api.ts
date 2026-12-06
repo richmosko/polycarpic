@@ -89,7 +89,12 @@ export async function api(method: Method, path: string, o: Opts = {}): Promise<A
     return fn ? fn(event) : new Response('no method', { status: 405 });
   };
   const { handle } = await import('../../../apps/web/src/hooks.server.ts');
-  const res = await (handle as unknown as (a: unknown) => Promise<Response>)({ event, resolve });
+  // Kit catches what a route throws and answers through handleError (a 500 with the fixed body, and a web.error line); handle alone does not, so this does.
+  const res = await (handle as unknown as (a: unknown) => Promise<Response>)({ event, resolve }).catch(async (error: unknown) => {
+    const { handleError } = await import('../../../apps/web/src/hooks.server.ts');
+    const out = await (handleError as unknown as (i: unknown) => unknown)({ error, event, status: 500, message: 'Internal Error', kind: 'unknown' });
+    return new Response(JSON.stringify(out), { status: 500, headers: { 'content-type': 'application/json' } });
+  });
   const text = await res.text();
   let body: unknown;
   try { body = text === '' ? null : JSON.parse(text); } catch { body = undefined; }
