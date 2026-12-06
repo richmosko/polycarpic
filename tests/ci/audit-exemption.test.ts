@@ -88,7 +88,7 @@ describe('the bundle holds exactly the committed packages and never picomatch (R
   const filesUnder = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(join(dir, d.name)) : [join(dir, d.name)])) : []);
   /** The open path's texts found in the server output, seal()'s control, and the sealing texts found in the client output (source maps included). */
   function openPathMarkers(w: string): { server: string[]; control: boolean; client: string[] } {
-    const text = (files: string[]) => files.map((f) => readFileSync(f, 'utf8'));
+    const text = (files: string[]) => files.filter((f) => !f.endsWith('.map')).map((f) => readFileSync(f, 'utf8')); // a source map embeds whole source files, tree-shaken code included
     const server = text(filesUnder(join(w, 'build/server')));
     const client = text([...filesUnder(join(w, '.svelte-kit/output/client')), ...filesUnder(join(w, 'build/client'))]);
     expect(server.length, 'precondition: the build has server output').toBeGreaterThan(0);
