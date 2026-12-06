@@ -1,0 +1,235 @@
+# POLY-64 architecture ruling (architect)
+
+Inputs:
+- **Inventory:** `process/cairn/reviews/POLY-64/arch-inventory.md` @ d9add2e8.
+- **Conditions:** `process/cairn/reviews/POLY-64/security-conditions.md` @ 4a262468, made up of:
+  - K1–K27;
+  - addendum A1, with the items its F2 section keeps (K12, K33, the payload table, the `bytea` grant, the D2 key);
+  - "F2: the form that stands is K13, K14 and K34", with K35 and K36;
+  - "K20";
+  - the exact-texts tables;
+  - wrong builds W1–W17.
+- **Criteria:** POLY-64.md @ 5930fa06 (C1–C6).
+
+This ruling adopts every condition in force at 4a262468. The one point where it reads a condition differently is D3 in §0. Code claims were read at 4a262468. Claims that no run backs are tagged (unmeasured).
+
+## 0. Findings and departures
+
+- **F1. The marker carries the job's scope** (K12).
+  - `app.tx_identity` gains `job_entity_id` and `job_connection_id`, written only by `enter_job`.
+  - CHECKs:
+    - `(kind ~ '^system:') = (job_entity_id IS NOT NULL)`;
+    - `job_connection_id IS NULL` unless the kind is `system:`;
+    - `job_connection_id IS NOT NULL` when the kind is `system:import_poll`.
+  - Invoker readers `app.job_entity_id()` and `app.job_connection_id()` are built like `current_user_id()` and fail closed to NULL.
+- **F2. Nothing outside the import tables under a job marker** (K13, K14, K34–K36).
+  - `app.current_user_id()` is **unchanged**: under an `import_poll` marker it returns the linker. There is no `app.job_scope()` and no three-argument `has_role`.
+  - **K14:**
+    - revoke `poly_worker`'s SELECT on `entity`, `membership`, `notification`, `audit_event` (0003:297) and on the nine `invitation` columns (`tests/db/helpers/grants.ts` :268–276);
+    - drop `poly_worker` from those five tables' SELECT policies (0003:259, 268, 276, 282, 287);
+    - `entity_type` (0003:291, 300) stays as reference data;
+    - before the revoke, the builder greps `apps/worker/src` and `packages/db/src/jobs.ts` for a worker read of the five tables outside a definer, and brings any hit to seceng.
+  - **K35:** revoke `poly_worker`'s EXECUTE on `app.visible_entities()` and `app.owner_count(uuid)`. `grants.ts` moves by those two lines (:284, :288).
+  - **K36:** `app.has_role(uuid, text)` gains one term. Under a marker whose kind matches `^system:`, it returns false unless `$1 = app.job_entity_id()`. `web` and `signup` are unchanged. This is a `CREATE OR REPLACE` of the 0003 function: same owner, same `SET search_path = ''`, same EXECUTE set.
+  - **K34:** a pgTAP pin over `pg_policies`. Every policy whose roles include `poly_worker`, in `public` or `app`, calls `app.job_entity_id()` in its `qual` (and in its `with_check` where one is set). The only exceptions are `entity_type_select` and `tx_identity_own`. qa shows it red on a planted `TO poly_worker USING (entity_id = any(app.visible_entities()))`.
+  - **K13's live check:** `app.has_role(entity_id, 'manager')` in every worker policy re-checks the linker on every statement (W13).
+  - Measured (seceng): `poly_worker` holds no grant on any ledger or custodial table.
+- **D2. `app.job_grant`'s primary key is `connection_id` for this loop** (accepted by seceng).
+  - The A1 text `job_grant_pkey` (23505) stands for a second mint.
+  - No path revokes or relinks in this loop: K16 gates both, and the revoked-grant tests seed `revoked_at` as the superuser.
+  - POLY-194 moves the key to `id`, adds a partial unique index on `(connection_id) WHERE revoked_at IS NULL`, and brings its ruling to seceng.
+- **D3. K19's tombstone term has no column to read yet.**
+  - `public.user` has no deletion stamp (`packages/db/src/schema/auth.ts`, grep), and the account-deletion route is not built.
+  - Ruled: `job_targets` checks now:
+    - that the linker holds a manager or owner membership;
+    - that the user row exists;
+    - that `link_health = 'ok'`.
+  - The stamp term and its own case land with POLY-115, which adds the column.
+- **K20: `linked_by_user_id` → `user` is ON DELETE NO ACTION** (agreed by seceng).
+  - Account deletion tombstones the user row and removes its memberships (ARCH §3.1). The connection stays, `job_targets` resolves no principal (P0002), and the job writes 0 rows.
+  - A hard DELETE of a linker's row is refused, loudly.
+  - This loop's C-60 test reproduces the tombstone's effect: the memberships are removed and the user row is kept. The test title names POLY-115.
+
+## 1. Database objects
+
+### 1.1 `0037_import_tables.sql` + `packages/db/src/schema/import.ts` (tables, columns, constraints, keys)
+
+- **`provider_connection`**
+  - Columns:
+    - id; entity_id → entity; created_at;
+    - `provider text` (`^[a-z][a-z0-9-]{0,31}$`, `aad.ts`'s provider grammar);
+    - `source_type` ∈ ('aggregator','broker_api','file','manual');
+    - `linked_by_user_id uuid NOT NULL` → user, NO ACTION;
+    - `link_health` ∈ ('ok','token_expired','principal_invalid','stale'), default 'ok';
+    - `enc`, `ciphertext`, `key_id`, `alg_version`, nullable.
+  - CHECKs: the four credential columns are all NULL or all NOT NULL; `source_type IN ('file','manual')` implies NULL; `provider = 'fake'` implies NULL.
+  - Keys: `UNIQUE (entity_id, id)`.
+- **`provider_account`**
+  - Columns: id, entity_id, connection_id, `provider_account_ref` (1–200), `name` (1–80), `number_mask` (the custodial_account CHECK, nullable), `tracked boolean NOT NULL DEFAULT true`, `custodial_account_id` (nullable).
+  - FKs: `(entity_id, connection_id)` → provider_connection, ON DELETE CASCADE; `(entity_id, custodial_account_id)` → custodial_account `(entity_id, id)`.
+  - Keys: `UNIQUE (connection_id, provider_account_ref)`; `UNIQUE (entity_id, connection_id, id)`.
+- **`import_batch`**
+  - Columns: id, entity_id, connection_id, `status` ∈ ('running','done','failed'), started_at, finished_at, range_from, range_to, and `inserted`, `duplicate`, `needs_category` (int NOT NULL DEFAULT 0, CHECK ≥ 0).
+  - FK `(entity_id, connection_id)` → provider_connection.
+  - Keys: `UNIQUE (entity_id, connection_id, id)`.
+- **`raw_transaction`**
+  - Columns: id, entity_id, connection_id, batch_id, provider_account_id, `posted_date date`, `amount numeric(20,4)`, `currency` (`^[A-Z]{3}$`), `payee` (≤ 200), `memo` (≤ 500), `provider_txn_id` (nullable, ≤ 200), `dedup_hash bytea NOT NULL` (32 bytes), `status` ∈ ('draft','posted') default 'draft'.
+  - FKs: `(entity_id, connection_id, provider_account_id)` → provider_account; `(entity_id, connection_id, batch_id)` → import_batch.
+  - Keys: `UNIQUE (entity_id, dedup_hash)` (K26); `UNIQUE (entity_id, id)`.
+- **`raw_transaction_payload`** (A1, draft §1.3)
+  - Columns: raw_transaction_id PK, entity_id, `payload jsonb NOT NULL` (CHECK `pg_column_size(payload) <= 65536`).
+  - FK `(entity_id, raw_transaction_id)` → raw_transaction.
+- **`app.job_grant`** (K4, K8, D2)
+  - Columns: `connection_id` PK, entity_id, `jobs text[] NOT NULL`, `grant_hash bytea NOT NULL` (CHECK 32 bytes), `enc`, `ciphertext`, `key_id`, `alg_version` (all NOT NULL), created_at, revoked_at.
+  - FK `(entity_id, connection_id)` → provider_connection, ON DELETE CASCADE.
+  - RLS enabled and forced.
+  - No login role holds any privilege on it. Its definers' owner reads and writes it through owner-targeted policies.
+- **`app.tx_identity`**: F1's columns and CHECKs.
+
+### 1.2 `0038_import_rules.sql` (FORCE RLS, policies, grants, definers, triggers)
+
+- **`app.job_entity_id()`, `app.job_connection_id()`**: F1.
+- **`app.has_role(uuid, text)`**: `CREATE OR REPLACE` with K36's term (F2). `app.current_user_id()` is not changed.
+- **K35's revokes** on `visible_entities` and `owner_count` (F2).
+- **`app.enter_job(p_job text, p_entity uuid, p_connection uuid, p_grant bytea)`** (K9). The three-argument form is dropped. Owner `poly_authz`, `search_path ''`, RETURNS text, EXECUTE `poly_worker` only. Checks run in this order, with texts from the conditions' exact-texts table:
+  1. exact call, `SELECT app.enter_job($1, $2, $3, $4)`;
+  2. the job name's shape;
+  3. no identity yet, and this is the first write;
+  4. `p_grant` is not NULL (22004);
+  5. its length is 32 (22023);
+  6. if `p_connection IS NULL`, K1's list, which is empty: `job <name> requires a connection`;
+  7. K2's list, `{import_poll}`: `job <name> is not allowed`;
+  8. the grant (K10: connection, entity, unrevoked, job in `jobs`, `sha256(p_grant) = grant_hash`): `job grant refused`. This runs **before** principal resolution;
+  9. `job_targets` resolves exactly one principal (P0002);
+  10. the marker is written with its scope.
+- **`app.job_targets(text)`**: the real body for `import_poll`, per K19 as D3 reads it.
+- **`app.job_schedule(p_job text)`**: K3, exactly the seven named columns in that order. Exact-call text `SELECT * FROM app.job_schedule($1)`.
+- **`app.mint_job_grant(p_connection uuid, p_hash bytea, p_enc bytea, p_ciphertext bytea, p_key_id text, p_alg_version int)`**: K33. Owner `poly_authz`, EXECUTE `poly_app` only. `jobs` is set to `{import_poll}` inside the definer. Texts come from A1's table.
+- **Web policies (`poly_app`)**, per K15 as A1 amends it:
+  - `provider_connection`: SELECT, viewer and up, through column grants that leave out the sealed columns; INSERT under K15's check, including `step_up_fresh()`.
+  - `provider_account`: SELECT, viewer and up; INSERT, manager and up; UPDATE of `custodial_account_id` and `tracked`, manager and up.
+  - `import_batch` and `raw_transaction`: SELECT, viewer and up (revised K17/K27); INSERT, manager and up.
+  - `raw_transaction_payload`: SELECT and INSERT, manager and up.
+  - No UPDATE or DELETE on raw_transaction or the payload table.
+- **Worker policies (`poly_worker`, K13)**: every one is `TO poly_worker` only. Each has `USING` and `WITH CHECK` of `entity_id = app.job_entity_id() AND connection_id = app.job_connection_id() AND app.has_role(entity_id, 'manager')`, which re-checks the linker on every statement. The payload table checks the same terms through `EXISTS` on its parent `raw_transaction` row.
+  - `provider_connection`: SELECT of its own row, credential columns included.
+  - `provider_account`: SELECT and INSERT; UPDATE of `name` only. A1 rules that `tracked` and `custodial_account_id` are never writable by the worker, by column grant.
+  - `import_batch`: INSERT, SELECT, and UPDATE of status, finished_at and the counts.
+  - `raw_transaction` and `raw_transaction_payload`: INSERT and SELECT.
+- **K14's revokes and `TO`-list changes**, as in §0 F2.
+- **Audit:**
+  - `connection.linked` is written in the link transaction.
+  - `provider_account.mapped` is written by an AFTER UPDATE trigger when `custodial_account_id` changes, with payload `{provider_account_id, from, to}`.
+  - Neither carries a grant, a hash or a sealed column (K11, K24).
+- **raw_transaction triggers:** BEFORE UPDATE OR DELETE raises when OLD.status = 'posted', plus a BEFORE TRUNCATE statement trigger (ARCH §3.3).
+- **Matrix:** probes for read-raw-payload (now on `raw_transaction_payload`), upload-csv-ofx and link-connection. `requires` keeps unlink-connection and relink-token inactive (K16).
+
+## 2. `packages/secrets` (K5, K6)
+
+- `Binding.purpose: 'credential' | 'job_grant'` is required.
+- `encodeAad` writes format byte `0x02`, then the length-prefixed purpose and the five existing fields.
+- `BindingInvalid` gains `'purpose'`.
+- No new export, no new dependency, no file read.
+## 3. `packages/import`
+
+- `src/adapter.ts`: `ImportAdapter` (ARCH §2.3), `RawTxn` and `ReportedBalance` types.
+- `src/fake.ts`: the deterministic `fake` adapter.
+  - Accounts come from a fixed list of three, with fixed refs.
+  - Rows come from (ref, date), and include one day with two identical rows (ordinal case).
+  - It takes an `Opener` and never calls `use`.
+- `src/hash.ts`: `dedupHash(...)`, SHA-256 over this encoding (K25):
+  - fields: `'v1'`, then `provider_account_id`, then the provider's txn id if present, else `posted_date` (ISO), canonical amount, normalized payee, and the decimal ordinal;
+  - each field is a u16 big-endian length followed by UTF-8;
+  - normalized payee: NFC, lower case, runs of whitespace collapsed to one space, trimmed;
+  - canonical amount: no `+`, no trailing fractional zeros, no trailing `.`, and `-0` → `0`;
+  - ordinal: the 0-based index among rows with equal (provider_account, date, amount, normalized payee), in adapter order. It is used only when there is no txn id.
+  
+  Golden vectors go in `src/hash.test.ts`. Every input is a `raw_transaction` column, which viewers may read. Nothing comes from the payload (A1).
+- `src/ingest.ts`: `ingest(tx, credentialOpener, target, range)` inserts the batch, fetches, then inserts with `ON CONFLICT (entity_id, dedup_hash) DO NOTHING RETURNING id`.
+  - `inserted` = the rows returned; `duplicate` = the rows read minus `inserted`.
+  - The batch is closed `done`.
+  - On a throw the transaction rolls back, and a second `withSystem` with the same grant writes a `failed` batch (unmeasured: whether a separate failed-batch write is wanted inside the 60 s budget; qa pins it either way).
+- `src/link.ts`: `linkFake(tx, {entityId, actorUserId}, recipient)` runs one transaction:
+  - it inserts the connection, the three provider_accounts and the audit event;
+  - it generates the grant: 32 bytes from `randomBytes` (K7);
+  - it hashes the grant with `node:crypto` and seals it with `purpose: 'job_grant'`;
+  - it calls `SELECT app.mint_job_grant($1, $2, $3, $4, $5, $6)` (K33);
+  - it zeroes the grant in a `finally`.
+  
+  `mapAccount(tx, providerAccountId, {custodialAccountId, tracked})` handles mapping. Web calls both; web's allow list already has `import` and `secrets`.
+
+## 4. `packages/db`
+
+- `withSystem(job, target, grant: Uint8Array, fn)` refuses a grant that is not a 32-byte `Uint8Array` with `TypeError('withSystem: a job grant is required')` before any query (K9). The grant goes in as `$4` and is never logged.
+- A new confined module, `packages/db/src/schedule.ts`, is exported as `@poly/db/schedule` and importable only by `apps/worker/src/jobs/import-poll.ts`. It reads `job_schedule` with no marker. `jobs.ts` is not widened (seceng's guard table).
+- `layers.json` gains three things:
+  - the subpath;
+  - the confinement entry;
+  - the `job_schedule` reserved literal, confined to `schedule.ts`.
+  
+  *This corrects the inventory, which said layers needed no change.*
+
+## 5. apps/worker
+
+`src/jobs/import-poll.ts` is a `Job` named `import_poll`, with `everyMs` 3 600 000. That interval is ruled for the fake; POLY-194 owns the schedule. Each run:
+
+1. Read the targets from the schedule.
+2. For each target, build two openers (K6), one with `purpose: 'job_grant'` and one with `purpose: 'credential'`.
+3. Call `grantOpener.use(sealedGrant, g => withSystem('import_poll', target, g, tx => ingest(tx, credentialOpener, target, last30Days)))`.
+4. Log only the job, entity_id, connection_id, the error's name and its SQLSTATE (K11).
+
+One target's failure does not stop the others. The job is registered in `src/jobs/index.ts`.
+
+## 6. apps/web (K21–K23)
+
+- `POST /api/v1/entities/[id]/connections`
+  - Body: `{ provider: 'fake' }`, strict; any other key or value gets 400 `{code:'invalid'}`.
+  - Manager and up, with step-up (403 `step_up_required`) and `limit('link', …)`.
+  - Answers 201 with `{ connection: {id, provider, sourceType, linkHealth}, accounts: [{id, name, numberMask, tracked, custodialAccountId}] }`.
+- `PATCH /api/v1/entities/[id]/provider-accounts/[pa]`
+  - Body: `{ custodialAccountId: uuid | null, tracked?: boolean }`, strict.
+  - Manager and up, no step-up, `limit('map', …)`.
+  - Answers 200 with the account in the shape above.
+- `LimitedAction` gains `'link' | 'map'`.
+- Both routes go in `src/lib/api/registry.ts`, and the OpenAPI spec is regenerated.
+
+## 7. Who builds what
+
+| Who | Paths |
+|---|---|
+| qa-engineer (POLY-64c) | **New:** `tests/db/import-tables.test.ts`, `tests/db/import-grants.test.ts`, `tests/db/import-policies.test.ts`, `tests/db/import-enter-job.test.ts`, `tests/db/import-poll.test.ts`, `tests/db/import-link.test.ts`, `tests/db/pgtap/14_import.sql`, `packages/import/src/{hash,fake,ingest,link}.test.ts`, `apps/worker/src/jobs/import-poll.test.ts`, `apps/web/src/routes/api/v1/entities/[id]/connections/server.test.ts`, `apps/web/src/routes/api/v1/entities/[id]/provider-accounts/[pa]/server.test.ts`, `tests/layers/fixtures/38-db-schedule/*`. **Edited:** `packages/secrets/src/{aad,opener,seal}.test.ts`, `packages/secrets/tests/support.ts`, `packages/secrets/tests/types/surface.ts`, `apps/web/src/lib/server/rate-limit.test.ts` (only if it pins the action list), `packages/tenancy/permission-matrix.json`, `infra/ci/changes.mjs`, `tests/ci/db-areas.test.ts`, `tests/ci/db-filter-imports.test.ts`, and seceng's **moves** rows: `tests/db/pgtap/07_identity_marker.sql`, `tests/db/pgtap/01_roles.sql`, `tests/db/helpers/grants.ts`, `tests/db/helpers/marker.ts`, `tests/db/identity-marker.test.ts`, `tests/db/wrappers.test.ts`, `packages/db/src/marked-of.test.ts`, `packages/db/src/rollback-failure.test.ts` |
+| backend-lead (POLY-64d) | `packages/db/migrations/0037_import_tables.sql`, `packages/db/migrations/0038_import_rules.sql`, `packages/db/migrations/meta/{_journal.json,0037_snapshot.json,0038_snapshot.json}`, `packages/db/src/schema/import.ts`, `packages/db/src/context.ts`, `packages/db/src/schedule.ts`, `packages/db/package.json`, `packages/db/sql/definers.json`, `packages/secrets/src/{types,aad,errors}.ts`, `packages/import/src/{adapter,fake,hash,ingest,link,index}.ts`, `apps/worker/src/jobs/{import-poll,index}.ts`, `apps/web/src/routes/api/v1/entities/[id]/connections/+server.ts`, `apps/web/src/routes/api/v1/entities/[id]/provider-accounts/[pa]/+server.ts`, `apps/web/src/lib/server/rate-limit.ts`, `apps/web/src/lib/api/registry.ts`, `apps/web/openapi/openapi.json`, `layers.json` |
+| seceng (POLY-64a) | `docs/SECURITY/**`: §4.4, C-60, §11's reach, §4.2.1 |
+| architect (POLY-64b) | `docs/ARCH/**` after green: §2.3 (the hash encoding, the fake), §3.1 (the import tables, `app.job_grant`), §3.3 (marker scope, the four-argument `enter_job`, `job_schedule`, the K14 and K35 revokes, K36 on `has_role`, and the K34 pin), §6.3 (purpose in the AAD) |
+
+Every path above falls within its sub-issue's `paths` field (POLY-64c and POLY-64d @ 5930fa06). `infra/ci/changes.mjs` is in 64c only, and `layers.json` is in 64d only.
+
+Not touched: Compose, `build.yml`, `infra/backup` (the drill triggers come in POLY-191), `tests/config`, `eslint.config.js`.
+
+## 8. For qa
+
+### 8.1 Assertions that would pass a wrong build
+
+Seceng's W1–W17 all hold. These are added:
+
+1. "A re-run inserts no row" passes if the first run inserted none. Assert that the first run inserted more than 0, that the second inserted 0, and that the second's duplicate count equals the first run's count.
+2. Partial overlap: pre-insert a subset. The duplicate count must equal the subset's size, not the fake's length. This catches a count taken from the input rather than from `RETURNING`.
+3. Ordinal: two identical rows on one day store 2, and a re-run stores 0. A hash that drops the ordinal would store 1.
+4. "The fake opens nothing": a spy `Opener` whose `use` throws. The poll still completes, and the spy records 0 calls.
+5. "No grant reads 0 rows" passes on an empty table. Seed raw rows first, with the positive control that a granted job reads them.
+6. Posted freeze: a `posted` row (set by the table owner in the test) refuses UPDATE through the trigger's raise. A draft row's UPDATE as `poly_worker` is refused by privilege (42501, `permission denied for table raw_transaction`). These are two separate assertions.
+7. Mapping across entities: mapping to another entity's custodial account is refused by the composite FK (23503), beside a same-entity positive case.
+8. A `connection.linked` audit row exists after a link, and none after a refused link (rollback).
+9. K20: tombstoning per §3.4a is not built (POLY-115). The test removes the linker's membership, then asserts the job writes 0 rows, and that `DELETE FROM "user"` for the linker is refused by the FK. That pins NO ACTION.
+10. K34 is shown red on the planted `visible_entities` policy, and green once that plant is dropped. A pin that only counts policies passes a wrong `qual`, so assert that the `qual` and `with_check` text calls `app.job_entity_id()`.
+11. Payload split: a viewer reads the `raw_transaction` row and its `dedup_hash`, and gets 0 rows from `raw_transaction_payload`. The manager gets both (positive control). A build that leaves the payload in `raw_transaction` with a viewer-readable row fails this.
+12. K14, K35 and K36 are separate guards, and each gets an isolating case.
+    - **K14:** `has_table_privilege('poly_worker', t, 'SELECT')` is false for each of the five tables. Each SELECT under the marker gives 42501 `permission denied for table <table>`. The positive control is the same SELECT through `withSession` as the linker, which returns rows.
+    - **K35:** `has_function_privilege('poly_worker', …, 'EXECUTE')` is false for `visible_entities()` and `owner_count(uuid)`.
+    - **K36:** the linker owns entities A and B. Under an `import_poll` marker for A, `has_role(B,'viewer')` is false, and `has_role(A,'manager')` is true (positive twin). Under a `web` marker for the same linker, `has_role(B,'viewer')` is true, which shows that K36 touches only system kinds.
+    - Under the marker, `current_user_id()` still returns the linker (F2: unchanged).
+13. The matrix row read-raw-payload names `public.raw_transaction_payload`. Its probe hits that table, not `raw_transaction`.
+
+### 8.2 Existing tests this build changes
+
+Seceng's guard table (in security-conditions.md), rows marked **moves**, plus the `layers.json` fixture additions in §4. All of these go to the lead before the red run. Added by K14: any existing `tests/db` file that reads one of the five tables as `poly_worker` moves to a 42501 expectation. qa lists them before the red run (unmeasured).
