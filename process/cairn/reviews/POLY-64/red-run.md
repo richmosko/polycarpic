@@ -31,3 +31,9 @@ Not run in a container (no slot yet; the file seeds a connection and accounts th
 
 ## (d) apps/worker/src/jobs/import-poll.test.ts
 `pnpm --dir apps/worker exec vitest run src/jobs/import-poll.test.ts`: 12 red of 12. Reason: `buildJobs` returns no job named `import_poll` (`expected undefined to be defined`; every run case then fails on `undefined.run`). The stubs stand for the schedule read, withSystem, the opener and ingest; the db run of the same poll is tests/db/import-poll.test.ts (written after the slice is green).
+
+## RC10 and the POST half (e)
+- `packages/config/src/credential-public-key.test.ts`: 2 red of 7 (`pnpm --dir packages/config exec vitest run src/credential-public-key.test.ts`). Red: the registry row does not exist (`expected undefined to be defined`) and web refuses the good file as an unregistered name. The other 5 pass today because an unregistered name is refused everywhere: they are regression pins that stay green once the row is `['web']`, and the web positive is what isolates them.
+- `apps/web/src/lib/server/recipient.test.ts`: red on `Cannot find module './recipient.ts'`. The function name `parseRecipient` and its result shape are qa's pin (RC10 names the file and the reasons only).
+- `tests/db/import-link-post.test.ts`: not run in a container; red on the missing tables then the missing route. ASSUMPTION flagged to the lead: web reads CREDENTIAL_PUBLIC_KEY_FILE through @poly/config at module load, so each key state sets the variable and loads a fresh web-api helper.
+- `tests/db/helpers/web-api.ts` gains the two routes. `infra/ci/changes.mjs`: `packages/secrets` joins the tenancy paths and the db filter (the link test imports `@poly/secrets/open`); tests/ci green (1316 of 1317; the one failure, pre-pr-gitleaks, passes alone).
