@@ -20,8 +20,8 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Milestone:** POLY-M2
 - **Branch:** `feature/poly-64-import-adapter`
 - **Started:** 2026-12-06
-- **Goal:** imported rows land in a raw store, de-duplicate, become drafts and are confirmed into the ledger, with the worker running the poll.
-- **Status:** In Progress (scope split under review with the Principal)
+- **Goal:** imported rows from the fake source land in a raw store under job grants and de-duplicate, with the worker running the poll (drafts and confirm are POLY-191).
+- **Status:** In Review. PR [#199](https://github.com/richmosko/polycarpic/pull/199)
 
 - **Next:** POLY-109. POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-02 (55f3b05, `edge-4`), not read since the POLY-143, POLY-131, POLY-107, POLY-108 and POLY-130 merges. Three findings of the Principal's staging run are on POLY-180.
 

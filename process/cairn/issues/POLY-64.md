@@ -1,7 +1,7 @@
 ---
 id: POLY-64
 title: Provider-agnostic import adapter interface + fake source
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107, POLY-108, POLY-130]
@@ -10,7 +10,7 @@ paths: [packages/import/**, packages/db/**, apps/worker/**, apps/web/**]
 estimate.cost_usd: "150.00"
 labels: []
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/199
 created: 2026-09-27
 updated: 2026-12-06
 ---
@@ -99,3 +99,7 @@ Lead decisions under the Principal's loop grant of 2026-12-06: POLY-193 stays in
 ### @team-lead — 2026-12-06
 
 **Lead note, 2026-12-06, final; it replaces both notes above.** The form for the job marker's reach is seceng's file as pushed at 4a262468, chosen by seceng on the merits when asked with no lead preference: `app.current_user_id()` is unchanged under a job marker; worker policies match `app.job_entity_id()` and `app.job_connection_id()` and re-check the linker's role on every statement (K13); the worker's SELECT on entity, membership, audit_event, notification and invitation is revoked (K14); K34 pins every worker policy to the job's own entity; K35 revokes the worker's EXECUTE on `visible_entities` and `owner_count`; K36 makes `has_role` answer false under a job marker for any entity but the job's own. There is no `app.job_scope()`. Nothing was built on the earlier forms.
+
+### @team-lead — 2026-12-06
+
+PR opened: https://github.com/richmosko/polycarpic/pull/199. Awaiting Validate.
