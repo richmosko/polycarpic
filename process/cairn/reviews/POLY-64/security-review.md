@@ -325,3 +325,16 @@ At this tip the non-owner set is `{poly_auth}`: 0013:577 grants it to `poly_app`
    - All six import tables refuse TRUNCATE through `app.refuse_truncate()`: `raw_transaction` (:343), `job_grant`, `provider_connection`, `provider_account`, `import_batch` and `raw_transaction_payload` (:346–350).
    - This matches the existing tenancy and ledger tables (C-13), and no role holds TRUNCATE anyway.
    - Each is pinned by the C-13 per-table check that qa's batch moves.
+
+## `poly_backup` reads the import tables (qa's ec5d2c73)
+
+- **The pin: right, with two additions.**
+  - `poly_backup` holds `pg_read_all_data` and BYPASSRLS by design (C-79, T-89): a backup that left out the import tables would not restore them.
+  - qa's separate case holds the line that matters: no INSERT, UPDATE, DELETE or TRUNCATE on any import table, `raw_transaction_payload` or `app.job_grant`, with SELECT on `app.job_grant` as the positive control.
+  - **Addition (a):** pin the roles exempted from the "holds nothing" list as exactly `{poly_backup, the superuser}`. A login role added later must not fall out of that list unnoticed.
+  - **Addition (b):** `has_function_privilege('poly_backup', …, 'EXECUTE')` is false for `app.enter_job(text,uuid,uuid,bytea)`, `app.job_schedule(text)` and `app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)`. `pg_read_all_data` grants no EXECUTE, and this pins it, so the backup login can read a grant row but never use one.
+- **C-79, T-89 and the K-conditions: no change.**
+  - **The hash:** `grant_hash` is SHA-256 of 32 random bytes. Using it needs a preimage, which is infeasible (K8), and `enter_job` takes the plaintext, never the hash. So a backup that holds the hash gives no entry.
+  - **The sealed grant:** it is inert without the worker's keyring, exactly as T-89 already says of the sealed credential blobs. The keyring is not in the database, so it is not in a backup.
+  - **What a stolen `poly_backup` gains:** the map of entities and connections, plus sealed grants. That is a subset of what T-89 already names, since it reads every tenant's rows.
+  - T-89's wording ("the sealed credential blobs (inert without the keyring)") gains "and job grants" in my SECURITY edit after green. That states the current design; it is not a new risk.
