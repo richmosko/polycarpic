@@ -10,7 +10,8 @@ const FORM = /^([a-z0-9][a-z0-9-]{0,31}) ([A-Za-z0-9_-]{43})$/;
 
 /** RC10b: one line, a 43-character canonical base64url key of exactly 32 bytes, not all zero. */
 export function parseRecipient(raw: string | undefined): RecipientState {
-  if (raw === undefined) return { state: 'unset' };
+  if (raw === undefined || raw === '') return { state: 'unset' };
+  if (typeof raw !== 'string') return { state: 'invalid' };
   const m = FORM.exec(raw);
   if (!m) return { state: 'invalid' };
   const bytes = Buffer.from(m[2]!, 'base64url');
@@ -28,13 +29,11 @@ let cached: RecipientState | undefined;
 /** The one function the link route calls. Parsed once, on first use, from the running process's configuration. */
 export function recipientState(): RecipientState {
   if (!cached) {
-    let raw: string | undefined;
     try {
-      raw = loadConfig('web', process.env).secrets.CREDENTIAL_PUBLIC_KEY_FILE?.reveal();
+      cached = parseRecipient(loadConfig('web', process.env).secrets.CREDENTIAL_PUBLIC_KEY_FILE?.reveal());
     } catch {
-      raw = undefined;
+      cached = { state: 'invalid' }; // any throw while reading the configuration is invalid, never ok
     }
-    cached = parseRecipient(raw);
   }
   return cached;
 }

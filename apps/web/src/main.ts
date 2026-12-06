@@ -7,7 +7,7 @@ import { createLogger } from '@poly/config/log';
 import { onConnectionLost } from '@poly/db/startup';
 import { init } from './startup.ts';
 import { guardConsole } from './ops/console.ts';
-import { parseRecipient, recipientLogLine } from './lib/server/recipient.ts';
+import { recipientLogLine, recipientState } from './lib/server/recipient.ts';
 import { startStatusServer } from './ops/status.ts';
 import { startWebServer, type WebHandler } from './ops/server.ts';
 import { verifyZone } from './ops/zone.ts';
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
     for (const v of adapterVars) log.error('config.refused', { var: v, fault: 'forbidden', outcome: 'refused' });
     process.exit(1);
   }
-  log.info(recipientLogLine(parseRecipient(config.secrets.CREDENTIAL_PUBLIC_KEY_FILE?.reveal())));
+  log.info(recipientLogLine(recipientState()));
   await init();
   if ((await verifyZone(config.zone, { log })) === 'refused') process.exit(1);
   await startStatusServer({ port: config.statusPort });
