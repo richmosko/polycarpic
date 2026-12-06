@@ -3,7 +3,7 @@
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
   var states = ['for-review', 'loading', 'empty-new', 'caught-up', 'selected', 'selected-mixed', 'group-over-cap',
-    'post-many', 'bulk-result', 'review-pass', 'bank-details', 'rule-override', 'rule-remove', 'gate-fail',
+    'post-many', 'post-many-stopped', 'bulk-result', 'review-pass', 'bank-details', 'rule-override', 'rule-remove', 'gate-fail',
     'create-rule', 'group', 'posting', 'posted', 'refused', 'viewer', 'viewer-dialog', 'posted-tab', 'posted-tab-viewer'];
   var set = function () {
     var s = location.hash.slice(1);

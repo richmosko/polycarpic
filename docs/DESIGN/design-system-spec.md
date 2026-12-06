@@ -609,6 +609,8 @@ Drawn in `styled-screens/import-review.html`, every state at desktop and at phon
 
 **Select all.** Above the rows, a checkbox "Select all 6" selects every row loaded on the page; it is indeterminate while some are selected.
 
+**How many rows load.** For review loads at most 500 rows, newest bank date first, so select all covers at most 500. With more waiting, a muted line sits above select all: "Showing the first 500 of 640 waiting. The rest appear here as these are posted." Posted shows the latest 100, with "Showing the latest 100 of 231." under the last row. Neither tab has a paging control.
+
 **A rule** fills in the offsetting account for transactions from one payee, the bank-rule pattern of QuickBooks and Xero. It only pre-fills, for viewers and managers alike; the draft still waits for a person to post it. A rule is named by its payee and matches that payee exactly, as the bank names it. There is no rules page: a rule is created and removed in the review dialog.
 
 **The review dialog** is the journal-entry modal (§ Transactions workflow), pre-filled from the draft, at 680px (`.confirm-modal` in a `.modal-layer`). Title **Review and post**; the subtitle names the bank date, payee, amount and account, then "Journal ID assigned at posting". Top to bottom:
@@ -620,7 +622,7 @@ Drawn in `styled-screens/import-review.html`, every state at desktop and at phon
   - the account was changed on a row a rule filled: `pencil` + "Changed from the rule's account, Expenses, for this transaction only. The rule itself stays as it is." and **Use the rule's account**, then a second line: "To send every "Office Supply Co." transaction to Assets › Suspense instead, remove the rule first, then tick "Always use …" here or on another of its transactions." with **Remove this rule**. A rule is never repointed in place: the tick box appears only on a row no rule filled;
   - no rule filled the row and an account is chosen (including right after its rule was removed): the tick box **Always use Income for "Stripe Payout"**, with "Matches transactions from exactly this payee, as the bank names it, on any of Family Trust's accounts. Other transactions from this payee waiting for review pick it up too, and you can still change any of them." The rule is created when the draft is saved or posted, and the footer hint says so.
 - **Removing a rule** is confirmed in place, never in a second dialog: "**Remove the rule for "Blue Bottle Coffee"?** This transaction and 1 other waiting for review will lose the account it filled in, and each will need one chosen. Posted entries don't change." with **Keep rule** and **Remove rule** (destructive outline).
-- **Bank details**, a closed disclosure for every role: the bank's description, the bank reference where there is one, and the import time, in the mono face. The raw bank record itself is shown nowhere.
+- **Bank details**, a closed disclosure for every role: the bank's description (the payee in full, as the bank sent it), the bank reference, or "None from the bank" where the bank gave none, and the import time, in the mono face. It has no memo line. The raw bank record itself is shown nowhere.
 - **Checks before posting**, with "6 of 6 pass" at the right: one line per check, an icon and words, live as the dialog changes (`aria-live="polite"`); two columns on a wide screen, one on a phone. A passing check is `circle-check` in `--positive`; a failing one is `circle-x` in `--destructive`, takes the full width and carries one sentence saying what to do. Screen readers hear "Passes:" or "Not yet:" first.
 - **Footer**, sticky at the dialog's foot: a hint on the left, then **Cancel** (ghost), **Save draft** (outline) and **Post**. Save draft keeps a changed account or memo without posting; it is `aria-disabled` with "Nothing to save yet" until something changes. Post is `aria-disabled` until every check passes, and its description is the hint ("Choose an account for line 2 to post.").
 
@@ -637,7 +639,7 @@ Drawn in `styled-screens/import-review.html`, every state at desktop and at phon
 
 Only G1 can fail while the dialog is open: the date and the bank line are locked, the account list holds only the entity's accounts, and only managers and owners open it in its posting form. The others fail when the server checks at commit, as a refusal (below).
 
-**The account list** holds the entity's postable accounts as paths. Until the chart editor arrives (POLY-65) that is Income, its two realized-gains accounts, Expenses and Assets › Suspense, so the drawings use those.
+**The account list** holds the entity's postable accounts as paths. Until the chart editor arrives (POLY-65) that is Income, Expenses and Assets › Suspense, so the drawings use those. The realized-gains accounts are never offered: lot sales fill them, never an import (ARCH §3.6).
 
 **Saved drafts.** Save draft stores the changed account or memo for every member who can read drafts, until the row is posted. The row then shows the saved account with its "Changed from rule" line, and a saved row can be posted with its row Post button or Post selected, like a rule-filled one.
 
@@ -652,11 +654,33 @@ Group into 1 entry is `aria-disabled`, with the reason in a caution line it is d
 
 **Posting many.** The browser sends a long selection in parts of up to 100 rows, one after another. The person sees one bar: "Posting 140 entries… 100 of 140 done" (`role="status"`), under it "Keep this page open until it finishes. Each transaction posts as its own entry; you get one summary at the end.", and the rows dimmed and inert. No spinner.
 
+**Posting that stops part-way.** The browser stops at the first part the server refuses as a whole (too many requests, a role change, or any other error) and sends nothing after it; it never retries on its own. Rows already posted stay posted, and the rest count as not attempted, stay in the list and stay selected. The result banner says how far it got and why it stopped, then what to do:
+- too many requests: "**Posted 100 of 140 entries, JE-000220 to JE-000319. Posting stopped:** too many requests in the last minute. The other 40 were not attempted; they are still here and stay selected. Wait a minute, then post them." (drawn as `#post-many-stopped`);
+- a role change: "…**Posting stopped:** you can no longer post in Family Trust. The other 40 were not attempted." with no bulk bar after it;
+- any other error: "…**Posting stopped:** the server didn't answer. The other 40 were not attempted; they are still here and stay selected. Try again."
+When the first part is the one refused, the banner opens "**Nothing was posted.**" and gives the same reason.
+
 **The result of Post N entries** is a status banner at the top of the list, not a toast, because it can carry reasons a person acts on: "**Posted 3 of 5 entries, JE-000216 to JE-000218.** 2 are still here and stay selected:" then one line per row left, by payee and reason, and **View posted**. The reasons: "changed since you loaded the page. Review it again.", "needs an account.", "already posted by Alex Rivera as JE-000217." (current members by name; a former member reads "another manager"), "not attempted: posting stopped because your role changed." When nothing posted the banner opens "**Nothing was posted.**" with the same lines. It stays until dismissed or the next post.
 
 **Posting one.** The dialog's Post reads **Posting…**, `aria-disabled`, while the request runs; Cancel, Save draft and every field are disabled and the dialog is `aria-busy`. On success the dialog closes (a row's own Post skips the dialog), the row leaves For review, the counts move, and a toast at the bottom right (full width less 12px on a phone) says "Posted as JE-000216 · Office Supply Co. −$84.20" with **View**, which opens the Posted tab. Focus moves to the next row's Review button.
 
 **A server refusal** keeps the dialog open and posts nothing. A destructive-tier note at the top (`.post-refusal`, `circle-alert`, `role="alert"`) says what happened and that nothing was saved, the failing check turns to `circle-x` with its fix, the fields lock, and the footer offers only **Close**: "**Not posted.** Alex Rivera posted this transaction at 9:52 AM as JE-000217, so it is no longer waiting for review. Nothing from this dialog was saved." Closing reloads the list. A refusal on another gate uses that gate's fix line after "Not posted.". When the server does not answer: "**Not posted.** The server didn't answer, so nothing was saved. Try again." and Post comes back. A refused row Post shows the same sentence in the toast's place, in the destructive tier, with Review.
+
+**Other refusals** use the same note at the top of the dialog, opening with what did not happen ("Not saved.", "Not posted.", "Not removed."), then why, then what to do; nothing in the request is written (a rule is created only together with its save or post). Where the person can fix it in the dialog, the fields stay live and the buttons come back; where the dialog is out of date, the footer offers only **Close**, which reloads the list.
+
+| When | Text | Then |
+|---|---|---|
+| Save draft: changed by someone else since it was opened | **Not saved.** This transaction was changed since you opened it, so your changes weren't kept. Close and open it again to see the latest. | Close only |
+| Save draft: posted meanwhile | **Not saved.** Alex Rivera posted this transaction at 9:52 AM as JE-000217. | Close only |
+| Save draft or Post: memo refused | **Not saved.** A memo can be up to 500 characters with no hidden formatting characters. Edit the memo, then save again. The memo field shows the same line as its error. | Fields live |
+| Save draft or Post: the account is not available | **Not saved.** That account isn't available in Family Trust. Choose another account for line 2. | Fields live; line 2's control is marked invalid |
+| Rule tick: the entity has 200 rules | **Not saved.** Family Trust has 200 rules, the most it can hold. Untick "Always use …" to save without a rule, or remove a rule from another transaction first. | Fields live |
+| Rule tick: a rule for this payee was just made | **Not saved.** Another manager just made a rule for "Stripe Payout". Close and open the transaction again; the rule fills it in. | Close only |
+| Rule tick: the payee has nothing to match | **Not saved.** The bank gave this transaction no payee name to match, so it can't have a rule. Untick "Always use …" to save or post without one. | Fields live |
+| Remove this rule: the rule changed meanwhile | **Not removed.** The rule for "Blue Bottle Coffee" changed or was removed since you opened this. Close and open the transaction again. | Shown in the confirm block, in place of its question; Close only |
+| Any action: too many requests | **Not saved.** (or Not posted. / Not removed.) Too many requests in the last minute. Wait a minute, then try again. | Fields live; no automatic retry |
+
+Where Post sent the request, "Not saved." reads "Not posted." The texts name who acted only where the server says so (a G4 refusal); a former member reads "Another manager".
 
 **A viewer** sees the list with no checkboxes, no select all, no bulk bar and no Post, **View** in place of Review, and above the rows: `eye` + "You can view drafts in Family Trust. A manager or owner reviews and posts them." View opens the dialog titled **Draft**: the lines as text, the rule line without Remove, Bank details, the same note, and **Close**. No checks, no Save draft, no Post.
 
@@ -1133,7 +1157,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Phone shell (760px and below) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#more-open`, `#drill-down` |
 | Dashboard | `dashboard.html` | sidebar | "more" menu, avatar popover; banner states `#invitation-open`, `#offer-open`, `#invitation-waiting`, `#joined`, `#role-now` |
 | Transactions | `transactions.html` | sidebar | "more" menu, tabs with count badges, For review rows with Review and Post, bulk bar, the review dialog per row (duplicate match, split grid, cross-entity transfer, unmapped and mapped trade), journal-entry modal |
-| Transactions: review and post imported drafts | `import-review.html` | sidebar; phone at 390px; `?dark` for dark | states `#for-review`, `#loading`, `#empty-new`, `#caught-up`, `#selected`, `#selected-mixed`, `#group-over-cap`, `#post-many`, `#bulk-result`, `#review-pass`, `#bank-details`, `#rule-override`, `#rule-remove`, `#gate-fail`, `#create-rule`, `#group`, `#posting`, `#posted`, `#refused`, `#viewer`, `#viewer-dialog`, `#posted-tab`, `#posted-tab-viewer` |
+| Transactions: review and post imported drafts | `import-review.html` | sidebar; phone at 390px; `?dark` for dark | states `#for-review`, `#loading`, `#empty-new`, `#caught-up`, `#selected`, `#selected-mixed`, `#group-over-cap`, `#post-many`, `#post-many-stopped`, `#bulk-result`, `#review-pass`, `#bank-details`, `#rule-override`, `#rule-remove`, `#gate-fail`, `#create-rule`, `#group`, `#posting`, `#posted`, `#refused`, `#viewer`, `#viewer-dialog`, `#posted-tab`, `#posted-tab-viewer` |
 | General Ledger | `general-ledger.html` | sidebar | three tabs, expanded Journal entries row, date range popover |
 | Account register | `account-register.html` | sidebar (multi-crumb) | expanded register line |
 | Custodial Accounts | `custodial-accounts.html` | sidebar | group-by toggle (Institution on, Account type headers as a reference), card details (Primary Checking and Brokerage open, the rest collapsed), lots sub-card (AAPL pulled down), provider-item dialog; by hash: `#empty`, `#empty-viewer`, `#no-prices`, `#viewer` |
