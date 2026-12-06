@@ -4,7 +4,7 @@
 import { sql, type JobTarget, type Tx } from '@poly/db';
 import type { Opener } from '@poly/secrets';
 import type { ImportAdapter, Range } from './adapter.ts';
-import { fakeAdapter } from './fake.ts';
+import { fakeAdapter } from './adapters.ts';
 import { canonicalAmount, dedupHash, normalizePayee } from './hash.ts';
 
 export type { Range } from './adapter.ts';

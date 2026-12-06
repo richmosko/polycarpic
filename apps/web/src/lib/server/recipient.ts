@@ -1,7 +1,8 @@
 // The public key web seals job grants to (POLY-64 RC10). The value comes from @poly/config (the CREDENTIAL_PUBLIC_KEY_FILE row, web only);
 // this module reads no file. It is parsed once into a frozen Recipient or a reason, never throws, and never logs the key or the raw line.
 import { loadConfig } from '@poly/config';
-import type { Recipient } from '@poly/secrets';
+// The shape of @poly/secrets' Recipient, written here so web's start-up file reaches no package of the db battery's closure.
+type Recipient = { key_id: string; publicKey: Uint8Array };
 
 export type RecipientState = { state: 'ok'; recipient: Readonly<Recipient> } | { state: 'unset' } | { state: 'invalid' };
 

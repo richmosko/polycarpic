@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql, type Tx } from '@poly/db';
 import { BindingInvalid, PublicKeyInvalid, seal, type Recipient } from '@poly/secrets';
-import { FAKE_ACCOUNTS } from './fake.ts';
+import { FAKE_ACCOUNTS } from './adapters.ts';
 
 export interface MappedAccount {
   id: string;
