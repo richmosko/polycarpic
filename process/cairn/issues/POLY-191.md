@@ -7,7 +7,7 @@ parent: null
 blocked_by: [POLY-64]
 assignee: backend-lead
 paths: [packages/posting/**, packages/import/**, packages/ledger/**, packages/db/**, packages/ui/**, apps/web/**, apps/worker/**, infra/postgres/gate-check.sql, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-191/**, .github/workflows/**, infra/ci/**, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**]
-estimate.cost_usd: "150.00"
+estimate.cost_usd: "205.00"
 labels: []
 priority: P1
 pr: null
