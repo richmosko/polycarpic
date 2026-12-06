@@ -108,3 +108,15 @@ The reach is the same as R-43's: someone who can read `worker`'s memory or a cor
 
 ### Not blocking (follow-ups, for the lead to place)
 - **N1.** Every `openSync` failure maps to `KeyringMissing`, including `EACCES`. That fails closed, but an operator whose `worker` user cannot read a root-owned 0400 file is told the file is missing. Proposal for POLY-77, the first real use: `ENOENT` and `ENOTDIR` give `KeyringMissing`, and every other error gives `KeyringInvalid` with a new reason, `unreadable`. That changes S8's text, so it is a conditions change, not a fix here.
+
+### Final: B1 and B2 @ 47fa79a1
+**Go on 47fa79a1** (with 7b72de89, 406cdc3a and 47fa79a1 read). `pnpm --filter @poly/secrets test` passes 189 of 189 on the rebased tip, and `typecheck` is clean.
+- **B1 met.** `wrongReads` refuses path-based sync calls, `l?stat(` and a promises `open(`, and requires exactly one `openSync(`. The test plants nine wrong reads beside one good read, and `gate.md` records three edits to the real `keyring.ts`, each caught by the suite.
+- **B2 met.** `Object.freeze(BoundOpener.prototype)` and `Object.freeze(BoundOpener)` run at module load. The test asserts both are frozen, and that assigning, `defineProperty` and replacing `toString` each throw `TypeError`. Both openers still open after those attempts. It was red on the build without the lines and red again with only the prototype frozen, so it requires both lines.
+- **`interface Opener`:** restored, as the ruling writes it. That has no security bearing.
+- **`keyring.ts` `finally` blocks, read by eye:**
+  - Each decoded scalar is pushed to `scalars` before its length and canonical checks, so a rejected key is zeroed too.
+  - Each PKCS#8 buffer is zeroed in its own `finally`.
+  - `scalars` and the file buffer are zeroed in the outer `finally` on every path.
+  - A short read zeroes the buffer before refusing.
+- **N3, not blocking, for POLY-77 with N1:** if `readSync` throws in the middle of the read (an I/O error), the partly filled buffer is not zeroed, and the raw `fs` error escapes instead of a named one. Its message carries the path, never key bytes. The fix belongs with N1's error-mapping change.
