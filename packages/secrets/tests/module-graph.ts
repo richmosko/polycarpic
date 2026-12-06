@@ -1,11 +1,16 @@
 // S9 / R4: a walk of the import graph from one entry file. Returns the set of resolved absolute file paths plus every bare specifier
 // (a leaf: `node:fs`, `@hpke/core`, ...). Follows static imports, `import type`, `export * from`, `export {..} from`, `import()`,
 // `import x = require()` (all through ts.preProcessFile) and `/// <reference path>` directives.
+// The package's own name is not a leaf: `self` maps `@poly/secrets` and each `@poly/secrets/<sub>` to a source file, and the walk
+// continues through it. An `@poly/secrets/...` specifier missing from `self` fails the walk.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
 
 export class UnresolvedImport extends Error {}
+export type SelfMap = Map<string, string>;
+
+const SELF = '@poly/secrets';
 
 function resolveRelative(from: string, spec: string): string {
   const base = resolve(dirname(from), spec);
@@ -15,7 +20,13 @@ function resolveRelative(from: string, spec: string): string {
   throw new UnresolvedImport(`cannot resolve ${spec} from ${from}`);
 }
 
-export function walk(entry: string): Set<string> {
+// The self map of a package directory, from the `exports` map of its package.json: { '.': './src/index.ts', './open': ... }.
+export function selfMapOf(packageDir: string): SelfMap {
+  const exportsMap = JSON.parse(readFileSync(resolve(packageDir, 'package.json'), 'utf8')).exports as Record<string, string>;
+  return new Map(Object.entries(exportsMap).map(([k, v]) => [k === '.' ? SELF : `${SELF}/${k.slice(2)}`, resolve(packageDir, v)]));
+}
+
+export function walk(entry: string, self: SelfMap = new Map()): Set<string> {
   const seen = new Set<string>();
   const out = new Set<string>();
   const visit = (file: string): void => {
@@ -24,8 +35,13 @@ export function walk(entry: string): Set<string> {
     out.add(file);
     const info = ts.preProcessFile(readFileSync(file, 'utf8'), true, true);
     for (const imp of info.importedFiles) {
-      if (imp.fileName.startsWith('.')) visit(resolveRelative(file, imp.fileName));
-      else out.add(imp.fileName);
+      const spec = imp.fileName;
+      if (spec.startsWith('.')) visit(resolveRelative(file, spec));
+      else if (spec === SELF || spec.startsWith(`${SELF}/`)) {
+        const target = self.get(spec);
+        if (!target) throw new UnresolvedImport(`${spec} is not in the self map (from ${file})`);
+        visit(target);
+      } else out.add(spec);
     }
     for (const ref of info.referencedFiles) visit(resolveRelative(file, ref.fileName));
   };

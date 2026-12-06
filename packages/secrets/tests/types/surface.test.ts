@@ -5,17 +5,12 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const surface = resolve(here, 'types/surface.ts');
-const options: ts.CompilerOptions = {
-  target: ts.ScriptTarget.ES2023,
-  module: ts.ModuleKind.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  strict: true,
-  noEmit: true,
-  skipLibCheck: true,
-  allowImportingTsExtensions: true,
-  verbatimModuleSyntax: true,
-};
+const surface = resolve(here, 'surface.ts');
+const tsconfig = resolve(here, '../../tsconfig.json');
+
+// Options come from the package's own tsconfig (R4), so the test compiles what the package compiles.
+const parsed = ts.parseJsonConfigFileContent(ts.readConfigFile(tsconfig, ts.sys.readFile).config, ts.sys, resolve(tsconfig, '..'));
+const options: ts.CompilerOptions = { ...parsed.options, noEmit: true };
 
 function diagnostics(text?: string): string[] {
   const host = ts.createCompilerHost(options);

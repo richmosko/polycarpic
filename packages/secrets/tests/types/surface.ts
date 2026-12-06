@@ -1,22 +1,19 @@
-// Compiled (never run) by tests/types.test.ts with zero diagnostics expected. An expect-error directive that suppresses nothing is itself a diagnostic.
+// Compiled (never run) by tests/types/surface.test.ts with zero diagnostics expected. An expect-error directive that suppresses nothing is itself a diagnostic.
+// It imports only the index, by relative path: the file the package's "." export maps to.
 import { seal } from '../../src/index.ts';
 import type { Binding, Opener, Recipient, Sealed } from '../../src/index.ts';
-import { createOpener, open } from '../../src/open.ts';
 
 declare const binding: Binding;
 declare const recipient: Recipient;
 declare const sealed: Sealed;
+declare const o: Opener;
 
 // positive: the signatures of R2
 export const sealResult: Promise<Sealed> = seal('plain', binding, recipient);
 export const sealBytes: Promise<Sealed> = seal(new Uint8Array(1), binding, recipient);
 export const alg: 1 = sealed.alg_version;
-export const opener: Promise<Opener> = createOpener(binding, '/path');
-export const opener2: Promise<Opener> = createOpener(binding);
-declare const o: Opener;
 export const viaUse: Promise<number> = o.use(sealed, (plain: Uint8Array) => plain.length);
 export const viaUseAsync: Promise<string> = o.use(sealed, async () => 'x');
-export const viaOpen: Promise<boolean> = open(sealed, binding, () => true, '/path');
 
 // negative: Opener is a type on the index
 // @ts-expect-error Opener is imported as a type only, so it cannot be used as a value

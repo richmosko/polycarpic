@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BindingInvalid, PlaintextInvalid, PublicKeyInvalid, seal } from './index.ts';
-import { suite } from './suite.ts';
+import { encodeAad } from './aad.ts';
+import { INFO, suite } from './suite.ts';
 import { bindingA, genPair } from '../tests/support.ts';
 
 afterEach(() => vi.restoreAllMocks());
@@ -53,6 +54,21 @@ describe('seal (S4, S5)', () => {
     const one = vi.spyOn(suite, 'seal');
     await seal('x', bindingA, { key_id: 'k1', publicKey: p.publicKey });
     expect(one).toHaveBeenCalledTimes(1);
+  });
+  // R7.23: `info` dropped on both sides keeps every round trip green. Seal through the package, open with the suite directly.
+  it('the sealed blob opens through the suite with info: INFO and the S3 AAD, and not with info omitted or another info (R7.23)', async () => {
+    const p = await genPair();
+    const pkcs8 = new Uint8Array(48);
+    pkcs8.set(Buffer.from('302e020100300506032b656e04220420', 'hex'), 0);
+    pkcs8.set(p.scalar, 16);
+    const recipientKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'X25519' }, false, ['deriveBits']);
+    const s = await seal('info-bound', bindingA, { key_id: 'k1', publicKey: p.publicKey });
+    const aad = encodeAad(bindingA, 'k1', 1);
+    const plain = await suite.open({ recipientKey, enc: s.enc, info: INFO }, s.ciphertext, aad);
+    expect(Buffer.from(plain).toString()).toBe('info-bound');
+    await expect(suite.open({ recipientKey, enc: s.enc }, s.ciphertext, aad)).rejects.toThrow();
+    await expect(suite.open({ recipientKey, enc: s.enc, info: new TextEncoder().encode('polycarpic credential v2') }, s.ciphertext, aad)).rejects.toThrow();
+    await expect(suite.open({ recipientKey, enc: s.enc, info: INFO }, s.ciphertext, encodeAad(bindingA, 'k2', 1))).rejects.toThrow();
   });
   it('seal needs no keyring file: it works while the Compose mount path is absent', async () => {
     const p = await genPair();
