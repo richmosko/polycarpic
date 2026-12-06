@@ -50,3 +50,5 @@ Read at f24963a7: `architect-ruling.md` (76487139) against `seceng-conditions.md
 ## Note for the architect (not a security condition)
 
 §4 sets `base = native, no fx` on the locked and offset lines. For a raw row whose currency is not the entity's base currency, that books a wrong base amount, with G1 still balancing. A single-row post is not covered by the "groups are single-currency" rule. If no adapter in this loop produces a non-base currency, say so in the ruling and have confirm refuse any row in a currency other than the locked account's (G5 `currency`). Otherwise the rate source has to be ruled.
+
+**Unconditional** (seceng, 2026-12-06): read at 71d1446e. The ruling with addenda 1 and 2 adopts RR1 to RR6, conditions addendum 6 and the currency ruling, and corrects RR4 with a new poly_journal grant and policy on `ledger_account`. Nothing is open.
