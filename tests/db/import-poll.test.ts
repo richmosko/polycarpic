@@ -148,6 +148,8 @@ describe('K11: the worker\'s real import_poll.target line on a refused enter_job
     expect(mine, `exactly one import_poll.target line for the target; the lines were ${JSON.stringify(lines).slice(0, 600)}`).toHaveLength(1);
     expect(mine[0]).toMatchObject({ job: 'import_poll', entity_id: a.t.entityId, connection_id: a.t.connectionId, err: { type: (direct as Error).name, code: '42501' } });
     expect(Object.keys(mine[0].err).sort()).toEqual(['code', 'type']);
+    // security-review.md @ 78d2b95e: the line's keys are exact (plus commit, if the worker sets one), and the ids are the target's.
+    expect(Object.keys(mine[0]).filter((k) => k !== 'commit').sort()).toEqual(['connection_id', 'entity_id', 'err', 'event', 'job', 'level', 'service', 'ts']);
     expect(mine[0], 'nothing was dropped by the closed schema').not.toHaveProperty('dropped');
     expect(mine[0]).not.toHaveProperty('error_name');
     expect(mine[0]).not.toHaveProperty('sqlstate');

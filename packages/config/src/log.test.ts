@@ -37,7 +37,7 @@ describe('the committed schema', () => {
   it('requires exactly ts, level, service, event', () => expect([...schema().required].sort()).toEqual(['event', 'level', 'service', 'ts']));
   it('declares exactly the allowed fields (SECURITY 9 "Logged" list + R3/R4 needs), and no free-text msg', () => {
     const keys = Object.keys(schema().properties).sort();
-    expect(keys).toEqual(['commit', 'count', 'deadline', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'passkey_id', 'peak_waiting', 'per_address', 'queue_full', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var'].sort());
+    expect(keys).toEqual(['commit', 'connection_id', 'count', 'deadline', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'passkey_id', 'peak_waiting', 'per_address', 'queue_full', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
   });
@@ -244,5 +244,23 @@ describe('err serialisation: a SQLSTATE is lifted from cause (POLY-64 item 7)', 
     const { log, json } = make();
     log.error('web.error', { err: new Error('x', { cause: withCode('inner', '23505') }) });
     expect(json()[0].err).toEqual({ type: 'Error', code: '23505' });
+  });
+});
+
+// security-review.md @ 78d2b95e: connection_id joins the closed schema (uuid pattern, maxLength 36, as entity_id), for the worker's import_poll.target line.
+describe('connection_id (POLY-64 K11)', () => {
+  const LOWER = '3f2b8c1e-9d4a-4e6b-8a57-0c1d2e3f4a5b';
+  it('a lower-case uuid is kept (positive control for the drops below) [red if: the field is not in the schema]', () => {
+    const { log, json } = make('worker');
+    log.error('import_poll.target', { job: 'import_poll', entity_id: LOWER, connection_id: LOWER });
+    expect(json()[0].connection_id).toBe(LOWER);
+    expect(json()[0]).not.toHaveProperty('dropped');
+  });
+  it.each([['a canary token', CANARIES.token], ['an upper-case uuid', LOWER.toUpperCase()], ['a uuid with a suffix', `${LOWER}x`]])('%s is dropped and counted, and a canary never reaches the line [red if: the pattern or maxLength is missing]', (_n, value) => {
+    const { log, json, out } = make('worker');
+    log.error('import_poll.target', { job: 'import_poll', entity_id: LOWER, connection_id: value });
+    expect(json()[0]).not.toHaveProperty('connection_id');
+    expect(json()[0].dropped).toBe(1);
+    assertNoCanary(out(), 'connection_id');
   });
 });
