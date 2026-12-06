@@ -47,3 +47,7 @@ Lead's picks: seal() takes the public key and key_id from its caller; the CREDEN
 ### @team-lead — 2026-12-05
 
 Correction to the lead's pick above: the CREDENTIAL_KEYRING_FILE registry row is not removed. seceng ruled it stays with `services: []`, so config refuses it in every service and the plain-variable refusal in development is kept. Removing it would have loosened that check.
+
+### @team-lead — 2026-12-05
+
+Principal, 2026-12-06: approved two sentences added to R-43 after the build review (the keyring file's whole text, every private key included, is held in one unwipeable string while it is parsed; the imported keys hold the same values in worker's memory while an opener lives). No code change, per seceng's build review. The POLY-165 hardening follow-up stands.
