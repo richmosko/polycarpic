@@ -1,0 +1,221 @@
+---
+kind: review
+issue: POLY-191
+sub-issue: POLY-191c
+author: architect
+base: 840dbce7
+status: ruling (design at cb49825e, conditions at 840dbce7)
+---
+# POLY-191 ruling: import drafts, review and post
+
+Sources: POLY-191 decisions 1 to 11 and the lead's picks (2c93e053); seceng conditions D1 to D57 with addenda 1 to 5 (`seceng-conditions.md`); the design at cb49825e (23 states); my inventory (`architect-inventory.md`). Every seceng condition is adopted as written unless §9 names it. Where this ruling names an error text, the test takes this text. "(unmeasured)" marks a number nobody has timed.
+
+## 1. Shape
+
+- **Read (W1 + W5, D34 re-issued).** The For review list is `raw_transaction` with status `unposted`, LEFT JOIN `draft`. The suggestion is computed on read in `packages/posting`, under the reader's session. Nothing is written on read.
+- **Write.** A `draft` row is written only inside a manager's save, post or group, in that action's own transaction (D34, D45). Posting goes through `@poly/ledger.postEntry` (D1). The raw row flips by trigger (D4).
+- **Layers.** posting stays L4 with allow `db, import, ledger, securities` (unchanged). One new public subpath, `@poly/posting/checks`: pure, importing nothing (no workspace package, no `node:` module), holding the gate ids, the failure codes and the check texts. `layers.json`: posting `subpaths: ["checks"]`; web's allow-list gains `posting/checks`. Worker is unchanged (D2).
+
+## 2. Schema: migrations 0039 and 0040
+
+`0039_posting_tables.sql` (with `packages/db/src/schema/posting.ts`; `import.ts` changes for the rename) and `0040_posting_rules.sql` (grants, policies, triggers, ending on poly_owner as 0038 does).
+
+**`draft`** (D44, D16, D17, D18, D19 amended):
+- `id uuid pk`, `entity_id uuid NOT NULL`, `raw_transaction_id uuid NOT NULL`, `offset_account_id uuid NULL`, `memo text NULL`, `entry_id uuid NULL`, `version integer NOT NULL DEFAULT 1`, `actor_kind text NOT NULL`, `actor_id uuid NOT NULL` (FK user), `created_at`, `updated_at`.
+- Keys: `UNIQUE (raw_transaction_id)` (D10), `UNIQUE (entity_id, id)`. Composite FKs `(entity_id, raw_transaction_id)` → raw_transaction, `(entity_id, offset_account_id)` → ledger_account, `(entity_id, entry_id)` → journal_entry; all NO ACTION.
+- CHECKs: `draft_memo_check` 1 to 500 characters; `draft_memo_text_check` (D31's pattern); `draft_actor_kind_check` `= 'user'`.
+- No column references `rule` (D19 amended).
+
+**`rule`** (D26, D28, D49, D51, D19 amended):
+- `id`, `entity_id`, `match_kind text NOT NULL` (CHECK `IN ('equals','starts_with','contains')`; only `equals` is created this loop), `pattern text NOT NULL`, `offset_account_id uuid NOT NULL`, `source_raw_transaction_id uuid NOT NULL`, `version integer NOT NULL DEFAULT 1`, `created_by uuid NOT NULL`, `created_at`.
+- CHECKs: `rule_pattern_check` 1 to 100; `rule_pattern_text_check` (D31).
+- `UNIQUE (entity_id, match_kind, pattern)`; composite FKs to ledger_account and raw_transaction.
+- No `auto_post`, no name, no provider-account scope and no amount fields (D3; POLY-197 adds them).
+
+**`raw_transaction` rename** (decision 11): `UPDATE … SET status = 'unposted' WHERE status = 'draft'` as owner, then replace `raw_transaction_status_check` with `IN ('unposted','posted')` and set DEFAULT `'unposted'`. The freeze trigger only stops posted rows, so the UPDATE passes.
+
+**Ledger text** (decision 2): `journal_entry_description_text_check` and `journal_line_memo_text_check`, both `!~` D31's pattern as at 9fa4d134. The constraints are added as validating; a planted row fails the migration (§8 test).
+
+**Card leg index:** `ledger_account_custodial_liability_key`, UNIQUE `(custodial_account_id)` WHERE `custodial_account_id IS NOT NULL AND class = 'liability'`. It makes D12's lookup single-valued; every card has exactly one today (custodial.ts:129).
+
+**Locked-leg lookup** (D12 asks the ruling to name it), used by the trigger and by `ledger.lockedLegAccounts`:
+- `credit_card`: the `ledger_account` with that `custodial_account_id` and `class = 'liability'`.
+- `checking`, `savings`, `brokerage`: the one with `nature_class = 'cash'`.
+- `crypto_wallet`, `tax_authority`: none. Their rows cannot post this loop (app code `unsupported_account`).
+
+## 3. Database rules (0040)
+
+| Object | Kind, owner | What | Text (SQLSTATE) |
+|---|---|---|---|
+| `raw_transaction_80_change` | BEFORE UPDATE, invoker, ENABLE ALWAYS | D5 | `a raw transaction changes only from unposted to posted` (42501) |
+| `app.flip_raw_posted()` on `draft` AFTER UPDATE OF entry_id | definer poly_journal; policy `raw_transaction_journal_flip` FOR UPDATE TO poly_journal; `UPDATE (status)` to poly_journal only | D4 | — |
+| `draft_10_stamp` | BEFORE INSERT OR UPDATE, invoker, ENABLE ALWAYS | D16 (amended): reads own `app.tx_identity`; bumps `version` on UPDATE (D44) | `drafts need a signed-in user` (42501) |
+| `draft_20_own_entry` → `app.draft_link_own_entry()` | BEFORE UPDATE OF entry_id, definer poly_journal (reads `created_txid`, which poly_app cannot) | D11 | `draft % can only link an entry of its own transaction` (42501) |
+| `draft_90_frozen` | BEFORE UPDATE OR DELETE, invoker | D14 | `a posted draft is frozen` (42501) |
+| `journal_entry_40_import`, `draft_40_import` → `app.check_import_entry()` | deferred constraint triggers, definer poly_journal | D10, D12, Q3 | D10's three texts; D12's three texts; and `journal entry % posts to a custodial account its raw transactions do not touch` (23514) |
+| `rule_10_stamp` | BEFORE INSERT, invoker | forces `created_by`; D28 cap under `pg_advisory_xact_lock(hashtextextended('rule:' \|\| entity_id, 0))` | `rules need a signed-in user` (42501); `rule limit reached` (54000) |
+| `rule_50_audit` → `app.audit_rule_change()` | AFTER INSERT OR DELETE, definer poly_govern | D29 amended | — |
+| TRUNCATE refusals on `draft` and `rule` | `app.refuse_truncate()` | D6 | as built |
+
+- The new D12 line (§9 item 1): an imported entry's line on any custodial-linked account must be the locked account of a custodial its raw rows touch. Without it, an offset line could move a second custodial account's balance, a transfer that skips matching (POLY-71).
+- The import marker (D10) is `source_ref = 'import'`.
+- Every trigger on `draft` and `rule` and the new ones on `journal_entry` are ENABLE ALWAYS.
+- Grants for `poly_app`:
+  - `draft`: SELECT; INSERT `(entity_id, raw_transaction_id, offset_account_id, memo)`; UPDATE `(offset_account_id, memo, entry_id)`.
+  - `rule`: SELECT; INSERT `(entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id)`; DELETE.
+- Policies as D13, D17 and D19 amended. Nothing names poly_worker (D2).
+
+## 4. Package seams
+
+**`@poly/ledger`** (backend):
+- `postableAccounts(tx, entityId)` → `{id, number, path, class}[]`. An account is postable as an offset when `custodial_account_id IS NULL`, `tax_tag IS NULL`, and either `class IN ('income','expense')` or `class = 'asset' AND nature_class IS NULL AND number NOT IN ('1','15')`. `path` joins names with " › ". Against the seeded chart (0036:58-73) that gives `4 Income`, `5 Expenses` and `19 Suspense`, plus any other asset (`1-NNN`, §3.6) and any income or expense account added later.
+  - Excluded: the roots `1`, `2`, `3`; the nature parents `11` to `14` and `21` (custodial sub-accounts hang under them); `15` Cash in Transit (POLY-71's); `31` Opening Balance Equity; and `41` and `42`, the realized-gains accounts. ARCH §3.6 keeps 41/42 tied to `lot_match` rows of kind sale, so the ledger totals equal Form 8949's sections. A bank row posted there would break that tie with no lot behind it. The drawn picker lists 41 and 42; this ruling removes them (§6).
+- `lockedLegAccounts(tx, entityId, custodialIds)` → `Map<custodialId, accountId | null>`, the §2 lookup.
+- `entrySummaries(tx, entityId, entryIds)` → `{id, journalNumber, postingDate, actorId, createdAt}[]`. The journal-SQL lint keeps any `journal_entry` text inside packages/ledger, reads included (plugin.mjs:193).
+- `validate` refuses `description` or a line `memo` matching D31's pattern: `LedgerInputError('bad_text', 'description and memo take no control or bidirectional characters')`. A new `LedgerInputCode`.
+
+**`@poly/posting`** (backend):
+- `reviewList(tx, entityId)` → `{forReview: ReviewRow[], posted: PostedRow[], counts: {forReview, posted}, lastImportAt}`. For review holds at most 500 rows and Posted at most 100 (D54), newest bank date first, each limited in the query (unmeasured). Select all selects the loaded For review rows. `PostedRow.postedBy` is `{kind: 'member', name} | {kind: 'former'} | {kind: 'manager'}`, resolved in the load. A viewer's rows are always `{kind: 'manager'}` and carry no name and no `actor_id` (D54); `entrySummaries`' `actorId` never leaves the server. The counts are separate `count(*)`s.
+- `save(tx, entityId, rawTransactionId, {draftVersion, offsetAccountId, memo, createRule})` → `{draftVersion}` (D45, D48 to D50).
+- `confirm(tx, entityId, entry)` → `{status, journalNumber?, gate?, code?}`. Used by the dialog, inline Post and each row of Post selected (D35); the route opens one `withSession` per call (D38).
+- `removeRule(tx, entityId, ruleId, ruleVersion)` (D52).
+- `cleanBankText(s, max)` (D31) and `rulePattern(payee)` (D49), one module (`text.ts`), used by display, description and pattern alike.
+- Precedence (D37): equals, then starts_with, then contains; then the longer pattern; then the most recently created; then the lowest id.
+
+**`@poly/posting/checks`:** `GATES`, `CHECK_TEXT` (the designer's table, keyed by code), and `evaluate(entryInput)`, which yields the GateResult `{ok, checks: [{gate: 'G1'…'G6', pass, code}]}`. The client runs G1 and G3 live from it; the server runs all six from it before posting, and maps database refusals onto the same codes:
+
+| Gate | App codes | Database refusal mapped to it |
+|---|---|---|
+| G1 | `needs_account`, `unbalanced`, `nothing_to_post` (a group netting to zero leaves fewer than two lines) | `check_entry_balanced` texts |
+| G2 | `wrong_entity` | 23503 on an account FK, answered `invalid_account` |
+| G3 | `dates_differ` | D12's date text |
+| G4 | `already_posted` | D10, D11, D14 texts |
+| G5 | `bank_line_mismatch`, `unmapped_account`, `unsupported_account`, `currency` | D12's texts, and §3's new line |
+| G6 | `not_manager` | stamp 42501 `journal entries need a signed-in user`, or row security |
+
+**Entry built by confirm.**
+- Per custodial: one locked line = Σ of that custodial's consumed raw amounts, same sign, `currency` = the rows' currency, base = native, no fx.
+- Per distinct offset account: one line = −Σ of the rows using it.
+- A line that nets to zero is omitted, and G5 reads a missing locked line as 0.
+- `description` = the memo sent, else `cleanBankText(payee)` for one row, else the designer's group default. `source_ref = 'import'`. `postingDate` = the rows' one bank date.
+- Groups are single-currency; a mixed selection is G5 `currency`, refused before the dialog like mixed dates.
+
+## 5. Routes (apps/web; registry 20 → 24)
+
+| Route | Use | Body | Answers | Rate (D42, D45, D52) |
+|---|---|---|---|---|
+| `POST /api/v1/entities/{id}/drafts/post` | dialog, group, inline Post | `{rows: Row[1..200], memo?, create_rule?}`: one entry; more than one row is a group, at most 200 (D32); `create_rule` only with exactly 1 row and a saved or chosen account (D48) | 200 `{status: 'posted', journal_number}`; 400 `invalid`; 403 `forbidden`; 404 `not_found`; 409 `already_posted` / `stale`; 422 `{code: 'gate_failed', gate}`, `invalid_account`, `rule_not_possible`, `rule_limit_reached`; 409 `rule_exists`; 429 `too_many` | 60/min |
+| `POST /api/v1/entities/{id}/drafts/post-selected` | Post selected | `{rows: Row[1..100]}` (D39), each its own entry; the browser sends a larger selection in sequential parts of at most 100 and adds up the results; `create_rule` refused (400) | 200 `{results: D40}`; 400/403/404 before any row (D39) | 6/min |
+| `PUT /api/v1/entities/{id}/drafts/{rawTransactionId}` | save, revert, save + create rule | D45 + `create_rule` | D45's list | 120/min |
+| `DELETE /api/v1/entities/{id}/rules/{ruleId}?version=n` | remove the rule that filled a row | none | D52's list | 30/min |
+
+- `Row` = D36: `{raw_transaction_id, draft_version, basis, offset_account_id, side, memo, amount, posted_date}`. `basis` is `{rule_id, rule_version}` or `{saved: draft_version}`. The dialog route also takes `{chosen: true}`: an account picked in the dialog and posted without a save, with `draft_version` still checked. Post-selected refuses `chosen` (400), which holds D36's rule that a hand-picked, unsaved account goes through the dialog.
+- Error bodies stay `{code}`, plus `gate` on a 422 (lead's pick). After a 409 the page reloads; the reloaded row names the poster under G4-b.
+- `apps/web/src/lib/server/rate-limit.ts` today has one limit for every action (`PER_ACCOUNT = 10`). It gains per-action limits and the four actions `post`, `post_selected`, `save`, `rule_remove`.
+- Page: `apps/web/src/routes/transactions/+page.server.ts` loads `reviewList`, plus `postableAccounts` for managers only. It takes the entity and role from `parent()` as `custodial-accounts` does. Names of posters come from `app.my_entity_members()` for managers. A viewer gets "A manager", and a departed member "A former member" (decision 10).
+- No route or load selects `raw_transaction_payload` (D21).
+- The Posted tab's load issues no write (D54; D34's write-count test covers it). Posted rows reach `journal_entry` only through `ledger.entrySummaries`, joined to `draft` and `raw_transaction` in posting.
+- D56 client boundary: in `apps/web`, `@poly/posting` (the root) may be imported only by `**/+page.server.ts`, `**/+server.ts` and `src/lib/server/**`. Everything else, `.svelte` files and `src/lib/transactions/**` included, may import only `@poly/posting/checks`. This is a named restriction in `scripts/layers/generate.mjs` (no new mechanism: the confinement form `layers.json` already uses), so a planted root import from client code goes red in the lint.
+
+## 6. Drawn states → route and data (import-review.html @ cb49825e, 23 states)
+
+L = the page load (`reviewList`, plus `postableAccounts` for managers). P = `…/drafts/post`. PS = `…/drafts/post-selected`. S = the save PUT. RR = the rule DELETE. C = `@poly/posting/checks`, run in the browser.
+
+| State | Route | Data |
+|---|---|---|
+| #for-review | L | forReview rows. A rule-filled row has `basis {rule_id, rule_version}` and a row Post. A saved row has `{saved: draft_version}`, its "Changed from rule" line from `offset_account_id IS NOT NULL` (D44), and "Use rule's account" (S with null). A row with no rule and nothing saved shows "No account yet", Review only |
+| #loading | L, streamed | none |
+| #empty-new | L | both counts 0 |
+| #caught-up | L | forReview 0, posted > 0; `lastImportAt` = max `import_batch.finished_at` over `done` batches |
+| #selected | client selection; Post N → PS, Group → dialog → P | row dates and bases from L |
+| #selected-mixed | client; PS sends only the ready rows; grouping refused by C (G3 `dates_differ`) | as above |
+| #group-over-cap | client: grouping refused over 200 (D32); Post 240 → PS in parts | as above |
+| #post-many | PS, 140 rows as 100 + 40, one running count | D40 results summed |
+| #bulk-result | PS results | D40 per row: posted + Journal ID; `changed`, `already_posted` (with the poster under G4-b, D40 amended), `needs_review` + gate code, `not_attempted`, `failed`. Text from C's table |
+| #review-pass | L + C live; Post → P | lines built as §4 |
+| #bank-details | L | §6a |
+| #rule-override | client; Save draft → S; Post → P with `basis {chosen}` | — |
+| #rule-remove | RR with the rule's version | the "and 1 other" count comes from the loaded rows whose basis names that rule, with no saved account |
+| #gate-fail | C (G1 `needs_account`) | — |
+| #create-rule | S or P with `create_rule: true` (D48), shown only when the row's basis names no rule | — |
+| #group | P with n rows; no Save draft (a group is never saved) | per-custodial and per-account sums (§4) |
+| #posting, #posted | P in flight; 200 → toast; View → Posted tab | `journal_number` from P |
+| #refused | P 409 `already_posted` → the page reloads L | the reloaded row names the poster (G4-b) |
+| #viewer, #viewer-dialog | L as viewer | no accounts, no checkboxes, no actions; Bank details shown (D57) |
+| #posted-tab | L | posted rows: payee, amount, offset account path, Journal ID, poster's name (manager) |
+| #posted-tab-viewer | L as viewer | as above with `postedBy {kind: 'manager'}`, no name, no `actor_id` (D54) |
+
+Against the screen:
+- **The account picker.** All five drawn accounts exist in the seeded chart (0036:58-73: `4`, `41`, `42`, `5`, `19`). By §4's rule, `4 Income`, `5 Expenses` and `19 Suspense` are postable, and `41` and `42` are not. The designer drops the two realized-gains accounts from the drawn list.
+- **The workflow section's "Plaid category" pre-fill** is not in this loop: suggestions come from rules only (POLY-65 holds the aggregator's category).
+- **The "show N" selector and the account filter** are not drawn on import-review and are not built.
+- **#create-rule** is offered only when no rule filled the row. That keeps D51's `rule_exists` reachable only by a race.
+
+**§6a Bank details fields** (the drawn panel: description, reference where there is one, import time; for every role). Each comes from a column a viewer already reads (D57, D21):
+- **Description**: `raw_transaction.payee`, in full, cleaned under D31. `ingest` stores the adapter's payee exactly as sent (`ingest.ts:72`; the hash normalises its own copy only), so this is the bank's own text, and it is NOT NULL. The row's title shows the same field truncated.
+- **Reference**: `raw_transaction.provider_txn_id`. The drawn panel shows it "where there is one", so a NULL omits the line.
+- **Imported**: `import_batch.started_at` through `batch_id`, NOT NULL. Not `finished_at`, which is NULL while a batch runs; a raw row commits with its batch, so the two differ only by the run's length.
+- `raw_transaction.memo` is not drawn and is not sent this loop. The fake stores NULL; a real adapter's memo is the designer's to place when POLY-77 brings one.
+
+## 7. Standing guards this build moves (qa pins, builders do not loosen)
+
+- pgTAP `02_rls_catalog.sql` and `11_poly_app_grants.sql`: add the §3 grants. "Neither role gets status on raw_transaction" stays true.
+- `14_import.sql`: the status value.
+- `packages/db/sql/definers.json`, 94 → 98: `flip_raw_posted`, `draft_link_own_entry`, `check_import_entry` (poly_journal, execute []), and `audit_rule_change` (poly_govern, execute []).
+- `infra/postgres/gate-check.sql`: the trigger-definer list (l.84-86) gains the same four.
+- `permission-matrix.json` (architect, POLY-191c):
+  - new row `read-drafts-rules` (draft, rule; viewer, manager, owner allow; select probes);
+  - probes on `draft-write` and `chart-rules-edit` (insert);
+  - `rule-auto-post-opt-in` gets `requires: ["app.set_rule_auto_post"]`, so it stays inactive;
+  - the matrix seed gains a raw row, a draft and a rule per entity (qa, `tests/db/helpers/matrix.ts`).
+- `DB_AREAS` tenancy: the new `tests/db/posting-*.test.ts` files, and paths `/^packages\/posting\//` and `/^apps\/web\/src\/routes\/transactions\//`.
+- The restore drill's `LEDGER_TRIGGERS` stays as is in this loop. Adding the raw freeze and posted-draft triggers is a required item on POLY-109 (Principal's decision 12, POLY-191 @ 7471e988).
+- Purge: none, per D7. The pre-existing gap is the lead's to file (POLY-114).
+
+## 8. Tests (qa; the seam first)
+
+Backend publishes the seam first, as stubs that throw `not built` (§4 signatures, `checks.ts` complete). qa writes red against it. One thin slice (single-row dialog post, viewer list) goes green before the rest (tests-meet-a-build-early).
+
+- Every §9 wrong-build case in seceng's conditions (1 to 43), with §3's texts.
+- Mine:
+  - A. The rename: the migration over a planted `draft`-status row leaves it `unposted`, and a posted row unchanged.
+  - B. Ledger text: a planted entry description with U+202E fails the migration's constraint add (run against a scratch copy); `postEntry` with a bidi memo throws `bad_text`; one case per D31 range.
+  - C. The new D12 line: an imported entry with an offset on another custodial's cash account fails at COMMIT; positive twin on an expense account.
+  - D. Zero net: two rows of +5 and −5 on one custodial with different offsets post with no locked line; a group netting to zero overall is G1 `nothing_to_post`.
+  - E. `@poly/posting/checks` imports nothing (static scan of its import list; red on a planted `@poly/db`, `@poly/ledger`, `@poly/secrets`, `@poly/import` or `node:` import; D56). A planted `@poly/posting` root import in a `.svelte` file under `apps/web` goes red in the lint, with a positive twin in a `+page.server.ts`.
+  - H. D54's viewer canary: the posting manager's display name is absent from a viewer's load response and page, and the response has no `actor_id` key; the manager's response carries the name (positive twin).
+  - I. D55: a catalog test pins the CHECK's exact values `('unposted','posted')` and the DEFAULT.
+  - F. The card's liability leg posts; a crypto wallet's row is `unsupported_account`; an unmapped row is `unmapped_account`, and by hand it fails D12's first text.
+  - G. Posted tab: a viewer sees "A manager" and never a name; a manager sees names; a departed poster reads "A former member".
+- e2e (`apps/web/tests/e2e/transactions.spec.ts`): dialog post, inline Post, Post selected with one changed row, save and revert, create rule then remove, viewer read-only. Raw rows are seeded through `@poly/import`'s `ingest` with the fake adapter, never by journal SQL.
+
+## 9. Departures from seceng's text (for seceng's review)
+
+1. D12 gains a fourth refusal (§3, "posts to a custodial account its raw transactions do not touch").
+2. D5's text names `unposted` (decision 11).
+3. D39's select-all bound ("at most the loaded rows, and at most 100") is read as: select all takes the loaded rows (at most 500), and Post selected sends them in parts of at most 100, so every request stays within D39's 100. Six parts a minute (D42) covers the 500. seceng is ruling on D39 for #post-many; this reading holds unless that ruling says otherwise.
+4. D52's `{rule_id, rule_version}` travels as the path id and `?version=`.
+5. D11 and D4 are owned by poly_journal, the existing NOLOGIN ledger definer owner, so no new role and no change to gate-check's role-membership set (l.102).
+6. D57 maps the bank's description to `memo`. This ruling maps it to `payee`, which holds the bank's own text for every adapter, the fake included, and is NOT NULL (§6a). `memo` is not sent this loop. Both are viewer-readable columns, so D57's reach is unchanged. The import time follows D57 (`started_at`).
+
+## 10. Who builds what
+
+| Sub-issue | Owner | paths |
+|---|---|---|
+| POLY-191d | backend-lead | `packages/db/migrations/0039_posting_tables.sql`, `packages/db/migrations/0040_posting_rules.sql`, `packages/db/migrations/meta/**`, `packages/db/src/schema/posting.ts`, `packages/db/src/schema/import.ts`, `packages/db/sql/definers.json`, `infra/postgres/gate-check.sql`, `packages/ledger/src/**`, `packages/posting/**`, `layers.json`, `scripts/layers/generate.mjs`, `scripts/layers/plugin.mjs`, `eslint.config.js`, `apps/web/src/routes/api/v1/entities/[id]/drafts/**`, `apps/web/src/routes/api/v1/entities/[id]/rules/**`, `apps/web/src/lib/api/registry.ts`, `apps/web/src/lib/api/schemas.ts`, `apps/web/openapi/**`, `apps/web/src/lib/server/rate-limit.ts`, `apps/web/src/lib/server/rate-limit.test.ts` |
+| POLY-191e | frontend-lead | `apps/web/src/routes/transactions/**`, `apps/web/src/lib/transactions/**`, `packages/ui/src/**` |
+| POLY-191f | qa-engineer | `tests/db/posting-*.test.ts`, `tests/db/helpers/posting.ts`, `tests/db/helpers/matrix.ts`, `tests/db/matrix.test.ts`, `tests/db/helpers/import.ts`, `tests/db/import-*.test.ts`, `tests/db/ledger-*.test.ts`, `tests/db/tenancy.test.ts`, `tests/db/pgtap/**`, `tests/layers/**`, `packages/posting/src/**/*.test.ts`, `packages/ledger/src/**/*.test.ts`, `apps/web/src/lib/api/*.test.ts`, `apps/web/tests/e2e/transactions*.ts`, `apps/web/tests/e2e/expected-waits.json`, `infra/ci/changes.mjs` |
+| POLY-191c | architect | `packages/tenancy/permission-matrix.json`, `docs/ARCH/**`, this file |
+
+Overlaps are intended: qa writes the red tests, and the builder may extend them in the same file. Nothing listed is outside POLY-191's `paths`.
+
+## 11. ARCH after green (architect)
+
+Changes to make:
+- §3.1: draft is "at most one per raw row", plus the shapes and the `unposted` status.
+- §3.2.3, and §3.2a G3, G4, G5: database-checked, with the new D12 line.
+- §3.2.6: drop "(POLY-64)" auto-post.
+- §2.2: posting's contract and the `checks` subpath.
+- §2.4: For review / Posted.
+- §4.2: Flow, with the raw flip by trigger.
+- §12: open questions for split, rules management and the payload panel.
