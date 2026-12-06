@@ -48,3 +48,7 @@ Not run in a container (no slot yet; the file seeds a connection and accounts th
 ## Web bundle scan (C-30, seceng b9278883): tests/ci/audit-exemption.test.ts
 - Real-build case: red on `control: the server output holds seal()`s own text` (the web build does not import @poly/secrets yet, so the control marker is absent; the open-path and client checks pass vacuously until it does).
 - Shown red on a plant: the new case `the open-path scan fails when a server file imports @poly/secrets/open` builds a copy with that import; the open-path texts appear in build/server and the control is true (1 passed, 24 s). Remove the import and the real-build case is the guard.
+
+## import-poll db test and rate-limit pin
+- `apps/web/src/lib/server/rate-limit.test.ts`: 1 red of 8 (LimitedAction lacks link and map; the bucket case passes at runtime on any string, so the type is read from source).
+- `tests/db/import-poll.test.ts`: not run in a container (needs 0038 and the built ingest); written against ruling section 3 and K25/K26. Assumes: one payload row per raw row, imported rows are drafts, ingest(tx, opener, target, range) returns {inserted, duplicate, batchId}.
