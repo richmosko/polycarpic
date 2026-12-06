@@ -278,3 +278,34 @@ Seceng's guard table (in security-conditions.md), rows marked **moves**, plus th
      - it would skip the per-service check.
    - In staging and production, `main.ts` runs the same `loadConfig('web')` at start and refuses to start on any fault, including the plain-stem refusal. So the reader sees exactly the configuration that start validated.
    - `providers.server.ts` has no db-harness test to follow, so (a) sets the precedent.
+7. **The link and map routes' 404s narrow: a server-side refusal is a logged 500, never `not_found`** (agreed with seceng, security-review.md @ 286d8f71, "addendum 1, item 7").
+   - **Measured (e4bbfe4b):** both routes map every 42501 and 23503 to 404, and log nothing on that path. A 42501 raised inside `mint_job_grant`, or a drifted grant, therefore reads as "not found".
+   - **Link, where the check lives:** `packages/import/src/link.ts`, not the route.
+     - `linkFake` runs the `provider_connection` INSERT on its own, and catches errors **from that statement only**.
+     - It throws a named `LinkRefused` only for:
+       - (a) 42501 whose message is exactly `new row violates row-level security policy for table "provider_connection"`;
+       - (b) 23503 whose `constraint` is exactly `provider_connection_entity_id_entity_id_fk`.
+     - Every other error, and every error from a later statement (`provider_account`, `mint_job_grant`, the 23505 on a second mint), propagates unchanged.
+     - The route maps `LinkRefused` to 404 `{code:'not_found'}` and no longer reads SQLSTATEs. Anything it does not map is rethrown, and `hooks.server.ts` `handleError` answers 500.
+     - The statement scope keeps a definer-side 42501 from ever becoming a 404, whatever its message. The exact text keeps `permission denied for table provider_connection` (a column-grant drift) from becoming one.
+     - Postgres names no table on an RLS error, so the message is the only table signal, and it is used together with the statement. A translated `lc_messages` turns refusals into 500s, which is loud, and the viewer twin catches it.
+   - **Map, the same rule:** 404 only for:
+     - `ProviderAccountNotFound` (0 rows updated under RLS: a viewer, a non-member, or an unknown or foreign provider_account);
+     - `MappingTargetNotFound`, which `mapAccount` throws for a 23503 from its own UPDATE whose `constraint` is exactly `provider_account_custodial_fk` (a foreign or missing custodial account).
+     
+     Any 42501, any other error and a failure in the audit trigger go to the logged 500.
+   - **What `web.error` carries:** `@poly/config/log` reduces `err` to `{type, code}` (log.ts:57–66, C-33). The line is exactly `{event:'web.error', outcome:'error', err:{type, code}, status:500, route}`, and the body is `{message:'Internal Error'}`. A pg error's message, `detail`, `where` and stack never reach the log.
+   - **Tests (qa):**
+     - **Link fault** (`tests/db/import-link-post.test.ts`):
+       - as the superuser, `REVOKE INSERT ON app.job_grant FROM poly_authz`, and assert `has_table_privilege` is false (the fault fired);
+       - a manager with fresh step-up and a valid key gets 500, zero rows in `provider_connection`, `provider_account` and `app.job_grant`, and one `web.error` line for the link route whose keys are exactly those above, containing neither the grant's bytes nor its hash (recovered as in W17, with a planted positive control);
+       - re-grant in a `finally`.
+       
+       Twins: a viewer and an unknown entity still get 404 and no `web.error` line.
+     - **Map fault** (the map-route test file):
+       - as the superuser, `REVOKE UPDATE (tracked) ON public.provider_account FROM poly_app`, and assert `has_column_privilege` is false;
+       - a manager's PATCH with `tracked` gets 500 and one `web.error` line, and `custodial_account_id` is unchanged;
+       - re-grant in a `finally`.
+       
+       Twins: a viewer and another entity's custodial account each get 404, with no `web.error` line.
+   - **§7 adds** `packages/import/src/link.ts` (`LinkRefused`, `MappingTargetNotFound`) to 64d's existing paths. No new file.
