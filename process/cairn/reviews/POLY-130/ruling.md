@@ -1,6 +1,6 @@
 # POLY-130 ruling (architect, POLY-130b)
 
-Against `inventory.md` @ 1ae8c4ce and `security-conditions.md` @ d3a1c9b4. Lead's picks are taken as given: seal() takes the public key and key_id from its caller (no config row, no Compose change); the `CREDENTIAL_KEYRING_FILE` registry row is removed in this issue, so ARCH §2.2's "packages/config does not read the HPKE keyring" stands as written; `cred` → `Opener` is POLY-64's; `init-keyring` is POLY-165 F13; the library is `@hpke/core` 1.10.1 alone.
+Against `inventory.md` @ 1ae8c4ce and `security-conditions.md` @ b1320a6d. Given: seal() takes the public key and key_id from its caller (no new config row, no Compose change); the `CREDENTIAL_KEYRING_FILE` registry row stays with `services: []` (S6.1), so config reads the keyring in no service and ARCH §2.2's "packages/config does not read the HPKE keyring" stands as written; `cred` → `Opener` is POLY-64's; `init-keyring` is a follow-up; the library is `@hpke/core` 1.10.1 alone, as a dependency, not vendored.
 
 **S1 to S13 are adopted whole, with no override.** Where this ruling adds detail, it narrows a condition and never widens it. Two clarifications that are not overrides: (1) S8's "exported from the module that throws them": `createOpener` also throws `BindingInvalid`, and the worker imports that class from the index (which it may import), so `./open` does not re-export it; (2) S7.5: `open()` stays, because criterion 1 names it, and it is `createOpener(...).use(...)` with nothing added.
 
@@ -11,10 +11,10 @@ Against `inventory.md` @ 1ae8c4ce and `security-conditions.md` @ d3a1c9b4. Lead'
 | `types.ts` | types only: `Binding`, `Recipient`, `Sealed`, `Opener` | nothing |
 | `errors.ts` | the eight S8 classes and their exact texts | nothing |
 | `aad.ts` | `encodeAad(binding, key_id, alg_version): Uint8Array` and the S3.3 validators (internal) | `errors.ts` |
-| `suite.ts` | `export const suite` (the S2.1 `CipherSuite`), `export const INFO` (S2.3 bytes), `export const ALG_VERSION = 1`. **Vendoring would change this one import line and the exact-dependencies test; nothing else in the ruling moves.** | `@hpke/core` |
+| `suite.ts` | `export const suite` (the S2.1 `CipherSuite`), `export const INFO` (S2.3 bytes), `export const ALG_VERSION = 1`. The only module that imports `@hpke/core`. | `@hpke/core` |
 | `index.ts` | `seal`, re-exports | `types.ts`, `errors.ts`, `aad.ts`, `suite.ts` |
 | `keyring.ts` | `readKeyring(path): Promise<Keyring>` (internal; only `open.ts` imports it) | `node:fs`, `errors.ts`, `aad.ts` (key_id grammar) |
-| `open.ts` | `createOpener`, `open`, `DEFAULT_KEYRING_PATH`, re-exports | `keyring.ts`, `suite.ts`, `aad.ts`, `errors.ts`, `types.ts` |
+| `open.ts` | `createOpener`, `open`, `KEYRING_PATH`, re-exports | `keyring.ts`, `suite.ts`, `aad.ts`, `errors.ts`, `types.ts` |
 
 `index.ts` loses the stub `name` export and its stub test. No module holds a module-level keyring, opener or plaintext.
 
@@ -29,14 +29,14 @@ interface Opener { use<R>(sealed: Sealed, fn: (plain: Uint8Array) => Promise<R> 
 function seal(plain: Uint8Array | string, binding: Binding, recipient: Recipient): Promise<Sealed>;
 export type { Binding, Recipient, Sealed, Opener };
 ```
-`@poly/secrets/open` — runtime keys, exactly: `DEFAULT_KEYRING_PATH`, `KeyringInvalid`, `KeyringMissing`, `OpenFailed`, `SealedInvalid`, `UnknownKeyId`, `createOpener`, `open`.
+`@poly/secrets/open` — runtime keys, exactly: `KEYRING_PATH`, `KeyringInvalid`, `KeyringMissing`, `OpenFailed`, `SealedInvalid`, `UnknownKeyId`, `createOpener`, `open`.
 ```ts
-const DEFAULT_KEYRING_PATH = '/run/secrets/credential_keyring';
+const KEYRING_PATH = '/run/secrets/credential_keyring';   // the Compose mount target; keyringPath is for tests only
 function createOpener(binding: Binding, keyringPath?: string): Promise<Opener>;
 function open<R>(sealed: Sealed, binding: Binding, fn: (plain: Uint8Array) => Promise<R> | R, keyringPath?: string): Promise<R>;
 ```
 - seal: validate binding (S3.3) and recipient (S5.2), check plaintext length (S4.4), build the AAD with `recipient.key_id` and `ALG_VERSION`, call `suite.seal({ recipientPublicKey }, pt, aad)` after `suite.kem.deserializePublicKey`. A string is UTF-8 encoded into a fresh buffer, which is zeroed in a `finally`; a caller's `Uint8Array` is never mutated. A KEM refusal maps to `PublicKeyInvalid`.
-- createOpener: validate the binding, then `readKeyring(keyringPath ?? DEFAULT_KEYRING_PATH)` (rejects with `KeyringMissing`/`KeyringInvalid`), then return a frozen opener holding `#binding` and `#keyring`, whose `toString`, `toJSON` and `[Symbol.for('nodejs.util.inspect.custom')]` return `[opener]` (no `node:util` import).
+- createOpener: validate the binding, then `readKeyring(keyringPath ?? KEYRING_PATH)` (rejects with `KeyringMissing`/`KeyringInvalid`), then return a frozen opener holding `#binding` and `#keyring`, whose `toString`, `toJSON` and `[Symbol.for('nodejs.util.inspect.custom')]` return `[opener]` (no `node:util` import).
 - use: S4.2 checks in order (`SealedInvalid`), then `UnknownKeyId`, then `suite.open({ recipientKey }, ct, aad)` with the AAD from `#binding` + `sealed.key_id` + `sealed.alg_version`. Every throw from the library, of any class, becomes one `OpenFailed`. The result goes into a `Uint8Array`, is handed to `fn`, and is zeroed in a `finally` after `fn` settles (S7.3).
 
 ## R3. Keyring file format
@@ -44,7 +44,7 @@ function open<R>(sealed: Sealed, binding: Binding, fn: (plain: Uint8Array) => Pr
 - No active-key marker: seal takes its key from the caller. Rotation (§6.4) adds lines.
 - Every S6.2/S6.3 refusal is `KeyringInvalid` with S8's text. Reading is `openSync` + `fstatSync(fd)` + `readSync` into a `Buffer` on the same descriptor (S6.2).
 - Import: PKCS#8 = the 16 fixed bytes `302e020100300506032b656e04220420` followed by the scalar, into `crypto.subtle.importKey('pkcs8', …, { name: 'X25519' }, false, ['deriveBits'])`. The scalar, the PKCS#8 buffer and the file buffer are zeroed in a `finally` (S6.4). The keyring holds `CryptoKey`s in a `#private` `Map`.
-- This format is recorded on POLY-165 by comment (S12.2), so `init-keyring` writes it.
+- This format is recorded by comment on the `init-keyring` follow-up (S12.2), so that tool writes it.
 
 ## R4. Module-graph check (S9): home and method
 - **Home: `packages/secrets/tests/`**, run by the package's own `vitest run` in the `unit` job, so any `packages/` change runs it and no `infra/ci/changes.mjs` edit is needed. `tests/layers` would miss a change confined to `packages/secrets/src` (the `layers` key matches only `packages/*/package.json`).
@@ -54,8 +54,8 @@ function open<R>(sealed: Sealed, binding: Binding, fn: (plain: Uint8Array) => Pr
 - Type test (S10.2): `packages/secrets/tests/types/surface.ts`, compiled in a vitest case through `ts.createProgram` + `getPreEmitDiagnostics` with zero diagnostics expected. Negatives use `// @ts-expect-error` (an unused one is itself a diagnostic): `Opener` used as a value; `import { open } from '@poly/secrets'`; `import { createOpener } from '@poly/secrets'`; `use` called with three arguments.
 
 ## R5. Who builds what
-- **qa-engineer (POLY-130c), first, red:** `packages/secrets/src/*.test.ts` (unit, KAT, keyring, opener, errors, export list, structure checks S11.1 and exact dependencies), `packages/secrets/tests/**` (walker, graph fixtures, type test), the CFRG vector fixture `packages/secrets/tests/fixtures/rfc9180-test-vector-x25519-sha256-aes256gcm.json` (S11.2, trimmed; gitleaks run on that commit), and the `packages/config` test edits on seceng's exact list (addendum to come).
-- **backend-lead (POLY-130d), after qa's red sha:** the seven `src/` modules of R1; `packages/secrets/package.json` `dependencies` exactly `{"@hpke/core": "1.10.1"}`; `pnpm-lock.yaml`; removal of the `CREDENTIAL_KEYRING_FILE` row from `packages/config/src/registry.ts`. No `scripts/layers`, `layers.json` or `eslint.config.js` change is expected; one would come to the lead first.
+- **qa-engineer (POLY-130c), first, red:** `packages/secrets/src/*.test.ts` (unit, KAT, keyring, opener, errors, export list, structure checks S11.1 and exact dependencies), `packages/secrets/tests/**` (walker, graph fixtures, type test), the CFRG vector fixture `packages/secrets/tests/fixtures/rfc9180-test-vector-x25519-sha256-aes256gcm.json` (S11.2, trimmed; gitleaks run on that commit), and exactly the three `packages/config/src/loader.test.ts` edits of S6.1: (a) the first case of the `text secrets (CREDENTIAL_KEYRING_FILE, worker)` block becomes "CREDENTIAL_KEYRING_FILE is refused in worker, even with a good multi-line file", asserting `vars('worker', …)` contains the name, and its empty-file case stays as written; (b) `['worker', 'CREDENTIAL_KEYRING_FILE']` leaves the `optional` list; (c) one case beside the web and migrate refusals: refused in `auth` and `operator`. No other `packages/config` or `tests/config` test changes.
+- **backend-lead (POLY-130d), after qa's red sha:** the seven `src/` modules of R1; `packages/secrets/package.json` `dependencies` exactly `{"@hpke/core": "1.10.1"}`; `pnpm-lock.yaml`; in `packages/config/src/registry.ts`, the `CREDENTIAL_KEYRING_FILE` row becomes `{ var: 'CREDENTIAL_KEYRING_FILE', services: [], required: false, shape: 'text' }` (the row stays; `shape: 'text'` stays). No `scripts/layers`, `layers.json` or `eslint.config.js` change is expected; one would come to the lead first.
 - **architect (POLY-130b), after seceng's review of this ruling:** ARCH edits (R6). **seceng (POLY-130a):** SECURITY §6.3 library line, the A-39 row, C-30's Tested by (S12.1).
 - No container suite. CI: the lockfile change runs every db area on that push (inventory §6).
 
