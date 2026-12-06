@@ -37,3 +37,7 @@ From POLY-130's build review (seceng, N1 and N3), to do where the keyring is fir
 ### @team-lead — 2026-12-06
 
 Carried from POLY-64 (seceng, RC10d and RC10e in `process/cairn/reviews/POLY-64/security-review.md` @ 465a42b1). **A decision for the Principal before this issue seals a real credential.** Web seals to whatever public key its mounted file `CREDENTIAL_PUBLIC_KEY_FILE` names; nothing ties that key to the worker's keyring. Someone who can alter web's mounted file (host or Compose access, or a tampered image) could have every credential linked meanwhile sealed to their own key and open it later, offline, from any database dump or backup. In POLY-64 the reach is nil: only job grants are sealed, and a grant sealed to a foreign key makes the poll fail loudly. The stronger option, which seceng recommends building here: at start the worker publishes the public keys of its keyring through a worker-only definer into a table `poly_app` can read but not write, and link refuses a recipient not in that table. Cost: one table, one definer, one startup write, about half a loop-day (unmeasured).
+
+### @team-lead — 2026-12-06
+
+Carried from POLY-64's architect build review (`process/cairn/reviews/POLY-64/arch-build-review.md` @ 3cd36de8, advisory 1). In POLY-64 `ingest` always calls `fetchTransactions(null, …)` and `adapterFor` refuses every provider but `fake`. A real adapter must read `provider_connection`'s sealed columns under the worker's SELECT policy and pass them to the opener; that read is unbuilt.

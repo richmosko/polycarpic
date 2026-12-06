@@ -33,3 +33,7 @@ Carried from POLY-64 (seceng, `process/cairn/reviews/POLY-64/security-review.md`
 ### @team-lead — 2026-12-06
 
 Carried from POLY-64 (seceng, `process/cairn/reviews/POLY-64/security-review.md` @ 2c6cdf52). `poly_authz` (NOLOGIN, owner of the job definers) holds table-level SELECT on `provider_connection`, sealed columns included, because `app.mint_job_grant` checks `xmin` and Postgres refuses system columns under column-level SELECT (measured in POLY-64: SQLSTATE 42501, the link route 9 red of 27; reverted). Form ruled for this issue, which next changes the table: add `created_xid xid8 DEFAULT pg_current_xact_id()` that no login role can write; `mint_job_grant` checks it in place of `xmin`; `poly_authz` then gets column-level SELECT on the seven non-sealed columns. Estimate under 0.1 loop-day, unmeasured. seceng rates the residual as nil beyond T-30 and T-89 until then.
+
+### @team-lead — 2026-12-06
+
+Carried from POLY-64's architect build review (`process/cairn/reviews/POLY-64/arch-build-review.md` @ 3cd36de8, advisory 2). Deleting a connection is refused once it has raw rows: `raw_transaction_account_fk`, `raw_transaction_batch_fk` and `import_batch_connection_fk` are NO ACTION, while `provider_account` and `job_grant` cascade. Unlink must decide what happens to imported rows: keep them and stop the connection, or remove them.
