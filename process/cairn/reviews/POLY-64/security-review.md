@@ -117,3 +117,51 @@ qa's list (`qa-64/temp/poly-64-moving-tests.md`, lines 21–22) names two tests 
   - **The new 42501 reads.** Under a valid `import_poll` marker, each of the five tables refuses a SELECT with 42501 `permission denied for table <table>`.
     - Each read sits beside its positive control: the same SELECT through `withSession` as the linker returns rows. This is the ruling's §8.1 #12.
     - The linker's fixture must hold a row in each of the five tables, invitation included (the linker as owner, with a pending invitation). W7 needs this.
+
+## RC10: the public key web seals to (a ruling gap found by the builder)
+
+Scope, as the lead decided it (`temp/poly-64-rc10-request.md`): this loop adds a reader and a config entry, and the link fails closed. There is no Compose change. Wiring the value onto the boxes goes to POLY-165.
+
+- **RC10a. The variable.**
+  - It is `CREDENTIAL_PUBLIC_KEY_FILE`, a file, following the OAuth client-id precedent: a public value mounted as a file.
+  - The name ends in `_FILE`, so `SECRET_NAME_RE` (it matches CREDENTIAL and KEY) passes it untouched. `SECRET_NAME_ALLOW` does **not** change.
+  - The plain stem `CREDENTIAL_PUBLIC_KEY` is then refused in staging and production by `check.ts:215`, as every registry stem is.
+  - The registry row, in `packages/config/src/registry.ts`, is `{ var: 'CREDENTIAL_PUBLIC_KEY_FILE', services: ['web'], required: false, shape: 'line' }`, with `secret` left at its default.
+  - `CREDENTIAL_KEYRING_FILE` keeps `services: []`.
+- **RC10b. Format and checks.**
+  - The file holds one line, `<key_id> <public key>`, matching `^([a-z0-9][a-z0-9-]{0,31}) ([A-Za-z0-9_-]{43})$`. The key_id grammar is `aad.ts`'s.
+  - The key is base64url with no padding. It decodes to exactly 32 bytes, and re-encoding gives the same 43 characters, so non-canonical trailing bits are refused.
+  - It is not 32 zero bytes.
+  - `apps/web/src/lib/server/recipient.ts` takes the value from `@poly/config`'s loaded config and **reads no file itself**. It parses the value once, at web start, into a frozen `Recipient` (`{key_id, publicKey: Uint8Array}`) or a reason: `unset` or `invalid`. It never throws at start.
+  - `seal()` stays the second check: `BindingInvalid('key_id')` or `PublicKeyInvalid` at link time is treated the same as `invalid`.
+  - Web logs one line at start, through the existing logger: `credential public key: unset`, `credential public key: invalid`, or `credential public key: ok (key_id <id>)`. It never logs the key bytes or the raw line.
+- **RC10c. The refusal.**
+  - The link route answers **503 `{code:'link_unavailable'}`** when the recipient is `unset` or `invalid`, or when `seal()` refuses it.
+  - It does so after authentication, the role check, step-up and `limit('link', …)`, and before any write. The transaction rolls back, so a refused link leaves no connection, provider_account, grant or audit row.
+  - The map route does not read the key.
+  - Tests: unset gives 503, a malformed line gives 503, and an all-zero key gives 503. Each asserts zero rows in `provider_connection` and `app.job_grant` afterwards. Beside them, a valid test-time key gives 201, and the stored sealed grant opens through a grant opener built from the matching private key.
+- **RC10d. What someone who can set web's config gains.**
+  - The mechanism: web seals to whatever key its file names, and nothing ties that key to the worker's keyring.
+  - In this loop that reach is nil. Only job grants are sealed, and a grant is useless without `poly_worker`'s DB access. A grant sealed to a foreign key makes the poll fail loudly with `UnknownKeyId` or `OpenFailed`. That is a denial of service, not a leak.
+  - From POLY-77, credentials are sealed too, and the reach becomes **offline harvest**. Every credential linked while the file is altered can be opened later, from any DB dump or backup, by the holder of the matching private key, with no need to be present at link time.
+  - The person who can alter web's mounted file, through host or Compose access or a tampered image, already sees plaintext tokens at link time (T-31), and with host access already holds the keyring. The added reach is therefore later, offline capture instead of live capture.
+- **RC10e. Risk for the Principal. Decided before POLY-77 seals a real credential, not in this loop.**
+  - **The stronger option:** at start, the worker derives the public keys of its keyring and publishes `(key_id, public key)` through a worker-only definer, into an app table that `poly_app` can read but not write. The link refuses a recipient that is not in that table. A change to web's config alone could then not redirect sealing; it would need a DB write as the definer's owner.
+  - **The cost:** one table, one definer, one startup write in the worker, and a link that waits until the worker has started once. About 0.5 loop-day (unmeasured).
+  - **My recommendation:** build it in POLY-77, before the first real credential is sealed. This is a recommendation, not an acceptance. The lead carries it to the Principal and files it on POLY-77.
+- **RC10f. Existing guards (grepped at 66dbbbcb).**
+  - `packages/config` tests look rows up with `REGISTRY.find`, and none pins the row count or the full list of variables. They stay green: `auth-service.test.ts`, `providers.test.ts`, `mail-137.test.ts`, `loader.test.ts` (:112–134 still refuses the keyring file in every service).
+  - `tests/config/check-config.test.ts` :82–84 (the keyring in web is refused) and :137–139 (only `keyring.ts` reads a file in `packages/secrets/src`) stay green, because `recipient.ts` lives in `apps/web` and reads through config.
+  - `tests/config/seceng-static.test.ts` :32–37 stays green if the start-up line goes through the logger.
+  - **New tests:**
+    - a pin of the row's `services` (`['web']`), `shape`, `required` and `secret`;
+    - the loader refuses `CREDENTIAL_PUBLIC_KEY_FILE` in worker, auth, migrate and operator;
+    - the plain `CREDENTIAL_PUBLIC_KEY` is refused in staging.
+  - Compose and the Dockerfile test are not touched.
+
+Exact texts added:
+
+| Where | Case | Status / text |
+|---|---|---|
+| link route | key unset, invalid, or refused by `seal()` | 503 `{code:'link_unavailable'}` |
+| web start log | key state | `credential public key: unset` / `credential public key: invalid` / `credential public key: ok (key_id <id>)` |
