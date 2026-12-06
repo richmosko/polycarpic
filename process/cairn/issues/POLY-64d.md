@@ -1,7 +1,7 @@
 ---
 id: POLY-64d
 title: Build: import core and job grants
-status: backlog
+status: done
 milestone: POLY-M2
 parent: POLY-64
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-64/**, process/cairn/issues/POLY-64.md, packa
 stage: execute
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 3
-labels: [security]
+actual.cost_usd: "10.1675"
+actual.tokens: 64184043
+actual.gate_cycles: 5
+actual.wall_clock: 138
+ratio: "0.23"
+labels: [security, bloat]
 priority: P2
 pr: null
 created: 2026-12-06

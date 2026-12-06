@@ -1,7 +1,7 @@
 ---
 id: POLY-64
 title: Provider-agnostic import adapter interface + fake source
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107, POLY-108, POLY-130]
@@ -103,3 +103,7 @@ Lead decisions under the Principal's loop grant of 2026-12-06: POLY-193 stays in
 ### @team-lead — 2026-12-06
 
 PR opened: https://github.com/richmosko/polycarpic/pull/199. Awaiting Validate.
+
+### @team-lead — 2026-12-06
+
+Validate passed (qa: "validate green" at ecb9a841; PR run 47649322712 green in all 14 jobs); merging via PR #199 on the Principal's word. Closing. Still the Principal's to decide after this merge: R-2's revisit trigger (it read "when POLY-64 lands") and R-41's trigger to POLY-192; seceng's drafts are in its hand-off of 2026-12-06. Nothing visible on screen yet: drafts and confirm are POLY-191.
