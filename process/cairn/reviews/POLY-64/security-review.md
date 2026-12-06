@@ -286,3 +286,21 @@ At this tip the non-owner set is `{poly_auth}`: 0013:577 grants it to `poly_app`
   - **The client output** (`.svelte-kit/output/client` and `build/client`) holds none of `the sealing public key is invalid`, `the credential binding is invalid` or `DHKEM`. Sealing runs on the server only.
   - Shown red: plant an import of `@poly/secrets/open` in a server file of a scratch copy. The open-path markers appear, and the case fails.
   - This is a second line behind A-39's module-graph test. It is held because the bundle is what ships.
+
+## Existing tests: `auth-new-user-step`, and the matrix gating (qa's 5c545f6a and 68f3fcc8)
+
+- **`tests/db/auth-new-user-step.test.ts`, :193–202: right.**
+  - The assertion is unchanged: a `withSystem` Tx has no `enterNewUser`, beside the context-free control that has it.
+  - Only the harness moves, to the four-argument entry: a seeded entity, a connection linked by the test user, a 32-byte grant made at test time (`tests/db/helpers/job.ts`, no key material in the repo), and the job `import_poll`.
+  - `job_targets`' body is replaced as the superuser, in that file's database only, as `wrappers.test.ts` already does. `CREATE OR REPLACE` keeps the owner `poly_authz`.
+  - A real `enter_job` still runs, so the K10 grant check is exercised and not stubbed.
+- **The unlink and relink rows: right under K16.**
+  - `"requires": ["app.unlink_connection"]` and `["app.relink_connection"]` keep both rows inactive.
+  - `matrix.test.ts` pins `unresolved[...]` for each, so a row cannot go active without a probe.
+  - **Carried to POLY-194:** that issue creates functions with exactly these names, or changes `requires` in the same commit. It cannot leave a row that never activates.
+- **The `fresh` probe flag: right, with one condition.**
+  - `fresh` runs the probe in a stepped-up session for every actor. That holds step-up constant, so the matrix tests the role half of the link row.
+  - The step-up half (a stale session refused, a fresh one allowed) is held by W9 and W18 in `tests/db/import-policies.test.ts`, not by the matrix.
+  - **Condition:** `matrix.test.ts` pins that the set of rows carrying any `fresh: true` probe is exactly the set of rows whose `note` contains `step-up`, intersected with the active rows. Today that is `['link-connection']`.
+  - Why: `fresh` would otherwise be a quiet way to make a probe pass on a row that should not need step-up, or to mask a missing step-up requirement.
+  - The link probe names no `linked_by_user_id`, which is consistent with RC1.
