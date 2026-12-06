@@ -273,3 +273,11 @@ seceng approved the six §9 departures. This addendum adopts RR1 to RR6 and the 
 
 - **Currency (the review's note), ruled.** No adapter in this loop produces a non-USD row: the fake source is USD only (`fake.ts:26`), and every seeded and custodial ledger account is USD. So base = native holds only when the row, the locked account and the entity's base currency are all USD. `confirm` refuses any row whose currency differs from its locked account's currency, or from USD: G5 `currency`, with the designer's text "This transaction is in {currency}; only US dollars post for now." No FX rate source is ruled. It comes with the first adapter that can send another currency (POLY-77's file import), and the D12 trigger's currency comparison stays the database backstop.
 
+
+## Addendum 2: RR4's ledger_account row (seceng's read of ffa99ee6)
+
+- **Correction.** RR4's `ledger_account` row leaned on the policy `ledger_account_seed_backfill` and the grant `SELECT (entity_id, number)`. Both existed only for 0036's backfill, which then drops the policy (0036:131) and revokes the grant (0036:133). As written in Addendum 1, `check_import_entry` would read no `ledger_account` row. That row is replaced by:
+  - `GRANT SELECT (id, entity_id, custodial_account_id, class, nature_class) ON public.ledger_account TO poly_journal` (seceng's column list; it adds `entity_id`, which the trigger joins on);
+  - `CREATE POLICY ledger_account_journal_select ON public.ledger_account FOR SELECT TO poly_journal USING (true)`;
+  - both pinned in `tests/db/pgtap/02_rls_catalog.sql` with RR4's other rows.
+- **Every other existing grant RR4 relies on, checked against the migrations' final state** (every `REVOKE … FROM poly_journal` and `DROP POLICY` in 0001 to 0038). Only `journal_entry` and `journal_line` are relied on: `GRANT SELECT` (0034:39) and the policies `journal_entry_journal_select` and `journal_line_journal_select` (0034:42-43). None is revoked or dropped later. The only revokes from poly_journal are 0034:299, 305 and 0036:133, 134, 140, and the only drops of its policies are 0034:298 and 0036:131-132. None touches these. Every other RR4 row is a new grant and policy, so nothing else leans on an existing one.
