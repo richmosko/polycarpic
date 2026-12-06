@@ -314,3 +314,32 @@ Exact texts added:
 | `mint_job_grant` | as `poly_worker` | 42501 | `permission denied for function mint_job_grant` |
 | `job_scope` | as `poly_app` | 42501 | `permission denied for function job_scope` |
 | worker UPDATE of `provider_account.custodial_account_id` or `tracked` | | 42501 | `permission denied for table provider_account` |
+
+## F2: the form that stands (the lead named it once, 2026-12-06)
+
+- **K13 and K14 stand.** `app.current_user_id()` is **not** changed, and it keeps returning the linker under a job marker. Of addendum A1, the following are **withdrawn**:
+  - K28;
+  - K29's three conditions, (a) to (c). No guard is opened, so they are not needed;
+  - K30's `job_scope` as the carrier of the live check;
+  - K31's F2 test case;
+  - K32's sentence on `actor_user_id`.
+  
+  What stays from A1: F1 and K12; no three-argument `has_role`; K14 stands, with its own case; K32's rule that a later job gets reach only from its own policies; and every other item.
+- **Measured** at the tip of this branch (d9add2e8 plus the two conditions commits, with no change to `tests/db/helpers/grants.ts`): `grep '^poly_worker' tests/db/helpers/grants.ts | grep -iE 'journal|ledger|custodial|account|posting'` matches nothing. **poly_worker holds no grant on any ledger or custodial table.** Its tenant SELECTs are the five in K14, plus `entity_type`.
+- **What not nulling `current_user_id` costs, and the guard that pays it.**
+  - F2 would have made every tenant policy deny a job by default. Without it, any later grant to `poly_worker` on a tenant table whose policy is keyed on `visible_entities()` or `has_role()` would hand a job the linker's whole reach on that table.
+  - **K34:** a pgTAP pin over `pg_policies`. Every policy whose `roles` include `poly_worker`, on a table in `public` or `app`, must have a `qual` (and a `with_check`, where set) that calls `app.job_entity_id()`. The exceptions are a fixed list: `entity_type_select` (reference data) and `tx_identity_own`.
+  - The pin is shown red on a planted policy written `TO poly_worker USING (entity_id = any(app.visible_entities()))`.
+  - With K14's revokes, the five `TO poly_app, poly_worker` policies drop `poly_worker`, so the pin starts green.
+- **What not nulling gains.** No guard that treats a NULL user as "no identity" opens to a job, so K29's list stays closed. A job's `audit_event` rows keep `actor_user_id` set to the linker, with the actor taken from the marker's kind.
+- **K13's live check, restated.** `app.has_role(entity_id, 'manager')` runs on every statement against the linker, which is the C-60 mid-run check (wrong build 13). Policies match the marker's scope through K12's `app.job_entity_id()` and `app.job_connection_id()`.
+
+## K20: agreed with the architect (ON DELETE NO ACTION)
+
+- I agree with **`linked_by_user_id` → `user` ON DELETE NO ACTION.**
+  - ARCH §3.1: account deletion tombstones the user row and never deletes it, and it removes the user's memberships. NO ACTION therefore never fires on the deletion path.
+  - The connection stays, so nothing stops silently. POLY-193 flips it to `principal_invalid`.
+  - The job resolves no principal under K19's membership clause, so it raises P0002 and writes 0 rows.
+- A hard DELETE of a linker's user row (a superuser, or a future purge) is refused. That fails loudly, which is the intended direction.
+- **The account-deletion route is not built** (grep at this tip: no deletion definer in `packages/db/migrations`, no route in `apps/web/src`). So this loop's C-60 test reproduces the tombstone's effect: memberships removed and the user row kept. The test title names the deletion issue. That issue re-runs the test through its real route, and adds one case: deleting an account that holds a link succeeds and does not delete the connection.
+- K19's "no deletion stamp" clause is redundant once memberships go, but it stays as a second term. It gets its own case: a user row stamped as a tombstone while the membership is still present resolves no principal.
