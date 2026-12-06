@@ -239,3 +239,23 @@ Step-up comes from the database, in the offers pattern (`packages/tenancy/src/of
   - Its refusal text stays 42501 `step_up_required`.
 - **F1's CHECK** keeps the existing kinds: `kind IN ('web','signup','auth','session') OR kind ~ '^system:…'`, plus K12's terms.
 - **Every "web marker" in the ruling** (§8.1 #12's K36 twin) means a `withSession` marker, of kind `'session'`.
+
+## Existing tests: three more list pins (backend's `poly-64-unlisted-reds.md`, items 1–3)
+
+Each of these extends an exact list; none loosens a guard. All three are right, with one condition on the first.
+
+1. **`tests/db/custodial-tables.test.ts`, :51: right, with a condition.**
+   - Append `['provider_account_custodial_fk', 'a', 'a', 's']`. `ORDER BY 1` puts it last. NO ACTION on delete and update, and MATCH SIMPLE.
+   - MATCH SIMPLE is correct for a nullable mapping: a NULL `custodial_account_id` is not checked, and a set one is checked on both columns.
+   - **Condition:** add, beside the existing `ledger_account_custodial_fk` definition check, `expect(pg_get_constraintdef of 'provider_account_custodial_fk').toMatch(/FOREIGN KEY \(entity_id, custodial_account_id\) REFERENCES (public\.)?custodial_account\(entity_id, id\)/)`.
+   - Why: a key built on `custodial_account_id` alone would pass the delete-type tuple, and would let a mapping point at another entity's account. The RC12 404 test catches that at the route; this pins it in the schema.
+   - The title becomes `every FK touching it is NO ACTION; the ledger and provider-account links are MATCH SIMPLE on (entity_id, custodial_account_id)`.
+2. **`apps/worker/src/jobs/jobs.test.ts`, :86–88: right.**
+   - Add `'import_poll': 3_600_000` (ruling §5), and update the header comment at line 5.
+   - The title gains `, import_poll hourly`.
+   - The job name passes `withSystem`'s grammar.
+3. **`apps/web/src/lib/api/openapi-contract.test.ts`, :30–58: right.**
+   - Insert `'PATCH /api/v1/entities/{id}/provider-accounts/{pa}'` after the members PATCH, and `'POST /api/v1/entities/{id}/connections'` before the custodial-accounts POST. Both follow the default `sort()` order.
+   - "eighteen" becomes "twenty". The comment on :29 gains `and POLY-64's two (ruling §6)`.
+
+The two route texts (viewer on POST and PATCH; cross-entity map) are already in RC12, at 74eff8b7.
