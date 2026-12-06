@@ -4,6 +4,11 @@ import { seal } from '../../src/index.ts';
 import type { Binding, Opener, Recipient, Sealed } from '../../src/index.ts';
 
 declare const binding: Binding;
+export const withPurpose: Binding = { connection_id: 'c', entity_id: 'e', provider: 'p', purpose: 'job_grant' };
+// @ts-expect-error K5: purpose is required
+export const noPurpose: Binding = { connection_id: 'c', entity_id: 'e', provider: 'p' };
+// @ts-expect-error K5: purpose is 'credential' | 'job_grant'
+export const badPurpose: Binding = { connection_id: 'c', entity_id: 'e', provider: 'p', purpose: 'grant' };
 declare const recipient: Recipient;
 declare const sealed: Sealed;
 declare const o: Opener;

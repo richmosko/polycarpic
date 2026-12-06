@@ -72,9 +72,20 @@ describe('S13.3 / S13.4 / A-39: an opener for connection A refuses connection B 
   });
   it('each AAD field alone is enough to refuse: connection_id, entity_id, provider', async () => {
     const s = await sealFor('x');
-    for (const other of [{ ...bindingA, connection_id: bindingB.connection_id }, { ...bindingA, entity_id: bindingB.entity_id }, { ...bindingA, provider: 'plaid' }]) {
+    for (const other of [{ ...bindingA, connection_id: bindingB.connection_id }, { ...bindingA, entity_id: bindingB.entity_id }, { ...bindingA, provider: 'plaid' }, { ...bindingA, purpose: 'job_grant' as const }]) {
       expectOpenFailed(await rejection((await createOpener(other, path)).use(s, () => 1)));
     }
+  });
+  it('K5 swap: a credential blob does not open under the grant purpose, nor a grant blob under the credential purpose; each opens under its own', async () => {
+    const grantBinding = { ...bindingA, purpose: 'job_grant' as const };
+    const credential = await sealFor('provider-token');
+    const grant = await sealFor(new Uint8Array(32).fill(7), grantBinding);
+    const fn = vi.fn();
+    expectOpenFailed(await rejection((await createOpener(grantBinding, path)).use(credential, fn)));
+    expectOpenFailed(await rejection((await createOpener(bindingA, path)).use(grant, fn)));
+    expect(fn).not.toHaveBeenCalled();
+    await expect((await createOpener(bindingA, path)).use(credential, (pt) => text(pt))).resolves.toBe('provider-token');
+    await expect((await createOpener(grantBinding, path)).use(grant, (pt) => pt.length)).resolves.toBe(32);
   });
   it('fn was not called when the open failed (fault fired: the guard, not the callback, refused)', async () => {
     const fn = vi.fn();
@@ -207,7 +218,7 @@ describe('createOpener (S7.1, S13.5, S13.6)', () => {
     await expect(createOpener(bindingA, writeKeyring(dir, 'junk\n', 0o600, 'bad'))).rejects.toBeInstanceOf(KeyringInvalid);
   });
   it('an invalid binding is BindingInvalid naming the field, and wins over a missing file', async () => {
-    for (const [b, f] of [[{ ...bindingA, connection_id: 'X' }, 'connection_id'], [{ ...bindingA, entity_id: 'X' }, 'entity_id'], [{ ...bindingA, provider: 'X' }, 'provider']] as const) {
+    for (const [b, f] of [[{ ...bindingA, connection_id: 'X' }, 'connection_id'], [{ ...bindingA, entity_id: 'X' }, 'entity_id'], [{ ...bindingA, provider: 'X' }, 'provider'], [{ ...bindingA, purpose: 'X' }, 'purpose']] as const) {
       const err = await rejection(createOpener(b, `${dir}/none`));
       expect(err).toBeInstanceOf(BindingInvalid);
       expect(err.message).toBe(`the credential binding is invalid: ${f}`);
