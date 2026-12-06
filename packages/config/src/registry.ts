@@ -17,7 +17,7 @@ export interface SecretRow {
 export const REGISTRY: readonly SecretRow[] = [
   { var: 'DATABASE_PASSWORD_FILE', services: ['web', 'auth', 'worker', 'migrate', 'operator'], required: true, shape: 'line' },
   { var: 'AUTH_SECRET_FILE', services: ['auth'], required: true, shape: 'line' },
-  { var: 'CREDENTIAL_KEYRING_FILE', services: ['worker'], required: false, shape: 'text' },
+  { var: 'CREDENTIAL_KEYRING_FILE', services: [], required: false, shape: 'text' },
   // POLY-88 R9: a provider's client id and secret are two files each. A file holding `none` is off. The id is public (it is in every
   // authorize URL), so web mounts it to know which buttons to show; web never mounts a secret.
   { var: 'OAUTH_GOOGLE_CLIENT_ID_FILE', services: ['auth', 'web'], required: false, shape: 'line' },
