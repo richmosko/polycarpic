@@ -25,16 +25,19 @@ function diagnostics(text?: string): string[] {
     .map((d) => `${d.file ? `${ts.getLineAndCharacterOfPosition(d.file, d.start ?? 0).line + 1}: ` : ''}${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 }
 
+// Each of the two cases below compiles the surface with tsc. Measured on the CI runner: 5.3 s for the first (over the default 5 s, run 47647565023) and 2.2 s for the second; 60 s leaves headroom without hiding a hang.
+const TSC_TIMEOUT = 60_000;
+
 describe('type surface (S10.2, criterion 3)', () => {
   const source = readFileSync(surface, 'utf8');
   const directives = (source.match(/@ts-expect-error/g) ?? []).length;
 
   it('the surface file compiles with zero diagnostics: the positives type-check and every negative is a real error', () => {
     expect(diagnostics()).toEqual([]);
-  });
+  }, TSC_TIMEOUT);
   it('fault fired: with the directives stripped, every negative produces its own diagnostic', () => {
     expect(directives).toBeGreaterThanOrEqual(8);
     const stripped = source.replaceAll('@ts-expect-error', 'plain comment');
     expect(diagnostics(stripped)).toHaveLength(directives);
-  });
+  }, TSC_TIMEOUT);
 });
