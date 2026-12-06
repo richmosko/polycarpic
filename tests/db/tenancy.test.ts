@@ -423,10 +423,12 @@ describe('append-only and insert-only tables (criterion 5)', () => {
 
 describe('workers (ruling R4)', () => {
   // Mutation: GRANT INSERT/UPDATE/DELETE on any of the six to poly_worker.
-  it('poly_worker holds SELECT on all six and no write privilege on any', () => {
+  it('poly_worker holds SELECT on entity_type only and no write privilege on any (K14)', () => {
     for (const t of ['entity_type', 'entity', 'membership', 'invitation', 'notification', 'audit_event']) {
-      const p = must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((x) => `has_table_privilege('poly_worker', 'public.${t}', '${x}')`).join(', ')}`, db).rows[0];
+      const p = must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((x) => `has_table_privilege('poly_worker', 'public.${t}', '${x}')`).join(', ')}, has_any_column_privilege('poly_worker', 'public.${t}', 'SELECT')`, db).rows[0];
       expect(p[1] + p[2] + p[3], `${t} write privileges`).toBe('fff');
+      // has_any_column_privilege, not has_table_privilege: invitation is granted by column (seceng's condition on K14).
+      expect(p[4], `${t} any-column SELECT`).toBe(t === 'entity_type' ? 't' : 'f');
     }
   });
 });

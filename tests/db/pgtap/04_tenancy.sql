@@ -35,8 +35,8 @@ SELECT is((SELECT array_agg(p.proname::text || ':' || p.provolatile::text || ':'
 SELECT is((SELECT array_agg(g ORDER BY g COLLATE "C") FROM (SELECT p.proname::text || '=>' || pg_get_userbyid(a.grantee) AS g
     FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
     WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('has_role', 'visible_entities', 'owner_count') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner) x),
-  ARRAY['has_role=>poly_app', 'has_role=>poly_journal', 'has_role=>poly_worker', 'owner_count=>poly_app', 'owner_count=>poly_worker', 'visible_entities=>poly_app', 'visible_entities=>poly_worker'],
-  'EXECUTE on the three goes to poly_app and poly_worker only, not PUBLIC');
+  ARRAY['has_role=>poly_app', 'has_role=>poly_journal', 'has_role=>poly_worker', 'owner_count=>poly_app', 'visible_entities=>poly_app'],
+  'EXECUTE: has_role to poly_app, poly_journal and poly_worker; owner_count and visible_entities to poly_app only (K35)');
 
 -- membership is read by the definers through a role-targeted policy
 SELECT is((SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = 'public.membership'::regclass AND p.polcmd = 'r'
@@ -82,7 +82,7 @@ SELECT is((SELECT array_agg(c.relname::text || '.' || t.tgname || ':' || CASE WH
 SELECT is((SELECT array_agg(t || ':' || r ORDER BY t COLLATE "C", r COLLATE "C") FROM unnest(ARRAY['entity', 'invitation', 'notification', 'audit_event']) t
     CROSS JOIN unnest(ARRAY['poly_app', 'poly_worker']) r WHERE has_table_privilege(r, 'public.' || t, 'DELETE')), NULL::text[], 'nobody deletes entity, invitation, notification or audit_event');
 SELECT is((SELECT array_agg(t ORDER BY t COLLATE "C") FROM unnest(ARRAY['entity_type', 'entity', 'membership', 'invitation', 'notification', 'audit_event']) t
-    WHERE NOT has_any_column_privilege('poly_worker', 'public.' || t, 'SELECT')), NULL::text[], 'poly_worker can read all six');
+    WHERE has_any_column_privilege('poly_worker', 'public.' || t, 'SELECT')), ARRAY['entity_type'], 'poly_worker reads entity_type only (K14)');
 SELECT is(has_table_privilege('poly_app', 'public.membership', 'INSERT'), false, 'poly_app holds no INSERT on membership (O2: seats come from definers)');
 SELECT is((SELECT array_agg(c ORDER BY c COLLATE "C") FROM unnest(ARRAY['entity_type.owner_user_id', 'invitation.token_hash']) c
     WHERE has_column_privilege('poly_app', 'public.' || split_part(c, '.', 1), split_part(c, '.', 2), 'SELECT')
