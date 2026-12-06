@@ -14,7 +14,8 @@ const row = (over: Partial<MatrixRow>): MatrixRow => ({
   id: 'canary', action: 'canary action', tables: ['public.qa_canary_rls'], cells: { viewer: 'deny', manager: 'allow', owner: 'allow' }, probe: null, ...over,
 });
 // POLY-107: post-split-group-correct goes active with journal_entry and journal_line; journal-counter-read is the new row for entity_journal_counter.
-const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-counter-read', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list'];
+// POLY-64 adds read-raw-payload, upload-csv-ofx and link-connection; unlink-connection and relink-token wait on functions POLY-194 builds (K16).
+const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-counter-read', 'link-connection', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list', 'read-raw-payload', 'upload-csv-ofx'];
 
 beforeAll(() => {
   db = freshDb();
@@ -29,7 +30,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
   });
 
   // Mutation: any of the five rows' probe set back to null, or a typo in one of its table names, turns this red.
-  it('exactly the eight rows of POLY-62 and POLY-107 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
+  it('exactly the eleven rows of POLY-62, POLY-107 and POLY-64 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
     const { rows } = loadMatrix();
     const { active, inactive, unresolved } = activeRows(db, rows);
     console.info(`permission matrix: ${active.length} active, ${inactive.length} inactive of ${rows.length}`);
@@ -37,6 +38,8 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
     expect(missingProbes(active)).toEqual([]);
     expect(active.map((r) => r.id).sort()).toEqual(ACTIVE_AFTER_POLY_107);
     expect(unresolved['founder-transfer']).toEqual(['app.transfer_founder']);
+    expect(unresolved['unlink-connection'], 'K16: unlink waits for its function').toEqual(['app.unlink_connection']);
+    expect(unresolved['relink-token'], 'K16: relink waits for its function').toEqual(['app.relink_connection']);
     expect(unresolved['read-books'], 'read-books names ledger_account, not BetterAuth\'s public.account').not.toContain('public.account');
   });
 

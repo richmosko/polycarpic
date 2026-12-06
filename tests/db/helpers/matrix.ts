@@ -18,7 +18,7 @@ import { ROOT, must, psql } from './pg';
 
 export type Cell = 'allow' | 'deny' | 'own';
 export type Actor = 'viewer' | 'manager' | 'owner' | 'outsider';
-export type ProbeEntry = { op: 'select' | 'insert' | 'update' | 'delete'; table: string; sql: string; ownSql?: string; actors?: Actor[]; requires?: string[] };
+export type ProbeEntry = { op: 'select' | 'insert' | 'update' | 'delete'; table: string; sql: string; ownSql?: string; actors?: Actor[]; requires?: string[]; fresh?: boolean };
 export type MatrixRow = {
   id: string; action: string; tables: string[]; cells: { viewer: Cell; manager: Cell; owner: Cell };
   probe: ProbeEntry[] | null; note?: string; db?: boolean; requires?: string[];
