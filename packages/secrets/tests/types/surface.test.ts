@@ -10,7 +10,7 @@ const tsconfig = resolve(here, '../../tsconfig.json');
 
 // Options come from the package's own tsconfig (R4), so the test compiles what the package compiles.
 const parsed = ts.parseJsonConfigFileContent(ts.readConfigFile(tsconfig, ts.sys.readFile).config, ts.sys, resolve(tsconfig, '..'));
-const options: ts.CompilerOptions = { ...parsed.options, noEmit: true };
+const options: ts.CompilerOptions = { ...parsed.options, noEmit: true, configFilePath: tsconfig };
 
 function diagnostics(text?: string): string[] {
   const host = ts.createCompilerHost(options);
