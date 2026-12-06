@@ -192,3 +192,42 @@ These replace D2, D16 and D34 word for word. D2b and the `system` draft actor ar
   30. Save on a posted draft → 409 `already_posted`. As owner, the database refuses with `a posted draft is frozen` (42501).
   31. A memo with U+202E (and one per D31 range) → 400; inserted directly as owner, the CHECK refuses it (23514, the constraint's name asserted).
   32. Save to another entity's account → 422 `invalid_account`, the same body as for an account id that does not exist.
+
+## Addendum 4: Principal's decision 7 (a rule is created from a transaction and removed from the dialog; POLY-191 @ 19a24ebe)
+
+- **D48. The create request.** The dialog's save or post request carries `create_rule: true` and nothing else about the rule. The browser sends no pattern, match kind, name or account for it. The request schema is strict, so an unknown key such as `pattern` is a 400. Inline Post and Post selected never carry `create_rule`; it is a 400 there.
+- **D49. The server derives the rule** from the row it is saving or posting, read under the caller's RLS:
+  - `match_kind = 'equals'`;
+  - `pattern` is the raw row's `payee`, NFC-normalised, with D31's characters removed, whitespace trimmed and collapsed, lower-cased, and cut to 100 characters;
+  - `offset_account_id` is the account being saved or posted;
+  - `source_raw_transaction_id` is that row, by a composite FK `(entity_id, source_raw_transaction_id)` → `raw_transaction`;
+  - the displayed name is the pattern; there is no separate name column.
+  Matching uses the same normalisation function, in one module (D26), so a stored pattern and a normalised payee compare equal. A payee that is empty after normalisation is a 422 `rule_not_possible`, and nothing is written. The `pattern` column carries D26's length CHECK (1 to 100) and D31's character CHECK.
+- **D50. One transaction.** The rule is inserted in the save's or the post's own transaction, after D34's lock and before the entry. If anything in it fails, nothing commits: no rule without its save or post, and no save or post without the rule the manager asked for. Precedence (D37) puts the new `equals` rule first, so rows already shown that it now outranks are `changed` at their next post.
+- **D51. Duplicates and the cap.** A unique index on `(entity_id, match_kind, pattern)`. A clash is a 409 `rule_exists` and nothing is written; it is reachable only by a race, because an existing equals rule would already have filled the row. D28's cap stands at 200 per entity: the database refuses with `rule limit reached` (54000), and the route answers 422 `rule_limit_reached` with nothing written.
+- **D19 (amended).** `poly_app` gets SELECT (viewer and up), INSERT and DELETE (manager) on `rule`, and **no UPDATE grant** in this loop, since no rule is edited. Its actor columns (`created_by`) are forced by trigger, as D16. No `draft` column references `rule`, so a delete cascades nowhere; the dialog's "filled by rule X" is recomputed at read time.
+- **D52. Remove.** The `posting.rule_remove` route (manager) takes `{rule_id, rule_version}` and deletes the rule. Answers:
+  - 200;
+  - 400 bad body;
+  - 403 `forbidden` below manager;
+  - 404 `not_found`, one answer for a non-member, an unknown id, another entity's rule and a malformed id;
+  - 409 `stale` if the version differs;
+  - 429 `too_many` at 30 a minute per user;
+  - any other database error is a 500 logged as `web.error`.
+  With the route's check removed, a viewer's delete removes 0 rows. Effects:
+  - a draft that followed the rule becomes `changed` at its next post (D37) and then shows "No account yet";
+  - a saved draft keeps its stored account (D36);
+  - a posted entry is untouched.
+- **D29 (amended).** `rule.created` payload `{rule_id, source_raw_transaction_id, offset_account_id}`; `rule.deleted` payload `{rule_id, offset_account_id}`. `rule.updated` is not written in this loop (no UPDATE). The pattern text is never in a payload.
+- **D53. Wrong-build tests** (added to §9):
+  33. A pattern sent by the browser is honoured → a request carrying `pattern` gets 400, and a created rule's pattern equals the derived value exactly.
+  34. A rule is created though its post is refused → a post refused `stale` (or on a gate) leaves 0 rule rows.
+  35. Cap: the 201st create → 422 `rule_limit_reached`. Neither the rule nor the save or post is written.
+  36. A race between two creates → one rule; the other request gets 409 `rule_exists` and writes nothing.
+  37. Remove, then inline Post a row shown as filled by that rule → `changed`, and no entry.
+  38. Remove leaves a saved draft's account (positive case).
+  39. Viewer remove at the database only → 0 rows deleted.
+  40. Audit payloads are asserted by their exact keys, and contain no pattern text.
+  41. A payee with control and bidi characters → the stored pattern has none. A payee that is all such characters → 422 `rule_not_possible`.
+  42. `create_rule` on inline Post or Post selected → 400.
+  43. `UPDATE rule` as `poly_app` → `permission denied for table rule` (42501).
