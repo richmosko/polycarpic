@@ -667,3 +667,31 @@ After B1 and B2, the verdict becomes **pass**, with no new risk to accept. I edi
 **The reviewed sha.** The build verdict, a plain pass, holds for origin's tip at aa602aa2.
 - Everything from 7f58c05f to aa602aa2 outside `tests/`, `docs/` and `process/` is one file: `packages/import/tests/types/seam.test.ts`, a type test whose only change is a 60 s tsc timeout.
 - No source, migration, config, schema, CI script or `layers.json` changed (`git diff --stat 7f58c05f aa602aa2` with those three trees excluded).
+
+## The uploader tests: pausing the stack's Postgres (qa's approach, `qa-64/temp/2026-12-06-qa-uploader-quiesce-approach.md`)
+
+**Approved, with four amendments. Only one file changes, and no assertion is weakened.**
+
+1. **No test in `uploader.test.ts` needs Postgres to run or proves archiving.**
+   - The file tests the uploader against planted spool files and fake-b2: R4, R2/T8, T3–T8, U4/C11 and C2.
+   - The only test that touches Postgres is T4's route probe (`/dev/tcp/postgres/5432`). It claims a **route** (uploader to Postgres: none; once attached to the Postgres network: reachable), not a live server.
+   - A frozen container's listening socket still completes the TCP handshake in the kernel, so the positive twin stays meaningful under the pause.
+   - Archiving itself is proved in `backup.test.ts`, `roundtrip.test.ts` and the global setup, all of which run unpaused. `fileParallelism: false` (`vitest.backup.config.ts`) means no other file runs while the container is paused.
+2. **The pause weakens no R4 or R11 claim. Concurrency needs no test of its own.**
+   - The uploader and a running archive are safe together by construction, and each half is already tested: `archive-wal.sh` writes only into `wal/.inflight/` and publishes with an atomic `ln`, and the uploader never ships a `.inflight` file or a symlink (T8, :129).
+   - A timing race test would be flaky and would add no claim. The pause removes only a source of files the tests did not plant.
+3. **`docker compose pause` is sound on the runner.** It uses the cgroup freezer (cgroup v2 on the hosted runner), freezes every process in the container, and resumes them on unpause. A frozen `archive-wal.sh` either never published or published atomically. A run whose temp file the next `clearSpool` removed fails its `ln`, and Postgres retries the segment, so it is not lost.
+
+**Amendments (exact terms):**
+- **A1. Fail closed in `beforeAll`.**
+  - If `.inflight` is not empty within 30 s, throw `quiesce: an archive is still in flight`. Never proceed unquiesced.
+  - After `pause`, assert `docker inspect -f '{{.State.Paused}}'` is `true` in `beforeAll` itself, not only in the later "quiesced" test.
+- **A2. Unpause however the file ends.**
+  - `afterAll` unpauses with any error ignored.
+  - The global teardown in `global-setup.ts` also runs `unpause postgres`, ignoring "not paused", so a failed or killed file cannot leave the next file or the stack frozen.
+- **A3. The red-on-the-fault test makes a segment that will actually switch.**
+  - On an idle cluster, `pg_switch_wal()` returns without switching when no WAL has been written since the last switch.
+  - Write first (`SELECT txid_current()` in its own transaction), then `pg_switch_wal()`.
+  - Assert a file matching `^wal-[0-9]+-[0-9]+-[0-9A-F]{24}\.age$` appears in `wal/` within 60 s.
+  - In a `finally`: re-quiesce exactly as `beforeAll` does (drain `.inflight`, pause, assert paused), then `clearSpool`.
+- **A4. Show T4's positive twin on the runner under the pause.** The PR run's T4 must be green with Postgres paused, and qa's record notes it. If it is red there, T4 alone runs with Postgres unpaused, between a re-quiesce and a `clearSpool`. Its claim must not be dropped.
