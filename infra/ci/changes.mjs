@@ -33,7 +33,7 @@ export const DB_AREAS = {
       // POLY-107: the ledger files import packages/ledger, so a change there runs them
       /^packages\/ledger\//,
       // POLY-64: the import tests run packages/import and the worker's import job
-      /^packages\/import\//, /^packages\/secrets\//,
+      /^packages\/import\//, /^packages\/secrets\//, /^apps\/worker\/src\/jobs\/(import-poll|schedule)\.ts$/,
       // POLY-108: custodial-api runs the Custodial Accounts page load (apps/web/src/routes/custodial-accounts)
       // POLY-129: entities-api runs web's real hooks and /api/v1 entity routes, which enter by @poly/auth/web
       /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/routes\/invitation\//, /^apps\/web\/src\/routes\/custodial-accounts\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\/src\/web/],
