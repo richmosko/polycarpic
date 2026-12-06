@@ -3,7 +3,8 @@
 // the recipient key), security-conditions.md K11, K15, K21-K24, "Wrong builds" 8, 9, 13. Titles end [red if: <wrong build>].
 // ASSUMPTION (the one seam the rulings leave to the builder): web reads CREDENTIAL_PUBLIC_KEY_FILE from the environment through
 // @poly/config when its modules load, so each key state here sets the variable and loads a fresh copy of the web-api helper (vi.resetModules).
-// Open, held for the ruling's texts and not guessed: the viewer / non-member / unknown-entity status and body on this route.
+// RC12 (security-review.md): the order is 400, 429, 403 step_up_required, 404 not_found (viewer, non-member, unknown or non-uuid entity), 503.
+// RC13: the policy's step-up check is app.recent_auth_ok(); withSession's marker kind is 'session'; W18: a fresh step-up must INSERT the row.
 import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -165,6 +166,44 @@ describe('POST: step-up (K22, wrong build 9)', () => {
     expect(rowsOf(t.e)).toBe(EMPTY);
     expect((await link(w, t.manager.handle, t.e)).status).toBe(201);
     expect(rowsOf(t.e)).toBe(JSON.stringify([1, 3, 1, 1]));
+  });
+});
+
+describe('RC12: who may link, and in what order', () => {
+  const NF = refused(404, 'not_found');
+  it('a viewer, a non-member, an unknown entity and a non-uuid id, with a fresh step-up, are 404 not_found and write nothing; the manager links (W18 positive: the row is inserted) [red if: a viewer links, or the status differs]', async () => {
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    const outsider = w.signedIn(db);
+    for (const [who, handle, e] of [['viewer', t.viewer.handle, t.e], ['non-member', outsider.handle, t.e], ['unknown entity', t.manager.handle, '00000000-0000-4000-8000-0000000000ff'], ['non-uuid entity', t.manager.handle, 'not-a-uuid']] as const) {
+      const r = await link(w, handle, e);
+      expect(refusal(r), who).toEqual(NF);
+      expect(r.text).toBe('{"code":"not_found"}');
+    }
+    expect(rowsOf(t.e)).toBe(EMPTY);
+    const ok = await link(w, t.manager.handle, t.e);
+    expect(ok.status, ok.text).toBe(201);
+    expect(count(`SELECT count(*) FROM public.provider_connection WHERE entity_id = '${t.e}'`), 'W18: the fresh step-up inserted the row').toBe(1);
+  });
+  it('no fresh step-up is 403 step_up_required whatever the role, a viewer included, before the 404 [red if: the role is checked first]', async () => {
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    for (const who of [t.viewer, t.manager]) expect(refusal(await link(w, unstamped(who.id), t.e)), who.id).toEqual(refused(403, 'step_up_required'));
+    expect(rowsOf(t.e)).toBe(EMPTY);
+  });
+  it('with the key unset a viewer is still 404, not 503; the 503 is last [red if: the key is checked before the role]', async () => {
+    const w = await webWith(undefined);
+    const t = await world(w);
+    expect(refusal(await link(w, t.viewer.handle, t.e))).toEqual(NF);
+    expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(refused(503, 'link_unavailable'));
+  });
+  it('the 429 comes before the 403: the eleventh request is 429 even from a session with no step-up [red if: step-up is checked before the limit]', async () => {
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 15_000) await new Promise((r) => setTimeout(r, left + 200));
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    for (let i = 0; i < 10; i++) expect((await link(w, t.manager.handle, t.e)).status, `request ${i + 1}`).toBe(201);
+    expect(refusal(await link(w, unstamped(t.manager.id), t.e))).toEqual(refused(429, 'too_many'));
   });
 });
 

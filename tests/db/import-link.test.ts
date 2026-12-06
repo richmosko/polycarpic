@@ -119,12 +119,53 @@ describe('PATCH: the mapping', () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// OPEN, waiting on texts and not guessed (a gap goes to the lead; tests take texts from the rulings only):
-//   - viewer / non-member / unknown entity / unknown or foreign provider_account / non-uuid ids on PATCH and POST: the exact-texts table says
-//     the link route's viewer is "403, existing forbidden shape", but no route in the tree answers 403 forbidden (the custodial and members
-//     routes answer 404 not_found). The status and body for each of these are needed from the ruling.
-//   - PATCH to another entity's custodial account (the composite FK, 23503): the status and code the route answers.
-//   - POST link: needs RC10 (the recipient key's variable, format, and the fail-closed status and text) before any case can run, including
-//     the 201 body, RC1 (linked_by_user_id is the caller; naming it is 42501), the audit event, the grant row, step-up, the 11th request,
-//     and the sealed columns never reaching the body.
+// RC12: a viewer, a non-member, an unknown entity or account and a non-uuid id are all 404 {code:'not_found'}, decided by the database's refusal;
+// mapping to another entity's custodial account is the same 404 (the composite FK, 23503). Each refusal leaves the row unchanged and sits beside a positive.
+describe('PATCH: refusals are 404 not_found (RC12)', () => {
+  const NF = refused(404, 'not_found');
+  it('a viewer, a non-member and an unknown entity are 404 with the row unchanged; the manager then maps (positive) [red if: a viewer writes, or the status or body differ]', async () => {
+    const w = await world();
+    const before = JSON.stringify([row(w.pa), mapped(w.e)]);
+    for (const [who, handle] of [['viewer', w.viewer.handle], ['non-member', w.outsider.handle]] as const) {
+      const r = await patch(handle, w.e, w.pa, { custodialAccountId: w.ca1 });
+      expect(refusal(r), who).toEqual(NF);
+      expect(r.text).toBe('{"code":"not_found"}');
+    }
+    expect(refusal(await patch(w.manager.handle, '00000000-0000-4000-8000-0000000000ff', w.pa, { custodialAccountId: w.ca1 })), 'unknown entity').toEqual(NF);
+    expect(JSON.stringify([row(w.pa), mapped(w.e)])).toBe(before);
+    expect((await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: w.ca1 })).status).toBe(200);
+  });
+  it('an unknown account, a non-uuid account and a non-uuid entity are 404 [red if: a bad id is 400 or 500]', async () => {
+    const w = await world();
+    expect(refusal(await patch(w.manager.handle, w.e, '00000000-0000-4000-8000-0000000000fe', { custodialAccountId: null })), 'unknown account').toEqual(NF);
+    expect(refusal(await patch(w.manager.handle, w.e, 'not-a-uuid', { custodialAccountId: null })), 'non-uuid account').toEqual(NF);
+    expect(refusal(await patch(w.manager.handle, 'not-a-uuid', w.pa, { custodialAccountId: null })), 'non-uuid entity').toEqual(NF);
+  });
+  // The account exists, but under another entity of the same caller: the entity in the path is not the account's.
+  it("an account of another entity, named through this entity's path, is 404 and unchanged [red if: the update matches on the account id alone]", async () => {
+    const w = await world();
+    const e2 = (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Other ${w.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } })).body.id as string;
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${e2}', '${w.manager.id}', 'manager')`, db);
+    const c2 = seedConnection(db, e2, w.manager.id);
+    const pa2 = seedAccount(db, e2, c2, 'fake-1');
+    const before = JSON.stringify(row(pa2));
+    expect(refusal(await patch(w.manager.handle, w.e, pa2, { custodialAccountId: null, tracked: false }))).toEqual(NF);
+    expect(JSON.stringify(row(pa2))).toBe(before);
+    expect((await patch(w.manager.handle, e2, pa2, { custodialAccountId: null, tracked: false })).status, 'the right path works').toBe(200);
+  });
+  // The composite FK (entity_id, custodial_account_id): wrong build, a key on the account id alone.
+  it("mapping to another entity's custodial account is 404 not_found with the row unchanged, beside a same-entity 200 [red if: the FK is on custodial_account_id alone]", async () => {
+    const w = await world();
+    const e2 = (await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Other ${w.owner.id.slice(0, 6)}`, type: 'trust', taxClassification: 'trust_grantor' } })).body.id as string;
+    const foreign = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${e2}', 'Foreign', 'Bank Y', 'checking') RETURNING id`);
+    const before = JSON.stringify([row(w.pa), mapped(w.e)]);
+    expect(refusal(await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: foreign }))).toEqual(NF);
+    expect(JSON.stringify([row(w.pa), mapped(w.e)])).toBe(before);
+    expect((await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: w.ca1 })).status).toBe(200);
+  });
+  it('an unknown custodial account id (a uuid that names nothing) is 404 as well, and a non-uuid one is 400 invalid', async () => {
+    const w = await world();
+    expect(refusal(await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: '00000000-0000-4000-8000-0000000000fd' }))).toEqual(NF);
+    expect(refusal(await patch(w.manager.handle, w.e, w.pa, { custodialAccountId: 'abc' }))).toEqual(refused(400, 'invalid'));
+  });
+});
