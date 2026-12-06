@@ -26,7 +26,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>seceng</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.39.0</span>
+    <span><strong>Version:</strong> 1.39.1</span>
     <span><strong>Last updated:</strong> 2026-12-06</span>
   </div>
 </header>
@@ -901,6 +901,7 @@ flowchart TB
         <li><em>Poll</em> (in <code>worker</code>): <code>open()</code> inside one call frame, for one provider call. The plaintext is never cached and never held in a module-level variable. <code>packages/import</code> does not import <code>open()</code>: <code>worker</code> builds an opener for the one connection the job is for and passes it into <code>ingest</code> (ARCH §2.2). <code>import</code> holds it only for that call and never stores it.</li>
         <li><em>Unlink</em>: <code>web</code> enqueues a revoke job. <code>worker</code> opens the credential, calls <code>adapter.revoke()</code>, then deletes (C-32).</li>
       </ul></li>
+    <li><strong>Keyring reader.</strong> One module in <code>packages/secrets</code>, the keyring module, reads one file: the keyring at <code>/run/secrets/credential_keyring</code>, the path <code>worker</code>'s Compose mount gives it. Only the open module imports it. Nothing else in the package reads a file, and nothing in the package reads the environment. <code>packages/config</code> lists <code>CREDENTIAL_KEYRING_FILE</code> for no service, so config reads the keyring nowhere.</li>
     <li><strong>Database enforcement.</strong> <code>poly_app</code> has column INSERT and UPDATE on the sealed columns, but no SELECT. <code>poly_worker</code> has SELECT. The columns never appear in DTOs or <code>openapi.json</code> (C-31).</li>
     <li><strong>Errors.</strong> Provider errors are re-thrown with the credential stripped. A raw provider exception never reaches a response or a log without passing through the scrubber.</li>
     <li><strong>Import boundary</strong> (ARCH §2.1 layer map, <code>layers.json</code>; built by POLY-82, run in CI by POLY-96).

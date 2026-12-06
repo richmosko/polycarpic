@@ -120,3 +120,22 @@ The reach is the same as R-43's: someone who can read `worker`'s memory or a cor
   - `scalars` and the file buffer are zeroed in the outer `finally` on every path.
   - A short read zeroes the buffer before refusing.
 - **N3, not blocking, for POLY-77 with N1:** if `readSync` throws in the middle of the read (an I/O error), the partly filled buffer is not zeroed, and the raw `fs` error escapes instead of a named one. Its message carries the path, never key bytes. The fix belongs with N1's error-mapping change.
+
+## Guard change: check-config R1
+`tests/config/check-config.test.ts`, "secrets stays allow [] and reads no environment variable or file (R1)", refuses `/process\.env|node:fs|readFile/` in every non-test `.ts` under `packages/secrets/src`. It was written for the design POLY-85 ruled: the worker hands the keyring bytes from config. S6.1 replaced that design with one reader, `src/keyring.ts`. S6.1 said this file stays unchanged; that was my miss, because I did not search the repo's tests for guards on `packages/secrets`.
+
+**Ruled:** qa edits that one case and nothing else in the file. The new case:
+
+- **Name:** "secrets stays allow [] and reads no environment variable; only src/keyring.ts reads a file (R1, POLY-130 S6.1)".
+- **Kept:** `expect(layers().secrets.allow).toEqual([])`, and the same walk over non-test `.ts` files in `packages/secrets/src`.
+- **Every walked file, `keyring.ts` included:** not `/process\.env|import\.meta\.env|readFile/`. The `readFile` refusal is kept, since the reader uses `openSync`, `fstatSync` and `readSync`.
+- **Every walked file except `packages/secrets/src/keyring.ts`:** not `/node:fs|['"]fs(?:\/promises)?['"]/`. This also adds the bare `fs` specifier, which the old pattern missed.
+- **Positive:** the files the walk finds that match that fs pattern equal exactly `['packages/secrets/src/keyring.ts']` (repo-relative), and that file matches `from 'node:fs'`. So a renamed or emptied reader fails the test, rather than leaving an exemption that covers nothing.
+- **Not duplicated here:** that `open.ts` alone imports the keyring module is held by `packages/secrets/src/structure.test.ts`.
+
+**Run:** `pnpm exec vitest run -c tests/config/vitest.config.ts` on the edit. Show the case red once with a planted `import { readFileSync } from 'node:fs'` in `src/aad.ts`, and once with `keyring.ts`'s fs import removed.
+
+**Matching lines elsewhere:**
+- **SECURITY 1.39.1 (this commit):** §6.3 gains "Keyring reader", stating the one reader, its path, and that nothing in the package reads the environment.
+- **ARCH, the architect's:** the line "`packages/secrets` stays the user-credential vault; it reads no environment and no file" (§7 secrets-as-files bullet) becomes "it reads no environment; its keyring module reads one file, the keyring (SECURITY §6.3)".
+- **POLY-85's `ruling.md`:** not edited. It is a review record of that loop, and POLY-130's S6.1 supersedes its R1 on this point.
