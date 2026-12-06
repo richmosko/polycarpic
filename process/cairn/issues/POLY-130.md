@@ -1,7 +1,7 @@
 ---
 id: POLY-130
 title: Secrets seam: seal, open, opener
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-82]
@@ -10,7 +10,7 @@ paths: [packages/secrets/**]
 estimate.cost_usd: "70.00"
 labels: [security]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/198
 created: 2026-11-08
 updated: 2026-12-05
 ---
@@ -51,3 +51,7 @@ Correction to the lead's pick above: the CREDENTIAL_KEYRING_FILE registry row is
 ### @team-lead — 2026-12-05
 
 Principal, 2026-12-06: approved two sentences added to R-43 after the build review (the keyring file's whole text, every private key included, is held in one unwipeable string while it is parsed; the imported keys hold the same values in worker's memory while an opener lives). No code change, per seceng's build review. The POLY-165 hardening follow-up stands.
+
+### @team-lead — 2026-12-05
+
+PR opened: https://github.com/richmosko/polycarpic/pull/198. Gate green on 47fa79a1 (gate.md); seceng and architect build reviews go. Awaiting CI and the Principal's word to merge.
