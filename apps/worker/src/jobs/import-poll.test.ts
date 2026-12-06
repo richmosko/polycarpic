@@ -4,7 +4,7 @@
 // ASSUMED seams, all from the ruling and tests/types/seam.ts: buildJobs({mailer, origin, log}) in ./index.ts returns the job named
 // 'import_poll' with everyMs 3_600_000; the poll reads @poly/db/schedule's readSchedule(), calls createOpener(binding) from @poly/secrets/open
 // twice per target (purpose 'job_grant', then 'credential'), and calls withSystem('import_poll', target, grant, fn) from @poly/db.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const H = vi.hoisted(() => ({
   rows: [] as any[],
@@ -61,6 +61,10 @@ const loadJob = async (log = logger()) => {
   return { job, log };
 };
 const allLogged = (log: ReturnType<typeof logger>) => JSON.stringify([log.info.mock.calls, log.warn.mock.calls, log.error.mock.calls, log.debug.mock.calls]);
+
+// The first import of ./index.ts pulls in import, secrets and db and is billed to whichever test runs first: 6.2 s on the CI runner (run 47643179676), over the 5 s default.
+// It is loaded once here, with its own stated timeout; no test's limit and no assertion changes.
+beforeAll(async () => { await import('./index.ts'); }, 60_000);
 
 beforeEach(() => {
   vi.useFakeTimers();
