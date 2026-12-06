@@ -465,3 +465,25 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
    - `@poly/config/log` reduces any `err` to `{type, code}` (log.ts:57–66, C-33). A pg error's message, `detail` (for example `Failing row contains (…)`, which for a CHECK on `provider_connection` or `job_grant` would quote the sealed columns or the hash), `where` and stack never reach the line.
    - The line is `{event:'web.error', outcome:'error', err:{type, code}, status:500, route}`. The 500 body is `{message:'Internal Error'}` (hooks.server.ts:158–164).
    - The fault tests assert the line's keys are exactly those, and that it contains neither the grant's bytes nor its hash. The grant is recovered as in W17, with a planted positive control.
+
+## qa's change to the C-30 bundle scan: it now skips `.map` (aaad3c86, `tests/ci/audit-exemption.test.ts`)
+
+**Right as pushed. No follow-up.**
+
+1. **Skipping `.map` is right.**
+   - The scan claims that the web server output cannot open: no code that runs there carries the open path.
+   - A source map runs nothing. Its `sourcesContent` embeds whole source modules, tree-shaken parts included, so a map can quote `open()` that the bundle never kept. Reading maps made the scan red on code that cannot run.
+   - The skip names `.map` only. Every `.js` file under the server output is still read.
+   - The `seal()` control is still asserted on the files left after the filter, so the scan cannot be passing because it reads nothing.
+   - Why a map can quote the open path at all: a module in the web graph holds open-path text that only tree-shaking removes. That is not a reach. The executable output is what the scan claims, and `layers.json` already refuses a web import of `@poly/secrets/open` (the existing refusal fixture), so a real import fails before the bundle scan.
+2. **No `.map` ships in the image, so nothing sensitive ships with them.**
+   - The web stage deletes every map after the build (`Dockerfile`: `find build -name '*.map' -delete`, then `chmod -R a-w build`). The runtime stage copies only `apps/web/build` from that stage.
+   - That line is pinned with a red case: `tests/infra/web-stage.test.ts:38` and `:85`, "source maps kept".
+   - The built image is checked too: `infra/ci/image.sh:101` fails on any `*.map` under the web build.
+   - So the opening code's source text and any path quoted in a source module never leave the build stage.
+   - No keyring path is in the web source in any case: the web holds only the public key file's variable name (RC10).
+   - No change to the build or the image is needed: the maps are dropped after the scan and the package list read them, which is the order R14 needs.
+3. **Re-showing the planted red case: needed, and done by the suite itself, not as a separate step.**
+   - The planted-import case (:136–144) calls the same `openPathMarkers`, through the same filter. So it is the proof that the narrowed scan still sees opening code in the built JS.
+   - qa records, in the tests-red or build-green record, that this case and the clean-tree scan both pass at a commit that includes aaad3c86. That entry is the re-show.
+   - If the planted case fails after the change, the filter is wrong, and the gate does not pass.
