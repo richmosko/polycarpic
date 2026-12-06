@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-130
 blocked_by: []
 assignee: qa-engineer
-paths: [packages/secrets/**, packages/config/**, tests/layers/**, tests/ci/**, infra/ci/changes.mjs, process/cairn/reviews/POLY-130/**, process/cairn/issues/POLY-130.md]
+paths: [packages/secrets/**, packages/config/**, tests/config/**, tests/layers/**, tests/ci/**, infra/ci/changes.mjs, process/cairn/reviews/POLY-130/**, process/cairn/issues/POLY-130.md]
 stage: review
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 3
