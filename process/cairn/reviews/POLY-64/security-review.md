@@ -658,3 +658,12 @@ After B1 and B2, the verdict becomes **pass**, with no new risk to accept. I edi
 3. **B2, the posted freeze: closed.** `import-policies.test.ts` asserts 42501 `a posted raw transaction is frozen` for both the UPDATE and the DELETE, and 42501 `TRUNCATE on raw_transaction is not permitted` for the TRUNCATE, beside the draft row's successful UPDATE.
 
 **Still to come, and not reviewed here:** qa's removal of `entity_type_select` from K34's exception list in `14_import.sql`, with its planted case (RC11). I read it when it lands.
+
+**K34 and RC11 in `14_import.sql` (8309d8f2): right.**
+- The exception list is `tx_identity_own` alone.
+- A pin holds `entity_type_select`'s roles at exactly `{poly_app}`.
+- The planted `ALTER POLICY entity_type_select … TO poly_worker` is reported as `entity_type:entity_type_select`, and putting the policy back turns the pin green. That is RC11 as ruled, shown red.
+
+**The reviewed sha.** The build verdict, a plain pass, holds for origin's tip at aa602aa2.
+- Everything from 7f58c05f to aa602aa2 outside `tests/`, `docs/` and `process/` is one file: `packages/import/tests/types/seam.test.ts`, a type test whose only change is a 60 s tsc timeout.
+- No source, migration, config, schema, CI script or `layers.json` changed (`git diff --stat 7f58c05f aa602aa2` with those three trees excluded).
