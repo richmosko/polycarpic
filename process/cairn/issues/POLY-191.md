@@ -59,3 +59,12 @@ Not decided here: Q4, dialog or inline posting, whether an override is stored be
 
 Principal's decision 4 (2026-12-06), seceng's Q4: option A. No route, load function or API response in this loop selects `raw_transaction_payload` for any role (seceng D21, canary test for viewer and manager). The drawn Bank details panel keeps only fields from viewer-readable columns (bank reference, import time, stored memo); the bank's category goes, and the "Only managers and owners see these details" line goes. A manager-only payload panel is a follow-up to file.
 Not decided here: dialog or inline posting, whether an override is stored before confirm, where rules come from, the Posted tab, the "Pending" wording.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 5 (2026-12-06), where a draft is posted: the review dialog is the one review surface (designer's point 1, option A), with three additions the Principal asked for:
+- an inline Post button on a row that already passes every check (a rule supplied the account), posting that row as one entry without opening the dialog; a row that needs an account offers Review only;
+- a select-all control on the list;
+- "Post selected" in the bulk bar, posting one entry per selected row (not a group), for rows that pass every check; rows that do not are left in the list and counted in a result summary.
+Every path goes through the same server action and database checks as the dialog and posts exactly what was displayed; a row that changed since the page loaded is not posted and is reported. The inline expansion in DESIGN 5.3 / transactions.html is removed. Estimate grows by about $20-30.
+Not decided here: whether an override is stored before confirm, where rules come from, the Posted tab, the "Pending" wording.
