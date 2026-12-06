@@ -594,6 +594,54 @@ The preview's legs follow the choice, and each entity's cash leg stays locked. P
 
 **Permissions:** New entry, Sync, Split, Group, Approve & Post, Match to that entry, Map security, the transfer treatment choice, Dismiss possible duplicate, and the rule auto-post opt-in are Manager/Owner actions — a Viewer sees none of these affordances anywhere on this screen (SECURITY §4.2.1 matrix, ARCH §2.4 permissions table).
 
+### Reviewing and posting imported drafts
+
+Drawn in `styled-screens/import-review.html`, every state at desktop and at phone width (760px and below). An imported bank transaction becomes one **draft**: a proposed journal entry that waits on Pending until a manager or owner **posts** it to the ledger. Nothing on this page posts without a person pressing Post.
+
+**The draft row.** One row per bank transaction, newest bank date first. Left to right: a checkbox (managers and owners only), the bank date and payee over the source line (`landmark` + "Primary Checking · Bank Y via Plaid"), the proposed offsetting line, the signed amount, and **Review**. The offsetting line is its side tag ("DR" / "CR") and the account's full path; under it, the rule that filled it: `zap` + "Rule: Coffee shops". A draft no rule matched reads "No account yet" in italic ink, with "No rule matched. Choose one when you review." It is not an error and carries no warning colour: it is work to do. On a phone the row folds to two lines (date, payee and amount; then the offsetting line), and Review becomes a 40px chevron button with the same accessible name, "Review Sep 12 · Office Supply Co., −$84.20".
+
+**A rule** fills in the offsetting account for transactions that match it, the bank-rule pattern of QuickBooks and Xero. It only pre-fills: the draft still waits for a person to post it. The rule's name shows wherever its account does (the row, and under line 2 in the dialog), so a person always sees why an account was chosen.
+
+**The review dialog** is the journal-entry modal (§ Transactions workflow), pre-filled from the draft, at 680px (`.confirm-modal` in a `.modal-layer`). Its title is **Review and post**; the subtitle names the bank date, payee, amount and account, then "Journal ID assigned at posting". Top to bottom:
+- **Date**, read-only with a `lock` icon: the bank date, "The bank date. Every line posts on it." An imported entry has the bank's date (ARCH §3.2a, G3), so there is nothing to choose.
+- **Memo**, pre-filled with the payee, editable.
+- **Lines.** Line 1 is the locked bank line: `lock`, its side, the custodial account's path and the amount, all in muted ink, with "From the bank, so it can't be changed." It is never a control. Line 2 is the offsetting line: its side, an account control listing postable accounts as paths, and the amount, which always equals line 1's. Under line 2: "Filled by the rule "Office supplies". Choose another account to change it for this transaction only." A balance line closes the block: "Debits $84.20 = Credits $84.20" in `--positive`, or "Debits $1,500.00 · Credits $0.00 until line 2 has an account" in `--destructive`.
+- **Bank details** (managers and owners only), a closed disclosure: the bank's own description, the bank's category, the bank reference and the import time, in the mono face, with "As the bank sent it. Only managers and owners see these details." It is the one place the raw bank record shows. A viewer's dialog has no Bank details at all, not a hidden one, because a viewer is never sent the raw record (SECURITY §4.2.1).
+- **Checks before posting**, with "6 of 6 pass" at the right. One line per posting check, each an icon and words, live as the dialog changes (`aria-live="polite"`); two columns on a wide screen, one on a phone. A passing check is `circle-check` in `--positive`. A failing check is `circle-x` in `--destructive`, takes the full width, and carries one sentence saying what to do. Screen readers hear "Passes:" or "Not yet:" before each line.
+- **Footer**, sticky at the dialog's foot while its body scrolls: a hint on the left, then **Cancel** and **Post**. Post is `aria-disabled` until every check passes, and its description is the hint, which says what is missing ("Choose an account for line 2 to post.").
+
+**The checks, in the dialog's words.** One line per gate of ARCH §3.2a; the gate numbers are internal and never shown.
+
+| Gate | Line when it passes | When it fails, in the dialog |
+|---|---|---|
+| G1 | Debits equal credits | Line 2 needs an account. Choose where this $1,500.00 came from. (or went to, for money out) |
+| G2 | Every account is in Family Trust's books | That account isn't in Family Trust's books. Choose another account. |
+| G3 | Dated Sep 12, the bank date (a group: "…the bank date of all 3 transactions") | These transactions are from more than one bank date. Group transactions from one date at a time. |
+| G4 | Not posted already | Alex Rivera posted it at 9:52 AM as JE-000217. |
+| G5 | Bank line matches the bank: $84.20 out of Bank Y checking | The bank line no longer matches the bank's amount. Close and open the transaction again. |
+| G6 | You can post in Family Trust (you're a manager) | You can view Family Trust but not post in it. An owner can change your role. |
+
+In practice only G1 can fail while the dialog is open: the date and the bank line are locked, the account list holds only the entity's accounts, and only managers and owners can open the dialog in its posting form. The others fail when the server checks at commit, as a refusal (below).
+
+**Overriding a rule.** Choosing another account on line 2 replaces the rule's note with `undo-2` + "Changed from the rule's account, Expenses › Office Expense. The rule itself stays as it is." and a **Use the rule's account** link that puts it back. The change applies to this post only; the rule is not edited, and Cancel discards it.
+
+**Group & Summarize.** Selecting two or more rows brings up the bulk bar ("3 selected · all Sep 12", **Group & Summarize**, **Clear**). Group & Summarize opens the same dialog titled **Group & Summarize**, subtitle "3 transactions from Sep 12 · Primary Checking · one entry". Above the lines, **Grouped transactions** lists each draft: payee, its rule, amount. The lines aggregate: one locked bank line per custodial account, summing that account's drafts, and one offsetting line per distinct account, summing the drafts that use it ("All three were filled by the rule "Coffee shops", so they share one line."). Drafts with no account share one line that needs an account. Each grouped bank transaction later shows on Posted as its own row with the entry's one Journal ID.
+
+**Different bank dates are refused before the dialog opens.** If the selection spans more than one bank date, Group & Summarize is `aria-disabled` and a caution line sits under the bar: "**These are from two bank dates, Sep 11 and Sep 12.** An entry has one date, so group transactions from one date at a time." (`.je-dup-warning`, `role="status"`, the button's description). The check runs again at commit (G3).
+
+**Posting.** Post reads **Posting…**, `aria-disabled`, while the request runs; Cancel and every field are disabled and the dialog is `aria-busy`. No spinner. On success the dialog closes, the row leaves Pending, the Pending count drops and the Posted count rises, and a toast at the bottom right (full width less 12px on a phone) says "Posted as JE-000216 · Office Supply Co. −$84.20" with **View**, which opens the Posted tab at that row's Journal ID popover. Focus moves to the next row's Review button, so a run of drafts can be posted from the keyboard.
+
+**A server refusal** keeps the dialog open and posts nothing. A destructive-tier note at the top (`.post-refusal`, `circle-alert`, `role="alert"`) says what happened and that nothing was saved, the failing check turns to `circle-x` with its fix, the fields lock, and the footer offers only **Close**. Drawn for G4: "**Not posted.** Alex Rivera posted this transaction at 9:52 AM as JE-000217, so it is no longer waiting for review. Nothing from this dialog was saved." Closing removes the row from Pending. A refusal on any other gate uses that gate's fix line from the table above after "Not posted.". When the server does not answer, the note reads "**Not posted.** The server didn't answer, so nothing was saved. Try again." and Post comes back.
+
+**A viewer** sees the same list with no checkboxes and no bulk bar, **View** in place of Review, and a note above the rows: `eye` + "You can view drafts in Family Trust. A manager or owner reviews and posts them." View opens the dialog titled **Draft**: the lines as text (no controls), the rule note, the same note, and **Close**. No checks, no Post, no Bank details.
+
+**Loading, empty and caught up.**
+- *Loading:* four skeleton rows in the row's own grid (checkbox, two text lines, the offsetting line, amount, button) and a skeleton dot in each tab badge; the panel is `aria-busy` and announces "Loading drafts".
+- *No imports yet:* `inbox` in a soft disc, "No imported transactions yet", "When a linked bank account syncs, its transactions arrive here as drafts. You review each one and post it to the ledger.", and **Go to Custodial Accounts**, where accounts are linked. A viewer gets the same heading and sentence without the button.
+- *All caught up:* `circle-check-big`, "All caught up", "Every imported transaction has been posted. New ones arrive here after the next sync.", the last import time in muted ink, and **View posted transactions**.
+
+**Keyboard and focus.** Opening the dialog puts focus on line 2's account control, or on Post when every check already passes. Enter posts when Post is enabled; Esc is Cancel, except while posting. After a refusal, focus goes to Close. The page behind the dialog is inert.
+
 ---
 
 ## General Ledger: tree & register
@@ -1059,6 +1107,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Phone shell (760px and below) | `phone-shell.html` | sidebar as the phone menu sheet; open at 390px wide, `?dark` for dark | states `#closed`, `#menu-open`, `#menu-avatar`, `#no-entity`, `#one-entity`, `#several`, `#switcher-open`, `#more-open`, `#drill-down` |
 | Dashboard | `dashboard.html` | sidebar | "more" menu, avatar popover; banner states `#invitation-open`, `#offer-open`, `#invitation-waiting`, `#joined`, `#role-now` |
 | Transactions | `transactions.html` | sidebar | "more" menu, tabs with count badges, expanded Pending row, cross-entity transfer draft, unmapped and mapped trade drafts, split grid, bulk bar, journal-entry modal |
+| Transactions: review and post imported drafts | `import-review.html` | sidebar; phone at 390px; `?dark` for dark | states `#pending`, `#loading`, `#empty-new`, `#caught-up`, `#confirm-pass`, `#bank-details`, `#rule-override`, `#gate-fail`, `#group`, `#group-dates-differ`, `#viewer`, `#viewer-dialog`, `#posting`, `#posted`, `#refused` |
 | General Ledger | `general-ledger.html` | sidebar | three tabs, expanded Journal entries row, date range popover |
 | Account register | `account-register.html` | sidebar (multi-crumb) | expanded register line |
 | Custodial Accounts | `custodial-accounts.html` | sidebar | group-by toggle (Institution on, Account type headers as a reference), card details (Primary Checking and Brokerage open, the rest collapsed), lots sub-card (AAPL pulled down), provider-item dialog; by hash: `#empty`, `#empty-viewer`, `#no-prices`, `#viewer` |
@@ -1189,6 +1238,7 @@ This mirrors ARCH §2.4's screen→DTO table exactly — the DESIGN-owned half o
 | Dashboard | Net worth + delta; cash-flow by period; recent activity; pending tax liability + safe-harbor gap; allocation actual-vs-target | `NetWorthSeries`, `CashFlowByPeriod`, `RecentActivity` → ledger; `TaxPosition` → tax; `AllocationVsTarget` → portfolio | M3 (panels fill in at M4 and 1.0) — see Component inventory § Empty-state pattern |
 | Transactions — three tabs with count badges (Exceptions, Pending, Posted), each with a "show N" limit | Aged CIT exceptions + link-health banners; the Pending review/match inbox (locked custodial leg + suggested offset leg); posted, paged rows with Journal IDs, correction badges and the journal entry popover, manual entries included; import stats/status | `ExceptionList`, `PendingInbox`, `ImportStatus` → posting + import; `PostedJournal` → ledger | M2 (CIT exceptions in M3) |
 | Journal-entry modal (header + legs) — split, group, manual "+ New entry", "Correct entry" | Entry draft in, posting-gate result out | `EntryDraft` in, `GateResult` out → posting | M2 |
+| Transactions — review and post imported drafts | Per draft: bank date, payee, source line (custodial account, institution, provider), signed amount, proposed offsetting account path, the rule that filled it (name) or none; tab counts; last import time. Bank details (bank description, bank category, bank reference, imported-at) for managers and owners only. Posting returns each check's pass or fail with its message, and on success the Journal ID; a G4 refusal names who posted it, when, and the Journal ID | `EntryDraft` in, `GateResult` out → posting; draft list → posting; bank details → import | M2 |
 | General Ledger — chart-of-accounts tree | Category → account → sub-account, balances, custodial marker | `ChartTree` → ledger | M2 |
 | General Ledger — account register page | Lines on one account, date order, running balance, Journal ID, each line's full entry (every leg, correction trail, actor), link to entry | `AccountRegister` → ledger | M2 |
 | General Ledger — Journal entries tab | Posted entry headers by date: Journal ID, description, actor, status, sum of debits, legs; date range, sort, paging | `JournalEntries` → ledger | M2 |
@@ -1324,4 +1374,5 @@ polycarpic's own `cairn` tracker (`scripts/cairn/`) is a separate shadcn-svelte 
 ## Open questions
 
 - Native iOS/macOS token export format (kickoff §2.10) — not yet decided, non-blocking for web.
+- **Where an imported draft is reviewed.** § Reviewing and posting imported drafts opens every import post in the review dialog, where the checks show live (ARCH §3.2a). § Transactions workflow and `transactions.html` still expand the Pending row inline with its own Approve & Post. One of the two goes once the Principal picks.
 - Compare `styled-screens/dashboard.html` against Monarch Money's Accounts screen (https://www.monarchmoney.com) component-by-component once frontend-lead builds the real screen.

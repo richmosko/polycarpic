@@ -28,8 +28,8 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>ux-designer</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 0.35.0</span>
-    <span><strong>Last updated:</strong> 2026-12-04</span>
+    <span><strong>Version:</strong> 0.36.0</span>
+    <span><strong>Last updated:</strong> 2026-12-06</span>
   </div>
 </header>
 
@@ -342,6 +342,34 @@ flowchart TD
     <li>Badges: <code>Draft (staged)</code> (<code>--secondary</code>, clock), <code>Posted</code> (<code>--outline</code>, check), <code>Corrected</code> (<code>--outline</code> + <code>--brand-2</code>-tinted dot, pencil). An auto-posted row carries <code>Posted</code> plus a <code>posted by rule — &lt;name&gt;</code> line and the same Correct entry action. <code>possible duplicate</code> (<code>--outline</code>, muted ink) sits under the status of a manual row posted past the duplicate warning; <code>matched import</code> is the status line of a manual row linked to its import.</li>
     <li>Actor attribution (user / auto-post rule / system job) is shown on every draft and posted row, never inferred (PRD §5).</li>
     <li>Import stats and link status (provider sync time, link health) show as a banner at the top of Transactions, not as a separate nav item.</li>
+  </ul>
+
+  <h3 id="flow-import-review">5.3.1 Reviewing and posting imported drafts</h3>
+  <p>Each imported bank transaction waits on Pending as a <strong>draft</strong> until a manager or owner posts it. Screens: <a href="styled-screens/import-review.html">styled-screens/import-review.html</a>, every state at desktop and phone width; the full rules are in <code>design-system-spec.md</code> § Reviewing and posting imported drafts.</p>
+  <pre class="mermaid">
+flowchart TD
+  list([Pending: one row per draft,\nproposed account and its rule]) --> pick{Manager or owner?}
+  pick -- viewer --> view[View: read-only Draft dialog,\nno checks, no Post, no bank details]
+  pick -- yes --> one[Review: the review dialog,\nlocked bank line + line 2]
+  pick -- yes, several rows --> sel{Same bank date?}
+  sel -- no --> refuse[Group &amp; Summarize disabled:\nsays the two dates]
+  sel -- yes --> group[Group &amp; Summarize dialog:\none line per account]
+  one --> checks{Checks before posting\nall pass?}
+  group --> checks
+  checks -- no --> fix[Failing check says what to do;\nPost stays disabled]
+  fix --> checks
+  checks -- yes --> post[Post]
+  post --> server{Server checks again}
+  server -- refused --> refusal[Not posted: says why,\nnothing saved; Close]
+  server -- posted --> done([Row leaves Pending;\ntoast names the Journal ID])
+  </pre>
+  <ul>
+    <li><strong>One dialog for every import post.</strong> Review opens the journal-entry modal pre-filled from the draft: the bank date (locked), memo, the locked bank line, line 2's account, and the checks (ARCH §3.2a G1 to G6) as plain sentences that update live. Post stays disabled until every check passes, and the footer says what is missing. Why: a ledger post cannot be undone, only corrected, so the checks are visible before the press, not after.</li>
+    <li><strong>The bank line is never a control.</strong> Line 1 carries a lock and "From the bank, so it can't be changed." Why: the bank's record is the fixed point every entry balances against (G5).</li>
+    <li><strong>A rule is named wherever its account shows.</strong> "Rule: Coffee shops" on the row, "Filled by the rule …" in the dialog. Changing the account applies to this post only and offers Use the rule's account. Why: a person sees why an account was picked, and an override never edits a rule by surprise.</li>
+    <li><strong>Grouping is one date at a time.</strong> A selection spanning two bank dates disables Group &amp; Summarize and names the dates, before any dialog opens. Why: an entry has one date (G3), so a daily summary is allowed and a weekly one is not.</li>
+    <li><strong>A viewer reads drafts and never sees the raw bank record.</strong> No checkboxes, View instead of Review, a read-only dialog with no Bank details. Managers and owners get Bank details as a closed disclosure (SECURITY §4.2.1).</li>
+    <li><strong>A refusal says who and what.</strong> When the server refuses (someone else posted it first, a role changed), the dialog stays open, says what happened and that nothing was saved, and offers Close.</li>
   </ul>
 
   <h3 id="flow-tax-liability">5.4 Tax liability &amp; safe-harbor</h3>
@@ -836,6 +864,7 @@ flowchart TD
   <div class="screen-gallery">
     <figure class="screen-card"><a href="styled-screens/dashboard.html"><img src="styled-screens/thumbs/dashboard.png" alt="Dashboard screen"></a><figcaption><a href="styled-screens/dashboard.html">Dashboard</a><span>Per-entity financial health: net worth, accounts, summary, empty tax/allocation cards. Banners: <a href="styled-screens/dashboard.html#invitation-open">an invitation</a>, <a href="styled-screens/dashboard.html#offer-open">a role offer</a>, <a href="styled-screens/dashboard.html#invitation-waiting">accepted, waiting for set-up</a>, <a href="styled-screens/dashboard.html#joined">joined</a>, <a href="styled-screens/dashboard.html#role-now">new role</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/transactions.html"><img src="styled-screens/thumbs/transactions.png" alt="Transactions screen"></a><figcaption><a href="styled-screens/transactions.html">Transactions</a><span>Exceptions / Pending / Posted tabs with count badges, opening on the Plaid review-and-match inbox; split grid, bulk bar, Posted rows led by Journal ID, journal entry popover, journal-entry modal.</span></figcaption></figure>
+    <figure class="screen-card"><a href="styled-screens/import-review.html"><img src="styled-screens/thumbs/import-review.png" alt="Transactions: review and post imported drafts"></a><figcaption><a href="styled-screens/import-review.html">Transactions: review and post imported drafts</a><span>Pending drafts with the rule that filled each account, and the review dialog with its live checks. States: <a href="styled-screens/import-review.html#loading">loading</a>, <a href="styled-screens/import-review.html#empty-new">no imports yet</a>, <a href="styled-screens/import-review.html#caught-up">all caught up</a>, <a href="styled-screens/import-review.html#confirm-pass">checks pass</a>, <a href="styled-screens/import-review.html#bank-details">bank details</a>, <a href="styled-screens/import-review.html#rule-override">rule overridden</a>, <a href="styled-screens/import-review.html#gate-fail">a check fails</a>, <a href="styled-screens/import-review.html#group">group</a>, <a href="styled-screens/import-review.html#group-dates-differ">dates differ</a>, <a href="styled-screens/import-review.html#viewer">viewer</a>, <a href="styled-screens/import-review.html#viewer-dialog">viewer's draft</a>, <a href="styled-screens/import-review.html#posting">posting</a>, <a href="styled-screens/import-review.html#posted">posted</a>, <a href="styled-screens/import-review.html#refused">refused</a>.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/general-ledger.html"><img src="styled-screens/thumbs/general-ledger.png" alt="General Ledger screen"></a><figcaption><a href="styled-screens/general-ledger.html">General Ledger</a><span>Three tabs: Chart of accounts (default) with custodial cross-reference badges, each account opening its register; Balance sheet map (prototype treemap); Journal entries with page size, date range and sort.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/account-register.html"><img src="styled-screens/thumbs/account-register.png" alt="Account register screen"></a><figcaption><a href="styled-screens/account-register.html">Account register</a><span>Drill-down from the GL: multi-crumb breadcrumb, Journal ID plus Dr/Cr/running-balance table, each line expanding to its full entry; Corrected and rule-posted rows.</span></figcaption></figure>
     <figure class="screen-card"><a href="styled-screens/custodial-accounts.html"><img src="styled-screens/thumbs/custodial-accounts.png" alt="Custodial Accounts screen"></a><figcaption><a href="styled-screens/custodial-accounts.html">Custodial Accounts</a><span>Totals card, a group-by toggle (Institution or Account type), then per-account cards under group headers: link-health and reconciliation badges in the header, market value, book value and cash side by side, reconciliation details and a lots sub-card behind a chevron; the provider-item dialog shown open.</span></figcaption></figure>
@@ -890,6 +919,7 @@ flowchart TD
   <ul>
     <li><strong>Avatar cluster overflow:</strong> the "+N" fold for 4th+ members is specified but not yet shown live in either reference screen (both currently have ≤2 members) — worth a quick visual check once a real multi-member entity exists.</li>
     <li>Native iOS/macOS token export format (kickoff §2.10) — not yet decided, non-blocking for web.</li>
+    <li><strong>Where an imported draft is reviewed:</strong> 5.3.1 opens every import post in the review dialog, where the checks show live (ARCH §3.2a); 5.3 and <code>transactions.html</code> still expand the Pending row inline with its own Approve &amp; Post. One of the two goes once the Principal picks.</li>
   </ul>
 </section>
 
