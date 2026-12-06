@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-64
 blocked_by: []
 assignee: backend-lead
-paths: [process/cairn/reviews/POLY-64/**, process/cairn/issues/POLY-64.md, packages/import/**, packages/db/**, packages/secrets/**, packages/tenancy/**, packages/config/**, apps/worker/**, apps/web/**, tests/layers/**, tests/db/**, scripts/layers/**, layers.json, eslint.config.js, pnpm-lock.yaml, package.json]
+paths: [process/cairn/reviews/POLY-64/**, process/cairn/issues/POLY-64.md, packages/import/**, packages/db/**, packages/secrets/**, packages/tenancy/**, packages/config/**, apps/worker/**, apps/web/**, tests/layers/**, tests/db/**, scripts/layers/**, layers.json, eslint.config.js, pnpm-lock.yaml, package.json, infra/postgres/gate-check.sql]
 stage: execute
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 3
