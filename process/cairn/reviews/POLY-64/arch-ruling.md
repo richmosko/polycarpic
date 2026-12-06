@@ -268,3 +268,13 @@ Seceng's guard table (in security-conditions.md), rows marked **moves**, plus th
    - A skipped duplicate gets no payload row, and the stored payload is never replaced.
    - The payload table's primary key on `raw_transaction_id` makes it at most one. Writing it for every inserted row makes it exactly one.
    - A payload that does not fit (its CHECK) fails the whole run, which leaves no raw row without a payload.
+6. **RC10's reader, and the test harness: option (a).**
+   - `recipient.ts` keeps `loadConfig('web', process.env)` on first use, cached in the module, with any throw mapped to `invalid`.
+   - The db harness (`tests/db/helpers/web-api.ts`) sets a complete, valid web environment before it loads web: every variable `loadConfig('web')` requires, with `DATABASE_*` taken from the test server and `APP_ENV=development`. `packages/config/src/loader.test.ts`'s `good('web')` is the model. Each case varies only `CREDENTIAL_PUBLIC_KEY_FILE`.
+   - The harness asserts once, before any route call, that `loadConfig('web', process.env)` does not throw. A broken harness then fails as a harness fault, not as nine 503s.
+   - **Why not (b),** a reader that reads only this one variable:
+     - it would read the file in web (RC10b forbids that);
+     - it would copy `check.ts`'s final-newline strip and whitespace and multiline faults (:235–239) into a second home;
+     - it would skip the per-service check.
+   - In staging and production, `main.ts` runs the same `loadConfig('web')` at start and refuses to start on any fault, including the plain-stem refusal. So the reader sees exactly the configuration that start validated.
+   - `providers.server.ts` has no db-harness test to follow, so (a) sets the precedent.
