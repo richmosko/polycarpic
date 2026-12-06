@@ -54,3 +54,8 @@ Not decided here: Q3, Q4, dialog or inline posting, whether an override is store
 Principal's decision 3 (2026-12-06), seceng's Q3: option A. G3 (an entry's posting date equals the bank date of every raw row it consumes) is re-checked by the database at commit, in the same deferred trigger that checks the custodial leg (seceng D12). ARCH §3.2a's gate table changes to say so.
 Also noted under decision 2: the CHECK pattern includes the C1 control range, so the database refuses exactly what the app strips (seceng 9fa4d134); told to the Principal 2026-12-06.
 Not decided here: Q4, dialog or inline posting, whether an override is stored before confirm, where rules come from, the Posted tab, the "Pending" wording.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 4 (2026-12-06), seceng's Q4: option A. No route, load function or API response in this loop selects `raw_transaction_payload` for any role (seceng D21, canary test for viewer and manager). The drawn Bank details panel keeps only fields from viewer-readable columns (bank reference, import time, stored memo); the bank's category goes, and the "Only managers and owners see these details" line goes. A manager-only payload panel is a follow-up to file.
+Not decided here: dialog or inline posting, whether an override is stored before confirm, where rules come from, the Posted tab, the "Pending" wording.
