@@ -632,3 +632,29 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
   - A refusal asserted only as "it fails" has hidden a broken guard before.
 
 After B1 and B2, the verdict becomes **pass**, with no new risk to accept. I edit SECURITY when the lead calls the build green.
+
+## B1, B2 and the folded bundle plant (read at d3a1acd8 and 67d0f9be; qa's record ba1b6b83)
+
+**B1 and B2 are closed. The build review's verdict is now a plain pass.**
+
+1. **The C-30 plant folded into the server-only build: right.**
+   - `check()` deletes and rebuilds the copy on every call (`rmSync(COPY)`, then a fresh `vite build`), and `openPathMarkers(web)` reads the copy each test has just built.
+   - The real-build case builds an unplanted copy itself and asserts `server` is `[]` with the `seal()` control true. It does not depend on the planted case or on test order.
+   - The folded case plants `@poly/secrets/open` into `hooks.server.ts` and asserts that open-path markers appear in the built server JavaScript, with the control true, through the same `.map`-skipping filter. That still proves the scan can go red.
+   - The second plant (tailwindcss) in the same build does not mask it: the two assertions read different outputs, the package list's stderr and the server JavaScript, and each must hold.
+2. **B1, the `mint_job_grant` refusals: closed. All 11 cases are in `import-enter-job.test.ts`, each asserting SQLSTATE and message.**
+   - The cases run as `poly_app` through `withSession`:
+     - (a) exact call;
+     - (b) stale step-up, aged between the insert and the mint;
+     - (c) an earlier transaction's connection;
+     - (c) the five malformed arguments;
+     - (d) the 23505 `job_grant_pkey`;
+     - (e) the stored `{import_poll}`.
+   - Each sits beside its positive mint.
+   - The linker, viewer and `auth`-marker cases run in a superuser transaction with a marker, because a `poly_app` session cannot vary any of those alone. That is sound:
+     - the definer still runs as `poly_authz`;
+     - `current_user_id()` and the kind come from the marker the test wrote;
+     - each twin, with the one term right, reaches `step_up_required`, which proves the refused case stopped at the named precondition and not at a later check.
+3. **B2, the posted freeze: closed.** `import-policies.test.ts` asserts 42501 `a posted raw transaction is frozen` for both the UPDATE and the DELETE, and 42501 `TRUNCATE on raw_transaction is not permitted` for the TRUNCATE, beside the draft row's successful UPDATE.
+
+**Still to come, and not reviewed here:** qa's removal of `entity_type_select` from K34's exception list in `14_import.sql`, with its planted case (RC11). I read it when it lands.
