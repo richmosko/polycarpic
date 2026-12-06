@@ -9,8 +9,6 @@ export type Sealed = {
   alg_version: 1;
 };
 
-// A type alias, not an interface: qa's opener test casts it to Record<string, unknown>,
-// which TypeScript refuses for an interface (no implicit index signature).
-export type Opener = {
+export interface Opener {
   use<R>(sealed: Sealed, fn: (plain: Uint8Array) => Promise<R> | R): Promise<R>;
-};
+}
