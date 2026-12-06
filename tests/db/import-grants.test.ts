@@ -55,6 +55,19 @@ describe('poly_backup (C-79) reads the import tables and the grant table, and wr
       for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) expect(tablePriv('poly_backup', t, p), `${p} ${t}`).toBe(false);
     expect(tablePriv('poly_backup', 'app.job_grant', 'SELECT'), 'positive control: the read-all role does read').toBe(true);
   });
+  // seceng (security-review.md, the poly_backup section), addition (a): the login roles left out of LOGINS are exactly poly_backup and the superuser(s).
+  it('the login roles outside the "holds nothing" list are exactly poly_backup and the superuser [red if: a login role is added and falls out of the list unnoticed]', () => {
+    const outside = q(`SELECT rolname FROM pg_roles WHERE rolcanlogin AND rolname NOT IN (${LOGINS.map((r) => `'${r}'`).join(', ')}) ORDER BY rolname COLLATE "C"`).map((r) => r[0]!);
+    const expected = q(`SELECT rolname FROM pg_roles WHERE rolcanlogin AND (rolsuper OR rolname = 'poly_backup') ORDER BY rolname COLLATE "C"`).map((r) => r[0]!);
+    expect(expected, 'positive control: poly_backup and a superuser exist').toContain('poly_backup');
+    expect(expected.length).toBeGreaterThanOrEqual(2);
+    expect(outside).toEqual(expected);
+  });
+  // addition (b): pg_read_all_data grants no EXECUTE, so the backup login can read a grant row and never use one.
+  it('poly_backup holds no EXECUTE on enter_job, job_schedule or mint_job_grant [red if: a grant to the backup role]', () => {
+    for (const k of ['enter_job', 'job_schedule', 'mint_job_grant'] as const) expect(fnPriv('poly_backup', sig[k]), k).toBe(false);
+    expect(fnPriv('poly_worker', sig.enter_job), 'positive control: the function is executable by someone').toBe(true);
+  });
 });
 
 describe('poly_app on the import tables (K15, RC2)', () => {

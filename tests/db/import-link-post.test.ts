@@ -10,7 +10,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cloneMigrated } from './helpers/api';
+import { cloneMigrated, dbEnv } from './helpers/api';
 import { hashHex, sessionWithHandle } from './helpers/handle';
 import { must } from './helpers/sql';
 import { refused, refusal } from './helpers/web-api';
@@ -35,15 +35,21 @@ async function webWith(line: string | undefined): Promise<WebApi> {
   if (cur) await cur.disconnect();
   if (line === undefined) delete process.env.CREDENTIAL_PUBLIC_KEY_FILE;
   else { const p = join(tmp, `key${fileN++}`); writeFileSync(p, line); process.env.CREDENTIAL_PUBLIC_KEY_FILE = p; }
+  // Architect ruling (addendum 1 item 6): web reads its whole configuration through loadConfig('web'), and any throw there is an invalid key (503). So the
+  // harness sets a full valid web environment, and asserts once that loadConfig('web') accepts it: a broken harness fails as itself, not as nine 503s.
+  Object.assign(process.env, dbEnv('poly_app', db), { APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'http://localhost:5173' });
   vi.resetModules();
+  const { loadConfig } = await import('../../packages/config/src/index.ts');
+  expect(() => loadConfig('web', process.env), 'the harness environment is a valid web configuration').not.toThrow();
   cur = await import('./helpers/web-api');
   cur.connect(db);
   return cur;
 }
+const WEB_ENV = ['APP_ENV', 'TLS_MODE', 'PUBLIC_ORIGIN', 'DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USER', 'DATABASE_SSLMODE', 'DATABASE_PASSWORD_FILE'];
 const GOOD_LINE = () => `k1 ${b64(PAIR.publicKey)}\n`;
 
 beforeAll(async () => { db = cloneMigrated(); PAIR = await genPair(); });
-afterAll(async () => { await cur?.disconnect(); delete process.env.CREDENTIAL_PUBLIC_KEY_FILE; });
+afterAll(async () => { await cur?.disconnect(); for (const k of ['CREDENTIAL_PUBLIC_KEY_FILE', ...WEB_ENV]) delete process.env[k]; });
 
 const one = (sql: string) => must(sql, db).rows[0]![0]!;
 const count = (sql: string) => Number(one(sql));

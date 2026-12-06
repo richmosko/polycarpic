@@ -34,7 +34,7 @@ describe('POLY-64 seam: the import core contract', () => {
   });
   // The fault fired: stripping the directives must yield one diagnostic per negative, so no negative passes by accident.
   it('fault fired: with the directives stripped, every negative produces its own diagnostic', () => {
-    expect(directives).toBeGreaterThanOrEqual(10);
+    expect(directives).toBeGreaterThanOrEqual(9); // nine since the two schedule negatives left the seam (db/schedule is confined to the poll job)
     const stripped = source.replaceAll('@ts-expect-error', 'plain comment');
     const got = diagnostics(stripped);
     // Once built, the stripped file has exactly one diagnostic per negative; unbuilt it has more, so equality is the built-state check.
