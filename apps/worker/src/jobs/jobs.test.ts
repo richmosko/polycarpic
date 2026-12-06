@@ -2,7 +2,7 @@
 // tests/db/worker-mail-jobs.test.ts runs the same definers against a real database.
 // ASSUMED seams (the builder reconciles them in the three loaders below, one place; none is named by the ruling beyond the file paths):
 //   ./schedule.ts  startSchedule(jobs: {name, everyMs, run}[], log): { stop(): void }      each job runs at start, then every everyMs, never overlapping
-//   ./index.ts     buildJobs({ mailer?: Mailer, origin: string, log }): Job[]               purge.tx_identity 15 min, purge.sign_in_record 24 h, purge.mail_outbox 24 h, mail.drain 30 s (only with a mailer)
+//   ./index.ts     buildJobs({ mailer?: Mailer, origin: string, log }): Job[]               purge.tx_identity 15 min, purge.sign_in_record 24 h, purge.mail_outbox 24 h, import_poll 1 h (POLY-64), mail.drain 30 s (only with a mailer)
 //   ./mail.ts      drainMail({ mailer, origin, limit? }): Promise<{ sent: number, failed: number }>
 //   @poly/db/jobs  (R5.1, named) purgeTxIdentity() purgeSignInRecord() purgeMailOutbox() claimMail() armHoldCancel(id, hash) mailSent(id) mailFailed(id, status)
 //                  claimMail(): null | { id, kind, toAddress, payload, attempts };  armHoldCancel: Date | null (the database's own `until`)
@@ -80,11 +80,11 @@ describe('R5.2 the schedule: each job runs at start, then every interval, and ne
 });
 
 describe('R5.2 the job table', () => {
-  it('purge.tx_identity every 15 min, purge.sign_in_record and purge.mail_outbox daily, mail.drain every 30 s  [red if: an interval is wrong or a job is missing]', async () => {
+  it('purge.tx_identity every 15 min, purge.sign_in_record and purge.mail_outbox daily, mail.drain every 30 s, import_poll hourly  [red if: an interval is wrong or a job is missing]', async () => {
     const { buildJobs } = await index();
     const jobs = buildJobs({ mailer: sink(), origin: 'https://app.qa.test', log: logger() });
     expect(Object.fromEntries(jobs.map((j: any) => [j.name, j.everyMs]))).toEqual({
-      'purge.tx_identity': 15 * 60_000, 'purge.sign_in_record': 86_400_000, 'purge.mail_outbox': 86_400_000, 'mail.drain': 30_000,
+      'purge.tx_identity': 15 * 60_000, 'purge.sign_in_record': 86_400_000, 'purge.mail_outbox': 86_400_000, 'import_poll': 3_600_000, 'mail.drain': 30_000,
     });
   });
   it('each purge job calls exactly its own definer wrapper, once, and reports the count  [red if: a job calls the wrong purge, or none]', async () => {
