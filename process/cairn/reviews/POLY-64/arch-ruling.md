@@ -233,3 +233,17 @@ Seceng's W1–W17 all hold. These are added:
 ### 8.2 Existing tests this build changes
 
 Seceng's guard table (in security-conditions.md), rows marked **moves**, plus the `layers.json` fixture additions in §4. All of these go to the lead before the red run. Added by K14: any existing `tests/db` file that reads one of the five tables as `poly_worker` moves to a 42501 expectation. qa lists them before the red run (unmeasured).
+
+## Addendum 1 (range nullability; RC10's sealing key)
+
+1. **`import_batch.range_from` and `range_to` are `date NOT NULL`.** This confirms what qa's slice asserts and the builder took.
+   - Every batch is a fetch over a stated range: the poll's last 30 days (§5).
+   - A file import (POLY-77) records the span it was asked for, so even an empty file has one.
+   - A NULL range would leave the import status of ARCH §2.4 unable to say what a batch covered.
+2. **RC10 is adopted whole** (security-review.md @ 465a42b1). It does not conflict with ARCH: §2.2 and TB-4 hold that web seals with public keys only and the worker alone holds the keyring, and RC10 keeps that split.
+   - **§6 gains:** the link route reads its `Recipient` from `apps/web/src/lib/server/recipient.ts`. That module parses `CREDENTIAL_PUBLIC_KEY_FILE` once at start, through `@poly/config`, and reads no file itself.
+   - The route answers 503 `{code:'link_unavailable'}` when the recipient is unset or invalid, or when `seal()` refuses it. This comes after authentication, the role check, step-up and the rate limit, and before any write.
+   - **§7, POLY-64d gains:** `apps/web/src/lib/server/recipient.ts` and `packages/config/src/registry.ts` (one row, RC10a).
+   - **§7, POLY-64c gains** RC10c's tests (unset, malformed and all-zero key → 503, each with zero rows; a valid key → 201 and the grant opens), in the link route's test file, and a unit test `apps/web/src/lib/server/recipient.test.ts`.
+   - Compose is not touched. Box wiring goes to POLY-165, and RC10e's risk decision goes to POLY-77.
+   - **ARCH, after green:** §3.1 records the variable alongside web's secret-file list.
