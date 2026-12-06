@@ -52,3 +52,7 @@ Not run in a container (no slot yet; the file seeds a connection and accounts th
 ## import-poll db test and rate-limit pin
 - `apps/web/src/lib/server/rate-limit.test.ts`: 1 red of 8 (LimitedAction lacks link and map; the bucket case passes at runtime on any string, so the type is read from source).
 - `tests/db/import-poll.test.ts`: not run in a container (needs 0038 and the built ingest); written against ruling section 3 and K25/K26. Assumes: one payload row per raw row, imported rows are drafts, ingest(tx, opener, target, range) returns {inserted, duplicate, batchId}.
+
+## Correction (qa-64): pgTAP 07 did not execute in the earlier run
+- My earlier note that 07_identity_marker was green was wrong: an apostrophe in my added R8 comment left a string literal open, psql stopped at :145, and the file ran none of its assertions. The runner (tests/db/pgtap.test.ts) did fail it (`expect(r.err).toBe("")`), so it was red, not green; I misreported it. Fixed in dc064643.
+- Guard added in tests/db/pgtap.test.ts: a file whose source calls finish() must print `1..N`, and N must equal the ok and not-ok lines printed, so a script that stops early without an stderr line cannot pass on the lines it did print. Files without finish() (08, 09, 10, 11, 12) keep the existing checks (stderr empty, no not ok, at least one ok).

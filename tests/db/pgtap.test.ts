@@ -62,6 +62,13 @@ describe('pgTAP catalog invariants', () => {
       const bad = lines.filter((l) => /^not ok/.test(l) || /^# Looks like you failed/.test(l));
       expect(bad, lines.join('\n')).toEqual([]);
       expect(lines.filter((l) => /^ok /.test(l)).length).toBeGreaterThan(0);
+      // POLY-64: a file that ends in finish() must reach it. The plan line `1..N` is printed there, and N is the number of assertions that ran, so a
+      // script that stopped early (a quote left open, a \q, a command that swallowed the rest) cannot read as green on the lines it did print.
+      if (/finish\(\)/.test(readFileSync(join(dir, f), 'utf8'))) {
+        const plan = lines.map((l) => /^1\.\.(\d+)$/.exec(l)).find(Boolean);
+        expect(plan, 'the file reached finish(): no 1..N line in its output').toBeTruthy();
+        expect(Number(plan![1]), 'the plan count equals the assertions printed').toBe(lines.filter((l) => /^(not )?ok /.test(l)).length);
+      }
     });
   }
 });
