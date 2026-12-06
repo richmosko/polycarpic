@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-11-08
+updated: 2026-12-05
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -27,3 +27,9 @@ ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draf
 ### @architect — 2026-11-08
 
 Decomposition 2026-11-08: scope settled by the data-source ruling (2026-11-06, OQ-7). GA needs the file import path (CSV/OFX) working end to end; a direct free API and Plaid for the Principal's custodials are additional, SimpleFIN only if a custodial needs it. Before GA the Plaid Sandbox runs on staging, and a backup restore drill (POLY-116) is the GA gate. C-33 log canary added (lead ruling).
+
+### @team-lead — 2026-12-05
+
+From POLY-130's build review (seceng, N1 and N3), to do where the keyring is first really used:
+- N1: any failure to open the keyring file, a permission error included, is reported as `KeyringMissing`. It refuses safely, but an operator whose worker cannot read a root-owned 0400 file is told the file is missing. Give it its own named error; that changes the error texts, so it is a conditions change with seceng.
+- N3: if `readSync` throws partway through the keyring file, the partly filled buffer is not zeroed and a raw fs error escapes (its message carries the path, never key bytes). Zero the buffer and map the error in the same change as N1.

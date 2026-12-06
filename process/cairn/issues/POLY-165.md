@@ -10,7 +10,7 @@ labels: [ops, deploy, security]
 priority: null
 pr: null
 created: 2026-11-24
-updated: 2026-11-30
+updated: 2026-12-05
 ---
 
 The part of POLY-160 that gates prod and real data, not staging. Split out by the Principal's decision of 2026-11-25 (`process/DECISIONS.md`), which amends the decision of 2026-11-24 that all of POLY-160 precedes the first staging deploy. The items are described where they were found: POLY-160's body and comments, `process/cairn/reviews/POLY-100/build-review.md`, `process/cairn/reviews/POLY-162/` and `process/cairn/reviews/POLY-161/`. POLY-164 (first prod deploy) is blocked by this issue. seceng reviews the ruling and the build. Add later deploy items that gate prod here.
@@ -81,3 +81,9 @@ From POLY-171 (devops-171, 2026-11-30): INFRA §7.3 tells the operator to run `p
 ### @team-lead — 2026-11-30
 
 From the Principal's use of staging on 2026-11-30: no command applies a changed staging allowlist to the running edge. `provision --staging-allow` rewrites `/etc/polycarpic/edge.env`, but a running Caddy keeps the address it was started with: `restart caddy` keeps the container's environment and `edge-deploy` with the running tag does nothing; only a higher signed `edge-<n>` re-reads the file (INFRA §7.1 step 11). The Principal works from two homes, so adding an address means cutting and deploying a signed edge release. Wanted before prod: a reviewed operator command that applies a changed `POLY_STAGING_ALLOW` to the running edge (seceng reviews it: the value is substituted into the Caddyfile, S20), or a ruling that the signed release is the intended price. Seen as a bare 403 from `https://staging.polycarpic.com/` at the second address.
+
+### @team-lead — 2026-12-05
+
+From POLY-130 (2026-12-06):
+- Worker hardening, the follow-up the Principal chose when accepting SECURITY R-43: set core dumps off for `worker` in both Compose files (`ulimits: core: 0`) and refuse the inspector and heap-snapshot flags at worker start, with the compose policy test and INFRA updated. R-43 is re-evaluated when this lands.
+- F13 (`init-keyring`): the keyring file format is fixed by POLY-130's ruling R3: one key per line, `<key_id> <key>`, one space, key_id `^[a-z0-9][a-z0-9-]{0,31}$`, key = the 32-byte X25519 private scalar as 43 characters of unpadded base64url in canonical form; file mode without group or other write; the tool also outputs the public key for `web`. The staging placeholder is refused by the reader as invalid until it is replaced.
