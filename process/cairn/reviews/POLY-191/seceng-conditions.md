@@ -256,3 +256,17 @@ These replace D2, D16 and D34 word for word. D2b and the `system` draft actor ar
   - the reference from `raw_transaction.provider_txn_id`;
   - the import time from `import_batch.started_at`.
   No field is read from `raw_transaction_payload`, and D21's canary test covers this panel. The panel's wording promises nothing about who can see it.
+
+## Addendum 6: D39 amended for select-all in parts (redraw cb49825e)
+
+- **D39 (amended).** The per-request rules stand: at most 100 rows, validation before any row posts, and a 20 s budget. Added:
+  - The For review list loads at most 500 rows, newest bank date first, by a server-side limit. Rows past those are not loaded until rows ahead of them are posted; a plain line on the page says so, and there is no paging control in this loop. Select all selects the loaded rows: at most 500, sent as at most 5 parts, which stays under D42's 6 a minute.
+  - The browser sends the parts one after another, never in parallel. The next part starts only after the previous one's answer.
+  - The browser stops on a 429, on a part whose result carries D38's role-change stop, or on any answer that is not 200. Every row not yet sent counts as `not_attempted` in the one summary.
+  - No part is retried automatically. A person re-sends, and D41 makes a re-send post nothing twice.
+  - Each part is its own request under D39 and D40. The running count and the summary only add up the parts' results.
+- **D58. Wrong-build tests** (added to §9):
+  44. Parts sent in parallel → with a stubbed server recording when each request starts, each part starts after the previous answer.
+  45. The client carries on past a 429 → the stub answers 429 to part 2 of 3: part 3 is never sent, and its rows show as not attempted.
+  46. An automatic retry → the stub fails part 1 with a 500: exactly one request is sent.
+  47. The list is unbounded → seed 501 unposted rows: the load returns 500.
