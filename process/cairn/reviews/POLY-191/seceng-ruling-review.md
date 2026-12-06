@@ -52,3 +52,13 @@ Read at f24963a7: `architect-ruling.md` (76487139) against `seceng-conditions.md
 §4 sets `base = native, no fx` on the locked and offset lines. For a raw row whose currency is not the entity's base currency, that books a wrong base amount, with G1 still balancing. A single-row post is not covered by the "groups are single-currency" rule. If no adapter in this loop produces a non-base currency, say so in the ruling and have confirm refuse any row in a currency other than the locked account's (G5 `currency`). Otherwise the rate source has to be ruled.
 
 **Unconditional** (seceng, 2026-12-06): read at 71d1446e. The ruling with addenda 1 and 2 adopts RR1 to RR6, conditions addendum 6 and the currency ruling, and corrects RR4 with a new poly_journal grant and policy on `ledger_account`. Nothing is open.
+
+**At 33157676 (ruling addendum 3, design bb813db7): approved with one condition, P1.** The refusal table, #post-many-stopped, the three-account picker (RR1), the 500 and 100 lines, `memoProblem` (display only, D56; the server's 400 rules), one text for Remove's 404 and 409, and "None from the bank" all match D1 to D58. The `posted` parameter needs one rule the addendum does not state:
+
+- **P1. `posted` is a filter on the page's own entity, and a miss looks the same whatever its cause.** The load reads the extra `PostedRow` with `entity_id` equal to the page's entity, under the caller's RLS and D54's rules, and only for a raw row in status `posted`. RLS alone is not enough: a manager who is also a member of a second entity could otherwise pull that entity's row onto this page.
+  - The parameter is validated as a uuid before any query; anything else is ignored, never a 400 or a 500.
+  - A malformed id, an unknown id, another entity's id (the caller a member there or not), and an `unposted` row all give the same answer: the page loads as it would without `posted`, with no extra row.
+  - A non-member gets the page's 404 before `posted` is read.
+  - A viewer gets the row as D54 shapes it: "A manager", no name and no `actor_id`.
+  - The value is never echoed into the page.
+  - Tests (qa): one case for each of these misses, asserting a response that matches the load without the parameter; the viewer case; a non-member, 404; the positive case, a manager's own posted row past the latest 100 returned with name, `postedAt` and `journalId`.
