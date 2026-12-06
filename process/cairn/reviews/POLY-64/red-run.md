@@ -76,3 +76,8 @@ Not run in a container (no slot yet; the file seeds a connection and accounts th
 
 ## connection_id in the closed log schema (security-review.md @ 78d2b95e)
 - Two pins moved add-only (log.test.ts key list, log-seceng.test.ts parity sample) and now fail on today schema (they pass once the builder adds the field); new connection_id cases: the lower-case uuid positive control is red, the three drops (canary, upper-case, suffix) pass today and guard the pattern and maxLength; the worker line key list is exact in tests/db/import-poll.test.ts (red at the earlier stop).
+
+## B1, B2 and criterion 1 (security-review.md @ 0721b030; architect advisory 3cd36de8)
+- B1 (import-enter-job.test.ts, 11 mint cases) and B2 (import-policies.test.ts, 42501 + message) ran green on the build (79 passed with import-poll); no refusal was red, so none is a builder defect. The fault each catches is the check named in its title, removed from app.mint_job_grant (0038:246-276) or app.refuse_posted_raw.
+- Criterion 1 join test (import-poll.test.ts): green on the build; shown red once with a planted wrong mapping (superuser UPDATE of the first account to the second's custodial account before the join): "the first account's rows resolve to its custodial account: expected false to be true". Plant reverted.
+- tests/ci audit-exemption: the planted-import case now rides on the server-only build (no extra web build); its assertion is the same (open-path markers found in the server output, seal() control true). tests/ci whole, three runs: the gitleaks "leading v" test took 5110 ms (fail), 5376 ms (fail), 4677 ms (pass); 5000 ms is its timeout.
