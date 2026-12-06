@@ -142,15 +142,15 @@ describe('the map route: a server-side refusal is a logged 500', () => {
       expect(Object.keys(errs[0]!.err).sort()).toEqual(['code', 'type']);
       expectLifted(errs[0]!);
       expect(errs[0]).toMatchObject({ outcome: 'error', status: 500, route: '/api/v1/entities/[id]/provider-accounts/[pa]' });
-      // twins
-      clearLog();
-      expect(refusal(await patch(t.viewer.handle, { custodialAccountId: null, tracked: false })), 'viewer').toEqual(NF);
-      expect(refusal(await patch(t.manager.handle, { custodialAccountId: foreign })), "another entity's custodial account").toEqual(NF);
-      expect(webErrors(), 'caller-side refusals log no web.error').toEqual([]);
     } finally {
       must(`GRANT UPDATE (tracked) ON public.provider_account TO poly_app`, db);
     }
     expect(one(`SELECT has_column_privilege('poly_app', 'public.provider_account', 'tracked', 'UPDATE')`), 're-granted').toBe('t');
+    // The twins run with the grant held: a viewer's column privilege is checked before RLS, so under the fault a viewer would also get the 500 (a server fault, correctly).
+    clearLog();
+    expect(refusal(await patch(t.viewer.handle, { custodialAccountId: null, tracked: false })), 'viewer').toEqual(NF);
+    expect(refusal(await patch(t.manager.handle, { custodialAccountId: foreign })), "another entity's custodial account").toEqual(NF);
+    expect(webErrors(), 'caller-side refusals log no web.error (the capture is proven by the 500 line above)').toEqual([]);
     expect((await patch(t.manager.handle, { custodialAccountId: null, tracked: false })).status, 'positive: with the grant back the map succeeds').toBe(200);
   });
 });
