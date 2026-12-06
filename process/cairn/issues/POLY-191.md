@@ -83,3 +83,8 @@ Not decided here: the Posted tab, the "Pending" wording.
 
 Principal's decision 8 (2026-12-06), the Posted tab (designer's points 8 and 11): option A. A minimal, read-only Posted tab is built in this loop: date, payee, amount, account, Journal ID and who posted; grouped rows show as separate rows sharing one Journal ID; viewers can read it. No correcting, reversing or filters. The toast's View link and the "all caught up" button lead there. The lead told the Principal this is the last scope addition the lead would support in this loop. Estimate grows by about $15-25 (lead's figure).
 Not decided here: editable match text on a rule created from a transaction (seceng's guard rails are in its worktree temp/rule-text.md), and the wording points 14 and 15.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 9 (2026-12-06), follow-on to decision 7: option A. A rule created from a transaction matches the payee exactly (seceng addendum 4 as written; the browser sends only the create flag). Editable match text with seceng's guard rails (worktree note temp/rule-text.md: substring of the row's own payee, at least 4 characters, server-counted rows with a second confirmation above 10, literal only, the text in the audit event) moves to POLY-197.
+Not decided here: who a viewer sees as the poster on the Posted tab (seceng's Q5), and the wording points 14 and 15.
