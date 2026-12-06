@@ -106,3 +106,7 @@ Lead's picks on points between the designer, the architect and seceng (not the P
 - Names in refusals and the bulk result: allowed under G4-b (current members only).
 - Bank details (bank's description, reference, import time) is shown to viewers too.
 - Split is filed, not built; a rule sets the account only (category is POLY-65's).
+
+### @team-lead — 2026-12-06
+
+Principal's decision 12 (2026-12-06), the restore drill: option A. This loop's guards and POLY-64's raw-row freeze are added to the restore drill's trigger list in POLY-109, written there as a required item (architect D12 option b). Until then the drill does not check them; the Principal was told the reach (no access gained; a restore that lost these triggers would not be flagged) before choosing.
