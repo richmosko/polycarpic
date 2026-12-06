@@ -1,15 +1,18 @@
-// Transactions › Pending (imported drafts) states by URL hash; no hash = #pending.
+// Transactions › For review and Posted (imported drafts): states by URL hash; no hash = #for-review.
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['pending', 'loading', 'empty-new', 'caught-up', 'confirm-pass', 'bank-details', 'rule-override',
-    'gate-fail', 'group', 'group-dates-differ', 'viewer', 'viewer-dialog', 'posting', 'posted', 'refused'];
+  var states = ['for-review', 'loading', 'empty-new', 'caught-up', 'selected', 'selected-mixed', 'group-over-cap',
+    'post-many', 'bulk-result', 'review-pass', 'bank-details', 'rule-override', 'rule-remove', 'gate-fail',
+    'create-rule', 'group', 'posting', 'posted', 'refused', 'viewer', 'viewer-dialog', 'posted-tab', 'posted-tab-viewer'];
   var set = function () {
     var s = location.hash.slice(1);
-    if (states.indexOf(s) < 0) s = 'pending';
+    if (states.indexOf(s) < 0) s = 'for-review';
     document.querySelectorAll('[data-in]').forEach(function (e) {
       e.hidden = e.dataset.in.split(' ').indexOf(s) < 0;
     });
+    document.querySelectorAll('[data-indeterminate]').forEach(function (e) { e.indeterminate = true; });
+    document.querySelectorAll('[data-inert]').forEach(function (e) { e.inert = true; });
     // A dialog open: everything behind it is inert, as in the built app.
     var open = !!document.querySelector('[data-in="' + s + '"] .modal-layer');
     document.getElementById('app-sidebar').inert = open;

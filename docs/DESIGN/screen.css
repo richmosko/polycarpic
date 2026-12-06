@@ -726,6 +726,8 @@ h1, h2, h3, .heading {
   font-size: 13px;
 }
 .pending-summary .pending-checkbox { margin-right: 10px; }
+.pending-trail { display: inline-flex; align-items: center; gap: 12px; flex: none; }
+.pending-trail .secondary-actions { display: inline-flex; gap: 6px; }
 .pending-expand { background: var(--muted); border-top: 1px solid var(--border); padding: 16px; }
 .leg-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 13px; font-family: var(--font-mono); }
 .leg-row .leg-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-family: var(--font-sans); }
@@ -2547,7 +2549,7 @@ ol.backup-codes { margin-top: 0; }
 .draft-list { display: flex; flex-direction: column; gap: 8px; }
 .draft-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1.2fr) minmax(0, 1.5fr) 112px auto;
+  grid-template-columns: 16px minmax(0, 1.2fr) minmax(0, 1.3fr) 112px 132px;
   gap: 16px;
   align-items: center;
   padding: 12px 16px;
@@ -2573,8 +2575,8 @@ ol.backup-codes { margin-top: 0; }
 .draft-amount.negative { color: var(--destructive); }
 
 /* The rule that filled a line: named, never colour alone. */
-.rule-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: calc(2.5ch + 8px); font-size: 11px; color: var(--muted-foreground); }
-.rule-tag .icon { width: 12px; height: 12px; }
+.rule-tag { display: block; margin-left: calc(2.5ch + 8px); font-size: 11px; color: var(--muted-foreground); }
+.rule-tag .icon { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
 
 .bulk-actions { display: flex; gap: 8px; }
 .bulk-bar .btn-secondary[aria-disabled="true"] { opacity: 0.55; }
@@ -2629,6 +2631,7 @@ ol.backup-codes { margin-top: 0; }
 .cl-row.is-locked .cl-acct, .cl-row.is-locked .cl-amt { color: var(--muted-foreground); }
 .cl-note { grid-column: 3 / -1; font-size: 12px; color: var(--muted-foreground); margin-top: 4px; }
 .cl-note > .icon { vertical-align: -2px; margin-right: 4px; }
+.cl-note-more { display: block; margin-top: 4px; }
 .link-btn { background: none; border: none; padding: 0; font: inherit; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: var(--radius-sm); }
 .link-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
@@ -2679,6 +2682,52 @@ ol.backup-codes { margin-top: 0; }
 .toast-icon { color: var(--positive); }
 .toast-action { margin-left: 8px; font-weight: 500; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 
+/* Row actions: Review (outline) and, on a row that passes every check, Post. */
+.draft-actions { display: inline-flex; align-items: center; gap: 6px; justify-self: end; }
+.draft-row .draft-actions { justify-content: flex-end; }
+.draft-list[data-inert] { opacity: 0.6; }
+.draft-list-head { display: flex; align-items: center; padding: 4px 16px 10px; }
+.select-all { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted-foreground); cursor: pointer; }
+.select-all .pending-checkbox { margin: 0; width: 16px; height: 16px; accent-color: var(--primary); }
+.rule-tag.is-changed { color: var(--foreground); }
+.rule-tag .link-btn { font-size: 11px; color: var(--muted-foreground); }
+.bulk-help { margin: -4px 0 12px; padding: 0 4px; font-size: 12px; color: var(--muted-foreground); }
+.bulk-help span + span::before { content: " "; }
+.bulk-bar.is-busy { background: var(--secondary); color: var(--secondary-foreground); }
+.bulk-bar .btn-default[aria-disabled="true"] { opacity: 0.55; }
+
+/* The result of Post selected: a status banner, not a toast, because it
+   can carry reasons a person acts on. Rows left stay selected. */
+.bulk-result { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); font-size: 13px; }
+.bulk-result-icon { color: var(--warning-foreground); margin-top: 1px; }
+.dark .bulk-result-icon { color: var(--warning); }
+.bulk-result ul { margin: 6px 0 6px 18px; padding: 0; }
+.bulk-result > div { flex: 1; min-width: 0; }
+.bulk-result-close { margin: -6px -6px 0 0; }
+
+/* Creating and removing a rule from the dialog. */
+.rule-create { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; cursor: pointer; color: var(--foreground); }
+.rule-create-box { margin-top: 2px; width: 16px; height: 16px; flex: none; accent-color: var(--primary); }
+.rule-create-label { display: block; font-weight: 500; font-size: 13px; }
+.rule-create-help { display: block; font-size: 12px; color: var(--muted-foreground); margin-top: 2px; }
+.rule-remove { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); color: var(--foreground); font-size: 13px; }
+.rule-remove p { margin: 0 0 8px; }
+.rule-remove-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.btn-destructive-outline { background: transparent; border: 1px solid var(--destructive); color: var(--destructive); }
+.btn-destructive-outline:hover { background: color-mix(in srgb, var(--destructive) 10%, var(--card)); filter: none; }
+
+/* Posted tab: read-only, one row per bank transaction; rows of one entry
+   share its Journal ID and sit together. */
+.posted-list { display: flex; flex-direction: column; }
+.posted-row { display: grid; grid-template-columns: 64px minmax(0, 1.4fr) minmax(0, 1fr) 120px 96px 112px; gap: 12px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--border); font-size: 13px; }
+.posted-head { border-top: none; font-size: 12px; color: var(--muted-foreground); font-weight: 500; }
+.posted-row.is-same-entry { border-top-color: transparent; }
+.posted-payee { min-width: 0; font-weight: 500; }
+.posted-payee .row-source { font-weight: 400; }
+.posted-date, .posted-who { color: var(--muted-foreground); }
+.posted-jid { font-size: 12px; }
+.posted-amt { text-align: right; }
+
 @media (max-width: 760px) {
   .draft-row {
     grid-template-columns: 16px minmax(0, 1fr) auto;
@@ -2690,12 +2739,24 @@ ol.backup-codes { margin-top: 0; }
   .draft-row > .draft-main { grid-area: main; }
   .draft-row > .draft-offset { grid-area: offset; }
   .draft-row > .draft-amount { grid-area: amount; align-self: start; }
-  .draft-row > .draft-open, .draft-row > .sk-btn { grid-area: open; align-self: center; justify-self: end; }
-  .draft-row > .draft-open { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .draft-row > .draft-actions { grid-area: open; align-self: center; justify-self: end; }
+  .draft-actions .draft-open { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .draft-actions .draft-post { min-height: 40px; }
   .draft-open .draft-open-text { display: none; }
   .draft-open .draft-open-chev { display: inline-block; }
-  .draft-row > .sk-btn { width: 40px; height: 40px; }
-  .draft-row { grid-template-areas: "check main amount" ". offset open"; }
+  .draft-actions .sk-btn { width: 40px; height: 40px; }
+  .bulk-bar { flex-wrap: wrap; gap: 8px; border-radius: var(--radius-lg); padding: 10px 12px; }
+  .bulk-bar .bulk-actions { flex-wrap: wrap; }
+  .posted-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "date jid" "payee amt" "acct acct" "who who"; gap: 2px 12px; }
+  .posted-head { display: none; }
+  .posted-date { grid-area: date; font-size: 12px; }
+  .posted-payee { grid-area: payee; }
+  .posted-acct { grid-area: acct; }
+  .posted-who { grid-area: who; }
+  .posted-who::before { content: "Posted by "; }
+  .posted-jid { grid-area: jid; justify-self: end; }
+  .posted-amt { grid-area: amt; }
+  .posted-row.is-same-entry { border-top-style: dashed; }
   .draft-title { white-space: normal; }
   .bulk-bar { position: sticky; bottom: 12px; z-index: 5; padding: 8px 8px 8px 16px; }
   .bulk-actions .btn { min-height: 36px; }
