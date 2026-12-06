@@ -145,7 +145,7 @@ describe('K11: the worker\'s real import_poll.target line on a refused enter_job
     expect(result.failed, 'at least this target failed').toBeGreaterThanOrEqual(1);
     const lines = out.join('').split('\n').filter(Boolean).map((l) => JSON.parse(l));
     const mine = lines.filter((l) => l.event === 'import_poll.target' && l.connection_id === a.t.connectionId);
-    expect(mine, 'exactly one import_poll.target line for the target').toHaveLength(1);
+    expect(mine, `exactly one import_poll.target line for the target; the lines were ${JSON.stringify(lines).slice(0, 600)}`).toHaveLength(1);
     expect(mine[0]).toMatchObject({ job: 'import_poll', entity_id: a.t.entityId, connection_id: a.t.connectionId, err: { type: (direct as Error).name, code: '42501' } });
     expect(Object.keys(mine[0].err).sort()).toEqual(['code', 'type']);
     expect(mine[0], 'nothing was dropped by the closed schema').not.toHaveProperty('dropped');
