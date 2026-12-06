@@ -53,3 +53,7 @@ S13.15 race (structure test reads for `openSync` + `fstatSync` + `readSync` only
 
 ## Verdict
 Acceptance criteria 1 to 5 each have a green test with a killed planted fault; criterion 6 (library decision) is seceng's, recorded in SECURITY §6.3. Signed off on the tests. Gate 3 for the build: the commands above, then pre-pr's own run by the lead.
+
+## Build review must-fixes (seceng B1, B2)
+- **B1** (`structure.test.ts`): the refusal is now one predicate, `wrongReads`, that adds `\bl?stat\(`, promises `open(`, and exactly one `openSync(` in `keyring.ts`. Nine planted texts are asserted caught (`statSync`, `fs.statSync`, `lstatSync`, `readFileSync`, `await stat`, `await lstat`, `fs.promises.stat`, a second `openSync` after `fstatSync`, promises `open`) beside a positive (the good shape passes). On the real `keyring.ts`, three edits (second `openSync`, `await stat(path)`, a `stat(path)` call) are each killed by the suite.
+- **B2** (`opener.test.ts`): prototype and class frozen; assigning `use`, `defineProperty` on `use`, adding a member to the constructor and replacing `toString` each throw `TypeError`; a second opener and the first still open. Red on the build as it stood (`Object.isFrozen(proto)` false). With both freeze lines added in a scratch edit: green. With only the prototype frozen: red (class not frozen). So the test asks for both lines.

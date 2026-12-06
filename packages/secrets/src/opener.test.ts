@@ -285,6 +285,20 @@ describe('S7.4 / R7.22: the opener exposes nothing but use, and is frozen', () =
     expect(Object.isExtensible(opener)).toBe(false);
     expect(Object.isSealed(opener)).toBe(true);
   });
+  // B2: code holding one opener must not be able to replace `use` for every opener through the prototype or the class.
+  it('the prototype and its constructor are frozen; assigning or defining on them throws TypeError; a second opener still opens', async () => {
+    const opener = await createOpener(bindingA, path);
+    const proto = Object.getPrototypeOf(opener) as { use: unknown; constructor: object };
+    expect(Object.isFrozen(proto)).toBe(true);
+    expect(Object.isFrozen(proto.constructor)).toBe(true);
+    expect(() => { proto.use = () => 1; }).toThrow(TypeError);
+    expect(() => Object.defineProperty(proto, 'use', { value: () => 1 })).toThrow(TypeError);
+    expect(() => { (proto.constructor as Record<string, unknown>).extra = 1; }).toThrow(TypeError);
+    expect(() => { (proto as Record<string, unknown>).toString = () => 'x'; }).toThrow(TypeError);
+    const second = await createOpener(bindingA, path);
+    await expect(second.use(await sealFor('after-attempts'), text)).resolves.toBe('after-attempts');
+    await expect(opener.use(await sealFor('first-too'), text)).resolves.toBe('first-too');
+  });
   it('after the failed overwrite use still works', async () => {
     const opener = await createOpener(bindingA, path);
     try { (opener as { use: unknown }).use = () => 'evil'; } catch { /* strict mode */ }
