@@ -28,3 +28,6 @@ Run: `pnpm exec vitest run -c tests/db/vitest.config.ts tests/db/import-tables.t
 
 ## (e) tests/db/import-link.test.ts (PATCH half)
 Not run in a container (no slot yet; the file seeds a connection and accounts through the 0037 tables, so it is red on the missing tables the same way the slice is, and then on the missing route). Written and type-checked only. The POST half and the refusal statuses for viewer, non-member, unknown ids and a cross-entity custodial account are held for the ruling's texts (listed at the foot of the file).
+
+## (d) apps/worker/src/jobs/import-poll.test.ts
+`pnpm --dir apps/worker exec vitest run src/jobs/import-poll.test.ts`: 12 red of 12. Reason: `buildJobs` returns no job named `import_poll` (`expected undefined to be defined`; every run case then fails on `undefined.run`). The stubs stand for the schedule read, withSystem, the opener and ingest; the db run of the same poll is tests/db/import-poll.test.ts (written after the slice is green).
