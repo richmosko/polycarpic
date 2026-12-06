@@ -228,7 +228,7 @@ describe.each([
   ['withAuthSession', 'auth', () => pool.authPool(), () => withAuthSession('t', boom)],
   ['withSignInTx', 'auth', () => pool.authPool(), () => withSignInTx(boom)],
   ['withContextFreeTx', 'auth', () => pool.authPool(), () => withContextFreeTx(boom)],
-  ['withSystem', 'worker', () => pool.workerPool(), () => withSystem('job', { entityId: 'e' }, boom)],
+  ['withSystem', 'worker', () => pool.workerPool(), () => withSystem('job', { entityId: 'e' }, new Uint8Array(32), boom)],
   ['withOperatorTx', 'operator', () => pool.operatorPool(), () => withOperatorTx(boom)],
 ] as const)('the channel label for %s', (_kind, label, getPool, call) => {
   it(`is ${label}, once, and release gets the raw ROLLBACK error`, async () => {
