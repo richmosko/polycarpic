@@ -114,3 +114,7 @@ Principal's decision 12 (2026-12-06), the restore drill: option A. This loop's g
 ### @team-lead — 2026-12-06
 
 Decision 13 (Principal, 2026-12-06): general multi-line entries, in this loop. An import entry is locked bank lines (one per bank transaction, never merged) plus the manager's own lines (one or more; each its own account, side, amount, memo; mixed sides allowed), tied only by debits = credits. "Group" is the same dialog with more than one bank line. This replaces "one offsetting account per draft" and "one bank line per bank account". The lead's earlier pick "split filed" is withdrawn: it was the Principal's call and was not put to them. Estimate +$40 to $60 (about $295 to $315 for the loop). Design, ruling addendum and seceng addendum follow before the build starts.
+
+### @team-lead — 2026-12-06
+
+Decision 14 (Principal, 2026-12-06): option A. A saved draft with more than one manager's line posts only from the dialog, where every line is visible. Inline Post and Post selected take one-line drafts only; a multi-line row in a bulk request is skipped as needs review and no entry is written. Reason: the list shows one account per row, so another manager could otherwise post lines they never saw, under their own name. Lead's pick that follows: a draft's working lines are deleted at post, the draft keeps the saver as its actor (seceng test 28), and the deleting mechanism is seceng's to accept.
