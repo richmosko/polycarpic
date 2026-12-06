@@ -412,3 +412,17 @@ All nine moves are additions the build names, and none loosens a pin. My grant r
     - **Who can fire them:** only `poly_app`, in a `session` transaction. `poly_app` alone inserts `provider_connection` (step-up through `recent_auth_ok`) and alone updates `custodial_account_id`; the worker holds neither privilege (RC3). So a `system:*` actor never reaches them.
     - The CASE maps `signup`, `auth` and `session` to `user`, and any other kind to itself. A `web` kind cannot arrive, because the insert policy requires a `session` marker, so the gap from `audit_membership`'s `web` → `user` is harmless.
     - **Pins to hold:** the R8 list entry; owner, `prosecdef` and `proconfig` beside the other definers; no EXECUTE grantee (row 6's snapshot shows only the owner's own); and the K11 and K24 payload tests already in `import-link` and `import-policies`.
+
+**The `poly_authz` narrowing, measured: it fails, so the table-level SELECT stays (per the condition above).**
+- With `poly_authz`'s SELECT on `provider_connection` limited to the seven columns, `SELECT xmin` fails with 42501. System columns need table-level SELECT. So `mint_job_grant`'s `c.xmin = pg_current_xact_id()` check is refused, and `import-link-post` goes 9 red of 27. The builder reverted it, and nothing was pushed.
+- **The residual: small, and not worth an issue of its own.**
+  - `poly_authz` is NOLOGIN. To become it, you need SQL as `poly_migrator` (which holds SET on it and already owns the schema), or a bug in a `poly_authz` definer that returns the columns.
+  - What it then gains is the four sealed credential columns. They are inert without the worker's keyring, which is not in the database.
+  - `poly_worker` (K13, its own row) and `poly_backup` (T-89, every row) already read the same blobs.
+  - The added reach is nil beyond what T-30 and T-89 name.
+- **The form I would rule later:**
+  - Add a column `created_xid xid8 NOT NULL DEFAULT pg_catalog.pg_current_xact_id()` on `provider_connection`, with no INSERT or UPDATE grant on it for any login role, so the default cannot be overridden.
+  - `mint_job_grant` then checks `c.created_xid = pg_catalog.pg_current_xact_id()` in place of `xmin`.
+  - `poly_authz`'s SELECT can then be the seven columns plus `created_xid`.
+  - The cost: one column, one changed line in the definer, one grant line, and the pins that move with them (`02_rls_catalog` col_allow, `import-grants`). That is under 0.1 loop-day (unmeasured).
+  - **Where:** fold it into POLY-194, which next changes `provider_connection` (relink); not a new issue. The lead files it there as one comment.
