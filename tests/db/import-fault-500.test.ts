@@ -13,8 +13,8 @@ import { seedAccount, seedConnection } from './helpers/import';
 import { clearLog, grantsMinted, logLines, noteRandom, rawLog, webErrors, logStream } from './helpers/web-log';
 import { refusal, refused } from './helpers/web-api';
 
-vi.mock('@poly/config/log', async (orig) => {
-  const m = await orig<typeof import('@poly/config/log')>();
+vi.mock('../../packages/config/src/log.ts', async (orig) => {
+  const m = await orig<typeof import('../../packages/config/src/log.ts')>();
   return { ...m, createLogger: (o: Parameters<typeof m.createLogger>[0]) => m.createLogger({ ...o, stream: logStream() }) };
 });
 // Records the grants the link route draws (32 random bytes), so the log can be searched for them; the real function still runs.
