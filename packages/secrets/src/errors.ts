@@ -3,7 +3,7 @@
 
 export class BindingInvalid extends Error {
   override name = 'BindingInvalid';
-  constructor(field: 'connection_id' | 'entity_id' | 'provider' | 'key_id' | 'alg_version') {
+  constructor(field: 'purpose' | 'connection_id' | 'entity_id' | 'provider' | 'key_id' | 'alg_version') {
     super(`the credential binding is invalid: ${field}`);
   }
 }

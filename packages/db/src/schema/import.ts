@@ -1,0 +1,155 @@
+// The import tables (ARCH §3.1; POLY-64 ruling §1.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY, policies, grants,
+// functions and triggers are hand-written in 0038_import_rules.sql. app.job_grant lives in the app schema and no login role holds a privilege on it.
+import { sql } from 'drizzle-orm';
+import { boolean, check, customType, date, foreignKey, index, integer, jsonb, numeric, pgSchema, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { user } from './auth.ts';
+import { custodialAccount } from './ledger.ts';
+import { entity } from './tenancy.ts';
+
+const appSchema = pgSchema('app');
+const tstz = (name: string) => timestamp(name, { withTimezone: true });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+export const providerConnection = pgTable(
+  'provider_connection',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull().references(() => entity.id),
+    createdAt: tstz('created_at').defaultNow().notNull(),
+    provider: text('provider').notNull(),
+    sourceType: text('source_type').notNull(),
+    // RC1: the link's user is the marker's, never a parameter; poly_app holds no INSERT on this column.
+    linkedByUserId: uuid('linked_by_user_id').notNull().default(sql`app.current_user_id()`),
+    linkHealth: text('link_health').notNull().default('ok'),
+    enc: bytea('enc'),
+    ciphertext: bytea('ciphertext'),
+    keyId: text('key_id'),
+    algVersion: integer('alg_version'),
+  },
+  (t) => [
+    foreignKey({ name: 'provider_connection_linked_by_user_id_fkey', columns: [t.linkedByUserId], foreignColumns: [user.id] }),
+    unique('provider_connection_entity_id_id_key').on(t.entityId, t.id),
+    check('provider_connection_provider_check', sql`${t.provider} ~ '^[a-z][a-z0-9-]{0,31}$'`),
+    check('provider_connection_source_type_check', sql`${t.sourceType} IN ('aggregator','broker_api','file','manual')`),
+    check('provider_connection_link_health_check', sql`${t.linkHealth} IN ('ok','token_expired','principal_invalid','stale')`),
+    check(
+      'provider_connection_credential_check',
+      sql`(${t.enc} IS NULL) = (${t.ciphertext} IS NULL) AND (${t.enc} IS NULL) = (${t.keyId} IS NULL) AND (${t.enc} IS NULL) = (${t.algVersion} IS NULL)`,
+    ),
+    check('provider_connection_no_credential_check', sql`(${t.sourceType} NOT IN ('file','manual') AND ${t.provider} <> 'fake') OR ${t.enc} IS NULL`),
+  ],
+).enableRLS();
+
+export const providerAccount = pgTable(
+  'provider_account',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    providerAccountRef: text('provider_account_ref').notNull(),
+    name: text('name').notNull(),
+    numberMask: text('number_mask'),
+    tracked: boolean('tracked').notNull().default(true),
+    custodialAccountId: uuid('custodial_account_id'),
+  },
+  (t) => [
+    foreignKey({ name: 'provider_account_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }).onDelete('cascade'),
+    foreignKey({ name: 'provider_account_custodial_fk', columns: [t.entityId, t.custodialAccountId], foreignColumns: [custodialAccount.entityId, custodialAccount.id] }),
+    unique('provider_account_connection_id_ref_key').on(t.connectionId, t.providerAccountRef),
+    unique('provider_account_entity_id_connection_id_id_key').on(t.entityId, t.connectionId, t.id),
+    check('provider_account_ref_check', sql`char_length(${t.providerAccountRef}) BETWEEN 1 AND 200`),
+    check('provider_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 80`),
+    check('provider_account_number_mask_check', sql`${t.numberMask} ~ '^[0-9A-Z]{4}$'`),
+  ],
+).enableRLS();
+
+export const importBatch = pgTable(
+  'import_batch',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    status: text('status').notNull(),
+    startedAt: tstz('started_at').defaultNow().notNull(),
+    finishedAt: tstz('finished_at'),
+    rangeFrom: date('range_from', { mode: 'string' }).notNull(),
+    rangeTo: date('range_to', { mode: 'string' }).notNull(),
+    inserted: integer('inserted').notNull().default(0),
+    duplicate: integer('duplicate').notNull().default(0),
+    needsCategory: integer('needs_category').notNull().default(0),
+  },
+  (t) => [
+    foreignKey({ name: 'import_batch_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }),
+    unique('import_batch_entity_id_connection_id_id_key').on(t.entityId, t.connectionId, t.id),
+    check('import_batch_status_check', sql`${t.status} IN ('running','done','failed')`),
+    check('import_batch_counts_check', sql`${t.inserted} >= 0 AND ${t.duplicate} >= 0 AND ${t.needsCategory} >= 0`),
+  ],
+).enableRLS();
+
+export const rawTransaction = pgTable(
+  'raw_transaction',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    batchId: uuid('batch_id').notNull(),
+    providerAccountId: uuid('provider_account_id').notNull(),
+    postedDate: date('posted_date', { mode: 'string' }).notNull(),
+    amount: numeric('amount', { precision: 20, scale: 4, mode: 'string' }).notNull(),
+    currency: text('currency').notNull(),
+    payee: text('payee').notNull(),
+    memo: text('memo'),
+    providerTxnId: text('provider_txn_id'),
+    dedupHash: bytea('dedup_hash').notNull(),
+    status: text('status').notNull().default('draft'),
+  },
+  (t) => [
+    foreignKey({ name: 'raw_transaction_account_fk', columns: [t.entityId, t.connectionId, t.providerAccountId], foreignColumns: [providerAccount.entityId, providerAccount.connectionId, providerAccount.id] }),
+    foreignKey({ name: 'raw_transaction_batch_fk', columns: [t.entityId, t.connectionId, t.batchId], foreignColumns: [importBatch.entityId, importBatch.connectionId, importBatch.id] }),
+    unique('raw_transaction_entity_id_dedup_hash_key').on(t.entityId, t.dedupHash),
+    unique('raw_transaction_entity_id_id_key').on(t.entityId, t.id),
+    index('raw_transaction_batch_idx').on(t.entityId, t.batchId),
+    check('raw_transaction_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check('raw_transaction_amount_nan_check', sql`${t.amount} <> 'NaN'`),
+    check('raw_transaction_posted_date_check', sql`isfinite(${t.postedDate})`),
+    check('raw_transaction_payee_check', sql`char_length(${t.payee}) <= 200`),
+    check('raw_transaction_memo_check', sql`char_length(${t.memo}) <= 500`),
+    check('raw_transaction_provider_txn_id_check', sql`char_length(${t.providerTxnId}) <= 200`),
+    check('raw_transaction_dedup_hash_check', sql`octet_length(${t.dedupHash}) = 32`),
+    check('raw_transaction_status_check', sql`${t.status} IN ('draft','posted')`),
+  ],
+).enableRLS();
+
+export const rawTransactionPayload = pgTable(
+  'raw_transaction_payload',
+  {
+    rawTransactionId: uuid('raw_transaction_id').primaryKey(),
+    entityId: uuid('entity_id').notNull(),
+    payload: jsonb('payload').notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'raw_transaction_payload_raw_fk', columns: [t.entityId, t.rawTransactionId], foreignColumns: [rawTransaction.entityId, rawTransaction.id] }),
+    check('raw_transaction_payload_size_check', sql`pg_column_size(${t.payload}) <= 65536`),
+  ],
+).enableRLS();
+
+// K4, K8, D2: one grant per connection this loop. No login role holds a privilege; the definers' owner reads and writes it.
+export const jobGrant = appSchema.table(
+  'job_grant',
+  {
+    connectionId: uuid('connection_id').primaryKey(),
+    entityId: uuid('entity_id').notNull(),
+    jobs: text('jobs').array().notNull(),
+    grantHash: bytea('grant_hash').notNull(),
+    enc: bytea('enc').notNull(),
+    ciphertext: bytea('ciphertext').notNull(),
+    keyId: text('key_id').notNull(),
+    algVersion: integer('alg_version').notNull(),
+    createdAt: tstz('created_at').defaultNow().notNull(),
+    revokedAt: tstz('revoked_at'),
+  },
+  (t) => [
+    foreignKey({ name: 'job_grant_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }).onDelete('cascade'),
+    check('job_grant_hash_check', sql`octet_length(${t.grantHash}) = 32`),
+  ],
+).enableRLS();

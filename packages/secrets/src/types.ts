@@ -1,4 +1,6 @@
-export type Binding = { connection_id: string; entity_id: string; provider: string };
+export type Purpose = 'credential' | 'job_grant';
+
+export type Binding = { purpose: Purpose; connection_id: string; entity_id: string; provider: string };
 
 export type Recipient = { key_id: string; publicKey: Uint8Array };
 
