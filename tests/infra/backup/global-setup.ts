@@ -58,5 +58,5 @@ export default async function setup() {
     teardown();
     throw e;
   }
-  return () => { if (fake) fake.stop(); if (s) s.down(); };
+  return () => { if (s) s.compose('unpause', 'postgres'); if (fake) fake.stop(); if (s) s.down(); }; // POLY-64 A2: a killed uploader file cannot leave the stack frozen
 }

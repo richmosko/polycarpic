@@ -1,16 +1,32 @@
 // POLY-99 R4 and T3-T8, T14 (the uploader). The rendered `uploader` service against fake-b2 (R11). Each security-bearing behaviour has a
 // mutant copy of upload.sh, or a variant mount, that the same check flags (the RED ON THE FAULT tests).
 import { readFileSync } from 'node:fs';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { APP_KEY, BUCKET, INSTANCE, KEY_ID, PROJECT, TOOLS, attach, mutate, sh, type Stack } from './stack.ts';
 import { type Fake, UP, attachFake, plantSpool, runUploader, setName, sha256Of, uploaderDuring, verifiedLines, walName, writeConf } from './uploader.ts';
 
 let s: Stack;
 let fake: Fake;
 let setupError: string | null = null;
+// POLY-64 (qa, security-review.md b39f6b11 A1-A3): the stack's Postgres runs the prod config (archive_timeout 300 s) and its archive_command writes a REAL segment into the wal spool the
+// tests plant into and the uploader reads. On two PR runs one landed between clearSpool() and the uploader run (R4 at :42, the WAL-forms test at :110). This file therefore runs with the
+// container paused (cgroup freezer: no archive_command can start or finish), and no test's assertion, name filter or archiving proof changes.
+const pgId = () => s.compose('ps', '-q', 'postgres').out.trim();
+const isPaused = () => sh('docker', ['inspect', '-f', '{{.State.Paused}}', pgId()]).out.trim() === 'true';
+function quiesce(): void {
+  s.compose('unpause', 'postgres'); // an earlier crashed run may have left it paused; "not paused" is ignored
+  for (const deadline = Date.now() + 30_000; s.ls('wal', true).length > 0; sh('sleep', ['1'])) {
+    if (Date.now() > deadline) throw new Error('quiesce: an archive is still in flight');
+  }
+  const p = s.compose('pause', 'postgres');
+  if (p.code !== 0) throw new Error(`quiesce: pause failed: ${p.err}`);
+  if (!isPaused()) throw new Error('quiesce: postgres is not paused');
+}
 beforeAll(() => {
   try { s = attach(); fake = attachFake(); } catch (e) { setupError = String((e as Error).message); }
+  if (!setupError) quiesce(); // fail closed: a file that cannot quiesce does not run
 });
+afterAll(() => { if (s) s.compose('unpause', 'postgres'); }); // the global teardown unpauses too
 beforeEach(() => {
   if (setupError) throw new Error(setupError);
   fake.reset(); s.clearSpool();
@@ -330,5 +346,32 @@ describe('T14: the uploader cannot change the spool', () => {
       sh('docker', ['run', '--rm', '-v', `${rwx}:/v`, '--entrypoint', 'bash', TOOLS, '-c', 'setfacl -m u:10005:rwx /v']);
       expect(run(rwx, 'touch /spool/dump/new && echo created').out).toContain('created');
     } finally { sh('docker', ['volume', 'rm', '-f', rwx]); }
+  });
+});
+
+describe('the archiver is quiesced for this file (POLY-64: a live archive_command put a real segment into the asserted set on two PR runs)', () => {
+  it('Postgres is paused: the container reports Paused and refuses exec, so no archive_command can run into the spool', () => {
+    expect(isPaused()).toBe(true);
+    const x = sh('docker', ['exec', pgId(), 'true']);
+    expect(x.code).not.toBe(0);
+    expect(x.err).toMatch(/paused/i);
+  });
+  it('RED ON THE FAULT: with Postgres running, one write and one pg_switch_wal put a real wal-<major>-<id>-<segment>.age into the wal spool within 60 s; the file is re-quiesced and the spool cleared after [red if: the contamination path were not real]', () => {
+    s.compose('unpause', 'postgres');
+    try {
+      s.superSql('SELECT txid_current()'); // a write first: pg_switch_wal() on an idle cluster switches nothing
+      s.superSql('SELECT pg_switch_wal()');
+      let real: string[] = [];
+      for (let i = 0; i < 60 && real.length === 0; i++) {
+        real = s.ls('wal').filter((n) => /^wal-[0-9]+-[0-9]+-[0-9A-F]{24}\.age$/.test(n));
+        if (real.length === 0) sh('sleep', ['1']);
+      }
+      expect(real.length, 'a real segment reached the spool the tests assert on').toBeGreaterThan(0);
+    } finally {
+      quiesce();
+      s.clearSpool();
+    }
+    expect(isPaused()).toBe(true);
+    expect(s.ls('wal')).toEqual([]);
   });
 });
