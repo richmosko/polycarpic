@@ -35,7 +35,7 @@ $$;
 -- ---------------------------------------------------------------- K1: the table
 SELECT has_table('app', 'tx_identity', 'app.tx_identity exists (mutation: migration 0011 absent)');
 SELECT is((SELECT string_agg(column_name || ':' || data_type || ':' || is_nullable, ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'tx_identity'),
-  'xid:xid8:NO,user_id:uuid:NO,session_id:uuid:YES,kind:text:NO,created_at:timestamp with time zone:NO', 'K1: columns xid8, user_id, session_id (null), kind, created_at, in this order');
+  'xid:xid8:NO,user_id:uuid:NO,session_id:uuid:YES,kind:text:NO,created_at:timestamp with time zone:NO,job_entity_id:uuid:YES,job_connection_id:uuid:YES', 'K1: columns xid8, user_id, session_id (null), kind, created_at, in this order, then POLY-64 K12: job_entity_id, job_connection_id (null)');
 SELECT is((SELECT array_agg(a.attname::text) FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey) WHERE i.indrelid = 'app.tx_identity'::regclass AND i.indisprimary), ARRAY['xid'], 'K1: xid is the primary key (a second marker per transaction stays impossible)');
 SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conrelid = 'app.tx_identity'::regclass AND contype = 'f'), 0, 'R1: no foreign key (it would lock the user row on every request)');
 SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conrelid = 'app.tx_identity'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) ~ 'session' AND NOT pg_get_constraintdef(oid) ~ 'web' AND pg_get_constraintdef(oid) ~ 'signup' AND pg_get_constraintdef(oid) ~ 'system:'), 1, 'R1: a CHECK limits kind to signup, auth, session and system:<job> (no web since POLY-149)');
