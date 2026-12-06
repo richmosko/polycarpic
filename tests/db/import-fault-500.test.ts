@@ -11,7 +11,7 @@ import { cloneMigrated, dbEnv } from './helpers/api';
 import { must } from './helpers/sql';
 import { seedAccount, seedConnection } from './helpers/import';
 import { clearLog, grantsMinted, logLines, noteRandom, rawLog, webErrors, logStream } from './helpers/web-log';
-import { lastThrown, refusal, refused } from './helpers/web-api';
+import { refusal, refused } from './helpers/web-api';
 
 vi.mock('../../packages/config/src/log.ts', async (orig) => {
   const m = await orig<typeof import('../../packages/config/src/log.ts')>();
@@ -65,7 +65,7 @@ const rows = (e: string) => JSON.stringify([
 ]);
 /** item 7 amendment (security-review.md @ 3dd4959d): the thrown error has no code of its own and its cause carries the SQLSTATE, so the logged code is the logger's lift, not a top-level code. */
 function expectLifted(line: Record<string, any>): void {
-  const err = lastThrown() as (Error & { code?: unknown; cause?: unknown }) | undefined;
+  const err = w.lastThrown() as (Error & { code?: unknown; cause?: unknown }) | undefined;
   expect(err, 'the route threw').toBeInstanceOf(Error);
   expect(err!.code, "the thrown error's own code is undefined").toBeUndefined();
   expect((err!.cause as { code?: unknown } | undefined)?.code, "its cause's code is 42501").toBe('42501');
