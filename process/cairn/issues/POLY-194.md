@@ -23,3 +23,9 @@ The screens and jobs for managing a provider connection: the connect dialog (dis
 - [ ] The import schedule is set per entity and the worker follows it.
 - [ ] A viewer sees connections and their state but no link, unlink or sync control.
 - [ ] The dialog and controls are designed first (ux-designer).
+
+## Comments
+
+### @team-lead — 2026-12-06
+
+Carried from POLY-64 (seceng, `process/cairn/reviews/POLY-64/security-review.md` @ 0f6580fe, and the F2 section's D2). (1) The permission-matrix rows unlink-connection and relink-token stay inactive in `packages/tenancy/permission-matrix.json` behind `requires: app.unlink_connection` / `app.relink_connection`. This issue creates exactly those functions, or changes `requires` in the same commit. (2) `app.job_grant` is keyed on `connection_id` in POLY-64, so a relink cannot keep a revoked grant row beside a new one; this issue decides the key and whether revoked rows are kept. (3) The hourly `import_poll` interval was ruled for the fake source only; this issue owns the schedule.
