@@ -251,3 +251,66 @@ This design accepts none on its own. Two points could turn into one if the rulin
 - **If K7 or K9 lets the grant become a JS string:** that extends R-43's mechanism, a string that cannot be wiped, to grants. The reach is someone who reads the worker's memory, and that person already holds the keyring. The stronger option, bytes end to end, costs nothing here, so it is a condition, not a risk.
 
 The SECURITY text (§4.4, C-60's scoped grants, §11's narrowed worker reach, and §4.2.1's `linked_account` renamed to `provider_account`) waits for the ruling, as briefed.
+
+## Addendum A1: the architect's F1, F2 and draft leans (draft at base d9add2e8, §0 to §2)
+
+Where this addendum and K1 to K27 differ, this addendum holds.
+
+- **F1: adopted.** It is K12. Add one clause: `job_connection_id` is NOT NULL when the kind is `system:import_poll`.
+- **F2: adopted, under these conditions.**
+  - **K28.** `app.current_user_id()` returns NULL when the marker's kind matches `^system:`, and is unchanged for `web` and `signup`. `current_session_id()` is already NULL for a job.
+    - Effect: under a job marker, every policy and definer keyed on `current_user_id`, `has_role` or `visible_entities` gives nothing. That covers the 23 migration files that call it.
+    - Where that NULL would refuse, it now refuses for jobs too, and fails closed. Examples: `seat_creator`, the 0013 step-up and second-step guards, 0019:250, 0021:269/390, 0027:495 and 0034:223.
+  - **K29. The guards F2 opens.** Some guards treat a NULL user as meaning "no identity: the operator or sign-in path". Under F2 a job marker passes them:
+    - `enter_new_user` (0007:33);
+    - `claim_invitations` (0007:58, 0023:235, 0025:22, 0031:584);
+    - `issue_operator_invitation` (0009:39/83, 0031:858) and the `invitation_operator_issue` policy (0009:15, `TO poly_govern`);
+    - `reset_second_step` (0013:542, 0016:167, 0026:25, 0027:57);
+    - the triggers `sync_second_step` (0013:331) and `require_enrolled_inviter` (0013:426), which skip their check when the user is NULL.
+    
+    Reachability today: `poly_worker` holds EXECUTE on none of these functions. Its EXECUTE set is the snapshot in `grants.ts` (lines 277–288, plus `arm_invitation` at line 73), and none of those bodies tests the user for NULL. The two triggers fire on `user`, `two_factor` and `invitation`, none of which `poly_worker` can write. So **F2 opens nothing reachable now.** The conditions:
+    - (a) a pgTAP pin: `poly_worker` holds no EXECUTE on any function listed above;
+    - (b) the exact `grants.ts` snapshot stays the review point for any new worker grant;
+    - (c) SECURITY gains the rule that a new "no identity" guard tests that no marker row exists, never that `current_user_id()` is NULL. I write that text after the ruling.
+  - **K30. `app.job_scope()`.** An invoker function, EXECUTE `poly_worker` only, which `poly_app` cannot call. It returns `(principal, entity_id, connection_id, job)` from the marker **only while the principal currently holds manager or owner on `job_entity_id`**, checked on each call. Otherwise, and outside a job marker, it returns NULL. The C-60 mid-run check (wrong build 13) therefore lives in `job_scope`.
+    - **No three-argument `has_role(user, entity, role)`.** If any role that `poly_app` can reach held EXECUTE on one, it would answer "does user X hold role R on entity E?" for any X, a membership oracle. K13's `app.has_role(entity_id,'manager')` term is replaced by `job_scope()` being non-null with a matching entity_id and connection_id.
+  - **K31. K14 stays in force alongside F2.** The draft says `poly_worker` "has no other tenant grant" (unmeasured). That is wrong: it holds SELECT on `entity`, `membership`, `audit_event`, `notification`, nine `invitation` columns and `entity_type` (`grants.ts` lines 263–297). Each guard gets a case that isolates it:
+    - F2: under a valid `import_poll` marker, `SELECT app.current_user_id()` is NULL, `app.visible_entities()` is `{}`, and `app.has_role(E,'viewer')` is false. The positive twin is the same three calls through `withSession` as the linker.
+    - K14: `has_table_privilege('poly_worker', t, 'SELECT')` is false for those five tables.
+    - **On the draft's "measured needed":** `poly_worker` holds no grant on `journal_entry` or `custodial_account`, so a job marker gets 42501 there today, not rows. The red-today evidence is the five tables above, read as the linker's rows under a seeded `job_targets`.
+  - **K32. POLY-109's verifier and the tax freeze are affected, by design.** Neither inherits any reach. Each issue adds its job name to K1's list, a `poly_worker` grant on exactly the tables it touches, and policies keyed on `(app.job_scope()).job = '<name>' AND entity_id = (app.job_scope()).entity_id`. Each comes to seceng at that issue's ruling. Any `audit_event` a job writes takes `actor_user_id` from `job_scope().principal`, because under F2 `current_user_id()` is NULL. That applies to POLY-193's producers too.
+- **S1 text.** Keep K1's distinct `job <name> requires a connection`. The draft's single `job grant refused` cannot show that the allowlist check fired rather than a grant lookup that found nothing, so it fails the brief's isolating-case rule.
+- **S3: K5 stands.** The draft's lean, `provider = 'job-grant:' + provider`, does not pass `aad.ts`'s grammar `^[a-z][a-z0-9-]{0,31}$`:
+  - the colon is refused;
+  - `job-grant:` plus a 31-character provider is 41 characters;
+  - every grant seal would therefore throw `BindingInvalid('provider')`.
+  
+  Making it work means changing `packages/secrets` anyway. The KAT is not affected by K5 either way: `kat.test.ts` calls the suite, not `encodeAad`.
+- **The grant parameter: K9 stands, as `p_grant bytea` of 32 bytes.** The draft's `text` with `convert_to(...,'UTF8')` makes the worker hold the grant as a JS string (R-43). The digest is `sha256(p_grant)`.
+- **`app.job_grant` through definers only: adopted.** It replaces K4's `poly_app` column SELECT and K15's INSERT policy. **K33.** `app.mint_job_grant` (owner `poly_authz`, `search_path ''`, EXECUTE `poly_app` only) refuses unless all of these hold:
+  - it is called on its own (the exact-call check);
+  - the marker's kind is `web`;
+  - `app.has_role(entity,'manager')`;
+  - `app.step_up_fresh()`;
+  - the connection's `linked_by_user_id = app.current_user_id()`;
+  - the connection was inserted by this transaction (`xmin` is the current xid);
+  - the hash and the sealed columns are well formed.
+  
+  `jobs` is set inside the definer to `{import_poll}` and never taken from the caller.
+- **`raw_transaction_payload` as a separate table: adopted** (draft §1.3). It meets K15.
+  - **K17 and K27 are revised:** viewers may read `raw_transaction` and its `dedup_hash`, because its inputs are columns that viewers already read.
+  - The hash must take **no input from `raw_transaction_payload`**, nor from any field a viewer cannot read. If it did, the hash would brute-force a payload-only field.
+- **Worker writes to `provider_account`: adopted for INSERT and for UPDATE of `name` only.** `tracked` and `custodial_account_id` are never writable by `poly_worker`: a worker that could change the mapping could redirect where bank data posts, and the mapping is a manager's decision (§4.2.1). The pin: an UPDATE of `custodial_account_id` under a valid marker gives 42501 `permission denied for table provider_account`.
+- **The fake source's credential columns are NULL, by CHECK: adopted.** The S3 swap tests seed a non-fake connection directly, as the superuser, with test-time keys.
+
+Exact texts added:
+
+| Where | Case | SQLSTATE | Message |
+|---|---|---|---|
+| `mint_job_grant` | not called on its own | 42501 | `an identity definer must be called on its own` |
+| `mint_job_grant` | stale step-up | 42501 | `step_up_required` |
+| `mint_job_grant` | any other precondition (not a web marker, below manager, not the linker, connection not from this transaction, malformed input) | 42501 | `job grant mint refused` |
+| `mint_job_grant` | second mint for the connection | 23505 | `duplicate key value violates unique constraint "job_grant_pkey"` |
+| `mint_job_grant` | as `poly_worker` | 42501 | `permission denied for function mint_job_grant` |
+| `job_scope` | as `poly_app` | 42501 | `permission denied for function job_scope` |
+| worker UPDATE of `provider_account.custodial_account_id` or `tracked` | | 42501 | `permission denied for table provider_account` |
