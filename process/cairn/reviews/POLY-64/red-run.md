@@ -65,3 +65,4 @@ Not run in a container (no slot yet; the file seeds a connection and accounts th
 - Not yet exercised on a green build: the one-web.error-line key check, the grant/hash log scan (positive control planted, grant recorded through a wrapper on node:crypto randomBytes), the viewer/unknown-entity/foreign-custodial twins.
 - Harness: web-api.ts now answers a thrown route error through the real handleError (Kit does this; handle alone did not), and web-log.ts captures the real logger output via vi.mock of createLogger in the test file.
 - After the second-batch pins (627ed6d3): pgTAP 15 files, 766 ok, 0 not ok; full tests/db 101 files, 2868 passed, 1 skipped.
+- Bundle scan after the .map filter (aaad3c86): the planted-import case (a server file importing @poly/secrets/open) still shows the scan red, and the real-build case is green; tests/ci/audit-exemption.test.ts 9 of 9 on a fresh web build. The planted case runs through the same filter, so this is its re-show.
