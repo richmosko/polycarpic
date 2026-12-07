@@ -531,6 +531,18 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
     }
   });
 
+  it('POLY-109: a run with only --target, --domain and --alert-email leaves edge.env, the host env files and the mail files byte for byte', () => {
+    const only = HOSTRUN.replace(/ --bind-addr \S+ --staging-allow \S+ --acme-email \S+ --alert-email \S+/, ' --alert-email new@example.com');
+    expect(only).toMatch(/--domain \S+ --alert-email new@example\.com$/);
+    const sums = 'sha256sum /etc/polycarpic/{edge,host,staging-host,mail,staging-mail}.env';
+    const r = run(`${sums}; echo ==; ${only} >/dev/null 2>&1; echo "rc=$?"; echo ==; ${sums}; echo ==; cat /etc/polycarpic/staging-alert.env`, { image: HOST });
+    const [before, rc, after, alert] = r.out.split('==').map((x) => x.trim());
+    expect(rc).toBe('rc=0');
+    expect(before!.split('\n')).toHaveLength(5);
+    expect(after).toBe(before);
+    expect(alert).toBe('OPERATOR_ALERT_EMAIL="new@example.com"'); // the run did write: unchanged sums are not a run that did nothing
+  });
+
   it('host.env is rewritten only when a value differs', () => {
     const r = run(`cd /etc/polycarpic; stat -c %Y staging-host.env > /tmp/m1; sed -i 's/^TLS_MODE=.*/TLS_MODE=wrong/' host.env; sleep 1.1; ${HOSTRUN} >/dev/null 2>&1; grep ^TLS_MODE host.env; stat -c %Y staging-host.env | diff - /tmp/m1 && echo UNTOUCHED`, { image: HOST });
     expect(r.out).toMatch(/TLS_MODE=real-domain/);
