@@ -114,7 +114,7 @@ describe('K13: the worker reads and writes only the marker\'s own entity AND con
     expect(await refusal(asJob(ins(E, C2))), 'another connection, same entity').toEqual(rls('import_batch'));
     expect(await refusal(asJob(ins(E2, C3))), 'another entity').toEqual(rls('import_batch'));
   });
-  // The worker's INSERT names no status: the column default is 'draft' and the worker holds no INSERT on status (K13, RC3 spirit); the ruling is silent, so no refusal is pinned.
+  // The worker's INSERT names no status: the column default is 'unposted' and the worker holds no INSERT on status (K13, RC3 spirit); the ruling is silent, so no refusal is pinned.
   // Wrong build 6 (the composite FK): a raw row under connection C1 that points at C2's provider_account is refused by the FK, a different error from RLS.
   it('INSERT into raw_transaction: C1 with its own account is accepted; the scope fault (C2) is an RLS 42501; the FK fault (C1 with C2\'s account) is 23503 [red if: the scope is by entity, or the FK is by account id alone]', async () => {
     const ins = (e: string, c: string, b: string, pa: string, h: number) => (q: any) => q(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash)

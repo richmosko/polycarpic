@@ -37,7 +37,7 @@ export type RawOpts = { date?: string; amount?: string; payee?: string; txnId?: 
 export function rawInsertSql(entity: string, connection: string, batch: string, account: string, h: number, o: RawOpts = {}): string {
   return `INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash, status)
     VALUES ('${entity}', '${connection}', '${batch}', '${account}', DATE '${o.date ?? '2026-01-05'}', ${o.amount ?? '-12.5000'}, 'USD', '${o.payee ?? 'Cafe'}', '',
-      ${o.txnId === undefined || o.txnId === null ? 'NULL' : `'${o.txnId}'`}, ${hash(h)}, '${o.status ?? 'draft'}')
+      ${o.txnId === undefined || o.txnId === null ? 'NULL' : `'${o.txnId}'`}, ${hash(h)}, '${o.status ?? 'unposted'}')
     ON CONFLICT (entity_id, dedup_hash) DO NOTHING RETURNING id`;
 }
 /** Superuser: insert a raw row and return its id, or null when the conflict clause skipped it. */

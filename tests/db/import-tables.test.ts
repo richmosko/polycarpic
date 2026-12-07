@@ -183,16 +183,16 @@ describe('K20 and RC7: the linker cannot be hard-deleted', () => {
 describe('raw_transaction columns', () => {
   type V = { hash?: string; currency?: string; status?: string; payee?: string };
   const raw = (v: V = {}) => sql(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash, status)
-    VALUES ('${E}', '${C}', '${B}', '${PA}', DATE '2026-01-05', 1, '${v.currency ?? 'USD'}', '${v.payee ?? 'p'}', ${v.hash ?? hash(250)}, '${v.status ?? 'draft'}')`);
+    VALUES ('${E}', '${C}', '${B}', '${PA}', DATE '2026-01-05', 1, '${v.currency ?? 'USD'}', '${v.payee ?? 'p'}', ${v.hash ?? hash(250)}, '${v.status ?? 'unposted'}')`);
   const clear = () => must(`DELETE FROM public.raw_transaction WHERE dedup_hash = ${hash(250)}`, db);
   it('positive: the base row is accepted', () => {
     expect(raw().ok).toBe(true);
     clear();
   });
   // Mutant: a CHECK dropped. Each case differs from the accepted base row in exactly one value.
-  it('dedup_hash must be 32 bytes; currency three upper-case letters; status draft or posted; payee at most 200: each refused 23514', () => {
+  it('dedup_hash must be 32 bytes; currency three upper-case letters; status unposted or posted; payee at most 200: each refused 23514', () => {
     const bad: [string, V][] = [
-      ['hash of 31 bytes', { hash: `decode(repeat('ab', 31), 'hex')` }], ['currency usd', { currency: 'usd' }], ['status pending', { status: 'pending' }],
+      ['hash of 31 bytes', { hash: `decode(repeat('ab', 31), 'hex')` }], ['currency usd', { currency: 'usd' }], ['status pending', { status: 'pending' }], ['status draft (renamed, D55)', { status: 'draft' }],
       ['payee of 201', { payee: 'x'.repeat(201) }],
     ];
     for (const [label, v] of bad) {
