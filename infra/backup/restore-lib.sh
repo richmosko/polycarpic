@@ -322,17 +322,26 @@ ledger_check() {
   chk L3 "select count(*) from public.entity en where en.purged_at is null and not exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id)" 'L3 %s live entities have no counter row'
   chk L3 "select count(*) from public.entity_journal_counter k join public.entity en on en.id = k.entity_id where en.purged_at is null and k.last_number <> coalesce((select max(journal_number) from public.journal_entry j where j.entity_id = k.entity_id), 0)" 'L3 the counter is not in step with the newest number in %s entities'
   chk L3 "select count(*) from public.entity en where en.purged_at is not null and (exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id) or exists (select 1 from public.journal_entry j where j.entity_id = en.id))" 'L3 %s tombstoned entities hold a counter row or journal rows'
-  k=0; missing=''
-  for t in $LEDGER_TRIGGERS; do
-    want=${t#*:}; tb=${t%%:*}
-    # to_regclass: a missing table reads `absent`, not an unreadable L4
-    mode=$(q "select coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass('$tb') and tgname = '$want' and not tgisinternal), 'absent')")
-    case "$mode" in
-      A) k=$((k + 1)) ;;
-      D | O | R | absent) missing="${missing:+$missing, }${tb#public.}.$want (mode $mode)" ;;
-      *) unread 4 ;;
-    esac
-  done
+  # L4: ONE query for the whole list (one `docker exec` a trigger cost seconds a check). to_regclass: a missing table reads `absent`, not an
+  # unreadable L4. The answer must be exactly one `<schema.table:trigger>|<mode>` line a listed trigger, in the list's order, each mode a known one:
+  # anything else, a line short or a line over, is "could not be read".
+  k=0; missing=''; n=0; m=''
+  for t in $LEDGER_TRIGGERS; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
+  local rows row
+  rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce(g.tgenabled::text, 'absent') from (values $m) v(i, tb, tg) left join pg_trigger g on g.tgrelid = to_regclass(v.tb) and g.tgname = v.tg and not g.tgisinternal order by v.i")
+  {
+    for t in $LEDGER_TRIGGERS; do
+      want=${t#*:}; tb=${t%%:*}
+      IFS= read -r row || row=''
+      case "$row" in "$t|"*) mode=${row#"$t|"} ;; *) mode='' ;; esac
+      case "$mode" in
+        A) k=$((k + 1)) ;;
+        D | O | R | absent) missing="${missing:+$missing, }${tb#public.}.$want (mode $mode)" ;;
+        *) unread 4 ;;
+      esac
+    done
+    if IFS= read -r row; then unread 4; fi
+  } <<< "$rows"
   if [ -n "$missing" ]; then part 4 "L4 a ledger trigger is missing or not ENABLE ALWAYS: $missing"; fi
   e=$(q "select count(*) from public.entity where purged_at is null"); entries=$(q "select count(*) from public.journal_entry"); lines=$(q "select count(*) from public.journal_line")
   case "$e/$entries/$lines" in *[!0-9/]* | */ | *//* | /*) part 0 "L0 could not be read" ;; esac
