@@ -89,3 +89,23 @@ describe('what a viewer is not told to do', () => {
     expect(viewer).not.toContain('Go to Custodial Accounts');
   });
 });
+
+// DESIGN § Reviewing and posting imported drafts → Loading, empty and caught up.
+describe('the list while loading, and when all is posted', () => {
+  const view = (data: ReviewData | null) => render(TransactionsView, { props: { data, entityId: 'e', entity: 'Family Trust', role: 'manager', reload: async () => null } }).body;
+  it('loading: the panel is busy and says so, with four skeleton rows and no empty-state words  [red if: an unloaded list reads as empty]', () => {
+    const html = view(null);
+    expect(html).toMatch(/id="review-panel"[^>]*aria-busy="true"/);
+    expect(text(html)).toContain('Loading drafts');
+    expect(html.match(/draft-row is-skeleton/g)).toHaveLength(4);
+    expect(text(html)).not.toContain('No imported transactions yet');
+    expect(text(html)).not.toContain('All caught up');
+  });
+  it('all caught up: nothing waiting and something posted  [red if: it reads as no imports yet]', () => {
+    const out = text(view({ forReview: [], posted: [], counts: { forReview: 0, posted: 3 }, lastImportAt: '2026-09-12T09:41:00.000Z', canPost: true, accounts: [] }));
+    expect(out).toContain('All caught up');
+    expect(out).toContain('Every imported transaction has been posted. New ones arrive here after the next sync.');
+    expect(out).toContain('View posted transactions');
+    expect(out).not.toContain('No imported transactions yet');
+  });
+});
