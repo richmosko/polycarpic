@@ -11,6 +11,11 @@
 
 T10, T11 and T22 carry their own planted fault (a `USING (true)` policy, a thirteenth reader, a grant) and assert it is found.
 
+## Addendum 4, before its fix (@ ebc58beb)
+
+`locked-routes` and `per-entity-lock`: 2 failed, 51 passed. T23 (set-up page answers an error for a reset user with no Person) and
+the R7 case (`provisionPerson: the Person is not visible after insert`). The unit file: 1 of 6 red, the same throw.
+
 ## Existing suites changed for the build (red on 3a776589, backend's run)
 
 | Test | As was | Now |
