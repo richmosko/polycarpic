@@ -3,12 +3,12 @@ kind: review
 issue: POLY-109
 sub-issue: POLY-109b
 author: architect
-base: cf0226f6
-status: ruling (conditions at 43a02e6b, lead decisions at 9e575841, Principal's at cf0226f6)
+base: 205a0c70
+status: ruling (conditions at 43a02e6b, lead decisions at 9e575841 and 5b5f0513, Principal's at cf0226f6, seceng review R1–R10 at 205a0c70)
 ---
 # POLY-109 ruling: ledger hash chain, verifier, drill
 
-Sources: POLY-109 criteria and the team-lead comments (drill list; O6/O7 @ c547f8a3; H28, operator address, DR12 @ 9e575841); seceng conditions H1–H33 and §9 (`seceng-conditions.md` @ 43a02e6b); the Principal's decisions (issue comment and DECISIONS 2026-12-07 @ cf0226f6); my inventory (`architect-inventory.md` @ 9043799d). Every H is adopted; §11 answers each by id. Nothing in this ruling waits on a decision. Numbers are counted against the tree at 9e575841: migrations end at `0040_posting_rules.sql`; the catalog holds 51 ENABLE ALWAYS triggers (50 on `public`, 1 on `app`); `LEDGER_TRIGGERS` lists 20.
+Sources: POLY-109 criteria and the team-lead comments (drill list; O6/O7 @ c547f8a3; H28, operator address, DR12 @ 9e575841); seceng conditions H1–H33 and §9 (`seceng-conditions.md` @ 43a02e6b); the Principal's decisions (issue comment and DECISIONS 2026-12-07 @ cf0226f6); the lead's picks on P1–P4 (@ 5b5f0513) and on the review; seceng's ruling review R1–R10 (`seceng-ruling-review.md` @ 205a0c70), all ten adopted; my inventory (`architect-inventory.md` @ 9043799d). Every H is adopted; §11 answers each by id. Nothing in this ruling waits on a decision. Numbers are counted against the tree at 9e575841: migrations end at `0040_posting_rules.sql`; the catalog holds 51 ENABLE ALWAYS triggers (50 on `public`, 1 on `app`); `LEDGER_TRIGGERS` lists 20.
 
 ## 1. Shape
 
@@ -38,7 +38,9 @@ Sources: POLY-109 criteria and the team-lead comments (drill list; O6/O7 @ c547f
 
 ## 3. The canonical encoding, alg_version 1
 
-The spec lives at **`packages/ledger/chain/ENCODING.md`**, the vectors at **`packages/ledger/chain/vectors.json`**, the verifier SQL at **`packages/ledger/chain/verify-v1.sql`**. The text below is normative; the builder copies it into ENCODING.md.
+The spec lives at **`packages/ledger/chain/ENCODING.md`**, the field list at **`packages/ledger/chain/fields-v1.json`**, the vectors at **`packages/ledger/chain/vectors.json`**, the verifier SQL at **`packages/ledger/chain/verify-v1.sql`**. The text below is normative; the builder copies it into ENCODING.md.
+
+`fields-v1.json` is the one machine-readable field list (R3): `{"journal_entry": {"encoded": ["entity_id", "journal_number", "id", "posting_date", "description", "actor_kind", "actor_id", "reverses_entry_id", "replaces_entry_id", "source_ref", "created_at"], "excluded": {"created_txid": "internal transaction id; not a fact of the entry"}}, "journal_line": {"encoded": ["line_no", "id", "entry_id", "entity_id", "account_id", "currency", "native_amount", "base_amount", "fx_rate", "memo"], "excluded": {}}}`. Array order is encoding order (E2–E12, L1–L10). ENCODING.md points to it and does not restate it; the TS reference encoder and the catalog test both parse it.
 
 ### 3.1 Bytes
 
@@ -91,19 +93,29 @@ SECURITY DEFINER, owner poly_journal, `SET search_path = ''`, `SET TimeZone = 'U
 
 **Order (H11).** `journal_entry_50_chain` sorts after `_20_lines`, `_30_mirror` and `_40_import`, so for one entry event it fires last of the four; the line-event balance triggers queued later fire after it. Correctness does not depend on this: any deferred failure aborts the transaction, chain row and head move included. A correction's two entries are queued in insert order, which is number order, and step 3 refuses any other order.
 
-### 4.3 Late-line guard (H12)
+### 4.3 Late-line guard (H12, R2)
 
-`app.journal_line_chain_guard()`, poly_journal definer, trigger `journal_line_15_chain_guard`, sorting after `journal_line_10_open_entry`, so a non-manager gets `journal_line`'s RLS text from `_10` first. If a `journal_chain` row exists for `NEW.entry_id`: `journal entry <id> is chained` (42501). Otherwise it NFC-normalises `memo` and returns NEW.
+`app.journal_line_chain_guard()` is a poly_journal definer, attached as trigger `journal_line_15_chain_guard`. It sorts after `journal_line_10_open_entry`, so a non-manager gets `journal_line`'s RLS text from `_10` first.
 
-### 4.4 Backfill (H31, lead O7), in 0042, one transaction
+The lookup is `SELECT 1 FROM public.journal_chain WHERE entity_id = NEW.entity_id AND entry_id = NEW.entry_id`. Limited to the line's own entity, as `_10` is, it gives no oracle on another entity's entries: a line naming another entity's entry falls through to the composite FK (23503).
 
-1. `LOCK TABLE public.journal_entry, public.journal_line IN SHARE ROW EXCLUSIVE MODE` before anything is read, so no posting commits between the backfill's snapshot and step 7's trigger.
-2. Consistency check, as the owner: every entry has ≥ 2 lines and sums to zero; numbers per entity are `1..N` without a gap; every live entity has a counter and `last_number = N`. Any failure: `chain backfill: the ledger is not consistent (<check>)` with `<check>` one of `lines`, `numbering`, `counter` (23514). The migration aborts.
-3. As poly_journal, seed every counter (`head_hash` NULL → seed; §4.1 rule 1).
-4. Temporary table `app.chain_backfill (id uuid, entity_id uuid)` with a non-deferred AFTER INSERT row trigger running `app.chain_entry()`. A loop inserts one row per entry, ordered by `entity_id, journal_number`; each insert chains one entry with the same function new postings use. The H9 order check makes a misordered backfill fail the migration.
-5. Drop the trigger and the table; `head_hash` SET NOT NULL.
+If the row exists, the line is refused with `journal entry <id> is chained` (42501). Otherwise the function NFC-normalises `memo` and returns NEW.
 
-Correct on an empty ledger (steps 2–4 do nothing) and a populated one. What the backfill vouches for: nothing earlier than itself (seceng writes that into SECURITY, S-O2).
+### 4.4 Backfill (H31, R1, R7, lead O7), in 0042, one transaction
+
+**The reading role is poly_journal.** FORCE RLS applies to the owner, and `poly_owner` has no policy on the journal tables, so it would read zero rows. poly_journal sees every row through its existing `USING (true)` SELECT policies: `journal_entry_journal_select`, `journal_line_journal_select` and `counter_journal_select` (0034:42–44), and `journal_chain_journal_select` (§2 step 1). The live-entity test needs `entity`, which poly_journal does not read. It gets the read 0034:293–299 used, granted and dropped inside this file: `GRANT SELECT (id, purged_at) ON public.entity TO poly_journal` and policy `entity_chain_backfill … FOR SELECT TO poly_journal USING (purged_at IS NULL)`.
+
+1. As poly_owner: `LOCK TABLE public.journal_entry, public.journal_line IN SHARE ROW EXCLUSIVE MODE`, before anything is read, so no posting commits between the backfill's snapshot and step 8's trigger.
+2. As poly_owner: create the table `app.chain_backfill (id uuid NOT NULL, entity_id uuid NOT NULL)`. It is a regular table, not TEMP, because no role holds TEMP (R7). `REVOKE ALL … FROM PUBLIC`; `GRANT INSERT` to poly_journal. Attach a non-deferred AFTER INSERT row trigger `chain_backfill_50_chain` running `app.chain_entry()`. Grant the temporary `entity` read above.
+3. `SET ROLE poly_journal`. Consistency check: every entry has ≥ 2 lines and sums to zero; numbers per entity are `1..N` without a gap; every live entity has a counter and `last_number = N`. Any failure raises `chain backfill: the ledger is not consistent (<check>)`, with `<check>` one of `lines`, `numbering`, `counter` (23514), and the migration aborts.
+4. Still as poly_journal, seed every counter (`head_hash` NULL → seed; §4.1 rule 1).
+5. Still as poly_journal, a loop inserts `(id, entity_id)` into `app.chain_backfill` for each entry, ordered by `entity_id, journal_number`. Each insert chains one entry with the same function new postings use; the H9 order check makes a misordered backfill fail.
+6. **Postcondition** (R1), still as poly_journal. Unless every live entity's counter has `head_number = last_number`, and `count(*)` of `journal_chain` equals `count(*)` of `journal_entry`, raise `chain backfill: the chain does not cover the ledger` (23514); the migration aborts. A backfill whose reads saw no entries fails here: the counters it can read still carry `last_number = N`.
+7. `SET ROLE poly_owner`. Drop the trigger, the table, the temporary policy and grant; `head_hash` SET NOT NULL.
+8. Create the triggers of §2 step 7.
+9. **Cleanup assertion** (R7): unless `to_regclass('app.chain_backfill') IS NULL`, and every `pg_trigger` row whose `tgfoid` is `app.chain_entry()` has `tgrelid = 'public.journal_entry'::regclass`, raise `chain backfill: cleanup incomplete` (P0001).
+
+Correct on an empty ledger: steps 3–6 pass with nothing to do. Correct on a populated one. What the backfill vouches for: nothing earlier than itself (seceng writes that into SECURITY, S-O2).
 
 ### 4.5 Purge order (H4)
 
@@ -111,22 +123,55 @@ Correct on an empty ledger (steps 2–4 do nothing) and a populated one. What th
 
 ## 5. The verifier
 
-### 5.1 `verify-v1.sql` (H22, H23, H24)
+### 5.1 `verify-v1.sql` (H22, H23, H24, R8)
 
-One SELECT, no parameter, no trailing semicolon, reading only `public.entity`, `public.entity_journal_counter`, `public.journal_entry`, `public.journal_line`, `public.journal_chain` and `pg_catalog` built-ins. It never calls an `app.` function. Output: one row per live entity (`purged_at IS NULL`): `entity_id uuid, verdict text, journal_number bigint, entries bigint`. Set-based, no recursion: each link is recomputed from its **stored** `prev_hash`, and separately each `prev_hash` is compared to the previous stored `entry_hash` (the seed for link 1). Together that is a full recompute from the seed (H23), never a checkpoint.
+One SELECT with one parameter, `$1` (an entity id, uuid), and no trailing semicolon. It reads only `public.entity`, `public.entity_journal_counter`, `public.journal_entry`, `public.journal_line`, `public.journal_chain` and `pg_catalog` built-ins, and never calls an `app.` function.
 
-Break codes, fixed (H22), and the verdict is the first that applies: `no_counter`; then the lowest journal number among the link codes, ties in this order: `entry_unchained` (entry, no chain row), `chain_orphan` (chain row with no entry, an entry of another entity, or a different journal number), `number_gap` (numbers not `1..N`), `unknown_alg` (`alg_version <> 1`), `downgrade` (lower than an earlier link's), `prev_mismatch`, `hash_mismatch`; then `head_mismatch` (`head_number <> N` or `<> last_number`, or `head_hash` ≠ link N's hash, or ≠ the seed when N = 0), reported at `head_number`; else `ok`. `journal_number` is null for `ok` and `no_counter`.
+**The filter comes first (R8, the lead's pick).** Every base-table read is filtered on the entity: `entity.id = $1`, `entity_id = $1` on the counter, entries and chain, and lines through their entry. No whole-ledger scan sits under a window function. Output: one row for a live entity, `entity_id uuid, verdict text, journal_number bigint, entries bigint`; no row for an unknown or tombstoned id.
 
-### 5.2 `app.verify_chain(uuid)` and `app.verify_targets()` (H25–H28)
+**Full recompute (H23), no checkpoint.** It is set-based, with no recursion. Each link is recomputed from its **stored** `prev_hash`. Separately, each `prev_hash` is compared with the previous stored `entry_hash`, or the seed for link 1. Together that is a full recompute from the seed.
 
-Both SECURITY DEFINER, owner **poly_verify** (new: NOLOGIN, NOBYPASSRLS, granted to poly_migrator `INHERIT FALSE, SET TRUE`), the same `SET` clauses as §4.2, EXECUTE revoked from PUBLIC, granted to poly_worker only.
+**Break codes (H22),** fixed. The verdict is the first that applies:
+1. `no_counter`.
+2. The link codes, at the lowest journal number among them. Ties go in this order:
+   - `entry_unchained`: an entry with no chain row;
+   - `chain_orphan`: a chain row with no entry, naming an entry of another entity, or with a different journal number;
+   - `number_gap`: numbers are not `1..N`;
+   - `unknown_alg`: `alg_version <> 1`;
+   - `downgrade`: a version lower than an earlier link's;
+   - `prev_mismatch`;
+   - `hash_mismatch`.
+3. `head_mismatch`, reported at `head_number`: `head_number <> N` or `<> last_number`, or `head_hash` ≠ link N's hash, or ≠ the seed when N = 0.
+4. Otherwise `ok`.
 
-- `verify_targets() RETURNS SETOF uuid`: ids of live entities. Nothing else.
-- `verify_chain(p_entity uuid) RETURNS TABLE (verdict text, journal_number bigint, entries bigint)`. Its body embeds `verify-v1.sql` byte for byte between the markers `-- BEGIN packages/ledger/chain/verify-v1.sql` and `-- END packages/ledger/chain/verify-v1.sql`, as `SELECT … FROM (<file>) v WHERE v.entity_id = p_entity`. That is one statement, so one snapshot (H23); the worker also opens each call's transaction REPEATABLE READ.
-  - Unknown or tombstoned entity: returns `('unknown_entity', NULL, 0)` and writes nothing.
-  - `ok`: one `audit_event` (`actor 'system'`, `kind 'ledger.chain_verified'`, `entity_id`, payload `{"entries": n, "head_number": n}`).
-  - A break code: one `audit_event` `ledger.chain_break` (payload `{"code", "journal_number", "entries"}`), always. Then, unless a `ledger.chain_break` event for the entity exists in the past 24 h, one `notification` per owner (`kind 'ledger.chain_break'`, the same payload) and one `app.mail_outbox` row per owner (`kind 'ledger_chain_break'`, `to_address` the owner's `user.email`, payload `{"entity_name", "code", "journal_number"}`). The 24 h gate stops a restart loop from mailing owners on every start.
-  - No other write (H28).
+`journal_number` is null for `ok` and `no_counter`.
+
+**Cost (R8): one call on 5 entities × 10 000 entries, `(unmeasured)`.** qa measures it on that seeded ledger against the worker's 60 s statement timeout and records the result in the red-run notes. Over 60 s is a finding back to me before the build closes. It is not a reason to raise the timeout.
+
+### 5.2 `app.verify_chain(uuid)` and `app.verify_targets()` (H25–H28, R4, R6)
+
+Both are SECURITY DEFINER, owned by **poly_verify**, with the same `SET` clauses as §4.2. EXECUTE is revoked from PUBLIC and granted to poly_worker only. poly_verify is new: NOLOGIN, NOBYPASSRLS, granted to poly_migrator `INHERIT FALSE, SET TRUE`.
+
+**`verify_targets() RETURNS SETOF uuid`** returns the ids of live entities and nothing else. This hands poly_worker a list it cannot read today. Ids carry no content, and seceng recorded the reach as accepted.
+
+**`verify_chain(p_entity uuid) RETURNS TABLE (verdict text, journal_number bigint, entries bigint)`** is plpgsql.
+- Its body embeds `verify-v1.sql` byte for byte, between the markers `-- BEGIN packages/ledger/chain/verify-v1.sql` and `-- END packages/ledger/chain/verify-v1.sql`, as `SELECT v.verdict, v.journal_number, v.entries INTO … FROM (<file>) v`. Inside a plpgsql body `$1` is `p_entity`, so the file needs no edit.
+- That is one statement, so one snapshot (H23). The worker also opens each call's transaction REPEATABLE READ.
+
+In order:
+
+1. No row (an unknown or tombstoned entity): return `('unknown_entity', NULL, 0)` and write nothing.
+2. **Gates first (R4).** Read, before any insert of this call:
+   - `v_recent_same`: whether a `ledger.chain_verified` (for `ok`) or `ledger.chain_break` (for a break) event for the entity exists in the past hour;
+   - `v_mailed`: whether a `ledger.chain_break` event exists in the past 24 h.
+3. `ok`: unless `v_recent_same` (R6: at most one per entity per hour), insert one `audit_event` with `actor 'system'`, `kind 'ledger.chain_verified'`, `entity_id`, and payload `{"entries": n, "head_number": n}`.
+4. A break code:
+   - Unless `v_recent_same`, insert one `audit_event` `ledger.chain_break`, with payload `{"code", "journal_number", "entries"}`.
+   - Then, unless `v_mailed`, write to each owner one `notification` (`kind 'ledger.chain_break'`, payload `{"entity_id", "code", "journal_number"}`) and one `app.mail_outbox` row (`kind 'ledger_chain_break'`, `to_address` the owner's `user.email`, payload `{"entity_id", "entity_name", "code", "journal_number"}`).
+   - Because the 24 h gate was read before this call's event, the first break mails and a second within 24 h does not. A restart loop cannot mail owners on every start.
+5. Return the verdict. There is no other write (H28).
+
+Flooding (R6): a looping worker can make reads only. It adds at most two `audit_event` rows per entity per hour, and owner mail at most once per entity per 24 h. The H29 record keeps its meaning at one-hour granularity.
 
 ### 5.3 poly_verify's reach (H28), every grant column-exact with a `TO poly_verify` policy
 
@@ -135,9 +180,9 @@ Both SECURITY DEFINER, owner **poly_verify** (new: NOLOGIN, NOBYPASSRLS, granted
 - SELECT `(entity_id, user_id, role)` on `membership` USING `role = 'owner'`.
 - SELECT `(id, email)` on `user` USING an owner membership exists.
 - SELECT `(entity_id, kind, created_at)` on `audit_event` USING `kind IN ('ledger.chain_break', 'ledger.chain_verified')`.
-- INSERT `(entity_id, actor, kind, payload)` on `audit_event` WITH CHECK the same two kinds.
-- INSERT `(entity_id, recipient_user_id, kind, payload)` on `notification` WITH CHECK `kind = 'ledger.chain_break'`.
-- INSERT `(user_id, kind, to_address, payload)` on `app.mail_outbox` WITH CHECK `kind = 'ledger_chain_break'`.
+- INSERT `(entity_id, actor, kind, payload)` on `audit_event`, WITH CHECK `actor = 'system' AND entity_id IS NOT NULL AND kind IN ('ledger.chain_break', 'ledger.chain_verified')`. `actor_user_id` and `subject_user_id` are not granted (R5).
+- INSERT `(entity_id, recipient_user_id, kind, payload)` on `notification`, WITH CHECK `kind = 'ledger.chain_break'` AND an owner `membership` row exists for `(entity_id, recipient_user_id)` (R5).
+- INSERT `(user_id, kind, to_address, payload)` on `app.mail_outbox`, WITH CHECK `kind = 'ledger_chain_break'` AND `to_address = (SELECT u.email FROM public."user" u WHERE u.id = user_id)` AND an owner `membership` row exists with `m.user_id = user_id AND m.entity_id::text = payload ->> 'entity_id'` (R5; compared as text, so a bad payload matches nothing and never raises).
 - USAGE on schemas `public` and `app`; plpgsql.
 
 Role registration (every list that names the seven definer owners): `packages/db/sql/roles.sql` (creation, plpgsql, membership, default privileges, schema usage), `packages/db/src/migrate.ts` (both lists), `packages/db/src/migrations-check.ts` `DEFINER_OWNERS` (7 → 8), `infra/postgres/gate-check.sql` `member_want`, pgTAP `01_roles.sql` and `03_role_hygiene.sql` ("seven" → "eight").
@@ -153,15 +198,37 @@ Role registration (every list that names the seven definer owners): `packages/db
 
 Wrappers `verifyTargets()` and `verifyChain(id)` go in `packages/db/src/jobs.ts`; their SQL names no journal table, so `poly/journal-sql-in-ledger` is not touched.
 
-### 5.5 Operator address (lead decision)
+### 5.5 Operator address (lead decision, R10)
 
-**`OPERATOR_ALERT_EMAIL`**: `packages/config/src/registry.ts` row `{ var: 'OPERATOR_ALERT_EMAIL', services: ['worker'], required: false, shape: 'line', secret: false }`; `check.ts` refuses a staging or production worker without it (`OPERATOR_ALERT_EMAIL`, `not_set`, `OPERATOR_ALERT_EMAIL is not set`) and refuses a value that is not one address (`invalid`). The address lives only in a root-owned env file, read by the worker at start; it is never stored in the database, so no row a login role can write redirects the operator's copy (seceng §9). Delivered as MAIL_FROM is: `provision.sh --stage host` gains `--alert-email <addr>` and writes `/etc/polycarpic/<project>-alert.env`, listed in the worker's `env_file` only (`infra/compose/staging.yml`, `prod.yml`). devops confirms which compose-policy files must admit the new file.
+**`OPERATOR_ALERT_EMAIL`** is set in `packages/config/src/registry.ts` as `{ var: 'OPERATOR_ALERT_EMAIL', services: ['worker'], required: false, shape: 'line', secret: false }`. `check.ts` refuses a staging or production worker in two cases:
+- the variable is missing or empty: `add('OPERATOR_ALERT_EMAIL', 'not_set', 'OPERATOR_ALERT_EMAIL is not set')`;
+- the value is not exactly one address: `add('OPERATOR_ALERT_EMAIL', 'invalid', 'OPERATOR_ALERT_EMAIL must be one email address')`.
 
-**Operator steps before the merge** (the lead tells the Principal): re-run provision on staging `--stage host … --alert-email <addr>` and `--stage database --project staging` (which applies `roles.sql`, creating `poly_verify`; without it `migrate` refuses `roles-missing` and the deploy fails). The same two on prod before the first prod release that carries 0042.
+The `line` shape already refuses CR and LF.
+
+The address lives only in a root-owned env file that the worker reads at start. It is never stored in the database, so no row a login role can write can redirect the operator's copy (seceng §9). It is delivered the way MAIL_FROM is:
+- `provision.sh --stage host` gains `--alert-email <addr>` and writes `/etc/polycarpic/<project>-alert.env`.
+- That file is listed in the worker's `env_file` only, with **`required: true`** (`infra/compose/staging.yml`, `prod.yml`).
+- devops confirms which compose-policy files must admit it.
+
+**Failure at deploy (R10)** — the runbook (`docs/INFRA`) carries these four with their texts:
+
+| Missing or wrong | Where it stops | Text (assert by code; the compose and deployer wording is devops-measured on the pinned Compose) | 0042 applied? |
+|---|---|---|---|
+| `poly_verify` role | `migrate`, before any migration | `roles missing (run sql/roles.sql as a superuser): poly_verify` (`roles-missing`) | No. All pending migrations share one transaction; the previous release keeps running. |
+| Alert env file | compose render, before `migrate` | compose's `env file /etc/polycarpic/<project>-alert.env not found` | No. |
+| Value invalid | worker start (check-config) | `OPERATOR_ALERT_EMAIL must be one email address` (`invalid`) | **Yes.** `migrate` has run; the rollback runs the previous image on the new schema. The chain trigger works with any app version, and the old worker does not verify. |
+| File present, variable empty | worker start (check-config) | `OPERATOR_ALERT_EMAIL is not set` (`not_set`) | **Yes**, as above. |
+
+**Operator steps before the merge.** The Principal runs these (P4):
+- re-run provision on staging `--stage host … --alert-email <addr>`;
+- re-run `--stage database --project staging`, which applies `roles.sql` and creates `poly_verify`.
+
+The same two run on prod before the first prod release that carries 0042.
 
 ### 5.6 What is not built here
 
-The notification row is written but not shown: `app.my_notices()` returns invitation kinds only, and showing a SEV1 in the avatar popover is a UI change that goes design-first. Open point for the lead (§10).
+The notification row is written and tested. It is not shown: `app.my_notices()` returns invitation kinds only. Showing it is a design-first follow-up on POLY-189 (P3, decided).
 
 ## 6. `head(tx, entityId)` (H30)
 
@@ -171,10 +238,11 @@ The notification row is written but not shown: `app.my_notices()` returns invita
 
 - **`LEDGER_TRIGGERS`** becomes schema-qualified, `<schema>.<table>:<trigger>`, read with `to_regclass('<schema>.<table>')` (a missing table reads `absent`, no longer an unreadable L4). Contents: the 50 `public` ENABLE ALWAYS triggers now in the catalog, `app.job_grant:job_grant_91_no_truncate`, and the 5 this loop adds (`journal_chain_05_refuse`, `journal_chain_90_append_only`, `journal_chain_91_no_truncate`, `journal_entry_50_chain`, `journal_line_15_chain_guard`): **56**. The PASS text reads `56 ledger triggers armed` (the tests pin 20 at `drill.test.ts:84`, `ledger-check.test.ts:70,76`).
 - **Catalog test** (`tests/db/drill-trigger-list.test.ts`, new, needs a `DB_AREAS` entry): on a freshly migrated database, the set of `(schema.table, tgname)` with `tgenabled = 'A'` and not internal, in schemas `public` and `app`, equals the list parsed from `restore-lib.sh`. Set equality, not a count. The exclusion list is empty.
-- **DR12**: one line per restored instance (`need` 2, as DR9). It runs `SET TimeZone = 'UTC'; SET DateStyle = 'ISO, YMD';` and then `packages/ledger/chain/verify-v1.sql` read from the checkout (`$HERE/../packages/ledger/chain/verify-v1.sql`), as `postgres`. It never calls the restored database's `app.verify_chain` (H33). Lines:
+- **DR12**: one line per restored instance (`need` 2, as DR9). As `postgres` it runs `SET TimeZone = 'UTC'; SET DateStyle = 'ISO, YMD';`, then `PREPARE dr12(uuid) AS <verify-v1.sql read from the checkout, $HERE/../packages/ledger/chain/verify-v1.sql>`, then one `EXECUTE dr12('<id>')` per live entity. It never calls the restored database's `app.verify_chain` (H33). Lines:
   - `PASS DR12 <inst>: <n> entities, <m> entries chained and verified`
   - `FAIL DR12 <inst>: <k> of <n> entities break (<code> ×<count>, …)`
   - `FAIL DR12 <inst>: the chain could not be read`
+  - `FAIL DR12 <inst>: the chain could not be read (verifier file missing)` when the file is absent or unreadable, checked before any psql call, never a shell error (R9)
   Counts and codes only (H27). The SKIP exemption (no `journal_chain` in either copy) is unchanged; the `FAIL … the chain verifier is not in this drill` line goes.
 
 ## 8. The weekly head mail
@@ -198,10 +266,13 @@ Counts and times only (H27). No entity ids or names in the line.
 
 **The pushed alert** is one Path B check, `polycarpic-<box>-ledger-verify` (period 7 days, grace 1 day). Root's host script pings it only after reading a fresh record; the worker never holds the URL. It waits for POLY-103's host timers. The lead records that deferral.
 
-## 10. Notes for the lead
+## 10. Decided (5b5f0513)
 
-- **P3:** surfacing the `ledger.chain_break` notification in the UI (§5.6) is not built; it is a design-first follow-up unless the lead pulls it in.
-- **P4:** the operator steps of §5.5 on staging before the merge (re-run provision for the new role and the new env file).
+- **P1:** no head mail (§8).
+- **P2:** the status item ships; the alert half is deferred to POLY-103 (§9).
+- **P3:** the break notification is written and tested here; showing it is a design-first follow-up on POLY-189 (§5.6).
+- **P4:** the Principal runs §5.5's provision steps on staging before the merge.
+- **Build-review notes (seceng N2):** the stamp (§2 step 5) differs from 0040's latest definition only by the two `normalize` lines, and `refuse_journal_row()` keeps every existing branch, the purge exception included. The builder states both diffs in the build hand-off.
 
 ## 11. Conditions answered
 
@@ -213,41 +284,41 @@ Counts and times only (H27). No entity ids or names in the line.
 | H4 | Adopted, §2 step 1, §4.5. |
 | H5 | Adopted, §4.1: six texts, two positives. |
 | H6 | Adopted, §2 steps 2 and 5. |
-| H7 | Adopted: the two new poly_journal functions return `trigger`; the backfill reuses `chain_entry` through a temporary trigger dropped in-file (§4.4), so no non-trigger poly_journal function exists after 0042. |
+| H7 | Adopted: the two new poly_journal functions return `trigger`. The backfill reuses `chain_entry` through a trigger dropped in-file, and the file asserts the drop (§4.4 step 9, R7). |
 | H8 | Adopted, §4.2. |
 | H9 | Adopted, §4.2: texts 23505 / 23514; P0002 kept. |
 | H10 | Adopted; qa per deferred check (G1 balance, mirror, one import gate). |
 | H11 | Adopted, §4.2 Order. |
-| H12 | Adopted, §4.3, separate trigger `_15`; (e) adopted as a pin. |
+| H12 | Adopted, §4.3: separate trigger `_15`, lookup scoped to the line's entity (R2). (e) is adopted as a pin. |
 | H13 | Adopted, §3.1 Seed. |
 | H14 | Adopted, §3, §3.3. |
 | H15 | Adopted, §3.1 Field. |
-| H16 | Adopted: 22 columns, one exclusion (`created_txid`), `created_at` in. |
+| H16 | Adopted: 22 columns, one exclusion (`created_txid`), `created_at` in. The lists are in `fields-v1.json`, and the catalog test is in `ledger-chain-text.test.ts` (R3). |
 | H17 | Adopted, §3.1 text forms, §4.2 SET clauses. |
 | H18 | Adopted, first option, §3.2. |
 | H19 | Adopted. |
 | H20 | Adopted (SHOULD): 100 random entries of 2–50 lines. |
 | H21 | Adopted; `unknown_alg`, `downgrade`. |
 | H22 | Adopted, §5.1 (adds `unknown_entity` as the non-target answer). |
-| H23 | Adopted: one statement per entity plus REPEATABLE READ; no checkpoint. |
+| H23 | Adopted: one statement per entity, filtered on the entity first, plus REPEATABLE READ; no checkpoint. The cost is measured by qa (R8). |
 | H24 | Adopted: `verify-v1.sql` shares no code with `chain_entry`; vectors bind both. |
 | H25 | Adopted, §5.4. |
-| H26 | Adopted, §5.2 and §5.4; channel `OPERATOR_ALERT_EMAIL`; the 24 h owner-mail gate is added. |
+| H26 | Adopted, §5.2 and §5.4; the channel is `OPERATOR_ALERT_EMAIL`. The 24 h owner-mail gate is read before this call's event (R4). |
 | H27 | Adopted; entity name in the owners' mail only. |
-| H28 | Adopted, §5.2–5.3. `verify_targets()` lists ids. |
+| H28 | Adopted, §5.2–5.3. The WITH CHECKs pin actor, recipient and address (R5); events are capped at one per entity per kind per hour (R6); `verify_targets()` lists ids. |
 | H29 | Adopted as seceng §9 reads it: the record and the RED status line here (§9); the Path B ping waits for POLY-103. |
 | H30 | Adopted, §6. |
-| H31 | Adopted, §4.4 (adds the table lock). |
+| H31 | Adopted, §4.4: poly_journal reads, and the postcondition aborts with `chain backfill: the chain does not cover the ledger` (R1). The table lock is added. |
 | H32 | Adopted, §7; scope per lead O6. |
-| H33 | Adopted, §7. |
+| H33 | Adopted, §7: a prepared statement per entity, and a missing file is a FAIL line (R9). |
 
 ## 12. Who builds what
 
 | Builder | Paths |
 |---|---|
-| backend-lead | `packages/db/src/schema/ledger.ts`; `packages/db/migrations/0041_ledger_chain_tables.sql`, `0042_ledger_chain_rules.sql`, `meta/0041_snapshot.json`, `meta/0042_snapshot.json`, `meta/_journal.json`; `packages/db/sql/roles.sql`, `packages/db/sql/definers.json`; `packages/db/src/migrate.ts`, `migrations-check.ts`, `jobs.ts`; `packages/ledger/chain/ENCODING.md`, `verify-v1.sql`; `packages/ledger/src/chain.ts`, `index.ts`; `packages/mail/src/**` (`ledgerChainBreakMail`, `ledgerVerifyAlertMail`); `packages/config/src/registry.ts`, `check.ts`, `index.ts`; `apps/worker/src/jobs/ledger-verify.ts`, `index.ts`, `mail.ts`; `apps/worker/src/main.ts`; `infra/postgres/gate-check.sql` (definers + `member_want`). |
+| backend-lead | `packages/ledger/chain/fields-v1.json`; `packages/db/src/schema/ledger.ts`; `packages/db/migrations/0041_ledger_chain_tables.sql`, `0042_ledger_chain_rules.sql`, `meta/0041_snapshot.json`, `meta/0042_snapshot.json`, `meta/_journal.json`; `packages/db/sql/roles.sql`, `packages/db/sql/definers.json`; `packages/db/src/migrate.ts`, `migrations-check.ts`, `jobs.ts`; `packages/ledger/chain/ENCODING.md`, `verify-v1.sql`; `packages/ledger/src/chain.ts`, `index.ts`; `packages/mail/src/**` (`ledgerChainBreakMail`, `ledgerVerifyAlertMail`); `packages/config/src/registry.ts`, `check.ts`, `index.ts`; `apps/worker/src/jobs/ledger-verify.ts`, `index.ts`, `mail.ts`; `apps/worker/src/main.ts`; `infra/postgres/gate-check.sql` (definers + `member_want`). |
 | devops-engineer | `infra/backup/restore-lib.sh`; `infra/drill.sh`; `infra/ops/status/10_ledger.py`; `infra/provision.sh`; `infra/compose/staging.yml`, `infra/compose/prod.yml`; compose policy files as needed (`infra/deploy/compose-allow.json`, `infra/lint/policy.json`); `docs/INFRA/**`. |
-| qa-engineer | `packages/ledger/chain/vectors.json`; `packages/ledger/src/chain-vectors.test.ts`, `chain.test.ts`; `tests/db/ledger-chain.test.ts`, `ledger-chain-verify.test.ts`, `ledger-chain-backfill.test.ts`, `ledger-chain-grants.test.ts`, `ledger-chain-text.test.ts` (verify-v1 text identity), `drill-trigger-list.test.ts`; `tests/db/pgtap/15_ledger_chain.sql`; `infra/ci/changes.mjs` (`DB_AREAS`); `apps/worker/src/jobs/ledger-verify.test.ts`, `jobs.test.ts`; `tests/config/check-config.test.ts`; `tests/infra/backup/drill.test.ts`, `ledger-check.test.ts`, `ledger-seed.ts`; `tests/infra/ops/test_status.py` (status item); and the existing suites §13 names. |
+| qa-engineer | `packages/ledger/chain/vectors.json`; `packages/ledger/src/chain-vectors.test.ts`, `chain.test.ts`; `tests/db/ledger-chain.test.ts`, `ledger-chain-verify.test.ts`, `ledger-chain-backfill.test.ts`, `ledger-chain-grants.test.ts`, `ledger-chain-text.test.ts` (verify-v1 text identity; the column catalog against `fields-v1.json`, R3), `drill-trigger-list.test.ts`; `tests/db/pgtap/15_ledger_chain.sql`; `infra/ci/changes.mjs` (`DB_AREAS`); `apps/worker/src/jobs/ledger-verify.test.ts`, `jobs.test.ts`; `tests/config/check-config.test.ts`; `tests/infra/backup/drill.test.ts`, `ledger-check.test.ts`, `ledger-seed.ts`; `tests/infra/ops/test_status.py` (status item); and the existing suites §13 names. |
 
 ## 13. Guards that will trip
 
@@ -275,3 +346,11 @@ Counts and times only (H27). No entity ids or names in the line.
 13. An operator-alert test that checks a mock mailer was called. Also check that check-config refuses staging and production without `OPERATOR_ALERT_EMAIL`.
 14. A grants test that only shows poly_app cannot run `verify_chain`. Also show poly_worker gets 42501 on SELECT from each journal table, and that `verify_chain` writes only its three tables and kinds.
 15. A test that the owner mail gate holds, with one run. Two runs within 24 h give two `audit_event` rows and one mail per owner.
+16. A backfill test whose planted ledger the migration could read anyway. Also drop `journal_entry_journal_select` before applying 0042 to a populated ledger, and assert the abort `chain backfill: the chain does not cover the ledger` (R1).
+17. A late-line oracle test that names a nonexistent entry. Name another entity's **chained** entry as a manager of the first, and assert 23503 from the FK, not `is chained` (R2).
+18. A column-catalog test against a list typed into the test. It must parse `fields-v1.json`, and the test must go red when a column is added to either table in a scratch migration (R3).
+19. A WITH CHECK test that only runs `verify_chain`. As `SET ROLE poly_verify`, insert directly each of: `actor` ≠ `'system'`; a notification to a non-owner; an outbox row whose `to_address` is not the user's email; an outbox row whose payload names an entity the user does not own. Each is refused (R5).
+20. A flooding test with one call. Call `verify_chain` twice within the hour on a clean entity and assert one `ledger.chain_verified` row (R6).
+21. The R8 timing on a small ledger. Seed 5 entities × 10 000 entries, time one call, and record the figure.
+22. DR12 with the file present only. Move `verify-v1.sql` away and assert the `(verifier file missing)` FAIL line and no shell error (R9).
+23. A cleanup assertion never shown to fire. Leave `app.chain_backfill` in a scratch copy of 0042 and assert `chain backfill: cleanup incomplete` (R7).
