@@ -9,6 +9,8 @@ CREATE TABLE "draft" (
 	"actor_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"bumped_xact" "xid8" NOT NULL,
+	"bumped_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "draft_raw_transaction_id_key" UNIQUE("raw_transaction_id"),
 	CONSTRAINT "draft_entity_id_id_key" UNIQUE("entity_id","id"),
 	CONSTRAINT "draft_memo_check" CHECK (char_length("draft"."memo") BETWEEN 1 AND 500),

@@ -1,12 +1,13 @@
 // The posting tables (ARCH §3.1; POLY-191 ruling §2 and Addendum 5). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY,
 // policies, grants, functions and triggers are hand-written in 0040_posting_rules.sql.
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, integer, numeric, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, customType, foreignKey, integer, numeric, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { rawTransaction } from './import.ts';
 import { journalEntry, ledgerAccount, TEXT_CONTROLS } from './ledger.ts';
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
+const xid8 = customType<{ data: string }>({ dataType: () => 'xid8' });
 
 // At most one draft per raw row, written only under a manager's save, post or group (D10, D34). No column references `rule`.
 export const draft = pgTable(
@@ -23,6 +24,10 @@ export const draft = pgTable(
     actorId: uuid('actor_id').notNull(),
     createdAt: tstz('created_at').defaultNow().notNull(),
     updatedAt: tstz('updated_at').defaultNow().notNull(),
+    // The transaction that last raised `version` (addendum 11): its 64-bit id and start time. Written by draft_10_stamp alone; no role
+    // holds a write grant on either.
+    bumpedXact: xid8('bumped_xact').notNull(),
+    bumpedAt: tstz('bumped_at').notNull(),
   },
   (t) => [
     unique('draft_raw_transaction_id_key').on(t.rawTransactionId),

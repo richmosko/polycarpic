@@ -91,19 +91,27 @@ CREATE FUNCTION app.draft_stamp() RETURNS trigger
         NEW.actor_kind := OLD.actor_kind;
         NEW.actor_id := OLD.actor_id;
         NEW.version := OLD.version;
+        NEW.bumped_xact := OLD.bumped_xact;
+        NEW.bumped_at := OLD.bumped_at;
         RETURN NEW;
       END IF;
-      -- One step per transaction: a row this top-level transaction already wrote keeps its number. The app cannot set xmin, and a write the
-      -- test misses (inside a savepoint) steps again, never less.
-      IF (SELECT d.xmin FROM public.draft d WHERE d.id = OLD.id) IS DISTINCT FROM pg_catalog.pg_current_xact_id()::pg_catalog.xid THEN
-        NEW.version := OLD.version + 1;
-      ELSE
-        NEW.version := OLD.version;
-      END IF;
-      NEW.updated_at := pg_catalog.now();
     END IF;
     NEW.actor_kind := 'user';
     NEW.actor_id := v_user;
+    -- Addendum 11: one step per transaction. The step is skipped only when this top-level transaction (its 64-bit id AND its start time) has
+    -- already taken it. Both columns are always written here, so a value sent in never survives.
+    IF TG_OP = 'UPDATE' THEN
+      NEW.updated_at := pg_catalog.now();
+      IF OLD.bumped_xact = pg_catalog.pg_current_xact_id() AND OLD.bumped_at = pg_catalog.transaction_timestamp() THEN
+        NEW.version := OLD.version;
+        NEW.bumped_xact := OLD.bumped_xact;
+        NEW.bumped_at := OLD.bumped_at;
+        RETURN NEW;
+      END IF;
+      NEW.version := OLD.version + 1;
+    END IF;
+    NEW.bumped_xact := pg_catalog.pg_current_xact_id();
+    NEW.bumped_at := pg_catalog.transaction_timestamp();
     RETURN NEW;
   END
   $fn$;--> statement-breakpoint

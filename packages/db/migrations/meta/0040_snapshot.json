@@ -2215,6 +2215,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "bumped_xact": {
+          "name": "bumped_xact",
+          "type": "xid8",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bumped_at": {
+          "name": "bumped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
