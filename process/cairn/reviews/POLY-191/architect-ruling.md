@@ -601,3 +601,21 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
 
   - The matrix seed in `tests/db/helpers/matrix.ts` (qa) gives each entity a raw row, an unposted draft with one saved line, and a rule. The select probes need rows to count, and the update and insert probes need an unposted draft.
   - seceng confirms the rows.
+- **The card leg index is withdrawn; the existing behaviour stands (option b, narrowed to nothing).**
+  - **Why it's withdrawn:**
+    - `custodial-ledger.test.ts:154` guards a POLY-108 rule: sub-accounts with a null nature, such as a card's liability or a tax authority's accounts, may repeat under one custodial account.
+    - No narrower predicate keeps that rule and makes the lookup unique. The test's second row has the same class, parent (`21`) and custodial account as the first.
+  - **Remove the index everywhere it appears:**
+    - `ledger_account_custodial_liability_key` comes out of §2, `0039_posting_tables.sql`, `packages/db/src/schema/ledger.ts` and the 0039 and 0040 snapshots;
+    - `tests/db/posting-schema.test.ts:50` stops pinning it;
+    - no data question arises.
+  - **What the lookup actually needs is "exactly one", not a unique index.** For `credit_card`, the locked leg is the `ledger_account` with that `custodial_account_id` and `class = 'liability'` **only when exactly one such row exists**. With none, or with two or more, there is no locked leg.
+    - This one rule is used by `lockedLegAccounts` and by `check_import_entry`, with a `count(*) = 1` or an equivalent `HAVING`. Neither may pick by `LIMIT 1` or by order.
+    - A row without a locked leg is `blocked: 'unmapped_account'` and G5 at post (Addendum 10). The database backstop refuses it with `raw transaction % has no custodial account`.
+    - Today every card gets exactly one liability account (`custodial.ts` `subAccountPlan`), and no screen adds a second. So the two-or-more case is reachable only through the database, until POLY-65's sub-accounts. POLY-65 then needs its own design text and probably a marker for which account is the card leg.
+    - The same exactly-one rule holds for `nature_class = 'cash'`, which `ledger_account_custodial_nature_key` already makes unique.
+  - **Tests:**
+    - `custodial-ledger.test.ts:154` stands unchanged;
+    - new: a card with two liability sub-accounts loads `blocked: 'unmapped_account'`, and a post of its row is refused G5, with no entry;
+    - a card with exactly one posts as before.
+- **D3 there (the matrix rows):** answered by this addendum's matrix table and the `permission-matrix.json` edit at fbbd00b6.
