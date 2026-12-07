@@ -54,3 +54,11 @@ Lead decisions after `reviews/POLY-109/seceng-conditions.md` @ 6b067411, under t
 - **S-O2:** seceng writes the "nothing before the migration is vouched for" text into SECURITY at the doc step.
 - **NOT decided, the Principal's: S-O1**, the off-box anchor before POLY-110 (a weekly mail of the verified head to each owner, or the gap stated in R-1 until POLY-110). The ruling is written so the mail can be added or left out without changing anything else.
 - **NOT decided: I-O5 / S-O4**, the 8-day stale-verifier alert (H29). The ruling proposes the cheapest watcher that is not the worker (for example the drill or an existing host check reading the last `ledger.chain_verified` record). If none fits this loop, the deferral goes to the Principal as a stated gap; nobody defers it alone.
+
+### @team-lead — 2026-12-06
+
+The Principal's answer of 2026-12-07 ("lets go with your recs for this issue run"):
+
+- **S-O1 decided by the Principal:** no off-box anchor in this loop; the gap is stated in R-1 and C-24's limits until POLY-110. DECISIONS entry of 2026-12-07. The weekly head mail is not built.
+- **The operator's address:** stands as decided at 9e575841 (the Principal was told it adds a setup step and raised no objection).
+- **H29, the lead's reading of the same grant, stated to the Principal:** seceng's proposal is taken. This loop records when each entity was last fully verified and `polycarpic-ops status` shows RED past 8 days; the pushed alert waits for POLY-103's host timers. The deferral gets its own DECISIONS entry once the architect has sized it, and is listed in the closing summary so the Principal can reverse it.
