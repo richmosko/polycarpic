@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ROOT, server, url } from './helpers/pg';
 import { ENTER_SESSION, sessionWithHandle } from './helpers/handle';
 import { codeOf, fixture, pgmod, fails, msgOf } from './helpers/second-step';
-import { BASE_GRANTS as PRE_OFFERS, IMPORT_GRANTS, RESET_CODE_GRANTS, grantSnapshot, withOffers } from './helpers/grants';
+import { BASE_GRANTS as PRE_OFFERS, IMPORT_GRANTS, POSTING_GRANTS, RESET_CODE_GRANTS, grantSnapshot, withOffers } from './helpers/grants';
 
 // POLY-174: the base is the earlier snapshot with 0031's ruled changes (helpers/grants.ts OFFER_GRANTS).
 const BASE_GRANTS = withOffers(PRE_OFFERS);
@@ -456,7 +456,13 @@ describe('POLY-169 R10: a reset by hand-typed SQL', () => {
 });
 
 describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege snapshot changes by exactly the ruled entries', () => {
-  const RULED = [...RESET_CODE_GRANTS, ...IMPORT_GRANTS]; // POLY-169 R9 and POLY-64 (38 import entries)
+  const RULED = [...RESET_CODE_GRANTS, ...IMPORT_GRANTS, ...POSTING_GRANTS]; // POLY-169 R9, POLY-64 (38 import entries), POLY-191 (1)
+  it('POLY-191 D29: app.audit_rule_change is SECURITY DEFINER, owned by poly_govern, and no other role may execute it [red if: it runs as its caller, or EXECUTE is granted]', () => {
+    const fn = `FROM pg_proc p WHERE p.oid = 'app.audit_rule_change()'::regprocedure`;
+    const clone = cloneMigrated();
+    expect(must(`SELECT p.prosecdef, pg_get_userbyid(p.proowner) ${fn}`, clone).rows).toEqual([['t', 'poly_govern']]);
+    expect(must(`SELECT DISTINCT a.grantee::regrole::text FROM pg_proc p, aclexplode(p.proacl) a WHERE p.oid = 'app.audit_rule_change()'::regprocedure`, clone).rows).toEqual([['poly_govern']]);
+  });
   const want = [...BASE_GRANTS, ...RULED].sort();
   const diff = (now: string[]) => ({ added: now.filter((x) => !BASE_GRANTS.includes(x)).sort(), removed: BASE_GRANTS.filter((x) => !now.includes(x)) });
   it('R9 [red]: poly_operator, poly_worker and poly_govern hold what they held, plus poly_govern on app.reset_code and app.confirm_reset_code (tables, columns, sequences, routines, schemas, memberships) [red if: the migration grants or revokes anything else]', () => {

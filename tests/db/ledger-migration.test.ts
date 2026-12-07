@@ -52,6 +52,8 @@ function at0032(mutate?: (sql: string) => string, o: { through?: string; tag?: s
 }
 
 /** The R11 end state: every violation, empty when the migration cleaned up after the backfill. */
+// POLY-191 addendum 2, seceng D1: 0040 grants these five for the import check. Any other column is a leftover.
+const JOURNAL_READS = ['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class'];
 function violations(db: string): string[] {
   const out: string[] = [];
   const cols = must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.entity'::regclass AND a.attnum > 0 AND NOT a.attisdropped
@@ -63,7 +65,7 @@ function violations(db: string): string[] {
   // POLY-108 (addendum 1, M1): 0036's temporary read of ledger_account is cleaned up too, and no *_backfill policy outlives its file.
   if (must(`SELECT has_table_privilege('poly_journal', 'public.ledger_account', 'SELECT')`, db).rows[0][0] === 't') out.push('poly_journal can SELECT ledger_account');
   for (const [c] of must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.ledger_account'::regclass AND a.attnum > 0 AND NOT a.attisdropped
-    AND has_column_privilege('poly_journal', 'public.ledger_account', a.attname, 'SELECT')`, db).rows) out.push(`poly_journal can SELECT ledger_account.${c}`);
+    AND has_column_privilege('poly_journal', 'public.ledger_account', a.attname, 'SELECT')`, db).rows) if (!JOURNAL_READS.includes(c!)) out.push(`poly_journal can SELECT ledger_account.${c}`);
   for (const [p, t] of must(`SELECT polname, polrelid::regclass::text FROM pg_policy WHERE polrelid IN ('public.entity'::regclass, 'public.ledger_account'::regclass) AND polname LIKE '%\\_backfill'`, db).rows) out.push(`policy ${p} on ${t} is a backfill policy left behind`);
   return out;
 }
@@ -121,6 +123,8 @@ describe('0036 cleanup (M1): the end state after the whole chain', () => {
     const r = m.run();
     expect(r.code, r.err + r.out).toBe(0);
     expect(violations(m.db)).toEqual([]);
+    expect(must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.ledger_account'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND has_column_privilege('poly_journal', 'public.ledger_account', a.attname, 'SELECT') ORDER BY 1`, m.db).rows.map((x) => x[0])).toEqual(JOURNAL_READS);
   });
   const cut = (what: string, re: RegExp, want: RegExp) =>
     it(`${what} -> the end state is red on the fault`, () => {

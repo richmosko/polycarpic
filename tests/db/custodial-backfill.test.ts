@@ -121,8 +121,12 @@ describe('the backfill equals the trigger, and the migration cleans up (item 2, 
     expect(n(m.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id NOT IN ('${L1}', '${L2}') AND entity_id <> coalesce((SELECT id FROM public.entity WHERE name = 'After'), '${L1}')`)).toBe(0);
   });
   // Mutants: the temporary policies or grants left behind (M1: no SELECT on ledger_account, no *_backfill policy anywhere on entity or ledger_account).
-  it('poly_journal holds no SELECT of any kind on entity or ledger_account, no *_backfill policy remains, no CREATE on app', () => {
-    for (const t of ['entity', 'ledger_account']) {
+  it('poly_journal holds no SELECT of any kind on entity, on ledger_account exactly the five columns of POLY-191, no *_backfill policy remains, no CREATE on app', () => {
+    // POLY-191 addendum 2, seceng D1: a column read for the import check, never the table, never `number` (what 0036's backfill borrowed).
+    expect(must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
+      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, m.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class']);
+    expect(must(`SELECT has_table_privilege('poly_journal', 'public.ledger_account', 'SELECT')`, m.db).rows[0]![0]).toBe('f');
+    for (const t of ['entity']) {
       expect(must(`SELECT has_table_privilege('poly_journal', 'public.${t}', 'SELECT')`, m.db).rows[0]![0], t).toBe('f');
       expect(n(m.db, `SELECT count(*) FROM pg_attribute WHERE attrelid = 'public.${t}'::regclass AND attnum > 0 AND NOT attisdropped
         AND has_column_privilege('poly_journal', 'public.${t}', attname, 'SELECT')`), `${t} columns`).toBe(0);

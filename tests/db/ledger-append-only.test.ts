@@ -51,10 +51,26 @@ describe('R1: refusal with a SQLSTATE, never zero rows, for every role', () => {
     for (const { role, o, sql } of trunc('TRUNCATE public.journal_entry')) expectRefused(runAs(f.db, role, sql, o), '0A000', FK0A, String(role));
   });
   // Mutant: journal_entry's own trigger dropped -> the CASCADE form is refused by journal_line's trigger and the message names journal_line.
-  it('TRUNCATE journal_entry CASCADE, and TRUNCATE journal_entry, journal_line: 42501 "TRUNCATE on journal_entry is not permitted" (the first table\'s trigger fires first)', async () => {
+  // POLY-191, seceng E6: draft_entry_fk references journal_entry, so the two-table form now stops at the foreign key. The table stays
+  // protected in every form; the trigger's text is reached once the referencing tables are named too. No trigger is disabled here.
+  const held = () => must(`SELECT (SELECT count(*) FROM public.journal_entry), (SELECT count(*) FROM public.journal_line), (SELECT count(*) FROM public.draft), (SELECT count(*) FROM public.draft_line)`, f.db).rows[0];
+  const refusedKeepingRows = (sql: string, code: string, message: string, detail?: string) => {
+    const before = held();
+    for (const { role, o } of trunc(sql)) {
+      const r = runAs(f.db, role, sql, o);
+      expectRefused(r, code, message, `${role} ${sql}`);
+      if (detail) expect(r.err, `${role} ${sql}`).toContain(detail);
+      expect(held(), `${role} ${sql}`).toEqual(before);
+    }
+  };
+  it('TRUNCATE journal_entry, journal_line: 0A000, and the detail names draft; no row goes', async () => {
     await seed();
-    for (const sql of ['TRUNCATE public.journal_entry CASCADE', 'TRUNCATE public.journal_entry, public.journal_line'])
-      for (const { role, o } of trunc(sql)) expectRefused(runAs(f.db, role, sql, o), '42501', notPermitted('journal_entry'), `${role} ${sql}`);
+    refusedKeepingRows('TRUNCATE public.journal_entry, public.journal_line', '0A000', FK0A, 'Table "draft" references "journal_entry".');
+  });
+  it('with the referencing tables named, and with CASCADE: 42501 "TRUNCATE on journal_entry is not permitted" (the first table\'s trigger fires first); no row goes', async () => {
+    await seed();
+    refusedKeepingRows('TRUNCATE public.journal_entry, public.journal_line, public.draft, public.draft_line', '42501', notPermitted('journal_entry'));
+    refusedKeepingRows('TRUNCATE public.journal_entry CASCADE', '42501', notPermitted('journal_entry'));
   });
   // Mutant: journal_line's trigger dropped -> the plain TRUNCATE succeeds.
   it('plain TRUNCATE of journal_line and of entity_journal_counter (nothing references them): 42501 "TRUNCATE on <table> is not permitted"', async () => {
