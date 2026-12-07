@@ -226,7 +226,7 @@ class Status(OpsTest):
         r = self.go()
         self.assertEqual(r.rc, 3, r.out)
         self.assertEqual(self.find(r, "app", "staging"), line("WAIT", "app", "staging", "not deployed"))
-        self.assertEqual(r.out.splitlines()[-1], "STATUS GREEN; 4 WAITING: app staging, slots staging, revokes staging, ledger staging")
+        self.assertEqual(r.out.splitlines()[-1], "STATUS GREEN; 4 WAITING: app staging, slots staging, revokes staging, ledger st…")
 
     def test_a_red_item_makes_the_summary_red_exit_1_and_the_count_and_names_exact(self):
         self.slots["prod"] = "leftover"

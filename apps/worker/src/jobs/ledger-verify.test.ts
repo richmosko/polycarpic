@@ -85,7 +85,7 @@ describe('one run', () => {
   });
   it('the target list cannot be read: the run fails whole and the operator is mailed  [red if: a run that checked nothing counts as done]', async () => {
     const mailer = sink();
-    db.verifyTargets.mockRejectedValue(new Error('permission denied for function verify_targets'));
+    db.verifyTargets.mockRejectedValue(new Error('permission denied for the target function'));
     await expect((await job({ mailer })).run()).rejects.toThrow();
     expect(mailer.sent.map((m) => [m.to, m.subject])).toEqual([[OPERATOR, SUBJECT]]);
     expect(db.verifyChain).not.toHaveBeenCalled();
