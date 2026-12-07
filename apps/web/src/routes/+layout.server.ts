@@ -21,7 +21,7 @@ export const load: LayoutServerLoad = ({ locals, url, cookies }) => {
   // POLY-166: `locked` is the database's count of the entities it leaves out of the list below. Only while there are some does the page
   // also need what the set-up dialog starts from, since its button is then on every page.
   const locked = locals.lockedCount ?? 0;
-  const start = locked > 0 ? mySecondStep(locals.handle).then(({ secondStep: s }) => ({ resume: s.step, hasPassword: s.hasPassword, resetCodeNeeded: s.resetCodeNeeded })) : null;
+  const start = locked > 0 ? mySecondStep(locals.handle).then(({ secondStep: s }) => ({ resume: s.step, hasPassword: s.hasPassword })) : null;
   return Promise.all([myShell(locals.handle), start]).then(([{ entities, members }, setUp]) => {
     const current = resolveEntity(entities, url.searchParams.get('entity'), readEntityHint(cookies.get(ENTITY_HINT), entities));
     const switcher: SwitcherEntry[] = entities.map((e) => ({ id: e.id, name: entityLabel(e), type: e.type, role: e.role }));

@@ -2,7 +2,8 @@
 // server render, so nothing here is shared between requests. Neither decides what is locked: the database does.
 import { page } from '$app/state';
 
-export type SetUpStart = { resume: 'password' | 'email_code' | 'factor'; hasPassword: boolean; resetCodeNeeded: boolean };
+/** No reset flag: a user with a reset pending is held on the set-up page and never counted. */
+export type SetUpStart = { resume: 'password' | 'email_code' | 'factor'; hasPassword: boolean };
 
 export const lockedSetUp = $state<{
   /** The set-up dialog a locked state asked for, with what it starts from; `opener` takes focus back on Cancel or Close. */

@@ -76,7 +76,7 @@
   <!-- Outside the page: it stays open while its own set-up unlocks the entities and the page under it redraws. -->
   {#if lockedSetUp.open}
     {@const start = lockedSetUp.open}
-    <SecondStepSetup resume={start.resume} hasPassword={start.hasPassword} resetCodeNeeded={start.resetCodeNeeded} onfinish={closeSetUp} onclose={closeSetUp} />
+    <SecondStepSetup resume={start.resume} hasPassword={start.hasPassword} onfinish={closeSetUp} onclose={closeSetUp} />
   {/if}
 {:else}
   <!-- Signed out, or the offer: no app chrome, only the page. -->
