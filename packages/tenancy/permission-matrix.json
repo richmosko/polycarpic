@@ -341,6 +341,26 @@
       "note": "enforced by: SELECT policy app.has_role(entity_id,'viewer') TO poly_app. No login role holds INSERT, UPDATE, DELETE or TRUNCATE; the only writers are the poly_journal definers (A-23) and the purge for a tombstoned entity (C-21)."
     },
     {
+      "id": "journal-chain-read",
+      "action": "Read the journal hash chain",
+      "tables": [
+        "public.journal_chain"
+      ],
+      "cells": {
+        "viewer": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": [
+        {
+          "op": "select",
+          "table": "public.journal_chain",
+          "sql": "select entry_id from public.journal_chain where entity_id = :entity"
+        }
+      ],
+      "note": "enforced by: SELECT policy journal_chain_select TO poly_app, entity_id = any ((select app.visible_entities())). No login role holds INSERT, UPDATE, DELETE or TRUNCATE; the only writers are app.chain_entry() (poly_journal, at commit) and the purge for a tombstoned entity (poly_purge). poly_verify reads it only inside app.verify_chain(), which poly_worker alone executes (C-24)."
+    },
+    {
       "id": "rule-auto-post-opt-in",
       "requires": ["app.set_rule_auto_post"],
       "action": "Rule auto-post opt-in (opting in counts as confirmation)",
