@@ -80,3 +80,28 @@ Reviewed `architect-ruling.md` @ a91098ef (revision one) against `seceng-conditi
 
 - **N1.** The drill's set is "ENABLE ALWAYS triggers" (lead O6). The guards on `app.sign_in_record` (`_05_refuse`, `_10_immutable`, `_no_truncate`) and `app.tx_identity_no_truncate` are plain ENABLE (0011, 0016). They are therefore outside the drill, and a superuser in replica mode skips them. SECURITY's sign_in_record text says they refuse "by the owner and a superuser too", which holds only outside replica mode. This predates the loop and is not this ruling's to fix; it is the lead's to file (on the POLY-189 umbrella or its own).
 - **N2.** The stamp (§2.5) and `refuse_journal_row()` (§2.3) are replaced whole. At the build review I diff each against its latest definition: the stamp must differ only by the two `normalize` lines, and `refuse_journal_row` must keep every existing branch, the purge exception included.
+
+## Confirmation @ ce0af678
+
+**Unconditional.** All ten changes, R1–R10, are in the ruling at ce0af678, and so are the sections changed since a91098ef (§2.8, §5.3, §5.5, §8, §9, §10). One test text in §14.16 needs the correction below. qa can take it from this file; the ruling's design does not change.
+
+- **R1: pass.** poly_journal reads through its existing `USING (true)` policies. The temporary `entity (id, purged_at)` grant and policy are created and dropped in this file, the same pattern as 0034:293–299 and 0036:92–134, and no standing grant to poly_journal is left behind. The postcondition `chain backfill: the chain does not cover the ledger` (23514) aborts unless every counter's head has reached its last number and the chain has one row per entry.
+  - **§14.16 correction.** With `journal_entry_journal_select` dropped, the read sees no entries but still sees counters with `last_number = N`. The step 3 consistency check therefore fires first, with `chain backfill: the ledger is not consistent (counter)`, and the postcondition is never reached. A test that asserts the postcondition's text would be red against a correct build.
+  - Assert `(counter)` for that case. Add a second case that reaches the postcondition: drop `journal_chain_journal_select`, or disable `chain_backfill_50_chain`, before step 5. Assert `the chain does not cover the ledger`, after checking that the fault is in place.
+- **R2: pass.** The lookup is scoped to `(NEW.entity_id, NEW.entry_id)`, and §14.17 tests a chained entry in another entity.
+- **R3: pass.** `fields-v1.json` is the single list. The TypeScript encoder and the catalog test both parse it, and §14.18 shows the test red on a column added in a scratch migration.
+- **R4: pass.** Both gates are read before any insert.
+- **R5: pass.** The WITH CHECKs pin `actor`, the recipient as an owner, the outbox address as that user's own email, and the payload's entity as one that user owns. §14.19 inserts each wrong row directly.
+- **R6: pass, including the break cap.** Capping `ledger.chain_break` at one per entity per hour cannot hide an alarm:
+  - The cap is per kind, so the first break after an `ok` always records, mails the owners (subject to the 24 h gate) and turns status RED.
+  - The worker's operator mail counts the verdict each call returns, not the events, so a capped call still reaches the operator.
+  - What a second, different break inside the hour loses is its own audit row (its code and journal number). That entity is already in SEV1. The ledger still carries the evidence, so the next uncapped call records the then-current first break.
+  - If a superuser repairs the chain before then, the first event and its mails already stand.
+- **R7: pass.** A regular table, revoked from PUBLIC. The `cleanup incomplete` assertion is shown firing by §14.23.
+- **R8: pass.** Every base-table read is filtered on the entity first, and the cost is `(unmeasured)` until qa's 5 × 10 000 run. Over 60 s goes back to the architect rather than raising the timeout.
+- **R9: pass.** The file is checked before any psql call, and DR12 now runs as `PREPARE`/`EXECUTE` per entity.
+- **R10: pass.** An invalid or empty `OPERATOR_ALERT_EMAIL` leaves 0042 applied under the previous image. This is safe:
+  - The chain and guard triggers are in the database, so the previous web posts are chained and refused exactly as the new ones are.
+  - The previous worker never verified, so nothing that ran before is lost.
+  - The schema change is additive.
+  - **SHOULD (devops, not gating):** if the deployer can run the worker's `check-config` against the new release before `migrate`, these two rows would stop before 0042 as well. If it cannot, the table stands as written.
