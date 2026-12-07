@@ -131,8 +131,18 @@
         },
         {
           "op": "insert",
+          "table": "public.draft",
+          "sql": "insert into public.draft (entity_id, raw_transaction_id) values (:entity, :raw_no_draft)"
+        },
+        {
+          "op": "insert",
           "table": "public.draft_line",
-          "sql": "insert into public.draft_line (entity_id, draft_id, line_no, side, amount) select :entity, d.id, 50, 'debit', 1 from public.draft d where d.entity_id = :entity and d.entry_id is null limit 1"
+          "sql": "insert into public.draft_line (entity_id, draft_id, line_no, side, amount) values (:entity, :draft, 50, 'debit', 1)"
+        },
+        {
+          "op": "delete",
+          "table": "public.draft_line",
+          "sql": "delete from public.draft_line where entity_id = :entity and draft_id = :draft"
         }
       ],
       "note": "enforced by: Per-command policies with WITH CHECK app.has_role(entity_id,'manager') on draft and draft_line. A posted draft and its lines are frozen (draft_90_frozen, draft_line_90_frozen)."
@@ -154,7 +164,12 @@
         {
           "op": "insert",
           "table": "public.rule",
-          "sql": "insert into public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) select :entity, 'equals', 'matrix probe', a.id, r.id from public.ledger_account a, public.raw_transaction r where a.entity_id = :entity and a.number = '5' and r.entity_id = :entity limit 1"
+          "sql": "insert into public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) values (:entity, 'equals', 'matrix probe', :account, :raw)"
+        },
+        {
+          "op": "delete",
+          "table": "public.rule",
+          "sql": "delete from public.rule where entity_id = :entity and id = :rule"
         }
       ],
       "note": "enforced by: As above. auto_post creation writes an audit_event."

@@ -619,3 +619,19 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
     - new: a card with two liability sub-accounts loads `blocked: 'unmapped_account'`, and a post of its row is refused G5, with no entry;
     - a card with exactly one posts as before.
 - **D3 there (the matrix rows):** answered by this addendum's matrix table and the `permission-matrix.json` edit at fbbd00b6.
+- **The matrix probes after seceng's two conditions (the edit to `permission-matrix.json` lands with this text).**
+  - **Inserts bind seeded ids**, so the outsider's and the viewer's denial comes from the INSERT policy's WITH CHECK, not from an empty SELECT. FKs are checked without RLS, so the rows resolve for every actor.
+    - `draft`: `insert … (entity_id, raw_transaction_id) values (:entity, :raw_no_draft)`;
+    - `draft_line`: `values (:entity, :draft, 50, 'debit', 1)`;
+    - `rule`: `values (:entity, 'equals', 'matrix probe', :account, :raw)`.
+  - **Update and deletes:**
+    - `update public.draft set memo = memo where entity_id = :entity and entry_id is null` (stays);
+    - `delete from public.draft_line where entity_id = :entity and draft_id = :draft`;
+    - `delete from public.rule where entity_id = :entity and id = :rule`.
+    - For these, 0 rows counts as deny (the harness's existing write rule). Each is allowed for manager and owner, and denied for viewer and outsider.
+  - **The placeholders qa adds to `tests/db/helpers/matrix.ts`'s `bind`, each the prober's own entity's seeded row:**
+    - `:raw`: a raw row in status `unposted` that has a draft;
+    - `:raw_no_draft`: a second `unposted` raw row with no draft;
+    - `:draft`: the unposted draft on `:raw`, holding at least one saved `draft_line`;
+    - `:account`: that entity's account `5` (postable, so RR1 is not what refuses);
+    - `:rule`: a seeded `equals` rule whose pattern differs from `'matrix probe'`.
