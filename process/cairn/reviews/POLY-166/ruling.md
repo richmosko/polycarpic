@@ -418,7 +418,9 @@ names the table outside schema and tests [code]. The holds (0021, 0027) and the 
 **Re-run:**
 - T20 and T22, plus T22's catalog pin with `role_entities` added.
 - AG-eq (new, qa, `tests/db/per-entity-lock.test.ts`): `e = ANY(role_entities(r))` equals `has_role(e, r)` for every role, over
-  enrolled, unenrolled-exempt, unenrolled-shared and reset callers, and under a job marker.
+  enrolled, unenrolled-exempt, unenrolled-shared and reset callers, and under a job marker. An invalid `p_role` gives `'{}'`, just as
+  `has_role` gives false.
+- T10: its list of guard names gains `role_entities`, so a policy that uses only `role_entities` counts as guarded.
 - T-audit (new): a locked owner reads 0 `audit_event` rows that others wrote on the locked entity, and all of them once enrolled.
 - Mutants:
   - `role_entities` without the lock term: red on T-audit and AG-eq.
@@ -431,3 +433,7 @@ names the table outside schema and tests [code]. The holds (0021, 0027) and the 
 - backend-lead: revert AF1, add AG2 and AG3 in `0043`, and the `definers.json` / gate-check entries.
 - qa: AG-eq and T-audit red first.
 - architect: ARCH §3.1c after the build.
+
+seceng-166 agrees to Addendum 6 (2026-12-07). `role_entities` is not a widening, since it shows only the caller's own unlocked ids, as
+`membership_select` and `visible_entities` already do. AG3 gives the same rows as AD1. Its two asks are written in above: AG-eq
+covers an invalid `p_role`, and T10 names `role_entities`.
