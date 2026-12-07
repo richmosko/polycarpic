@@ -1,10 +1,12 @@
 // POLY-191f: what a review row and a posted row read, server-rendered. Texts: DESIGN § Reviewing and posting imported drafts
-// (the split bullet and "The Posted tab", as of ef000adf). Titles end [red if: <mutation>].
+// (the offset line, the split bullet, "A viewer", "No imports yet" and
+// "The Posted tab", as of 85bae0d8). Titles end [red if: <mutation>].
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import DraftRow from './DraftRow.svelte';
 import PostedList from './PostedList.svelte';
-import type { PostedRow, ReviewRow } from './types';
+import TransactionsView from './TransactionsView.svelte';
+import type { PostedRow, ReviewData, ReviewRow } from './types';
 
 const text = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const source = { custodialAccountId: 'c1', accountName: 'Primary Checking', institution: 'Bank Y', provider: 'plaid', accountType: 'checking' as const };
@@ -39,8 +41,9 @@ const split: ReviewRow = {
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },
 };
 const nothing = () => {};
-const splitText = (canPost: boolean) =>
-  text(render(DraftRow, { props: { row: split, canPost, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing } }).body);
+const rowText = (row: ReviewRow, canPost: boolean) =>
+  text(render(DraftRow, { props: { row, canPost, entity: 'Family Trust', selected: false, ontoggle: nothing, onopen: nothing, onpost: nothing, onuserule: nothing } }).body);
+const splitText = (canPost: boolean) => rowText(split, canPost);
 
 describe('For review: a saved split', () => {
   it('reads Split for a manager and a viewer, even with both lines on one account  [red if: the Posted rule is applied here]', () => {
@@ -49,5 +52,40 @@ describe('For review: a saved split', () => {
   it('says where it posts from to a manager, and not to a viewer  [red if: a viewer is told to post]', () => {
     expect(splitText(true)).toContain('A split posts from Review.');
     expect(splitText(false)).not.toContain('A split posts from Review.');
+  });
+});
+
+// "Nothing a viewer reads ... tells them to do what only a manager or owner can": the line is dropped or ends at the fact.
+describe('what a viewer is not told to do', () => {
+  const saved = (...lines: ReturnType<typeof expenses>[]): ReviewRow => ({ ...split, proposal: { kind: 'saved', draftVersion: 2, lines } });
+  it('out of balance, split or one line: the manager is told to finish it, the viewer reads the amount  [red if: either reads the other\u2019s line]', () => {
+    for (const row of [saved(expenses('80.00'), expenses('1.00')), saved(expenses('81.00'))]) {
+      expect(rowText(row, true)).toContain('Out of balance by $3.20. Review it to finish.');
+      const viewer = rowText(row, false);
+      expect(viewer).toContain('Out of balance by $3.20.');
+      expect(viewer).not.toContain('Review it to finish');
+      expect(viewer).not.toContain('A split posts from Review');
+    }
+  });
+  it('no rule matched: only the manager is told to choose  [red if: the viewer is told, or loses the fact]', () => {
+    const bare: ReviewRow = { ...split, draftVersion: 0, proposal: { kind: 'none' } };
+    expect(rowText(bare, true)).toContain('No rule matched. Choose one when you review.');
+    const viewer = rowText(bare, false);
+    expect(viewer).toContain('No rule matched.');
+    expect(viewer).not.toContain('Choose one');
+  });
+  it('no imports yet: the manager reviews and posts, the viewer reads who does and gets no button  [red if: a viewer reads "You review"]', () => {
+    const empty: ReviewData = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: false, accounts: [] };
+    const view = (role: 'viewer' | 'manager') =>
+      text(render(TransactionsView, { props: { data: { ...empty, canPost: role !== 'viewer' }, entityId: 'e', entity: 'Family Trust', role, reload: async () => null } }).body);
+    const lead = 'When a linked bank account syncs, its transactions arrive here as drafts.';
+    const manager = view('manager');
+    expect(manager).toContain(`${lead} You review each one and post it to the ledger.`);
+    expect(manager).toContain('Go to Custodial Accounts');
+    const viewer = view('viewer');
+    expect(viewer).toContain('No imported transactions yet');
+    expect(viewer).toContain(`${lead} A manager or owner reviews each one and posts it to the ledger.`);
+    expect(viewer).not.toContain('You review');
+    expect(viewer).not.toContain('Go to Custodial Accounts');
   });
 });
