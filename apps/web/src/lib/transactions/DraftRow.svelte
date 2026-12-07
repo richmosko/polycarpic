@@ -1,0 +1,83 @@
+<script lang="ts">
+  // One bank transaction waiting for review.
+  import Icon from '../shell/Icon.svelte';
+  import AcctPath from './AcctPath.svelte';
+  import { shortDate, sourceLine } from './format';
+  import { cannotPost, notReady, openLabel, opposite, postLabel, rowName, rowNote, ruleTag } from './list';
+  import { cents, signed } from './money';
+  import type { ReviewRow, Side } from './types';
+
+  let {
+    row,
+    canPost,
+    entity,
+    selected,
+    ontoggle,
+    onopen,
+    onpost,
+    onuserule,
+  }: {
+    row: ReviewRow;
+    canPost: boolean;
+    entity: string;
+    selected: boolean;
+    ontoggle: () => void;
+    onopen: () => void;
+    onpost: () => void;
+    onuserule: () => void;
+  } = $props();
+
+  const amount = $derived(cents(row.amount));
+  const saved = $derived(row.proposal.kind === 'saved' ? row.proposal : null);
+  const split = $derived((saved?.lines.length ?? 0) > 1);
+  const line = $derived(saved && !split ? (saved.lines[0] ?? null) : null);
+  const side = $derived<Side>(line?.side ?? opposite(row.amount));
+  const path = $derived(row.proposal.kind === 'rule' ? row.proposal.path : (line?.path ?? null));
+  const note = $derived(rowNote(row));
+  const blocked = $derived(cannotPost(row, entity));
+</script>
+
+<div class="draft-row" class:is-selected={selected} data-row={row.rawTransactionId}>
+  {#if canPost}
+    <input type="checkbox" class="pending-checkbox" aria-label="Select {rowName(row)}" checked={selected} onchange={ontoggle} />
+  {:else}
+    <span class="draft-check-gap" aria-hidden="true"></span>
+  {/if}
+  <div class="draft-main">
+    <div class="draft-title"><span class="draft-date">{shortDate(row.postedDate)}</span> · {row.payee}</div>
+    <div class="row-source"><span class="icon"><Icon name="custodial" class="" /></span>{sourceLine(row.source)}</div>
+  </div>
+  <div class="draft-offset" class:is-missing={!split && path === null}>
+    <div class="draft-offset-acct">
+      {#if split}
+        <span class="leg-side" aria-hidden="true"></span><span class="acct-path"><span class="acct-leaf">Split · {saved!.lines.length} lines</span></span>
+      {:else}
+        <abbr class="leg-side" title={side === 'debit' ? 'Debit' : 'Credit'}>{side === 'debit' ? 'DR' : 'CR'}</abbr>
+        {#if path === null}<span class="draft-missing">No account yet</span>{:else}<AcctPath {path} />{/if}
+      {/if}
+    </div>
+    {#if blocked}
+      <div class="row-meta">{blocked}</div>
+    {:else if row.proposal.kind === 'rule' && row.rule}
+      <div class="rule-tag"><span class="icon"><Icon name="zap" class="" /></span>{ruleTag(row.rule)}</div>
+    {:else if saved && row.rule}
+      <div class="rule-tag is-changed">
+        <span class="icon"><Icon name="pencil" class="" /></span>Changed from rule ({row.rule.path}){#if canPost}{' · '}<button class="link-btn" type="button" onclick={onuserule}
+            >Use rule’s account</button
+          >{/if}
+      </div>
+    {:else if !split && path === null}
+      <div class="row-meta">No rule matched. Choose one when you review.</div>
+    {/if}
+    {#if note}<div class="row-meta">{note}</div>{/if}
+  </div>
+  <div class="draft-amount {amount > 0n ? 'positive' : amount < 0n ? 'negative' : ''}">{signed(amount)}</div>
+  <span class="draft-actions">
+    <button class="btn btn-outline btn-sm draft-open" type="button" aria-haspopup="dialog" aria-label={openLabel(row, canPost ? 'Review' : 'View')} onclick={onopen}>
+      <span class="draft-open-text">{canPost ? 'Review' : 'View'}</span><span class="icon draft-open-chev"><Icon name="chevronRight" class="" /></span>
+    </button>
+    {#if canPost && notReady(row) === null}
+      <button class="btn btn-default btn-sm draft-post" type="button" aria-label={postLabel(row)} onclick={onpost}>Post</button>
+    {/if}
+  </span>
+</div>
