@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # POLY-97 R5: provision the box. Run as root on the box, from a verified checkout copied to /tmp (INFRA §7.1 step 11).
-#   provision.sh --stage host --target hetzner --domain <d> [--mail-from <addr>]
+#   provision.sh --stage host --target hetzner --domain <d> [--mail-from <addr>] [--alert-email <addr>]
 #   provision.sh --stage database --project prod|staging
 # Idempotent: a second run changes nothing and says so. No secret is printed, logged, or put in argv or the environment (R10).
 set -euo pipefail
@@ -12,11 +12,11 @@ MAPPER=polycarpic-data
 DOCKER_KEY_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 VOL_DEVICE_GLOB='/dev/disk/by-id/scsi-0HC_Volume_*'
 
-stage='' target='' domain='' mail_from='' project='' b2_endpoint='' b2_endpoint_set=0 bind_addr='' staging_allow='' acme_email=''
+stage='' target='' domain='' mail_from='' project='' b2_endpoint='' b2_endpoint_set=0 bind_addr='' staging_allow='' acme_email='' alert_email='' alert_email_set=0
 changes=0
 
 die() { echo "provision.sh: $*" >&2; exit "${2:-1}"; }
-usage() { echo "usage: provision.sh --stage host --target hetzner --domain <d> [--mail-from <addr>] [--b2-endpoint <url>] [--bind-addr <ip> --staging-allow <cidr,...> --acme-email <addr>] | --stage database --project prod|staging" >&2; exit 2; }
+usage() { echo "usage: provision.sh --stage host --target hetzner --domain <d> [--mail-from <addr>] [--alert-email <addr>] [--b2-endpoint <url>] [--bind-addr <ip> --staging-allow <cidr,...> --acme-email <addr>] | --stage database --project prod|staging" >&2; exit 2; }
 change() { echo "change: $*"; changes=$((changes + 1)); }
 
 while [ $# -gt 0 ]; do
@@ -25,6 +25,7 @@ while [ $# -gt 0 ]; do
     --target) target=${2:-}; shift 2 ;;
     --domain) domain=${2:-}; shift 2 ;;
     --mail-from) mail_from=${2:-}; shift 2 ;;
+    --alert-email) alert_email=${2:-}; alert_email_set=1; shift 2 ;;
     --b2-endpoint) b2_endpoint=${2:-}; b2_endpoint_set=1; shift 2 ;;
     --bind-addr) bind_addr=${2:-}; shift 2 ;;
     --staging-allow) staging_allow=${2:-}; shift 2 ;;
@@ -108,6 +109,10 @@ validate_host_args() {
   fi
   if [ -n "$mail_from" ]; then
     check_mail_from "$mail_from" || die "--mail-from must be an address under mail.$domain (the domain Resend verified; DMARC aligns there)" 2
+  fi
+  if [ "$alert_email_set" = 1 ]; then
+    # narrower than check-config's rule, so a value accepted here is never refused at deploy; no quote, `$` or space can reach the env file
+    [[ $alert_email =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || die "--alert-email must be one email address, e.g. you@example.com" 2
   fi
 }
 
@@ -503,6 +508,12 @@ mail_env() { # file from
   put_file "$1" 0644 "MAIL_FROM=\"$2\""
 }
 
+# The operator's alert address (POLY-109): the worker's alone, never in the database, so no login role can redirect it. Without --alert-email an
+# existing file is left as it is and none is invented: a missing file stops the next deploy's render, which a later run of this stage repairs.
+alert_env() { # file
+  put_file "$1" 0644 "OPERATOR_ALERT_EMAIL=\"$alert_email\""
+}
+
 # The two edge networks (POLY-100 R9): fixed names and subnets, created here because all three compose files declare them external.
 # Present and equal changes nothing; present and different stops; nothing is ever replaced.
 edge_networks() {
@@ -610,6 +621,10 @@ stage_host() {
   host_env "$ETC/staging-host.env" polycarpic-staging "https://staging.$domain"
   mail_env "$ETC/mail.env" "$mf"
   mail_env "$ETC/staging-mail.env" "$mf"
+  if [ "$alert_email_set" = 1 ]; then
+    alert_env "$ETC/prod-alert.env"
+    alert_env "$ETC/staging-alert.env"
+  fi
   if [ -n "$bind_addr$staging_allow$acme_email" ]; then edge_env; fi
   check_accounts
   if [ "$changes" = 0 ]; then echo "host stage: no changes"; else echo "host stage: $changes changes"; fi

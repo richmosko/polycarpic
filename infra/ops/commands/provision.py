@@ -8,6 +8,7 @@ DOMAIN = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,
 BUCKET = re.compile(r"[a-z0-9-]{6,50}")
 ENDPOINT = re.compile(r"https://s3\.[a-z0-9-]+\.backblazeb2\.com")
 OPS_CONF = "/etc/polycarpic/ops.conf"
+ALERT = re.compile(r"[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")  # as provision.sh
 # edge.env's three flags, no wider than provision.sh's edge_env accepts: Caddy substitutes them before it parses the Caddyfile
 EDGE = (
     ("--bind-addr", re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){3}")),
@@ -21,6 +22,7 @@ def add_arguments(parser):
     parser.add_argument("--target")
     parser.add_argument("--domain")
     parser.add_argument("--mail-from")
+    parser.add_argument("--alert-email")
     parser.add_argument("--b2-bucket")
     parser.add_argument("--b2-endpoint")
     parser.add_argument("--project")
@@ -31,7 +33,7 @@ def add_arguments(parser):
     def checked(argv=None, namespace=None):
         argv = list(argv or [])
         # a value starting with '-' would be read as an option: refuse it with the named message (B3)
-        for flag in ["--mail-from", "--b2-endpoint"] + [f for f, _ in EDGE]:
+        for flag in ["--mail-from", "--alert-email", "--b2-endpoint"] + [f for f, _ in EDGE]:
             if any(a == flag and b.startswith("-") for a, b in zip(argv, argv[1:])):
                 parser.error("provision: bad " + flag)
         return plain(argv, namespace)
@@ -53,6 +55,8 @@ def run(args, ctx):
         return _bad(ctx, "bad --domain")
     if args.mail_from is not None and not (1 <= len(args.mail_from) <= 254 and all(0x20 <= ord(c) <= 0x7E for c in args.mail_from)):
         return _bad(ctx, "bad --mail-from")
+    if args.alert_email is not None and not (len(args.alert_email) <= 254 and ALERT.fullmatch(args.alert_email)):
+        return _bad(ctx, "bad --alert-email")
     if args.b2_bucket is not None and not BUCKET.fullmatch(args.b2_bucket):
         return _bad(ctx, "bad --b2-bucket")
     if args.b2_endpoint is not None and not ENDPOINT.fullmatch(args.b2_endpoint):
@@ -69,6 +73,7 @@ def run(args, ctx):
 
     argv = ["/bin/bash", ctx.bundle("infra/provision.sh")]
     for flag, value in [("--stage", args.stage), ("--target", args.target), ("--domain", args.domain), ("--b2-endpoint", args.b2_endpoint), ("--mail-from", args.mail_from),
+                        ("--alert-email", args.alert_email),
                         ("--project", args.project)] + edge:
         if value is not None:
             argv += [flag, value]
