@@ -5,7 +5,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { base, seed, test } from './support.ts';
 import { BULK_ROWS, type SeededReview } from './review-fixtures.ts';
 
-const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
+const state = (who: 'owner' | 'viewer' | 'lone' | 'nobody') => ({ storageState: `tests/e2e/.auth/rev-${who}.json` });
 const ids = () => seed<SeededReview>('review.json');
 const M = '−'; // the minus sign of a drawn amount
 const D = '·';
@@ -178,3 +178,42 @@ test.describe('posting more than one part (D58; tests 44 to 46)', () => {
     expect(seen.sizes).toEqual([100]);
   });
 });
+
+// seceng's ruled entry "The non-member's page load", (c) and (d): nothing of the entity in the page as served or in its data.
+/** The page's HTML and its __data.json, both 200, at ?entity=<Foreign Trust> with the hint cookie naming it too. */
+async function served(page: Page, posted: boolean): Promise<[html: string, data: string]> {
+  await page.context().addCookies([{ name: 'poly-entity', value: ids().foreign, url: base }]);
+  const query = `entity=${ids().foreign}${posted ? `&posted=${ids().foreignPosted}` : ''}`;
+  const get = async (url: string) => {
+    const got = await page.request.get(url, { maxRedirects: 0 });
+    expect(got.status(), url).toBe(200);
+    return got.text();
+  };
+  return [await get(`${base}/transactions?${query}`), await get(`${base}/transactions/__data.json?${query}`)];
+}
+
+test.describe("the foreign entity's own owner (the positive case)", () => {
+  test.use(state('owner'));
+  test('is sent every string the two cases below look for, in both forms', async ({ page }) => {
+    const made = await page.request.post(`${base}/api/v1/entities/${ids().foreign}/drafts/post`, {
+      headers: { origin: base },
+      data: { rows: [{ rawTransactionId: ids().foreignPosted, draftVersion: 0, amount: '-13.00', postedDate: '2026-01-12' }], lines: [{ accountId: ids().foreignAccount, side: 'debit', amount: '13.00', memo: null }] },
+    });
+    expect(made.status(), await made.text()).toBe(200);
+    for (const body of await served(page, true)) expect(ids().secrets.filter((x) => !body.includes(x))).toEqual([]);
+  });
+});
+
+for (const who of ['lone', 'nobody'] as const) {
+  test.describe(`${who === 'lone' ? 'a member of one other entity' : 'a user with no memberships'} naming a foreign entity`, () => {
+    test.use(state(who));
+    test('is answered 200 with nothing of it in the HTML or __data.json, with and without posted  [red if: the URL or the hint outranks membership]', async ({ page }) => {
+      for (const posted of [false, true]) {
+        const [html, data] = await served(page, posted);
+        for (const body of [html, data]) expect(ids().secrets.filter((x) => body.includes(x))).toEqual([]);
+        // the member's own rows are there, so an empty answer is not what passed the line above
+        if (who === 'lone') expect(data).toContain('Office Supply Co.');
+      }
+    });
+  });
+}

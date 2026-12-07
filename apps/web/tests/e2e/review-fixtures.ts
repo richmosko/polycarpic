@@ -2,8 +2,9 @@
 // inserts as poly_app under the identity marker; the bank account comes from @poly/ledger in the owner's session. The connection, batch
 // and raw rows are superuser statements (what the import job writes), and the rules are the owner's inserts. No journal SQL here.
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
-export type ReviewUsers = Record<'owner' | 'viewer', string>;
-const PEOPLE: [key: keyof ReviewUsers, name: string][] = [['owner', 'Rhea Owner'], ['viewer', 'Val Viewer']];
+export type ReviewUsers = Record<'owner' | 'viewer' | 'lone' | 'nobody', string>;
+// `lone` views Look Trust only and `nobody` is a member of nothing: the two who name an entity that is not theirs.
+const PEOPLE: [key: keyof ReviewUsers, name: string][] = [['owner', 'Rhea Owner'], ['viewer', 'Val Viewer'], ['lone', 'Lou Lone'], ['nobody', 'Noa Nobody']];
 
 export function seedReviewUsers(o: { db: string; hash: string; must: Must }): ReviewUsers {
   return Object.fromEntries(PEOPLE.map(([key, name]) => {
@@ -13,7 +14,8 @@ export function seedReviewUsers(o: { db: string; hash: string; must: Must }): Re
   })) as ReviewUsers;
 }
 
-export type SeededReview = { books: string; bulk: string; looks: string; db: string };
+/** `secrets`: every string of Foreign Trust that no non-member may be sent; `foreignPosted`: its posted bank transaction. */
+export type SeededReview = { books: string; bulk: string; looks: string; db: string; foreign: string; foreignPosted: string; foreignAccount: string; secrets: string[] };
 export const BULK_ROWS = 201; // three parts: 100, 100, 1
 
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
@@ -56,5 +58,23 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
     SELECT '${bulk.id}', '${bulk.connection}', '${bulk.batch}', '${bulk.account}', '2026-01-12', -1.00, 'USD', 'Bulk Vendor', sha256(convert_to('bulk-' || i, 'UTF8')) FROM generate_series(2, ${BULK_ROWS}) i`, db);
 
-  return { books: books.id, bulk: bulk.id, looks: looks.id, db };
+  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${looks.id}', '${u.lone}', 'viewer')`, db);
+
+  // Foreign Trust: a bank transaction with a saved line, one a rule fills, and one its owner posts in the spec (through the app's own
+  // route: the posting package is server only).
+  const foreign = await entity('Foreign Trust');
+  asOwner(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+    SELECT entity_id, number || '9', 'XCANARY-ACCOUNT', class, normal_side, currency, id FROM public.ledger_account WHERE entity_id = '${foreign.id}' AND number = '5';`);
+  const account = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${foreign.id}' AND name = 'XCANARY-ACCOUNT'`);
+  const drafted = foreign.raw('XCANARY-DRAFTED', '-11.00', '2026-01-12');
+  asOwner(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ('${foreign.id}', '${drafted}');
+    INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount) SELECT entity_id, id, 1, '${account}', 'debit', 11 FROM public.draft WHERE raw_transaction_id = '${drafted}';`);
+  const ruled = foreign.raw('XCANARY-RULED', '-12.00', '2026-01-12');
+  asOwner(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${foreign.id}', 'equals', 'xcanary-ruled', '${account}', '${ruled}');`);
+  const rule = one(`SELECT id FROM public.rule WHERE entity_id = '${foreign.id}'`);
+  const posted = foreign.raw('XCANARY-POSTED', '-13.00', '2026-01-12');
+  return {
+    books: books.id, bulk: bulk.id, looks: looks.id, db, foreign: foreign.id, foreignPosted: posted, foreignAccount: account,
+    secrets: [foreign.id, drafted, ruled, posted, 'XCANARY-DRAFTED', 'XCANARY-RULED', 'XCANARY-POSTED', account, 'XCANARY-ACCOUNT', rule, 'xcanary-ruled'],
+  };
 }

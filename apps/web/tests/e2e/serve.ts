@@ -206,7 +206,7 @@ for (const key of ['owner', 'viewer'] as const) {
 // POLY-191 (transactions.spec.ts): its own owner and viewer and three entities nobody else lists (review-fixtures.ts).
 const { seedReviewUsers, seedReview } = await import('./review-fixtures.ts');
 const reviewUsers = seedReviewUsers({ db, hash, must });
-for (const key of ['owner', 'viewer'] as const) {
+for (const key of ['owner', 'viewer', 'lone', 'nobody'] as const) {
   const f = await enrolTotp(`rev-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `rev-${key}.json`), JSON.stringify(state(f.verified)));
 }
