@@ -3,7 +3,8 @@
 // and raw rows are superuser statements (what the import job writes), and the rules are the owner's inserts. No journal SQL here.
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
 export type ReviewUsers = Record<'owner' | 'viewer' | 'lone' | 'nobody', string>;
-// `lone` views Look Trust only and `nobody` is a member of nothing: the two who name an entity that is not theirs.
+// `lone` and `nobody` name an entity that is not theirs. Web gives every signed-in user their own Person on first load, so `lone`'s
+// one entity is that Person, seeded here with a bank transaction, and `nobody`'s is an empty one.
 const PEOPLE: [key: keyof ReviewUsers, name: string][] = [['owner', 'Rhea Owner'], ['viewer', 'Val Viewer'], ['lone', 'Lou Lone'], ['nobody', 'Noa Nobody']];
 
 export function seedReviewUsers(o: { db: string; hash: string; must: Must }): ReviewUsers {
@@ -26,12 +27,16 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   const asOwner = (sql: string) => must(`BEGIN; ${o.asUserSql(u.owner, db)}\n${sql}\nCOMMIT;`, db, { role: 'poly_app' });
   const one = (sql: string) => must(sql, db).rows[0]![0]!;
   // `Review Trust` is the one the flows change; `Bulk Trust` only meets a stubbed server; `Look Trust` is only read.
-  const entity = async (name: string) => {
-    asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor');`);
+  // With `self`, the books are that user's own Person (made here as web makes it); without it, a Trust of the owner's the viewer reads.
+  const entity = async (name: string, self?: string) => {
+    const writer = self ?? u.owner;
+    must(`BEGIN; ${o.asUserSql(writer, db)}\n${self
+      ? `INSERT INTO public.entity (type_id, name, self_user_id) SELECT id, '${name}', '${self}' FROM public.entity_type WHERE system_key = 'person';`
+      : `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor');`}\nCOMMIT;`, db, { role: 'poly_app' });
     const id = one(`SELECT id FROM public.entity WHERE name = '${name}'`);
-    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
-    const custodial = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: id, name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking' })).id);
-    const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${id}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
+    if (!self) must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
+    const custodial = await tenant(writer, async (tx) => (await L.createCustodialAccount(tx, { entityId: id, name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking' })).id);
+    const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${id}', 'fake', 'aggregator', '${writer}') RETURNING id`);
     const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${id}', '${connection}', 'e2e-${id}', 'Primary Checking', '${custodial}') RETURNING id`);
     const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${id}', '${connection}', 'done', '2026-01-01', '2026-01-31', now()) RETURNING id`);
     const expenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND number = '5'`);
@@ -58,7 +63,8 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
     SELECT '${bulk.id}', '${bulk.connection}', '${bulk.batch}', '${bulk.account}', '2026-01-12', -1.00, 'USD', 'Bulk Vendor', sha256(convert_to('bulk-' || i, 'UTF8')) FROM generate_series(2, ${BULK_ROWS}) i`, db);
 
-  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${looks.id}', '${u.lone}', 'viewer')`, db);
+  const lones = await entity('Lou Lone', u.lone);
+  lones.raw('Lone Own Bakery', '-9.00', '2026-01-12');
 
   // Foreign Trust: a bank transaction with a saved line, one a rule fills, and one its owner posts in the spec (through the app's own
   // route: the posting package is server only).

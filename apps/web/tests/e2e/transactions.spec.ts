@@ -205,14 +205,14 @@ test.describe("the foreign entity's own owner (the positive case)", () => {
 });
 
 for (const who of ['lone', 'nobody'] as const) {
-  test.describe(`${who === 'lone' ? 'a member of one other entity' : 'a user with no memberships'} naming a foreign entity`, () => {
+  test.describe(`${who === 'lone' ? 'a member of one entity only' : 'a user with nothing but their own empty Person'} naming a foreign entity`, () => {
     test.use(state(who));
     test('is answered 200 with nothing of it in the HTML or __data.json, with and without posted  [red if: the URL or the hint outranks membership]', async ({ page }) => {
       for (const posted of [false, true]) {
         const [html, data] = await served(page, posted);
         for (const body of [html, data]) expect(ids().secrets.filter((x) => body.includes(x))).toEqual([]);
-        // the member's own rows are there, so an empty answer is not what passed the line above
-        if (who === 'lone') expect(data).toContain('Office Supply Co.');
+        // the member's own row is there, so an empty answer is not what passed the line above
+        if (who === 'lone') expect(data).toContain('Lone Own Bakery');
       }
     });
   });
