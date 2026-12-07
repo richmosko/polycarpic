@@ -187,13 +187,13 @@ MFA state) — missed by §1.3:**
 
 | Definer | Where | Effect for a locked owner today if only `has_role` changes |
 |---|---|---|
-| `issue_invitation` | 0031:177, check :190 | **Can invite any address as owner** on a sole-owner shared entity: `recent_auth_ok()` is a password sign-in within 300 s (0015:135). Invitee enrols their own MFA and is seated. **A takeover path for the password holder.** |
+| `issue_invitation` | 0031:177, check :190 | Refused today by step-up: `recent_auth_at`'s one writer, `complete_step_up`, needs `second_step_at` (0019:2, :171), and `require_enrolled_inviter` (0013:413) backs the INSERT. **Corrected: no takeover path; an earlier version of this row said otherwise.** The member_role check alone would not refuse. |
 | `issue_offer` | 0031:208, check :221 | Can offer a raise to an existing member. |
 | `withdraw_invitation` | 0031:245, checks :255, :259 | Can withdraw invitations. |
 | `entity_invitations` | 0031:465, :474 | Reads the entity's invitations (addresses). |
 | `my_notices` | 0032:12, :45 | Reads invitation notices with addresses and entity names. |
 
-**Confirmed for the three seceng named; two more (`issue_invitation`, `issue_offer`) are the writes and the worse.** The other
+**Confirmed for the three seceng named.** `issue_invitation` and `issue_offer` are held by step-up today, as seceng said; the lock check ahead of it is a second barrier. The other
 `member_role` uses are about a *target* user, not the caller, and must stay unlocked: `issue_invitation:201` (already a member),
 `issue_offer:227` (the member's current role), `my_offers` 0031:431, `my_notices` 0032:29. So the fix is not a lock inside
 `member_role`; it is the caller checks (:190, :221, :255, :259, :474, 0032:45) moving to `has_role(entity, 'owner')` or a lock-aware

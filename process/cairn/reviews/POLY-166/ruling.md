@@ -1,0 +1,186 @@
+# POLY-166 — Ruling: the per-entity MFA lock
+
+Architect. Basis: the lead's decisions on POLY-166 (@ 870c3af1, decision 8 as corrected @ 87ab5c21), seceng's conditions
+(`seceng-conditions.md` @ 65eb39bd), the inventory (`inventory.md`), migrations through `0042`. Tags: **[code]** read at
+`87ab5c21` (file:line); **[count]** counted by script over the latest definition of every policy and function at that sha;
+**(unmeasured)** a claim no one has measured. Frozen once pushed; changes come only as an addendum on the lead's request.
+
+## 0. Three facts the ruling rests on
+
+1. **A pending reset lasts until enrolment.** `app.reset_code` rows are deleted only by `sync_second_step` in the statement that
+   sets `second_step_at` (0027:273) and replaced by a later reset (0027:96) [code]; there is no purge and `reset_pending()` reads
+   no expiry (0027:105). So every reset user is "pending" until they enrol, and decision 5 keeps the full redirect for all of them.
+   The invariant **reset row ⇒ `second_step_at IS NULL`** holds by the same two writes; §2 relies on it and qa tests it (T19).
+2. **`recent_auth_ok()` needs an enrolled user.** Its one writer is `complete_step_up` (0019:205), which refuses a user with no
+   `second_step_at` (0019:2 and :171, `step_up_refused`) [code]; `require_enrolled_inviter` (0013:413) backs every invitation INSERT.
+   The inventory's §7 "takeover path" through `issue_invitation` is therefore **refuted** (corrected there); L5's check ahead of
+   step-up is a second barrier, not the only one.
+3. **The own Person can be hidden.** Under the lock, `entity_select` hides the user's own Person while a reset is pending or once
+   it is shared. `provisionPerson` (`packages/tenancy/src/index.ts:33-46`), run by `hooks.server.ts:29` on every signed-in request,
+   would then INSERT a second Person, hit `entity_self_user_id_unique`, retry once and throw: **every request of a reset user,
+   the set-up page included, would answer 500** [code]. R7 closes it.
+
+## 1. The rules (migration `packages/db/migrations/0043_per_entity_lock.sql`)
+
+**R1 — One predicate (seceng L1).** New `app.seat_locked(p_entity uuid, p_user uuid) RETURNS boolean`, plpgsql, STABLE, SECURITY
+DEFINER, owner `poly_authz`, `SET search_path = ''`, EXECUTE `poly_govern` only. Body, in this order (plpgsql, so the order holds):
+`IF p_user IS NULL THEN RETURN false` (no marker: every caller's own membership test already fails); read `"user".second_step_at`
+for `p_user`; **set → `RETURN false`** (one primary-key read for an enrolled user); `IF app.reset_pending(p_user) THEN RETURN
+true` (every entity, own Person included: decision 5, L4); `RETURN NOT app.own_person_exempt(p_entity, p_user)`. A missing user
+row reads as not set: locked (fails closed). Nothing else reads the exemption or the reset row for the lock.
+- **R1a** `app.own_person_exempt(p_entity uuid, p_user uuid)`: new, 0013:65's body with `p_user` for every `app.current_user_id()`,
+  VOLATILE, `poly_authz`, no EXECUTE grant. The 1-argument form is `CREATE OR REPLACE`d to `SELECT app.own_person_exempt(p_entity,
+  app.current_user_id())`; owner, volatility and grant (`poly_govern`) kept, so `membership_05`, `second_step_needed` and
+  `check_factor_removal` follow unchanged.
+- **R1b** `app.reset_pending(p_user uuid)`: new, owner `poly_govern` (it reads `app.reset_code` through `reset_code_govern`,
+  0027:31), STABLE, EXECUTE `poly_authz`. The 0-argument form becomes `SELECT app.reset_pending(app.current_user_id())`, grants kept.
+- STABLE `seat_locked` calls the VOLATILE exemption: it reads the calling statement's snapshot and takes no lock, which is POLY-91
+  §4's rule for checks inside `has_role`. Stated, not a defect.
+
+**R2 — `has_role` (L2).** `CREATE OR REPLACE`, still `LANGUAGE sql STABLE SECURITY DEFINER`, owner and the three grantees kept
+(pgTAP 04:32-39 stays green): `SELECT CASE WHEN EXISTS (<0038:31-37 unchanged, K36 term included>) THEN NOT
+app.seat_locked($1, app.current_user_id()) ELSE false END`. CASE fixes the order, so a non-member pays nothing more. Every role,
+viewer included. The 38 policies [count; inventory §7], `journal_entry_stamp` (0042:341), `journal_line_open_entry` (0034:228),
+`mint_job_grant` (0038:263), `my_entity_members` (0029:28) and `roleOf` (`packages/posting/src/reads.ts:10`) follow with no edit.
+
+**R3 — `visible_entities` (L3).** `CREATE OR REPLACE`, same shape and grant: `… WHERE m.user_id = app.current_user_id() AND NOT
+app.seat_locked(m.entity_id, m.user_id)`. The 14 SELECT policies that use it [count] follow with no edit.
+
+**R4 — Own membership rows (decision 8 corrected).** `DROP POLICY membership_select` and recreate it `FOR SELECT TO poly_app` (its
+role list since 0038:139) `USING ((user_id = app.current_user_id() AND app.has_role(entity_id, 'viewer')) OR
+app.has_role(entity_id, 'manager'))`. A locked seat's own row is then invisible; no new grant. What read one's own row [code]:
+`landingEntity` (`invitation.ts:84-90`) — now skips locked entities, no edit; `listMyEntities` and `createEntity`'s name check
+(`entities.ts:108`, `:140`) — already filtered through `entity_select`; `lowerMember`/`removeMember` exclude the caller's own row.
+No self-leave path exists (`membership_delete` is owner-only, 0003:272). The count definer (R6) reads as `poly_authz`, unaffected.
+
+**R5 — The `member_role` caller checks (L5, decision 6).** Each `CREATE OR REPLACE`d with its 0031/0032 body and one change; the
+target-user uses of `member_role` (0031:201, :227, :431; 0032:29) stay as they are.
+
+| Definer | Change | Answer for a locked caller |
+|---|---|---|
+| `issue_invitation` (0031:177) | first statement: `IF app.seat_locked(p_entity, app.current_user_id()) THEN RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001'` | P0001 `not_found`, before step-up |
+| `issue_offer` (0031:208) | the same first statement | P0001 `not_found`, before step-up |
+| `withdraw_invitation` (0031:245) | both checks (:255, :259) gain `OR app.seat_locked(v_entity, v_uid)` | P0001 `not_found` |
+| `entity_invitations` (0031:465) | WHERE gains `AND NOT app.seat_locked(i.entity_id, app.current_user_id())` | no row |
+| `my_notices` (0032:12) | WHERE gains the same term | no row |
+| `my_offers` (0031:422; W4) | WHERE gains `AND (app.member_role(i.entity_id, u.id) IS NULL OR NOT app.seat_locked(i.entity_id, u.id))` | no row for an offer on a locked seat; an invitation to a non-member is listed as today |
+
+For a locked caller `seat_locked` is true on every entity but an exempt own Person, member or not, so "locked" and "never held"
+give the same answer (W2). `decline_offer` and `my_offer_by_token` are unchanged: they act on the caller's own offer and return
+ids only; an offer on a locked seat is no longer listed.
+
+**R6 — The count (L9, decision 2).** New `app.my_locked_count() RETURNS integer`, plpgsql, STABLE, SECURITY DEFINER, owner
+`poly_authz`, `search_path = ''`, EXECUTE `poly_app` only. First statement: exact-call check against `SELECT app.my_locked_count()`,
+else `RAISE EXCEPTION 'an identity definer must be called on its own' USING ERRCODE = '42501'`. Returns `count(*)::int` of the
+marker user's membership rows on entities with `purged_at IS NULL` where `app.seat_locked(m.entity_id, m.user_id)`; **0 with no
+marker**. No other column, no id, name, type or role. The own Person counts when it is locked.
+
+**R7 — The own Person's presence.** New `app.own_person_present() RETURNS boolean`, sql, STABLE, SECURITY DEFINER, owner
+`poly_authz`, `search_path = ''`, EXECUTE `poly_app`: `EXISTS (SELECT 1 FROM public.entity e WHERE e.self_user_id =
+app.current_user_id())` (purged rows included, as the unique constraint is). `provisionPerson` reads the visible row first as
+today; if none, calls it; true → returns `{ personId: null, created: false }` with no INSERT (`personId: string | null`); false →
+inserts as today. One boolean about the caller's own row; no id leaves.
+
+**R8 — `second_step_required()` holds a pending reset only (W1, decision 5).** `CREATE OR REPLACE`, same owner, grant and NULL-user
+42501 raise; it returns `app.reset_pending()`. Its one caller is `hooks.server.ts:30` [code]. `second_step_needed()` is unchanged
+and still serves `check_factor_removal` and `my_second_step`.
+
+**R9 — The worker (L8, decision 7).** `job_targets` (0038:156) gains `AND NOT app.seat_locked(c.entity_id, c.linked_by_user_id)`,
+so `job_schedule` (0038:238) no longer lists a locked linker's connection and nothing runs. A reset during a run, from the code
+[code `apps/worker/src/jobs/import-poll.ts:21-44`]: the next guarded statement refuses (42501) or reads nothing; `ingest`'s
+transaction rolls back; `recordFailedBatch`'s `enter_job` raises P0002 `job import_poll resolved no single principal` (0038:211),
+which `.catch(() => undefined)` drops; the run logs one `import_poll.target` error and counts `failed` once; the next hourly run
+does not schedule it. No retry loop exists. **seceng's `principal_invalid` and its audit_event do not exist in the code**: the
+outcome is the log line, nothing written. No worker code changes. Rule auto-post (`auto_post_by_user_id`) is not built [code grep].
+
+**R10 — Unchanged (L6, L7).** `owner_count`, `effective_owner_count`, `keep_an_owner`, `gate_owner_changes`, `owner_transition`,
+the seating definers and `founder_seat_open` count and read role rows: a locked owner still counts (decision 3). `poly_verify`
+(`verify_chain` reads its own policies, 0042:121-178), `poly_purge`, `poly_journal`'s backfill policies: untouched.
+
+**R11 — Grants and catalog.** `definers.json` + `tests/db/helpers/definers.ts`: exactly five new entries — `app.seat_locked(p_entity
+uuid, p_user uuid)` (poly_authz, [poly_govern]), `app.own_person_exempt(p_entity uuid, p_user uuid)` (poly_authz, []),
+`app.reset_pending(p_user uuid)` (poly_govern, [poly_authz]), `app.my_locked_count()` (poly_authz, [poly_app]),
+`app.own_person_present()` (poly_authz, [poly_app]); no existing entry's grants change. `infra/postgres/gate-check.sql` `app_execute`
+(:95-98) gains `app.my_locked_count()` and `app.own_person_present()`. The migration ends on `poly_owner` with CREATE on `app`
+revoked, as every migration does; the C-85 scan must pass on it unchanged.
+
+## 2. Web (data seam ruled; rendering waits for DESIGN)
+
+- **hooks** (`hooks.server.ts`): `enter` reads `second_step_required()` (now a pending reset) as today; when false, it reads
+  `SELECT app.my_locked_count()` as its own statement into `locals.lockedCount`. The redirect branch (:145-150) is kept word for word
+  and now fires for a pending reset only. A user who is only locked is not redirected; nothing in web checks the lock.
+- **layout** (`+layout.server.ts`): the held branch stays; otherwise it returns `locked: locals.lockedCount` next to the switcher.
+  Locked entities are absent from `switcher` because the database hides them; no loader filters.
+- **No usable entity** (shared own Person; W3): `switcher` is empty, `resolveEntity` returns null (`shell-data.ts:21`), and every
+  entity-scoped page shows its empty state with the set-up prompt.
+- **Hand-typed id (W2, decision 8):** no route changes. Every `entities/[id]` route reads through RLS or R5's definers, so a locked
+  id gives the non-member answer. Page routes take `?entity=`; `resolveEntity` already ignores an id outside the switcher.
+- **W4:** `/settings/sessions` reachable; revoking another session needs step-up (0015:180), so it is unavailable to a locked
+  user. `/api/v1/me/offers*` and `/api/v1/me/notices` per R5. `/invitation`, `/passkey-offer`: user-scope, unchanged; a seat still
+  needs MFA (0027). Dashboard reads `listMyEntities` (filtered); `/reports` has no server load.
+- **Rendering:** the selector row, the Entities screen line and the prompt follow DESIGN's count-only states. **Those states are not
+  on origin at this sha**; the walk from each state to its route and data source (`locked`, `switcher`) is an addendum once they are.
+- **A1:** no audit row per refusal; web logs a locked refusal under its route's usual code, with no entity name.
+
+## 3. Who builds what
+
+| Role | Files |
+|---|---|
+| backend-lead | `packages/db/migrations/0043_per_entity_lock.sql` + `meta/_journal.json` (+ `0043_snapshot.json` if the generator writes one); `packages/db/sql/definers.json`; `tests/db/helpers/definers.ts`; `infra/postgres/gate-check.sql`; `packages/tenancy/src/index.ts` (R7) |
+| frontend-lead | `apps/web/src/hooks.server.ts`, `apps/web/src/app.d.ts` (`lockedCount`), `apps/web/src/routes/+layout.server.ts`; rendering files after DESIGN's addendum |
+| qa-engineer | `tests/db/per-entity-lock.test.ts` (new; add `'per-entity-lock'` to `DB_AREAS.tenancy.tests`, `infra/ci/changes.mjs:31`); `tests/db/locked-routes.test.ts` (new, web server; same list); `tests/db/pgtap/04_tenancy.sql` (shape of `seat_locked`, `my_locked_count`); updates to `second-step-gates`, `second-step-reset`, `offers*`, `import-policies`, `import-enter-job`, `entity-members`, `entities-api` where outcomes change; `apps/web/src/hooks.server.gate.test.ts`, `routes/layout.server.test.ts`, `routes/second-step-boundary.test.ts`; `packages/tenancy/src/entities.test.ts` or the provisionPerson test for R7; `process/cairn/reviews/POLY-166/hot-path.md` |
+
+The permission matrix gains no locked actor this loop: T1–T3 probe every policy group and `pg_policies` enumeration covers new
+ones, and a new actor across every tenant table costs `db` job time the cap does not have (779 s of 900 s).
+
+## 4. Tests (each refusal asserts SQLSTATE and message; each guard has an enrolled positive case on the same entity)
+
+Fixtures: the **reset member** is made by the operator path (`reset_second_step`); the **locked-only member** (unenrolled, shared
+seat, no reset row) can only be built by a superuser fixture, since no path reaches it [code]; tests then run as `poly_app`.
+
+| # | Case | Expect | seceng |
+|---|---|---|---|
+| T1 | locked-only viewer, manager, owner: SELECT on each of the 14 `visible_entities` tables | 0 rows; red with R3 reverted (one assertion per table, list from `pg_policies`) | 1, 2 |
+| T2 | locked manager/owner: one INSERT per write group (ledger, custodial, import, posting, tenancy) | 42501 `new row violates row-level security policy for table "<t>"`; red with R2 reverted | 1 |
+| T3 | locked manager: `journal_entry` INSERT | 42501, 0042:341's message | 15 |
+| T4 | own exempt Person, no factor: read and write | pass | 4 |
+| T5 | own Person with a second member, and with a live invitation | locked as T1/T2 | 5 |
+| T6 | pending reset: own exempt Person | locked; red with `reset_pending` dropped from R1 | 3 |
+| T7 | each R5 definer for a locked caller | the table's answer; red on a planted `member_role`-only body; `issue_*` answer `not_found`, not `step_up_required` | 6 |
+| T8 | locked co-owner on a two-owner entity: the other owner invites | 42501 governance-path message; red on a planted count that skips locked owners | 7 |
+| T9 | `my_locked_count()`: columns and type pinned; 0 with no marker; counts locked seats only; purged entity not counted; called inside a larger statement | `integer`; 42501 `an identity definer must be called on its own` | 8 |
+| T10 | every `poly_app`/`poly_worker` policy names `has_role`, `visible_entities` or `current_user_id` | true; red on a planted `USING (true)` policy | 9 |
+| T11 | catalog: functions whose body reads `second_step_at` are exactly the 12 ruled (§5) | true; red on a planted thirteenth | L1 |
+| T12 | AC4: reset member → every page 303, API 403; locked-only member → no redirect, T1/T2 refusals hold | as stated; red on the removed-redirect build with R2/R3 reverted | 10, 12 |
+| T13 | every `entities/[id]` route (from the manifest) with a locked id and a never-held id | identical status and body | 11 |
+| T14 | linker reset: `job_schedule` omits it; mid-run reset: one `failed`, nothing written, no second attempt in the run | as stated; red with R9 reverted | 13 |
+| T15 | verifier and purge on an entity whose owner is locked | results identical to unlocked | 14 |
+| T16 | `membership_select`: locked user sees no own row of a locked entity; `landingEntity` returns the own Person | as stated | dec. 8 |
+| T17 | R7: reset member's request reaches `/settings/second-step` with 200 | no 500, no second Person | — |
+| T18 | `my_offers` for an offer on a locked seat; an invitation to a non-member | no row; listed | W4 |
+| T19 | after `reset_second_step`, `second_step_at IS NULL` and a reset row exists; after enrolment, neither | as stated | §0.1 |
+
+## 5. Catalog numbers [count]
+
+- Policies of login roles by function: 38 `has_role`, 14 `visible_entities`, 21 neither (16 `poly_journal`; the 5 of `poly_app` all name `current_user_id`); R4 rewrites
+  one, still `has_role`.
+- Functions whose body reads `second_step_at` today: 12 (`accept_offer`, `begin_step_up`, `complete_step_up`,
+  `consume_passkey_grant`, `enrol_proof`, `fresh_sign_in`, `my_second_step`, `require_enrolled_inviter`,
+  `require_second_step_for_role`, `second_step_required`, `set_two_factor_enabled`, `sync_second_step`). After R1 and R8: the same
+  less `second_step_required`, plus `seat_locked` = 12.
+- New definers: 5 (R11). Replaced in place: `has_role`, `visible_entities`, `own_person_exempt(uuid)`, `reset_pending()`,
+  `second_step_required`, `job_targets`, and the six of R5 = 12. One policy dropped and recreated.
+
+## 6. Hot path (L10, decision 9)
+
+(unmeasured) An enrolled caller pays one `"user"` primary-key read per `has_role` call that passes the membership test, and one per
+membership row in `visible_entities`. qa measures once, locally, not in CI, on one container with the lid open: as an enrolled owner,
+(a) SELECT 10,000 `audit_event` rows of one entity (per-row `has_role`), (b) one journal entry with 200 lines (per-row policy and
+trigger), (c) SELECT 10,000 `journal_line` rows (`visible_entities`). Seven runs after two warm-ups, median, at 0042 and at 0043.
+**Threshold: each median at 0043 ≤ 1.25 × at 0042.** Above it, the build stops and the ruling reopens (a per-transaction flag on the
+marker). Results go to `process/cairn/reviews/POLY-166/hot-path.md`.
+
+## 7. Docs (after the build)
+
+ARCH (architect): §3.1b/§3.1c the lock, `membership_select`, the five definers, the redirect's scope. SECURITY (seceng): its §4 list.
+DESIGN (ux-designer): the count-only states.
