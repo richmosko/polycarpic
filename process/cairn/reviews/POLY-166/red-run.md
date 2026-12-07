@@ -25,3 +25,17 @@ the R7 case (`provisionPerson: the Person is not visible after insert`). The uni
 | `entities-api` sign-in gate | a manager with no MFA gets 403 on every API route, nothing changes; enrolled, 200 | two cases. Pending reset: the same 403 on every route, nothing changes. No MFA method: let in (R8), the shared entity not listed, members 404, no membership row read and a `custodial_account` INSERT refused (42501) as poly_app; enrolled, all four succeed |
 | `import-enter-job` (linker fixtures), `import-policies` wrong build 13 | enter_job and per-statement checks on the linker's membership and role | unchanged assertions; the linkers are enrolled, so a refusal is the seat or role under test and not the lock. The locked linker is T14 |
 | `offers` "0032 over rows that exist" | the owner's four notices read the same through the replaced function | unchanged assertions; the seeded owner has `second_step_at` (R5: a locked owner reads none) |
+
+### Found by the first whole-folder run of the gate (80a5de02: 9 tests and 1 suite red)
+
+| Test | As was | Now |
+|---|---|---|
+| `custodial-api` gate case | a manager with no MFA gets 403 on POST and GET, no row; an enrolled manager gets 201 | two cases. Pending reset: the same 403s. No MFA method: POST 404, no row, GET the empty list a stranger gets with a row present; enrolled, reads it and gets 201 |
+| `role-raise-refusal` T4 (owner) | an unenrolled owner steps down to manager; the other owner lowers them to viewer | the locked owner's step-down changes 0 rows (R2); enrolled they step down; unenrolled again, the other owner lowers them |
+| `ledger-chain-backfill`, `posting-migration` | postings and CHECKs on a migrated ledger | unchanged assertions; the seeded owner has `second_step_at` |
+| `second-step-gates` C10, V1 | `second_step_required()` true for a user who needs a method | read as `needs_a_method` of `my_second_step()` (the same predicate); the V1 viewer is also shown locked and not gated. The "false" cases (C1, V1) moved with them, since the gate would now answer false whatever the predicate said |
+| `second-step-gates` V2 | three readers call `second_step_needed()` and none reads membership | two readers do; the gate's body is `reset_pending()` alone |
+| `second-step-gates` catalog | one `own_person_exempt` | both forms, same body checks |
+
+One consequence for the record: with two owners, a locked owner cannot step down and the other cannot lower them (the governance gate
+allows only one's own row) until the locked one sets up MFA again.

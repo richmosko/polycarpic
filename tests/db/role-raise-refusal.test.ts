@@ -13,6 +13,7 @@ import type { Role } from './helpers/invitation';
 import { pgmod, type Q } from './helpers/second-step';
 import { server, url } from './helpers/pg';
 import { tx } from './helpers/auth-tx';
+import { enrolAgain } from './helpers/locked';
 import { must } from './helpers/sql';
 
 let db: string;
@@ -119,15 +120,20 @@ describe('T3 the same raises apply for an enrolled member', () => {
 });
 
 describe('T4 lowering an unenrolled member stays allowed (D3)', () => {
-  it('T4: an unenrolled owner steps down to manager, and the remaining owner lowers them to viewer [red if: the guard refuses a write whose rank does not rise]', async () => {
+  // POLY-166 R2: a locked owner holds no role, so their own step-down changes no row until they set up MFA again.
+  it('T4: an unenrolled owner cannot step down (0 rows); enrolled they can, and the remaining owner lowers them to viewer once unenrolled again [red if: a locked owner writes, or the guard refuses a write whose rank does not rise]', async () => {
     const b = business(db);
     const co = newUser(db);
     seat(db, b.entity, co.id, 'viewer');
     await raise(db, b.owner, b.entity, co.id);
     unenrol(co.id);
     // with two owners the gate lets an owner lower only their own owner row
+    await committed(db, app(co.id), async (q) => expect((await q(RAISE, [b.entity, co.id, 'manager'])).rowCount).toBe(0));
+    expect(roleOf(db, b.entity, co.id), 'unchanged').toBe('owner');
+    enrolAgain(db, co.id);
     await write(co.id, b.entity, co.id, 'manager');
     expect(roleOf(db, b.entity, co.id)).toBe('manager');
+    unenrol(co.id);
     await write(b.owner, b.entity, co.id, 'viewer');
     expect(roleOf(db, b.entity, co.id)).toBe('viewer');
     expect(secondStep(co.id), 'still unenrolled').toBe('false');

@@ -12,6 +12,8 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 });
 
 import { cloneMigrated } from './helpers/api';
+import { sessionWithHandle } from './helpers/handle';
+import { enrolAgain, operatorReset } from './helpers/locked';
 import { must } from './helpers/sql';
 import { ORIGIN, api, connect, disconnect, refused, refusal, signedIn } from './helpers/web-api';
 
@@ -184,14 +186,31 @@ describe('the gate covers the new routes (security-review.md, the two new routes
       expect(refusal(r)).toEqual(refused(403, 'cross_origin'));
       expect(custodials(w.e)).toBe(0);
     });
-  it('a session whose second step is required is 403 {"code":"second_step_required"} on POST and GET, no row; enrolled, the same user is let through [red if: the gate skips the path]', async () => {
+  // POLY-166 R8: the gate holds a pending operator reset only; a manager with no MFA method is let in and locked.
+  it('a session whose second step is required (an operator reset) is 403 {"code":"second_step_required"} on POST and GET, no row; an enrolled manager is let through [red if: the gate skips the path]', async () => {
     const w = await world();
-    const held = signedIn(db, { enrolled: false });
+    const held = signedIn(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${held.id}', 'manager')`, db);
-    expect(refusal(await post(held.handle, w.e, good()))).toEqual(refused(403, 'second_step_required'));
-    expect(refusal(await get(held.handle, w.e))).toEqual(refused(403, 'second_step_required'));
+    await operatorReset(db, must(`SELECT email FROM public."user" WHERE id = '${held.id}'`, db).rows[0]![0]!);
+    const handle = sessionWithHandle(db, held.id, { fresh: true }).handle;
+    expect(refusal(await post(handle, w.e, good()))).toEqual(refused(403, 'second_step_required'));
+    expect(refusal(await get(handle, w.e))).toEqual(refused(403, 'second_step_required'));
     expect(custodials(w.e)).toBe(0);
     expect((await post(w.manager.handle, w.e, good())).status).toBe(201);
+  });
+  it('a manager with no MFA method gets 404 not_found on POST, no row, and the empty list a stranger gets on GET; enrolled, the same user gets 201 [red if: the lock does not reach this route]', async () => {
+    const w = await world();
+    const locked = signedIn(db, { enrolled: false });
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${locked.id}', 'manager')`, db);
+    expect(refusal(await post(locked.handle, w.e, good()))).toEqual(refused(404, 'not_found'));
+    expect(custodials(w.e)).toBe(0);
+    expect((await post(w.owner.handle, w.e, good())).status).toBe(201); // a row to hide
+    const seen = async (handle: string) => { const r = await get(handle, w.e); return [r.status, r.body]; };
+    expect(await seen(locked.handle), 'as a user who never held the entity').toEqual(await seen(w.outsider.handle));
+    expect(await seen(locked.handle)).toEqual([200, []]);
+    enrolAgain(db, locked.id);
+    expect((await get(locked.handle, w.e)).body).toHaveLength(1);
+    expect((await post(locked.handle, w.e, good({ name: 'qa second' }))).status).toBe(201);
   });
   it('GET with an id that is not a uuid is 404 {"code":"not_found"} [red if: a 500, or a 400]', async () => {
     const w = await world();
