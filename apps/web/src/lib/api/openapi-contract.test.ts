@@ -26,9 +26,10 @@ const onDisk = (): string[] =>
     return exportedMethods(readFileSync(f, 'utf8')).map((m) => `${m} ${path}`);
   }).sort();
 
-// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6).
+// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6), and POLY-191's four (ruling §5, addendum 7).
 const WANT = [
   'DELETE /api/v1/entities/{id}/members/{userId}',
+  'DELETE /api/v1/entities/{id}/rules/{ruleId}',
   'DELETE /api/v1/invitations/{id}',
   'GET /api/v1/entities',
   'GET /api/v1/entities/{id}/custodial-accounts',
@@ -42,12 +43,15 @@ const WANT = [
   'POST /api/v1/entities',
   'POST /api/v1/entities/{id}/connections',
   'POST /api/v1/entities/{id}/custodial-accounts',
+  'POST /api/v1/entities/{id}/drafts/post',
+  'POST /api/v1/entities/{id}/drafts/post-selected',
   'POST /api/v1/entities/{id}/invitations',
   'POST /api/v1/entities/{id}/offers',
   'POST /api/v1/me/notices/read',
   'POST /api/v1/me/offers/lookup',
   'POST /api/v1/me/offers/{id}/accept',
   'POST /api/v1/me/offers/{id}/decline',
+  'PUT /api/v1/entities/{id}/drafts/{rawTransactionId}',
 ];
 
 describe('the /api/v1 routes', () => {
@@ -56,7 +60,7 @@ describe('the /api/v1 routes', () => {
     expect(exportedMethods(src).sort()).toEqual(['GET', 'OPTIONS', 'PATCH', 'POST']);
   });
 
-  it('are exactly these twenty, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
+  it('are exactly these twenty-four, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
     expect(onDisk()).toEqual(WANT);
     expect(ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(WANT);
   });
@@ -75,6 +79,17 @@ describe('openapi.json and its freshness check', () => {
     expect(lower).toContain('viewer');
     expect(lower).toContain('manager');
     expect(lower).not.toContain('owner');
+  });
+
+  it('POLY-191: the three draft request bodies are strict, and Post selected publishes no createRule (D48) [red if: a published body admits an extra key]', () => {
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    const body = (p: string, m: string) => JSON.stringify(doc.paths[p][m].requestBody);
+    for (const [p, m] of [['/api/v1/entities/{id}/drafts/post', 'post'], ['/api/v1/entities/{id}/drafts/post-selected', 'post'], ['/api/v1/entities/{id}/drafts/{rawTransactionId}', 'put']] as const) {
+      expect(body(p, m), p).toContain('"additionalProperties":false');
+      expect(body(p, m), p).not.toMatch(/"additionalProperties":(true|\{)/);
+    }
+    expect(body('/api/v1/entities/{id}/drafts/post', 'post')).toContain('createRule');
+    expect(body('/api/v1/entities/{id}/drafts/post-selected', 'post')).not.toContain('createRule');
   });
 
   it('POLY-174: every offer request body is strict, and an offer never admits viewer [red if: a published body admits an extra key]', () => {

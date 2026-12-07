@@ -1,6 +1,7 @@
 // The /api/v1 request and response shapes (POLY-129 R3): the routes validate with them and openapi.ts publishes them. Server only:
 // it reads the creatable types from @poly/tenancy. Zod stays in apps/web. Imports carry .ts so scripts/openapi.ts runs under node.
 import { ACCOUNT_TYPES } from '@poly/ledger';
+import { CHECK_CODES, GATES, MAX_GROUP_ROWS, MAX_MANAGER_LINES, MAX_SELECTED_ROWS, hasControls, lineAmountOk, MAX_MEMO } from '@poly/posting/checks';
 import {
   CREATABLE_TYPES,
   TAX_BY_TYPE,
@@ -168,7 +169,74 @@ export const ERROR_CODES = [
   'send_limit',
   'too_many',
   'link_unavailable',
+  'forbidden',
+  'already_posted',
+  'stale',
+  'changed',
+  'needs_review',
+  'gate_failed',
+  'invalid_account',
+  'rule_not_possible',
+  'rule_limit_reached',
+  'rule_exists',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
 export const errorBody = z.strictObject({ code: z.enum(ERROR_CODES) });
+
+// Import review and posting (POLY-191 ruling §5, Addendum 5). Every body is strict: a rule is asked for by a flag alone (D48), a bank line is
+// never sent, and the server checks the account, the version and the row again.
+/** L1: a positive amount in dollars and cents, as text. */
+const lineAmount = z.string().refine(lineAmountOk);
+/** At most 500 characters, none a control or bidirectional character (D31): refused, never stripped. */
+const draftMemo = z.string().refine((t) => [...t].length <= MAX_MEMO && !hasControls(t));
+const draftVersion = z.int().min(0).max(2_147_483_647);
+const postedDate = z.iso.date();
+const rawAmount = z.string().regex(/^-?\d{1,16}(\.\d{1,4})?$/);
+const managerLine = z.strictObject({ accountId: z.uuid().nullable(), side: z.enum(['debit', 'credit']), amount: lineAmount, memo: draftMemo.nullable() });
+const rowShown = { rawTransactionId: z.uuid(), draftVersion, amount: rawAmount, postedDate };
+const distinct = (rows: readonly { rawTransactionId: string }[]) => new Set(rows.map((r) => r.rawTransactionId.toLowerCase())).size === rows.length;
+/** What an inline Post or a Post selected row showed (D36). */
+const basis = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('rule'), ruleId: z.uuid(), ruleVersion: z.int().min(1), accountId: z.uuid() }),
+  z.strictObject({ kind: z.literal('saved'), line: managerLine }),
+]);
+
+/** The dialog's Post (one row or a group), or an inline Post: one row with its basis, which makes no rule (D48). */
+export const postBody = z
+  .strictObject({
+    rows: z.array(z.strictObject({ ...rowShown, basis: basis.optional() })).min(1).max(MAX_GROUP_ROWS).refine(distinct),
+    lines: z.array(managerLine).min(1).max(MAX_MANAGER_LINES),
+    memo: draftMemo.nullable().optional(),
+    createRule: z.boolean().optional(),
+  })
+  .refine((b) => b.rows.length === 1 || b.rows.every((r) => !r.basis))
+  .refine((b) => !b.createRule || (b.rows.length === 1 && !b.rows[0]!.basis && b.lines.length === 1 && b.lines[0]!.accountId !== null));
+export const postSelectedBody = z.strictObject({ rows: z.array(z.strictObject({ ...rowShown, basis })).min(1).max(MAX_SELECTED_ROWS).refine(distinct) });
+
+export const saveBody = z
+  .strictObject({ draftVersion, lines: z.array(managerLine).max(MAX_MANAGER_LINES).nullable(), memo: draftMemo.nullable(), createRule: z.boolean().optional() })
+  .refine((b) => !b.createRule || (b.lines?.length === 1 && b.lines[0]!.accountId !== null));
+
+export const draftParams = z.strictObject({ id: z.uuid(), rawTransactionId: z.uuid() });
+export const ruleParams = z.strictObject({ id: z.uuid(), ruleId: z.uuid() });
+/** The rule's version travels as `?version=` (D52). */
+export const ruleVersion = z.string().regex(/^[1-9]\d{0,8}$/).transform(Number);
+
+const journalNumber = z.string().regex(/^\d+$/);
+export const postedEntry = z.strictObject({ status: z.literal('posted'), journalNumber });
+export const savedDraft = z.strictObject({ draftVersion: z.int().min(1) });
+export const postResults = z.strictObject({
+  results: z.array(
+    z.strictObject({
+      rawTransactionId: z.uuid(),
+      status: z.enum(['posted', 'changed', 'already_posted', 'needs_review', 'not_attempted', 'failed']),
+      journalNumber: journalNumber.optional(),
+      gate: z.enum(GATES).optional(),
+      code: z.enum(CHECK_CODES).optional(),
+      postedBy: z.union([z.strictObject({ kind: z.literal('member'), name: z.string() }), z.strictObject({ kind: z.literal('former') })]).optional(),
+    }),
+  ),
+});
+/** A posting refusal: the code, and the failed gate on a 422 `gate_failed`. */
+export const postingError = z.strictObject({ code: z.enum(ERROR_CODES), gate: z.enum(GATES).optional() });

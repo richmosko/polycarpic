@@ -65,7 +65,7 @@ describe('a poll under the real marker', () => {
     expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${other.t.connectionId}'`)).toBe(beforeOther);
     expect(must(`SELECT status, inserted, duplicate FROM public.import_batch WHERE id = '${r.batchId}'`, db).rows).toEqual([['done', String(r.inserted), '0']]);
     expect(count(`SELECT count(*) FROM public.raw_transaction_payload p JOIN public.raw_transaction t ON t.id = p.raw_transaction_id WHERE t.connection_id = '${a.t.connectionId}'`)).toBe(r.inserted);
-    expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${a.t.connectionId}' AND status <> 'draft'`), 'every imported row is a draft').toBe(0);
+    expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${a.t.connectionId}' AND status <> 'unposted'`), 'every imported row is unposted').toBe(0);
   });
 
   it('a second run over the same range inserts nothing and counts every row a duplicate; the table is unchanged and a new batch is recorded [red if: the de-dup key is not enforced, or the unique index is per connection]', async () => {

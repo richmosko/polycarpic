@@ -245,6 +245,10 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
       create_journal_counter: ['entity'], journal_entry_stamp: ['journal_entry'], check_reversal_mirror: ['journal_entry'],
       check_entry_balanced: ['journal_entry', 'journal_line'], seed_chart: ['entity'],
     };
+    // POLY-191 addendum 6 and D60, seceng D2: these four sit on exactly these tables.
+    const posting: Record<string, string[]> = { check_import_entry: ['draft', 'journal_entry', 'raw_transaction'], draft_link_own_entry: ['draft'], drop_posted_lines: ['draft'], flip_raw_posted: ['draft'] };
+    for (const [fn, tables] of Object.entries(posting)) expect(r.filter((x) => x.startsWith(`${fn}>`)).map((x) => x.split('>')[1]!.replace(/^public\./, '')).sort(), fn).toEqual(tables);
+    Object.assign(allowed, posting);
     expect(r.length).toBeGreaterThanOrEqual(5);
     for (const x of r) { const [fn, tbl] = x.split('>'); expect(allowed[fn!] ?? ['journal_line'], `${fn} on ${tbl}`).toContain(tbl); } // the open-entry function is unnamed in the rulings: it may sit on journal_line only
   });

@@ -50,3 +50,7 @@ Three follow-ups found during POLY-64, none caused by it. (1) `tests/infra/backu
 ### @team-lead — 2026-12-06
 
 Correction to the comment above: item (1), the uploader WAL race, was fixed inside POLY-64 after it failed two PR runs in a row (not rare: both about 7.5 minutes into the job). `tests/infra/backup/uploader.test.ts` now runs with the stack's Postgres paused, per seceng's ruling in `process/cairn/reviews/POLY-64/security-review.md` @ b39f6b11 (A1 to A4). Items (2) and (3) remain open here.
+
+### @team-lead — 2026-12-06
+
+From POLY-191's validate (qa, 2026-12-07): (1) apps/web/src/routes/error-page.test.ts did not start once: ENOTEMPTY renaming node_modules/.vite/deps_temp_* to deps. Three web test files (this one, lib/entities/menu-action.test.ts, lib/second-step/alt-methods.test.ts) each start a Vite dev server on one cache directory. 24 of 24 repeats passed; it can hit CI. Untried fix: a cacheDir per file. (2) pnpm pre-pr does not run the unit job, and nothing lints or parses a test file before a push: one unlinted test commit left a whole tests/db file unparsed until the gate.

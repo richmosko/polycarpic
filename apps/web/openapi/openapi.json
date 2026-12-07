@@ -111,7 +111,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -148,7 +158,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -365,7 +385,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -402,7 +432,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -439,7 +479,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -476,7 +526,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -513,7 +573,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -687,7 +757,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -724,7 +804,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -761,7 +851,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -798,7 +898,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -835,7 +945,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -872,7 +992,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -909,7 +1039,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1067,7 +1207,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1104,7 +1254,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1141,7 +1301,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1266,7 +1436,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1303,7 +1483,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1340,7 +1530,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1377,7 +1577,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1414,7 +1624,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1435,6 +1655,1711 @@
           }
         ],
         "summary": "Create a custodial account and its ledger sub-accounts (managers and owners)"
+      }
+    },
+    "/api/v1/entities/{id}/drafts/post": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "createRule": {
+                    "type": "boolean"
+                  },
+                  "lines": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "anyOf": [
+                            {
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "amount": {
+                          "type": "string"
+                        },
+                        "memo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "side": {
+                          "enum": [
+                            "debit",
+                            "credit"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "side",
+                        "amount",
+                        "memo"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "memo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "rows": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amount": {
+                          "pattern": "^-?\\d{1,16}(\\.\\d{1,4})?$",
+                          "type": "string"
+                        },
+                        "basis": {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "accountId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "rule",
+                                  "type": "string"
+                                },
+                                "ruleId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "ruleVersion": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "ruleId",
+                                "ruleVersion",
+                                "accountId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "saved",
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "accountId": {
+                                      "anyOf": [
+                                        {
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "amount": {
+                                      "type": "string"
+                                    },
+                                    "memo": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "side": {
+                                      "enum": [
+                                        "debit",
+                                        "credit"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "accountId",
+                                    "side",
+                                    "amount",
+                                    "memo"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "line"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "draftVersion": {
+                          "maximum": 2147483647,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "postedDate": {
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                          "type": "string"
+                        },
+                        "rawTransactionId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rawTransactionId",
+                        "draftVersion",
+                        "amount",
+                        "postedDate"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "rows",
+                  "lines"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "journalNumber": {
+                      "pattern": "^\\d+$",
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": "posted",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "journalNumber"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Posted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, row or rule, or the caller is not a member"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "already_posted, stale or rule_exists; for a row's own Post also changed or needs_review"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    },
+                    "gate": {
+                      "enum": [
+                        "G1",
+                        "G2",
+                        "G3",
+                        "G4",
+                        "G5",
+                        "G6"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "gate_failed (with the gate), invalid_account, rule_not_possible or rule_limit_reached"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Post one entry from imported rows: the review dialog's Post, or a row's own Post"
+      }
+    },
+    "/api/v1/entities/{id}/drafts/post-selected": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amount": {
+                          "pattern": "^-?\\d{1,16}(\\.\\d{1,4})?$",
+                          "type": "string"
+                        },
+                        "basis": {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "accountId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "rule",
+                                  "type": "string"
+                                },
+                                "ruleId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                "ruleVersion": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "ruleId",
+                                "ruleVersion",
+                                "accountId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "saved",
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "accountId": {
+                                      "anyOf": [
+                                        {
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "amount": {
+                                      "type": "string"
+                                    },
+                                    "memo": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "side": {
+                                      "enum": [
+                                        "debit",
+                                        "credit"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "accountId",
+                                    "side",
+                                    "amount",
+                                    "memo"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "line"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "draftVersion": {
+                          "maximum": 2147483647,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "postedDate": {
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                          "type": "string"
+                        },
+                        "rawTransactionId": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rawTransactionId",
+                        "draftVersion",
+                        "amount",
+                        "postedDate",
+                        "basis"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "rows"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "results": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "enum": [
+                              "unbalanced",
+                              "no_account",
+                              "invalid_account",
+                              "dates_differ",
+                              "already_posted",
+                              "bank_line_mismatch",
+                              "unmapped_account",
+                              "unsupported_account",
+                              "currency",
+                              "zero_amount",
+                              "not_cents",
+                              "not_manager"
+                            ],
+                            "type": "string"
+                          },
+                          "gate": {
+                            "enum": [
+                              "G1",
+                              "G2",
+                              "G3",
+                              "G4",
+                              "G5",
+                              "G6"
+                            ],
+                            "type": "string"
+                          },
+                          "journalNumber": {
+                            "pattern": "^\\d+$",
+                            "type": "string"
+                          },
+                          "postedBy": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "member",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "name"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "former",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "rawTransactionId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "posted",
+                              "changed",
+                              "already_posted",
+                              "needs_review",
+                              "not_attempted",
+                              "failed"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "rawTransactionId",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "results"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One outcome per row"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, row or rule, or the caller is not a member"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Post each selected row as its own entry, one after another"
+      }
+    },
+    "/api/v1/entities/{id}/drafts/{rawTransactionId}": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rawTransactionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "createRule": {
+                    "type": "boolean"
+                  },
+                  "draftVersion": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "lines": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accountId": {
+                              "anyOf": [
+                                {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "amount": {
+                              "type": "string"
+                            },
+                            "memo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "side": {
+                              "enum": [
+                                "debit",
+                                "credit"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "side",
+                            "amount",
+                            "memo"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 50,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "memo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "draftVersion",
+                  "lines",
+                  "memo"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "draftVersion": {
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "draftVersion"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Saved"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, row or rule, or the caller is not a member"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "already_posted, stale or rule_exists"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid_account, rule_not_possible or rule_limit_reached"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Save a draft's lines and memo without posting, or follow the rule again"
       }
     },
     "/api/v1/entities/{id}/invitations": {
@@ -1555,7 +3480,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1592,7 +3527,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1629,7 +3574,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1737,7 +3692,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1774,7 +3739,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1811,7 +3786,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1848,7 +3833,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1885,7 +3880,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1922,7 +3927,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -1959,7 +3974,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2065,7 +4090,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2102,7 +4137,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2139,7 +4184,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2241,7 +4296,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2278,7 +4343,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2315,7 +4390,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2352,7 +4437,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2389,7 +4484,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2539,7 +4644,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2576,7 +4691,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2613,7 +4738,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2650,7 +4785,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2687,7 +4832,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2724,7 +4879,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2835,7 +5000,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2872,7 +5047,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2909,7 +5094,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2946,7 +5141,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -2983,7 +5188,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3020,7 +5235,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3057,7 +5282,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3213,7 +5448,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3250,7 +5495,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3287,7 +5542,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3324,7 +5589,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3361,7 +5636,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3398,7 +5683,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3419,6 +5714,372 @@
           }
         ],
         "summary": "Map a provider account to a custodial account, or unmap it, and set whether it is tracked (managers and owners)"
+      }
+    },
+    "/api/v1/entities/{id}/rules/{ruleId}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ruleId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, row or rule, or the caller is not a member"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "stale"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove a rule; the query parameter `version` is the version shown"
       }
     },
     "/api/v1/health": {
@@ -3508,7 +6169,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3545,7 +6216,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3582,7 +6263,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3619,7 +6310,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3741,7 +6442,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3778,7 +6489,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3856,7 +6577,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3893,7 +6624,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3930,7 +6671,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -3967,7 +6718,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4089,7 +6850,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4126,7 +6897,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4236,7 +7017,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4273,7 +7064,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4310,7 +7111,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4347,7 +7158,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4384,7 +7205,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4421,7 +7252,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4525,7 +7366,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4562,7 +7413,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4599,7 +7460,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4636,7 +7507,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4673,7 +7554,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4710,7 +7601,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4786,7 +7687,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4823,7 +7734,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4860,7 +7781,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4897,7 +7828,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4934,7 +7875,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }
@@ -4971,7 +7922,17 @@
                         "not_higher",
                         "send_limit",
                         "too_many",
-                        "link_unavailable"
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists"
                       ],
                       "type": "string"
                     }

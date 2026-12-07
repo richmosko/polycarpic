@@ -20,14 +20,14 @@ flowchart TD
   sum -- no --> edit
   sum -- yes --> save[Save target]
   save --> drift
-  act -- open the unmapped gap row --> gap([Pending on Transactions:\nthe staged trade, map the security])
+  act -- open the unmapped gap row --> gap([For review on Transactions:\nthe staged trade, map the security])
   act -- none --> done([View complete])
 ```
 
 **Notes**
 - **Same data, different aggregation:** the four classes are the ledger's nature classes. The market reading (lots by class, plus cash) ties to Custodial Accounts' market value; the book reading (the nature accounts) ties to its book value and the General Ledger tree.
 - **Classes fixed, sub-categories yours.** The target editor cannot add or remove a class, because the ledger is organised by them. Sub-categories are a per-security mapping outside the ledger and stay editable.
-- **Unmapped holdings are a visible gap,** never silently excluded: a position the custodian reports with no class mapping shows as a gap row with its dollars and a route to the staged trade in Pending, outside the total until mapped.
+- **Unmapped holdings are a visible gap,** never silently excluded: a position the custodian reports with no class mapping shows as a gap row with its dollars and a route to the staged trade in For review, outside the total until mapped.
 - **Drift is information, not a warning.** Over or under target shows as a neutral `outline` badge ("+2 pt over", "−2 pt under"); on target shows the positive soft badge. No caution or danger hue.
 - **Tier, class, sub-category.** Asset classes sit under two tiers: Current (Cash and cash equivalents) and Non-Current (Fixed income securities, Marketable securities, Alternative investment assets). A tier is a label with its share, never a colour: captions over the treemap's two columns, group headers in the bars and the target editor.
 - **Treemap first, table second.** The page opens on the current allocation as a nested treemap: one tile per asset class in its fixed categorical slot, its sub-categories inside it in the same slot. The Actual vs. target card below is its table view and carries every percent.

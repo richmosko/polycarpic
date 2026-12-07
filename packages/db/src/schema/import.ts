@@ -101,7 +101,7 @@ export const rawTransaction = pgTable(
     memo: text('memo'),
     providerTxnId: text('provider_txn_id'),
     dedupHash: bytea('dedup_hash').notNull(),
-    status: text('status').notNull().default('draft'),
+    status: text('status').notNull().default('unposted'),
   },
   (t) => [
     foreignKey({ name: 'raw_transaction_account_fk', columns: [t.entityId, t.connectionId, t.providerAccountId], foreignColumns: [providerAccount.entityId, providerAccount.connectionId, providerAccount.id] }),
@@ -116,7 +116,7 @@ export const rawTransaction = pgTable(
     check('raw_transaction_memo_check', sql`char_length(${t.memo}) <= 500`),
     check('raw_transaction_provider_txn_id_check', sql`char_length(${t.providerTxnId}) <= 200`),
     check('raw_transaction_dedup_hash_check', sql`octet_length(${t.dedupHash}) = 32`),
-    check('raw_transaction_status_check', sql`${t.status} IN ('draft','posted')`),
+    check('raw_transaction_status_check', sql`${t.status} IN ('unposted','posted')`),
   ],
 ).enableRLS();
 

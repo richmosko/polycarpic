@@ -86,6 +86,9 @@ export const IMPORT_GRANTS = [
   'poly_worker table public.raw_transaction_payload [SELECT]',
 ];
 
+/** POLY-191 D29, seceng D4: the rule audit trigger is poly_govern's own function; EXECUTE is granted to no other role. */
+export const POSTING_GRANTS = ['poly_govern routine app.audit_rule_change() [EXECUTE]'];
+
 export const RESET_CODE_GRANTS = [
   'poly_govern column app.reset_code.attempts [UPDATE]',
   'poly_govern column app.reset_code.confirmed_session_id [UPDATE]',

@@ -50,7 +50,11 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.import_batch.entity_id', 'insert:public.import_batch.connection_id', 'insert:public.import_batch.status', 'insert:public.import_batch.range_from', 'insert:public.import_batch.range_to',
     'update:public.import_batch.status', 'update:public.import_batch.finished_at', 'update:public.import_batch.inserted', 'update:public.import_batch.duplicate', 'update:public.import_batch.needs_category',
     'insert:public.raw_transaction.entity_id', 'insert:public.raw_transaction.connection_id', 'insert:public.raw_transaction.batch_id', 'insert:public.raw_transaction.provider_account_id', 'insert:public.raw_transaction.posted_date', 'insert:public.raw_transaction.amount', 'insert:public.raw_transaction.currency', 'insert:public.raw_transaction.payee', 'insert:public.raw_transaction.memo', 'insert:public.raw_transaction.provider_txn_id', 'insert:public.raw_transaction.dedup_hash',
-    'insert:public.raw_transaction_payload.raw_transaction_id', 'insert:public.raw_transaction_payload.entity_id', 'insert:public.raw_transaction_payload.payload']
+    'insert:public.raw_transaction_payload.raw_transaction_id', 'insert:public.raw_transaction_payload.entity_id', 'insert:public.raw_transaction_payload.payload',
+    -- POLY-191 (ruling §3, addendum 5): exactly the drafts' and rules' write columns; poly_worker holds none (D2), no UPDATE on draft_line or rule
+    'insert:public.draft.entity_id', 'insert:public.draft.raw_transaction_id', 'insert:public.draft.memo', 'update:public.draft.memo', 'update:public.draft.entry_id',
+    'insert:public.draft_line.entity_id', 'insert:public.draft_line.draft_id', 'insert:public.draft_line.line_no', 'insert:public.draft_line.account_id', 'insert:public.draft_line.side', 'insert:public.draft_line.amount', 'insert:public.draft_line.memo',
+    'insert:public.rule.entity_id', 'insert:public.rule.match_kind', 'insert:public.rule.pattern', 'insert:public.rule.offset_account_id', 'insert:public.rule.source_raw_transaction_id']
 $f$;
 
 CREATE FUNCTION pg_temp.battery_gaps(exempt text[], colallow text[] DEFAULT pg_temp.col_allow(), reasonex text[] DEFAULT pg_temp.reason_exemptions()) RETURNS TABLE (rel regclass, reason text) LANGUAGE sql AS $f$
@@ -256,6 +260,10 @@ DROP MATERIALIZED VIEW public.qa_canary_mv;
 DROP VIEW public.qa_canary_view, public.qa_canary_view_inv, public.qa_canary_view_on;
 DROP FUNCTION public.qa_canary_truncate_fn();
 SELECT is((SELECT coalesce(array_agg(rel::text), '{}') FROM pg_temp.battery_gaps(pg_temp.exemptions())), '{}'::text[], 'canaries dropped; the chain is clean again');
+
+-- POLY-191 addendum 11: the bump's own columns are the trigger's, never poly_app's.
+SELECT ok(NOT has_column_privilege('poly_app', 'public.draft', c, p), 'poly_app holds no ' || p || ' on draft.' || c)
+  FROM unnest(ARRAY['bumped_xact', 'bumped_at']) c, unnest(ARRAY['INSERT', 'UPDATE']) p;
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,0 +1,495 @@
+<script lang="ts">
+  // The Transactions screen: For review and Posted, the bulk bar, the review dialog and what a post leaves behind.
+  import { tick } from 'svelte';
+  import Icon from '../shell/Icon.svelte';
+  import { banner, postMany, type Banner } from './bulk';
+  import DraftRow from './DraftRow.svelte';
+  import { shortDate, when } from './format';
+  import { entries, groupProblem, notReady, ruleName, skippedSentence } from './list';
+  import { cents, signed } from './money';
+  import PostedList from './PostedList.svelte';
+  import { refusalOf, type Action, type Refusal } from './refusals';
+  import * as api from './requests';
+  import ReviewDialog from './ReviewDialog.svelte';
+  import './transactions.css';
+  import type { ManagerLine, ReviewData, ReviewRow, Submit } from './types';
+
+  let {
+    data,
+    entityId,
+    entity,
+    role,
+    reload,
+    failed = false,
+  }: {
+    /** Null until a read has arrived. */
+    data: ReviewData | null;
+    entityId: string;
+    entity: string;
+    role: 'viewer' | 'manager' | 'owner';
+    /** Reads the page data again; `posted` asks for that row's posted record too. Null when the read failed. */
+    reload: (posted?: string) => Promise<ReviewData | null>;
+    /** The last read failed. */
+    failed?: boolean;
+  } = $props();
+
+  const canPost = $derived(role !== 'viewer');
+  let retrying = $state(false);
+  const loading = $derived(retrying || (!data && !failed));
+  const broken = $derived(failed && !retrying);
+  let tab = $state<'review' | 'posted'>('review');
+
+  const waiting = $derived(data?.forReview ?? []);
+  let picked = $state<string[]>([]);
+  const selection = $derived(waiting.filter((r) => picked.includes(r.rawTransactionId)));
+  const ready = $derived(selection.filter((r) => notReady(r) === null));
+  const unready = $derived(selection.filter((r) => notReady(r) !== null));
+  const problem = $derived(selection.length > 1 ? groupProblem(selection) : null);
+  const allPicked = $derived(waiting.length > 0 && selection.length === waiting.length);
+  const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+
+  let open = $state<ReviewRow[] | null>(null);
+  let busy = $state<'posting' | 'saving' | 'removing' | null>(null);
+  let refusal = $state<Refusal | null>(null);
+  let progress = $state<{ total: number; done: number; skipped: ReviewRow[] } | null>(null);
+  let result = $state<Banner | null>(null);
+  let toast = $state<{ journalId: string | null; text: string; amount?: string } | null>(null);
+  let rowRefusal = $state<{ refusal: Refusal; row: ReviewRow } | null>(null);
+  let working = false;
+  let root = $state<HTMLElement | null>(null);
+  let focusAfter: string | null = null;
+
+  const openButton = (id: string) => root?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"] .draft-open`) ?? null;
+  const clearNotes = () => {
+    result = null;
+    toast = null;
+    rowRefusal = null;
+  };
+
+  function openDialog(rows: ReviewRow[]) {
+    clearNotes();
+    refusal = null;
+    focusAfter = rows[0]!.rawTransactionId;
+    open = rows;
+  }
+
+  async function closeDialog() {
+    const stale = refusal?.closeOnly;
+    open = null;
+    refusal = null;
+    if (stale) await reload();
+  }
+
+  const signIn = () => location.assign('/sign-in?next=%2Ftransactions');
+
+  async function refused(answer: api.Answer, action: Action, rows: ReviewRow[], lines: ManagerLine[] | null): Promise<Refusal> {
+    const group = rows.length > 1;
+    const stale = answer.status === 409 || answer.status === 404;
+    const badAccount = answer.code === 'invalid_account';
+    const fresh = stale || badAccount || answer.gate === 'G5' ? await reload(!group && answer.code === 'already_posted' ? rows[0]!.rawTransactionId : undefined) : null;
+    const now = new Map(fresh?.forReview.map((r) => [r.rawTransactionId, r]));
+    const changed = fresh ? rows.find((r) => now.get(r.rawTransactionId)?.draftVersion !== r.draftVersion) : undefined;
+    const offered = new Set(fresh?.accounts.map((a) => a.id));
+    const bad = fresh && lines ? lines.findIndex((l) => l.accountId !== null && !offered.has(l.accountId)) : -1;
+    return refusalOf(answer, {
+      entity,
+      action,
+      group,
+      posted: group ? null : (fresh?.posted.find((p) => p.rawTransactionId === rows[0]!.rawTransactionId) ?? null),
+      changedPayee: changed?.payee ?? null,
+      badLine: rows.length + 1 + Math.max(bad, 0),
+      ruleName: rows[0]!.rule ? ruleName(rows[0]!.rule) : undefined,
+      blockedRow: rows.map((r) => now.get(r.rawTransactionId)).find((r) => r?.blocked) ?? null,
+      payee: rows[0]!.payee,
+    });
+  }
+
+  function posted(journal: string, rows: ReviewRow[]) {
+    const only = rows.length === 1 ? rows[0]! : null;
+    toast = { journalId: api.journalId(journal), ...(only ? { text: only.payee, amount: signed(cents(only.amount)) } : { text: `${rows.length} transactions` }) };
+  }
+
+  /** The next row's Review button, once the posted rows have left the list. */
+  async function focusNext(index: number) {
+    await tick();
+    const next = waiting[Math.min(index, waiting.length - 1)];
+    if (next) openButton(next.rawTransactionId)?.focus();
+  }
+
+  async function dialogPost(s: Submit) {
+    if (!open || working) return;
+    working = true;
+    busy = 'posting';
+    refusal = null;
+    const rows = open;
+    const answer = await api.postEntry(entityId, rows, s.lines ?? [], s.memo, s.createRule);
+    if (answer.status === 401) return signIn();
+    if (answer.status === 200 && answer.journalNumber) {
+      const index = waiting.findIndex((r) => r.rawTransactionId === rows[0]!.rawTransactionId);
+      await reload();
+      picked = picked.filter((id) => !rows.some((r) => r.rawTransactionId === id));
+      focusAfter = null;
+      open = null;
+      posted(answer.journalNumber, rows);
+      await focusNext(index);
+    } else {
+      refusal = await refused(answer, 'post', rows, s.lines);
+    }
+    busy = null;
+    working = false;
+  }
+
+  async function dialogSave(s: Submit) {
+    if (!open || working) return;
+    working = true;
+    busy = 'saving';
+    refusal = null;
+    const rows = open;
+    const answer = await api.saveDraft(entityId, rows[0]!, s);
+    if (answer.status === 401) return signIn();
+    if (answer.status === 200) {
+      await reload();
+      open = null;
+      toast = { journalId: null, text: rows[0]!.payee, amount: signed(cents(rows[0]!.amount)) };
+    } else {
+      refusal = await refused(answer, 'save', rows, s.lines);
+    }
+    busy = null;
+    working = false;
+  }
+
+  async function dialogRemoveRule() {
+    const rule = open?.[0]?.rule;
+    if (!open || !rule || working) return;
+    working = true;
+    busy = 'removing';
+    refusal = null;
+    const rows = open;
+    const answer = await api.removeRule(entityId, rule.ruleId, rule.ruleVersion);
+    if (answer.status === 401) return signIn();
+    if (answer.status === 200) {
+      const fresh = await reload();
+      const row = fresh?.forReview.find((r) => r.rawTransactionId === rows[0]!.rawTransactionId);
+      if (row) open = [row];
+    } else {
+      refusal = await refused(answer, 'remove', rows, null);
+    }
+    busy = null;
+    working = false;
+  }
+
+  /** A row's own Post: the same checks as the dialog, on exactly what the row shows. */
+  async function postRow(row: ReviewRow) {
+    if (working) return;
+    working = true;
+    clearNotes();
+    const index = waiting.findIndex((r) => r.rawTransactionId === row.rawTransactionId);
+    const answer = await api.postInline(entityId, row);
+    if (answer.status === 401) return signIn();
+    if (answer.status === 200 && answer.journalNumber) {
+      await reload();
+      picked = picked.filter((id) => id !== row.rawTransactionId);
+      posted(answer.journalNumber, [row]);
+      await focusNext(index);
+    } else {
+      rowRefusal = { refusal: await refused(answer, 'post', [row], null), row };
+    }
+    working = false;
+  }
+
+  async function postSelection() {
+    if (working || ready.length === 0) return;
+    working = true;
+    clearNotes();
+    progress = { total: ready.length, done: 0, skipped: unready };
+    const run = await postMany(
+      selection,
+      (part) => api.postSelected(entityId, part),
+      (done) => (progress = progress && { ...progress, done }),
+    );
+    const summary = banner(run, entity);
+    await reload();
+    progress = null;
+    picked = summary.left;
+    result = summary;
+    working = false;
+  }
+
+  async function useRulesAccount(row: ReviewRow) {
+    if (working) return;
+    working = true;
+    clearNotes();
+    const answer = await api.saveDraft(entityId, row, { lines: null, memo: row.memo ?? '', createRule: false });
+    if (answer.status === 401) return signIn();
+    if (answer.status === 200) await reload();
+    else rowRefusal = { refusal: await refused(answer, 'save', [row], null), row };
+    working = false;
+  }
+
+  /** Reads the list again: focus stays on the panel, then moves to the first thing to act on, or back to Try again. */
+  async function tryAgain() {
+    root?.querySelector<HTMLElement>('[role="tabpanel"]')?.focus();
+    retrying = true;
+    const fresh = await reload();
+    retrying = false;
+    await tick();
+    const target = !fresh ? '.load-failed button' : tab === 'posted' ? '.posted-list' : canPost ? '.select-all input' : '.draft-open';
+    root?.querySelector<HTMLElement>(target)?.focus();
+  }
+
+  const viewPosted = () => {
+    tab = 'posted';
+    toast = null;
+    result = null;
+  };
+
+  function tabKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    tab = tab === 'review' ? 'posted' : 'review';
+    root?.querySelector<HTMLElement>(`#tab-${tab}`)?.focus();
+  }
+
+  const indeterminate = (node: HTMLInputElement, value: boolean) => {
+    node.indeterminate = value;
+    return { update: (v: boolean) => (node.indeterminate = v) };
+  };
+</script>
+
+{#snippet loadFailed(what: string)}
+  <div class="load-failed" role="alert">
+    <span class="icon"><Icon name="circle-alert" class="" /></span>
+    <span><strong>Couldn’t load the {what}.</strong> Nothing was changed. Try again.</span>
+    <button class="btn btn-outline" type="button" onclick={tryAgain}>Try again</button>
+  </div>
+{/snippet}
+
+<div class="txn" bind:this={root}>
+  <div class="txn-toolbar">
+    <div class="tabs" role="tablist" aria-label="Transactions by stage">
+      {#each [['review', 'For review', data?.counts.forReview], ['posted', 'Posted', data?.counts.posted]] as const as [id, label, count] (id)}
+        <button
+          class="tab"
+          class:active={tab === id}
+          id="tab-{id}"
+          type="button"
+          role="tab"
+          aria-selected={tab === id}
+          aria-controls="{id}-panel"
+          tabindex={tab === id ? 0 : -1}
+          onclick={() => (tab = id)}
+          onkeydown={tabKey}
+          >{label}{#if loading}<span class="skeleton tab-badge-skeleton" aria-hidden="true"></span>{:else if !broken && count !== undefined}<span class="badge badge-secondary badge-sm">{count}</span>{/if}</button
+        >
+      {/each}
+    </div>
+  </div>
+
+  {#if tab === 'review'}
+    <div class="card" id="review-panel" role="tabpanel" tabindex="-1" aria-labelledby="tab-review" aria-busy={loading ? 'true' : undefined} style="padding:0">
+      <div class="card-head card-head-inset"><span class="card-sub">Imported bank transactions wait here as drafts until a manager or owner posts them to the ledger.</span></div>
+      <div class="txn-body">
+        {#if broken}
+          {@render loadFailed('transactions waiting for review')}
+        {:else if loading || !data}
+          <span class="sr-only" role="status">Loading drafts</span>
+          <div class="draft-list">
+            {#each [1, 2, 3, 4] as n (n)}
+              <div class="draft-row is-skeleton" aria-hidden="true">
+                <span class="skeleton sk-box"></span>
+                <div class="draft-main"><span class="skeleton sk-line" style="width:60%"></span><span class="skeleton sk-line sk-thin" style="width:80%"></span></div>
+                <div class="draft-offset"><span class="skeleton sk-line" style="width:50%"></span><span class="skeleton sk-line sk-thin" style="width:40%"></span></div>
+                <span class="skeleton sk-line draft-amount" style="width:64px;justify-self:end"></span>
+                <span class="draft-actions"><span class="skeleton sk-btn"></span></span>
+              </div>
+            {/each}
+          </div>
+        {:else}
+          {#if result}
+            <div class="bulk-result" role="status">
+              <span class="icon bulk-result-icon"><Icon name="alert" class="" /></span>
+              <div>
+                <strong>{result.lead}</strong>
+                {result.rest}
+                {#if result.lines.length}<ul>{#each result.lines as line, i (i)}<li>{line}</li>{/each}</ul>{:else}<br />{/if}
+                {#if result.posted > 0}<button class="link-btn" type="button" onclick={viewPosted}>View posted</button>{/if}
+              </div>
+              <button class="icon-btn bulk-result-close" type="button" aria-label="Dismiss" onclick={() => (result = null)}><span class="icon"><Icon name="x" class="" /></span></button>
+            </div>
+          {/if}
+
+          {#if data.counts.forReview === 0}
+            <div class="panel-empty">
+              {#if data.counts.posted === 0}
+                <span class="panel-empty-icon"><Icon name="inbox" class="" /></span>
+                <h2 class="panel-empty-title">No imported transactions yet</h2>
+                <p>When a linked bank account syncs, its transactions arrive here as drafts. {canPost ? 'You review each one and post it to the ledger.' : 'A manager or owner reviews each one and posts it to the ledger.'}</p>
+                {#if canPost}<a class="btn btn-outline" href="/custodial-accounts">Go to Custodial Accounts</a>{/if}
+              {:else}
+                <span class="panel-empty-icon"><Icon name="circle-check-big" class="" /></span>
+                <h2 class="panel-empty-title">All caught up</h2>
+                <p>Every imported transaction has been posted. New ones arrive here after the next sync.</p>
+                {#if data.lastImportAt}<p class="row-meta">Last import {when(data.lastImportAt)}</p>{/if}
+                <button class="btn btn-outline" type="button" onclick={viewPosted}>View posted transactions</button>
+              {/if}
+            </div>
+          {:else}
+            {#if !canPost}
+              <div class="auth-note viewer-note"><span class="icon"><Icon name="eye" class="" /></span><span>You can view drafts in {entity}. A manager or owner reviews and posts them.</span></div>
+            {/if}
+            {#if data.counts.forReview > waiting.length}
+              <p class="list-limit">Showing the first {waiting.length} of {data.counts.forReview} waiting. The rest appear here as these are posted.</p>
+            {/if}
+            {#if canPost}
+              <div class="draft-list-head">
+                <label class="select-all">
+                  <input
+                    type="checkbox"
+                    class="pending-checkbox"
+                    aria-label="Select all {waiting.length}"
+                    checked={allPicked}
+                    disabled={progress !== null}
+                    use:indeterminate={selection.length > 0 && !allPicked}
+                    onchange={() => (picked = allPicked ? [] : waiting.map((r) => r.rawTransactionId))}
+                  />
+                  <span>Select all {waiting.length}</span>
+                </label>
+              </div>
+            {/if}
+
+            {#if progress}
+              <div class="bulk-bar is-busy" role="status"><span>Posting {entries(progress.total)}… {progress.done} of {progress.total} done</span></div>
+              <p class="bulk-help">Keep this page open until it finishes. Each transaction posts as its own entry; you get one summary at the end.</p>
+              {#if progress.skipped.length}
+                <div class="je-dup-warning bulk-note" role="status">
+                  <span class="icon"><Icon name="alert" class="" /></span>
+                  <span><strong>{progress.skipped.length} skipped and staying in the list:</strong> {skippedSentence(progress.skipped)}</span>
+                </div>
+              {/if}
+            {:else if canPost && selection.length}
+              <div class="bulk-bar">
+                <span>{selection.length} selected</span>
+                <span class="bulk-actions">
+                  <button
+                    class="btn btn-default"
+                    type="button"
+                    aria-disabled={ready.length === 0 ? 'true' : undefined}
+                    aria-describedby={ready.length ? 'bulk-help-post' : 'bulk-note-ready'}
+                    onclick={postSelection}>Post {entries(ready.length)}</button
+                  >
+                  {#if selection.length > 1}
+                    <button
+                      class="btn btn-secondary"
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-disabled={problem ? 'true' : undefined}
+                      aria-describedby={problem ? 'bulk-note-group' : 'bulk-help-group'}
+                      onclick={() => !problem && openDialog(selection)}>Group into 1 entry</button
+                    >
+                  {/if}
+                  <button class="btn btn-outline" type="button" onclick={() => (picked = [])}>Clear</button>
+                </span>
+              </div>
+              <p class="bulk-help">
+                {#if ready.length}<span id="bulk-help-post"><strong>Post {entries(ready.length)}:</strong> each transaction becomes its own entry.</span>{/if}
+                {#if selection.length > 1 && !problem}
+                  <span id="bulk-help-group"
+                    ><strong>Group into 1 entry:</strong> all {selection.length} become one entry dated {shortDate(selection[0]!.postedDate)}; you review it before it posts.</span
+                  >
+                {/if}
+              </p>
+              {#if unready.length}
+                <div class="je-dup-warning bulk-note" id="bulk-note-ready" role="status">
+                  <span class="icon"><Icon name="alert" class="" /></span>
+                  <span><strong>{unready.length} need{unready.length === 1 ? 's' : ''} review and will stay in the list:</strong> {skippedSentence(unready)}</span>
+                </div>
+              {/if}
+              {#if problem}
+                <div class="je-dup-warning bulk-note" id="bulk-note-group" role="status">
+                  <span class="icon"><Icon name="alert" class="" /></span><span><strong>{problem.lead}</strong> {problem.rest}</span>
+                </div>
+              {/if}
+            {/if}
+
+            <div class="draft-list" inert={progress !== null} data-inert={progress ? '' : undefined}>
+              {#each waiting as row (row.rawTransactionId)}
+                <DraftRow
+                  {row}
+                  {canPost}
+                  {entity}
+                  selected={picked.includes(row.rawTransactionId)}
+                  ontoggle={() => toggle(row.rawTransactionId)}
+                  onopen={() => openDialog([row])}
+                  onpost={() => postRow(row)}
+                  onuserule={() => useRulesAccount(row)}
+                />
+              {/each}
+            </div>
+          {/if}
+        {/if}
+      </div>
+    </div>
+  {:else}
+    <div class="card" id="posted-panel" role="tabpanel" tabindex="-1" aria-labelledby="tab-posted" aria-busy={loading ? 'true' : undefined} style="padding:0">
+      <div class="card-head card-head-inset">
+        <span class="card-sub"
+          >Posted transactions, newest bank date first. Rows that share a Journal ID were grouped into one entry.{canPost ? '' : ' Viewers see “A manager” as the poster.'}</span
+        >
+      </div>
+      <div class="txn-body">
+        {#if broken}
+          {@render loadFailed('posted transactions')}
+        {:else if loading || !data}
+          <span class="sr-only" role="status">Loading posted transactions</span>
+          {#each [1, 2, 3, 4] as n (n)}
+            <div class="posted-row is-skeleton" aria-hidden="true">
+              <span class="skeleton sk-line" style="width:48px"></span><span class="skeleton sk-line" style="width:70%"></span><span class="skeleton sk-line" style="width:60%"></span>
+              <span class="skeleton sk-line" style="width:50%"></span><span class="skeleton sk-line" style="width:72px"></span><span class="skeleton sk-line" style="width:64px;justify-self:end"></span>
+            </div>
+          {/each}
+        {:else}
+          <PostedList rows={data.posted} total={data.counts.posted} />
+        {/if}
+      </div>
+    </div>
+  {/if}
+
+  {#if toast}
+    <div class="toast" role="status">
+      <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
+      {#if toast.journalId}
+        <span>Posted as <span class="mono">{toast.journalId}</span> · {toast.text}{#if toast.amount}{' '}<span class="toast-amount">{toast.amount}</span>{/if}</span>
+        <button class="link-btn toast-action" type="button" onclick={viewPosted}>View</button>
+      {:else}
+        <span>Draft saved · {toast.text}{' '}<span class="toast-amount">{toast.amount}</span></span>
+      {/if}
+    </div>
+  {:else if rowRefusal}
+    <div class="toast post-refusal" role="alert">
+      <span class="icon"><Icon name="circle-alert" class="" /></span><span><strong>{rowRefusal.refusal.lead}</strong> {rowRefusal.refusal.text}</span>
+      {#if waiting.some((r) => r.rawTransactionId === rowRefusal?.row.rawTransactionId)}
+        <button class="link-btn toast-action" type="button" onclick={() => openDialog([waiting.find((r) => r.rawTransactionId === rowRefusal!.row.rawTransactionId)!])}>Review</button>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+{#if open && data}
+  {#key open.map((r) => r.rawTransactionId).join()}
+    <ReviewDialog
+      rows={open}
+      {entity}
+      {role}
+      accounts={data.accounts}
+      {waiting}
+      {busy}
+      {refusal}
+      onclose={closeDialog}
+      onsave={dialogSave}
+      onpost={dialogPost}
+      onremoverule={dialogRemoveRule}
+      onedit={() => (refusal = null)}
+      returnFocus={() => (broken ? (root?.querySelector<HTMLElement>('.load-failed button') ?? null) : focusAfter ? openButton(focusAfter) : null)}
+    />
+  {/key}
+{/if}

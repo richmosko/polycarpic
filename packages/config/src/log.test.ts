@@ -37,9 +37,49 @@ describe('the committed schema', () => {
   it('requires exactly ts, level, service, event', () => expect([...schema().required].sort()).toEqual(['event', 'level', 'service', 'ts']));
   it('declares exactly the allowed fields (SECURITY 9 "Logged" list + R3/R4 needs), and no free-text msg', () => {
     const keys = Object.keys(schema().properties).sort();
-    expect(keys).toEqual(['commit', 'connection_id', 'count', 'deadline', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'passkey_id', 'peak_waiting', 'per_address', 'queue_full', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var'].sort());
+    expect(keys).toEqual(['commit', 'connection_id', 'count', 'deadline', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'passkey_id', 'peak_waiting', 'per_address', 'queue_full', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var',
+      // POLY-191: posting.gate_failed (D30) and posting.bulk (D40); `entity_id` and `failed` were already declared
+      'gate', 'draft_count', 'requested', 'count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
+    // D30, D40: nothing that could carry a payee, memo, amount, account or database text
+    expect(keys.filter((k) => /payee|memo|amount|account(?!_)|name|description|pattern|journal|detail|text/i.test(k))).toEqual([]);
+  });
+  const COUNTS = ['count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed'] as const;
+  it('POLY-191: the gate is G1 to G6 and the posting counts are integers bounded by the route caps  [red if: a posting field is free text or unbounded]', () => {
+    expect(schema().properties.gate).toEqual({ type: 'string', enum: ['G1', 'G2', 'G3', 'G4', 'G5', 'G6'] });
+    expect(schema().properties.draft_count).toEqual({ type: 'integer', minimum: 1, maximum: 200 });
+    expect(schema().properties.requested).toEqual({ type: 'integer', minimum: 1, maximum: 100 });
+    for (const k of COUNTS) expect(schema().properties[k], k).toEqual({ type: 'integer', minimum: 0, maximum: 100 });
+  });
+  const refused = { entity_id: UUID, gate: 'G2', draft_count: 1 };
+  const bulk = { entity_id: UUID, requested: 6, count_posted: 1, count_changed: 1, count_already_posted: 1, count_needs_review: 1, count_not_attempted: 1, count_failed: 1 };
+  const LINES = [['posting.gate_failed', refused], ['posting.bulk', bulk]] as const;
+  it('POLY-191 D30, D40: the two posting lines arrive whole and share only the entity  [red if: the allowlist drops a field]', () => {
+    expect(Object.keys(refused).filter((k) => k in bulk)).toEqual(['entity_id']);
+    for (const [event, fields] of LINES) {
+      const { log, json } = make();
+      log.info(event, fields);
+      expect(json()[0]).toMatchObject(fields);
+      expect(json()[0]).not.toHaveProperty('dropped');
+      expect(validate(json()[0]), JSON.stringify(validate.errors)).toBe(true);
+    }
+  });
+  it('POLY-191: G7, a count past its cap and a key nobody ruled are refused, and bank text beside the fields is dropped', () => {
+    const line = { ts: '2026-12-06T12:00:00.000Z', level: 'info', service: 'web', event: 'posting.bulk' };
+    expect(validate({ ...line, ...bulk })).toBe(true);
+    expect(validate({ ...line, ...refused, draft_count: 200 })).toBe(true);
+    const bad: Record<string, unknown>[] = [{ ...refused, gate: 'G7' }, { ...refused, draft_count: 0 }, { ...refused, draft_count: 201 }, { ...bulk, requested: 0 }, { ...bulk, requested: 101 },
+      ...COUNTS.flatMap((k) => [{ ...bulk, [k]: 101 }, { ...bulk, [k]: -1 }, { ...bulk, [k]: '1' }]), { ...refused, payee: 'x' }, { ...bulk, count_other: 1 }];
+    for (const fields of bad) expect(validate({ ...line, ...fields }), JSON.stringify(fields)).toBe(false);
+    for (const [event, fields] of LINES) {
+      const m = make();
+      m.log.info(event, { ...fields, payee: 'CANARY', memo: 'CANARY', amount: '84.20', account: 'CANARY', message: 'CANARY', gate: 'G7' });
+      expect(m.out()).not.toContain('CANARY');
+      expect(m.out()).not.toContain('84.20');
+      expect(m.out()).not.toContain('G7');
+      expect(m.json()[0].dropped).toBe(6);
+    }
   });
   const BUSY = ['queue_full', 'deadline', 'per_address', 'peak_waiting'] as const;
   it('POLY-170 A1: the four auth.busy fields are integers from 0 to 1000000, never a string  [red if: a count field is free text or unbounded]', () => {

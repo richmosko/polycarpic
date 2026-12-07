@@ -11,7 +11,7 @@ labels: [db, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-11-27
+updated: 2026-12-06
 ---
 
 A sole owner's whole-entity purge through app.purge_entity (poly_purge) with its guards in order (ARCH §3.4; SECURITY §4.5, OQ-4, OQ-23), and the purge of an entity that holds units on other cap tables (ARCH §3.4b, A-19, OQ-33): the id-only tombstone, the former-holder notice and label, and the split read rule.
@@ -36,3 +36,7 @@ Gap found in the 2026-11-11 doc cleanup (devops and seceng, independently): the 
 ### @team-lead — 2026-11-27
 
 From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). The purge clears the founder (R1's tombstone check: a live entity has a founder, a purged one has none). R2 skips purged rows. The foreign key refuses deleting a founding user.
+
+### @team-lead — 2026-12-06
+
+From POLY-191 (seceng D7, architect inventory C3 and D11; 2026-12-06): the import and posting tables have no purge path, and this issue builds it. (1) `app.refuse_posted_raw` (migration 0038) refuses a DELETE of a posted raw row for every role and has no purge exception, although ARCH §3.2.2 lists posted raw rows under poly_purge's DELETE exception; POLY-191 makes posted raw rows exist. (2) POLY-191 adds `draft` and `rule`, born without poly_purge grants; a posted draft is frozen by its own trigger. The purge needs poly_purge grants and the tombstone exception on `raw_transaction`, `raw_transaction_payload`, `draft` and `rule`, in the ledger's form. POLY-191 adds no purge exception of its own.
