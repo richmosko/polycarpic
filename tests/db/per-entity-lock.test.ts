@@ -314,18 +314,54 @@ describe('T10: no third path to entity rows', () => {
   });
 });
 
-const READERS = ['accept_offer', 'begin_step_up', 'complete_step_up', 'consume_passkey_grant', 'enrol_proof', 'fresh_sign_in', 'my_second_step',
+const READERS = ['accept_offer', 'begin_step_up', 'complete_step_up', 'consume_passkey_grant', 'enrol_proof', 'fresh_sign_in', 'has_role', 'my_second_step',
   'require_enrolled_inviter', 'require_second_step_for_role', 'seat_locked', 'set_two_factor_enabled', 'sync_second_step'];
 const readsStamp = (database: string): string[] =>
   must(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('app', 'public') AND p.prosrc LIKE '%second_step_at%' ORDER BY p.proname COLLATE "C"`, database).rows.map((r) => r[0]!);
 
 describe('T11: one predicate reads second_step_at for the lock (R1, seceng L1)', () => {
-  it('the functions whose body reads second_step_at are exactly the ruled twelve; a planted thirteenth is found [red if: another function copies the lock, or second_step_required still reads the column]', () => {
+  it('the functions whose body reads second_step_at are exactly the ruled thirteen (has_role by Addendum 5); a planted fourteenth is found [red if: another function copies the lock, or second_step_required still reads the column]', () => {
     expect(readsStamp(db)).toEqual(READERS);
     const own = cloneMigrated();
     must(`CREATE FUNCTION app.qa_planted() RETURNS timestamptz LANGUAGE sql AS 'SELECT second_step_at FROM public."user" LIMIT 1'`, own);
     expect(readsStamp(own)).toEqual([...READERS, 'qa_planted'].sort());
   });
+});
+
+// Addendum 5 (AF1): has_role answers the enrolled caller itself. It must stay the seat test AND NOT seat_locked, for every caller.
+describe('Addendum 5: has_role equals the seat test and not seat_locked', () => {
+  const RANK = { viewer: 1, manager: 2, owner: 3 } as const;
+  type State = 'enrolled' | 'unenrolled' | 'reset' | 'enrolled with a reset row';
+  it.each<State>(['enrolled', 'unenrolled', 'reset', 'enrolled with a reset row'])(
+    'caller %s: every role on the own Person, a viewer, manager and owner seat and an entity not held [red if: the inline path tests IS NULL, is always true, skips the pending reset, or seat_locked asks the reset before the stamp]',
+    async (state) => {
+      const u = await member(db);
+      const seats: { entity: string; label: string; role: keyof typeof RANK | null }[] = [{ entity: u.person, label: 'own Person', role: 'owner' }];
+      for (const role of ROLE_NAMES) {
+        const { entity } = await company(db);
+        seatAs(db, entity, u.id, role);
+        seats.push({ entity, label: `${role} seat`, role });
+      }
+      seats.push({ entity: (await company(db)).entity, label: 'not held', role: null });
+      if (state === 'unenrolled') lockOnly(db, u.id);
+      if (state === 'reset') await operatorReset(db, u.email);
+      if (state === 'enrolled with a reset row') {
+        // outside the invariant (a reset clears the stamp): it pins the branch order the inline path copies
+        must(`INSERT INTO app.reset_code (user_id, id, code_hash, expires_at) VALUES ('${u.id}', gen_random_uuid(), sha256('x'::bytea), now() + interval '30 minutes')`, db);
+        expect(val(db, `SELECT second_step_at IS NOT NULL FROM public."user" WHERE id = '${u.id}'`)).toBe('t');
+      }
+      const open = (label: string) => state === 'enrolled' || state === 'enrolled with a reset row' || (state === 'unenrolled' && label === 'own Person');
+      for (const seat of seats) {
+        const unlocked = val(db, `SELECT NOT app.seat_locked('${seat.entity}', '${u.id}')`) === 't';
+        for (const asked of ROLE_NAMES) {
+          const got = (await rowsAs(db, u.id, 'SELECT app.has_role($1, $2) AS r', [seat.entity, asked]))[0].r as boolean;
+          const held = seat.role !== null && RANK[seat.role] >= RANK[asked];
+          const at = `${state}, ${seat.label}, asked ${asked}`;
+          expect(got, `${at}: seat and not seat_locked`).toBe(held && unlocked);
+          expect(got, `${at}: the ruled answer`).toBe(held && open(seat.label));
+        }
+      }
+    });
 });
 
 describe('R8: second_step_required() holds a pending reset only', () => {

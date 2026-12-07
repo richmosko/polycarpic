@@ -16,6 +16,18 @@ T10, T11 and T22 carry their own planted fault (a `USING (true)` policy, a thirt
 `locked-routes` and `per-entity-lock`: 2 failed, 51 passed. T23 (set-up page answers an error for a reset user with no Person) and
 the R7 case (`provisionPerson: the Person is not visible after insert`). The unit file: 1 of 6 red, the same throw.
 
+## Addendum 5, before AF1 is built
+
+T11 red (12 bodies read `second_step_at`, 13 ruled). The equivalence test passes on the unchanged `has_role` and is red on each wrong
+inline path planted on it:
+
+| Planted | Red case |
+|---|---|
+| the path tests `IS NULL` | unenrolled (a shared seat reads true), reset |
+| the path is always true | unenrolled, reset |
+| the fallback skips the pending reset (`own_person_exempt` alone) | reset, own Person |
+| `seat_locked` asks the reset before the stamp | enrolled with a reset row |
+
 ## Existing suites changed for the build (red on 3a776589, backend's run)
 
 | Test | As was | Now |
