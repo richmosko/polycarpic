@@ -126,3 +126,7 @@ Principal, 2026-12-06, on the multi-line design at e0fb0a7c: (1) a split may be 
 ### @team-lead — 2026-12-06
 
 Principal approved the redrawn screens at e0fb0a7c (2026-12-06). Plan stage closed; build team spawned: qa-engineer (POLY-191f), backend-lead (POLY-191d), frontend-lead (POLY-191e). Estimate for the loop about $295 to $315.
+
+### @team-lead — 2026-12-06
+
+Build-stage rulings (lead's picks where the architect and seceng agreed, 2026-12-07 UTC), all in ruling addenda 6 to 8 (dd40b713, 086fce5c, 883a517c): three bump triggers and raw_transaction_40_import; every DTO and format, wire camelCase; inline Post sends an optional single-row basis on drafts/post and the server enforces D36/D37 and decision 14; per-address limits three times the account limit for the four new actions; a draft's version rises exactly once per transaction, over-bumping on doubt; RuleRef.displayName from the source transaction's payee. The Journal ID on the Posted tab is text in this loop. The designer's build texts are in the spec at 5f931017.
