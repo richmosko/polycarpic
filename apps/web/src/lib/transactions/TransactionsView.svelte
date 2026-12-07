@@ -53,7 +53,7 @@
   let refusal = $state<Refusal | null>(null);
   let progress = $state<{ total: number; done: number; skipped: ReviewRow[] } | null>(null);
   let result = $state<Banner | null>(null);
-  let toast = $state<{ journalId: string | null; text: string } | null>(null);
+  let toast = $state<{ journalId: string | null; text: string; amount?: string } | null>(null);
   let rowRefusal = $state<{ refusal: Refusal; row: ReviewRow } | null>(null);
   let working = false;
   let root = $state<HTMLElement | null>(null);
@@ -106,7 +106,7 @@
 
   function posted(journal: string, rows: ReviewRow[]) {
     const only = rows.length === 1 ? rows[0]! : null;
-    toast = { journalId: api.journalId(journal), text: only ? `${only.payee} ${signed(cents(only.amount))}` : `${rows.length} transactions` };
+    toast = { journalId: api.journalId(journal), ...(only ? { text: only.payee, amount: signed(cents(only.amount)) } : { text: `${rows.length} transactions` }) };
   }
 
   /** The next row's Review button, once the posted rows have left the list. */
@@ -150,7 +150,7 @@
     if (answer.status === 200) {
       await reload();
       open = null;
-      toast = { journalId: null, text: `${rows[0]!.payee} ${signed(cents(rows[0]!.amount))}` };
+      toast = { journalId: null, text: rows[0]!.payee, amount: signed(cents(rows[0]!.amount)) };
     } else {
       refusal = await refused(answer, 'save', rows, s.lines);
     }
@@ -458,10 +458,10 @@
     <div class="toast" role="status">
       <span class="icon toast-icon"><Icon name="circle-check" class="" /></span>
       {#if toast.journalId}
-        <span>Posted as <span class="mono">{toast.journalId}</span> · {toast.text}</span>
+        <span>Posted as <span class="mono">{toast.journalId}</span> · {toast.text}{#if toast.amount}{' '}<span class="toast-amount">{toast.amount}</span>{/if}</span>
         <button class="link-btn toast-action" type="button" onclick={viewPosted}>View</button>
       {:else}
-        <span>Draft saved · {toast.text}</span>
+        <span>Draft saved · {toast.text}{' '}<span class="toast-amount">{toast.amount}</span></span>
       {/if}
     </div>
   {:else if rowRefusal}

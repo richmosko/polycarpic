@@ -321,3 +321,14 @@
 .txn .load-failed .icon { flex: none; color: var(--destructive); }
 .txn .ml-box select:disabled, .txn .ml-box input:disabled, .txn .confirm-modal input:disabled { opacity: 0.6; cursor: not-allowed; }
 .txn .load-failed > span:not(.icon) { max-width: calc(100% - 26px); }
+
+/* Dark mode (design comparison, items 11 to 15). The selection bar is a raised dark surface, not the inverted ink. */
+.dark .txn .bulk-bar:not(.is-busy) { background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); }
+.dark .txn .bulk-bar:not(.is-busy) .btn-outline { border-color: var(--popover-foreground); color: var(--popover-foreground); }
+/* A filled button that cannot be pressed: half opacity over a dark page still reads as a live, darker green. */
+.dark .txn .btn-default[aria-disabled="true"], .dark .txn .btn-default:disabled, .dark .txn .draft-list[data-inert] .btn-default {
+  opacity: 1; background: color-mix(in srgb, var(--primary) 18%, var(--card)); color: var(--muted-foreground);
+}
+.dark .txn .skeleton { background: color-mix(in srgb, var(--foreground) 7%, var(--card)); }
+.dark .txn .skeleton::after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 5%, transparent), transparent); }
+.txn .toast-amount { white-space: nowrap; }
