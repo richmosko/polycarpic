@@ -41,7 +41,6 @@ const BY_MESSAGE: [sqlstate: string, message: RegExp, gate: JournalRefusal['gate
   ['23514', whole('raw transaction % has no custodial account'), 'G5', 'unmapped_account'],
   ['23514', whole('journal entry % custodial leg does not match its raw transactions'), 'G5', 'bank_line_mismatch'],
   ['23514', whole('journal entry % posts to a custodial account its raw transactions do not touch'), 'G5', 'bank_line_mismatch'],
-  ['42501', whole('journal entries need a signed-in user'), 'G6', 'not_manager'],
   ['42501', rls('journal_entry'), 'G6', 'not_manager'],
   ['42501', rls('journal_line'), 'G6', 'not_manager'],
   ['23514', whole('posting date not allowed'), 'G6', 'not_manager'],
