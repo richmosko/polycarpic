@@ -1,6 +1,7 @@
 // The six checks as the dialog shows them, live: @poly/posting/checks decides and words them, the same table the server runs.
 import { CHECK_TEXT, evaluate, PASS_TEXT, type CheckInput, type Gate as GateId } from '@poly/posting/checks';
 import { lineCents, managerLines, type EditLine } from './edit';
+import { unsupportedKind } from './list';
 import type { Refusal } from './refusals';
 import type { PostableAccount, ReviewRow } from './types';
 
@@ -15,12 +16,19 @@ export type GateInput = {
   refusal: Refusal | null;
 };
 
-const unlinked = (rows: ReviewRow[]) => (rows.find((r) => r.lockedAccount === null) ?? rows[0]!).source.accountName;
+/** G5's line for a row with no bank line to post to. */
+function blockedFix(rows: ReviewRow[], entity: string): string | null {
+  const row = rows.find((r) => r.blocked !== null);
+  if (row?.blocked === 'unmapped_account') return `${row.source.accountName} isn’t linked to an account in ${entity}’s books yet. Link it on Custodial Accounts, then post.`;
+  if (!row) return null;
+  const kind = row.blocked === 'unsupported_account' ? unsupportedKind(row) : null;
+  return kind ? `Transactions from ${kind} can’t be posted here.` : 'Can’t be posted yet.';
+}
 
 const BAD_AMOUNT = 'Enter an amount above $0.00, in dollars and cents.';
 
 const checkRows = (rows: ReviewRow[]): CheckInput['rows'] =>
-  rows.map((r) => ({ amount: r.amount, currency: r.currency, postedDate: r.postedDate, posted: false, mapped: r.source.custodialAccountId !== null, bankAccountId: r.lockedAccount?.accountId ?? null }));
+  rows.map((r) => ({ amount: r.amount, currency: r.currency, postedDate: r.postedDate, posted: false, mapped: r.blocked !== 'unmapped_account', bankAccountId: r.lockedAccount?.accountId ?? null }));
 
 export function gatesFor({ rows, lines, accounts, entity, role, refusal }: GateInput): Gate[] {
   const sent = managerLines(lines);
@@ -37,9 +45,7 @@ export function gatesFor({ rows, lines, accounts, entity, role, refusal }: GateI
   return evaluate(input).checks.map((check) => {
     let fix = check.pass
       ? null
-      : check.code === 'unmapped_account'
-        ? `${unlinked(rows)} isn’t linked to an account in ${entity}’s books yet. Link it on Custodial Accounts, then post.`
-        : ((check.code && CHECK_TEXT[check.code]?.(check, context)) ?? 'Can’t be posted yet.');
+      : ((check.gate === 'G5' ? blockedFix(rows, entity) : null) ?? (check.code && CHECK_TEXT[check.code]?.(check, context)) ?? 'Can’t be posted yet.');
     if (check.gate === 'G1' && fix === null && unread) fix = BAD_AMOUNT;
     if (refusal?.gate === check.gate) fix = refusal.gateFix ?? fix;
     return { gate: check.gate, pass: fix === null, label: PASS_TEXT[check.gate](context), fix, lines: check.gate === 'G2' ? (check.lines ?? []) : [] };

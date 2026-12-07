@@ -2,7 +2,8 @@
 // failure, the gate); nothing the service sends is ever shown.
 import { clockTime } from './format';
 import { journalId, type Answer } from './requests';
-import type { PostedRow } from './types';
+import { unsupportedKind } from './list';
+import type { PostedRow, ReviewRow } from './types';
 
 export type Action = 'save' | 'post' | 'remove';
 
@@ -32,8 +33,8 @@ export type Context = {
   badLine?: number;
   ruleName?: string;
   payee?: string;
-  /** The source account's name, for an unlinked bank account. */
-  accountName?: string;
+  /** After a 422 on G5: the reloaded row that now has no bank line to post to. */
+  blockedRow?: ReviewRow | null;
 };
 
 const NO_ANSWER = 'The server didn’t answer, so nothing was saved. Try again.';
@@ -100,8 +101,22 @@ function gateRefusal(gate: string | undefined, c: Context): Refusal {
       return as('G3', 'These transactions are from more than one bank date. Group transactions from one date at a time.', true);
     case 'G4':
       return as('G4', 'It was posted already.', true);
-    case 'G5':
+    case 'G5': {
+      const row = c.blockedRow;
+      if (row?.blocked === 'unmapped_account') {
+        const unlinked = `${row.source.accountName} isn’t linked to an account in ${c.entity}’s books yet`;
+        return {
+          ...as('G5', `${unlinked}, so nothing was posted. Link it on Custodial Accounts, then try again.`, true),
+          gateFix: `${unlinked}. Link it on Custodial Accounts, then post.`,
+        };
+      }
+      const kind = row?.blocked === 'unsupported_account' ? unsupportedKind(row) : null;
+      if (kind) {
+        const cannot = `Transactions from ${kind} can’t be posted here`;
+        return { ...as('G5', `${cannot}, so nothing was posted.`, true), gateFix: `${cannot}.` };
+      }
       return as('G5', 'The bank line no longer matches the bank’s amount. Close and open the transaction again.', true);
+    }
     case 'G6':
       return as('G6', notManager(c.entity), true);
     default:

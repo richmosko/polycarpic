@@ -18,9 +18,9 @@ export function difference(row: ReviewRow): bigint {
 }
 
 export function notReady(row: ReviewRow): NotReady {
-  if (cents(row.amount) === 0n) return 'zero';
-  if (row.lockedAccount === null) return row.source.custodialAccountId === null ? 'unmapped' : 'unsupported';
+  if (row.blocked !== null) return row.blocked === 'unmapped_account' ? 'unmapped' : row.blocked === 'unsupported_account' ? 'unsupported' : 'unknown';
   if (row.currency !== 'USD') return 'currency';
+  if (cents(row.amount) === 0n) return 'zero';
   const p = row.proposal;
   const held = row.ready ? null : 'unknown';
   if (p.kind === 'rule') return held;
@@ -48,6 +48,12 @@ export const postLabel = (row: ReviewRow) => `Post ${rowName(row)}, ${amountText
 export const ruleName = (rule: RuleRef) => rule.displayName ?? rule.pattern;
 export const ruleTag = (rule: RuleRef) => `Rule: ${rule.displayName ?? `“${rule.pattern}”`}`;
 
+/** "a crypto wallet": the account types whose transactions have no bank line. Null for any other. */
+export function unsupportedKind(row: ReviewRow): string | null {
+  if (row.source.accountType === 'crypto_wallet') return 'a crypto wallet';
+  return row.source.accountType === 'tax_authority' ? 'a tax authority account' : null;
+}
+
 /** The line that replaces the rule line on a row that can't be posted at all; null on any other row. */
 export function cannotPost(row: ReviewRow, entity: string): string | null {
   switch (notReady(row)) {
@@ -55,7 +61,10 @@ export function cannotPost(row: ReviewRow, entity: string): string | null {
       return '$0.00 from the bank, so it can’t be posted.';
     case 'unmapped':
       return `${row.source.accountName} isn’t linked to an account in ${entity}’s books yet, so it can’t be posted.`;
-    case 'unsupported':
+    case 'unsupported': {
+      const kind = unsupportedKind(row);
+      return kind ? `From ${kind}, so it can’t be posted here.` : 'Can’t be posted yet.';
+    }
     case 'unknown':
       return 'Can’t be posted yet.';
     case 'currency':
@@ -90,7 +99,10 @@ function skipClause(row: ReviewRow): string {
       return `${row.payee} is out of balance`;
     case 'unmapped':
       return `${row.payee} isn’t linked to the books yet`;
-    case 'unsupported':
+    case 'unsupported': {
+      const kind = unsupportedKind(row);
+      return kind ? `${row.payee} is from ${kind}` : `${row.payee} can’t be posted yet`;
+    }
     case 'currency':
     case 'unknown':
       return `${row.payee} can’t be posted yet`;

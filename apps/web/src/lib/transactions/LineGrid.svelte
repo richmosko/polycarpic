@@ -55,7 +55,7 @@
       {@const amount = cents(row.amount)}
       <div class="ml-row is-bank" role="row">
         <span role="cell" class="ml-label"><span class="icon icon-sm"><Icon name="lock" class="" /></span>Line {i + 1}</span>
-        <span role="cell" class="ml-acct">{#if row.lockedAccount}<AcctPath path={row.lockedAccount.path} short />{:else if row.source.custodialAccountId === null}<span class="draft-missing">Not linked yet</span>{/if}</span>
+        <span role="cell" class="ml-acct">{#if row.lockedAccount}<AcctPath path={row.lockedAccount.path} short />{:else if row.blocked === 'unmapped_account'}<span class="draft-missing">Not linked yet</span>{/if}</span>
         <span role="cell" class="ml-memo">{row.payee}</span>
         <span role="cell" class="ml-num" data-label="Debit">{amount >= 0n ? money(amount) : ''}</span>
         <span role="cell" class="ml-num" data-label="Credit">{amount < 0n ? money(amount) : ''}</span>

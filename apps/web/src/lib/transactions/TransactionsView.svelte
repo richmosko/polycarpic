@@ -80,7 +80,7 @@
     const group = rows.length > 1;
     const stale = answer.status === 409 || answer.status === 404;
     const badAccount = answer.code === 'invalid_account';
-    const fresh = stale || badAccount ? await reload(!group && answer.code === 'already_posted' ? rows[0]!.rawTransactionId : undefined).catch(() => null) : null;
+    const fresh = stale || badAccount || answer.gate === 'G5' ? await reload(!group && answer.code === 'already_posted' ? rows[0]!.rawTransactionId : undefined).catch(() => null) : null;
     const now = new Map(fresh?.forReview.map((r) => [r.rawTransactionId, r]));
     const changed = fresh ? rows.find((r) => now.get(r.rawTransactionId)?.draftVersion !== r.draftVersion) : undefined;
     const offered = new Set(fresh?.accounts.map((a) => a.id));
@@ -93,7 +93,7 @@
       changedPayee: changed?.payee ?? null,
       badLine: rows.length + 1 + Math.max(bad, 0),
       ruleName: rows[0]!.rule ? ruleName(rows[0]!.rule) : undefined,
-      accountName: rows[0]!.source.accountName,
+      blockedRow: rows.map((r) => now.get(r.rawTransactionId)).find((r) => r?.blocked) ?? null,
       payee: rows[0]!.payee,
     });
   }

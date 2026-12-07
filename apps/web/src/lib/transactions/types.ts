@@ -14,7 +14,10 @@ export type Proposal =
   | { kind: 'saved'; draftVersion: number; lines: LineDTO[] }
   | { kind: 'none' };
 
-export type Source = { custodialAccountId: string | null; accountName: string; institution: string; provider: string };
+export type AccountType = 'checking' | 'savings' | 'brokerage' | 'crypto_wallet' | 'credit_card' | 'tax_authority';
+
+/** `accountType` is null while the provider account is linked to no custodial account. */
+export type Source = { custodialAccountId: string | null; accountName: string; institution: string; provider: string; accountType: AccountType | null };
 
 export type ReviewRow = {
   rawTransactionId: string;
@@ -32,6 +35,8 @@ export type ReviewRow = {
   rule: RuleRef | null;
   proposal: Proposal;
   ready: boolean;
+  /** Why the row has no bank line to post to; the server's answer, never derived here. */
+  blocked: 'unmapped_account' | 'unsupported_account' | null;
   bank: { description: string; reference: string | null; importedAt: string };
 };
 

@@ -5,6 +5,7 @@ import { openingLines } from './edit';
 import { gatesFor } from './gates';
 import { cannotPost, groupProblem, notReady, rowNote, ruleTag, skippedSentence } from './list';
 import { typedCents } from './money';
+import { refusalOf } from './refusals';
 import { postInline, type Answer } from './requests';
 import type { ReviewRow } from './types';
 
@@ -16,13 +17,14 @@ const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   payee: 'Office Supply Co.',
   amount: '-84.20',
   currency: 'USD',
-  source: { custodialAccountId: 'c1', accountName: 'Primary Checking', institution: 'Bank Y', provider: 'plaid' },
+  source: { custodialAccountId: 'c1', accountName: 'Primary Checking', institution: 'Bank Y', provider: 'plaid', accountType: 'checking' },
   lockedAccount: { accountId: 'cash', path: 'Assets › Cash and cash equivalents › Bank Y checking' },
   memo: null,
   draftVersion: 0,
   rule: ref,
   proposal: { kind: 'rule', ...rule },
   ready: true,
+  blocked: null,
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },
   ...over,
 });
@@ -49,10 +51,19 @@ describe('which rows post from the list', () => {
 
 describe('what a row says when it cannot post', () => {
   it('names an unlinked account and a foreign currency  [red if: the row says only that it needs an account]', () => {
-    const unlinked = row({ lockedAccount: null, source: { custodialAccountId: null, accountName: 'Primary Checking', institution: 'Bank Y', provider: 'plaid' } });
+    const unlinked = row({ blocked: 'unmapped_account', ready: false, lockedAccount: null, source: { custodialAccountId: null, accountName: 'Primary Checking', institution: 'Bank Y', provider: 'plaid', accountType: null } });
     expect(cannotPost(unlinked, 'Family Trust')).toBe('Primary Checking isn’t linked to an account in Family Trust’s books yet, so it can’t be posted.');
     expect(cannotPost(row({ currency: 'EUR' }), 'Family Trust')).toBe('Only US dollars can be posted; this is in EUR.');
     expect(cannotPost(row(), 'Family Trust')).toBeNull();
+  });
+  it('names a wallet or a tax authority account from the server’s reason  [red if: the screen derives it, or says only that it can’t post]', () => {
+    const wallet = (accountType: 'crypto_wallet' | 'tax_authority') =>
+      row({ blocked: 'unsupported_account', ready: false, lockedAccount: null, source: { ...row().source, accountType } });
+    expect(cannotPost(wallet('crypto_wallet'), 'Family Trust')).toBe('From a crypto wallet, so it can’t be posted here.');
+    expect(skippedSentence([wallet('tax_authority')])).toBe('Office Supply Co. is from a tax authority account.');
+    expect(refusalOf({ status: 422, code: 'gate_failed', gate: 'G5' }, { entity: 'Family Trust', action: 'post', group: false, blockedRow: wallet('crypto_wallet') }).text).toBe(
+      'Transactions from a crypto wallet can’t be posted here, so nothing was posted.',
+    );
   });
   it('a rule with no source payee shows its stored pattern quoted  [red if: it is re-capitalised or unquoted]', () => {
     expect(ruleTag({ ...ref, displayName: null })).toBe('Rule: “office supply co.”');
