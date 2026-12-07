@@ -76,3 +76,16 @@ I will edit after the final verdict, per my conditions §4 as updated in `ruling
 - Not met: `rita` (`passkey-fixtures.ts:51-53`) is still a reset row written by a superuser. For the lock alone she is a faithful stand-in: she never enrolled, so `second_step_at` is NULL and the reset row is all `seat_locked` reads. Her spec (`setup-dialog-states.spec.ts:100`) is titled "after an operator reset", though, and the real path is already built.
 - The fix: make her by `operatorReset('rita@e2e.test')` in `serve.ts`, before her sign-in. Her code goes through the existing `resetCodes` map, and the spec reads it instead of `READ_OUT`.
 - I ask for it before the PR. It is not a security fault, so if the lead prefers to file it, the verdict does not hang on it.
+
+## Addendum 6 as built (5d66452e)
+
+**Pass.** The diff matches Addendum 6 line for line.
+- `has_role` is back to R2's `THEN NOT app.seat_locked(…)`, so there is one copy of the lock again, and the Addendum 5 cross-comments are gone with AF1.
+- `app.role_entities(text)` is has_role's predicate in set form: rank, the `job_entity_id` rule, and `NOT seat_locked`. It is a `poly_authz` sql definer with `search_path = ''`, `REVOKE … FROM PUBLIC` and EXECUTE `poly_app` only. An unknown role gives `'{}'`.
+- `audit_event_select` reads it once per statement, as an InitPlan with the `::uuid[]` cast. The actor arm keeps `seat_locked_self`.
+- `definers.json` has one more entry, and `gate-check.sql`'s `app_execute` names it.
+- In the tests, T10 accepts `role_entities` and shows that a policy guarded by it alone is not flagged. AG-eq covers every caller state, an invalid role and a job marker.
+
+Cosmetic only: the policy text has `OR(actor_user_id` with no space.
+
+The verdict is unchanged: a pass, conditional on qa's gate, mutants and hot path on this commit.
