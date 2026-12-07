@@ -34,4 +34,23 @@ each, about 18 µs a call. Removing AD1's term alone would not bring (a) under t
 
 An owner row now makes no `seat_locked` call; what remains is the stamp sub-select inside `has_role`, about 15 µs a row.
 
+## Candidates after f08d2a72 (planted on a copy of 0043; ratios to 0042, same day)
+
+| Form | (a) | (b) | (c) |
+|---|---|---|---|
+| C1: the user row joined inside `has_role` | 1.47 | 1.19 | 1.0 |
+| C2: `role_entities` in the policy, `has_role` as R2 | 0.045 | 1.17 | 1.0 |
+| C2 keeping AF1 | 0.045 | 1.14 | 1.0 |
+
+## As built, Addendum 6 (5d66452e): **within the threshold**
+
+| | 0042 (rounds 1, 2, 3) | 0043 (rounds 1, 2, 3) | Ratio of the middle values |
+|---|---|---|---|
+| (a) 10,000 `audit_event` rows | 335.7, 352.6, 336.2 | 15.0, 13.9, 15.0 | **0.045** |
+| (b) one entry, 200 lines | 34.9, 36.1, 34.0 | 42.3, 43.6, 42.6 | **1.22** |
+| (c) 10,000 `journal_line` rows | 11.0, 14.1, 10.6 | 10.6, 13.2, 11.2 | **1.02** |
+
+(b) has little room: round 3 alone reads 1.25. A caller's own actor rows on entities they do not own still call `seat_locked_self`
+once per row (not measured).
+
 The harness is throwaway (`temp/poly-166-bench/`, not tracked).
