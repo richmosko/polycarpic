@@ -812,7 +812,7 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
       }
     });
   }
-  it('app.second_step_required(), app.enrolment_grant_live() and app.reset_pending() are STABLE, return boolean and write nothing, and take no argument but for reset_pending's POLY-166 one-user form (the exempt read definers; POLY-169 A1.1 adds the third) [red if: one is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
+  it('app.second_step_required(), app.enrolment_grant_live() and app.reset_pending() are STABLE, return boolean and write nothing, and take no argument but for the POLY-166 one-user form of reset_pending (the exempt read definers; POLY-169 A1.1 adds the third) [red if: one is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
     const rows = must(`SELECT proname, provolatile, pronargs, prorettype::regtype::text, prosrc ~* '(insert\\s+into|update\\s+[a-z_".]+\\s+set|delete\\s+from)' FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND proname IN ('second_step_required', 'enrolment_grant_live', 'reset_pending') ORDER BY 1, 3`, db).rows;
     expect(rows).toEqual([['enrolment_grant_live', 's', '0', 'boolean', 'f'], ['reset_pending', 's', '0', 'boolean', 'f'], ['reset_pending', 's', '1', 'boolean', 'f'], ['second_step_required', 's', '0', 'boolean', 'f']]);
   });

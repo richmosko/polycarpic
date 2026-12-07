@@ -12,6 +12,7 @@ import { expectRefused } from './helpers/ledger';
 import { handPost, type World } from './helpers/posting';
 import { connect } from './helpers/web-api';
 import { codeOf, fails, msgOf } from './helpers/second-step';
+import { enrolAgain } from './helpers/locked';
 
 let f: ImportFx;
 let db: string;
@@ -200,6 +201,7 @@ describe('wrong build 13: C-60 is checked on every statement, not only at enter_
   it('after enter_job, the linker\'s membership is removed by another committed transaction: the next INSERT is 42501 "new row violates row-level security policy" [red if: the linker is checked once at entry]', async () => {
     const uid = `00000000-0000-4000-8000-0000006499${Math.floor(Math.random() * 90 + 10)}`;
     must(`INSERT INTO public."user" (id, name, email) VALUES ('${uid}', 'MidRun', 'midrun-${uid.slice(-2)}@qa.test')`, db);
+    enrolAgain(db, uid); // POLY-166: so the refusal below is the removed or lowered seat, not the lock
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${uid}', 'manager')`, db);
     const conn = seedConnection(db, E, uid);
     const acct = seedAccount(db, E, conn, 'fake-1');
@@ -217,6 +219,7 @@ describe('wrong build 13: C-60 is checked on every statement, not only at enter_
   it('the downgrade to viewer is the same: the next INSERT is refused [red if: only membership, not the role, is re-checked]', async () => {
     const uid = `00000000-0000-4000-8000-0000006498${Math.floor(Math.random() * 90 + 10)}`;
     must(`INSERT INTO public."user" (id, name, email) VALUES ('${uid}', 'MidRun2', 'midrun2-${uid.slice(-2)}@qa.test')`, db);
+    enrolAgain(db, uid); // POLY-166: so the refusal below is the removed or lowered seat, not the lock
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${uid}', 'manager')`, db);
     const conn = seedConnection(db, E, uid);
     const grant = seedGrant(db, E, conn);

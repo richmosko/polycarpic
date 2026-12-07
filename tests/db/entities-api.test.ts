@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { FOUNDER_MSG, raise, stage } from './helpers/founder';
 import { hashHex, sessionWithHandle } from './helpers/handle';
+import { RLS, enrolAgain, expectRefusal, operatorReset, rowsAs, tryAs } from './helpers/locked';
 import { must } from './helpers/sql';
 import { ORIGIN, api, connect, disconnect, refusal, refused, signedIn, type Method, type Opts } from './helpers/web-api';
 
@@ -575,19 +576,42 @@ describe('401 and 403 are JSON on /api/v1, never a redirect', () => {
     }
   });
 
-  it('while the sign-in gate holds (a manager with no MFA): 403 second_step_required on every route, nothing changed; enrolled, the same user gets 200 [red if: the gate redirects an API path, or lets it through]', async () => {
+  // POLY-166 R8: the sign-in gate holds a pending operator reset only.
+  it('while the sign-in gate holds (a manager whose MFA an operator reset): 403 second_step_required on every route, nothing changed; the reset done and enrolled, the same user gets 200 [red if: the gate redirects an API path, or lets it through]', async () => {
     const t = await trio();
-    const held = signedIn(db, { enrolled: false });
+    const held = signedIn(db);
     seatRow(t.entity, held.id, 'manager');
+    await operatorReset(db, must(`SELECT email FROM public."user" WHERE id = '${held.id}'`, db).rows[0]![0]!);
+    const handle = sessionWithHandle(db, held.id, { fresh: true }).handle;
     const before = roster(t.entity);
     for (const [method, path, body] of ALL_ROUTES) {
-      const r = await ask(method, path, body, held.handle);
+      const r = await ask(method, path, body, handle);
       expect([refusal(r), r.headers.get('location')], `${method} ${path}`).toEqual([refused(403, 'second_step_required'), null]);
     }
     expect(roster(t.entity)).toEqual(before);
     expect(must(`SELECT count(*) FROM public.entity WHERE name = 'No'`, db).rows[0]![0]).toBe('0');
-    enrolNow(held.id);
+    must(`DELETE FROM app.reset_code WHERE user_id = '${held.id}'`, db);
+    enrolAgain(db, held.id);
     expect((await api('GET', '/api/v1/entities', { handle: sessionWithHandle(db, held.id).handle })).status).toBe(200);
+  });
+
+  it('a manager with no MFA method is let in and locked out of the shared entity by the database: not listed, its members 404 not_found, no row read and no row written as poly_app; enrolled, the same user has all four [red if: the gate still holds them, or the lock is only in the web]', async () => {
+    const t = await trio();
+    const locked = signedIn(db, { enrolled: false });
+    seatRow(t.entity, locked.id, 'manager');
+    const insert = `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ($1, 'qa locked', 'Bank Q', 'checking')`;
+    const seats = () => rowsAs(db, locked.id, 'SELECT user_id FROM public.membership WHERE entity_id = $1', [t.entity]);
+    const listed = await api('GET', '/api/v1/entities', { handle: locked.handle });
+    expect(listed.status, listed.text).toBe(200);
+    expect((await list(locked.handle)).map((e) => e.id)).not.toContain(t.entity);
+    expect(refusal(await getMembers(locked, t.entity))).toEqual(refused(404, 'not_found'));
+    expect(await seats()).toEqual([]);
+    await expectRefusal(tryAs(db, locked.id, insert, [t.entity]), RLS('custodial_account'));
+    enrolNow(locked.id);
+    expect((await list(locked.handle)).map((e) => e.id)).toContain(t.entity);
+    expect((await getMembers(locked, t.entity)).status).toBe(200);
+    expect((await seats()).length).toBe(4);
+    expect(await tryAs(db, locked.id, insert, [t.entity])).toEqual({ at: 'none', refusal: null });
   });
 
   it('health stays public: signed out it is not refused [red if: the /api/v1 rule has no exception for health]', async () => {

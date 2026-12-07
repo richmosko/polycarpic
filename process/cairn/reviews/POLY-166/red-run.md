@@ -10,3 +10,13 @@
 | web and tenancy unit tests (@ fe28cf1b) | 4 failed | `locals.lockedCount`, layout `locked`, `provisionPerson` on a hidden Person | |
 
 T10, T11 and T22 carry their own planted fault (a `USING (true)` policy, a thirteenth reader, a grant) and assert it is found.
+
+## Existing suites changed for the build (red on 3a776589, backend's run)
+
+| Test | As was | Now |
+|---|---|---|
+| `pgtap/11_poly_app_grants.sql` | poly_app executes exactly the listed functions | the same exact list, plus `my_locked_count()`, `own_person_present()`, `seat_locked_self(uuid)` |
+| `second-step-gates` (exempt read definers) | three STABLE, no-argument, non-writing booleans | the same, plus the one-argument `reset_pending(uuid)` as a fourth row (the red run was a quote in the title) |
+| `entities-api` sign-in gate | a manager with no MFA gets 403 on every API route, nothing changes; enrolled, 200 | two cases. Pending reset: the same 403 on every route, nothing changes. No MFA method: let in (R8), the shared entity not listed, members 404, no membership row read and a `custodial_account` INSERT refused (42501) as poly_app; enrolled, all four succeed |
+| `import-enter-job` (linker fixtures), `import-policies` wrong build 13 | enter_job and per-statement checks on the linker's membership and role | unchanged assertions; the linkers are enrolled, so a refusal is the seat or role under test and not the lock. The locked linker is T14 |
+| `offers` "0032 over rows that exist" | the owner's four notices read the same through the replaced function | unchanged assertions; the seeded owner has `second_step_at` (R5: a locked owner reads none) |

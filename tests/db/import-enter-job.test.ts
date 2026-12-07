@@ -9,6 +9,7 @@ import { ID, importFixture, must, psql, seedAccount, seedConnection, type Import
 import { codeOf, fails, msgOf } from './helpers/second-step';
 import { sessionWithHandle } from './helpers/handle';
 import { openSuper } from './helpers/ledger';
+import { enrolAgain } from './helpers/locked';
 
 let f: ImportFx;
 let withSession: (handle: string, fn: (tx: any) => Promise<any>) => Promise<any>;
@@ -42,6 +43,7 @@ function isolated(entity = E) {
   const n = ++seq;
   const uid = `00000000-0000-4000-8000-00000064${String(n).padStart(4, '0')}`;
   must(`INSERT INTO public."user" (id, name, email) VALUES ('${uid}', 'L${n}', 'l64-${n}@qa.test')`, db);
+  enrolAgain(db, uid); // POLY-166: a linker with no MFA method is locked, which would refuse every case here for another reason
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${uid}', 'manager')`, db);
   const conn = seedConnection(db, entity, uid);
   return { uid, conn, grant: seedGrant(db, entity, conn) };
@@ -271,6 +273,7 @@ describe('B1: mint_job_grant refusals, each alone, beside the positive mint (K33
     const n = ++seq;
     const uid = `00000000-0000-4000-8000-00000064${String(n).padStart(4, '0')}`;
     must(`INSERT INTO public."user" (id, name, email) VALUES ('${uid}', 'L${n}', 'l64-${n}@qa.test')`, db);
+    enrolAgain(db, uid); // POLY-166: a linker with no MFA method is locked, which would refuse every case here for another reason
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${uid}', '${role}')`, db);
     return uid;
   };
