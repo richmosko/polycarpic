@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../screen.css">
 <!-- Locked entities: a signed-in user with no multi-factor authentication (MFA) who holds any role on a shared entity. The database leaves every such entity out (a shared own Person included) and tells web only how many there are: no names, ids, types or roles. Web draws one locked item with the count and the set-up prompt. The screens show the refusal; they are never the barrier. Rules and exact words: ../index.html flow 5.11, "Locked entities"; ../design-system-spec.md, Locked entities.
-A typed or stale link to a locked entity answers exactly as an id the user never held: Page not found (not-found.html). A pending operator reset is not this page: second-step-required.html.
+A typed or stale link to a locked entity answers exactly as an id the user never held: a page that takes ?entity= opens on an entity the user can use, and an entity's own route gives Page not found (not-found.html). Nothing says the id is locked. A pending operator reset is not this page: second-step-required.html.
 Open at any width; at 760px and below the same markup is the phone layout.
 States by URL hash:
 #entities (default): Entities. Banner with the count and Set up multi-factor authentication; the Person's card; one locked card for all locked entities. The roll-up map card is drawn for when the map is built: the Person only, and a count line under it.
