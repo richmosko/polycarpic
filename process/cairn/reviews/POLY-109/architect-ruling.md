@@ -430,3 +430,11 @@ qa asserts each form's length is at most 56 characters with the widest values: 3
 - Entries 1, 2, 2: `number_gap` at 3, since position 3 holds 2. A duplicate cannot be stored under the unique key, so this case is reached only through a superuser edit.
 
 §5.1's rule is unchanged: the verdict is the link code at the lowest journal number. With 1, 3, entry 3's `prev_mismatch` sits at 3 and `number_gap` at 2 wins. qa's fault test for a deleted middle entry (with its chain row) asserts `number_gap` at 2.
+
+### Addendum 5 — the stale status line, shortened (qa-109)
+
+Addendum 3(c)'s stale form cannot meet its own 56-character limit: with 3-digit counts it is 60 characters. It is replaced by:
+
+`<k>/<n> not verified in 8d (oldest <stamp>)` (RED)
+
+With the widest values, `999/999 not verified in 8d (oldest 2026-11-20 18:40Z)` is 53 characters. An entity never verified gives `(oldest never)`. Every other form in 3(c) is unchanged, and qa's 56-character assertion stands.
