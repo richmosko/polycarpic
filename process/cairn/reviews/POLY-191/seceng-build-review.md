@@ -86,3 +86,15 @@ The `pg_stat_activity` wait moves into `tests/db/helpers/founder.ts` as `waiting
 - It reads only, and only rows of the test's own database (`datname = current_database()`). This is the same form as the existing `waitingOnLock`.
 - C5 exists to keep parallel files from touching cluster-wide state. A scoped read meets that purpose. It is not a loosening.
 - The C5 scan reads only `*.test.ts`. That is a gap in the guard, not something this change uses unfairly.
+
+## The fixes, re-read at 15042da2 (qa's tests at 32a2271b)
+
+- **F1: fixed as ruled.**
+  - `bank.reference` is `cleanBankText(provider_txn_id, 200)`.
+  - qa's test asserts the mixed input becomes `REF123-` + U+00E9 for viewer and manager, that 100 U+202E characters among 200 leave the other 100, that a 200-character plain value is unchanged, that NULL stays null, and that the stored bytes are untouched.
+  - **A reference that is empty after cleaning loads as `null`.** Ruled right: a value made only of control characters carries nothing to show, and "None from the bank" is the honest reading. Showing an empty string would hide that something was removed no better.
+  - qa adds one case to the same test, not blocking: `provider_txn_id = U+202E U+0007` loads `bank.reference === null` for both roles.
+- **F2: fixed as ruled.**
+  - The `"draft_line"` row is in `BY_MESSAGE`.
+  - qa's tests take the real viewer insert (`42501`, the exact text), map it to `gate_failed` / G6 / `not_manager`, and answer 422 with exactly `{"code":"gate_failed","gate":"G6"}`.
+  - `"rule"` and `"draft_line_x"` still map to `null`.
