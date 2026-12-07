@@ -67,7 +67,7 @@
           >{/if}
       </div>
     {:else if !split && path === null}
-      <div class="row-meta">No rule matched. Choose one when you review.</div>
+      <div class="row-meta">No rule matched.{canPost ? ' Choose one when you review.' : ''}</div>
     {/if}
     {#if note}<div class="row-meta">{note}</div>{/if}
   </div>

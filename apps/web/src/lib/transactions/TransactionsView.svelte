@@ -323,7 +323,7 @@
               {#if data.counts.posted === 0}
                 <span class="panel-empty-icon"><Icon name="inbox" class="" /></span>
                 <h2 class="panel-empty-title">No imported transactions yet</h2>
-                <p>When a linked bank account syncs, its transactions arrive here as drafts. You review each one and post it to the ledger.</p>
+                <p>When a linked bank account syncs, its transactions arrive here as drafts. {canPost ? 'You review each one and post it to the ledger.' : 'A manager or owner reviews each one and posts it to the ledger.'}</p>
                 {#if canPost}<a class="btn btn-outline" href="/custodial-accounts">Go to Custodial Accounts</a>{/if}
               {:else}
                 <span class="panel-empty-icon"><Icon name="circle-check-big" class="" /></span>

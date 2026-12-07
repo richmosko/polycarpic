@@ -80,14 +80,14 @@ export function postedPath(row: PostedRow): string | null {
   return first && row.lines.every((l) => l.accountId === first.accountId) ? first.path : null;
 }
 
-/** The line under a split, or under a saved line that doesn't balance. A viewer posts nothing, so isn't told where a split posts. */
+/** The line under a split, or under a saved line that doesn't balance. A viewer is told the fact, never what to do about it. */
 export function rowNote(row: ReviewRow, canPost = true): string | null {
   switch (notReady(row)) {
     case 'split':
       return canPost ? 'A split posts from Review.' : null;
     case 'split_unbalanced':
     case 'unbalanced':
-      return `Out of balance by ${money(difference(row))}. Review it to finish.`;
+      return `Out of balance by ${money(difference(row))}.${canPost ? ' Review it to finish.' : ''}`;
     default:
       return null;
   }
