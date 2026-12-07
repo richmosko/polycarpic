@@ -107,5 +107,6 @@
   { "function": "app.reset_pending(p_user uuid)", "owner": "poly_govern", "execute": ["poly_authz"] },
   { "function": "app.my_locked_count()", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.own_person_present()", "owner": "poly_authz", "execute": ["poly_app"] },
-  { "function": "app.seat_locked_self(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_app"] }
+  { "function": "app.seat_locked_self(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_app"] },
+  { "function": "app.role_entities(p_role text)", "owner": "poly_authz", "execute": ["poly_app"] }
 ]

@@ -54,7 +54,6 @@ CREATE FUNCTION app.seat_locked(p_entity uuid, p_user uuid) RETURNS boolean
     IF p_user IS NULL THEN
       RETURN false;
     END IF;
-    -- app.has_role repeats this first branch inline (Addendum 5); change both together: the equivalence test in tests/db/per-entity-lock.test.ts.
     SELECT u.second_step_at INTO v_at FROM public."user" u WHERE u.id = p_user;
     IF v_at IS NOT NULL THEN
       RETURN false;
@@ -80,11 +79,7 @@ CREATE OR REPLACE FUNCTION app.has_role(uuid, text) RETURNS boolean
         AND (CASE m.role WHEN 'viewer' THEN 1 WHEN 'manager' THEN 2 WHEN 'owner' THEN 3 END)
             >= (CASE $2 WHEN 'viewer' THEN 1 WHEN 'manager' THEN 2 WHEN 'owner' THEN 3 END)
         AND (app.job_entity_id() IS NULL OR $1 = app.job_entity_id())
-    ) THEN
-      -- The enrolled path is app.seat_locked's first branch, inline (Addendum 5); change both together: the equivalence test in tests/db/per-entity-lock.test.ts.
-      CASE WHEN (SELECT u.second_step_at FROM public."user" u WHERE u.id = app.current_user_id()) IS NOT NULL THEN true
-      ELSE NOT app.seat_locked($1, app.current_user_id()) END
-    ELSE false END
+    ) THEN NOT app.seat_locked($1, app.current_user_id()) ELSE false END
   $$;--> statement-breakpoint
 
 -- (3) R3, R6, R7, R8, R9, AD1: the rest of poly_authz's.
@@ -95,6 +90,22 @@ CREATE OR REPLACE FUNCTION app.visible_entities() RETURNS uuid[]
     SELECT coalesce(array_agg(m.entity_id), '{}'::uuid[]) FROM public.membership m
     WHERE m.user_id = app.current_user_id() AND NOT app.seat_locked(m.entity_id, m.user_id)
   $$;--> statement-breakpoint
+
+-- Addendum 6: the set form of has_role, as visible_entities is of viewer, so a policy can read it once per statement. An unknown
+-- role gives an empty array.
+CREATE FUNCTION app.role_entities(p_role text) RETURNS uuid[]
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = ''
+  AS $$
+    SELECT coalesce(array_agg(m.entity_id), '{}'::uuid[]) FROM public.membership m
+    WHERE m.user_id = app.current_user_id()
+      AND (CASE m.role WHEN 'viewer' THEN 1 WHEN 'manager' THEN 2 WHEN 'owner' THEN 3 END)
+          >= (CASE p_role WHEN 'viewer' THEN 1 WHEN 'manager' THEN 2 WHEN 'owner' THEN 3 END)
+      AND (app.job_entity_id() IS NULL OR m.entity_id = app.job_entity_id())
+      AND NOT app.seat_locked(m.entity_id, m.user_id)
+  $$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.role_entities(text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.role_entities(text) TO poly_app;--> statement-breakpoint
 
 -- AD1: the caller-bound form, for the policies on a user's own rows.
 CREATE FUNCTION app.seat_locked_self(p_entity uuid) RETURNS boolean
@@ -388,8 +399,8 @@ CREATE POLICY membership_select ON public.membership FOR SELECT TO poly_app
   USING ((user_id = app.current_user_id() AND app.has_role(entity_id, 'viewer')) OR app.has_role(entity_id, 'manager'));--> statement-breakpoint
 DROP POLICY audit_event_select ON public.audit_event;--> statement-breakpoint
 CREATE POLICY audit_event_select ON public.audit_event FOR SELECT TO poly_app
-  USING (app.has_role(entity_id, 'owner')
-         OR (actor_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))));--> statement-breakpoint
+  USING (entity_id = ANY (((SELECT app.role_entities('owner')))::uuid[])
+         OR(actor_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))));--> statement-breakpoint
 DROP POLICY notification_select ON public.notification;--> statement-breakpoint
 CREATE POLICY notification_select ON public.notification FOR SELECT TO poly_app
   USING (recipient_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id)));--> statement-breakpoint
