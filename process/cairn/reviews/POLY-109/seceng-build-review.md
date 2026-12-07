@@ -80,3 +80,13 @@ Conditions for the test edit (qa-109):
 - The entry's comment names POLY-109 ruling §2 and this review.
 - The cardinality assertion moves from 5 to 6.
 - A new assertion pins the reason the exemption holds: no foreign key references `public.journal_chain` (`pg_constraint` with `contype = 'f'` and `confrelid = 'public.journal_chain'::regclass` is empty). A later table that points at the chain then turns the test red, and the exemption has to be argued again.
+
+**Superseded by the architect's fix, which I prefer.** Make `entry_id` the primary key: it is already uuid, NOT NULL and unique. Keep `UNIQUE (entity_id, journal_number)` as the chain's order key. With that, no exemption is needed, the per-reason list stays at five, and pgTAP 02 is not edited. That is better than a reasoned exception: every public ledger table stays uuid-keyed, and nothing has to be re-argued if a foreign key is added later.
+
+The security conditions are unchanged otherwise:
+- The `(entity_id, journal_number)` uniqueness remains, so two links can never share a number.
+- The composite foreign key `(entity_id, entry_id)` to `journal_entry` remains.
+- `journal_chain_entry_id_key` becomes redundant with the primary key and may go.
+- Encoding, vectors, `verify-v1.sql` and `head()`, which joins on `(entity_id, head_number)`, are untouched.
+
+Withdrawn: the sixth exemption entry and its no-foreign-key assertion.
