@@ -4,17 +4,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { ownPerson } from './reset-fixtures.ts';
 
 export type PasskeyUser = { id: string; email: string; passkeyId: string; credentialId: string; privateKey: string; userHandle: string; rpId: string };
 
-/** The code the operator "reads out" to rita. */
-export const READ_OUT = '49201857';
-
 type Seed = {
   db: string; origin: string; sharedEntityId: string; ownerId: string; hash: string; outDir: string;
-  must: (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
-  asUserSql: (uid: string, db: string) => string;
+  must: (sql: string, db?: string) => { rows: string[][] };
   softAuthenticator: (origin: string) => { credentialId: string; publicKey: string; privateKeyPkcs8: string };
 };
 
@@ -47,10 +42,8 @@ export function seedPasskeyUsers(o: Seed): void {
   user('odile', 'Odile Offer');
   // The set-up dialog's answer to each status (A5.4; planted at the browser, so no limiter and no state).
   user('dina', 'Dina Dialog');
-  // An operator reset is pending, with a read-out code the spec knows (R1: sha256 of code ':' row id). A superuser row, as the definer writes it.
-  const rita = user('rita', 'Rita Reset');
-  ownPerson(o, rita, 'Rita Reset'); // before the pending row: a real account has its Person from sign-up
-  o.must(`WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO app.reset_code (user_id, id, code_hash, expires_at) SELECT '${rita}', n.id, sha256(convert_to('${READ_OUT}:' || n.id::text, 'UTF8')), now() + interval '30 minutes' FROM n`, o.db);
+  // serve.ts resets rita by the operator's command before she signs in.
+  user('rita', 'Rita Reset');
   // Invitations for Sign up: one to the shared entity (the waiting state), one from the operator with no entity (the plain offer).
   const tokens: Record<string, string> = {};
   for (const [key, entity] of [['entity', o.sharedEntityId], ['operator', null]] as const) {

@@ -166,9 +166,7 @@ test.describe('AC 1: a seated viewer whose second step the operator reset', () =
     must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('lost', 'k', '${uid}', '${email}', 0, 'singleDevice', false, 'internal')`, db);
     must(`UPDATE public."user" SET second_step_at = now() WHERE id = '${uid}'`, db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${shared.sharedEntityId}', '${uid}', 'viewer')`, db);
-    const { asUserSql } = await import('../../../../tests/db/helpers/marker.ts');
-    const { operatorReset, ownPerson } = await import('./reset-fixtures.ts');
-    ownPerson({ db, must, asUserSql }, uid, 'Remy Reset');
+    const { operatorReset } = await import('./reset-fixtures.ts');
     const readOut = operatorReset(db, email);
 
     await virtualAuthenticator(page);

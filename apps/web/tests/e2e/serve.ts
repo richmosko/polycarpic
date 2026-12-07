@@ -176,11 +176,13 @@ for (const [key, minutes] of [['lock30', 30], ['lock120', 120], ['lock600', 600]
 writeSecret('lock-users.json', lockUsers);
 // POLY-169 (passkey-fixtures.ts): one user per spec case, so no case shares a session, a passkey counter or a hold.
 const { seedPasskeyUsers } = await import('./passkey-fixtures.ts');
-seedPasskeyUsers({ db, origin, sharedEntityId: SHARED, ownerId: OWNER_ID, hash, outDir: join(here, '.auth'), must, asUserSql, softAuthenticator });
+seedPasskeyUsers({ db, origin, sharedEntityId: SHARED, ownerId: OWNER_ID, hash, outDir: join(here, '.auth'), must, softAuthenticator });
 // POLY-166: the seated viewers the set-up page holds, one per spec file (viewer-gate, passkey-offer, settings-narrow, keepalive).
 for (const [key, name] of [['vera', 'Vera Viewer'], ['vigo', 'Vigo Viewer'], ['vilma', 'Vilma Viewer'], ['idlev', 'Ivy Idle']] as const) {
   hold(key, must(`SELECT id FROM public."user" WHERE email = '${key}@e2e.test'`, db).rows[0]![0]!, `${key}@e2e.test`, name);
 }
+// Rita: a reset pending and no Person, the account a first load has to cope with (POLY-166 Addendum 4).
+resetCodes.rita = operatorReset(db, 'rita@e2e.test');
 for (const key of ['vera', 'vigo', 'vilma', 'pend', 'pend2', 'idle', 'idlev', 'dina', 'rita'] as const) writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
 writeSecret('reset-codes.json', resetCodes);
 // POLY-166 (locked-entities.spec.ts): managers with no second step and no reset: only locked. Lola only looks; Nils enrols.
