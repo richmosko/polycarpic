@@ -295,10 +295,10 @@ All 24 states map to §6 and Addendum 1. #post-many-stopped is RR6's stop on a 4
 - **P1. `posted` is a filter on the page's own entity, and a miss looks the same whatever its cause.** The load reads the extra `PostedRow` with `entity_id` equal to the page's entity, under the caller's RLS and D54's rules, and only for a raw row in status `posted`. RLS alone is not enough: a manager who is also a member of a second entity could otherwise pull that entity's row onto this page.
   - The parameter is validated as a uuid before any query; anything else is ignored, never a 400 or a 500.
   - A malformed id, an unknown id, another entity's id (the caller a member there or not), and an `unposted` row all give the same answer: the page loads as it would without `posted`, with no extra row.
-  - A non-member gets the page's 404 before `posted` is read.
+  - A non-member's load answers 200 with `data.review` null, before `posted` is read (seceng-ruling-review.md, addendum 12 condition 3, at e7394dfb; it replaces "the page's 404").
   - A viewer gets the row as D54 shapes it: "A manager", no name and no `actor_id`.
   - The value is never echoed into the page.
-  - Tests (qa): one case for each of these misses, asserting a response that matches the load without the parameter; the viewer case; a non-member, 404; the positive case, a manager's own posted row past the latest 100 returned with name, `postedAt` and `journalId`.
+  - Tests (qa): one case for each of these misses, asserting a response that matches the load without the parameter; the viewer case; a non-member, 200 with `data.review` null; the positive case, a manager's own posted row past the latest 100 returned with name, `postedAt` and `journalId`.
 
 ## Addendum 5: multi-line entries (decision 13, Q6 = A, design e0fb0a7c)
 
