@@ -151,4 +151,4 @@ Condition 4: **one predicate, tested so a pick cannot pass.**
     - its rule id and pattern.
   - (d) **Adding `&posted=<X's posted raw id>`** changes nothing in (a), (a2), (b) and (c).
 
-**Ruling addendum 13 (row order) read at 3cf0f72e: no security condition.** Both orders read only stored columns of rows the caller already gets, under the same RLS and entity filter. The window runs over the entity's own posted rows. No hidden value orders the list, so the order discloses nothing, and a random id only breaks ties. A Posted amendment comes back for the final review.
+**Ruling addendum 13 (row order) read at 3cf0f72e: no security condition.** Both orders read only stored columns of rows the caller already gets, under the same RLS and entity filter. The window runs over the entity's own posted rows. No hidden value orders the list, so the order discloses nothing, and a random id only breaks ties. The Posted amendment, read at 7365d21b, raises no condition either: the in-memory sort uses only `PostedRow` fields every reader already gets (date, `journalNumber`, payee, amount, id), and the P1 row joins under P1's own rules.
