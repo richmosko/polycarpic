@@ -663,3 +663,13 @@ Both lists stay "newest bank date first". Within a date the order is built only 
 - **Tests (qa, the list area):**
   1. **For review order is content-only.** On one date, batch 1 holds payees "Zeta" and "Alpha", inserted in that order. Batch 2, started later, holds "Aardvark". The load gives Alpha, Zeta, Aardvark. Inserting batch 1's rows in the reverse order gives the same result.
   2. **Posted keeps an entry together.** On one date there is a grouped entry of "Mocha" −3.00 and "Latte" −4.00, and a single entry "Kale" −9.00. The load gives Kale; then Latte and Mocha, adjacent, in that order. The order is the same after the rows are re-seeded with new ids.
+- **Posted, amended: the SQL picks the rows, and the existing in-memory sort presents them.** The lead is right. `list.ts` already sorted Posted in memory by bank date descending, then `journalNumber` descending, from the ledger read the Posted DTO already makes. That sort stays. The objection above applies equally to both forms, so it is withdrawn as a reason.
+  - **Selection:** the window ORDER BY above, with `LIMIT 100`, decides only which rows are loaded. All later dates come first. Inside the boundary date, the cut follows the content keys, and an entry's rows sit together, so the cut splits at most one entry.
+  - **Presentation:** after the ledger read, rows sort by:
+    1. `postedDate` descending;
+    2. `journalNumber` descending, compared as an integer (`BigInt`), never as text, because `"99"` would otherwise sort above `"100"`;
+    3. `payee`, then `amount` (numeric), then `rawTransactionId`, ascending.
+
+    So within a date, the newest entry comes first, with an entry's rows together under its one number. P1's extra row joins before this sort.
+  - **Backend:** keep the in-memory sort and add the integer comparison and the three tiebreaks. Do not remove it.
+  - **Test 2, replaced:** on one date, entry JE 9 (a group of "Mocha" −3.00 and "Latte" −4.00) and entry JE 10 ("Kale" −9.00). The load gives Kale (JE 10), then Latte and Mocha (JE 9). The same holds with JE 99 and JE 100: JE 100 comes first.
