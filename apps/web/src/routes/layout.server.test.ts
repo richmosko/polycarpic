@@ -15,6 +15,18 @@ let shell = { entities: [summary(A, 'Ada', true), summary(B, 'Trust B')], member
 vi.mock('@poly/auth/web', async (orig) => ({
   ...((await orig()) as object),
   myShell: async () => { calls.push('myShell'); return shell; },
+  // Everything the real read returns that must not reach a page (POLY-166 Addendum 2).
+  mySecondStep: async () => {
+    calls.push('mySecondStep');
+    return {
+      secondStep: {
+        step: 'email_code', hasPassword: false, resetCodeNeeded: true, email: 'a@b.c', invitationsWaiting: 2, secondStepAt: null,
+        totpAddedAt: null, passkeys: [{ id: 'pk-1', name: 'Laptop', createdAt: '2030-01-01T00:00:00Z' }], needsAMethod: true, codesPaused: false,
+        enrolment: { challengeExpiresAt: '2030-01-01T00:00:00Z', resendAvailableAt: null, grantExpiresAt: null },
+      },
+      recentAuthOk: true,
+    };
+  },
   listMyEntities: async () => { calls.push('listMyEntities'); return shell.entities; },
   myEntityMembers: async () => { calls.push('myEntityMembers'); return shell.members; },
 }));
@@ -107,6 +119,29 @@ describe('root +layout.server load', () => {
   });
   it('a held user gets session only: no read, no switcher, current or cluster (S8, S15)  [red if: entity data is loaded before the gate]', async () => {
     const out = await run({ locals: { ...signedIn, secondStepRequired: true }, cookies: { get: () => A } });
+    expect(Object.keys(out)).toEqual(['session']);
+    expect(calls).toEqual([]);
+  });
+});
+
+// POLY-166 Addendum 2: what the set-up dialog starts from, exactly two fields, only while something is locked and the user is not held.
+describe('the layout’s set-up start', () => {
+  it('locked: exactly resume and hasPassword  [red if: another field of the second-step state reaches the page]', async () => {
+    const out = await run({ locals: { ...signedIn, lockedCount: 2 } });
+    expect(out.setUp).toStrictEqual({ resume: 'email_code', hasPassword: false });
+    expect(JSON.stringify(out)).not.toMatch(/a@b\.c|pk-1|Laptop|resetCodeNeeded|invitationsWaiting|recentAuthOk/);
+    expect(calls.filter((c) => c === 'mySecondStep')).toHaveLength(1);
+  });
+  it('nothing locked: locked is 0, no setUp key and no read  [red if: the state is read or sent for a user with nothing locked]', async () => {
+    for (const locals of [signedIn, { session, handle: signedIn.handle }]) {
+      const out = await run({ locals });
+      expect(out.locked).toBe(0);
+      expect(out).not.toHaveProperty('setUp');
+    }
+    expect(calls).not.toContain('mySecondStep');
+  });
+  it('held with a count: neither, and no read  [red if: a held user’s page carries the state]', async () => {
+    const out = await run({ locals: { ...signedIn, secondStepRequired: true, lockedCount: 2 } });
     expect(Object.keys(out)).toEqual(['session']);
     expect(calls).toEqual([]);
   });
