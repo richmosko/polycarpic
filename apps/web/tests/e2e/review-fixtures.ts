@@ -1,0 +1,60 @@
+// POLY-191: the people, books and imported bank transactions transactions.spec.ts drives. Superuser users; the entities are the owner's
+// inserts as poly_app under the identity marker; the bank account comes from @poly/ledger in the owner's session. The connection, batch
+// and raw rows are superuser statements (what the import job writes), and the rules are the owner's inserts. No journal SQL here.
+type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
+export type ReviewUsers = Record<'owner' | 'viewer', string>;
+const PEOPLE: [key: keyof ReviewUsers, name: string][] = [['owner', 'Rhea Owner'], ['viewer', 'Val Viewer']];
+
+export function seedReviewUsers(o: { db: string; hash: string; must: Must }): ReviewUsers {
+  return Object.fromEntries(PEOPLE.map(([key, name]) => {
+    const id = o.must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name}', 'rev-${key}@e2e.test', true) RETURNING id`, o.db).rows[0]![0]!;
+    o.must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${id}', 'credential', '${id}', '${o.hash}')`, o.db);
+    return [key, id];
+  })) as ReviewUsers;
+}
+
+export type SeededReview = { books: string; bulk: string; looks: string; db: string };
+export const BULK_ROWS = 201; // three parts: 100, 100, 1
+
+type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
+type Ledger = typeof import('@poly/ledger');
+
+export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ReviewUsers; tenant: Tenant; L: Ledger }): Promise<SeededReview> {
+  const { db, must, users: u, tenant, L } = o;
+  const asOwner = (sql: string) => must(`BEGIN; ${o.asUserSql(u.owner, db)}\n${sql}\nCOMMIT;`, db, { role: 'poly_app' });
+  const one = (sql: string) => must(sql, db).rows[0]![0]!;
+  // `Review Trust` is the one the flows change; `Bulk Trust` only meets a stubbed server; `Look Trust` is only read.
+  const entity = async (name: string) => {
+    asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), '${name}', 'trust_grantor');`);
+    const id = one(`SELECT id FROM public.entity WHERE name = '${name}'`);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${id}', '${u.viewer}', 'viewer')`, db);
+    const custodial = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: id, name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking' })).id);
+    const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${id}', 'fake', 'aggregator', '${u.owner}') RETURNING id`);
+    const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${id}', '${connection}', 'e2e-${id}', 'Primary Checking', '${custodial}') RETURNING id`);
+    const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${id}', '${connection}', 'done', '2026-01-01', '2026-01-31', now()) RETURNING id`);
+    const expenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND number = '5'`);
+    const raw = (payee: string, amount: string, date: string, n = 0) =>
+      one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+        VALUES ('${id}', '${connection}', '${batch}', '${account}', '${date}', ${amount}, 'USD', '${payee}', sha256(convert_to('${id}|${payee}|${amount}|${date}|${n}', 'UTF8'))) RETURNING id`);
+    const rule = (pattern: string, source: string) =>
+      asOwner(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${id}', 'equals', '${pattern}', '${expenses}', '${source}');`);
+    return { id, raw, rule, connection, batch, account };
+  };
+
+  const books = await entity('Review Trust');
+  books.rule('office supply co.', books.raw('Office Supply Co.', '-84.20', '2026-01-12'));
+  books.rule('blue bottle coffee', books.raw('Blue Bottle Coffee', '-6.50', '2026-01-12'));
+  books.rule('philz coffee', books.raw('Philz Coffee', '-4.25', '2026-01-12'));
+  books.raw('Stripe Payout', '1500.00', '2026-01-11');
+  books.raw('Amazon', '-42.18', '2026-01-11');
+
+  const looks = await entity('Look Trust');
+  looks.rule('office supply co.', looks.raw('Office Supply Co.', '-84.20', '2026-01-12'));
+
+  const bulk = await entity('Bulk Trust');
+  bulk.rule('bulk vendor', bulk.raw('Bulk Vendor', '-1.00', '2026-01-12'));
+  must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
+    SELECT '${bulk.id}', '${bulk.connection}', '${bulk.batch}', '${bulk.account}', '2026-01-12', -1.00, 'USD', 'Bulk Vendor', sha256(convert_to('bulk-' || i, 'UTF8')) FROM generate_series(2, ${BULK_ROWS}) i`, db);
+
+  return { books: books.id, bulk: bulk.id, looks: looks.id, db };
+}
