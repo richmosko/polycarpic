@@ -124,3 +124,23 @@ It cannot be the verdict while version 1 is the only known version. A downgrade 
 - show the downgrade test red with `:91` removed.
 
 Not required now. If the lead wants the branch exercised today, the one way is a test that loads `verify-v1.sql`, removes the `unknown_alg` line by an exact string replace (asserting the replace happened), and runs the result on planted links 1, 2, 1, expecting `downgrade` at 3. I do not ask for it: it would test a query that never ships.
+
+## Read @ 6f7beb6a: the one-query L4 and red-first for H1–H4
+
+**Verdict: pass at 6f7beb6a, conditional only on the gate and CI ending green on it.**
+
+**Red-first for H1–H4: satisfied.** The grant tests (e736d0a3) landed after the guards (85fcf583), so their first red was not before the build. The requirement exists to prove that each test fails on the fault it guards, and qa has now shown that against 0042 with the faults planted and then reverted:
+- the three `journal_chain` triggers disabled: 11 of 34 red, which covers H3 and H4 (the purge's live-entity refusal sits in that row trigger);
+- `GRANT INSERT` on `journal_chain` to poly_app: 2 of 34 red, which covers H1 and H2.
+
+Condition: qa's gate record keeps both fault runs (the fault, its count, which cases went red), so the proof outlives the session.
+
+**The one-query L4 (`git diff 16737fbc..6f7beb6a -- infra/backup/restore-lib.sh`):**
+1. **No bad answer counts as armed.** Each listed trigger reads one line and must match `"$t|"` exactly at its own position in the list (the pattern is quoted, so the names match literally), and the rest must be exactly `A`, `D`, `O`, `R` or `absent`.
+   - A failed query (`?ERR`), an empty answer, a short one (the missing lines read empty), a reordered one (the prefix does not match), a garbled mode or a trailing `A|x` all give `unread 4`.
+   - A line beyond the list gives `unread 4` through the final `read`. The here-string adds a single trailing newline, so a clean answer has no spurious extra line.
+   - The `{ … } <<<` group runs in the current shell, not a subshell, so `U4`, `k` and `missing` all survive it.
+   - Repeated `unread 4` only sets `U4=1` again, so it is idempotent. At assembly, an unreadable L4 replaces all of L4's parts with "L4 could not be read", so a partial "missing" list cannot stand in for it, and the result is FAIL.
+2. **Missing table and wrong mode are unchanged.** `to_regclass(v.tb)` is NULL for a missing table, so the subquery finds nothing and the line reads `absent`. Every trigger in `D`, `O` or `R` mode, or absent, is still named as `table.trigger (mode X)`.
+3. **The quoted literals are safe.** The names come from `LEDGER_TRIGGERS`, a constant in the repository's own sourced library. They are not read from the restored database, the environment or the command line. Changing them takes a commit, and `drill-trigger-list.test.ts` holds the list equal to `pg_trigger`, both ways, so every entry is a real `[a-z0-9_.]` name. A quote slipped in by a commit would break the query, and the drill would fail closed with "could not be read".
+4. **The `from pg_trigger` subquery is right on its own merits.** The correlated scalar subquery is the natural way to turn "no row" into `absent`. It cannot return two rows, because `(tgrelid, tgname)` is unique in `pg_trigger`. The two `L4 unreadable` cases (with and without `set -e`) still fire: their shim fails any call containing `from pg_trigger`, which is now the single L4 query and no other check's. Each case asserts `r.fired`, so a shim that never fails would turn them red rather than pass silently.
