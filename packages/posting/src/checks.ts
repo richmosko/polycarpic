@@ -130,7 +130,7 @@ export interface ReviewList {
 // ---- the texts the screen and the server share ------------------------------------------------------------------------------------------
 
 /** D31: control and bidirectional-control characters. */
-const CONTROLS = /[\p{Cc}؜‎‏‪-‮⁦-⁩]/u;
+const CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 export const hasControls = (text: string): boolean => CONTROLS.test(text);
 
 export const MEMO_PROBLEM_TEXT = 'A memo can be up to 500 characters with no hidden formatting characters.';

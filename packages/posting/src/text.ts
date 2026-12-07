@@ -1,5 +1,5 @@
 // Bank text and rule patterns (D31, D49), in one module so that display, the entry's text and a rule's pattern are cleaned alike.
-const CONTROLS = /[\p{Cc}؜‎‏‪-‮⁦-⁩]/gu;
+const CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 
 const cut = (s: string, max: number): string => [...s].slice(0, max).join('');
 
