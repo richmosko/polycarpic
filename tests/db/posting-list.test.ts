@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
 import { asUser, cardWith, count,credit, custodialOf, debit, draftOf, entry, handPost, legs, one, post, postSelected, providerAccountOf, raw, rowRef, save, world, type Raw, type User, type World } from './helpers/posting';
-import { connect, disconnect } from './helpers/web-api';
+import { connect, disconnect, signedIn } from './helpers/web-api';
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
@@ -335,8 +335,73 @@ describe('the `posted` parameter (P1)', () => {
     }
     expect(JSON.stringify(await load(w, 'manager', { posted: mine.id }))).not.toContain('SECOND-ENTITY');
   });
-  it('a non-member gets the page\'s 404', async () => {
-    await expect(load(w, 'outsider', { posted: oldest.id })).rejects.toMatchObject({ status: 404 });
+});
+
+// seceng's ruled entry "The non-member's page load": nothing of that entity, anywhere. The real layout load picks the entity, as in the
+// product; the page load takes it from there. The HTML and __data.json forms of (c) are the browser suite's.
+describe('a foreign entity named in the URL and the hint cookie', () => {
+  let x: World;
+  let a: World;
+  let secrets: string[];
+  let xPosted: Raw;
+
+  /** The layout load then the page load, as `u`, at /transactions?entity=<X>. A thrown error would be a non-200. */
+  async function visit(u: User, posted?: string): Promise<{ layout: any; review: any; wire: string }> {
+    const { load: layoutLoad } = (await import('../../apps/web/src/routes/+layout.server.ts')) as any;
+    const { load: pageLoad } = (await import('../../apps/web/src/routes/transactions/+page.server.ts')) as any;
+    const { ENTITY_HINT } = await import('../../apps/web/src/lib/shell/shell-data.ts');
+    const event = {
+      locals: { handle: u.handle, session: { user: { id: u.id, name: u.name, image: null }, expiresAt: new Date(Date.now() + 3_600_000) } },
+      url: new URL(`https://app.qa.test/transactions?entity=${x.e}${posted ? `&posted=${posted}` : ''}`),
+      cookies: { get: (name: string) => (name === ENTITY_HINT ? x.e : undefined) }, params: {}, depends: () => {}, setHeaders: () => {},
+    };
+    const layout = await layoutLoad(event);
+    const data = await pageLoad({ ...event, parent: async () => layout });
+    const review = data.review === null ? null : await data.review;
+    return { layout, review, wire: JSON.stringify({ ...layout, ...data, review }) };
+  }
+
+  beforeAll(async () => {
+    x = await world(db);
+    a = await world(db);
+    const account = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT entity_id, number || '9', 'XCANARY-ACCOUNT', class, normal_side, currency, id FROM public.ledger_account WHERE id = '${x.expenses}' RETURNING id`);
+    const drafted = raw(x, { payee: 'XCANARY-DRAFTED' });
+    const saved = await save(x, x.manager, drafted, { draftVersion: 0, lines: [debit(account, '84.20')], memo: null });
+    expect(saved.status, saved.text).toBe(200);
+    const rule = await ruleOf(x, 'xcanary-ruled', account);
+    const ruled = raw(x, { payee: 'XCANARY-RULED' });
+    xPosted = raw(x, { payee: 'XCANARY-POSTED' });
+    await handPost(x, x.manager, [xPosted], legs(x, xPosted));
+    secrets = [x.e, drafted.id, ruled.id, xPosted.id, 'XCANARY-DRAFTED', 'XCANARY-RULED', 'XCANARY-POSTED', account, 'XCANARY-ACCOUNT', rule, 'xcanary-ruled'];
+    raw(a, { payee: 'A-OWN' });
+  });
+
+  it("the positive case: X's own manager is sent every one of the strings the cases below look for", async () => {
+    const mine = await visit(x.manager, xPosted.id);
+    expect(secrets.filter((s) => !mine.wire.includes(s))).toEqual([]);
+  });
+
+  it('(a, c, d) a user with no memberships: review is exactly null, with and without posted [red if: the page reads the entity the URL names]', async () => {
+    const nobody = signedIn(db, { name: 'Nina Nobody' });
+    for (const posted of [undefined, xPosted.id]) {
+      const got = await visit(nobody, posted);
+      expect(got.review).toBeNull();
+      expect(secrets.filter((s) => got.wire.includes(s))).toEqual([]);
+    }
+  });
+
+  it('(b, c, d) a member of A only lands on A with A\'s rows and counts and nothing of X [red if: the URL or the hint outranks membership]', async () => {
+    for (const posted of [undefined, xPosted.id]) {
+      const got = await visit(a.manager, posted);
+      expect(got.layout.current).toBe(a.e);
+      expect(got.review.counts).toEqual({ forReview: 1, posted: 0 });
+      expect([got.review.forReview.map((r: any) => r.payee), got.review.posted]).toEqual([['A-OWN'], []]);
+      const own = new Set(must(`SELECT id FROM public.ledger_account WHERE entity_id = '${a.e}'`, db).rows.map((r) => r[0]));
+      expect(got.review.accounts.length).toBeGreaterThan(0);
+      expect(got.review.accounts.filter((acc: any) => !own.has(acc.id ?? acc.accountId))).toEqual([]);
+      expect(secrets.filter((s) => got.wire.includes(s))).toEqual([]);
+    }
   });
 });
 
