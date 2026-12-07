@@ -328,7 +328,7 @@ ledger_check() {
   k=0; missing=''; n=0; m=''
   for t in $LEDGER_TRIGGERS; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
   local rows row
-  rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce(g.tgenabled::text, 'absent') from (values $m) v(i, tb, tg) left join pg_trigger g on g.tgrelid = to_regclass(v.tb) and g.tgname = v.tg and not g.tgisinternal order by v.i")
+  rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass(v.tb) and tgname = v.tg and not tgisinternal), 'absent') from (values $m) v(i, tb, tg) order by v.i")
   {
     for t in $LEDGER_TRIGGERS; do
       want=${t#*:}; tb=${t%%:*}
