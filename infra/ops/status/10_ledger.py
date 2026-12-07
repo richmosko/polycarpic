@@ -53,7 +53,7 @@ def _one(ctx, project):
         return Line("RED", "ledger", project, "%d live entities' last check found a break" % broken)
     when = oldest if isinstance(oldest, str) else stamp(oldest)
     if stale:
-        return Line("RED", "ledger", project, "%d of %d not verified in %d days (oldest %s)" % (stale, live, DAYS, when))
+        return Line("RED", "ledger", project, "%d/%d not verified in %dd (oldest %s)" % (stale, live, DAYS, when))
     if oldest == "-":
         return Line("OK", "ledger", project, "%d entities verified, none checked yet" % live)
     return Line("OK", "ledger", project, "%d entities verified, oldest %s (%s)" % (live, when, ts.age(ctx.epoch() - oldest)))

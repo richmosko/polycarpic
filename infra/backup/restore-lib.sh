@@ -360,7 +360,8 @@ ledger_check() {
 }
 
 # DR12 (POLY-109 §7): the SQL comes from this checkout and runs as postgres, never the restored database's app.verify_chain, which a tampered dump
-# would carry. Counts and break codes only: no entity id, number or ledger content is printed.
+# would carry. search_path is empty, so nothing the restored database holds can stand in for a built-in. Counts and break codes only: no entity id,
+# number or ledger content is printed.
 CHAIN_SQL=$HERE/../packages/ledger/chain/verify-v1.sql
 chain_check() {
   local inst=$1 c=$2 sql='' ids id out n=0 rows=0 broken=0 entries=0 codes='' verdict count unread="$1: the chain could not be read"
@@ -373,7 +374,7 @@ chain_check() {
     n=$((n + 1))
   done
   out=$({
-    printf '%s\n' "SET default_transaction_read_only = on;" "SET TimeZone = 'UTC';" "SET DateStyle = 'ISO, YMD';" "PREPARE dr12(uuid) AS"
+    printf '%s\n' "SET default_transaction_read_only = on;" "SET search_path = '';" "SET TimeZone = 'UTC';" "SET DateStyle = 'ISO, YMD';" "PREPARE dr12(uuid) AS"
     printf '%s\n;\n' "$sql" # the file has no semicolon; the newline keeps a closing comment from swallowing this one
     for id in $ids; do printf "EXECUTE dr12('%s');\n" "$id"; done
   } | docker exec -i "$c" psql -U postgres -X -tAq -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -f -) || { res FAIL DR12 "$unread"; return; }
