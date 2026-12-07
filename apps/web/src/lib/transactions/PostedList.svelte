@@ -11,7 +11,7 @@
   const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
 </script>
 
-<div class="posted-list" role="table" aria-label="Posted transactions">
+<div class="posted-list" role="table" aria-label="Posted transactions" tabindex="-1">
   <div class="posted-row posted-head" role="row">
     <span role="columnheader">Date</span><span role="columnheader">Payee</span><span role="columnheader">Account</span><span role="columnheader">Posted by</span><span
       role="columnheader">Journal ID</span

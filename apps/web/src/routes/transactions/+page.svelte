@@ -11,27 +11,43 @@
 
   // The read is streamed: the skeleton shows until it first arrives, and a later reload keeps what is on screen until the new one does.
   let shown = $state.raw<{ entityId: string | null; data: ReviewData } | null>(null);
+  // The entity whose last read failed, if one did.
+  let failedFor = $state<string | null>(null);
+  async function settle(review: Promise<ReviewData>, entityId: string | null): Promise<ReviewData | null> {
+    try {
+      const next = await review;
+      if (review === data.review) {
+        shown = { entityId, data: next };
+        failedFor = null;
+      }
+      return next;
+    } catch {
+      if (review === data.review) failedFor = entityId;
+      return null;
+    }
+  }
   $effect(() => {
     const { review, entityId } = data;
-    void review?.then((d) => {
-      if (review === data.review) shown = { entityId, data: d };
-    });
+    if (review) void settle(review, entityId);
   });
   const current = $derived(data.review === null ? NONE : shown && shown.entityId === data.entityId ? shown.data : null);
 
-  async function reload(posted?: string): Promise<ReviewData> {
+  async function reload(posted?: string): Promise<ReviewData | null> {
     const url = new URL(page.url.href);
     if (posted) url.searchParams.set('posted', posted);
     else url.searchParams.delete('posted');
-    await goto(url, { replace: true, reset: false, refreshAll: true });
-    const next = (await data.review) ?? NONE;
-    shown = { entityId: data.entityId, data: next };
-    return next;
+    try {
+      await goto(url, { replace: true, reset: false, refreshAll: true });
+    } catch {
+      failedFor = data.entityId;
+      return null;
+    }
+    return data.review ? settle(data.review, data.entityId) : NONE;
   }
 </script>
 
 <svelte:head><title>Transactions · Polycarpic</title></svelte:head>
 
 {#key data.entityId}
-  <TransactionsView data={current} entityId={data.entityId ?? ''} entity={data.entityName} role={data.role} {reload} />
+  <TransactionsView data={current} entityId={data.entityId ?? ''} entity={data.entityName} role={data.role} {reload} failed={failedFor !== null && failedFor === data.entityId} />
 {/key}

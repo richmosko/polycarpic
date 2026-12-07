@@ -20,17 +20,23 @@
     entity,
     role,
     reload,
+    failed = false,
   }: {
-    /** Null while the first read is in flight. */
+    /** Null until a read has arrived. */
     data: ReviewData | null;
     entityId: string;
     entity: string;
     role: 'viewer' | 'manager' | 'owner';
-    /** Reads the page data again; `posted` asks for that row's posted record too. */
-    reload: (posted?: string) => Promise<ReviewData>;
+    /** Reads the page data again; `posted` asks for that row's posted record too. Null when the read failed. */
+    reload: (posted?: string) => Promise<ReviewData | null>;
+    /** The last read failed. */
+    failed?: boolean;
   } = $props();
 
   const canPost = $derived(role !== 'viewer');
+  let retrying = $state(false);
+  const loading = $derived(retrying || (!data && !failed));
+  const broken = $derived(failed && !retrying);
   let tab = $state<'review' | 'posted'>('review');
 
   const waiting = $derived(data?.forReview ?? []);
@@ -80,7 +86,7 @@
     const group = rows.length > 1;
     const stale = answer.status === 409 || answer.status === 404;
     const badAccount = answer.code === 'invalid_account';
-    const fresh = stale || badAccount || answer.gate === 'G5' ? await reload(!group && answer.code === 'already_posted' ? rows[0]!.rawTransactionId : undefined).catch(() => null) : null;
+    const fresh = stale || badAccount || answer.gate === 'G5' ? await reload(!group && answer.code === 'already_posted' ? rows[0]!.rawTransactionId : undefined) : null;
     const now = new Map(fresh?.forReview.map((r) => [r.rawTransactionId, r]));
     const changed = fresh ? rows.find((r) => now.get(r.rawTransactionId)?.draftVersion !== r.draftVersion) : undefined;
     const offered = new Set(fresh?.accounts.map((a) => a.id));
@@ -163,7 +169,7 @@
     if (answer.status === 401) return signIn();
     if (answer.status === 200) {
       const fresh = await reload();
-      const row = fresh.forReview.find((r) => r.rawTransactionId === rows[0]!.rawTransactionId);
+      const row = fresh?.forReview.find((r) => r.rawTransactionId === rows[0]!.rawTransactionId);
       if (row) open = [row];
     } else {
       refusal = await refused(answer, 'remove', rows, null);
@@ -202,7 +208,7 @@
       (done) => (progress = progress && { ...progress, done }),
     );
     const summary = banner(run, entity);
-    await reload().catch(() => null);
+    await reload();
     progress = null;
     picked = summary.left;
     result = summary;
@@ -218,6 +224,17 @@
     if (answer.status === 200) await reload();
     else rowRefusal = { refusal: await refused(answer, 'save', [row], null), row };
     working = false;
+  }
+
+  /** Reads the list again: focus stays on the panel, then moves to the first thing to act on, or back to Try again. */
+  async function tryAgain() {
+    root?.querySelector<HTMLElement>('[role="tabpanel"]')?.focus();
+    retrying = true;
+    const fresh = await reload();
+    retrying = false;
+    await tick();
+    const target = !fresh ? '.load-failed button' : tab === 'posted' ? '.posted-list' : canPost ? '.select-all input' : '.draft-open';
+    root?.querySelector<HTMLElement>(target)?.focus();
   }
 
   const viewPosted = () => {
@@ -239,6 +256,14 @@
   };
 </script>
 
+{#snippet loadFailed(what: string)}
+  <div class="load-failed" role="alert">
+    <span class="icon"><Icon name="circle-alert" class="" /></span>
+    <span><strong>Couldn’t load the {what}.</strong> Nothing was changed. Try again.</span>
+    <button class="btn btn-outline" type="button" onclick={tryAgain}>Try again</button>
+  </div>
+{/snippet}
+
 <div class="txn" bind:this={root}>
   <div class="txn-toolbar">
     <div class="tabs" role="tablist" aria-label="Transactions by stage">
@@ -254,17 +279,19 @@
           tabindex={tab === id ? 0 : -1}
           onclick={() => (tab = id)}
           onkeydown={tabKey}
-          >{label}{#if count === undefined}<span class="skeleton tab-badge-skeleton" aria-hidden="true"></span>{:else}<span class="badge badge-secondary badge-sm">{count}</span>{/if}</button
+          >{label}{#if loading}<span class="skeleton tab-badge-skeleton" aria-hidden="true"></span>{:else if !broken && count !== undefined}<span class="badge badge-secondary badge-sm">{count}</span>{/if}</button
         >
       {/each}
     </div>
   </div>
 
   {#if tab === 'review'}
-    <div class="card" id="review-panel" role="tabpanel" aria-labelledby="tab-review" aria-busy={data ? undefined : 'true'} style="padding:0">
+    <div class="card" id="review-panel" role="tabpanel" tabindex="-1" aria-labelledby="tab-review" aria-busy={loading ? 'true' : undefined} style="padding:0">
       <div class="card-head card-head-inset"><span class="card-sub">Imported bank transactions wait here as drafts until a manager or owner posts them to the ledger.</span></div>
       <div class="txn-body">
-        {#if !data}
+        {#if broken}
+          {@render loadFailed('transactions waiting for review')}
+        {:else if loading || !data}
           <span class="sr-only" role="status">Loading drafts</span>
           <div class="draft-list">
             {#each [1, 2, 3, 4] as n (n)}
@@ -403,14 +430,26 @@
       </div>
     </div>
   {:else}
-    <div class="card" id="posted-panel" role="tabpanel" aria-labelledby="tab-posted" aria-busy={data ? undefined : 'true'} style="padding:0">
+    <div class="card" id="posted-panel" role="tabpanel" tabindex="-1" aria-labelledby="tab-posted" aria-busy={loading ? 'true' : undefined} style="padding:0">
       <div class="card-head card-head-inset">
         <span class="card-sub"
           >Posted transactions, newest bank date first. Rows that share a Journal ID were grouped into one entry.{canPost ? '' : ' Viewers see “A manager” as the poster.'}</span
         >
       </div>
       <div class="txn-body">
-        {#if data}<PostedList rows={data.posted} total={data.counts.posted} />{:else}<span class="sr-only" role="status">Loading drafts</span>{/if}
+        {#if broken}
+          {@render loadFailed('posted transactions')}
+        {:else if loading || !data}
+          <span class="sr-only" role="status">Loading posted transactions</span>
+          {#each [1, 2, 3, 4] as n (n)}
+            <div class="posted-row is-skeleton" aria-hidden="true">
+              <span class="skeleton sk-line" style="width:48px"></span><span class="skeleton sk-line" style="width:70%"></span><span class="skeleton sk-line" style="width:60%"></span>
+              <span class="skeleton sk-line" style="width:50%"></span><span class="skeleton sk-line" style="width:72px"></span><span class="skeleton sk-line" style="width:64px;justify-self:end"></span>
+            </div>
+          {/each}
+        {:else}
+          <PostedList rows={data.posted} total={data.counts.posted} />
+        {/if}
       </div>
     </div>
   {/if}
@@ -450,7 +489,7 @@
       onpost={dialogPost}
       onremoverule={dialogRemoveRule}
       onedit={() => (refusal = null)}
-      returnFocus={() => (focusAfter ? openButton(focusAfter) : null)}
+      returnFocus={() => (broken ? (root?.querySelector<HTMLElement>('.load-failed button') ?? null) : focusAfter ? openButton(focusAfter) : null)}
     />
   {/key}
 {/if}
