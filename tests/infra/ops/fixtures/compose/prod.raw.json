@@ -667,6 +667,10 @@
         {
           "path": "/etc/polycarpic/mail.env",
           "required": true
+        },
+        {
+          "path": "/etc/polycarpic/prod-alert.env",
+          "required": true
         }
       ],
       "environment": {

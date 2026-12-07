@@ -23,7 +23,8 @@ def render(files, project, env_files, raw, src=None):
         d = rel / "infra" / "compose"
         d.mkdir(parents=True)
         hosts = {"/etc/polycarpic/host.env": tmp / "prod-host.env", "/etc/polycarpic/staging-host.env": tmp / "staging-host.env",
-                 "/etc/polycarpic/mail.env": tmp / "mail.env", "/etc/polycarpic/staging-mail.env": tmp / "staging-mail.env"}
+                 "/etc/polycarpic/mail.env": tmp / "mail.env", "/etc/polycarpic/staging-mail.env": tmp / "staging-mail.env",
+                 "/etc/polycarpic/prod-alert.env": tmp / "prod-alert.env", "/etc/polycarpic/staging-alert.env": tmp / "staging-alert.env"}
         for h in hosts.values():
             h.write_text("")
         src_dir = Path(src) if src else REPO / "infra" / "compose"
