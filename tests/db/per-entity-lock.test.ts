@@ -10,7 +10,7 @@ import { seedGrant } from './helpers/job';
 import { newToken, tokenHash } from './helpers/invitation';
 import { pgmod } from './helpers/second-step';
 import { sessionWithHandle } from './helpers/handle';
-import { must as psqlMust, url } from './helpers/pg';
+import { must as psqlMust, server, url } from './helpers/pg';
 import { must } from './helpers/sql';
 import {
   GOVERNANCE, NOT_FOUND, ON_ITS_OWN, RLS, ROLE_NAMES, company, enrolAgain, expectRefusal, lockOnly, member, num, operatorReset, rowsAs,
@@ -302,25 +302,26 @@ describe('T9: app.my_locked_count() (R6)', () => {
 const unguarded = (database: string): string[] =>
   must(`SELECT schemaname || '.' || tablename || '.' || policyname FROM pg_policies
     WHERE roles && ARRAY['poly_app', 'poly_worker']::name[] AND policyname <> 'tx_identity_own' -- the marker's own row, no entity data
-      AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ '(has_role|visible_entities|current_user_id)' ORDER BY 1`, database).rows.map((r) => r[0]!);
+      AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ '(has_role|role_entities|visible_entities|current_user_id)' ORDER BY 1`, database).rows.map((r) => r[0]!);
 
 describe('T10: no third path to entity rows', () => {
-  it('every poly_app and poly_worker policy names has_role, visible_entities or current_user_id; a planted USING (true) policy is found [red if: a policy is added with no guard]', () => {
+  it('every poly_app and poly_worker policy names has_role, role_entities, visible_entities or current_user_id; a planted USING (true) policy is found and one guarded by role_entities alone is not [red if: a policy is added with no guard]', () => {
     expect(unguarded(db)).toEqual([]);
     const own = cloneMigrated();
     must('CREATE POLICY qa_planted_app ON public.entity FOR SELECT TO poly_app USING (true)', own);
     must('CREATE POLICY qa_planted_worker ON public.rule FOR SELECT TO poly_worker USING (true)', own);
+    must(`CREATE POLICY qa_set_form ON public.entity FOR SELECT TO poly_app USING (id = ANY (((SELECT app.role_entities('owner')))::uuid[]))`, own);
     expect(unguarded(own)).toEqual(['public.entity.qa_planted_app', 'public.rule.qa_planted_worker']);
   });
 });
 
-const READERS = ['accept_offer', 'begin_step_up', 'complete_step_up', 'consume_passkey_grant', 'enrol_proof', 'fresh_sign_in', 'has_role', 'my_second_step',
+const READERS = ['accept_offer', 'begin_step_up', 'complete_step_up', 'consume_passkey_grant', 'enrol_proof', 'fresh_sign_in', 'my_second_step',
   'require_enrolled_inviter', 'require_second_step_for_role', 'seat_locked', 'set_two_factor_enabled', 'sync_second_step'];
 const readsStamp = (database: string): string[] =>
   must(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('app', 'public') AND p.prosrc LIKE '%second_step_at%' ORDER BY p.proname COLLATE "C"`, database).rows.map((r) => r[0]!);
 
 describe('T11: one predicate reads second_step_at for the lock (R1, seceng L1)', () => {
-  it('the functions whose body reads second_step_at are exactly the ruled thirteen (has_role by Addendum 5); a planted fourteenth is found [red if: another function copies the lock, or second_step_required still reads the column]', () => {
+  it('the functions whose body reads second_step_at are exactly the ruled twelve; a planted thirteenth is found [red if: another function copies the lock, or second_step_required still reads the column]', () => {
     expect(readsStamp(db)).toEqual(READERS);
     const own = cloneMigrated();
     must(`CREATE FUNCTION app.qa_planted() RETURNS timestamptz LANGUAGE sql AS 'SELECT second_step_at FROM public."user" LIMIT 1'`, own);
@@ -328,12 +329,12 @@ describe('T11: one predicate reads second_step_at for the lock (R1, seceng L1)',
   });
 });
 
-// Addendum 5 (AF1): has_role answers the enrolled caller itself. It must stay the seat test AND NOT seat_locked, for every caller.
-describe('Addendum 5: has_role equals the seat test and not seat_locked', () => {
+// Addendum 6 (AG-eq): app.role_entities is the set form of has_role, and both are the seat test AND NOT seat_locked.
+describe('AG-eq: has_role and role_entities agree for every caller (Addendum 6)', () => {
   const RANK = { viewer: 1, manager: 2, owner: 3 } as const;
   type State = 'enrolled' | 'unenrolled' | 'reset' | 'enrolled with a reset row';
   it.each<State>(['enrolled', 'unenrolled', 'reset', 'enrolled with a reset row'])(
-    'caller %s: every role on the own Person, a viewer, manager and owner seat and an entity not held [red if: the inline path tests IS NULL, is always true, skips the pending reset, or seat_locked asks the reset before the stamp]',
+    'caller %s: every role on the own Person, a viewer, manager and owner seat and an entity not held [red if: role_entities drops the lock or the rank, or either differs from the seat test and not seat_locked]',
     async (state) => {
       const u = await member(db);
       const seats: { entity: string; label: string; role: keyof typeof RANK | null }[] = [{ entity: u.person, label: 'own Person', role: 'owner' }];
@@ -346,7 +347,7 @@ describe('Addendum 5: has_role equals the seat test and not seat_locked', () => 
       if (state === 'unenrolled') lockOnly(db, u.id);
       if (state === 'reset') await operatorReset(db, u.email);
       if (state === 'enrolled with a reset row') {
-        // outside the invariant (a reset clears the stamp): it pins the branch order the inline path copies
+        // outside the invariant (a reset clears the stamp): it pins seat_locked's branch order
         must(`INSERT INTO app.reset_code (user_id, id, code_hash, expires_at) VALUES ('${u.id}', gen_random_uuid(), sha256('x'::bytea), now() + interval '30 minutes')`, db);
         expect(val(db, `SELECT second_step_at IS NOT NULL FROM public."user" WHERE id = '${u.id}'`)).toBe('t');
       }
@@ -359,9 +360,58 @@ describe('Addendum 5: has_role equals the seat test and not seat_locked', () => 
           const at = `${state}, ${seat.label}, asked ${asked}`;
           expect(got, `${at}: seat and not seat_locked`).toBe(held && unlocked);
           expect(got, `${at}: the ruled answer`).toBe(held && open(seat.label));
+          const inSet = (await rowsAs(db, u.id, 'SELECT $1::uuid = ANY (app.role_entities($2)) AS r', [seat.entity, asked]))[0].r as boolean;
+          expect(inSet, `${at}: role_entities agrees with has_role`).toBe(got);
         }
       }
     });
+});
+
+describe('AG-eq: an invalid role and a job marker (Addendum 6)', () => {
+  it('an unknown or NULL role gives an empty array, as has_role gives false [red if: an unknown role ranks below every seat]', async () => {
+    const u = await member(db);
+    for (const role of ['admin', '', null]) {
+      const r = (await rowsAs(db, u.id, 'SELECT app.role_entities($1)::text AS s, app.has_role($2, $1) AS h', [role, u.person]))[0];
+      expect([r.s, r.h === true], String(role)).toEqual(['{}', false]);
+    }
+  });
+  it('under a job marker both answer for the job\'s entity only [red if: role_entities has no job_entity rule]', async () => {
+    const u = await member(db);
+    const [a, b] = [(await company(db)).entity, (await company(db)).entity];
+    seatAs(db, a, u.id, 'owner');
+    seatAs(db, b, u.id, 'owner');
+    const connection = seedConnection(db, a, u.id);
+    const grant = seedGrant(db, a, connection);
+    // the marker is the transaction's: entered as poly_worker, read back as the owner of the functions' caller set
+    const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
+    await c.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SET LOCAL ROLE poly_worker');
+      await c.query({ text: 'SELECT app.enter_job($1, $2, $3, $4)', values: ['import_poll', a, connection, grant], queryMode: 'extended' });
+      await c.query('RESET ROLE');
+      const r = (await c.query({
+        text: `SELECT app.role_entities('owner') = ARRAY[$1::uuid] AS only_a, app.has_role($1, 'owner') AS a, app.has_role($2, 'owner') AS b, app.has_role($3, 'owner') AS p`,
+        values: [a, b, u.person], queryMode: 'extended',
+      })).rows[0];
+      expect(r).toEqual({ only_a: true, a: true, b: false, p: false });
+    } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
+  });
+});
+
+describe('T-audit: a locked owner reads none of the audit rows others wrote (Addendum 6)', () => {
+  it('all three as an enrolled owner, none while locked, all three once enrolled again [red if: role_entities has no lock term, or the owner arm is gone]', async () => {
+    const { entity, owner } = await company(db);
+    const u = await member(db);
+    seatAs(db, entity, u.id, 'owner');
+    for (let i = 0; i < 3; i++) must(`INSERT INTO public.audit_event (entity_id, actor_user_id, actor, kind) VALUES ('${entity}', '${owner}', 'user', 'qa.audit')`, db);
+    const read = async () => (await rowsAs(db, u.id, `SELECT id FROM public.audit_event WHERE entity_id = $1 AND kind = 'qa.audit'`, [entity])).length;
+    expect(await read()).toBe(3);
+    lockOnly(db, u.id);
+    expect(await read()).toBe(0);
+    enrolAgain(db, u.id);
+    expect(await read()).toBe(3);
+  });
 });
 
 describe('R8: second_step_required() holds a pending reset only', () => {

@@ -843,9 +843,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
     const offerNine = ['app.issue_invitation(uuid,text,text)', 'app.issue_offer(uuid,uuid,text)', 'app.withdraw_invitation(uuid)', 'app.accept_offer(uuid)', 'app.decline_offer(uuid)', 'app.my_offers()', 'app.my_offer_by_token(bytea)', 'app.entity_invitations()', 'app.my_notices()'];
     // POLY-64 K33 (seceng second batch row 5): exactly one more, the minting definer the link route calls.
     const mint = 'app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)';
-    // POLY-166 R11 and Addendum 1: the three caller-bound reads of the lock.
-    const lockThree = ['app.my_locked_count()', 'app.own_person_present()', 'app.seat_locked_self(uuid)'];
-    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockThree].filter((f) => !twelve.includes(f)).sort());
+    // POLY-166 R11, Addendum 1 and Addendum 6: the four caller-bound reads of the lock.
+    const lockReads = ['app.my_locked_count()', 'app.own_person_present()', 'app.seat_locked_self(uuid)', 'app.role_entities(text)'];
+    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockReads].filter((f) => !twelve.includes(f)).sort());
     expect(must(`SELECT has_function_privilege('poly_auth', 'app.reset_second_step(text)', 'EXECUTE')`, db).rows[0]![0]).toBe('f');
     // R1.5 (d88aa7ae): the group a function is in is part of the pin. The three (and reset_second_step) carry the exact-call check, which
     // reads current_query(); the seven helpers do not, so a function that moves between groups fails here.

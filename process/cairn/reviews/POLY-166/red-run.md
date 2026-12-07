@@ -28,6 +28,12 @@ inline path planted on it:
 | the fallback skips the pending reset (`own_person_exempt` alone) | reset, own Person |
 | `seat_locked` asks the reset before the stamp | enrolled with a reset row |
 
+## Addendum 6, before it is built (AF1 and AF2 still in 0043)
+
+`per-entity-lock`: 8 failed, 45 passed. AG-eq (four caller states, the invalid role, the job marker) and T10's set-form control:
+`app.role_entities` does not exist (42883). T11: 13 bodies where 12 are ruled again. T-audit passes before the build, as it must
+(AG3 gives AD1's rows); its mutants run on the build.
+
 ## Existing suites changed for the build (red on 3a776589, backend's run)
 
 | Test | As was | Now |
