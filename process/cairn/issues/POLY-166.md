@@ -54,3 +54,15 @@ Feature started. Branch: `feature/poly-166-per-entity-mfa-lock`. The Principal d
 **Decision 8 corrected** (team-lead, 2026-12-07, on seceng's read of 870c3af1). "Web never learns a locked id" was not true as written: `membership_select` (0003) keeps the user's own rows through `user_id = app.current_user_id()`, so a locked user's own membership rows still give web each locked entity's id and role (`packages/tenancy/src/invitation.ts:89` reads them).
 
 **Decided:** the own-row clause leaves out a locked entity too, so that count-only holds in the database and not by web's restraint. The architect rules the mechanics and names anything that relied on reading one's own row for a locked entity (the landing entity, leaving an entity, the count definer). Passed over: allowing web to see locked ids and roles, which would be a wider disclosure than the count decided in 2.
+
+### @team-lead — 2026-12-07
+
+**Decision 10: decision 5 stands; the web part is cut to what a locked-only user needs** (team-lead under the Principal's delegation, 2026-12-07; on ruling.md §0.1 and §2 @ da30e0f7).
+
+The ruling found that a reset row lasts until enrolment (0027:273; nothing purges it), so every reset user is "pending" until they enrol, and a reset is the only real path into holding a shared seat with no MFA. Under decision 5 the redirect therefore still holds every user a real path produces; the locked-only state (no MFA, shared seat, no reset row) is reachable only by a fixture today.
+
+**Decided:** keep decision 5. The pending state is not shortened to "until the read-out code is confirmed", and the own Person does not open during a pending reset. Why: until enrolment nothing has proved the mailbox, and a reset removes a protection the user may have chosen for their own Person; opening it to a password-only session would be a new risk that only the Principal can accept. The lock in the database is built in full: it is what makes the rule hold if web's one check fails, which is the weakness seceng named on POLY-91.
+
+**Web, decided:** build only the rows the ruling marks buildable: the selector's one locked row with the count and the set-up item, the Entities banner with the count and the set-up button, the "nothing usable" set-up prompt, and the redraw after set-up. Dropped: the reset banner (`#reset`), the locked-link page (`#link-b`), the "Included under N locked" line. The held set-up page stays in DESIGN and in web, with MFA wording that covers a viewer seat.
+
+**For the Principal at the close:** the behaviour asked for on 2026-11-19 (own Person usable, shared entities greyed) reaches no real user while a reset holds everything until enrolment. Opening the own Person during a pending reset is available as a later change with a risk acceptance.
