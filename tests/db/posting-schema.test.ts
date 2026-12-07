@@ -15,7 +15,7 @@ const TABLES = ['draft', 'draft_line', 'rule'] as const;
 describe('shape', () => {
   it('the columns are exactly the ruled ones: no offset_account_id on draft, no auto_post, name or amount field on rule (D3)', () => {
     const cols = (t: string) => col(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.${t}'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attname COLLATE "C"`);
-    expect(cols('draft')).toEqual(['actor_id', 'actor_kind', 'created_at', 'entity_id', 'entry_id', 'id', 'memo', 'raw_transaction_id', 'updated_at', 'version']);
+    expect(cols('draft')).toEqual(['actor_id', 'actor_kind', 'bumped_at', 'bumped_xact', 'created_at', 'entity_id', 'entry_id', 'id', 'memo', 'raw_transaction_id', 'updated_at', 'version']);
     expect(cols('draft_line')).toEqual(['account_id', 'amount', 'draft_id', 'entity_id', 'id', 'line_no', 'memo', 'side']);
     expect(cols('rule')).toEqual(['created_at', 'created_by', 'entity_id', 'id', 'match_kind', 'offset_account_id', 'pattern', 'source_raw_transaction_id', 'version']);
   });

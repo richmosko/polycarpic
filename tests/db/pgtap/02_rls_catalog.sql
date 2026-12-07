@@ -261,5 +261,9 @@ DROP VIEW public.qa_canary_view, public.qa_canary_view_inv, public.qa_canary_vie
 DROP FUNCTION public.qa_canary_truncate_fn();
 SELECT is((SELECT coalesce(array_agg(rel::text), '{}') FROM pg_temp.battery_gaps(pg_temp.exemptions())), '{}'::text[], 'canaries dropped; the chain is clean again');
 
+-- POLY-191 addendum 11: the bump's own columns are the trigger's, never poly_app's.
+SELECT ok(NOT has_column_privilege('poly_app', 'public.draft', c, p), 'poly_app holds no ' || p || ' on draft.' || c)
+  FROM unnest(ARRAY['bumped_xact', 'bumped_at']) c, unnest(ARRAY['INSERT', 'UPDATE']) p;
+
 SELECT * FROM finish();
 ROLLBACK;
