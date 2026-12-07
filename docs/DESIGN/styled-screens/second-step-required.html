@@ -9,7 +9,7 @@
 <script src="js/auth-state.js"></script>
 </head>
 <body>
-<!-- Multi-factor authentication reset (/settings/second-step?setup=1&next=…): a user whose multi-factor authentication an operator has reset, until they set up a new one. Signing in lands here, on Settings -> Sign-in and multi-factor authentication inside the app shell, and every other page, data request and form sends them back here. No entity opens, their own Person included, so the entity selector reads "No entity" (disabled) and the page loads no entity data. The set-up dialog opens on arrival; its step 2 is "Two codes" (second-step-dialog.html#reset-code). Closing it leaves this page. Log out stays on the panel and in the avatar menu. Nothing else of Settings shows here. A user who is only locked (no reset pending) never lands here: see entities-locked.html. States by URL hash: #page (default), #dialog (the set-up dialog open at step 1; the other states are second-step-dialog.html's). -->
+<!-- Multi-factor authentication reset (/settings/second-step?setup=1&next=…): a user whose multi-factor authentication an operator has reset, until they set up a new one. Signing in lands here, on Settings -> Sign-in and multi-factor authentication inside the app shell, and every other page, data request and form sends them back here. No entity opens, their own Person included, so the entity selector shows their Person's name, disabled and the page loads no entity data. The set-up dialog opens on arrival; its step 2 is "Two codes" (second-step-dialog.html#reset-code). Closing it leaves this page. Log out stays on the panel and in the avatar menu. Nothing else of Settings shows here. A user who is only locked (no reset pending) never lands here: see entities-locked.html. States by URL hash: #page (default), #dialog (the set-up dialog open at step 1; the other states are second-step-dialog.html's). -->
 <div class="auth-state" data-state="page"></div>
 <div class="shell">
   <aside class="sidebar" id="app-sidebar">
@@ -47,7 +47,7 @@
         <nav class="breadcrumbs" aria-label="Breadcrumb"><span class="crumb">Settings</span></nav>
       </div>
       <div class="topbar-right">
-        <button class="entity-selector is-empty" type="button" disabled aria-label="No entity"><span class="entity-selector-name">No entity</span></button>
+        <button class="entity-selector is-empty" type="button" disabled aria-label="Entity: Mosko (Person), unavailable"><span class="entity-selector-name">Mosko (Person)</span></button>
       </div>
     </div>
 
