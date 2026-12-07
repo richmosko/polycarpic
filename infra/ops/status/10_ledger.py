@@ -1,8 +1,8 @@
 """status item ledger: every live entity's chain verified within 8 days, and no entity's last check found a break (POLY-109 §9; SECURITY C-24).
 
 The record is the newest `ledger.chain_verified` or `ledger.chain_break` audit_event per entity; only app.verify_chain writes either.
-The query answers one line, `<live>|<stale>|<broken>|<oldest>`: oldest is the oldest last-verified time of a live entity, `never` when a stale one
-has no record at all, `-` when none has a record yet. Counts and times only: no entity id or name leaves the database.
+The query answers one line, `<live>|<stale>|<broken>|<oldest>`: oldest is the oldest last-verified time of a live entity in epoch seconds, `never`
+when a stale one has no record at all, empty when none has a record yet. Counts and times only: no entity id or name leaves the database.
 """
 from lib import compose, ts
 from lib.out import Line, stamp
@@ -24,19 +24,23 @@ judged AS (
   FROM checked)
 SELECT count(*), count(*) FILTER (WHERE stale), count(*) FILTER (WHERE newest = 'ledger.chain_break'),
        CASE WHEN coalesce(bool_or(stale AND verified IS NULL), false) THEN 'never'
-            ELSE coalesce(to_char(min(verified) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '-') END
+            ELSE coalesce(floor(extract(epoch FROM min(verified)))::bigint::text, '') END
 FROM judged;
 """ % {"days": DAYS}
 
 
 def _parse(text):
-    """-> (live, stale, broken, oldest: epoch, "never" or "-"), or None for anything but that one line."""
+    """-> (live, stale, broken, oldest: epoch, "never" or ""), or None for anything but that one line."""
     parts = text.strip().split("|")
     if len(parts) != 4 or not all(p.isascii() and p.isdigit() for p in parts[:3]):
         return None
     live, stale, broken = (int(p) for p in parts[:3])
-    oldest = parts[3] if parts[3] in ("never", "-") else ts.parse(parts[3])
-    if oldest is None or stale > live or broken > live:
+    oldest = parts[3]
+    if oldest not in ("never", ""):
+        if not (oldest.isascii() and oldest.isdigit() and len(oldest) <= 11):
+            return None
+        oldest = int(oldest)
+    if stale > live or broken > live:
         return None
     return live, stale, broken, oldest
 
@@ -54,7 +58,7 @@ def _one(ctx, project):
     when = oldest if isinstance(oldest, str) else stamp(oldest)
     if stale:
         return Line("RED", "ledger", project, "%d/%d not verified in %dd (oldest %s)" % (stale, live, DAYS, when))
-    if oldest == "-":
+    if oldest == "":
         return Line("OK", "ledger", project, "%d entities verified, none checked yet" % live)
     return Line("OK", "ledger", project, "%d entities verified, oldest %s (%s)" % (live, when, ts.age(ctx.epoch() - oldest)))
 
