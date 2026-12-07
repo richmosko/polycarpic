@@ -101,5 +101,8 @@
   { "function": "app.entity_invitations()", "owner": "poly_govern", "execute": ["poly_app"] },
   { "function": "app.my_notices()", "owner": "poly_govern", "execute": ["poly_app"] },
   { "function": "app.note_new_account_cap(p_hash bytea, p_email text)", "owner": "poly_govern", "execute": ["poly_auth"] },
-  { "function": "app.withdraw_offers_on_change()", "owner": "poly_govern", "execute": [] }
+  { "function": "app.withdraw_offers_on_change()", "owner": "poly_govern", "execute": [] },
+  { "function": "app.seat_locked(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
+  { "function": "app.own_person_exempt(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": [] },
+  { "function": "app.reset_pending(p_user uuid)", "owner": "poly_govern", "execute": ["poly_authz"] }
 ]
