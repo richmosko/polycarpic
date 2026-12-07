@@ -167,7 +167,7 @@ CREATE OR REPLACE FUNCTION app.issue_invitation(p_entity uuid, p_email text, p_r
     IF app.seat_locked(p_entity, app.current_user_id()) THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
     END IF;
-    -- The step-up is the first statement of the writing transaction: nothing of the target is read before it.
+    -- The step-up follows the lock check, which reads only the caller's own state on this entity: nothing else of the target is read before it.
     IF NOT app.recent_auth_ok() THEN
       RAISE EXCEPTION 'step_up_required' USING ERRCODE = '42501';
     END IF;
