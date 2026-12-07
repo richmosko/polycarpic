@@ -105,3 +105,11 @@ Lead decisions on the ruling's open points (`reviews/POLY-109/architect-ruling.m
 - **Passed over:** B, a second line in the existing mail env file, which keeps rollback and needs no guard-policy or compose change.
 - **Not measured:** compose's missing-file text was read on Compose 5.8.1, not the 5.7.1 pin. Tests assert the refusal reason and the file path, not the full sentence.
 - The operator steps are four under either form.
+
+### @team-lead — 2026-12-07
+
+**journal_chain's key decided: `PRIMARY KEY (entry_id)` plus `UNIQUE (entity_id, journal_number)`; no exemption from C-18.** The lead's pick, agreed by seceng at 73203ef3 (which withdraws its acceptance of an exemption at 1a1f208d) and proposed by the architect, whose ruling had keyed the table by (entity, journal number) without checking it against C-18.
+
+- **Why:** two constraint lines in the unmerged 0041 and `ledger.ts` avoid growing a control's exception list; no tenant ledger table has a non-uuid key today; the primary key now also refuses chaining one entry twice. The encoding, vectors, verifier and `head()` are unchanged, and pgTAP 02 stays at five entries.
+- **Passed over:** a sixth `pk_not_uuid` exemption with a test that no foreign key references the table; a new uuid `id` column (no column default is allowed, so the writer and the backfill would each generate it).
+- The architect records it as addendum 6 with the exact constraint names; backend and qa change code and tests only from that sha.
