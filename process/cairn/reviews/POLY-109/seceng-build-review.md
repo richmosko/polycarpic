@@ -66,3 +66,17 @@ All four still guard what they guarded before. None is loosened beyond the new f
 | R10 | pass | `{path: /etc/polycarpic/<project>-alert.env, required: true}` is on the worker only, in staging and prod. `provision.sh --alert-email` refuses anything but one address (`[A-Za-z0-9._+-]+@…`), so nothing can be injected into the env file. It writes `OPERATOR_ALERT_EMAIL` alone, mode 0644; the address is not secret. Without the flag no file is written, so the render stops, which matches addendum 2. |
 
 Still open for the verdict: qa's R8 timing figure and red-first record; backend's hand-off naming 3(a); the final sha's green gate.
+
+## `journal_chain:pk_not_uuid` reason exemption (backend-109's question; C-18)
+
+**Accepted** as the sixth entry on pgTAP 02's per-reason list. The reason: ruling §2 keys the chain by `(entity_id, journal_number)`, and the key has to reflect the chain's order.
+
+C-18 exists for T-17: an attacker probes for another tenant's rows through foreign-key checks on sequential ids. That threat does not reach this key:
+- No table references `journal_chain`, so no foreign-key check can be aimed at it.
+- The key's first column is the entity's uuid, so a probe has to know the entity before the bigint means anything.
+- The bigint is the entity's own Journal ID (`JE-000214`), which its members already see. It is not an id handed out across tenants.
+
+Conditions for the test edit (qa-109):
+- The entry's comment names POLY-109 ruling §2 and this review.
+- The cardinality assertion moves from 5 to 6.
+- A new assertion pins the reason the exemption holds: no foreign key references `public.journal_chain` (`pg_constraint` with `contype = 'f'` and `confrelid = 'public.journal_chain'::regclass` is empty). A later table that points at the chain then turns the test red, and the exemption has to be argued again.
