@@ -15,7 +15,7 @@ const row = (over: Partial<MatrixRow>): MatrixRow => ({
 });
 // POLY-107: post-split-group-correct goes active with journal_entry and journal_line; journal-counter-read is the new row for entity_journal_counter.
 // POLY-64 adds read-raw-payload, upload-csv-ofx, link-connection and map-linked-account (provider_account); unlink-connection and relink-token wait on functions POLY-194 builds (K16).
-const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-counter-read', 'link-connection', 'map-linked-account', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list', 'read-raw-payload', 'upload-csv-ofx',
+const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-chain-read', 'journal-counter-read','link-connection', 'map-linked-account', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list', 'read-raw-payload', 'upload-csv-ofx',
   'read-drafts-rules', 'draft-write', 'chart-rules-edit', // POLY-191 addendum 12
 ].sort();
 

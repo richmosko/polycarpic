@@ -1,7 +1,8 @@
-// db/jobs (POLY-137 R5.1): every SQL string the worker's scheduled jobs run, each one autocommit statement on the worker pool as
-// poly_worker. There is no marker and no withSystem: none of these definers reads one. Importable by apps/worker/src/jobs/purge.ts and
-// mail.ts alone (layers.json `confined`); the definer names are reserved literals of this file.
-import { workerPool } from './pool.ts';
+// db/jobs (POLY-137 R5.1): every SQL string the worker's scheduled jobs run, on the worker pool as poly_worker: one autocommit statement
+// each, except the chain check, which has its own transaction. There is no marker and no withSystem: none of these definers reads one.
+// Importable by apps/worker/src/jobs/purge.ts, mail.ts and ledger-verify.ts alone (layers.json `confined`); the definer names are reserved
+// literals of this file.
+import { rollbackFailed, workerPool } from './pool.ts';
 
 const one = async (text: string, values: unknown[] = []): Promise<Record<string, unknown>[]> => (await workerPool().query(text, values)).rows;
 
@@ -45,4 +46,37 @@ export async function mailSent(mailId: string): Promise<void> {
 }
 export async function mailFailed(mailId: string, status: number | null): Promise<void> {
   await one('SELECT app.mail_failed($1, $2)', [mailId, status]);
+}
+
+/** The ids of every live entity, and nothing else about them (POLY-109). */
+export async function verifyTargets(): Promise<string[]> {
+  return (await one('SELECT app.verify_targets() AS id')).map((r) => r.id as string);
+}
+
+export interface ChainVerdict {
+  /** 'ok', a break code, or 'unknown_entity'. */
+  verdict: string;
+  /** bigint as text; null for 'ok', 'no_counter' and 'unknown_entity'. */
+  journalNumber: string | null;
+  entries: number;
+}
+/** Checks one entity's chain, in its own REPEATABLE READ transaction with a 60 s limit (POLY-109 ruling §5.4). The database records the verdict. */
+export async function verifyChain(entityId: string): Promise<ChainVerdict> {
+  const client = await workerPool().connect();
+  let broken: Error | undefined;
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await client.query(`SET LOCAL statement_timeout = '60s'`);
+    const r = (await client.query('SELECT * FROM app.verify_chain($1)', [entityId])).rows[0] as Record<string, unknown>;
+    await client.query('COMMIT');
+    return { verdict: r.verdict as string, journalNumber: (r.journal_number as string | null) ?? null, entries: Number(r.entries) };
+  } catch (e) {
+    await client.query('ROLLBACK').catch((failure: unknown) => {
+      broken = failure instanceof Error ? failure : new Error('rollback failed');
+      rollbackFailed('worker', client, failure);
+    });
+    throw e;
+  } finally {
+    client.release(broken);
+  }
 }

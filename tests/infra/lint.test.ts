@@ -318,6 +318,11 @@ const ENV_FAIL: EF[] = [
   ['a duplicate', 'prod', 'auth', [H.prod, H.prod]],
   ['the host env twice and the mail env', 'prod', 'auth', [H.prod, M.prod, H.prod]],
   ['a third file', 'prod', 'worker', [H.prod, M.prod, '/etc/polycarpic/extra.env']],
+  ['POLY-109: worker without its alert env', 'staging', 'worker', [H.staging, M.staging]],
+  ['POLY-109: required: false on the alert env', 'prod', 'worker', [H.prod, M.prod, { path: '/etc/polycarpic/prod-alert.env', required: false }]],
+  ["POLY-109: staging naming prod's alert env", 'staging', 'worker', [H.staging, M.staging, '/etc/polycarpic/prod-alert.env']],
+  ['POLY-109: the alert env on auth', 'prod', 'auth', [H.prod, M.prod, '/etc/polycarpic/prod-alert.env']],
+  ['POLY-109: the alert env on web', 'prod', 'web', [H.prod, '/etc/polycarpic/prod-alert.env']],
   ['required: false on the host env', 'prod', 'web', [{ path: H.prod, required: false }]],
   ['required: false on the mail env', 'prod', 'auth', [H.prod, { path: M.prod, required: false }]],
   ['an extra key in the object form', 'prod', 'auth', [{ path: H.prod, required: true, format: 'raw' }, M.prod]],
@@ -330,7 +335,7 @@ const ENV_FAIL: EF[] = [
 const ENV_PASS: [string, 'prod' | 'staging', string, any][] = [
   ...ALL.map(([p, n, l]) => [`${p} ${n}: the exact list`, p, n, l] as [string, 'prod' | 'staging', string, any]),
   ['prod auth: the object form with required: true', 'prod', 'auth', [{ path: H.prod, required: true }, M.prod]],
-  ['staging worker: the object form without required', 'staging', 'worker', [{ path: H.staging }, { path: M.staging, required: true }]],
+  ['staging worker: the object form without required', 'staging', 'worker', [{ path: H.staging }, { path: M.staging, required: true }, '/etc/polycarpic/staging-alert.env']],
 ];
 describe.concurrent('POLY-100 S27: env_file is the exact list of its service', () => {
   it.each(ENV_FAIL)('refused: %s', async (_n, proj, sn, val) => {

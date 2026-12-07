@@ -510,6 +510,39 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
     expect(fmt).toBe('0'); // refused before anything is changed
   });
 
+  it('POLY-109: --alert-email writes prod-alert.env and staging-alert.env, root 0644, that one key; a run without the flag leaves them; a new address rewrites both', () => {
+    const files = '/etc/polycarpic/prod-alert.env /etc/polycarpic/staging-alert.env';
+    const bare = HOSTRUN.replace(' --alert-email alerts@polycarpic.com', '');
+    expect(bare).not.toContain('--alert-email');
+    const r = run(`stat -c '%a %u:%g' ${files}; cat ${files}; ${bare} >/dev/null 2>&1; echo "rc=$?"; cat ${files}; ${bare} --alert-email new@example.com >/dev/null 2>&1; cat ${files}`, { image: HOST });
+    const one = 'OPERATOR_ALERT_EMAIL="alerts@polycarpic.com"';
+    const two = 'OPERATOR_ALERT_EMAIL="new@example.com"';
+    expect(r.out.trim().split('\n')).toEqual(['644 0:0', '644 0:0', one, one, 'rc=0', one, one, two, two]);
+  });
+
+  it('POLY-109: a first run without --alert-email invents no file; a value that is not one address is refused before anything changes', () => {
+    const bare = HOSTRUN.replace(' --alert-email alerts@polycarpic.com', '');
+    const none = run(`${ENTER} ${bare} >/dev/null 2>&1; echo "rc=$?"; ls /etc/polycarpic/ | grep -c alert || true`);
+    expect(none.out.trim().split('\n')).toEqual(['rc=0', '0']);
+    for (const bad of ['a@b.example,c@d.example', 'Name <a@b.example>', '']) {
+      const r = run(`${ENTER} ${bare} --alert-email '${bad}' 2>&1; echo "rc=$?"; ls /etc/polycarpic/ 2>/dev/null | grep -c alert || true; cat /var/fake-state/calls.log 2>/dev/null | grep -cE '^cryptsetup luksFormat' || true`);
+      const tail = r.out.trim().split('\n').slice(-4);
+      expect(tail, bad).toEqual([expect.stringContaining('--alert-email must be one email address'), 'rc=2', '0', '0']);
+    }
+  });
+
+  it('POLY-109: a run with only --target, --domain and --alert-email leaves edge.env, the host env files and the mail files byte for byte', () => {
+    const only = HOSTRUN.replace(/ --bind-addr \S+ --staging-allow \S+ --acme-email \S+ --alert-email \S+/, ' --alert-email new@example.com');
+    expect(only).toMatch(/--domain \S+ --alert-email new@example\.com$/);
+    const sums = 'sha256sum /etc/polycarpic/{edge,host,staging-host,mail,staging-mail}.env';
+    const r = run(`${sums}; echo ==; ${only} >/dev/null 2>&1; echo "rc=$?"; echo ==; ${sums}; echo ==; cat /etc/polycarpic/staging-alert.env`, { image: HOST });
+    const [before, rc, after, alert] = r.out.split('==').map((x) => x.trim());
+    expect(rc).toBe('rc=0');
+    expect(before!.split('\n')).toHaveLength(5);
+    expect(after).toBe(before);
+    expect(alert).toBe('OPERATOR_ALERT_EMAIL="new@example.com"'); // the run did write: unchanged sums are not a run that did nothing
+  });
+
   it('host.env is rewritten only when a value differs', () => {
     const r = run(`cd /etc/polycarpic; stat -c %Y staging-host.env > /tmp/m1; sed -i 's/^TLS_MODE=.*/TLS_MODE=wrong/' host.env; sleep 1.1; ${HOSTRUN} >/dev/null 2>&1; grep ^TLS_MODE host.env; stat -c %Y staging-host.env | diff - /tmp/m1 && echo UNTOUCHED`, { image: HOST });
     expect(r.out).toMatch(/TLS_MODE=real-domain/);
@@ -701,6 +734,12 @@ describe('provision-check: one planted fault per check, with id, found value and
   it('H9: a host account gaining a service gid, and polyops in the docker group', () => {
     failLine(check('groupadd -g 10001 websvc; usermod -aG websvc polyops'), 'H9', ['polyops', '10001']);
     failLine(check('groupadd docker; usermod -aG docker polyops'), 'H9', ['docker']);
+  });
+  it('POLY-109 H10: a missing alert file, a second line in it, a value that is not one address, and a wrong mode', () => {
+    failLine(check('rm /etc/polycarpic/staging-alert.env'), 'H10', ['staging-alert.env', 'missing']);
+    failLine(check(plantAppend('/etc/polycarpic/prod-alert.env', 'POLY_INSTANCE=x')), 'H10', ['prod-alert.env', 'one line']);
+    failLine(check(`echo 'OPERATOR_ALERT_EMAIL="a@b.example,c@d.example"' > /etc/polycarpic/prod-alert.env`), 'H10', ['prod-alert.env', 'one line']);
+    failLine(check('chmod 0600 /etc/polycarpic/staging-alert.env'), 'H10', ['staging-alert.env', '644']);
   });
   it('H10: MAIL_FROM outside mail.<domain>, MAIL_FROM back in host.env, a second key in the mail file, a missing mail file, and a secret-named key in host.env', () => {
     failLine(check(`sed -i 's/^MAIL_FROM=.*/MAIL_FROM=x@polycarpic.com/' /etc/polycarpic/mail.env`), 'H10', ['mail_from']);

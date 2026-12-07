@@ -2,6 +2,8 @@
 
 Fixtures: the fake runner answers docker compose ps/inspect/logs and psql; ctx.statvfs, ctx.tls_probe and the state files are planted.
 Pinned protocols (test-plan.md): psql prints `open:plpgsql`, `open:<sig>`, `missing:<sig>` lines for revokes, one slot name per line for slots.
+POLY-109 (ruling §9, addendum 3(c)): the ledger query prints one line `<live>|<stale>|<broken>|<oldest>`; oldest is `never`, epoch seconds, or empty.
+The query itself runs against a real database in tests/db/ledger-chain-verify.test.ts.
 """
 import datetime as dt
 import os
@@ -34,9 +36,13 @@ BACKUP_OK = line("OK", "backup", "prod", "last upload 2026-11-22 02:31Z (16 h)")
 BDB_OK = line("OK", "backupdb", "prod", "0 poly_backup connections in 24 h, all accounted")
 SLOTS_OK = line("OK", "slots", "prod", "no non-temporary replication slot")
 REVOKES_OK = line("OK", "revokes", "prod", "plpgsql and 17 built-ins closed to PUBLIC")
-GREEN_PROD = [APP_OK, CERT_OK, BACKUP_OK, BDB_OK, SLOTS_OK, REVOKES_OK]
+VERIFIED_AT = int((NOW - H(days=2)).timestamp())
+LEDGER_DETAIL = "2 entities verified, oldest 2026-11-20 18:40Z (2 d)"
+LEDGER_OK = line("OK", "ledger", "prod", LEDGER_DETAIL)
+GREEN_PROD = [APP_OK, CERT_OK, BACKUP_OK, BDB_OK, SLOTS_OK, REVOKES_OK, LEDGER_OK]
 GREEN_STAGING = [line("OK", "app", "staging", "sha256:1a2b3c4d5e6f, deployed 2026-11-22 18:21Z (19 m)"), line("OK", "cert", "staging", "staging.example.com, 84 days left"),
-                 line("OK", "slots", "staging", "no non-temporary replication slot"), line("OK", "revokes", "staging", "plpgsql and 17 built-ins closed to PUBLIC")]
+                 line("OK", "slots", "staging", "no non-temporary replication slot"), line("OK", "revokes", "staging", "plpgsql and 17 built-ins closed to PUBLIC"),
+                 line("OK", "ledger", "staging", LEDGER_DETAIL)]
 NEW = re.compile(r"^(OK|RED|WAIT|WARN) +(deploy|token) ")  # POLY-100's items (08_deploy, 09_token)
 FIX = lambda p: "run: sudo polycarpic-ops provision --stage database --project " + p
 
@@ -59,6 +65,7 @@ class Status(OpsTest):
         self.logs = None  # list of docker log lines; None = a healthy 24 h log with no poly_backup connection
         self.slots = {"prod": "", "staging": ""}
         self.revokes = {"prod": "", "staging": ""}
+        self.ledger = {"prod": "2|0|0|%d\n" % VERIFIED_AT, "staging": "2|0|0|%d\n" % VERIFIED_AT}  # a (code, out) pair fakes a psql error
         self.host.write("/var/lib/polycarpic/state/last-upload", "2026-11-22T02:31:00Z\nobject-one\n")
         self.host.write("/var/lib/polycarpic/state/jobs.log", "")
         self.timeouts = set()
@@ -98,6 +105,9 @@ class Status(OpsTest):
             self.psql_calls.append((project, argv, stdin))
             if "pg_replication_slots" in stdin:
                 return (0, self.slots[project], "")
+            if "ledger.chain_verified" in stdin:
+                v = self.ledger[project]
+                return (v[0], v[1], "ERROR:  canary-psql-text") if isinstance(v, tuple) else (0, v, "")
             return (0, self.revokes[project], "")
 
         r.on(lambda a: "psql" in a, fn=psql)
@@ -216,7 +226,7 @@ class Status(OpsTest):
         r = self.go()
         self.assertEqual(r.rc, 3, r.out)
         self.assertEqual(self.find(r, "app", "staging"), line("WAIT", "app", "staging", "not deployed"))
-        self.assertEqual(r.out.splitlines()[-1], "STATUS GREEN; 3 WAITING: app staging, slots staging, revokes staging")
+        self.assertEqual(r.out.splitlines()[-1], "STATUS GREEN; 4 WAITING: app staging, slots staging, revokes staging, ledger st…")
 
     def test_a_red_item_makes_the_summary_red_exit_1_and_the_count_and_names_exact(self):
         self.slots["prod"] = "leftover"
@@ -246,13 +256,14 @@ class Status(OpsTest):
         self.revokes["prod"] = "\n".join("open:fn%02d(%s)" % (i, "text," * 10) for i in range(30))
         self.tls["app.example.com"] = {"ok": False, "reason": "certificate verify failed: " + "very long reason " * 20}
         self.host.write("/var/lib/polycarpic/state/last-upload", "x" * 500 + "\n")
+        self.ledger = {"prod": "x" * 500, "staging": "y|" * 300}
         self.disk["/"] = 95  # an all-RED screen: every item red, hostile widths
         self.prod = {"postgres": ("running", "healthy"), "web": ("running", "unhealthy"), "auth": ("running", "healthy"), "worker": ("running", "healthy")}
         self.tls["staging.example.com"] = {"ok": False, "reason": "y" * 300}
         self.logs = self.logs_with(*[self.at(h, 5) for h in (1, 2, 3, 4, 5)])
         r = self.go()
         lines = r.out.splitlines()
-        self.assertEqual(sum(1 for l in lines if l.startswith("RED ")), 9, r.out)
+        self.assertEqual(sum(1 for l in lines if l.startswith("RED ")), 11, r.out)
         self.assertLessEqual(len(lines), 24)
         self.assertTrue(all(len(l) <= 80 for l in lines), [l for l in lines if len(l) > 80])
         self.assertTrue(any(l.endswith("\u2026") for l in lines), "a cut detail ends with an ellipsis")
@@ -597,12 +608,61 @@ class Status(OpsTest):
         self.assertFalse([c for c in r.runner.calls if "psql" in c["argv"] and "DROP TABLE" in (c["stdin"] or "")])
         for c in r.runner.calls:
             if "psql" in c["argv"]:
-                self.assertIn("pg_replication_slots", c["stdin"], "only the slots query may run when roles.sql is unusable")
+                self.assertTrue("pg_replication_slots" in c["stdin"] or "ledger.chain_verified" in c["stdin"], "no revokes query may run when roles.sql is unusable")
 
     def test_revokes_wait_when_postgres_is_not_running(self):
         self.prod = {}
         self.staging = {}
         self.assertTrue(self.find(self.go(), "revokes", "prod").startswith("WAIT revokes   prod     "))
+
+    # ---- POLY-109 ruling §9, addendum 3(c): one line per project; WAIT, unreadable, break, stale, OK in that order; counts and times only
+    def ledger_line(self, out, project="prod"):
+        self.ledger[project] = out
+        return self.find(self.go(), "ledger", project)
+
+    def test_ledger_ok_exact_and_it_reads_in_a_read_only_session(self):
+        self.assertEqual(self.ledger_line("2|0|0|%d\n" % VERIFIED_AT), LEDGER_OK)
+        asked = [(p, sql) for p, _, sql in self.psql_calls if "ledger.chain_verified" in sql]
+        self.assertEqual(sorted(p for p, _ in asked), ["prod", "staging"])
+        self.assertTrue(all(sql.startswith("SET default_transaction_read_only = on;") for _, sql in asked))
+
+    def test_ledger_ok_when_no_entity_is_old_enough_to_have_been_checked(self):
+        self.assertEqual(self.ledger_line("3|0|0|\n"), line("OK", "ledger", "prod", "3 entities verified, none checked yet"))
+
+    def test_ledger_stale_is_red_with_the_counts_and_the_oldest_time(self):
+        old = int((NOW - H(days=9)).timestamp())
+        self.assertEqual(self.ledger_line("5|2|0|%d\n" % old), line("RED", "ledger", "prod", "2/5 not verified in 8d (oldest 2026-11-13 18:40Z)"))  # addendum 5
+        self.assertEqual(self.ledger_line("5|2|0|never\n"), line("RED", "ledger", "prod", "2/5 not verified in 8d (oldest never)"))
+
+    def test_ledger_a_break_is_red_and_wins_over_stale(self):
+        self.assertEqual(self.ledger_line("5|2|1|never\n"), line("RED", "ledger", "prod", "1 live entities' last check found a break"))
+        self.assertEqual(self.find(self.go(), "ledger", "staging"), line("OK", "ledger", "staging", LEDGER_DETAIL))
+        self.assertEqual(self.go().rc, 1)
+
+    def test_ledger_a_failed_or_unparseable_read_is_red_never_ok_and_prints_none_of_it(self):
+        """mutant: a psql error or a short line read as zero breaks"""
+        cases = [(1, "2|0|0|%d\n" % VERIFIED_AT), "", "\n", "2|0|0\n", "2|0|0|1|9\n", "a|0|0|\n", "2|-1|0|\n", "2|0|0|canary\n", "2|0|0|\n2|0|0|\n"]
+        for out in cases:
+            with self.subTest(out=out):
+                self.ledger["prod"] = out
+                r = self.go()
+                self.assertEqual(self.find(r, "ledger", "prod"), line("RED", "ledger", "prod", "could not be read"))
+                self.assertNotIn("canary", r.out)
+
+    def test_ledger_wait_when_postgres_is_not_running_and_no_query_runs(self):
+        self.prod = {}
+        r = self.go()
+        self.assertEqual(self.find(r, "ledger", "prod"), line("WAIT", "ledger", "prod", "postgres is not running"))
+        self.assertFalse([1 for p, _, sql in self.psql_calls if p == "prod" and "ledger.chain_verified" in sql])
+
+    def test_ledger_every_detail_fits_the_56_columns_with_the_widest_values(self):
+        old = int((NOW - H(days=999)).timestamp())
+        hours = int((NOW - H(hours=47)).timestamp())
+        for out in ["999|0|999|%d" % old, "999|999|0|%d" % old, "999|999|0|never", "999|0|0|%d" % old, "999|0|0|%d" % hours, "999|0|0|"]:
+            with self.subTest(out=out):
+                detail = self.ledger_line(out + "\n")[len(line("OK", "ledger", "prod", "")):]
+                self.assertNotIn("\u2026", detail, "the screen cut it")
+                self.assertLessEqual(len(detail), 56, detail)
 
 
 if __name__ == "__main__":

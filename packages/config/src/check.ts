@@ -44,6 +44,7 @@ export interface Config {
   readonly imageRevision: string | undefined;
   /** auth and worker: the From of every mail; undefined where no mailer is configured (development only). */
   readonly mailFrom: string | undefined;
+  readonly operatorAlertEmail: string | undefined;
   /** The registrable domain of PUBLIC_ORIGIN, set only in real-domain mode (POLY-161 R7); undefined where no public DNS zone exists. */
   readonly zone: string | undefined;
   /** One Secret per registered *_FILE variable that is set, keyed by the variable name. */
@@ -91,6 +92,7 @@ const PRIVATE_SUFFIX = /\.(local|localhost|internal|lan|home\.arpa|test|invalid)
 
 /** `addr` or `name <addr>`: one address, no list, no control characters (a header-injection guard). */
 const MAIL_ADDR = '[^\\s<>@,"]+@[^\\s<>@,"]+';
+const ONE_ADDRESS_RE = new RegExp(`^${MAIL_ADDR}$`);
 const MAIL_FROM_RE = new RegExp(`^(?:${MAIL_ADDR}|[^<>\\r\\n,"]*[^<>\\r\\n,"\\s] <${MAIL_ADDR}>)$`);
 
 type Read = { ok: true; value: string } | { ok: false; fault: Fault };
@@ -256,6 +258,16 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
     else mailFrom = from;
   } else if (set('MAIL_FROM') !== undefined) add('MAIL_FROM', 'forbidden', `MAIL_FROM must not be set for ${service}`);
 
+  // POLY-109 ruling §5.5: a SEV1 with no recipient is silent, so a release worker does not start without one. Never echoed.
+  let operatorAlertEmail: string | undefined;
+  const alertTo = set('OPERATOR_ALERT_EMAIL');
+  if (service !== 'worker') {
+    if (alertTo !== undefined) add('OPERATOR_ALERT_EMAIL', 'forbidden', `OPERATOR_ALERT_EMAIL must not be set for ${service}`);
+  } else if (alertTo === undefined) {
+    if (appEnv === 'staging' || appEnv === 'production') add('OPERATOR_ALERT_EMAIL', 'not_set', 'OPERATOR_ALERT_EMAIL is not set');
+  } else if (!ONE_ADDRESS_RE.test(alertTo)) add('OPERATOR_ALERT_EMAIL', 'invalid', 'OPERATOR_ALERT_EMAIL must be one email address');
+  else operatorAlertEmail = alertTo;
+
   // secret-looking variables in staging and production (SECURITY 6.2; staging is held to the same standard)
   if (appEnv === 'staging' || appEnv === 'production') {
     for (const k of Object.keys(env)) {
@@ -266,7 +278,7 @@ function evaluate(service: Service, env: Env): { problems: Problem[]; secrets: R
   }
 
   const config = problems.length === 0 && appEnv && tlsMode && originRaw !== undefined
-    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, zone, providers }
+    ? { service, appEnv, tlsMode, publicOrigin: originRaw, plaidEnv, statusPort, imageRevision: set('POLY_IMAGE_REVISION'), mailFrom, operatorAlertEmail, zone, providers }
     : undefined;
   return { problems, secrets, config };
 }

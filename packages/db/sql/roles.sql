@@ -21,7 +21,8 @@ BEGIN
       ('poly_graph',    false),
       ('poly_stake',    false),
       ('poly_govern',   false),
-      ('poly_journal',  false)
+      ('poly_journal',  false),
+      ('poly_verify',   false)
     ) AS t(name, login)
   LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r.name) THEN
@@ -49,7 +50,7 @@ GRANT pg_read_all_data TO poly_backup;
 -- poly_worker, poly_operator, poly_backup and poly_migrator (42501). Calling an existing plpgsql function needs no USAGE, so every
 -- definer and trigger runs as before; the roles that create them keep USAGE. Per database, idempotent.
 REVOKE USAGE ON LANGUAGE plpgsql FROM PUBLIC;
-GRANT USAGE ON LANGUAGE plpgsql TO poly_owner, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal;
+GRANT USAGE ON LANGUAGE plpgsql TO poly_owner, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal, poly_verify;
 
 -- POLY-147 (ruling R11): the built-ins that run a SQL string are not executable by PUBLIC. A second layer under the definers' exact-call
 -- check: with them, one injected fragment could mark a user and read as them in a single statement. EXECUTE goes back to nobody;
@@ -74,7 +75,7 @@ REVOKE EXECUTE ON FUNCTION pg_catalog.ts_rewrite(tsquery,text) FROM PUBLIC;
 
 -- poly_migrator reaches poly_owner and each definer owner only by SET ROLE (ARCH §6.2, SECURITY C-85):
 -- INHERIT FALSE means it cannot use their privileges without switching; no ADMIN OPTION.
-GRANT poly_owner, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal
+GRANT poly_owner, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal, poly_verify
   TO poly_migrator WITH INHERIT FALSE, SET TRUE, ADMIN FALSE;
 
 -- The database belongs to poly_owner; poly_migrator holds no CREATE on it (the drizzle schema is created by poly_owner).
@@ -87,10 +88,10 @@ END
 $db$;
 
 -- Every function starts unexecutable: grants are explicit (needs a superuser, since poly_owner is not a member of the definer roles).
-ALTER DEFAULT PRIVILEGES FOR ROLE poly_owner, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal
+ALTER DEFAULT PRIVILEGES FOR ROLE poly_owner, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal, poly_verify
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- public: owned by poly_owner, no CREATE for anyone else (SecEng addition (b)).
 ALTER SCHEMA public OWNER TO poly_owner;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO poly_app, poly_auth, poly_worker, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal;
+GRANT USAGE ON SCHEMA public TO poly_app, poly_auth, poly_worker, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal, poly_verify;

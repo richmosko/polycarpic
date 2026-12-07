@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Files, fixtures, plantObject, tsToMs } from './artifacts.ts';
 import { type Laptop, laptop } from './laptop.ts';
+import { chainFault } from './ledger-seed.ts';
 import { APP_KEY, INSTANCE, KEY_ID, type Stack, attach, pgContainer, sh } from './stack.ts';
 import { type Fake, attachFake } from './uploader.ts';
 
@@ -96,6 +97,44 @@ describe('D1: a read that fails is a FAIL part, never a pass and never an abort 
   }, 600_000);
 });
 
+// POLY-109: L4 reads every listed trigger in ONE query and judges the answer line by line, so an answer that ran (exit 0) but is not exactly one
+// known mode a listed trigger must never count as armed.
+describe('L4: an answer that is not one known mode a listed trigger is unreadable, never a pass', () => {
+  /** the ledger check with L4's own answer passed through `filter`; `infra` is a mutant copy of the lib */
+  function checkWithAnswer(filter: string, infra = lap.infra) {
+    const shim = join(lap.dir, 'answershim'); sh('mkdir', ['-p', shim]);
+    const real = sh('bash', ['-c', 'command -v docker']).out.trim();
+    const fired = join(shim, 'fired'); rmSync(fired, { force: true });
+    writeFileSync(join(shim, 'docker'), `#!/bin/bash\nif [[ "$*" == *'from pg_trigger'* ]]; then echo fired >> '${fired}'; '${real}' "$@" | ${filter}; exit 0; fi\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    const script = `HERE='${infra}'; . "$HERE/backup/restore-lib.sh"; res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; LEDGER_DB=lr_base ledger_check dump ${pgContainer()} '${TB}'`;
+    const r = sh('bash', ['-c', script], { env: { PATH: `${shim}:${process.env.PATH}` } });
+    const m = /^(PASS|FAIL|SKIP) DR9 (.*)$/m.exec(r.out);
+    expect(existsSync(fired), 'the shim never saw L4\'s query: the case would test nothing').toBe(true);
+    return { kind: m?.[1], text: m?.[2] ?? '', err: r.err.slice(-300) };
+  }
+  const UNREAD = () => ({ kind: 'FAIL', text: `dump: L4 could not be read; newest entry ${NEWEST}` });
+  const BAD: Array<[string, string]> = [
+    ['a line short', `sed '$d'`],
+    ['a line over', `sed '$p'`],
+    ['a mode no trigger can have', `sed '1s/|A$/|Z/'`],
+    ['an empty answer', `sed d`],
+  ];
+  it('control: the answer passed through untouched is a PASS', () => {
+    expect(checkWithAnswer('cat')).toMatchObject({ kind: 'PASS' });
+  });
+  for (const [label, filter] of BAD) {
+    it(`${label}: \`L4 could not be read\``, () => {
+      expect(checkWithAnswer(filter)).toMatchObject(UNREAD());
+    });
+  }
+  it('each of the two refusals in the lib is what stops these: without it the same answers PASS', () => {
+    const noOver = lap.mutantInfra('backup/restore-lib.sh', 'if IFS= read -r row; then unread 4; fi', ':');
+    expect(checkWithAnswer(`sed '$p'`, noOver)).toMatchObject({ kind: 'PASS' });
+    const noMode = lap.mutantInfra('backup/restore-lib.sh', '*) unread 4 ;;', '*) k=$((k + 1)) ;;');
+    for (const [, filter] of BAD.filter(([l]) => l !== 'a line over')) expect(checkWithAnswer(filter, noMode), filter).toMatchObject({ kind: 'PASS' });
+  });
+});
+
 describe('D2: a duplicate number hiding a gap (1, 3, 3), the unique key gone in the scratch copy', () => {
   it('FAILs L3 on the gap part, which does not lean on the unique key: `L3 numbers are not 1..n without a gap in 1 entities`', () => {
     pg('postgres', 'CREATE DATABASE lr_dup TEMPLATE lr_base'); DBS.push('lr_dup');
@@ -103,7 +142,8 @@ describe('D2: a duplicate number hiding a gap (1, 3, 3), the unique key gone in 
     // seed-A has five: 1..5 becomes 1, 3, 3, 4, 5 (n = 5, max = 5, min = 1): min and max alone see nothing wrong.
     const key = pg('lr_dup', `select conname from pg_constraint where conrelid = 'public.journal_entry'::regclass and contype = 'u' and pg_get_constraintdef(oid) like '%journal_number%'`);
     expect(key, 'the unique key on (entity_id, journal_number)').not.toBe('');
-    pg('lr_dup', `BEGIN; ALTER TABLE public.journal_entry DISABLE TRIGGER USER; ALTER TABLE public.journal_entry DROP CONSTRAINT ${key}; UPDATE public.journal_entry SET journal_number = 3 WHERE entity_id = (select id from public.entity where name = 'seed-A') AND journal_number = 2; ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_05_refuse, ENABLE ALWAYS TRIGGER journal_entry_90_append_only, ENABLE ALWAYS TRIGGER journal_entry_91_no_truncate, ENABLE ALWAYS TRIGGER journal_entry_10_stamp, ENABLE ALWAYS TRIGGER journal_entry_20_lines, ENABLE ALWAYS TRIGGER journal_entry_30_mirror; COMMIT`);
+    pg('lr_dup', `ALTER TABLE public.journal_entry DROP CONSTRAINT ${key}`);
+    pg('lr_dup', chainFault(`UPDATE public.journal_entry SET journal_number = 3 WHERE entity_id = (select id from public.entity where name = 'seed-A') AND journal_number = 2`, ['journal_entry']));
     const script = `HERE='${lap.infra}'; . "$HERE/backup/restore-lib.sh"; set +e; res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; LEDGER_DB=lr_dup ledger_check dump ${pgContainer()} '${TB}'`;
     const r = sh('bash', ['-c', script]);
     const line = /^(PASS|FAIL) DR9 (.*)$/m.exec(r.out);

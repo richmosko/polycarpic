@@ -110,9 +110,9 @@ function project(kind: 'prod' | 'staging'): Y {
 
 /** S27 (ruling-review.md @ d6cb5d6b), held literally: the env_file list of each service, in order. Every other service has none. */
 export const ENV_FILES = {
-  prod: { auth: ['/etc/polycarpic/host.env', '/etc/polycarpic/mail.env'], worker: ['/etc/polycarpic/host.env', '/etc/polycarpic/mail.env'],
+  prod: { auth: ['/etc/polycarpic/host.env', '/etc/polycarpic/mail.env'], worker: ['/etc/polycarpic/host.env', '/etc/polycarpic/mail.env', '/etc/polycarpic/prod-alert.env'],
           web: ['/etc/polycarpic/host.env'], migrate: ['/etc/polycarpic/host.env'], operator: ['/etc/polycarpic/host.env'] },
-  staging: { auth: ['/etc/polycarpic/staging-host.env', '/etc/polycarpic/staging-mail.env'], worker: ['/etc/polycarpic/staging-host.env', '/etc/polycarpic/staging-mail.env'],
+  staging: { auth: ['/etc/polycarpic/staging-host.env', '/etc/polycarpic/staging-mail.env'], worker: ['/etc/polycarpic/staging-host.env', '/etc/polycarpic/staging-mail.env', '/etc/polycarpic/staging-alert.env'],
              web: ['/etc/polycarpic/staging-host.env'], migrate: ['/etc/polycarpic/staging-host.env'], operator: ['/etc/polycarpic/staging-host.env'] },
 } as const;
 

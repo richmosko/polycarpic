@@ -26,11 +26,11 @@ describe('R5.1 @poly/db/jobs is confined to the worker\'s two job modules', () =
     expect(L.packages.db.subpaths).toContain('./jobs');
     expect(L.packages.worker.allow).toContain('db/jobs');
   });
-  it('confined: packages/db/src/jobs.ts is importable only from apps/worker/src/jobs/purge.ts and mail.ts  [red if: any other file may run a worker definer]', () => {
-    expect(L.confined['packages/db/src/jobs.ts']).toEqual(['apps/worker/src/jobs/purge.ts', 'apps/worker/src/jobs/mail.ts']);
+  it('confined: packages/db/src/jobs.ts is importable only from apps/worker/src/jobs/purge.ts, mail.ts and ledger-verify.ts  [red if: any other file may run a worker definer]', () => {
+    expect(L.confined['packages/db/src/jobs.ts']).toEqual(['apps/worker/src/jobs/purge.ts', 'apps/worker/src/jobs/mail.ts', 'apps/worker/src/jobs/ledger-verify.ts']); // POLY-109 §5.4
   });
   it('reservedLiterals: each worker definer name lives in packages/db/src/jobs.ts alone; cancel_method_hold in packages/auth/src/anchor.ts alone  [red if: a definer name can appear in a second file]', () => {
-    for (const n of ['purge_tx_identity', 'purge_sign_in_record', 'purge_mail_outbox', 'claim_mail', 'arm_hold_cancel', 'mail_sent', 'mail_failed']) expect(L.reservedLiterals[n], n).toEqual(['packages/db/src/jobs.ts']);
+    for (const n of ['purge_tx_identity', 'purge_sign_in_record', 'purge_mail_outbox', 'claim_mail', 'arm_hold_cancel', 'mail_sent', 'mail_failed', 'verify_targets', 'verify_chain']) expect(L.reservedLiterals[n], n).toEqual(['packages/db/src/jobs.ts']);
     expect(L.reservedLiterals.cancel_method_hold).toEqual(['packages/auth/src/anchor.ts']);
   });
 });

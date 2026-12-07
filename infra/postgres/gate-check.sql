@@ -63,7 +63,9 @@ WITH logins AS (
          -- POLY-169 seceng A1.1: no login role calls it; line 25 pins its one caller
          ('app.reset_pending()', 'poly_govern', NULL),
          -- POLY-174: the sign-in service's cap record and the worker's arming
-         ('app.note_new_account_cap(bytea,text)', 'poly_govern', 'poly_auth'), ('app.arm_invitation(uuid,bytea)', 'poly_govern', 'poly_worker')
+         ('app.note_new_account_cap(bytea,text)', 'poly_govern', 'poly_auth'), ('app.arm_invitation(uuid,bytea)', 'poly_govern', 'poly_worker'),
+         -- POLY-109: the ledger check's two definers, the worker's alone
+         ('app.verify_targets()', 'poly_verify', 'poly_worker'), ('app.verify_chain(uuid)', 'poly_verify', 'poly_worker')
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.
@@ -87,7 +89,9 @@ WITH logins AS (
          -- POLY-191: the raw flip, the posted draft's line removal, the link and import checks, the rule audit
          ('app.flip_raw_posted()', 'poly_journal'), ('app.drop_posted_lines()', 'poly_journal'),
          ('app.draft_link_own_entry()', 'poly_journal'), ('app.check_import_entry()', 'poly_journal'),
-         ('app.audit_rule_change()', 'poly_govern')
+         ('app.audit_rule_change()', 'poly_govern'),
+         -- POLY-109: the chain writer and the late-line guard
+         ('app.chain_entry()', 'poly_journal'), ('app.journal_line_chain_guard()', 'poly_journal')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
@@ -100,10 +104,10 @@ WITH logins AS (
          -- POLY-64 K33: the one definer poly_app calls to mint a job grant (RC13: a fresh step-up, kind session)
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)')
 ), member_want(m, r, inh, st, adm) AS (
-  -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the seven definer-owner roles
+  -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the eight definer-owner roles
   -- (inherit false, set true, admin false); poly_backup holds pg_read_all_data (its inherit and set are not compared).
   SELECT 'poly_migrator', r, false, true, false
-  FROM unnest(ARRAY['poly_owner', 'poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal']) r
+  FROM unnest(ARRAY['poly_owner', 'poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal', 'poly_verify']) r
   UNION ALL SELECT 'poly_backup', 'pg_read_all_data', NULL, NULL, false
 ), member_have AS (
   SELECT um.rolname::text AS m, ro.rolname::text AS r,

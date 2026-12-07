@@ -2,9 +2,9 @@
 BEGIN;
 SELECT no_plan();
 
--- the seven C-10 roles own no pg_class row (poly_owner owns tables by design)
+-- the eight C-10 roles own no pg_class row (poly_owner owns tables by design)
 SELECT is((SELECT count(*)::int FROM pg_class c WHERE pg_get_userbyid(c.relowner) IN
-  ('poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal')), 0, 'the seven C-10 roles own no relation');
+  ('poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal', 'poly_verify')), 0, 'the eight C-10 roles own no relation');
 
 -- login roles hold no TRUNCATE, REFERENCES or TRIGGER on any relation outside pg_catalog / information_schema (directly, via PUBLIC, via membership)
 CREATE FUNCTION pg_temp.login_priv_gaps() RETURNS text[] LANGUAGE sql AS $f$
@@ -27,7 +27,7 @@ $f$;
 SELECT is(pg_temp.temp_holders(), '{}'::text[],
   'no poly_* role but the database owner holds TEMP');
 SELECT is((SELECT rolcanlogin FROM pg_roles WHERE rolname = 'poly_owner'), false, 'the database owner poly_owner cannot log in');
-SELECT is((SELECT count(*)::int FROM pg_roles WHERE rolname ~ '^poly_'), 14, 'fourteen poly_* roles are checked (POLY-152: poly_auth)');
+SELECT is((SELECT count(*)::int FROM pg_roles WHERE rolname ~ '^poly_'), 15, 'fifteen poly_* roles are checked (POLY-152: poly_auth; POLY-109: poly_verify)');
 
 -- the installed extensions are exactly plpgsql and the harness's pgTAP, so the extension-member exclusion cannot hide another
 SELECT is((SELECT array_agg(extname::text ORDER BY extname) FROM pg_extension), ARRAY['pgtap', 'plpgsql'], 'extensions are exactly {plpgsql, pgtap}');

@@ -25,6 +25,8 @@ const memberPlants: [string, string, string][] = [
   ['poly_migrator inherits poly_owner', 'GRANT poly_owner TO poly_migrator WITH INHERIT TRUE, SET TRUE', 'membership: poly_migrator holds poly_owner'],
   ['a login role (poly_app) made a member of poly_owner', 'GRANT poly_owner TO poly_app WITH INHERIT FALSE, SET TRUE', 'membership: poly_app holds poly_owner'],
   ['poly_migrator loses poly_journal', 'REVOKE poly_journal FROM poly_migrator', 'membership: poly_migrator does not hold poly_journal'],
+  ['poly_migrator loses poly_verify (POLY-109)', 'REVOKE poly_verify FROM poly_migrator', 'membership: poly_migrator does not hold poly_verify'],
+  ["poly_worker made a member of poly_verify (the verifier's reach, not only its verdict)", 'GRANT poly_verify TO poly_worker WITH INHERIT FALSE, SET TRUE', 'membership: poly_worker holds poly_verify'],
   ['poly_backup loses pg_read_all_data', 'REVOKE pg_read_all_data FROM poly_backup', 'membership: poly_backup does not hold pg_read_all_data'],
 ];
 describe('role membership: the exact pg_auth_members set, each plant run and rolled back in one transaction', () => {

@@ -25,6 +25,8 @@ function hostEnv(): Record<string, string> {
 const FAULTS_THAT_MEAN_WIRING = new Set(['not_set', 'mismatch', 'invalid', 'forbidden', 'secret_in_env']); // not: a secret file that is absent on the runner
 /** S27: a mail file holds exactly one key, MAIL_FROM; the host file does not hold it (provision-check asserts both on the box). */
 const MAIL_ENV = { MAIL_FROM: 'Polycarpic <no-reply@mail.example.com>' };
+/** POLY-109: an alert file holds exactly one key, OPERATOR_ALERT_EMAIL, and only the worker lists it. */
+const ALERT_ENV = { OPERATOR_ALERT_EMAIL: 'ops@example.com' };
 export function notSet(cfg: any, svc: Service, hostExtra: Record<string, string> = {}): string[] {
   const s = cfg.services[svc];
   const env: Record<string, string> = {};
@@ -32,6 +34,7 @@ export function notSet(cfg: any, svc: Service, hostExtra: Record<string, string>
   for (const f of s.env_file ?? []) { // later files override earlier ones, as Compose does
     const path = typeof f === 'string' ? f : f.path;
     if (path.endsWith('mail.env')) Object.assign(env, MAIL_ENV);
+    else if (path.endsWith('alert.env')) Object.assign(env, ALERT_ENV);
     else if (path.endsWith('host.env')) Object.assign(env, hostEnv(), hostExtra);
   }
   return checkConfig(svc, env).filter((p) => FAULTS_THAT_MEAN_WIRING.has(p.fault)).map((p) => `${p.var}:${p.fault}`);

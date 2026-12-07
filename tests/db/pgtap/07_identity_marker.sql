@@ -152,7 +152,7 @@ SELECT matches((SELECT prosrc FROM pg_proc WHERE oid = 'app.audit_membership()':
 -- ---------------------------------------------------------------- R10: no plpgsql for the runtime roles
 SELECT is((SELECT string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',' ORDER BY CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END COLLATE "C")
     FROM pg_language l CROSS JOIN LATERAL aclexplode(l.lanacl) a WHERE l.lanname = 'plpgsql' AND a.privilege_type = 'USAGE' AND a.grantee <> l.lanowner),
-  'poly_authz,poly_govern,poly_graph,poly_journal,poly_owner,poly_purge,poly_rollup,poly_stake', 'R10: USAGE on plpgsql is held by exactly the eight owner roles; PUBLIC absent (mutation: the REVOKE is missing)');
+  'poly_authz,poly_govern,poly_graph,poly_journal,poly_owner,poly_purge,poly_rollup,poly_stake,poly_verify', 'R10: USAGE on plpgsql is held by exactly the nine owner roles (POLY-109: poly_verify); PUBLIC absent (mutation: the REVOKE is missing)');
 SELECT is((SELECT count(*)::int FROM pg_language WHERE laninline <> 0 AND lanname <> 'plpgsql'), 0, 'R10: no other language has an inline handler (no DO in another language)');
 SELECT is((SELECT count(*)::int FROM unnest(ARRAY['poly_app', 'poly_worker', 'poly_operator', 'poly_backup', 'poly_migrator']) r WHERE has_language_privilege(r, 'plpgsql', 'USAGE')), 0, 'R10: no login role can use plpgsql');
 

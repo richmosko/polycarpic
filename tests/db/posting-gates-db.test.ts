@@ -7,6 +7,7 @@ import { fail, openSuper, expectRefused, runAs } from './helpers/ledger';
 import { must, psql } from './helpers/pg';
 import { cardWith, count, custodialOf,draftOf, entry, handDraft, handPost, legs, asUser, one, providerAccountOf, raw, statusOf, world, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
+import { chainOf, headOf } from './helpers/chain';
 import { postEntry } from '../../packages/ledger/src/index.ts';
 
 let db: string;
@@ -29,6 +30,19 @@ describe('a correct hand-written import entry commits (the positive case of ever
     const { entry: id } = await handPost(w, w.manager, [r], legs(w, r));
     expect(statusOf(db, r.id)).toBe('posted');
     expect(draftOf(db, r.id)!.entryId).toBe(id);
+  });
+});
+
+// POLY-109 H10: the hash chain is written by a deferred trigger beside these gates, so an entry a gate refuses leaves no link behind.
+describe('an import entry the database refuses leaves no chain row (POLY-109)', () => {
+  it('a wrong bank amount commits no link and moves no head; the correct entry adds one link  [red if: the chain row outlives a refused commit]', async () => {
+    const r = raw(w);
+    const before = { chain: chainOf(db, w.e), head: headOf(db, w.e) };
+    await refusedAt(handPost(w, w.manager, [r], [{ account: w.cash, amount: '-80.00' }, { account: w.expenses, amount: '80.00' }]), '23514', MISMATCH);
+    expect({ chain: chainOf(db, w.e), head: headOf(db, w.e) }).toEqual(before);
+    const { entry: id } = await handPost(w, w.manager, [r], legs(w, r));
+    expect(chainOf(db, w.e).at(-1)!.entryId).toBe(id);
+    expect(chainOf(db, w.e)).toHaveLength(before.chain.length + 1);
   });
 });
 

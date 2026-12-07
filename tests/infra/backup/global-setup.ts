@@ -5,7 +5,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { collect } from './artifacts.ts';
-import { seedLedger } from './ledger-seed.ts';
+import { chainFault, seedLedger } from './ledger-seed.ts';
 import { PROJECT, sh, teardown, up, type Stack } from './stack.ts';
 import { type Fake, startFake } from './uploader.ts';
 
@@ -40,14 +40,22 @@ export default async function setup() {
     put('P', collect(s, 'premigration')); s.clearSpool();
     // F: a nightly set taken with journal_entry_90_append_only DISABLED in the source (R15: the one source-side fault; its mode must travel through the dump's
     // post-data and the base backup). The trigger is put back to ENABLE ALWAYS before anything else touches the source.
-    // and with an empty public.journal_chain in the source (R15: DR12's tripwire, FAIL DR12 once the table exists)
-    s.superSql('ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_90_append_only; CREATE TABLE public.journal_chain ()');
+    // and with a broken hash chain in each of the two live entities (POLY-109, H33): seed-A's entry 2 reworded (hash_mismatch), seed-B's stored head replaced
+    // (head_mismatch). DR9 sees neither. Both edits are undone, and every trigger re-armed, before anything else touches the source.
+    s.superSql(chainFault(`UPDATE public.journal_entry SET description = 'seed!' WHERE journal_number = 2 AND entity_id = (SELECT id FROM public.entity WHERE name = 'seed-A');
+      UPDATE public.entity_journal_counter SET head_hash = sha256('x') WHERE entity_id = (SELECT id FROM public.entity WHERE name = 'seed-B')`));
+    s.superSql('ALTER TABLE public.journal_entry DISABLE TRIGGER journal_entry_90_append_only');
     try {
       nightly();
       s.superSql('SELECT pg_switch_wal()');
       for (let i = 0; i < 60; i++) { if (s.ls('wal').some((n) => /^wal-\d+-\d+-[0-9A-F]{24}\.age$/.test(n))) { sh('sleep', ['3']); break; } sh('sleep', ['2']); }
       put('F', collect(s, 'dump')); put('WALF', collect(s, 'wal')); s.clearSpool();
-    } finally { s.superSql('ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_90_append_only; DROP TABLE IF EXISTS public.journal_chain'); }
+    } finally {
+      s.superSql('ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_90_append_only');
+      s.superSql(chainFault(`UPDATE public.journal_entry SET description = 'seed' WHERE description = 'seed!';
+        UPDATE public.entity_journal_counter c SET head_hash = (SELECT entry_hash FROM public.journal_chain k WHERE k.entity_id = c.entity_id AND k.journal_number = c.head_number)
+         WHERE c.entity_id = (SELECT id FROM public.entity WHERE name = 'seed-B')`));
+    }
     writeFileSync(join(fx, 'poison'), poison);
     writeFileSync(join(s.dir, 'stack.json'), JSON.stringify(s.info));
     writeFileSync(join(s.dir, 'fake.json'), JSON.stringify({ name: fake.name, nativeUrl: fake.nativeUrl }));

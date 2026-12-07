@@ -28,6 +28,8 @@ export const REGISTRY: readonly SecretRow[] = [
   { var: 'OAUTH_GITHUB_SECRET_FILE', services: ['auth'], required: false, shape: 'line' },
   { var: 'RESEND_API_KEY_FILE', services: ['auth', 'worker'], required: false, shape: 'line' },
   { var: 'MAIL_FROM', services: ['auth', 'worker'], required: false, shape: 'line', secret: false },
+  // POLY-109: where the ledger check's SEV1 goes. Read from the environment at start, never stored in the database.
+  { var: 'OPERATOR_ALERT_EMAIL', services: ['worker'], required: false, shape: 'line', secret: false },
   { var: 'PLAID_SECRET_FILE', services: ['web', 'worker'], required: false, shape: 'line' },
   { var: 'PRICE_API_KEY_FILE', services: ['worker'], required: false, shape: 'line' },
   { var: 'BLS_API_KEY_FILE', services: ['worker'], required: false, shape: 'line' },

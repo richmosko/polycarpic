@@ -265,17 +265,35 @@ scratch_report() {
 # The caller defines `res <PASS|FAIL|SKIP> <id> <text>`, which writes the result line.
 #   ledger_exists <container>                       prints 1 when any of the four ledger tables is in public, else 0
 #   ledger_check <dump|base> <container> <T> [why]  one DR9 line; <T> is the drill start or the --before cutoff (UTC ISO), <why> its name in the L5 text
+#   chain_check <dump|base> <container>             one DR12 line: the hash chain, recomputed by the verifier SQL of THIS checkout
 
 # ---- the ledger checks (POLY-107, security-conditions R15/R15a): DR9 on each restored instance as postgres (RLS does not hide rows), DR12 the hash chain.
 LEDGER_TABLES='journal_entry journal_line ledger_account entity_journal_counter'
-# the ruled triggers, table:name; every one is ENABLE ALWAYS (a superuser in replica mode must be refused too)
-LEDGER_TRIGGERS='journal_entry:journal_entry_05_refuse journal_entry:journal_entry_90_append_only journal_entry:journal_entry_91_no_truncate
-journal_line:journal_line_05_refuse journal_line:journal_line_90_append_only journal_line:journal_line_91_no_truncate
-entity_journal_counter:entity_journal_counter_05_refuse entity_journal_counter:entity_journal_counter_90_append_only entity_journal_counter:entity_journal_counter_91_no_truncate
-ledger_account:ledger_account_05_refuse ledger_account:ledger_account_90_append_only ledger_account:ledger_account_91_no_truncate
-entity:entity_90_journal_counter journal_line:journal_line_10_open_entry journal_entry:journal_entry_10_stamp
-journal_entry:journal_entry_20_lines journal_entry:journal_entry_30_mirror journal_line:journal_line_20_balanced
-ledger_account:ledger_account_40_parent_lock entity:entity_91_seed_chart'
+# every ENABLE ALWAYS trigger in the catalog (POLY-109 §7), <schema>.<table>:<trigger>; tests/db/drill-trigger-list.test.ts holds it equal to pg_trigger
+LEDGER_TRIGGERS='public.journal_entry:journal_entry_05_refuse public.journal_entry:journal_entry_90_append_only public.journal_entry:journal_entry_91_no_truncate
+public.journal_entry:journal_entry_10_stamp public.journal_entry:journal_entry_20_lines public.journal_entry:journal_entry_30_mirror
+public.journal_entry:journal_entry_40_import public.journal_entry:journal_entry_50_chain
+public.journal_line:journal_line_05_refuse public.journal_line:journal_line_90_append_only public.journal_line:journal_line_91_no_truncate
+public.journal_line:journal_line_10_open_entry public.journal_line:journal_line_20_balanced public.journal_line:journal_line_15_chain_guard
+public.entity_journal_counter:entity_journal_counter_05_refuse public.entity_journal_counter:entity_journal_counter_90_append_only
+public.entity_journal_counter:entity_journal_counter_91_no_truncate
+public.ledger_account:ledger_account_05_refuse public.ledger_account:ledger_account_90_append_only public.ledger_account:ledger_account_91_no_truncate
+public.ledger_account:ledger_account_40_parent_lock
+public.entity:entity_90_journal_counter public.entity:entity_91_seed_chart
+public.custodial_account:custodial_account_05_refuse public.custodial_account:custodial_account_90_append_only public.custodial_account:custodial_account_91_no_truncate
+public.provider_connection:provider_connection_50_audit public.provider_connection:provider_connection_91_no_truncate
+public.provider_account:provider_account_50_audit public.provider_account:provider_account_91_no_truncate
+public.raw_transaction:raw_transaction_90_frozen public.raw_transaction:raw_transaction_91_no_truncate public.raw_transaction:raw_transaction_80_change
+public.raw_transaction:raw_transaction_40_import
+app.job_grant:job_grant_91_no_truncate
+public.import_batch:import_batch_91_no_truncate
+public.raw_transaction_payload:raw_transaction_payload_91_no_truncate
+public.draft:draft_10_stamp public.draft:draft_20_own_entry public.draft:draft_40_import public.draft:draft_60_flip public.draft:draft_70_drop_lines
+public.draft:draft_90_frozen public.draft:draft_91_no_truncate
+public.draft_line:draft_line_50_bump_insert public.draft_line:draft_line_50_bump_update public.draft_line:draft_line_50_bump_delete public.draft_line:draft_line_90_frozen
+public.draft_line:draft_line_91_no_truncate
+public.rule:rule_10_stamp public.rule:rule_20_version public.rule:rule_50_audit public.rule:rule_91_no_truncate
+public.journal_chain:journal_chain_05_refuse public.journal_chain:journal_chain_90_append_only public.journal_chain:journal_chain_91_no_truncate'
 # ledger_exists <container>: 1 when any ledger table is in the catalog
 ledger_exists() { # an unreadable catalog counts as "a ledger is there", so a broken instance never reads as an empty one
   local out
@@ -304,16 +322,26 @@ ledger_check() {
   chk L3 "select count(*) from public.entity en where en.purged_at is null and not exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id)" 'L3 %s live entities have no counter row'
   chk L3 "select count(*) from public.entity_journal_counter k join public.entity en on en.id = k.entity_id where en.purged_at is null and k.last_number <> coalesce((select max(journal_number) from public.journal_entry j where j.entity_id = k.entity_id), 0)" 'L3 the counter is not in step with the newest number in %s entities'
   chk L3 "select count(*) from public.entity en where en.purged_at is not null and (exists (select 1 from public.entity_journal_counter k where k.entity_id = en.id) or exists (select 1 from public.journal_entry j where j.entity_id = en.id))" 'L3 %s tombstoned entities hold a counter row or journal rows'
-  k=0; missing=''
-  for t in $LEDGER_TRIGGERS; do
-    want=${t#*:}; tb=${t%%:*}
-    mode=$(q "select coalesce((select tgenabled::text from pg_trigger where tgrelid = 'public.$tb'::regclass and tgname = '$want' and not tgisinternal), 'absent')")
-    case "$mode" in
-      A) k=$((k + 1)) ;;
-      D | O | R | absent) missing="${missing:+$missing, }$tb.$want (mode $mode)" ;;
-      *) unread 4 ;;
-    esac
-  done
+  # L4: ONE query for the whole list (one `docker exec` a trigger cost seconds a check). to_regclass: a missing table reads `absent`, not an
+  # unreadable L4. The answer must be exactly one `<schema.table:trigger>|<mode>` line a listed trigger, in the list's order, each mode a known one:
+  # anything else, a line short or a line over, is "could not be read".
+  k=0; missing=''; n=0; m=''
+  for t in $LEDGER_TRIGGERS; do n=$((n + 1)); m="${m:+$m, }($n, '${t%%:*}', '${t#*:}')"; done
+  local rows row
+  rows=$(q "select v.tb || ':' || v.tg || '|' || coalesce((select tgenabled::text from pg_trigger where tgrelid = to_regclass(v.tb) and tgname = v.tg and not tgisinternal), 'absent') from (values $m) v(i, tb, tg) order by v.i")
+  {
+    for t in $LEDGER_TRIGGERS; do
+      want=${t#*:}; tb=${t%%:*}
+      IFS= read -r row || row=''
+      case "$row" in "$t|"*) mode=${row#"$t|"} ;; *) mode='' ;; esac
+      case "$mode" in
+        A) k=$((k + 1)) ;;
+        D | O | R | absent) missing="${missing:+$missing, }${tb#public.}.$want (mode $mode)" ;;
+        *) unread 4 ;;
+      esac
+    done
+    if IFS= read -r row; then unread 4; fi
+  } <<< "$rows"
   if [ -n "$missing" ]; then part 4 "L4 a ledger trigger is missing or not ENABLE ALWAYS: $missing"; fi
   e=$(q "select count(*) from public.entity where purged_at is null"); entries=$(q "select count(*) from public.journal_entry"); lines=$(q "select count(*) from public.journal_line")
   case "$e/$entries/$lines" in *[!0-9/]* | */ | *//* | /*) part 0 "L0 could not be read" ;; esac
@@ -338,4 +366,36 @@ ledger_check() {
   done
   if [ -n "$bad" ]; then res FAIL DR9 "$inst: $bad; newest entry $newest"
   else res PASS DR9 "$inst: $e entities, $entries entries, $lines lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, $k ledger triggers armed; newest entry $newest$m"; fi
+}
+
+# DR12 (POLY-109 §7): the SQL comes from this checkout and runs as postgres, never the restored database's app.verify_chain, which a tampered dump
+# would carry. search_path is empty, so nothing the restored database holds can stand in for a built-in. Counts and break codes only: no entity id,
+# number or ledger content is printed.
+CHAIN_SQL=$HERE/../packages/ledger/chain/verify-v1.sql
+chain_check() {
+  local inst=$1 c=$2 sql='' ids id out n=0 rows=0 broken=0 entries=0 codes='' verdict count unread="$1: the chain could not be read"
+  # before any psql call, and never a shell error (R9)
+  if [ -f "$CHAIN_SQL" ] && [ -r "$CHAIN_SQL" ]; then sql=$(cat "$CHAIN_SQL" 2> /dev/null) || sql=''; fi
+  if [ -z "$sql" ]; then res FAIL DR12 "$unread (verifier file missing)"; return; fi
+  ids=$(docker exec -i "$c" psql -U postgres -X -tA -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -c "select id from public.entity where purged_at is null order by id") || { res FAIL DR12 "$unread"; return; }
+  for id in $ids; do
+    [[ $id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { res FAIL DR12 "$unread"; return; }
+    n=$((n + 1))
+  done
+  out=$({
+    printf '%s\n' "SET default_transaction_read_only = on;" "SET search_path = '';" "SET TimeZone = 'UTC';" "SET DateStyle = 'ISO, YMD';" "PREPARE dr12(uuid) AS"
+    printf '%s\n;\n' "$sql" # the file has no semicolon; the newline keeps a closing comment from swallowing this one
+    for id in $ids; do printf "EXECUTE dr12('%s');\n" "$id"; done
+  } | docker exec -i "$c" psql -U postgres -X -tAq -v ON_ERROR_STOP=1 -d "${LEDGER_DB:-polycarpic}" -f -) || { res FAIL DR12 "$unread"; return; }
+  # one row per live entity: <entity_id>|<verdict>|<journal_number>|<entries>; anything else is unreadable, never a pass
+  while IFS='|' read -r id verdict _ count; do
+    [ -n "$id" ] || continue
+    [[ $verdict =~ ^[a-z_]+$ && $count =~ ^[0-9]+$ ]] || { res FAIL DR12 "$unread"; return; }
+    rows=$((rows + 1)); entries=$((entries + count))
+    if [ "$verdict" != ok ]; then broken=$((broken + 1)); codes="$codes$verdict"$'\n'; fi
+  done <<< "$out"
+  if [ "$rows" != "$n" ]; then res FAIL DR12 "$unread"; return; fi
+  if [ "$broken" = 0 ]; then res PASS DR12 "$inst: $n entities, $entries entries chained and verified"; return; fi
+  codes=$(printf '%s' "$codes" | sort | uniq -c | awk '{ printf "%s%s x%d", sep, $2, $1; sep = ", " }')
+  res FAIL DR12 "$inst: $broken of $n entities break ($codes)"
 }

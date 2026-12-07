@@ -12,6 +12,7 @@ import { pgmod } from './helpers/second-step';
 import { ID, seedTenancy, type Seed } from './helpers/tenancy';
 import { sessionWithHandle, tenantBy } from './helpers/handle';
 import { seedAccount, seedBatch, seedConnection, seedRaw } from './helpers/import';
+import { postEntry, seedAccounts, type LedgerFx } from './helpers/ledger';
 import { tryIssue, tryOffer, tryWithdraw, uncapInstanceMail } from './helpers/offers';
 
 const SID = '22222222-2222-4222-8222-222222222222';
@@ -77,6 +78,9 @@ beforeAll(async () => {
   S = await seedTenancy({ db, tenant, q, provisionPerson });
   E = S.entity;
   F = S.otherEntity;
+  // POLY-109: the journal-chain-read row probes E, so E holds one posted entry (its chain row is written at commit).
+  const books = seedAccounts(db, E, 'mx');
+  await tenant(ID.owner, (tx) => postEntry({ q } as unknown as LedgerFx, tx, E, [{ account: books.cash, amount: '1.0000' }, { account: books.sales, amount: '-1.0000' }]));
   // POLY-64: the import matrix rows (read-raw-payload, upload-csv-ofx, link-connection) probe E, so E holds a connection (linked by the manager), an
   // account, a batch, a raw row and its payload. Without them an `allow` select would read 0 rows and the probe could not tell allow from deny.
   const conn = seedConnection(db, E, ID.manager);

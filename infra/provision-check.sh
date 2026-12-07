@@ -188,7 +188,7 @@ secret_root "$ETC/secrets" "$PROD_SERVICES host"
 secret_root "$ETC/staging-secrets" "$STAGING_SERVICES"
 while IFS= read -r f; do
   case "$f" in
-    "$ETC/host.env" | "$ETC/staging-host.env" | "$ETC/mail.env" | "$ETC/staging-mail.env" | "$ETC/edge.env" | "$ETC/allowed_signers" | "$ETC/age-recipients.txt") ;;
+    "$ETC/host.env" | "$ETC/staging-host.env" | "$ETC/mail.env" | "$ETC/staging-mail.env" | "$ETC/prod-alert.env" | "$ETC/staging-alert.env" | "$ETC/edge.env" | "$ETC/allowed_signers" | "$ETC/age-recipients.txt") ;;
     "$ETC/ops.conf") # world-readable by design, so it may hold only the bucket name and the endpoint URL
       if [ ! -s "$f" ] || grep -qvE '^(B2_BUCKET=[a-z0-9-]{6,50}|B2_S3_ENDPOINT=https://s3\.[a-z0-9-]+\.backblazeb2\.com)$' "$f" 2> /dev/null; then h6="$h6 $f holds a line other than B2_BUCKET=<name> or B2_S3_ENDPOINT=<url>;"; fi ;;
     *) h6="$h6 $f is world-readable;" ;;
@@ -530,7 +530,14 @@ for f in host.env staging-host.env; do
     [ -n "$dom" ] && [ "${addr##*@}" = "mail.$dom" ] || h10="$h10 $mailf MAIL_FROM is '${mf}' (want an address under mail.${dom:-<domain>});"
   fi
 done
-report H10 "host.env files" "$h10" "edit the file: host.env keeps only TLS_MODE, PUBLIC_ORIGIN, POLY_INSTANCE, the mail file only MAIL_FROM (secrets live under $ETC/secrets), or rerun provision.sh --stage host"
+# the operator's alert address (POLY-109): a release cannot deploy without the file, and a bad value is refused by the worker's check-config
+for f in prod-alert.env staging-alert.env; do
+  p=$ETC/$f
+  if [ ! -f "$p" ]; then h10="$h10 $p is missing (rerun the host stage with --alert-email);"; continue; fi
+  [ "$(stat -c '%a %u:%g' "$p")" = "644 0:0" ] || h10="$h10 $p is $(stat -c '%a %u:%g' "$p") (want 644 0:0);"
+  [ "$(wc -l < "$p")" -eq 1 ] && grep -qxE 'OPERATOR_ALERT_EMAIL="[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+"' "$p" || h10="$h10 $p must be one line, OPERATOR_ALERT_EMAIL=\"<one address>\";"
+done
+report H10 "host.env files" "$h10" "edit the file: host.env keeps only TLS_MODE, PUBLIC_ORIGIN, POLY_INSTANCE, the mail file only MAIL_FROM, the alert file only OPERATOR_ALERT_EMAIL (secrets live under $ETC/secrets), or rerun provision.sh --stage host"
 
 # ------------------------------------------------------------------ H11 age recipients
 h11=''

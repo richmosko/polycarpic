@@ -457,6 +457,10 @@
         {
           "path": "/etc/polycarpic/staging-mail.env",
           "required": true
+        },
+        {
+          "path": "/etc/polycarpic/staging-alert.env",
+          "required": true
         }
       ],
       "environment": {

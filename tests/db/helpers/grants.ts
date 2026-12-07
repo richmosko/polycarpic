@@ -89,6 +89,9 @@ export const IMPORT_GRANTS = [
 /** POLY-191 D29, seceng D4: the rule audit trigger is poly_govern's own function; EXECUTE is granted to no other role. */
 export const POSTING_GRANTS = ['poly_govern routine app.audit_rule_change() [EXECUTE]'];
 
+/** POLY-109 (ruling §5.3): what 0042 adds to the three snapshotted roles. poly_verify's own reach is pinned in ledger-chain-grants.test.ts. */
+export const CHAIN_GRANTS = ['poly_worker routine app.verify_chain(uuid) [EXECUTE]', 'poly_worker routine app.verify_targets() [EXECUTE]'];
+
 export const RESET_CODE_GRANTS = [
   'poly_govern column app.reset_code.attempts [UPDATE]',
   'poly_govern column app.reset_code.confirmed_session_id [UPDATE]',

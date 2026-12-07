@@ -154,3 +154,37 @@ export const roleOfferMail = (o: { inviterName: string; entityName: string; role
     ].join('\n\n'),
   };
 };
+
+/**
+ * POLY-109: the owners' notice that a ledger's hash chain no longer matches (SEV1). The entity's name goes through the offer mails' rule;
+ * otherwise only the fixed break code and a journal number, never anything from the books.
+ */
+export const ledgerChainBreakMail = (o: { entityName: string; code: string; journalNumber: string | number | null }): Body => {
+  const entity = mailedName(o.entityName, 'an entity').name;
+  const where = o.journalNumber === null ? '' : `, journal entry number ${o.journalNumber}`;
+  return {
+    subject: 'A ledger check failed on your Polycarpic books',
+    text: [
+      `Polycarpic checked the posted history of ${entity} and it no longer matches the record kept of it (code ${o.code}${where}).`,
+      'The books may have been changed outside Polycarpic, or the database may be damaged. Do not rely on them until this is explained.',
+      'Contact the person who runs Polycarpic at once, by a phone number or in person, not by replying to this email.',
+    ].join('\n\n'),
+  };
+};
+
+export interface ChainFailure {
+  entityId: string;
+  /** A break code, or 'unreadable'. */
+  verdict: string;
+  journalNumber: string | null;
+}
+/** POLY-109: the operator's alert. Entity ids, codes, journal numbers and counts only: no name, no address. `counts` null: no list of entities. */
+export const ledgerVerifyAlertMail = (o: { counts: { live: number; ok: number; broken: number; unreadable: number } | null; failures: readonly ChainFailure[] }): Body => ({
+  subject: 'Polycarpic SEV1: ledger chain check failed',
+  text: o.counts === null
+    ? 'The ledger chain check could not read the list of entities. Nothing was verified.'
+    : [
+        `Live entities: ${o.counts.live}. Verified: ${o.counts.ok}. Broken: ${o.counts.broken}. Could not be checked: ${o.counts.unreadable}.`,
+        o.failures.map((f) => `${f.entityId} ${f.verdict} journal ${f.journalNumber ?? '-'}`).join('\n'),
+      ].join('\n\n'),
+});

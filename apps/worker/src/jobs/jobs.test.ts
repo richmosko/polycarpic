@@ -83,11 +83,12 @@ describe('R5.2 the schedule: each job runs at start, then every interval, and ne
 });
 
 describe('R5.2 the job table', () => {
-  it('purge.tx_identity every 15 min, purge.sign_in_record and purge.mail_outbox daily, mail.drain every 30 s, import_poll hourly  [red if: an interval is wrong or a job is missing]', async () => {
+  it('purge.tx_identity every 15 min, purge.sign_in_record and purge.mail_outbox daily, mail.drain every 30 s, import_poll hourly, ledger.verify weekly  [red if: an interval is wrong or a job is missing]', async () => {
     const { buildJobs } = await index();
     const jobs = buildJobs({ mailer: sink(), origin: 'https://app.qa.test', log: logger() });
     expect(Object.fromEntries(jobs.map((j: any) => [j.name, j.everyMs]))).toEqual({
       'purge.tx_identity': 15 * 60_000, 'purge.sign_in_record': 86_400_000, 'purge.mail_outbox': 86_400_000, 'import_poll': 3_600_000, 'mail.drain': 30_000,
+      'ledger.verify': 7 * 86_400_000,
     });
   });
   it('each purge job calls exactly its own definer wrapper, once, and reports the count  [red if: a job calls the wrong purge, or none]', async () => {
@@ -120,6 +121,22 @@ const drain = async (rows: any[], mailer = sink(), extra: Record<string, unknown
   const r = await drainMail({ mailer, origin, ...extra });
   return { r, mailer };
 };
+
+// POLY-109: the owners' SEV1 mail goes through the same outbox.
+describe('mail.drain: a ledger_chain_break row', () => {
+  it('sends one mail to the owner, naming the entity and the journal number, and marks it sent  [red if: the kind is unknown to the worker, so the owner never hears]', async () => {
+    const payload = { entity_id: '00000000-0000-4000-8000-0000000109a1', entity_name: 'Mosko Trust', code: 'hash_mismatch', journal_number: 214 };
+    const { r, mailer } = await drain([row('ledger_chain_break', payload)]);
+    expect(r).toEqual({ sent: 1, failed: 0 });
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0].to).toBe('owner@qa.test');
+    expect(mailer.sent[0].subject.length).toBeGreaterThan(0);
+    expect(mailer.sent[0].text).toContain('Mosko Trust');
+    expect(mailer.sent[0].text).toMatch(/214/);
+    expect(db.mailSent).toHaveBeenCalledTimes(1);
+    expect([db.armHoldCancel.mock.calls.length, db.armInvitation.mock.calls.length]).toEqual([0, 0]);
+  });
+});
 
 describe('R5.2 mail.drain: one row, one mail', () => {
   it('a held method_added row: mints a 32-byte token, arms its sha256, sends one mail with the cancel link in the fragment, then marks it sent  [red if: the link is not the armed token, or sent before armed]', async () => {

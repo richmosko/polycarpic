@@ -3,7 +3,7 @@
 // journal-counter-read (entity_journal_counter, security-conditions R9): viewer, manager, owner allow; the outsider sees none.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
-import { ledgerFixture, type LedgerFx } from './helpers/ledger';
+import { ID, ledgerFixture, postEntry, seedAccounts, type LedgerFx } from './helpers/ledger';
 import { activeRows, checkProbe, coverageGaps, exemptions, loadMatrix, runAs, runnableEntries, type Actor, type Fixture } from './helpers/matrix';
 
 let f: LedgerFx;
@@ -36,8 +36,13 @@ describe('the rows exist as ruled, are active, and carry probes', () => {
 });
 
 describe('the probes, as viewer, manager, owner and outsider', () => {
-  for (const id of ['post-split-group-correct', 'journal-counter-read']) {
-    // Mutant: a policy or a trigger that lets the viewer or the outsider post, or hides the counter from a member.
+  // POLY-109: the chain has a row only once something is posted.
+  beforeAll(async () => {
+    const a = seedAccounts(f.db, f.S.entity, 'mx');
+    await f.tenant(ID.owner, (tx) => postEntry(f, tx, f.S.entity, [{ account: a.cash, amount: '1.0000' }, { account: a.sales, amount: '-1.0000' }]));
+  });
+  for (const id of ['post-split-group-correct', 'journal-counter-read', 'journal-chain-read']) {
+    // Mutant: a policy or a trigger that lets the viewer or the outsider post, or hides the counter or the chain from a member.
     it(`${id}: every actor gets the cell the row promises`, async () => {
       const r = rowOf(id)!;
       const bad: string[] = [];

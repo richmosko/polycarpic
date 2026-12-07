@@ -571,7 +571,8 @@
      "entrypoint": null,
      "env_files": [
       "/etc/polycarpic/host.env",
-      "/etc/polycarpic/mail.env"
+      "/etc/polycarpic/mail.env",
+      "/etc/polycarpic/prod-alert.env"
      ],
      "image": "app",
      "keys": [
@@ -933,7 +934,8 @@
      "entrypoint": null,
      "env_files": [
       "/etc/polycarpic/staging-host.env",
-      "/etc/polycarpic/staging-mail.env"
+      "/etc/polycarpic/staging-mail.env",
+      "/etc/polycarpic/staging-alert.env"
      ],
      "image": "app",
      "keys": [

@@ -193,3 +193,39 @@ describe('POLY-146: the operator service in the config registry', () => {
     expect(m.REGISTRY.find((r: any) => r.var === 'AUTH_SECRET_FILE').services).toEqual(['auth']);
   });
 });
+
+// POLY-109 ruling §5.5 (R10): a SEV1 with no recipient is silent, so a staging or production worker needs the operator's address.
+describe('POLY-109: OPERATOR_ALERT_EMAIL', () => {
+  let mod: any;
+  const load = async () => (mod ??= await import(join(ROOT, 'packages/config/src/index.ts')));
+  const faults = async (appEnv: string, value: string | undefined) =>
+    (await load()).checkConfig('worker', good('worker', { APP_ENV: appEnv, OPERATOR_ALERT_EMAIL: value }))
+      .filter((p: any) => p.var === 'OPERATOR_ALERT_EMAIL').map((p: any) => [p.fault, p.message]);
+  const NOT_SET = [['not_set', 'OPERATOR_ALERT_EMAIL is not set']];
+  const INVALID = [['invalid', 'OPERATOR_ALERT_EMAIL must be one email address']];
+
+  it('it is a plain worker-only variable, not a secret  [red if: web or auth can read it, or it is treated as a secret file]', async () => {
+    const row = (await load()).REGISTRY.find((r: any) => r.var === 'OPERATOR_ALERT_EMAIL');
+    expect(row).toMatchObject({ var: 'OPERATOR_ALERT_EMAIL', services: ['worker'], required: false, shape: 'line', secret: false });
+  });
+  for (const appEnv of ['staging', 'production']) {
+    it(`${appEnv}: missing or empty is not_set; one address passes  [red if: the worker starts with nobody to tell]`, async () => {
+      expect(await faults(appEnv, undefined)).toEqual(NOT_SET);
+      expect(await faults(appEnv, '')).toEqual(NOT_SET);
+      expect(await faults(appEnv, 'ops@example.com')).toEqual([]);
+    });
+    it(`${appEnv}: anything but one address is invalid, a header injection included  [red if: a list or a second header reaches the To field]`, async () => {
+      for (const bad of ['ops', 'ops@', '@example.com', 'a@example.com,b@example.com', 'a@example.com b@example.com', 'a@example.com; b@example.com', 'a@example.com\r\nBcc: x@evil.test', 'a@example.com\n', ' a@example.com']) {
+        expect(await faults(appEnv, bad), JSON.stringify(bad)).toEqual(INVALID);
+      }
+    });
+  }
+  it('development needs none  [red if: a developer cannot start the worker]', async () => {
+    expect(await faults('development', undefined)).toEqual([]);
+  });
+  it('the worker entrypoint prints the line and exits 1 in staging  [red if: check-config does not run the check]', () => {
+    const r = run('worker', ['check-config'], good('worker', { APP_ENV: 'staging', PLAID_ENV: 'sandbox' }));
+    expect(r.code, r.text).toBe(1);
+    expect(r.err).toContain('check-config: OPERATOR_ALERT_EMAIL is not set');
+  });
+});

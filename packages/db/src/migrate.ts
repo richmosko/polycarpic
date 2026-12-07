@@ -11,10 +11,10 @@ export { MigrateRefusal, type JournalEntry } from './journal.ts';
 
 export const ROLES = [
   'poly_owner', 'poly_migrator', 'poly_app', 'poly_worker', 'poly_authz', 'poly_purge',
-  'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal', 'poly_backup',
+  'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal', 'poly_verify', 'poly_backup',
 ] as const;
 
-const MIGRATOR_MEMBERSHIPS = ['poly_owner', 'poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal'];
+const MIGRATOR_MEMBERSHIPS = ['poly_owner', 'poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal', 'poly_verify'];
 
 export interface MigrateOptions {
   /** The DATABASE_* settings (user poly_migrator). */
@@ -40,7 +40,7 @@ async function assertRoles(client: pg.Client): Promise<void> {
   const have = new Set(res.rows.map((r) => r.rolname as string));
   const missing = ROLES.filter((r) => !have.has(r));
   if (missing.length) throw new MigrateRefusal('roles-missing', `roles missing (run sql/roles.sql as a superuser): ${missing.join(', ')}`);
-  // poly_migrator's memberships are exactly poly_owner + the seven definer owners, INHERIT FALSE, SET TRUE, no ADMIN (R1, C-85).
+  // poly_migrator's memberships are exactly poly_owner + the eight definer owners, INHERIT FALSE, SET TRUE, no ADMIN (R1, C-85).
   const mem = await client.query(
     `SELECT r.rolname, m.inherit_option, m.set_option, m.admin_option FROM pg_auth_members m
        JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = 'poly_migrator' ORDER BY r.rolname`,
@@ -52,7 +52,7 @@ async function assertRoles(client: pg.Client): Promise<void> {
   }
   // First, so a grant of poly_owner TO poly_backup is named backup-acl, not as a stray member of poly_owner.
   await assertBackupRole(client);
-  // The reverse direction (SecEng M-2): poly_owner and the seven have no member but poly_migrator. roles.sql only adds
+  // The reverse direction (SecEng M-2): poly_owner and the eight have no member but poly_migrator. roles.sql only adds
   // grants, so drift on a live box is caught here.
   const stray = await client.query(
     `SELECT u.rolname AS member, r.rolname AS role FROM pg_auth_members m

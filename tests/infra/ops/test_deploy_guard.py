@@ -129,6 +129,12 @@ CASES = [
     ("auth naming prod's mail.env in staging", raw_only(svc("auth", env_file=[S_HOST, "/etc/polycarpic/mail.env"])), "env"),
     ("a third file on worker", raw_only(svc("worker", env_file=[S_HOST, S_MAIL, "/etc/polycarpic/extra.env"])), "env"),
     ("a duplicate on auth", raw_only(svc("auth", env_file=[S_HOST, S_HOST, S_MAIL])), "env"),
+    # POLY-109: OPERATOR_ALERT_EMAIL's file is listed by the worker alone, always, and required
+    ("worker without its alert file", raw_only(svc("worker", env_file=[S_HOST, S_MAIL])), "env"),
+    ("worker with the alert file not required", raw_only(svc("worker", env_file=[S_HOST, S_MAIL, {"path": "/etc/polycarpic/staging-alert.env", "required": False}])), "env"),
+    ("worker naming prod's alert file in staging", raw_only(svc("worker", env_file=[S_HOST, S_MAIL, "/etc/polycarpic/prod-alert.env"])), "env"),
+    ("the alert file on auth", raw_only(svc("auth", env_file=[S_HOST, S_MAIL, "/etc/polycarpic/staging-alert.env"])), "env"),
+    ("the alert file on web", raw_only(svc("web", env_file=[S_HOST, "/etc/polycarpic/staging-alert.env"])), "env"),
     ("required: false on web", raw_only(svc("web", env_file=[{"path": S_HOST, "required": False}])), "env"),
     ("a relative path on web", raw_only(svc("web", env_file=["staging-host.env"])), "env"),
     ("a .. path resolving to the allowed one", raw_only(svc("web", env_file=["/etc/polycarpic/../polycarpic/staging-host.env"])), "env"),
