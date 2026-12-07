@@ -29,6 +29,7 @@ const iso = (column: string) => sql.raw(`to_char(${column} AT TIME ZONE 'UTC', '
 const money = (amount: string): string => decimalOf(scaled(amount)!);
 /** The length a bank text is cut to, as the ledger takes it. */
 export const BANK_TEXT_MAX = 500;
+const REFERENCE_MAX = 200;
 const payeeOf = (payee: string): string => cleanBankText(payee, BANK_TEXT_MAX);
 
 /**
@@ -166,7 +167,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       rule,
       proposal,
       ready,
-      bank: { description: payee, reference: r.provider_txn_id, importedAt: r.imported_at },
+      bank: { description: payee, reference: r.provider_txn_id === null ? null : cleanBankText(r.provider_txn_id, REFERENCE_MAX) || null, importedAt: r.imported_at },
     };
   });
 }

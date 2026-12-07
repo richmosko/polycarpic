@@ -39,6 +39,7 @@ const BY_MESSAGE: Mapped[] = [
   ['42501', whole('a posted draft is frozen'), 'already_posted', 'G4', 'already_posted'],
   ['42501', whole('a posted raw transaction is frozen'), 'already_posted', 'G4', 'already_posted'],
   ['42501', whole('new row violates row-level security policy for table "draft"'), 'gate_failed', 'G6', 'not_manager'],
+  ['42501', whole('new row violates row-level security policy for table "draft_line"'), 'gate_failed', 'G6', 'not_manager'],
   ['54000', whole('rule limit reached'), 'rule_limit_reached'],
 ];
 
