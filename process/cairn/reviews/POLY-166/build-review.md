@@ -66,3 +66,13 @@ Security answer: **this is not a leak, and the exemption must not be widened to 
 ## SECURITY doc
 
 I will edit after the final verdict, per my conditions §4 as updated in `ruling-review.md`. No R- entry is needed.
+
+## Follow-up: Addendum 4 and the e2e seeds (branch at 9d292257 / 449f8d90)
+
+**Addendum 4 (create the Person, return `personId: null`): agree, no objection.** A held user gets an empty own Person with their founder seat, the same row every user gets on first sign-in. The seat passes `membership_05` through the one-argument exemption: the user's own entity, no other member, no invitation. Nothing is seated on a shared entity, no data is written, and the lock hides the row until enrolment (R1, pending reset). It reaches nothing a password-only holder could use. Keeping the throw when `own_person_present()` is false is right: an insert that wrote nothing is still a fault.
+
+**Fourth condition (held users made by the real reset path): met except for `rita`.**
+- Met. `serve.ts:81-85` and `viewer-gate.spec.ts:170-172, 222-224, 273-275` make held users with `polycarpic cli user reset-mfa` as `poly_operator` (`reset-fixtures.ts` `operatorReset`), after `ownPerson`. That is the real path: factors deleted, sessions revoked, outbox notice, audit row, and the reset row from the definer.
+- Not met: `rita` (`passkey-fixtures.ts:51-53`) is still a reset row written by a superuser. For the lock alone she is a faithful stand-in: she never enrolled, so `second_step_at` is NULL and the reset row is all `seat_locked` reads. Her spec (`setup-dialog-states.spec.ts:100`) is titled "after an operator reset", though, and the real path is already built.
+- The fix: make her by `operatorReset('rita@e2e.test')` in `serve.ts`, before her sign-in. Her code goes through the existing `resetCodes` map, and the spec reads it instead of `READ_OUT`.
+- I ask for it before the PR. It is not a security fault, so if the lead prefers to file it, the verdict does not hang on it.
