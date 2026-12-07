@@ -149,3 +149,7 @@ Left to CI: image, provision, backup job, deploy-real.
 ### @team-lead — 2026-12-06
 
 PR opened: https://github.com/richmosko/polycarpic/pull/201. Awaiting Validate. The Principal's answer on SECURITY R-39 (posting limits in memory) is pending.
+
+### @team-lead — 2026-12-06
+
+Principal's decision 16 (2026-12-07 UTC), SECURITY R-39: option A. The posting routes' rate limits are counted in the web process's memory and reset on a restart; the Principal accepts that under R-39. Reach as put to them: only an account already acting as manager or owner, one fresh minute's allowance per restart, every post still checked at commit and recorded under its name. Options not taken: record it as an open finding, or build database-held counters in this loop. seceng's first edit (03bfaf6f) had widened R-39 under the 2026-12-02 signature before the question was asked; corrected at 37c73649 with both dates.
