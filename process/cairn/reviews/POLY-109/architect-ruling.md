@@ -445,7 +445,7 @@ With the widest values, `999/999 not verified in 8d (oldest 2026-11-20 18:40Z)` 
 
 §2's `PRIMARY KEY (entity_id, journal_number)` tripped pgTAP 02's `pk_not_uuid` check (C-18). The key changes; the columns do not. §2's `journal_chain` constraints become:
 - `journal_chain_pkey PRIMARY KEY (entry_id)`, a uuid that is already NOT NULL and the entry's own id. It replaces `journal_chain_entity_id_journal_number_pk`.
-- `journal_chain_entity_id_journal_number_key UNIQUE (entity_id, journal_number)`, the chain's order, still one link per number per entity.
+- `journal_chain_entity_number_key UNIQUE (entity_id, journal_number)`, the chain's order, still one link per number per entity.
 - `journal_chain_entry_id_key UNIQUE (entry_id)` is dropped, because the primary key covers it.
 - The FKs, the CHECKs, `alg_version` and "no default on any column" are unchanged.
 
@@ -454,7 +454,8 @@ The change goes in 0041 (unmerged, so no deployed database carries the old key),
 **Ruled texts:**
 - §4.2 step 2 (`journal entry <id> is already chained`, 23505) stays as it is. `chain_entry` raises it from its own lookup before the insert, so it names no constraint.
 - H9's text list and no other text in this ruling names a `journal_chain` constraint, so nothing else changes.
-- A duplicate that reaches the insert without that check (a superuser write) now fails on `journal_chain_pkey` or on the new unique key. No test asserts either name.
+- A second chain row for one entry, inserted directly without that check, is refused by `journal_chain_pkey` (23505); qa's new case asserts that SQLSTATE and the constraint name. A second row for one `(entity_id, journal_number)` is refused by `journal_chain_entity_number_key` (23505).
+- Nothing else names the old key: no ON CONFLICT, no 23505 text; 0042, `verify-v1.sql`, the backfill and `head()` are unchanged.
 - ARCH §3.4's purge note ("its key points at the entry") becomes literally true; the ARCH text does not change.
 
 **Unchanged:**
