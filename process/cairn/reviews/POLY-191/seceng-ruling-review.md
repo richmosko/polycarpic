@@ -133,17 +133,22 @@ Condition 4: **one predicate, tested so a pick cannot pass.**
 - The Transactions page takes its entity from the layout's `resolveEntity`, which chooses only among the caller's own entities. A foreign entity is never current, so no 404 arises. The rule is "nothing of that entity, anywhere".
 - X is an entity the test user does not belong to. X is seeded with a raw row, a draft with a line, a posted row and a rule.
 - **Tests:**
-  - (a) **A user with no memberships** loads `/transactions?entity=<X>`, with the entity hint cookie also set to X:
+  - (a) **No current entity.** The web gives every signed-in user a Person entity, so this case is tested at the layout load, in the db load test: the real layout and page loads run with no hooks, for a user with no memberships, with `entity=<X>` in the URL and the hint set to X. `data.review` is exactly `null`, not an empty object or empty lists, and (c) holds.
+  - (a2) **Through the running server, a user whose only entity is an empty Person** loads `/transactions?entity=<X>`, with the hint cookie set to X:
     - status 200;
-    - `data.review` is exactly `null`, not an empty object or empty lists.
-  - (b) **A member of entity A only**, with the same URL and cookie:
+    - the current entity is her Person;
+    - `forReview`, `posted` and `accounts` hold only her Person's own rows: none, apart from the Person's own chart accounts;
+    - `counts` are `{forReview: 0, posted: 0}`.
+  - (b) **A member of her own Person A only, which has its own bank row**, with the same URL and cookie:
     - status 200;
     - the current entity is A;
     - every `forReview` and `posted` row, every account in `accounts` and every rule belongs to A;
     - `counts` equal A's own counts.
-  - (c) **In both cases, nothing of X appears in the serialized response** (the page's `__data.json`, and the HTML):
+  - (c) **In every case, nothing of X appears in the serialized response** (the page's `__data.json`, and the HTML):
     - X's entity id;
     - its raw row id and payee;
     - its draft line's account id and path;
     - its rule id and pattern.
-  - (d) **Adding `&posted=<X's posted raw id>`** changes nothing in (a) to (c).
+  - (d) **Adding `&posted=<X's posted raw id>`** changes nothing in (a), (a2), (b) and (c).
+
+**Ruling addendum 13 (row order) read at 3cf0f72e: no security condition.** Both orders read only stored columns of rows the caller already gets, under the same RLS and entity filter. The window runs over the entity's own posted rows. No hidden value orders the list, so the order discloses nothing, and a random id only breaks ties. A Posted amendment comes back for the final review.
