@@ -147,6 +147,8 @@
   const chosenPath = $derived(one ? (pathOf.get(one.account) ?? null) : null);
 </script>
 
+{#snippet bankDate()}<span class="icon icon-sm"><Icon name="lock" class="" /></span>{longDate(first.postedDate)}{/snippet}
+
 {#snippet viewerNote()}
   <div class="auth-note"><span class="icon"><Icon name="eye" class="" /></span><span>You can view drafts in {entity}. A manager or owner reviews and posts them.</span></div>
 {/snippet}
@@ -242,8 +244,16 @@
           {#if !canPost}{@render viewerNote()}{/if}
           <div class="cl-fields">
             <div class="field">
-              <span class="field-label" id="f-date-l">Date</span>
-              <div class="input input-readonly" role="textbox" aria-readonly="true" aria-labelledby="f-date-l"><span class="icon icon-sm"><Icon name="lock" class="" /></span>{longDate(first.postedDate)}</div>
+              {#if canPost}
+                <span class="field-label" id="f-date-l">Date</span>
+                <div class="input input-readonly" role="textbox" aria-readonly="true" aria-labelledby="f-date-l">{@render bankDate()}</div>
+              {:else}
+                <!-- A viewer's dialog has no fields: the date is a label and its value. -->
+                <dl>
+                  <dt class="field-label">Date</dt>
+                  <dd class="input input-readonly">{@render bankDate()}</dd>
+                </dl>
+              {/if}
               <div class="row-meta">The bank date. Every line posts on it.</div>
             </div>
             <div class="field">
