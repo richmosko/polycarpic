@@ -312,6 +312,19 @@ assumes; the founder seat passes `membership_05` through the 1-argument exemptio
 finds no row, call `app.own_person_present()`: true → `{ personId: null, created: true }`; false → throw as today (an insert that
 wrote nothing is still a fault). Not skipping: a skipped insert would leave the user with no Person after enrolment until a later
 request, and two code paths for one invariant.
-Test (qa, red first): a pending-reset user with no Person row requests `/settings/second-step` → 200; afterwards exactly one entity
-row with `self_user_id` = that user (read as superuser); the unit test of `provisionPerson` covers `{ personId: null, created: true }`
-and the throw when `own_person_present()` is false.
+- **Cause, confirmed from the code:** the INSERT passes `entity_insert` (0003:261) and the founder seat passes `membership_05` through
+  `own_person_exempt(uuid)` (no other member); the read-back goes through `entity_select` → `visible_entities` → `seat_locked`, which
+  is true under `reset_pending` (0043:61-62), so the row is hidden and `index.ts:49` throws; the transaction rolls back, so the next
+  request repeats it. The frontend run's reading (`frontend-166-e2e-changes.md`) is right.
+- **Real paths to "reset pending, no Person":** every account the sign-in service creates gets its Person in the sign-up transaction
+  (`packages/auth/src/user-hooks.ts:111`, `provisionOwnPerson`, since POLY-152, 2026-11-17) [code]; a purged Person keeps its row,
+  so `own_person_present()` is true. What is left: an account created before POLY-152 that never made a web request, then reset;
+  and fixtures that create users outside the service [code for both kinds; whether such an account exists on staging is unknown].
+  Rare, but the outcome is a lock-out with no way to enrol, so it is fixed in this loop.
+- **Who builds:** backend-lead, `packages/tenancy/src/index.ts` only, after qa's red sha.
+- **Test (qa, red first), at the database level** (frontend's fixtures now give those users a Person): in `tests/db/per-entity-lock.test.ts`,
+  a user with no Person row and a reset made by `reset_second_step` as `poly_operator`; under that user's session marker call
+  `provisionPerson` → `{ personId: null, created: true }`, no throw; afterwards exactly one `entity` row with `self_user_id` = that
+  user (superuser read), and a second call returns `{ personId: null, created: false }`. Red on the current code with the message
+  `provisionPerson: the Person is not visible after insert`. A unit case in `packages/tenancy` for the throw when
+  `own_person_present()` is false. In `locked-routes.test.ts`, the same user's `/settings/second-step` → 200 (T17 extended).
