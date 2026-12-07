@@ -26,12 +26,12 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
       log.info('posting.bulk', {
         entity_id: entityId,
         requested: results.length,
-        posted: count('posted'),
-        changed: count('changed'),
-        already_posted: count('already_posted'),
-        needs_review: count('needs_review'),
-        not_attempted: count('not_attempted'),
-        failed: count('failed'),
+        count_posted: count('posted'),
+        count_changed: count('changed'),
+        count_already_posted: count('already_posted'),
+        count_needs_review: count('needs_review'),
+        count_not_attempted: count('not_attempted'),
+        count_failed: count('failed'),
       });
       return reply(200, { results });
     } catch (e) {
