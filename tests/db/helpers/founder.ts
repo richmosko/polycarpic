@@ -189,6 +189,21 @@ export async function enrol(db: string, user: string): Promise<void> {
 }
 export const enrolled = (db: string, user: string): boolean => must(`SELECT (second_step_at IS NOT NULL AND two_factor_enabled)::text FROM public."user" WHERE id = '${user}'`, db).rows[0]![0] === 'true';
 
+/**
+ * Resolves once exactly `expected` backends of the database `db` are waiting on a lock, for a race whose backends belong to the app's
+ * pool and so have no pid the test knows; throws after `ms`. Safe in the parallel project: it only reads, and only rows of this
+ * test's own database (`datname = current_database()`), which no other file shares.
+ */
+export async function waitingInDatabase(db: string, expected: number, ms = 15_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const k = Number(must(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`, db).rows[0]![0]);
+    if (k === expected) return;
+    if (Date.now() > deadline) throw new Error(`${k} backends of ${db} are waiting on a lock, not ${expected}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
 /** Resolves once every pid is waiting on a lock (so a race is really a race); throws after `ms`. */
 export async function waitingOnLock(db: string, pids: number[], ms = 4000): Promise<void> {
   const deadline = Date.now() + ms;

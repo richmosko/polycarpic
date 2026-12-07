@@ -13,6 +13,7 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 });
 
 import { cloneMigrated } from './helpers/api';
+import { waitingInDatabase } from './helpers/founder';
 import { openSuper } from './helpers/ledger';
 import { must } from './helpers/sql';
 import { accountNo, count, credit, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, providerAccountOf, raw, rowRef, rowsOf, save, statusOf, world, type Raw, type World } from './helpers/posting';
@@ -221,8 +222,7 @@ describe('the page is out of date (409)', () => {
     const hold = await openSuper(db, null, null);
     await hold.q(`SELECT id FROM public.draft WHERE raw_transaction_id = $1 FOR UPDATE`, [r.id]);
     const both = Promise.all([post(w, w.manager, { rows: [rowRef(r, v)], lines }), post(w, w.owner, { rows: [rowRef(r, v)], lines })]);
-    const waiting = () => count(db, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
-    await expect.poll(waiting, { timeout: 15_000, interval: 50 }).toBe(2);
+    await waitingInDatabase(db, 2);
     await hold.commit();
     await hold.end();
     const answers = await both;
