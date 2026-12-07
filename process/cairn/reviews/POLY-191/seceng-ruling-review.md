@@ -58,7 +58,7 @@ Read at f24963a7: `architect-ruling.md` (76487139) against `seceng-conditions.md
 - **P1. `posted` is a filter on the page's own entity, and a miss looks the same whatever its cause.** The load reads the extra `PostedRow` with `entity_id` equal to the page's entity, under the caller's RLS and D54's rules, and only for a raw row in status `posted`. RLS alone is not enough: a manager who is also a member of a second entity could otherwise pull that entity's row onto this page.
   - The parameter is validated as a uuid before any query; anything else is ignored, never a 400 or a 500.
   - A malformed id, an unknown id, another entity's id (the caller a member there or not), and an `unposted` row all give the same answer: the page loads as it would without `posted`, with no extra row.
-  - A non-member gets the page's 404 before `posted` is read.
+  - A non-member of an entity never has it as the page's entity (condition 3 at fbbd00b6), so `posted` is only ever read within an entity the caller belongs to.
   - A viewer gets the row as D54 shapes it: "A manager", no name and no `actor_id`.
   - The value is never echoed into the page.
   - Tests (qa): one case for each of these misses, asserting a response that matches the load without the parameter; the viewer case; a non-member, 404; the positive case, a manager's own posted row past the latest 100 returned with name, `postedAt` and `journalId`.
@@ -106,7 +106,7 @@ Conditions:
    |---|---|---|---|---|
    | `drafts/post`, `drafts/post-selected`, `PUT drafts/{id}`, `DELETE rules/{id}` | 403 `forbidden`, nothing written | 404 `not_found`, nothing written | 200 | 200 |
 
-   The page load is tested too. A viewer gets `canPost: false` and `accounts: []`, with D54's posted-by shape. A non-member gets no `data.review` rows for that entity. Each D25 test names its route.
+   The page load is tested too. A viewer gets `canPost: false` and `accounts: []`, with D54's posted-by shape. Each D25 test names its route. The non-member's page load is ruled in the entry below.
 
 **Addendum 12, second part (9fc18961 on origin, the same content as 1bb9b4ba; the liability index withdrawn): confirmed, with condition 4**
 A counted lookup that fails closed in both places meets D12.
@@ -128,3 +128,22 @@ Condition 4: **one predicate, tested so a pick cannot pass.**
   - (c) A card with no liability sub-account behaves the same as (a) and (b).
   - (d) A card with exactly one liability sub-account posts as before.
   - (e) `custodial-ledger.test.ts:154` stands unchanged.
+
+**The non-member's page load (ruled; it replaces P1's "the page's 404" and condition 3's "no rows" line).**
+- The Transactions page takes its entity from the layout's `resolveEntity`, which chooses only among the caller's own entities. A foreign entity is never current, so no 404 arises. The rule is "nothing of that entity, anywhere".
+- X is an entity the test user does not belong to. X is seeded with a raw row, a draft with a line, a posted row and a rule.
+- **Tests:**
+  - (a) **A user with no memberships** loads `/transactions?entity=<X>`, with the entity hint cookie also set to X:
+    - status 200;
+    - `data.review` is exactly `null`, not an empty object or empty lists.
+  - (b) **A member of entity A only**, with the same URL and cookie:
+    - status 200;
+    - the current entity is A;
+    - every `forReview` and `posted` row, every account in `accounts` and every rule belongs to A;
+    - `counts` equal A's own counts.
+  - (c) **In both cases, nothing of X appears in the serialized response** (the page's `__data.json`, and the HTML):
+    - X's entity id;
+    - its raw row id and payee;
+    - its draft line's account id and path;
+    - its rule id and pattern.
+  - (d) **Adding `&posted=<X's posted raw id>`** changes nothing in (a) to (c).
