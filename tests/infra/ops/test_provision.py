@@ -70,6 +70,17 @@ class Provision(ProvisionBase):
             self.assertEqual(r.runner.calls, [], repr(bad))
         self.assertEqual(self.prov(*self.BASE, "--mail-from", "Name <a@b.example>").rc, 0)
 
+    def test_alert_email_is_forwarded_to_provision_sh(self):  # POLY-109
+        r = self.prov(*self.BASE, "--alert-email", "ops.alerts+box@example.co.uk")
+        self.assertEqual(r.rc, 0)
+        self.assertEqual(r.runner.argvs(), [["/bin/bash", self.script("provision.sh"), *self.BASE[1:], "--alert-email", "ops.alerts+box@example.co.uk"]])
+
+    def test_alert_email_that_is_not_one_bare_address_exits_2_with_the_exact_message_and_runs_nothing(self):  # POLY-109
+        for bad in ("", "no-at-sign", "a@localhost", "a@b.example,c@d.example", "a@b.example c@d.example", "Name <a@b.example>",
+                    'a"@b.example', "a$x@b.example", "a@b.example\nB=1", "café@b.example", "-a@b.example", "a" * 250 + "@b.example"):
+            r = self.prov(*self.BASE, "--alert-email", bad)
+            self.assertEqual((r.rc, r.err, r.runner.calls), (2, "provision: bad --alert-email\n", []), repr(bad))
+
     def test_mail_from_starting_with_a_dash_exits_2_with_the_exact_message_and_runs_nothing(self):  # B3
         r = self.prov("provision", "--stage", "host", "--target", "hetzner", "--domain", "example.com", "--mail-from", "-x@example.com")
         self.assertEqual((r.rc, r.err, r.runner.calls), (2, "provision: bad --mail-from\n", []))
