@@ -29,6 +29,7 @@ vi.mock('@poly/auth/web', async (orig) => ({
   },
   listMyEntities: async () => { calls.push('listMyEntities'); return shell.entities; },
   myEntityMembers: async () => { calls.push('myEntityMembers'); return shell.members; },
+  mySecondStep: async () => { calls.push('mySecondStep'); return { step: 'password', hasPassword: true, resetCodeNeeded: false }; },
 }));
 
 import { load } from './+layout.server.ts';
@@ -60,6 +61,7 @@ describe('root +layout.server load', () => {
   });
   it('POLY-166: locked is locals.lockedCount, beside a switcher the layout does not filter  [red if: the count is dropped or computed from the list]', async () => {
     const out = await run({ locals: { ...signedIn, lockedCount: 4 } });
+    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'setUp', 'switcher']);
     expect(out.locked).toBe(4);
     expect((out.switcher as unknown[]).length).toBe(2);
   });
