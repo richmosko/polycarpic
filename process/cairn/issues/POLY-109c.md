@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-109
 blocked_by: []
 assignee: qa-engineer
-paths: [packages/ledger/**, apps/worker/src/jobs/**, infra/ci/**, .github/workflows/**, scripts/layers/**, tests/**, process/cairn/reviews/POLY-109/**, process/cairn/issues/POLY-109.md, pnpm-lock.yaml, package.json, packages/*/package.json, apps/*/package.json, layers.json, eslint.config.js, .gitignore]
+paths: [packages/ledger/**, apps/worker/src/jobs/**, infra/ci/**, .github/workflows/**, scripts/layers/**, tests/**, process/cairn/reviews/POLY-109/**, process/cairn/issues/POLY-109.md, pnpm-lock.yaml, package.json, packages/*/package.json, apps/*/package.json, layers.json, eslint.config.js, .gitignore, packages/config/**, packages/mail/**, packages/db/**]
 stage: review
 estimate.cost_usd: "45.00"
 estimate.tokens: 120000000
