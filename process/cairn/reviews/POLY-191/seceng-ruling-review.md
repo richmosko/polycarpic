@@ -87,3 +87,23 @@ Read, with nothing further:
 - **Addendum 10.** `accountType` is a column viewers already read: no grant, policy or definer. `blocked` is a hint computed by the server. The post route re-derives G5 itself, with the trigger as the backstop.
 
 **Confirmed at e339ec7c** (ruling addendum 11, decision 15 = form C; seceng, 2026-12-06). Condition 1 (the actor stamped on every UPDATE) is met. The skip needs both the 64-bit id and the transaction's start time to match, so a stale value cannot skip a bump, even after a logical restore. `poly_app` has no write on either column, pinned with `has_column_privilege`. The values the trigger writes override any value sent. Rule DELETE answers 200 `{}`. One test note for qa, not a condition: an UPDATE that sets `entry_id` (a post), done as owner with hand values for `bumped_xact` and `bumped_at`, keeps the OLD values. That covers the non-bump path of "a value sent never survives".
+
+**Confirmed at fbbd00b6** (ruling addendum 12 and the permission matrix rows; seceng, 2026-12-06), with three conditions. The matrix's shape check has not run (it runs in the container suite only).
+- **§4's G6 row** now agrees with RR5:
+  - the three stamp texts are unmapped, so they answer 500 `failed` with `web.error`;
+  - G6 is row-security 42501 on `journal_entry`, `journal_line`, `draft` and `draft_line`, or `posting date not allowed`.
+- **The rows** are right as ruled: `read-drafts-rules` (all three roles allowed), `draft-write` with `draft_line` added, `chart-rules-edit` with a rule insert, `rule-auto-post-opt-in` inactive.
+
+Conditions:
+1. **Outsider probes must not pass vacuously.**
+   - The `draft_line` and `rule` insert probes take their target ids from a SELECT run under the prober's own RLS. For the outsider, that SELECT returns nothing, so the "deny" proves no write policy.
+   - The probes bind the seeded ids instead (`:draft`, `:account`, `:raw`, from `tests/db/helpers/matrix.ts`), so the outsider's denial comes from the INSERT policy's WITH CHECK, the same as the viewer's.
+   - The `draft` update probe meets the same bar through a row the outsider cannot see. It stays as written, but the harness must count 0 rows as deny there.
+2. **Every write grant is probed.** `draft-write` adds a `draft` INSERT probe (the seed gives each entity a second raw row with no draft) and a `draft_line` DELETE probe. `chart-rules-edit` adds a `rule` DELETE probe. Each is allowed for manager and owner, and denied for viewer and outsider. As written, three granted commands go unprobed.
+3. **Routes are not in the matrix, so the route tests carry their own role table.** Each of the four write routes is tested for each role:
+
+   | Route | viewer | non-member | manager | owner |
+   |---|---|---|---|---|
+   | `drafts/post`, `drafts/post-selected`, `PUT drafts/{id}`, `DELETE rules/{id}` | 403 `forbidden`, nothing written | 404 `not_found`, nothing written | 200 | 200 |
+
+   The page load is tested too. A viewer gets `canPost: false` and `accounts: []`, with D54's posted-by shape. A non-member gets no `data.review` rows for that entity. Each D25 test names its route.
