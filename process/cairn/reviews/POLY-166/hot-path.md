@@ -21,4 +21,17 @@ each, about 18 µs a call. Removing AD1's term alone would not bring (a) under t
 
 (b) is close to the threshold: one round read 1.249.
 
+## After Addendum 5 (AF1, AF2), at 42bf4ff1
+
+**(a) is still over: 1.45×.** Same harness, same day, three rounds, lid open, no sleep.
+
+| | 0042 (rounds 1, 2, 3) | 0043 (rounds 1, 2, 3) | Ratio of the middle values |
+|---|---|---|---|
+| (a) 10,000 `audit_event` rows | 330.4, 335.7, 329.4 | 479.1, 480.2, 476.1 | **1.45** |
+| (a) server | 313.6, 314.5, 312.9 | 462.2, 464.3, 460.8 | **1.47** |
+| (b) one entry, 200 lines | 33.1, 32.7, 32.9 | 40.6, 39.6, 39.5 | 1.20 |
+| (c) 10,000 `journal_line` rows | 11.0, 13.4, 11.0 | 11.1, 11.1, 10.9 | 1.01 |
+
+An owner row now makes no `seat_locked` call; what remains is the stamp sub-select inside `has_role`, about 15 µs a row.
+
 The harness is throwaway (`temp/poly-166-bench/`, not tracked).
