@@ -65,6 +65,21 @@ describe('G6 at the database: a viewer writes nothing, a manager does (D13, test
   });
 });
 
+// seceng build review F2: that refusal, caught from the database, is what the route answers as G6 (RR5 as amended by addendum 12).
+describe('a viewer\'s line insert is the route\'s G6', () => {
+  it('the real error maps to gate_failed G6 not_manager and answers 422 with nothing else [red if: draft_line has no row, or database text reaches the body]', async () => {
+    const d = await newDraft();
+    const error = await asUser(w.viewer, (q) => q(`INSERT INTO public.draft_line (entity_id, draft_id, line_no, side, amount) VALUES ($1, $2, 1, 'debit', 1)`, [w.e, d.id])).then(() => null, (e: unknown) => e);
+    expect([(error as any)?.code ?? (error as any)?.cause?.code, (error as any)?.cause?.message ?? (error as any)?.message]).toEqual(['42501', rls('draft_line')]);
+    const { refusalOf } = await import('../../packages/posting/src/index.ts');
+    const { answerRefusal } = await import('../../apps/web/src/lib/api/posting.ts');
+    const refusal = refusalOf(error);
+    expect(refusal).toMatchObject({ code: 'gate_failed', gate: 'G6', check: 'not_manager' });
+    const answer = answerRefusal(refusal!);
+    expect([answer.status, await answer.text()]).toEqual([422, '{"code":"gate_failed","gate":"G6"}']);
+  });
+});
+
 describe('what poly_app cannot do at all', () => {
   it('UPDATE on rule or draft_line, DELETE on draft: permission denied (D43, D17)', async () => {
     const d = await newDraft();

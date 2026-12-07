@@ -102,6 +102,25 @@ describe('row order within one bank date (addendum 13)', () => {
   }, 240_000);
 });
 
+// seceng build review F1: the bank's reference is shown cleaned, like its other text, and stored as it arrived (D31).
+describe('bank.reference is cleaned on the way out', () => {
+  it('bidi and control characters go and the rest is NFC, for viewer and manager; NULL stays null; the stored value is untouched [red if: provider_txn_id is passed through]', async () => {
+    const w = await world(db);
+    const dirty = 'REF\u202E12\u20663\u0007\u0085\u200F\u061C-e\u0301';
+    const mixed = 'x\u202E'.repeat(100);
+    const plain = 'y'.repeat(200);
+    const rows = [raw(w, { txnId: dirty, payee: 'Office Supply Co.' }), raw(w, { txnId: mixed }), raw(w, { txnId: plain }), raw(w, { txnId: null })];
+    for (const as of ['manager', 'viewer'] as const) {
+      const review = await load(w, as);
+      expect(rows.map((r) => rowOf(review, r).bank.reference), as).toEqual(['REF123-\u00E9', 'x'.repeat(100), plain, null]);
+      const first = rowOf(review, rows[0]!);
+      expect([first.payee, first.bank.description], as).toEqual(['Office Supply Co.', 'Office Supply Co.']);
+    }
+    const stored = one(db, `SELECT encode(convert_to(provider_txn_id, 'UTF8'), 'hex') FROM public.raw_transaction WHERE id = '${rows[0]!.id}'`);
+    expect(stored).toBe(Buffer.from(dirty, 'utf8').toString('hex'));
+  });
+});
+
 const rowOf = (review: any, r: Raw) => review.forReview.find((x: any) => x.rawTransactionId === r.id);
 const postedOf = (review: any, r: Raw) => review.posted.find((x: any) => x.rawTransactionId === r.id);
 async function ruleOf(w: World, pattern: string, account: string, o: { kind?: string; source?: Raw } = {}): Promise<string> {
