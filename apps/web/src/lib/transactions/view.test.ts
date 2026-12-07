@@ -112,6 +112,17 @@ describe('the dialog', () => {
 describe('posting many', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => row({ rawTransactionId: `r${i}` }));
   const ok = (part: ReviewRow[], from: number): Answer => ({ status: 200, code: null, results: part.map((r, i) => ({ rawTransactionId: r.rawTransactionId, status: 'posted', journalNumber: String(from + i) })) });
+  it('says why a row the server held back or failed on is still here  [red if: a placeholder, or another check’s words]', async () => {
+    const outcomes = [{ status: 'failed' }, { status: 'needs_review', code: 'bank_line_mismatch' }, { status: 'needs_review' }];
+    const run = await postMany(many(3), async (part) => ({ status: 200, code: null, results: part.map((r, i) => ({ rawTransactionId: r.rawTransactionId, ...outcomes[i]! })) }));
+    const b = banner(run, 'Family Trust');
+    expect(b.lines).toEqual([
+      'Office Supply Co.: not posted: something went wrong on our side. Post it again.',
+      'Office Supply Co.: has a bank line that no longer matches the bank. Review it again.',
+      'Office Supply Co.: a check didn’t pass. Review it to see which.',
+    ]);
+    expect(b.left).toEqual(['r0', 'r1', 'r2']);
+  });
   it('a part the server did not finish stops as a server stop, and only a lost role says role  [red if: running out of time reads as a role change]', async () => {
     const cut = (last: { status: string; code?: string }) =>
       postMany(many(2), async (part) => ({ status: 200, code: null, results: [ok(part, 216).results![0]!, { rawTransactionId: part[1]!.rawTransactionId, ...last }] }));

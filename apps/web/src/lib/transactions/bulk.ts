@@ -51,6 +51,15 @@ function poster(by: unknown): string {
   return typeof name === 'string' ? name : 'another manager';
 }
 
+/** A row the server returned as needing review, in the words of the check it named. */
+const NAMED: Record<string, string> = {
+  unbalanced: 'doesn’t balance. Review it to fix the lines.',
+  no_account: 'needs an account.',
+  bank_line_mismatch: 'has a bank line that no longer matches the bank. Review it again.',
+  unmapped_account: 'isn’t linked to the books yet.',
+};
+const UNNAMED = 'a check didn’t pass. Review it to see which.';
+
 function reason(row: ReviewRow, result: RowResult | undefined): string {
   switch (result?.status) {
     case 'changed':
@@ -60,7 +69,9 @@ function reason(row: ReviewRow, result: RowResult | undefined): string {
     case 'not_attempted':
       return 'not attempted: posting stopped because your role changed.';
     case 'failed':
-      return 'not posted: the server didn’t answer.';
+      return 'not posted: something went wrong on our side. Post it again.';
+    case 'needs_review':
+      return NAMED[result.code ?? ''] ?? UNNAMED;
   }
   switch (notReady(row)) {
     case 'zero':
@@ -69,9 +80,13 @@ function reason(row: ReviewRow, result: RowResult | undefined): string {
     case 'split_unbalanced':
       return 'a split, so it posts from Review.';
     case 'no_account':
-      return 'needs an account.';
+      return NAMED.no_account!;
+    case 'unbalanced':
+      return NAMED.unbalanced!;
+    case 'unmapped':
+      return NAMED.unmapped_account!;
     default:
-      return 'needs review before it can post.';
+      return UNNAMED;
   }
 }
 
