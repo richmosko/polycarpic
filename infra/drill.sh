@@ -178,7 +178,7 @@ else
     SKIPWHY="not run: the dump restore failed"
     res FAIL DR8 "there is no restored dump instance to count sessions in (the dump restore failed; a data-only or partial load leaves nothing to check)"
   fi
-  # ---- DR9: ledger integrity, one line per instance; DR12: the hash chain (C-24) until POLY-109 verifies it
+  # ---- DR9: ledger integrity, and DR12: the hash chain (C-24), one line per instance each
   hasl_dump=0 hasl_base=0
   if [ -n "$SC_DUMP" ]; then hasl_dump=$(ledger_exists "$SC_DUMP" || echo 1); fi
   if [ -n "$SC_BASE" ]; then hasl_base=$(ledger_exists "$SC_BASE" || echo 1); fi
@@ -195,7 +195,11 @@ else
   if [ "$chain" = f ]; then
     res SKIP DR12 "no hash chain yet (C-24, POLY-109): the restored ledger's history is not verified; DR9 checks balance and numbering only, which a consistent superuser edit passes"
   else
-    res FAIL DR12 "a hash-chain table exists but the chain verifier is not in this drill"
+    for which in dump base; do
+      if [ "$which" = dump ]; then c=$SC_DUMP; else c=$SC_BASE; fi
+      if [ -z "$c" ]; then res FAIL DR12 "$which: the chain could not be read"
+      else chain_check "$which" "$c"; fi
+    done
   fi
 fi
 
@@ -211,7 +215,7 @@ else
   res PASS DR10 "the box key is refused delete, retention and bucket-default changes, and an overwrite leaves the first version intact"
 fi
 
-# F6: every check must have a result line; DR5 and DR6 one per instance. A check that did not run is a FAIL, never a silent pass.
+# F6: every check must have a result line; DR5, DR6, DR9 and DR12 one per instance. A check that did not run is a FAIL, never a silent pass.
 # F8: a SKIP of DR9 is accepted only when neither restored catalog has a ledger table, a SKIP of DR12 only when neither has public.journal_chain. A SKIP of any
 # other id, or one the catalog does not bear out, with no FAIL anywhere in the run is itself a FAIL; a SKIP that follows a FAIL is that failure's fallout.
 anyfail=$(awk '$1 == "FAIL" { n++ } END { print n + 0 }' "$RESULTS")
@@ -225,7 +229,7 @@ if [ -n "$SC_DUMP" ] && [ -n "$SC_BASE" ]; then
 fi
 for id in DR1 DR2 DR3 DR4 DR5 DR6 DR7 DR8 DR9 DR10 DR11 DR12; do
   need=1
-  case "$id" in DR5 | DR6 | DR9) need=2 ;; esac
+  case "$id" in DR5 | DR6 | DR9 | DR12) need=2 ;; esac
   have=$(awk -v i="$id" '$2 == i && $1 != "SKIP" { n++ } END { print n + 0 }' "$RESULTS")
   skipped=$(awk -v i="$id" '$2 == i && $1 == "SKIP" { n++ } END { print n + 0 }' "$RESULTS")
   if [ "$have" -lt "$need" ] && [ "$skipped" = 0 ]; then res FAIL "$id" "$id did not run"; fi
