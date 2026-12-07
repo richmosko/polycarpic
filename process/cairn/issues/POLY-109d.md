@@ -23,3 +23,14 @@ Sub-issue of POLY-109. Scope and order: `process/cairn/reviews/POLY-109/architec
 ## Acceptance criteria
 
 - [ ] Migrations 0041 and 0042, the encoding spec, verify-v1.sql, the verifier job, the mails, the operator address and head(), green against qa's tests.
+
+## Comments
+
+### @backend-lead — 2026-12-07
+
+Build hand-off, rows pushed @ f9d82150 (verify-v1.sql and final 0042 in a2d8a0ad).
+- Deviation from §5.3: addendum 3(a) (seceng A1). poly_verify holds SELECT (id, email) on public."user"; verify_chain reads it only joined to an owner membership row of the entity checked.
+- N2, journal_entry_stamp: its latest earlier definition is 0034_ledger_rules.sql, not 0040 (0040 does not define it). 0042 differs from it by CREATE OR REPLACE and the two normalize(..., NFC) lines.
+- N2, app.refuse_journal_row(): only the poly_journal counter branch changed (the +1 check became the §4.1 rules); the DELETE branch with the purge exception and the final append-only refusal are as before.
+- Not covered by the ruling: journal_chain's ruled PK (entity_id, journal_number) trips pgTAP 02 pk_not_uuid (C-18); the exemption entry needs SecEng review.
+- Commands the worktree guard refused as too complex were split or run from scratchpad scripts, as its message says.
