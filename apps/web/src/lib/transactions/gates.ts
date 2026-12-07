@@ -54,7 +54,7 @@ export function postHint({ rows, lines, gates, ticked }: { rows: ReviewRow[]; li
   const missing = lines.flatMap((l, i) => (l.account === '' ? [rows.length + i + 1] : []));
   if (missing.length) return missing.length === 1 ? `Choose an account for line ${missing[0]} to post.` : `Choose an account for lines ${listed(missing)} to post.`;
   if (failing('G1')) return 'Debits and credits must match to post.';
-  if (rows.some((r) => /^0(\.0+)?$/.test(r.amount))) return 'A $0.00 transaction can’t be posted.';
+  if (rows.some((r) => /^0(\.0+)?$/.test(r.amount))) return '$0.00 from the bank, so it can’t be posted.';
   const first = gates.find((g) => !g.pass);
   if (first) return first.fix!;
   if (ticked) return 'The rule is created when you save or post.';
