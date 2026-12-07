@@ -3,12 +3,12 @@ kind: review
 issue: POLY-109
 sub-issue: POLY-109b
 author: architect
-base: 9e575841
-status: ruling (conditions at 6b067411, lead decisions at 9e575841)
+base: cf0226f6
+status: ruling (conditions at 43a02e6b, lead decisions at 9e575841, Principal's at cf0226f6)
 ---
 # POLY-109 ruling: ledger hash chain, verifier, drill
 
-Sources: POLY-109 criteria and the team-lead comments (drill list; O6/O7 @ c547f8a3; H28, operator address, DR12 @ 9e575841); seceng conditions H1–H33 (`seceng-conditions.md` @ 6b067411); my inventory (`architect-inventory.md` @ 9043799d). Every H is adopted; §11 answers each by id. One item is the Principal's and is written as a separable block (§8, HM). Numbers are counted against the tree at 9e575841: migrations end at `0040_posting_rules.sql`; the catalog holds 51 ENABLE ALWAYS triggers (50 on `public`, 1 on `app`); `LEDGER_TRIGGERS` lists 20.
+Sources: POLY-109 criteria and the team-lead comments (drill list; O6/O7 @ c547f8a3; H28, operator address, DR12 @ 9e575841); seceng conditions H1–H33 and §9 (`seceng-conditions.md` @ 43a02e6b); the Principal's decisions (issue comment and DECISIONS 2026-12-07 @ cf0226f6); my inventory (`architect-inventory.md` @ 9043799d). Every H is adopted; §11 answers each by id. Nothing in this ruling waits on a decision. Numbers are counted against the tree at 9e575841: migrations end at `0040_posting_rules.sql`; the catalog holds 51 ENABLE ALWAYS triggers (50 on `public`, 1 on `app`); `LEDGER_TRIGGERS` lists 20.
 
 ## 1. Shape
 
@@ -33,7 +33,7 @@ Sources: POLY-109 criteria and the team-lead comments (drill list; O6/O7 @ c547f
 5. poly_journal's functions (as poly_journal): `app.create_journal_counter()` replaced to insert the seed; `app.journal_entry_stamp()` replaced to NFC-normalise `description` and `source_ref` (§3.2), nothing else changed; new `app.chain_entry()` and `app.journal_line_chain_guard()`.
 6. Backfill (§4.4, H31, lead O7), then seeds' NOT NULL: `ALTER COLUMN head_hash SET NOT NULL`.
 7. Triggers: `journal_entry_50_chain` (constraint, AFTER INSERT, DEFERRABLE INITIALLY DEFERRED, FOR EACH ROW, `app.chain_entry()`), `journal_line_15_chain_guard` (BEFORE INSERT, FOR EACH ROW), both ENABLE ALWAYS.
-8. The mail outbox CHECK gains `ledger_chain_break` (and `ledger_head` only if HM, §8).
+8. The mail outbox CHECK gains `ledger_chain_break`.
 9. EXECUTE hand-backs as 0034 does.
 
 ## 3. The canonical encoding, alg_version 1
@@ -137,7 +137,7 @@ Both SECURITY DEFINER, owner **poly_verify** (new: NOLOGIN, NOBYPASSRLS, granted
 - SELECT `(entity_id, kind, created_at)` on `audit_event` USING `kind IN ('ledger.chain_break', 'ledger.chain_verified')`.
 - INSERT `(entity_id, actor, kind, payload)` on `audit_event` WITH CHECK the same two kinds.
 - INSERT `(entity_id, recipient_user_id, kind, payload)` on `notification` WITH CHECK `kind = 'ledger.chain_break'`.
-- INSERT `(user_id, kind, to_address, payload)` on `app.mail_outbox` WITH CHECK `kind = 'ledger_chain_break'` (plus `ledger_head` under HM).
+- INSERT `(user_id, kind, to_address, payload)` on `app.mail_outbox` WITH CHECK `kind = 'ledger_chain_break'`.
 - USAGE on schemas `public` and `app`; plpgsql.
 
 Role registration (every list that names the seven definer owners): `packages/db/sql/roles.sql` (creation, plpgsql, membership, default privileges, schema usage), `packages/db/src/migrate.ts` (both lists), `packages/db/src/migrations-check.ts` `DEFINER_OWNERS` (7 → 8), `infra/postgres/gate-check.sql` `member_want`, pgTAP `01_roles.sql` and `03_role_hygiene.sql` ("seven" → "eight").
@@ -155,7 +155,7 @@ Wrappers `verifyTargets()` and `verifyChain(id)` go in `packages/db/src/jobs.ts`
 
 ### 5.5 Operator address (lead decision)
 
-**`OPERATOR_ALERT_EMAIL`**: `packages/config/src/registry.ts` row `{ var: 'OPERATOR_ALERT_EMAIL', services: ['worker'], required: false, shape: 'line', secret: false }`; `check.ts` refuses a staging or production worker without it (`OPERATOR_ALERT_EMAIL`, `not_set`, `OPERATOR_ALERT_EMAIL is not set`) and refuses a value that is not one address (`invalid`). Delivered as MAIL_FROM is: `provision.sh --stage host` gains `--alert-email <addr>` and writes `/etc/polycarpic/<project>-alert.env`, listed in the worker's `env_file` only (`infra/compose/staging.yml`, `prod.yml`). devops confirms which compose-policy files must admit the new file.
+**`OPERATOR_ALERT_EMAIL`**: `packages/config/src/registry.ts` row `{ var: 'OPERATOR_ALERT_EMAIL', services: ['worker'], required: false, shape: 'line', secret: false }`; `check.ts` refuses a staging or production worker without it (`OPERATOR_ALERT_EMAIL`, `not_set`, `OPERATOR_ALERT_EMAIL is not set`) and refuses a value that is not one address (`invalid`). The address lives only in a root-owned env file, read by the worker at start; it is never stored in the database, so no row a login role can write redirects the operator's copy (seceng §9). Delivered as MAIL_FROM is: `provision.sh --stage host` gains `--alert-email <addr>` and writes `/etc/polycarpic/<project>-alert.env`, listed in the worker's `env_file` only (`infra/compose/staging.yml`, `prod.yml`). devops confirms which compose-policy files must admit the new file.
 
 **Operator steps before the merge** (the lead tells the Principal): re-run provision on staging `--stage host … --alert-email <addr>` and `--stage database --project staging` (which applies `roles.sql`, creating `poly_verify`; without it `migrate` refuses `roles-missing` and the deploy fails). The same two on prod before the first prod release that carries 0042.
 
@@ -177,28 +177,31 @@ The notification row is written but not shown: `app.my_notices()` returns invita
   - `FAIL DR12 <inst>: the chain could not be read`
   Counts and codes only (H27). The SKIP exemption (no `journal_chain` in either copy) is unchanged; the `FAIL … the chain verifier is not in this drill` line goes.
 
-## 8. HM — the weekly head mail (the Principal's; separable)
+## 8. The weekly head mail
 
-**If adopted:** on `ok` with `head_number > 0`, `verify_chain` also inserts one `app.mail_outbox` row per owner, `kind 'ledger_head'`, payload `{"entity_name", "journal_number", "head_hash"}` (the full 64 hex; a 16-hex prefix saves nothing in a mail), at most once per entity per 6 days, gated on the newest `ledger.chain_verified` event whose payload carries `"head_mailed": true`. `packages/mail` gains `ledgerHeadMail`, and `jobs/mail.ts` a render case.
+Not built (the Principal, 2026-12-07; DECISIONS). It would attach as one more branch in `verify_chain` on `ok`, one outbox kind and one template; nothing in this ruling has to change to add it later.
 
-**Cost:** one outbox kind, one branch in `verify_chain`, one template, one render case, about 4 tests. One mail per owner per entity per week. With 5 entities and 2 owners that is about 40 a month, against a Resend free tier of 3 000.
+## 9. H29 — the record and the RED line (seceng §9, taken by the lead and the Principal)
 
-**If left out:** delete exactly those items and the `ledger_head` value in the §2.8 CHECK and §5.3 policy. R-1 states the gap until POLY-110. Nothing else changes.
+**The record.** The newest `ledger.chain_verified` `audit_event` per entity is the entity's last fully verified time. Only `app.verify_chain` writes it, and only on `ok` (§5.2), so a worker cannot forge it; it is in the database, so the drill and status read it as postgres. A break writes `ledger.chain_break` instead, never `chain_verified`. No new table: the event's `created_at` is the time.
 
-## 9. H29 — the stale-verifier watcher
+**The reading.** `infra/ops/status/10_ledger.py`, projects `prod` and `staging`, through `ts.psql` (read-only session, as `07_revokes.py`). One line per project:
+- `WAIT ledger <project> postgres is not running` when the container is down (as `05_backupdb.py`);
+- `RED ledger <project> could not be read` on a psql error or unparseable output;
+- `RED ledger <project> <k> of <n> live entities not verified in 8 days (oldest <stamp>)`: a live entity whose newest `ledger.chain_verified` is older than 8 days or missing, and that was created more than 8 days ago;
+- `RED ledger <project> <b> live entities' last check found a break`, when an entity's newest chain event is `ledger.chain_break`;
+- `OK ledger <project> <n> live entities verified, oldest <stamp> (<age>)`.
 
-No component other than the worker can raise an alert today. Host "alerts" are state files (`infra/ops/lib/release.py:107`), and neither ARCH §7.4 path is built: path A (host mail) and path B (Healthchecks.io) are both missing. The deploy gate is the wrong place: a stale verifier would block the deploy that fixes the worker.
+Counts and times only (H27). No entity ids or names in the line.
 
-**Cheapest non-worker watcher:** a status item `infra/ops/status/10_ledger.py`. It runs as postgres through `ts.psql` and shows RED `ledger: <n> live entities not verified in 8 days` when any live entity older than 8 days has no `ledger.chain_verified` or `ledger.chain_break` event in the last 8 days. Only `verify_chain` writes those events, so a compromised worker cannot forge freshness. Size: about 30 lines of Python plus a test in `tests/infra/ops/`.
+**Size.** One file of about 40 lines of Python, one query, five line forms. Five cases in `tests/infra/ops/test_status.py` with a faked `ctx.run`: fresh, stale, broken, unreadable, postgres down. Builder: devops-engineer. Nothing in the worker or the database beyond §5.2's writes.
 
-**It is visible, not an alert:** it shows only when the operator runs `polycarpic-ops status`. An alert needs path A or B, which belongs to the INFRA alerting work, not here. The status item is a partial answer; the alert itself is a deferral for the Principal.
+**The pushed alert** is one Path B check, `polycarpic-<box>-ledger-verify` (period 7 days, grace 1 day). Root's host script pings it only after reading a fresh record; the worker never holds the URL. It waits for POLY-103's host timers. The lead records that deferral.
 
-## 10. Open points for the lead
+## 10. Notes for the lead
 
-- **P1 (Principal):** HM, §8.
-- **P2 (Principal):** H29's alert half, §9; the status item ships either way unless cut.
-- **P3:** surfacing the `ledger.chain_break` notification in the UI (§5.6): a follow-up issue (design-first) or this loop.
-- **P4:** the operator steps of §5.5 on staging before the merge (a new role and a new env file).
+- **P3:** surfacing the `ledger.chain_break` notification in the UI (§5.6) is not built; it is a design-first follow-up unless the lead pulls it in.
+- **P4:** the operator steps of §5.5 on staging before the merge (re-run provision for the new role and the new env file).
 
 ## 11. Conditions answered
 
@@ -232,7 +235,7 @@ No component other than the worker can raise an alert today. Host "alerts" are s
 | H26 | Adopted, §5.2 and §5.4; channel `OPERATOR_ALERT_EMAIL`; the 24 h owner-mail gate is added. |
 | H27 | Adopted; entity name in the owners' mail only. |
 | H28 | Adopted, §5.2–5.3. `verify_targets()` lists ids. |
-| H29 | §9: status item proposed; the alert is P2. |
+| H29 | Adopted as seceng §9 reads it: the record and the RED status line here (§9); the Path B ping waits for POLY-103. |
 | H30 | Adopted, §6. |
 | H31 | Adopted, §4.4 (adds the table lock). |
 | H32 | Adopted, §7; scope per lead O6. |
@@ -244,7 +247,7 @@ No component other than the worker can raise an alert today. Host "alerts" are s
 |---|---|
 | backend-lead | `packages/db/src/schema/ledger.ts`; `packages/db/migrations/0041_ledger_chain_tables.sql`, `0042_ledger_chain_rules.sql`, `meta/0041_snapshot.json`, `meta/0042_snapshot.json`, `meta/_journal.json`; `packages/db/sql/roles.sql`, `packages/db/sql/definers.json`; `packages/db/src/migrate.ts`, `migrations-check.ts`, `jobs.ts`; `packages/ledger/chain/ENCODING.md`, `verify-v1.sql`; `packages/ledger/src/chain.ts`, `index.ts`; `packages/mail/src/**` (`ledgerChainBreakMail`, `ledgerVerifyAlertMail`); `packages/config/src/registry.ts`, `check.ts`, `index.ts`; `apps/worker/src/jobs/ledger-verify.ts`, `index.ts`, `mail.ts`; `apps/worker/src/main.ts`; `infra/postgres/gate-check.sql` (definers + `member_want`). |
 | devops-engineer | `infra/backup/restore-lib.sh`; `infra/drill.sh`; `infra/ops/status/10_ledger.py`; `infra/provision.sh`; `infra/compose/staging.yml`, `infra/compose/prod.yml`; compose policy files as needed (`infra/deploy/compose-allow.json`, `infra/lint/policy.json`); `docs/INFRA/**`. |
-| qa-engineer | `packages/ledger/chain/vectors.json`; `packages/ledger/src/chain-vectors.test.ts`, `chain.test.ts`; `tests/db/ledger-chain.test.ts`, `ledger-chain-verify.test.ts`, `ledger-chain-backfill.test.ts`, `ledger-chain-grants.test.ts`, `ledger-chain-text.test.ts` (verify-v1 text identity), `drill-trigger-list.test.ts`; `tests/db/pgtap/15_ledger_chain.sql`; `infra/ci/changes.mjs` (`DB_AREAS`); `apps/worker/src/jobs/ledger-verify.test.ts`, `jobs.test.ts`; `tests/config/check-config.test.ts`; `tests/infra/backup/drill.test.ts`, `ledger-check.test.ts`, `ledger-seed.ts`; `tests/infra/ops/` (status item); and the existing suites §13 names. |
+| qa-engineer | `packages/ledger/chain/vectors.json`; `packages/ledger/src/chain-vectors.test.ts`, `chain.test.ts`; `tests/db/ledger-chain.test.ts`, `ledger-chain-verify.test.ts`, `ledger-chain-backfill.test.ts`, `ledger-chain-grants.test.ts`, `ledger-chain-text.test.ts` (verify-v1 text identity), `drill-trigger-list.test.ts`; `tests/db/pgtap/15_ledger_chain.sql`; `infra/ci/changes.mjs` (`DB_AREAS`); `apps/worker/src/jobs/ledger-verify.test.ts`, `jobs.test.ts`; `tests/config/check-config.test.ts`; `tests/infra/backup/drill.test.ts`, `ledger-check.test.ts`, `ledger-seed.ts`; `tests/infra/ops/test_status.py` (status item); and the existing suites §13 names. |
 
 ## 13. Guards that will trip
 
