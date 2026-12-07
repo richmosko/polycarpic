@@ -289,7 +289,7 @@ describe('removing a rule (D52)', () => {
     await save(w, w.manager, kept, { draftVersion: 0, lines: [debit(w.expenses, '84.20')], memo: null });
     const before = entry(db, draftOf(db, done.id)!.entryId!);
     const a = await removeRule(w, w.manager, rule.id, 1);
-    expect([a.status, a.text], 'addendum 11: 200 with exactly {}').toEqual([200, '{}']);
+    expect([a.status, a.text, a.headers.get('content-type')], 'addendum 11: 200 with exactly {}').toEqual([200, '{}', 'application/json']);
     expect(count(db, `SELECT count(*) FROM public.rule WHERE entity_id = '${w.e}'`)).toBe(0);
     expect(draftLines(db, draftOf(db, kept.id)!.id)).toEqual([['1', w.expenses, 'debit', '84.2000']]);
     expect(entry(db, before.id)).toEqual(before);

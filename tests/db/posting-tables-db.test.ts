@@ -1,5 +1,5 @@
 // POLY-191f: the rules on draft, draft_line and rule themselves, written by hand with no route in between.
-// Texts: ruling §2, §3, addenda 5, 6, 8; seceng D13, D14, D16, D19 amended, D28, D29 amended, D31, D43, D44, tests 7, 11, 29,
+// Texts: ruling §2, §3, addenda 5, 6, 8, 11; seceng D13, D14, D16, D19 amended, D28, D29 amended, D31, D43, D44, tests 7, 11, 29,
 // 31, 39, 40, 43, 54, 55, and the two notes on addendum 6 (one case per bump trigger).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
@@ -139,6 +139,42 @@ describe('the version a stale page is compared with (D44, L5, addendum 8)', () =
       await q(`UPDATE public.draft SET memo = 'again' WHERE id = $1`, [d.id]);
     });
     expect(version(d.id)).toBe(before + 1);
+  });
+});
+
+describe('the bump mechanism: the stepping transaction\'s 64-bit id and start time (addendum 11)', () => {
+  const marks = (draft: string) => rowsOf(db, `SELECT bumped_xact::text, extract(year FROM bumped_at)::text FROM public.draft WHERE id = '${draft}'`)[0]!;
+  const asTx = async (f: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<unknown>) => {
+    const c = await openSuper(db, w.manager.id, 'session');
+    try { await f(c.q); await c.commit(); } finally { await c.end(); }
+  };
+  it('values written by hand never survive, whether the write steps or not [red if: the trigger keeps NEW]', async () => {
+    const d = await newDraft();
+    const forge = `UPDATE public.draft SET bumped_xact = '1'::xid8, bumped_at = '2000-01-01' WHERE id = $1`;
+    await asTx((q) => q(forge, [d.id]));
+    expect([marks(d.id)[0] === '1', marks(d.id)[1] === '2000', version(d.id)]).toEqual([false, false, 2]);
+    await asTx(async (q) => { await q(`UPDATE public.draft SET memo = 'steps' WHERE id = $1`, [d.id]); await q(forge, [d.id]); });
+    expect([marks(d.id)[0] === '1', marks(d.id)[1] === '2000', version(d.id)]).toEqual([false, false, 3]);
+  });
+  it('a restored cluster: the same transaction id with an earlier start time still steps [red if: only the id is compared]', async () => {
+    const d = await newDraft();
+    await asTx(async (q) => {
+      await q(`ALTER TABLE public.draft DISABLE TRIGGER draft_10_stamp`);
+      await q(`UPDATE public.draft SET bumped_xact = pg_current_xact_id(), bumped_at = transaction_timestamp() - interval '1 day' WHERE id = $1`, [d.id]);
+      await q(`ALTER TABLE public.draft ENABLE ALWAYS TRIGGER draft_10_stamp`);
+      await q(`UPDATE public.draft SET memo = 'restored' WHERE id = $1`, [d.id]);
+    });
+    expect(version(d.id)).toBe(2);
+  });
+  it('a write inside a savepoint and one outside it step once [red if: the subtransaction id is used]', async () => {
+    const d = await newDraft();
+    await asTx(async (q) => {
+      await q('SAVEPOINT s');
+      await q(`UPDATE public.draft SET memo = 'inside' WHERE id = $1`, [d.id]);
+      await q('RELEASE SAVEPOINT s');
+      await q(`UPDATE public.draft SET memo = 'outside' WHERE id = $1`, [d.id]);
+    });
+    expect(version(d.id)).toBe(2);
   });
 });
 

@@ -180,13 +180,14 @@ describe('the page is out of date (409)', () => {
     expect([count(db, `SELECT count(*) FROM public.draft WHERE raw_transaction_id = '${r.id}'`), draftOf(db, r.id)!.version, entriesOf(db, w.e)]).toEqual([1, 3, 0]);
   });
   // The fault the version guards against: with the bump skipped, a line change goes unnoticed and the stale page posts.
-  it('with the version bump forced to skip, the stale page is not caught: the check above has teeth (addendum 8, fault)', async () => {
+  it('with the version bump forced to skip, the stale page is not caught: the check above has teeth (addenda 8 and 11, fault)', async () => {
     const { w, r } = await fresh();
     expect((await save(w, w.manager, r, { draftVersion: 0, lines: out(w, r), memo: null })).status).toBe(200);
     const d = draftOf(db, r.id)!;
     const def = one(db, `SELECT pg_get_functiondef(tgfoid) FROM pg_trigger WHERE tgrelid = 'public.draft'::regclass AND tgname = 'draft_10_stamp'`);
-    const forced = def.replace(/\(\s*SELECT\s+d\.xmin\b[\s\S]*?pg_current_xact_id\(\)::(pg_catalog\.)?xid/i, 'false'); // "this transaction already wrote it": no step
-    expect(forced, 'the ruled xmin skip test is in the stamp, and was replaced').not.toBe(def);
+    // addendum 11: the skip check forced true, "this transaction already stepped it"
+    const forced = def.replace(/OLD\.bumped_xact\s*=[\s\S]*?OLD\.bumped_at\s*=\s*(pg_catalog\.)?transaction_timestamp\(\)/i, 'true');
+    expect(forced, 'the ruled skip check is in the stamp, and was replaced').not.toBe(def);
     const addLine = async () => {
       const c = await openSuper(db, w.owner.id, 'session');
       await c.q(`INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount) VALUES ($1, $2, 9, $3, 'debit', 1)`, [w.e, d.id, w.suspense]);
