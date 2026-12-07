@@ -116,7 +116,8 @@ describe('who reaches the tables', () => {
       'draft:draft_journal_select',
       'draft_line:draft_line_journal_delete', 'draft_line:draft_line_journal_select',
       'entity_journal_counter:counter_journal_insert', 'entity_journal_counter:counter_journal_select', 'entity_journal_counter:counter_journal_update',
-      'journal_entry:journal_entry_journal_select', 'journal_line:journal_line_journal_select',
+      'journal_chain:journal_chain_journal_insert', 'journal_chain:journal_chain_journal_select', // POLY-109: chain_entry writes the link
+      'journal_entry:journal_entry_journal_select','journal_line:journal_line_journal_select',
       'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert',
       'provider_account:provider_account_journal_select',
       'raw_transaction:raw_transaction_journal_flip', 'raw_transaction:raw_transaction_journal_select',
@@ -142,7 +143,9 @@ describe('who reaches the tables', () => {
       'public.draft_line SELECT(draft_id,entity_id,id)',
       'public.entity_journal_counter INSERT',
       'public.entity_journal_counter SELECT',
-      'public.entity_journal_counter UPDATE(last_number)',
+      'public.entity_journal_counter UPDATE(head_hash,head_number,last_number)', // POLY-109: the head
+      'public.journal_chain INSERT', // POLY-109
+      'public.journal_chain SELECT', // POLY-109
       'public.journal_entry SELECT',
       'public.journal_line SELECT',
       'public.ledger_account INSERT(class,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,tax_tag)',

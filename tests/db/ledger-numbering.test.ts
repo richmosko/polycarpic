@@ -244,6 +244,7 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
     const allowed: Record<string, string[]> = {
       create_journal_counter: ['entity'], journal_entry_stamp: ['journal_entry'], check_reversal_mirror: ['journal_entry'],
       check_entry_balanced: ['journal_entry', 'journal_line'], seed_chart: ['entity'],
+      chain_entry: ['journal_entry'], // POLY-109 §4.1
     };
     // POLY-191 addendum 6 and D60, seceng D2: these four sit on exactly these tables.
     const posting: Record<string, string[]> = { check_import_entry: ['draft', 'journal_entry', 'raw_transaction'], draft_link_own_entry: ['draft'], drop_posted_lines: ['draft'], flip_raw_posted: ['draft'] };

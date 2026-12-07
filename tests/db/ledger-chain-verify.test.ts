@@ -307,8 +307,10 @@ describe('infra/ops/status/10_ledger.py: SQL', () => {
   });
   const T = `date_trunc('second', now())`;
   const id = (n: number) => `00000000-0000-4000-8000-00000010901${n}`;
-  const entity = (n: number, daysOld: number) => `INSERT INTO public.entity (id, created_at, type_id, name, tax_classification)
-    VALUES ('${id(n)}', ${T} - interval '${daysOld} days', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'status ${n}', 'business_pass_through');`;
+  const FOUNDER = '00000000-0000-4000-8000-000000109020';
+  const entity = (n: number, daysOld: number) => `INSERT INTO public."user" (id, name, email) VALUES ('${FOUNDER}', 'status', 'status@qa.test') ON CONFLICT DO NOTHING;
+    INSERT INTO public.entity (id, created_at, type_id, name, tax_classification, founding_owner_user_id)
+    VALUES ('${id(n)}', ${T} - interval '${daysOld} days', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'status ${n}', 'business_pass_through', '${FOUNDER}');`;
   const event = (n: number, kind: string, daysAgo: number) => `INSERT INTO public.audit_event (created_at, entity_id, actor, kind) VALUES (${T} - interval '${daysAgo} days', '${id(n)}', 'system', '${kind}');`;
   const ok = (n: number, d: number) => event(n, 'ledger.chain_verified', d);
   const broke = (n: number, d: number) => event(n, 'ledger.chain_break', d);
@@ -344,7 +346,7 @@ describe('infra/ops/status/10_ledger.py: SQL', () => {
   });
   it('a tombstoned entity is not counted', () => {
     const [line, one_] = read(entity(1, 40) + ok(1, 1) + entity(2, 40) + broke(2, 0)
-      + `UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL WHERE id = '${id(2)}';`, 1);
+      + `UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${id(2)}';`, 1);
     expect(line).toBe(`1|0|0|${one_}`);
   });
 });

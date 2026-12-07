@@ -215,6 +215,23 @@ describe('app.chain_entry(): order, one link, and nothing left by a refused post
     } finally { await c.end(); }
     expect(chainOf(f.db, e)).toEqual([]);
   });
+  // addendum 6(a): past chain_entry's own check (a superuser write), the keys refuse, by name: one link per entry, one per number.
+  it('a second chain row for one entry, and a repeated number, are refused by the keys: 23505 duplicate key', async () => {
+    const { e, a } = await fresh();
+    const first = await post(e, a);
+    const second = await post(e, a, 'second');
+    const before = chainOf(f.db, e);
+    expect(before).toHaveLength(2);
+    const row = (entry: string, n: number) => `INSERT INTO public.journal_chain (entity_id, journal_number, entry_id, prev_hash, entry_hash, alg_version)
+      VALUES ('${e}', ${n}, '${entry}', decode(repeat('00', 32), 'hex'), decode(repeat('11', 32), 'hex'), 1)`;
+    // second's own link removed, behind the guards and rolled back, so the number is the only thing left to collide on
+    const freed = (sql: string) => `BEGIN; ALTER TABLE public.journal_chain DISABLE TRIGGER USER; DELETE FROM public.journal_chain WHERE entry_id = '${second}'; ${sql}; ROLLBACK;`;
+    expectRefused(runAs(f.db, null, row(first, 99)), '23505', 'duplicate key value violates unique constraint "journal_chain_pkey"', 'one entry, a second number');
+    expectRefused(runAs(f.db, null, freed(row(second, 1))), '23505', 'duplicate key value violates unique constraint "journal_chain_entity_number_key"', 'another entry, a taken number');
+    const ok = runAs(f.db, null, freed(row(second, 2)));
+    expect(ok.ok, ok.err).toBe(true);
+    expect(chainOf(f.db, e)).toEqual(before);
+  });
   it('an entity with no counter row: P0002, and the entry does not commit', async () => {
     const { e, a } = await fresh();
     const { c } = await openEntry(e, a);

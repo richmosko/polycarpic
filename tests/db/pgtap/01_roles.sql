@@ -3,18 +3,18 @@ BEGIN;
 SELECT no_plan();
 
 SELECT has_role(r) FROM unnest(ARRAY['poly_owner','poly_migrator','poly_app','poly_worker','poly_authz','poly_purge',
-  'poly_rollup','poly_graph','poly_stake','poly_govern','poly_journal','poly_backup','poly_operator','poly_auth']) r;
+  'poly_rollup','poly_graph','poly_stake','poly_govern','poly_journal','poly_verify','poly_backup','poly_operator','poly_auth']) r;
 
-SELECT is((SELECT count(*)::int FROM pg_roles WHERE rolname ~ '^poly_' AND rolname <> 'poly_backup'), 13,
-  'exactly thirteen poly_* roles besides poly_backup (POLY-152: poly_auth)');
+SELECT is((SELECT count(*)::int FROM pg_roles WHERE rolname ~ '^poly_' AND rolname <> 'poly_backup'), 14,
+  'exactly fourteen poly_* roles besides poly_backup (POLY-152: poly_auth; POLY-109: poly_verify)');
 SELECT is((SELECT count(*)::int FROM pg_roles WHERE rolname ~ '^poly_' AND (rolbypassrls OR rolsuper)
   AND rolname <> 'poly_backup'), 0, 'no poly_* role other than poly_backup bypasses RLS or is superuser');
 SELECT is((SELECT array_agg(rolname::text ORDER BY rolname) FROM pg_roles WHERE rolname ~ '^poly_' AND rolcanlogin
   AND rolname <> 'poly_backup'), ARRAY['poly_app','poly_auth','poly_migrator','poly_operator','poly_worker'],
   'LOGIN roles are poly_migrator, poly_app, poly_worker, poly_operator, poly_auth');
 SELECT is((SELECT array_agg(rolname::text ORDER BY rolname) FROM pg_roles WHERE rolname ~ '^poly_' AND NOT rolcanlogin),
-  ARRAY['poly_authz','poly_govern','poly_graph','poly_journal','poly_owner','poly_purge','poly_rollup','poly_stake'],
-  'NOLOGIN roles are the eight owner/definer roles');
+  ARRAY['poly_authz','poly_govern','poly_graph','poly_journal','poly_owner','poly_purge','poly_rollup','poly_stake','poly_verify'],
+  'NOLOGIN roles are the nine owner/definer roles');
 SELECT is((SELECT count(*)::int FROM pg_roles WHERE rolname ~ '^poly_' AND (rolcreaterole OR rolcreatedb OR rolreplication)
   AND rolname <> 'poly_backup'), 0, 'no non-backup poly_* role has CREATEROLE/CREATEDB/REPLICATION');
 
@@ -49,10 +49,10 @@ SELECT is((SELECT count(*)::int FROM pg_auth_members m JOIN pg_roles u ON u.oid=
   'every grant to poly_migrator has inherit_option false, set_option true, admin_option false');
 SELECT is((SELECT array_agg(o.rolname::text ORDER BY o.rolname) FROM pg_auth_members m
   JOIN pg_roles o ON o.oid=m.roleid JOIN pg_roles u ON u.oid=m.member WHERE u.rolname='poly_migrator'),
-  ARRAY['poly_authz','poly_govern','poly_graph','poly_journal','poly_owner','poly_purge','poly_rollup','poly_stake'],
-  'poly_migrator holds exactly the owner and seven definer-owner roles');
+  ARRAY['poly_authz','poly_govern','poly_graph','poly_journal','poly_owner','poly_purge','poly_rollup','poly_stake','poly_verify'],
+  'poly_migrator holds exactly the owner and eight definer-owner roles');
 SELECT is((SELECT count(*)::int FROM pg_auth_members m JOIN pg_roles o ON o.oid=m.roleid
-  WHERE o.rolname ~ '^poly_(authz|purge|rollup|graph|stake|govern|journal)$' AND m.member <>
+  WHERE o.rolname ~ '^poly_(authz|purge|rollup|graph|stake|govern|journal|verify)$' AND m.member <>
   (SELECT oid FROM pg_roles WHERE rolname='poly_migrator')), 0, 'only poly_migrator is a member of any definer-owner role');
 
 -- poly_migrator owns nothing (C-85)
@@ -90,13 +90,13 @@ SELECT doesnt_match(regexp_replace(pg_get_functiondef('app.current_user_id()'::r
 
 -- ruling R1/R2/R3
 SELECT is((SELECT count(*)::int FROM pg_auth_members m JOIN pg_roles u ON u.oid=m.member
-  WHERE u.rolname IN ('poly_owner','poly_authz','poly_purge','poly_rollup','poly_graph','poly_stake','poly_govern','poly_journal')), 0,
-  'poly_owner and the seven definer-owner roles are members of nothing');
+  WHERE u.rolname IN ('poly_owner','poly_authz','poly_purge','poly_rollup','poly_graph','poly_stake','poly_govern','poly_journal','poly_verify')), 0,
+  'poly_owner and the eight definer-owner roles are members of nothing');
 SELECT is((SELECT pg_get_userbyid(datdba)::text FROM pg_database WHERE datname=current_database()), 'poly_owner', 'poly_owner owns the database');
 SELECT ok(NOT has_database_privilege('public', current_database(), 'CONNECT'), 'PUBLIC cannot CONNECT');
 SELECT ok(has_database_privilege('poly_app', current_database(), 'CONNECT') AND has_database_privilege('poly_worker', current_database(), 'CONNECT')
   AND has_database_privilege('poly_migrator', current_database(), 'CONNECT') AND has_database_privilege('poly_operator', current_database(), 'CONNECT') AND has_database_privilege('poly_backup', current_database(), 'CONNECT'), 'login roles can CONNECT');
-SELECT is((SELECT count(*)::int FROM pg_namespace n, unnest(ARRAY['poly_authz','poly_purge','poly_rollup','poly_graph','poly_stake','poly_govern','poly_journal']) r
+SELECT is((SELECT count(*)::int FROM pg_namespace n, unnest(ARRAY['poly_authz','poly_purge','poly_rollup','poly_graph','poly_stake','poly_govern','poly_journal','poly_verify']) r
   WHERE has_schema_privilege(r, n.oid, 'CREATE') AND n.nspname !~ '^pg_'), 0, 'no definer-owner role holds CREATE on any schema at rest');
 SELECT is((SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname='app'), 'poly_owner', 'schema app owned by poly_owner');
 SELECT ok(NOT has_schema_privilege('public','app','USAGE'), 'PUBLIC has no USAGE on app');
@@ -117,8 +117,8 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pr
 SELECT is((SELECT count(*)::int FROM pg_default_acl d WHERE d.defaclobjtype='f' AND EXISTS
   (SELECT 1 FROM aclexplode(d.defaclacl) a WHERE a.grantee=0)), 0, 'no function default-ACL grants EXECUTE to PUBLIC');
 SELECT is((SELECT count(DISTINCT d.defaclrole)::int FROM pg_default_acl d WHERE d.defaclobjtype='f'
-  AND d.defaclrole IN ('poly_owner'::regrole,'poly_authz'::regrole,'poly_purge'::regrole,'poly_rollup'::regrole,'poly_graph'::regrole,'poly_stake'::regrole,'poly_govern'::regrole,'poly_journal'::regrole)), 8,
-  'all eight owner/definer roles carry the function default-ACL revoke');
+  AND d.defaclrole IN ('poly_owner'::regrole,'poly_authz'::regrole,'poly_purge'::regrole,'poly_rollup'::regrole,'poly_graph'::regrole,'poly_stake'::regrole,'poly_govern'::regrole,'poly_journal'::regrole,'poly_verify'::regrole)), 9,
+  'all nine owner/definer roles carry the function default-ACL revoke');
 SELECT ok(EXISTS (SELECT 1 FROM pg_default_acl WHERE defaclrole = 'poly_owner'::regrole AND defaclobjtype='f'), 'poly_owner has a function default-ACL entry');
 
 -- C-79 "no other grant" at rest (Addendum 2: asserted here and by POLY-97's provision-check, not by the runner)

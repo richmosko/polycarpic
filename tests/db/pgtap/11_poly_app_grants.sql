@@ -14,6 +14,7 @@ INSERT INTO want_tbl VALUES ('app.tx_identity','SELECT'), ('drizzle.__drizzle_mi
   ('public.audit_event','SELECT'), ('public.entity','SELECT'), ('public.membership','DELETE'), ('public.membership','SELECT'), ('public.notification','SELECT'),
   -- POLY-107 (seceng P1): the ledger reads. journal_entry has no table-level row: its SELECT is column-exact (created_txid is not readable).
   ('public.entity_journal_counter','SELECT'), ('public.journal_line','SELECT'), ('public.ledger_account','SELECT'),
+  ('public.journal_chain','SELECT'), -- POLY-109: head()
   -- POLY-108 (seceng S0.5): custodial_account is readable by poly_app.
   ('public.custodial_account','SELECT'),
   -- POLY-64 (seceng second batch row 4; 0038:60,69,76,83): table-level SELECT on four import tables. No UPDATE or DELETE on raw_transaction or the payload table, and none on provider_connection.
@@ -157,10 +158,10 @@ SELECT is(to_regprocedure('app.enter_asserted_user(uuid, uuid)')::text, NULL, 'a
 
 -- Granted to the role itself (the second reading).
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_table_grants WHERE grantee='poly_app'),
-  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.draft','public.draft_line','public.entity','public.entity_journal_counter','public.import_batch','public.journal_line','public.ledger_account','public.membership','public.notification','public.provider_account','public.raw_transaction','public.raw_transaction_payload','public.rule'],
+  ARRAY['app.tx_identity','drizzle.__drizzle_migrations','public.audit_event','public.custodial_account','public.draft','public.draft_line','public.entity','public.entity_journal_counter','public.import_batch','public.journal_chain','public.journal_line','public.ledger_account','public.membership','public.notification','public.provider_account','public.raw_transaction','public.raw_transaction_payload','public.rule'],
   'granted: table grants name only the tenant tables, the ledger reads, tx_identity and __drizzle_migrations');
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations','public.import_batch','public.provider_account','public.raw_transaction','public.raw_transaction_payload')),
-  ARRAY['public.draft','public.draft_line','public.entity_type','public.invitation','public.journal_entry','public.provider_connection','public.rule'], 'granted: column grants beyond the table-level ones are on entity_type, invitation, journal_entry and provider_connection (POLY-64) only (no BetterAuth table, no email_challenge)');
+  ARRAY['public.draft','public.draft_line','public.entity_type','public.invitation','public.journal_chain','public.journal_entry','public.provider_connection','public.rule'], 'granted: column grants beyond the table-level ones are on entity_type, invitation, journal_entry and provider_connection (POLY-64) only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
   ARRAY['app.accept_offer','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.mint_job_grant','app.my_entity_members','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.owner_count','app.recent_auth_ok','app.revoke_my_session','app.second_step_required','app.visible_entities','app.withdraw_invitation'],
   'granted: routine_privileges lists exactly these functions (POLY-174 adds nine)');

@@ -126,15 +126,16 @@ describe('0036 cleanup (M1): the end state after the whole chain', () => {
     expect(must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.ledger_account'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('poly_journal', 'public.ledger_account', a.attname, 'SELECT') ORDER BY 1`, m.db).rows.map((x) => x[0])).toEqual(JOURNAL_READS);
   });
-  const cut = (what: string, re: RegExp, want: RegExp) =>
+  const cut = (what: string, re: RegExp, want: RegExp, through?: string) =>
     it(`${what} -> the end state is red on the fault`, () => {
-      const m = at0032((sql) => sql.replace(re, '-- cut'), { tag: '0036' });
+      const m = at0032((sql) => sql.replace(re, '-- cut'), { tag: '0036', through });
       const r = m.run();
       expect(r.code, r.err + r.out).toBe(0);
       expect(violations(m.db).some((v) => want.test(v)), JSON.stringify(violations(m.db))).toBe(true);
     });
   // Mutants: each statement of 0036's cleanup removed on its own.
-  cut('REVOKE of the entity read removed from 0036', /^[ \t]*REVOKE\b[^;]*\bpublic\.entity\b[^;]*poly_journal[^;]*;/gm, /can SELECT entity/);
+  // POLY-109: 0042 grants and revokes the same entity columns for its own backfill, which would clean this fault up, so this chain stops before it.
+  cut('REVOKE of the entity read removed from 0036', /^[ \t]*REVOKE\b[^;]*\bpublic\.entity\b[^;]*poly_journal[^;]*;/gm, /can SELECT entity/, '0041');
   cut('REVOKE of the ledger_account read removed from 0036', /^[ \t]*REVOKE\b[^;]*\bpublic\.ledger_account\b[^;]*poly_journal[^;]*;/gm, /can SELECT ledger_account/);
   cut('DROP of entity_seed_backfill removed from 0036', /^[ \t]*DROP POLICY\b[^;]*\bentity_seed_backfill\b[^;]*;/gm, /entity_seed_backfill/);
   cut('DROP of ledger_account_seed_backfill removed from 0036', /^[ \t]*DROP POLICY\b[^;]*\bledger_account_seed_backfill\b[^;]*;/gm, /ledger_account_seed_backfill/);
