@@ -316,6 +316,20 @@ describe('the `posted` parameter (P1)', () => {
   });
 });
 
+describe('accountPaths (addendum 9)', () => {
+  it('gives the paths of the ids asked for in this entity; an unknown or another entity\'s id is simply absent, and an outsider gets none [red if: it reads past RLS or the entity, or throws]', async () => {
+    const { accountPaths } = await import('../../packages/ledger/src/index.ts');
+    const w = await world(db);
+    const other = await world(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${other.e}', '${w.manager.id}', 'manager')`, db);
+    const ids = [w.cash, w.suspense, other.expenses, '00000000-0000-4000-8000-00000000dead'];
+    const read = (u: User) => asUser(u, async (_q, tx) => [...(await accountPaths(tx, w.e, ids))].sort());
+    expect(await read(w.manager)).toEqual([[w.cash, 'Assets › Cash and cash equivalents › Bank Y checking'], [w.suspense, 'Assets › Suspense']].sort());
+    expect(await read(w.outsider)).toEqual([]);
+    expect(await asUser(w.manager, async (_q, tx) => (await accountPaths(tx, w.e, [])).size)).toBe(0);
+  });
+});
+
 describe('a card and a savings account name their own locked account', () => {
   it('the card\'s liability account', async () => {
     const w = await world(db);
