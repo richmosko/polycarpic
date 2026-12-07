@@ -179,13 +179,15 @@ seat, no reset row) can only be built by a superuser fixture, since no path reac
 ## 5. Catalog numbers [count]
 
 - Policies of login roles by function: 38 `has_role`, 14 `visible_entities`, 21 neither (16 `poly_journal`; the 5 of `poly_app` all name `current_user_id`); R4 rewrites
-  one, still `has_role`.
+  one, still `has_role`; Addendum 1 D1 rewrites three more (`audit_event_select`, `notification_select`, `notification_update`),
+  which keep their function and gain `seat_locked_self`.
 - Functions whose body reads `second_step_at` today: 12 (`accept_offer`, `begin_step_up`, `complete_step_up`,
   `consume_passkey_grant`, `enrol_proof`, `fresh_sign_in`, `my_second_step`, `require_enrolled_inviter`,
   `require_second_step_for_role`, `second_step_required`, `set_two_factor_enabled`, `sync_second_step`). After R1 and R8: the same
-  less `second_step_required`, plus `seat_locked` = 12.
-- New definers: 5 (R11). Replaced in place: `has_role`, `visible_entities`, `own_person_exempt(uuid)`, `reset_pending()`,
-  `second_step_required`, `job_targets`, and the six of R5 = 12. One policy dropped and recreated.
+  less `second_step_required`, plus `seat_locked` = 12 (`seat_locked_self` reads it only through `seat_locked`: still 12).
+- New definers: 6 (R11 and Addendum 1 D1). Replaced in place: `has_role`, `visible_entities`, `own_person_exempt(uuid)`,
+  `reset_pending()`, `second_step_required`, `job_targets`, the six of R5 and `my_offer_by_token` (D2) = 13. Policies dropped and
+  recreated: 4 (R4, D1).
 
 ## 6. Hot path (L10, decision 9)
 
@@ -200,3 +202,71 @@ marker). Results go to `process/cairn/reviews/POLY-166/hot-path.md`.
 
 ARCH (architect): §3.1b/§3.1c the lock, `membership_select`, the five definers, the redirect's scope. SECURITY (seceng): its §4 list.
 DESIGN (ux-designer): the count-only states.
+
+## Addendum 1 — seceng's review (D1–D4) and the web rendering (lead's request; review @ 58a5b19f, DESIGN @ d05849e2)
+
+R1–R11 stand. D1, D2, D3 and D4 are all taken (lead, 2026-12-07). D5 is kept as written: `seat_locked` is true for a locked
+caller on every entity they are not seated on, so "locked" answers like "never held"; qa does not change it.
+
+**AD1 (D1) — the two remaining own-row reads.** New `app.seat_locked_self(p_entity uuid) RETURNS boolean`, `LANGUAGE sql STABLE
+SECURITY DEFINER`, owner `poly_authz`, `SET search_path = ''`, EXECUTE `poly_app` only; body `SELECT app.seat_locked(p_entity,
+app.current_user_id())`. In `0043`, each `DROP POLICY` and recreate it `TO poly_app` (its role list since 0038:141-142) with the term
+`(entity_id IS NULL OR NOT app.seat_locked_self(entity_id))` (both columns are nullable, 0002 [code]):
+- `audit_event_select` `FOR SELECT USING ((app.has_role(entity_id, 'owner') OR actor_user_id = app.current_user_id()) AND <term>)`
+- `notification_select` `FOR SELECT USING (recipient_user_id = app.current_user_id() AND <term>)`
+- `notification_update` `FOR UPDATE USING (recipient_user_id = app.current_user_id() AND <term>) WITH CHECK (recipient_user_id =
+  app.current_user_id())`, so a row hidden from SELECT cannot be marked read either.
+An enrolled caller pays one `"user"` primary-key read per row on these two tables (§6 covers `audit_event` already).
+
+**AD2 (D2) — `my_offer_by_token`.** `CREATE OR REPLACE` with 0031:445's body; the second branch (0031:457-460) gains `AND NOT
+app.seat_locked(i.entity_id, app.current_user_id())`. Owner `poly_govern`, which holds EXECUTE on `seat_locked` (R1); grant
+unchanged. A locked caller with an old link gets no row, as for a token they never held.
+
+**AD3 (D3) — no `poly_app` reach to the two-argument forms.** `seat_locked(uuid, uuid)`, `reset_pending(uuid)` and
+`own_person_exempt(uuid, uuid)` carry no EXECUTE for `poly_app`, `poly_worker`, `poly_journal` or PUBLIC (each created with `REVOKE
+EXECUTE … FROM PUBLIC` first). Only the caller-bound forms are `poly_app`'s: `seat_locked_self`, `my_locked_count`,
+`own_person_present`.
+
+**AD4 (D4) — T13 covers the page routes.** Every page route that reads `?entity=` (from the route manifest: today `/`,
+`/dashboard`, `/transactions`, `/custodial-accounts`, `/entities` and any layout-driven page) gives identical status and rendered
+HTML for a locked id and a never-held id; never a 500.
+
+**Grants and catalog (R11, amended).** `definers.json` + `tests/db/helpers/definers.ts`: six new entries, R11's five plus
+`app.seat_locked_self(p_entity uuid)` (poly_authz, [poly_app]). `gate-check.sql` `app_execute` gains three: `app.my_locked_count()`,
+`app.own_person_present()`, `app.seat_locked_self(uuid)`. §5 is updated in place.
+
+**Tests added.**
+
+| # | Case | Expect | seceng |
+|---|---|---|---|
+| T20 | a locked user's own `audit_event` and `notification` rows on a locked entity; rows with `entity_id` NULL; an enrolled member's own rows on the same entity | SELECT 0 rows for the locked entity's rows, NULL-entity rows visible; UPDATE of a hidden notification updates 0 rows; enrolled sees them; red with the term removed from each policy | D1 |
+| T21 | `my_offer_by_token` with the hash of a claimed, accepted invitation, caller locked on that entity; same caller enrolled | no row; one row with `joined_entity`; red with AD2 removed | D2 |
+| T22 | `has_function_privilege(r, f, 'EXECUTE')` for r in `poly_app`, `poly_worker`, `poly_journal`, PUBLIC and f the three two-argument forms | false for every pair; red on a planted grant | D3 |
+| T13 | extended per AD4 | identical status and HTML | D4 |
+
+**Web rendering (DESIGN @ d05849e2; decision 10).** The lock is read live: `seat_locked` reads `"user".second_step_at` on every
+call and nothing caches it (no marker flag). Every page load and `__data.json` request runs `handle` → `enter` in a new transaction,
+which reads `second_step_required()` and `my_locked_count()` afresh. Enrolment commits `second_step_at` in the set-up dialog's own
+transaction (`sync_second_step`, 0027:270-275) before Done, so `invalidateAll()` after Done reruns the layout load against the
+committed state: the entities appear in `switcher`, `locked` reads 0, and the page redraws with no reload.
+
+| DESIGN state | Route | Data source | Build |
+|---|---|---|---|
+| `#selector`: the Person; one `aria-disabled` row "N locked entities" / "Set up MFA to open them" / "Locked"; Set up multi-factor authentication (closes the list, opens the dialog); Manage entities | shell, every signed-in page | layout `locked` (> 0) from `locals.lockedCount`; `switcher` as today | `EntitySelector.svelte`, `+layout.server.ts` |
+| `#entities`: `role="note"` banner with N and Set up MFA; the Person card as today; one dashed locked card "N locked entities" + Set up MFA | `/entities` | `data.locked` (layout data merged into the page's) | `routes/entities/+page.svelte`, one locked-card component in `lib/entities/` |
+| map line "N more entities are locked" | — | — | not built (no map) |
+| `#nothing`: selector "No entity" (disabled); every entity page the status block "Your entities are locked" + Set up MFA | shell and every entity-scoped page | `switcher` empty and `locked > 0` → `current` null (`shell-data.ts:21`) | the selector, and one shell-level empty-state variant (`lib/shell/EmptyState.svelte`), chosen in the shell, never per loader |
+| `#unlocked`: Done → `invalidateAll()`; `role="status"` line "Multi-factor authentication is on. Your N locked entities are open." takes focus, with Dismiss | the page the dialog opened on | N held client-side from before Done; the reloaded data after | the set-up dialog's Done handler (`lib/second-step/`) |
+| typed or stale link to a locked entity | `?entity=` pages; `/api/v1/entities/<id>/…` | none | no build: a page opens on a usable entity (`resolveEntity`); the API answers 404 `not_found`; nothing says the id is locked (T13, AD4) |
+| pending reset: `second-step-required.html` | `/settings/second-step` via the kept redirect | `second_step_required()` = `reset_pending()` (R8) | no change; its words cover a viewer seat |
+| New entity opens set-up first | `/entities` | `secondStepOff` as today | no change |
+
+Copy is DESIGN's, word for word, for N = 1 and N > 1.
+
+**Who builds what (rows changed).**
+
+| Role | Adds to §3 |
+|---|---|
+| backend-lead | AD1–AD3 in `0043_per_entity_lock.sql`; the sixth `definers.json` / `tests/db/helpers/definers.ts` entry; the third `gate-check.sql` line |
+| frontend-lead | `apps/web/src/lib/shell/EntitySelector.svelte`, `lib/shell/EmptyState.svelte`, `routes/entities/+page.svelte`, a locked card in `lib/entities/`, the Done handler in `lib/second-step/`; their unit and SSR tests beside them |
+| qa-engineer | T20–T22 in `tests/db/per-entity-lock.test.ts`; AD4's page routes in `tests/db/locked-routes.test.ts`; `tests/db/pgtap/04_tenancy.sql` gains `seat_locked_self`'s shape |
