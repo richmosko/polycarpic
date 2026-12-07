@@ -34,3 +34,12 @@ Required here, by the Principal's decision of 2026-12-06 on POLY-191 (decision 1
 ### @team-lead — 2026-12-06
 
 Feature started. Branch: `feature/poly-109-ledger-hash-chain`.
+
+### @team-lead — 2026-12-06
+
+Lead decisions on the inventory's open points (`reviews/POLY-109/architect-inventory.md` @ 9043799d), under the Principal's loop grant.
+
+- **O6 decided:** the drill's trigger list takes every ENABLE ALWAYS trigger on a `public` table: the 16 on the four named tables, the 15 same-family ones, and the chain triggers this loop adds. The list is counted against the catalog by a test, not typed from this comment. `app.job_grant_91_no_truncate` (schema `app`) is out of the drill's reach as built; the ruling says whether the lookup widens or it is filed.
+- **O7 decided:** the migration backfills the chain for every entry already posted, in number order per entity, and qa tests it over planted rows. It is written to be correct on an empty ledger and on a populated one; it does not depend on what staging holds.
+- **O4, O8:** ruling items, conditioned by seceng.
+- **NOT decided:** O1 and O2 (how the verifier enters and reads; seceng's call first, and O1(a) changes recorded rule K1, which would be the Principal's), O3 (the operator's address, which may add an operator setup step), O5 (the 8-day staleness alert). These wait for seceng's conditions.
