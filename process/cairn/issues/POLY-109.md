@@ -43,3 +43,14 @@ Lead decisions on the inventory's open points (`reviews/POLY-109/architect-inven
 - **O7 decided:** the migration backfills the chain for every entry already posted, in number order per entity, and qa tests it over planted rows. It is written to be correct on an empty ledger and on a populated one; it does not depend on what staging holds.
 - **O4, O8:** ruling items, conditioned by seceng.
 - **NOT decided:** O1 and O2 (how the verifier enters and reads; seceng's call first, and O1(a) changes recorded rule K1, which would be the Principal's), O3 (the operator's address, which may add an operator setup step), O5 (the 8-day staleness alert). These wait for seceng's conditions.
+
+### @team-lead — 2026-12-06
+
+Lead decisions after `reviews/POLY-109/seceng-conditions.md` @ 6b067411, under the Principal's loop grant. Inventory ids are written I-On, seceng's S-On.
+
+- **I-O1 and I-O2 decided: seceng's H28.** One definer `app.verify_chain(entity)` owned by a new NOLOGIN role `poly_verify`; the worker gets no ledger read and no job marker; K1 and K2 are unchanged. Reason: the role that writes the chain does not judge it, and a compromised worker can neither forge a break nor a pass. Passed over: a connection-less `ledger_verify` job, which changes K1 and gives the worker a ledger read.
+- **I-O3 / S-O3 decided: this loop adds the operator's address** as a configuration variable read by the worker only, not a secret, refused as missing by check-config on staging and production (a SEV1 with no recipient is silent). The ruling names it. This adds one operator setup step on staging before the merge; the Principal is told at the start, and the merge waits for the variable to be set.
+- **S-O5 decided: DR12's chain verifier is in this loop** (the drill fails without it). The drill's lookup widens to schema-qualified names so `app.job_grant_91_no_truncate` is in the list.
+- **S-O2:** seceng writes the "nothing before the migration is vouched for" text into SECURITY at the doc step.
+- **NOT decided, the Principal's: S-O1**, the off-box anchor before POLY-110 (a weekly mail of the verified head to each owner, or the gap stated in R-1 until POLY-110). The ruling is written so the mail can be added or left out without changing anything else.
+- **NOT decided: I-O5 / S-O4**, the 8-day stale-verifier alert (H29). The ruling proposes the cheapest watcher that is not the worker (for example the drill or an existing host check reading the last `ledger.chain_verified` record). If none fits this loop, the deferral goes to the Principal as a stated gap; nobody defers it alone.
