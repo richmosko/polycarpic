@@ -25,7 +25,12 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/connections', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/connections/+server.ts')),
   route('/api/v1/entities/[id]/provider-accounts/[pa]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/provider-accounts/[pa]/+server.ts')),
   route('/api/v1/entities/[id]/offers', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/offers/+server.ts')),
-  route('/api/v1/invitations/[id]', () => import('../../../apps/web/src/routes/api/v1/invitations/[id]/+server.ts')),
+  // POLY-191: the literal drafts paths come before the [rawTransactionId] one, as SvelteKit matches them.
+  route('/api/v1/entities/[id]/drafts/post', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/drafts/post/+server.ts')),
+  route('/api/v1/entities/[id]/drafts/post-selected', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/drafts/post-selected/+server.ts')),
+  route('/api/v1/entities/[id]/drafts/[rawTransactionId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/drafts/[rawTransactionId]/+server.ts')),
+  route('/api/v1/entities/[id]/rules/[ruleId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/rules/[ruleId]/+server.ts')),
+  route('/api/v1/invitations/[id]', () =>import('../../../apps/web/src/routes/api/v1/invitations/[id]/+server.ts')),
   route('/api/v1/me/notices', () => import('../../../apps/web/src/routes/api/v1/me/notices/+server.ts')),
   route('/api/v1/me/notices/read', () => import('../../../apps/web/src/routes/api/v1/me/notices/read/+server.ts')),
   route('/api/v1/me/offers',() => import('../../../apps/web/src/routes/api/v1/me/offers/+server.ts')),

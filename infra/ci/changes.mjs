@@ -28,12 +28,14 @@ export const DB_AREAS = {
       /^apps\/worker\/src\/jobs\//, /^packages\/mail\//],
   },
   tenancy: {
-    tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api', 'offers', 'offers-api', 'ledger-tables', 'ledger-append-only', 'ledger-rules', 'ledger-numbering', 'ledger-migration', 'ledger-matrix', 'ledger-posting', 'ledger-mirror', 'ledger-bounds', 'ledger-property', 'custodial-tables', 'custodial-seed', 'custodial-ledger', 'custodial-backfill', 'custodial-service', 'custodial-api', 'import-tables', 'import-link', 'import-link-post', 'import-fault-500', 'import-enter-job', 'import-grants', 'import-policies', 'import-poll']),
+    tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api', 'offers', 'offers-api', 'ledger-tables', 'ledger-append-only', 'ledger-rules', 'ledger-numbering', 'ledger-migration', 'ledger-matrix', 'ledger-posting', 'ledger-mirror', 'ledger-bounds', 'ledger-property', 'custodial-tables', 'custodial-seed', 'custodial-ledger', 'custodial-backfill', 'custodial-service', 'custodial-api', 'import-tables', 'import-link', 'import-link-post', 'import-fault-500', 'import-enter-job', 'import-grants', 'import-policies', 'import-poll', 'posting-slice']),
     paths: [/^packages\/tenancy\//, /^tests\/db\/pgtap\//,
       // POLY-107: the ledger files import packages/ledger, so a change there runs them
       /^packages\/ledger\//,
       // POLY-64: the import tests run packages/import and the worker's import job
       /^packages\/import\//, /^packages\/secrets\//, /^apps\/worker\/src\/jobs\/(import-poll|schedule)\.ts$/,
+      // POLY-191: the posting files reach packages/posting through the drafts and rules routes, and the transactions page load
+      /^packages\/posting\//, /^apps\/web\/src\/routes\/transactions\//,
       // POLY-108: custodial-api runs the Custodial Accounts page load (apps/web/src/routes/custodial-accounts)
       // POLY-129: entities-api runs web's real hooks and /api/v1 entity routes, which enter by @poly/auth/web
       /^apps\/web\/src\/routes\/api\//, /^apps\/web\/src\/routes\/invitation\//, /^apps\/web\/src\/routes\/custodial-accounts\//, /^apps\/web\/src\/lib\//, /^apps\/web\/src\/hooks\.server\.ts$/, /^packages\/auth\/src\/web/],
@@ -61,7 +63,7 @@ export const TABLE = {
   ],
   // POLY-102 R5: every path a job executes or imports, transitively, triggers that job.
   db: [
-    /^tests\/db\//, /^packages\/tenancy\//, /^packages\/ledger\//, /^packages\/import\//, /^packages\/secrets\//, /^packages\/auth\//, /^apps\/auth\//,
+    /^tests\/db\//, /^packages\/tenancy\//, /^packages\/ledger\//, /^packages\/posting\//, /^packages\/import\//, /^packages\/secrets\//, /^packages\/auth\//, /^apps\/auth\//,
     /^apps\/worker\/src\/cli\//, /^apps\/worker\/src\/startup\.ts$/, /^apps\/worker\/package\.json$/, /^bin\/polycarpic$/,
     /^apps\/worker\/src\/jobs\//, /^packages\/mail\//,
     /^infra\/postgres\/gate-check\.(sh|sql)$/,
