@@ -1,7 +1,7 @@
 ---
 id: POLY-191e
 title: Build: For review and Posted screens
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-191
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/src/routes/transactions/**, apps/web/src/lib/transactions/**, p
 stage: execute
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 4
+actual.cost_usd: "12.1086"
+actual.tokens: 62103491
+actual.gate_cycles: 3
+actual.wall_clock: 397
+ratio: "0.27"
 labels: [web, design]
 priority: P1
 pr: null

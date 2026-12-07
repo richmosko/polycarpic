@@ -1,7 +1,7 @@
 ---
 id: POLY-191f
 title: Validate: seam, red tests and gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-191
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/**, packages/posting/src/**, packages/ledger/src/**, apps/web/src/
 stage: review
 estimate.cost_usd: "60.00"
 estimate.gate_cycles: 4
-labels: [tests]
+actual.cost_usd: "18.9006"
+actual.tokens: 94600310
+actual.gate_cycles: 14
+actual.wall_clock: 568
+ratio: "0.32"
+labels: [tests, bloat]
 priority: P1
 pr: null
 created: 2026-12-06

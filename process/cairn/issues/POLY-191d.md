@@ -1,7 +1,7 @@
 ---
 id: POLY-191d
 title: Build: migrations, posting and routes
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-191
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [packages/db/migrations/0039_posting_tables.sql, packages/db/migrations/0
 stage: execute
 estimate.cost_usd: "60.00"
 estimate.gate_cycles: 4
-labels: [ledger, db]
+actual.cost_usd: "10.8962"
+actual.tokens: 51421541
+actual.gate_cycles: 7
+actual.wall_clock: 441
+ratio: "0.18"
+labels: [ledger, db, bloat]
 priority: P1
 pr: null
 created: 2026-12-06

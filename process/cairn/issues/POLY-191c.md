@@ -1,7 +1,7 @@
 ---
 id: POLY-191c
 title: Plan: inventory, ruling and review
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-191
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [docs/ARCH/**, packages/tenancy/permission-matrix.json, process/cairn/rev
 stage: plan
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 3
-labels: [ledger]
+actual.cost_usd: "26.8327"
+actual.tokens: 72259496
+actual.gate_cycles: 14
+actual.wall_clock: 408
+ratio: "1.07"
+labels: [ledger, bloat]
 priority: P1
 pr: null
 created: 2026-12-06

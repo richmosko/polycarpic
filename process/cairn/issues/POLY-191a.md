@@ -1,7 +1,7 @@
 ---
 id: POLY-191a
 title: Design: review screen and confirm dialog
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-191
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [docs/DESIGN/**, process/cairn/reviews/POLY-191/**, process/cairn/issues/
 stage: plan
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 2
-labels: [design]
+actual.cost_usd: "31.7612"
+actual.tokens: 74329498
+actual.gate_cycles: 12
+actual.wall_clock: 409
+ratio: "1.59"
+labels: [design, bloat]
 priority: P1
 pr: null
 created: 2026-12-06
