@@ -1,7 +1,7 @@
 ---
 id: POLY-109c
 title: Validate: red tests and gate
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: POLY-109
 blocked_by: []
@@ -15,7 +15,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 Sub-issue of POLY-109. Scope and order: `process/cairn/reviews/POLY-109/architect-ruling.md` (§12 who builds what) and the parent's criteria.
