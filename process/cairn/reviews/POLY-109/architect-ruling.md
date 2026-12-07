@@ -354,3 +354,35 @@ Counts and times only (H27). No entity ids or names in the line.
 21. The R8 timing on a small ledger. Seed 5 entities × 10 000 entries, time one call, and record the figure.
 22. DR12 with the file present only. Move `verify-v1.sql` away and assert the `(verifier file missing)` FAIL line and no shell error (R9).
 23. A cleanup assertion never shown to fire. Leave `app.chain_backfill` in a scratch copy of 0042 and assert `chain backfill: cleanup incomplete` (R7).
+
+## Addenda
+
+Addendum 1 is seceng's §14.16 correction, recorded on the issue.
+
+### Addendum 2 — §5.5 deploy failures and operator steps, corrected against the deploy code (devops-109)
+
+Read at `infra/ops/lib/deployer.py` `_apply`, lines 901–921. It replaces §5.5's failure table and its "Operator steps before the merge".
+
+The deployer runs `check-config` for each app service, then `migrate --plan`, before any migration. A refusal of either quarantines the digest for good, so a fix needs a new build.
+
+| Missing or wrong | Where it stops | What the deployer reports | 0042 applied? |
+|---|---|---|---|
+| `poly_verify` role, on a box that already has a release | `migrate --plan` exits 2 | `plan-diverged`. The `roles missing … poly_verify` text goes only to the one-off's stderr, which the deployer drops. `roles-missing` is the first-deploy reading only. | No |
+| Alert env file | compose render, before `check-config` | compose's text for the missing env file; devops records it, measured on the pinned Compose | No |
+| Value invalid | `check-config` for worker, before `migrate --plan` | `check-config` (worker log: `OPERATOR_ALERT_EMAIL must be one email address`, code `invalid`) | No |
+| File present, variable empty | `check-config` for worker, before `migrate --plan` | `check-config` (worker log: `OPERATOR_ALERT_EMAIL is not set`, code `not_set`) | No |
+
+**No case leaves 0042 applied under the previous image.** Every one fails closed with the running release untouched.
+
+**Operator steps before the merge**, in this order. The Principal runs them (P4); devops writes the commands in the runbook.
+
+1. Stop the staging deploy timer. It stays stopped until this merge's `main` build is green, and no other merge lands in that window: once `roles.sql` creates `poly_verify`, any older image's exact-membership check reads `plan-diverged` and quarantines that release.
+2. Install the new ops bundle (`infra/ops/install.sh`). The installed guard policy pins each service's `env_file` list, and the bundle carries `--alert-email` and the `roles.sql` with `poly_verify`.
+3. `provision --stage host … --alert-email <addr>`, which writes `/etc/polycarpic/staging-alert.env`.
+4. `provision --stage database --project staging`.
+
+Prod repeats steps 2–4 before the first prod release that carries 0042, with prod's deploy held the same way.
+
+**No rollback across this release** (INFRA §8.15). It is the first release after a pinned-list change, so the previous release's render is refused by the new policy. Prod has the same gap. Recorded, not changed here.
+
+**File names:** `staging-alert.env` and `prod-alert.env`, i.e. `<project>-alert.env` with the literal project name, as devops proposed.
