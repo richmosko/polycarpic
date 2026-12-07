@@ -292,7 +292,10 @@ const netOf = (rows: readonly CheckRow[]): bigint => rows.reduce((sum, r) => sum
 export const PASS_TEXT: Record<Gate, (c: TextContext) => string> = {
   G1: () => 'Debits equal credits',
   G2: (c) => `Every line has an account in ${c.entityName}’s books`,
-  G3: (c) => `Dated ${shortDate(c.rows[0]?.postedDate ?? '')}, the bank date${c.rows.length > 1 ? ` of all ${c.rows.length} transactions` : ''}`,
+  G3: (c) => {
+    const group = c.rows.length < 2 ? '' : c.rows.length === 2 ? ' of both transactions' : ` of all ${c.rows.length} transactions`;
+    return `Dated ${shortDate(c.rows[0]?.postedDate ?? '')}, the bank date${group}`;
+  },
   G4: () => 'Not posted already',
   G5: (c) => {
     const direction = netOf(c.rows) < 0n ? 'out of' : 'into';
