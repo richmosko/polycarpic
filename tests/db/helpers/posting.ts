@@ -11,6 +11,9 @@
 //   owner "Olive Owner-<tag>", manager "Mara Manager-<tag>", viewer "Vic Viewer-<tag>", outsider "Otto Outsider-<tag>".
 // The names carry the tag so a test can assert a name is absent from a response (D54).
 import { expect } from 'vitest';
+import { clientOf } from '../../../packages/db/src/auth.ts';
+import { withSession } from '../../../packages/db/src/index.ts';
+import { postEntry } from '../../../packages/ledger/src/index.ts';
 import { must } from './sql';
 import { api, signedIn, type Answer } from './web-api';
 
@@ -92,6 +95,37 @@ export function raw(w: World, o: RawSpec = {}): Raw {
   must(`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) VALUES ('${id}', '${w.e}', ${q(JSON.stringify(o.payload ?? { source: 'qa' }))}::jsonb)`, w.db);
   return { id, amount, date, payee };
 }
+
+// ---------------------------------------------------------------------------- by hand, as poly_app (the database's own rules)
+export type Q = (text: string, values?: unknown[]) => Promise<any[]>;
+/** One transaction as `u` through the real withSession (poly_app, session marker). Commit-time refusals reject the promise. */
+export const asUser = <T>(u: User, fn: (q: Q, tx: any) => Promise<T>): Promise<T> =>
+  withSession(u.handle, (tx) => fn((text, values) => clientOf(tx).query(text, values).then((x: any) => x.rows), tx));
+
+export type HandLine = { account: string; amount: string; currency?: string };
+/** The draft of a bank transaction, made by hand if it has none. */
+export async function handDraft(q: Q, w: World, r: Raw): Promise<string> {
+  await q(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) ON CONFLICT (raw_transaction_id) DO NOTHING`, [w.e, r.id]);
+  return (await q(`SELECT id FROM public.draft WHERE raw_transaction_id = $1`, [r.id]))[0].id as string;
+}
+/**
+ * An import entry written without posting.confirm: the entry through @poly/ledger (debits positive), then each bank transaction's
+ * draft linked to it. None of the application's gates run, so what refuses here is the database.
+ */
+export async function handPost(w: World, as: User, rows: Raw[], lines: HandLine[], o: { date?: string; sourceRef?: string | null } = {}): Promise<{ entry: string; drafts: string[] }> {
+  return asUser(as, async (q, tx) => {
+    const drafts: string[] = [];
+    for (const r of rows) drafts.push(await handDraft(q, w, r));
+    const made = await postEntry(tx, {
+      entityId: w.e, postingDate: o.date ?? rows[0]!.date, description: 'by hand', ...(o.sourceRef === null ? {} : { sourceRef: o.sourceRef ?? 'import' }),
+      lines: lines.map((l) => ({ accountId: l.account, currency: l.currency ?? 'USD', nativeAmount: l.amount, baseAmount: l.amount })),
+    });
+    for (const d of drafts) await q(`UPDATE public.draft SET entry_id = $1 WHERE id = $2`, [made.id, d]);
+    return { entry: made.id, drafts };
+  });
+}
+/** The correct hand lines for one bank transaction: the cash leg as the bank says, the other side on `offset`. */
+export const legs = (w: World, r: Raw, offset = w.expenses): HandLine[] => [{ account: w.cash, amount: r.amount }, { account: offset, amount: r.amount.startsWith('-') ? r.amount.slice(1) : `-${r.amount}` }];
 
 // ---------------------------------------------------------------------------- the routes (ruling §5, addenda 5 and 7)
 export type Line = { accountId: string | null; side: 'debit' | 'credit'; amount: string; memo: string | null };
