@@ -89,3 +89,22 @@ I will edit after the final verdict, per my conditions §4 as updated in `ruling
 Cosmetic only: the policy text has `OR(actor_user_id` with no space.
 
 The verdict is unchanged: a pass, conditional on qa's gate, mutants and hot path on this commit.
+
+## Final verdict (gate.md, red-run.md and hot-path.md @ 6db7a8fe; code at 5d66452e)
+
+**Unconditional pass.** All four conditions are met.
+
+1. **qa's full gate: green** at tip 575e245a (code at 5d66452e). `tests/db` 3297 passed with one existing skip, e2e 293, unit 2139, `tests/config` 106. The one `pre-pr` miss is this Mac's Compose 5.8.1 against the 5.7.1 pin, which the branch does not touch.
+2. **Mutants: 30 planted, 30 killed** on the final migration. All 15 of my numbered tests are covered:
+   - 1: viewer rank. 2: `visible_entities`. 3: the pending reset. 4 and 5: the exemption and a shared Person.
+   - 6: the five `member_role` definers. 7: the owner count. 8: the count's three faults. 9: T10's own plant.
+   - 10: the redirect gone with R2/R3 reverted (AC4). 11: the planted route. 12: "the gate holds nobody".
+   - 13: `job_targets`, and T14 under the `has_role` mutant. 14: the verifier's policy. 15: T3 under the `has_role` mutant.
+   - The addenda's mutants (AD1, AD2, Addendum 6) are killed too.
+   - One note: the `notification_update` mutant is caught only by the policy-text assertion. That is enough. An UPDATE also passes the SELECT policy, which hides the same rows, so the update changes 0 rows with or without the term. The text pin is what notices if someone drops it.
+3. **Hot path within 1.25×:** (a) 0.045×, (b) 1.22×, (c) 1.02×.
+   - (b) has little room (one round read 1.25), so any later change to the journal path's policies should be measured again.
+   - The rounds are three, against §6's seven runs. I accept that, because the margin is decided by (b)'s rounds agreeing with each other.
+4. **Playwright seeds: met, `rita` included.** `serve.ts:185` resets her with `operatorReset` before her sign-in at `:186`, and the spec reads her code with `readOutFor`. Every held user is now made through the real operator path.
+
+The follow-ups I asked for (notifying co-owners of a reset, and the silent stop of a locked linker's imports) are filed on POLY-200. The nit about the `issue_invitation` comment stands for the next time that function is touched.
