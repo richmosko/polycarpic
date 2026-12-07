@@ -57,3 +57,44 @@ inline path planted on it:
 
 One consequence for the record: with two owners, a locked owner cannot step down and the other cannot lower them (the governance gate
 allows only one's own row) until the locked one sets up MFA again.
+
+## Mutants on the final migration (5d66452e): 30 planted, 30 killed
+
+Each is a copy of the migrations with one rule undone (`POLY_DB_MIGRATIONS`); the tree is never edited. The route mutant also built
+the web app with the planted route, then rebuilt without it. With `has_role`'s arm removed, T2's two membership writes go red by
+raising `entity not available` in place of changing 0 rows. T10, T11 and T22 plant their own fault inside the test.
+
+| Planted | Red | Failing cases |
+|---|---|---|
+| `has_role` without the lock arm (R2) | T2, T1, T3, T14 | 13 |
+| viewer rank not locked (seceng 1) | T1 | 1 |
+| `visible_entities` without the lock (R3) | T1 | 1 |
+| `seat_locked` ignores a pending reset | T6 | 1 |
+| `seat_locked` ignores the own-Person exemption | T4, T5 | 2 |
+| a Person with a second member stays exempt | T5 | 1 |
+| `issue_invitation` without the lock | T7 | 2 |
+| `issue_offer` without the lock | T7 | 2 |
+| `withdraw_invitation` without both checks | T7 | 2 |
+| `entity_invitations` without the lock | T7 | 1 |
+| `my_notices` without the lock | T7 | 1 |
+| `my_offers` without the lock | T18 | 1 |
+| the count includes unlocked seats | T9 | 1 |
+| the count includes purged entities | T9 | 1 |
+| the count has no exact-call check | T9 | 4 |
+| `own_person_present` always false | T17, R7 | 2 |
+| the gate still holds a locked-only user | R8 | 1 |
+| the gate holds nobody | T12, R8 | 2 |
+| `job_targets` lists a locked linker | T14 | 1 |
+| the owner count skips a locked owner | T8 | 1 |
+| the verifier's policy reads the lock | T15 | 1 |
+| own membership rows not locked (R4) | T16 | 1 |
+| `notification_select` without the term | T20 | 1 |
+| `notification_update` without the term (caught by the policy-text assertion only) | T20 | 1 |
+| `my_offer_by_token` without the lock | T21 | 1 |
+| redirect gone and R2, R3 reverted (AC4) | T12, T13, T17 | 4 |
+| `role_entities` without the lock | AG-eq, T-audit | 3 |
+| `audit_event_select` actor arm without the term | T20 | 1 |
+| `audit_event_select` without the owner arm | T-audit | 1 |
+| a planted `entities/[id]` route answering from a definer that skips the lock (seceng 11) | T13 | 1 |
+
+The Addendum 5 table above is superseded with AF1 by Addendum 6.
