@@ -1,7 +1,7 @@
 ---
 id: POLY-109
 title: Ledger hash chain + verifier
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107, POLY-64]
@@ -9,7 +9,7 @@ assignee: backend-lead
 paths: [packages/**, apps/worker/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, infra/**, scripts/layers/**, .github/workflows/**, docs/ARCH/**, docs/SECURITY/**, docs/INFRA/**, process/cairn/reviews/POLY-109/**, process/cairn/issues/POLY-109.md, process/DECISIONS.md]
 labels: [ledger, db, security]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/202
 created: 2026-11-08
 updated: 2026-12-07
 ---
@@ -161,3 +161,7 @@ Acceptance criteria ticked at 6d6b06df, each against qa-engineer's proving tests
 Added item (drill trigger list): drill-trigger-list.test.ts; tests/infra/backup/ledger-check.test.ts.
 Not tested: the verifier's `downgrade` branch, unreachable until alg_version 2 (seceng accepted, 6a2f615a).
 Sub-issues closed: 109a @ dd5442bf, 109c @ 6d6b06df, 109d @ 90e62840, 109e @ 6f7beb6a. Verdicts: seceng pass at 6f7beb6a (18e3b200); architect pins review 8c93f673.
+
+### @team-lead — 2026-12-07
+
+PR opened: https://github.com/richmosko/polycarpic/pull/202. Awaiting Validate.
