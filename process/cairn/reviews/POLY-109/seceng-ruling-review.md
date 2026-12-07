@@ -3,11 +3,11 @@ kind: review
 issue: POLY-109
 sub-issue: POLY-109a
 author: seceng
-base: 54c3af69
+base: a91098ef
 ---
 # POLY-109 ruling review (seceng)
 
-Reviewed `architect-ruling.md` @ 54c3af69 against `seceng-conditions.md` H1–H33, with the lead's decisions @ 5b5f0513 applied: §8 (head mail) is deleted, the §9 status item ships with its alert deferred, and P3 is a follow-up. Checked against the tree: migrations 0034 (journal policies), 0002 (`audit_event`, `notification` columns), every `ENABLE ALWAYS` statement in `packages/db/migrations`, and `infra/drill.sh`.
+Reviewed `architect-ruling.md` @ a91098ef (revision one) against `seceng-conditions.md` H1–H33, with the lead's decisions @ 5b5f0513 applied. Since 54c3af69 the head mail (§8) is out of the build, §9 rules H29, and ARCH §7.4 is updated. Nothing in that diff touches R1–R10. Checked against the tree: migrations 0034 (journal policies), 0002 (`audit_event`, `notification` columns), every `ENABLE ALWAYS` statement in `packages/db/migrations`, and `infra/drill.sh`.
 
 **Verdict: conditional.** One condition fails as written (H31: the backfill reads under FORCE RLS as a role with no policy). Three are conditional (H12, H16, H26/H28). Everything else passes. All changes are in one list at the end (R1–R10), so the architect revises once.
 
@@ -43,7 +43,7 @@ Reviewed `architect-ruling.md` @ 54c3af69 against `seceng-conditions.md` H1–H3
 | H26 | **conditional (R4)** | §5.2 says to write the break event "always", then mail "unless a `ledger.chain_break` event for the entity exists in the past 24 h". Read in that order, the new event is always found, so the owners are never mailed. §14.15 expects one mail, so qa would catch it, but the ruling should state the order. |
 | H27 | pass | The entity name appears in the owners' mail only; the operator mail, log, notification and audit payloads carry ids, codes and counts. |
 | H28 | **conditional (R5, R6)** | Grants are column-exact and match my H28. The WITH CHECKs pin only `kind`: `audit_event.actor`, `notification.recipient_user_id`, `mail_outbox.to_address` and `user_id` are free. The function's text is fixed, so this matters only if `verify_chain` has a bug, but the role's reach should not be wider than the function's (R5). R6 covers call-flooding. |
-| H29 | pass (deferral recorded) | `10_ledger.py` reads events only `verify_chain` writes. The alert waits for POLY-103 (DECISIONS 2026-12-07). |
+| H29 | pass (deferral recorded) | §9: the newest `ledger.chain_verified` per entity is the record, and only `verify_chain` writes it, only on `ok`. `10_ledger.py` reads it as postgres in a read-only session and has five line forms: unreadable is RED, postgres down is WAIT, and an entity whose newest event is a break is RED. The lines carry counts and times, no ids or names (H27). An entity the verifier cannot read writes no event, so it turns RED after 8 days. The Path B ping waits for POLY-103 (DECISIONS 2026-12-07). With R6, the `ok` event written at most hourly still leaves the 8-day reading exact to the hour. |
 | H30 | pass | Non-member and unknown id give the same null. |
 | H31 | **fail (R1)** | §4.4 step 2 runs the consistency check "as the owner". `poly_owner` has no policy on `journal_entry` or `journal_line` (0034: only poly_app, poly_journal and poly_purge do), and FORCE RLS applies to the owner, so the check reads zero rows and passes on any ledger. If the loop in step 4 reads entries as the owner too, it chains nothing. Every counter then stays at head 0 while `last_number` is N, and the first posting after the deploy fails `out of chain order` in every populated entity: staging breaks at deploy. §14.7 over planted rows would catch it, but the ruling must name the reading role and a postcondition. |
 | H32 | pass | 51 ENABLE ALWAYS triggers in the migrations (50 `public`, 1 `app`), plus 5 = 56; set equality both ways; no exclusions. See N1. |
