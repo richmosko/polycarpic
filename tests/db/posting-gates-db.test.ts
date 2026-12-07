@@ -156,7 +156,12 @@ describe('D33: a second post is stopped by three guards, each alone', () => {
   const relink = (disable: string) => psql(`BEGIN; ${disable} UPDATE public.draft SET entry_id = '${posted.entry}' WHERE id = '${posted.drafts[0]}'; ROLLBACK;`, db);
   const off = (table: string, name: string) => `ALTER TABLE public.${table} DISABLE TRIGGER ${name};`;
   it('the frozen draft alone (the own-entry check off)', () => expectRefused(relink(off('draft', 'draft_20_own_entry')), '42501', 'a posted draft is frozen'));
-  it('the own-entry check alone (the frozen draft off)', () => expectRefused(relink(off('draft', 'draft_90_frozen')), '42501', `draft ${posted.drafts[0]} can only link an entry of its own transaction`));
+  // another old entry: writing the value the draft already holds links nothing
+  it('the own-entry check alone (the frozen draft off)', async () => {
+    const x = raw(w);
+    const second = await handPost(w, w.manager, [x], legs(w, x));
+    expectRefused(psql(`BEGIN; ${off('draft', 'draft_90_frozen')} UPDATE public.draft SET entry_id = '${second.entry}' WHERE id = '${posted.drafts[0]}'; ROLLBACK;`, db), '42501', `draft ${posted.drafts[0]} can only link an entry of its own transaction`);
+  });
   it('the frozen bank transaction alone (both draft guards and the change guard off)', () => {
     const q = psql(`BEGIN; ${off('draft', 'draft_20_own_entry')}${off('draft', 'draft_90_frozen')}${off('raw_transaction', 'raw_transaction_80_change')}
       UPDATE public.raw_transaction SET status = 'posted' WHERE id = '${r.id}'; ROLLBACK;`, db);
@@ -199,7 +204,9 @@ describe('under session_replication_role = replica the guards still refuse (test
     const a = raw(w), b = raw(w);
     const posted = await handPost(w, w.manager, [a], legs(w, a));
     const d = await asUser(w.manager, (q) => handDraft(q, w, b));
-    expectRefused(runAs(db, null, `BEGIN; UPDATE public.draft SET entry_id = '${posted.entry}' WHERE id = '${d}'; ROLLBACK;`, { replica: true }), '42501', `draft ${d} can only link an entry of its own transaction`, 'D11');
+    // a session marker, or draft_10_stamp refuses first (D16)
+    const marker = `INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${w.manager.id}', NULL, 'session');`;
+    expectRefused(runAs(db, null, `BEGIN; ${marker} UPDATE public.draft SET entry_id = '${posted.entry}' WHERE id = '${d}'; ROLLBACK;`, { replica: true }), '42501', `draft ${d} can only link an entry of its own transaction`, 'D11');
     expectRefused(runAs(db, null, `BEGIN; UPDATE public.draft SET memo = 'x' WHERE id = '${posted.drafts[0]}'; ROLLBACK;`, { replica: true }), '42501', 'a posted draft is frozen', 'D14');
     expectRefused(runAs(db, null, `BEGIN; UPDATE public.raw_transaction SET status = 'posted' WHERE id = '${b.id}'; COMMIT;`, { replica: true }), '23514', `raw transaction ${b.id} is posted without an entry`, 'D10');
   });
