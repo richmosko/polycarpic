@@ -10,6 +10,7 @@ import { ID, importFixture, must, psql, scratchEntity, seedAccount, seedBatch, s
 import { sessionWithHandle } from './helpers/handle';
 import { expectRefused } from './helpers/ledger';
 import { handPost, type World } from './helpers/posting';
+import { connect } from './helpers/web-api';
 import { codeOf, fails, msgOf } from './helpers/second-step';
 
 let f: ImportFx;
@@ -60,6 +61,7 @@ const wq = (tx: any, text: string, v: unknown[] = []) => f.q(tx, text, v);
 
 /** A bank transaction of C2 posted by its manager: its own custodial account and cash leg, the entry through @poly/ledger. */
 async function postedRow(): Promise<string> {
+  connect(db); // handPost writes through the app pool of helpers/posting.ts
   const custodial = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${E}', 'freeze', 'Bank Y', 'checking') RETURNING id`);
   const chart = (no: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${E}' AND number = '${no}'`);
   const cash = one(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id)
@@ -176,13 +178,17 @@ describe('RC3 and the freeze: what the worker cannot change', () => {
     expect(await refusal(asJob((q) => q(`DELETE FROM public.raw_transaction WHERE id = $1`, [RAW1])))).toEqual(denied('raw_transaction'));
   });
   // Ruling 8.1 #6, second half: the trigger's own refusal, a separate layer from the grant. The owner (the superuser) holds the privilege, so only the trigger can refuse.
-  it('a posted row refuses UPDATE, DELETE and TRUNCATE through the trigger even for the table owner; the same UPDATE on an unposted row succeeds [red if: the freeze trigger is missing]', async () => {
-    const unposted = one(`SELECT id FROM public.raw_transaction WHERE connection_id = '${C2}' LIMIT 1`);
+  it('a posted row refuses UPDATE, DELETE and TRUNCATE through the trigger even for the table owner; an unposted row takes the same owner's no-op UPDATE and DELETE [red if: the freeze trigger is missing]', async () => {
     // POLY-191: a row is posted only by a journal entry (the database refuses a hand-set status), so this one is posted for real.
     const posted = await postedRow();
-    expect(must(`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${unposted}'`, db).ok).toBe(true);
+    // The positive controls are the two things an unposted row still allows: an UPDATE that changes no column (D5, with D55,
+    // refuses a change of any column but status) and a DELETE (D15 refuses it for a posted row only). Same role, same statements.
+    const unposted = seedRaw(db, E, C2, B2, PA2, 0x7c)!;
+    expectRefused(psql(`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${unposted}'`, db), '42501', 'a raw transaction changes only from unposted to posted', 'D5');
+    expect(must(`UPDATE public.raw_transaction SET memo = memo WHERE id = '${unposted}' RETURNING id`, db).rows).toEqual([[unposted]]);
+    expect(must(`DELETE FROM public.raw_transaction WHERE id = '${unposted}' RETURNING id`, db).rows).toEqual([[unposted]]);
     // security-review.md @ 0721b030 B2: the code and the message, not "some SQLSTATE" (a refusal asserted only as "it fails" has hidden a broken guard before).
-    for (const sql of [`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${posted}'`, `DELETE FROM public.raw_transaction WHERE id = '${posted}'`]) {
+    for (const sql of [`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${posted}'`, `UPDATE public.raw_transaction SET memo = memo WHERE id = '${posted}'`, `DELETE FROM public.raw_transaction WHERE id = '${posted}'`]) {
       expectRefused(psql(sql, db), '42501', 'a posted raw transaction is frozen', sql);
     }
     expectRefused(psql('TRUNCATE public.raw_transaction CASCADE', db), '42501', 'TRUNCATE on raw_transaction is not permitted', 'TRUNCATE is refused by the statement trigger');

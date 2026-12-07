@@ -530,7 +530,7 @@ describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege s
     const planted = cloneMigrated();
     must(`GRANT SELECT ON app.mail_outbox TO poly_operator; GRANT UPDATE (name) ON public."user" TO poly_worker;
       GRANT EXECUTE ON FUNCTION app.reset_second_step(text) TO poly_worker; GRANT CREATE ON SCHEMA app TO poly_govern`, planted);
-    expect(diff(grantSnapshot(planted)).added.filter((x) => !RESET_CODE_GRANTS.includes(x) && !IMPORT_GRANTS.includes(x)).sort()).toEqual([
+    expect(diff(grantSnapshot(planted)).added.filter((x) => !RESET_CODE_GRANTS.includes(x) && !IMPORT_GRANTS.includes(x) && !POSTING_GRANTS.includes(x)).sort()).toEqual([
       'poly_govern schema app [CREATE USAGE]',
       'poly_operator table app.mail_outbox [SELECT]',
       'poly_worker column public.user.name [UPDATE]',
