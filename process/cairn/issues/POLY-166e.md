@@ -1,7 +1,7 @@
 ---
 id: POLY-166e
 title: Build: lock in the database
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-166
 blocked_by: []
@@ -11,7 +11,12 @@ stage: execute
 estimate.cost_usd: "22.00"
 estimate.tokens: 60000000
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "3.5191"
+actual.tokens: 20209892
+actual.gate_cycles: 7
+actual.wall_clock: 101
+ratio: "0.16"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-07

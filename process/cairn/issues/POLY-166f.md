@@ -1,7 +1,7 @@
 ---
 id: POLY-166f
 title: Build: locked states in web
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-166
 blocked_by: []
@@ -11,7 +11,12 @@ stage: execute
 estimate.cost_usd: "22.00"
 estimate.tokens: 60000000
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "5.5080"
+actual.tokens: 23217885
+actual.gate_cycles: 4
+actual.wall_clock: 60
+ratio: "0.25"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-07
