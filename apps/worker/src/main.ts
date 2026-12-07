@@ -1,6 +1,6 @@
 // The worker entrypoint (POLY-85): `polycarpic worker` runs this; `polycarpic worker check-config` validates and exits.
 // Same order as web: crash handlers, configuration (refuse before any pool exists), schema guard. The job loop arrives
-// The schedule (POLY-137 R5): three purges and the mail drain.
+// The schedule (POLY-137 R5): three purges and the mail drain; the import poll (POLY-64) and the weekly ledger check (POLY-109).
 import { ConfigError, loadConfig, runCheckConfig } from '@poly/config';
 import { createLogger } from '@poly/config/log';
 import { onConnectionLost } from '@poly/db/startup';
@@ -40,7 +40,7 @@ async function main(): Promise<void> {
   // POLY-137 R1.3: a staging or production worker has the key and the sender (check-config refused otherwise); development may have neither.
   const key = config.secrets.RESEND_API_KEY_FILE;
   const mailer = key && config.mailFrom ? resendMailer({ apiKey: key.reveal(), from: config.mailFrom }) : undefined;
-  const schedule = startSchedule(buildJobs({ mailer, origin: config.publicOrigin, log }), log);
+  const schedule = startSchedule(buildJobs({ mailer, origin: config.publicOrigin, operatorAlertEmail: config.operatorAlertEmail, log }), log);
   process.on('SIGTERM', () => {
     schedule.stop();
     process.exit(0);

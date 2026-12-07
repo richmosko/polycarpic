@@ -2,18 +2,22 @@
 import type { Fields } from '@poly/config/log';
 import type { Mailer } from '@poly/mail';
 import { IMPORT_POLL_EVERY_MS, importPoll } from './import-poll.ts';
+import { ledgerVerify } from './ledger-verify.ts';
 import { drainMail } from './mail.ts';
 import { purgeMailOutboxJob, purgeSignInRecordJob, purgeTxIdentityJob } from './purge.ts';
 import type { Job, JobLog } from './schedule.ts';
 
 const MINUTE = 60_000;
+/** Weekly, and under setInterval's 2^31-1 ms limit. */
+const LEDGER_VERIFY_EVERY_MS = 7 * 24 * 60 * MINUTE;
 
-export function buildJobs(o: { mailer: Mailer | undefined; origin: string; log: JobLog & { warn(event: string, fields?: Fields): void } }): Job[] {
+export function buildJobs(o: { mailer: Mailer | undefined; origin: string; operatorAlertEmail?: string; log: JobLog & { warn(event: string, fields?: Fields): void } }): Job[] {
   const jobs: Job[] = [
     { name: 'purge.tx_identity', everyMs: 15 * MINUTE, run: purgeTxIdentityJob },
     { name: 'purge.sign_in_record', everyMs: 24 * 60 * MINUTE, run: purgeSignInRecordJob },
     { name: 'purge.mail_outbox', everyMs: 24 * 60 * MINUTE, run: purgeMailOutboxJob },
     { name: 'import_poll', everyMs: IMPORT_POLL_EVERY_MS, run: () => importPoll(o.log) },
+    { name: 'ledger.verify', everyMs: LEDGER_VERIFY_EVERY_MS, run: () => ledgerVerify({ mailer: o.mailer, operatorAlertEmail: o.operatorAlertEmail, log: o.log }) },
   ];
   if (o.mailer) {
     const mailer = o.mailer;

@@ -27,7 +27,7 @@
   "journalSql": { "tables": ["journal_entry", "journal_line", "entity_journal_counter"], "allow": ["packages/ledger/src/", "packages/db/src/schema/ledger.ts"] },
   "confined": {
     "packages/db/src/new-user.ts": ["packages/db/src/context.ts"],
-    "packages/db/src/jobs.ts": ["apps/worker/src/jobs/purge.ts", "apps/worker/src/jobs/mail.ts"],
+    "packages/db/src/jobs.ts": ["apps/worker/src/jobs/purge.ts", "apps/worker/src/jobs/mail.ts", "apps/worker/src/jobs/ledger-verify.ts"],
     "packages/db/src/schedule.ts": ["apps/worker/src/jobs/import-poll.ts"],
     "packages/db/src/operator.ts": ["apps/worker/src/cli/user-invite.ts", "apps/worker/src/cli/user-reset-mfa.ts"],
     "packages/tenancy/src/operator-invitation.ts": ["apps/worker/src/cli/user-invite.ts"],
@@ -65,6 +65,8 @@
     "my_notices": ["packages/tenancy/src/offers.ts"],
     "note_new_account_cap": ["packages/tenancy/src/invitation.ts"],
     "arm_invitation": ["packages/db/src/jobs.ts"],
+    "verify_targets": ["packages/db/src/jobs.ts"],
+    "verify_chain": ["packages/db/src/jobs.ts"],
     "confirm_reset_code": ["packages/auth/src/anchor.ts"]
   },
   "confinedMembers": { "enterNewUser": ["packages/auth/src/user-hooks.ts", "packages/db/src/context.ts"] }

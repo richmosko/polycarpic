@@ -7,6 +7,7 @@ import { LedgerInputError } from './errors.ts';
 export const name = '@poly/ledger';
 
 export { journalRefusalGate, LedgerInputError, LedgerRefused, type JournalRefusal, type LedgerInputCode } from './errors.ts';
+export { head, type ChainHead } from './chain.ts';
 export * from './custodial.ts';
 export * from './reads.ts';
 
