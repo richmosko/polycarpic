@@ -29,7 +29,6 @@ vi.mock('@poly/auth/web', async (orig) => ({
   },
   listMyEntities: async () => { calls.push('listMyEntities'); return shell.entities; },
   myEntityMembers: async () => { calls.push('myEntityMembers'); return shell.members; },
-  mySecondStep: async () => { calls.push('mySecondStep'); return { step: 'password', hasPassword: true, resetCodeNeeded: false }; },
 }));
 
 import { load } from './+layout.server.ts';
