@@ -598,6 +598,8 @@ The preview's legs follow the choice, and each entity's cash leg stays locked. P
 
 Drawn in `styled-screens/import-review.html`, every state at desktop and at phone width (760px and below). An imported bank transaction is a **draft**: a proposed journal entry that waits on **For review** until a manager or owner **posts** it to the ledger. Nothing on this page posts without a person pressing Post.
 
+**Typography of the texts.** On screen, every apostrophe in this section's texts is typographic (’, U+2019) and every quotation mark that is part of a text is typographic (“ ” around a payee or rule name, U+201C and U+201D). This section writes them straight (' and ") for ease of editing; the straight quotation marks that open and close a quoted text are not part of it. A test comparing on-screen words uses the typographic characters, as the drawings do.
+
 **Tabs.** Transactions shows **For review** and **Posted**, each with its count badge, For review first and open by default. "For review" is the bookkeeping-software name for this inbox (QuickBooks uses it); "pending" is avoided because a bank uses it for a charge that has not settled. The card's line under the tabs is the gloss: "Imported bank transactions wait here as drafts until a manager or owner posts them to the ledger."
 
 **The draft row.** One row per bank transaction, newest bank date first. Left to right: a checkbox (managers and owners), the bank date and payee over the source line (`landmark` + "Primary Checking · Bank Y via Plaid"), the offsetting line, the signed amount, then the actions. The offsetting line is its side tag ("DR" / "CR") and the account's path, with one line under it:
