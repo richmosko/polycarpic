@@ -328,3 +328,47 @@ request, and two code paths for one invariant.
   user (superuser read), and a second call returns `{ personId: null, created: false }`. Red on the current code with the message
   `provisionPerson: the Person is not visible after insert`. A unit case in `packages/tenancy` for the throw when
   `own_person_present()` is false. In `locked-routes.test.ts`, the same user's `/settings/second-step` → 200 (T17 extended).
+
+## Addendum 5 — §6 reopened: the hot path (hot-path.md @ facc3f3f)
+
+(a) read 2.07× at 0043 against the 1.25× limit. qa split it: `has_role`'s `seat_locked` call and AD1's `seat_locked_self` term each cost
+one `app.seat_locked` call per row, about 18 µs each. That is mostly the cost of calling a SECURITY DEFINER plpgsql function with its
+own `search_path`, not the primary-key read. Two changes, both in `0043`; nothing else in R1–R11 or AD1–AD4 changes.
+
+**AF1, `has_role`'s enrolled path inline.** In the `THEN` arm, replace `NOT app.seat_locked($1, app.current_user_id())` with
+`CASE WHEN (SELECT u.second_step_at FROM public."user" u WHERE u.id = app.current_user_id()) IS NOT NULL THEN true
+ELSE NOT app.seat_locked($1, app.current_user_id()) END`. This is `seat_locked`'s own first branch: when `second_step_at` is set,
+`seat_locked` returns false, so the answer is the same for every input, and an enrolled caller no longer makes the nested call. A
+locked or unenrolled caller still goes through the one predicate. `seat_locked`, `visible_entities` and `seat_locked_self` are
+unchanged.
+
+**AF2, `audit_event_select` reordered.** `USING (app.has_role(entity_id, 'owner') OR (actor_user_id = app.current_user_id() AND
+(entity_id IS NULL OR NOT app.seat_locked_self(entity_id))))`. It equals AD1's `(H OR A) AND T` because H implies T: `has_role` is
+true only when `seat_locked(entity, caller)` is false, and it is false when `entity_id` is NULL. Owner rows skip the term; the actor
+branch keeps it. The notification policies are unchanged; they are bounded by one user's rows.
+
+**Live reads.** Nothing is cached and the flag on the marker is not used. Each call reads `second_step_at` in the calling statement's
+snapshot, as `seat_locked` does, so a statement after enrolment in the same transaction sees the entities, and a reset takes effect at
+the next statement.
+
+**Expected cost (unmeasured):** (a) under 1.25×. Owner rows pay a sub-select on the `"user"` primary key in place of two definer
+calls. (b) also drops, since its per-line `has_role` takes the same path. qa measures (a), (b) and (c) again as §6 describes. If (a)
+is still above 1.25×, the ruling reopens once more, with the per-statement form (an InitPlan in the policy) as the next candidate.
+
+**Re-run:**
+- T1, T2, T3, T6, T7, T8, T12, T16 and T20: every `has_role` and `audit_event` refusal.
+- T11: the catalog list of bodies reading `second_step_at` becomes 13, with `has_role` added.
+- The equivalence test (new, qa, `tests/db/per-entity-lock.test.ts`): `has_role(e, r)` equals `EXISTS(seat at ≥ r) AND NOT
+  seat_locked(e, caller)` over enrolled, unenrolled-exempt, unenrolled-shared and reset callers, for every role. It is red on a fast path
+  that tests `IS NULL`, or one that skips `reset_pending`.
+- Mutants:
+  - `has_role` with the lock arm removed: red.
+  - the fast path always true: red.
+  - AF2 with the actor branch's term dropped: red, on T20's locked actor row.
+  - AF2 with `has_role` dropped: red, on the owner rows.
+- Hot path (a), (b) and (c).
+
+**Who builds:**
+- backend-lead: the two statements in `0043`, plus the T11 catalog count in gate-check if it pins one.
+- qa: the equivalence test first, red against a planted wrong fast path, then the re-runs.
+- architect: ARCH's "an enrolled caller pays one primary-key read" line, after the measurement.
