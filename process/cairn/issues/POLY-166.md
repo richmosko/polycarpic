@@ -18,10 +18,10 @@ A user who must have a second step and has none can view and manage their own Pe
 
 ## Acceptance criteria
 
-- [ ] The database refuses every role (viewer, manager, owner) on a shared entity while the user has no MFA method: `app.has_role` returns false and `app.visible_entities` leaves the entity out, through one shared predicate. The user's own unshared Person stays usable. Never per-loader checks on their own. (Amended 2026-12-07 from "manager and owner rights": the read policies use `visible_entities`, and a reset viewer is held today.)
-- [ ] Decided with seceng and recorded: a locked entity shows only a count; a reset sole owner still counts as an owner and the entity has no acting owner until they enrol; a shared own Person locks like any shared entity.
-- [ ] The locked state in the entity selector and the Entities screen as drawn in DESIGN for this issue (a count of locked entities and the MFA set-up prompt); colour never carries the state alone. The roll-up map is not built; its locked state is drawn in DESIGN and built with the map.
-- [ ] POLY-150's redirect is removed for a user who is only locked, in the same change as the lock, and kept for a pending reset; with a test that neither state lets an unenrolled member read or act on a shared entity.
+- [x] The database refuses every role (viewer, manager, owner) on a shared entity while the user has no MFA method: `app.has_role` returns false and `app.visible_entities` leaves the entity out, through one shared predicate. The user's own unshared Person stays usable. Never per-loader checks on their own. (Amended 2026-12-07 from "manager and owner rights": the read policies use `visible_entities`, and a reset viewer is held today.)
+- [x] Decided with seceng and recorded: a locked entity shows only a count; a reset sole owner still counts as an owner and the entity has no acting owner until they enrol; a shared own Person locks like any shared entity.
+- [x] The locked state in the entity selector and the Entities screen as drawn in DESIGN for this issue (a count of locked entities and the MFA set-up prompt); colour never carries the state alone. The roll-up map is not built; its locked state is drawn in DESIGN and built with the map.
+- [x] POLY-150's redirect is removed for a user who is only locked, in the same change as the lock, and kept for a pending reset; with a test that neither state lets an unenrolled member read or act on a shared entity.
 
 ## Comments
 
