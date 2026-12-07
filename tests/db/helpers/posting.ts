@@ -1,8 +1,9 @@
 // POLY-191 test seam. Sources: process/cairn/reviews/POLY-191/architect-ruling.md (with addenda) and seceng-conditions.md.
+// The wire is camelCase and its formats are ruling addendum 7's: money is a signed two-decimal string, journalNumber is the bare text.
 //
 // A posting test reaches the build two ways:
 //   - the routes, through the real hooks (helpers/web-api.ts): save, post, post-selected, remove rule. Bodies are the ruled ones
-//     (ruling §5 as re-issued by addendum 5);
+//     (ruling §5, as re-issued by addenda 5 and 7);
 //   - the database, as superuser (helpers/sql.ts `must`) to seed and to read what was written.
 // Seeding of bank data is superuser SQL; journal rows are never written here (only the build writes them, through @poly/ledger).
 //
@@ -92,17 +93,17 @@ export function raw(w: World, o: RawSpec = {}): Raw {
   return { id, amount, date, payee };
 }
 
-// ---------------------------------------------------------------------------- the routes (ruling §5, addendum 5)
-export type Line = { account_id: string | null; side: 'debit' | 'credit'; amount: string; memo: string | null };
-export const debit = (account_id: string | null, amount: string, memo: string | null = null): Line => ({ account_id, side: 'debit', amount, memo });
-export const credit = (account_id: string | null, amount: string, memo: string | null = null): Line => ({ account_id, side: 'credit', amount, memo });
-/** A dialog-post row: what the person saw of the bank transaction. `draft_version` 0 means no draft row was shown. */
-export const rowRef = (r: Raw, draft_version = 0) => ({ raw_transaction_id: r.id, draft_version, amount: r.amount, posted_date: r.date });
+// ---------------------------------------------------------------------------- the routes (ruling §5, addenda 5 and 7)
+export type Line = { accountId: string | null; side: 'debit' | 'credit'; amount: string; memo: string | null };
+export const debit = (accountId: string | null, amount: string, memo: string | null = null): Line => ({ accountId, side: 'debit', amount, memo });
+export const credit = (accountId: string | null, amount: string, memo: string | null = null): Line => ({ accountId, side: 'credit', amount, memo });
+/** A dialog-post row: what the person saw of the bank transaction. `draftVersion` 0 means no draft row was shown. */
+export const rowRef = (r: Raw, draftVersion = 0) => ({ rawTransactionId: r.id, draftVersion, amount: r.amount, postedDate: r.date });
 
 const base = (w: World) => `/api/v1/entities/${w.e}`;
-export const save = (w: World, as: User, r: Raw, body: { draft_version: number; lines: Line[] | null; memo: string | null; create_rule?: boolean }): Promise<Answer> =>
+export const save = (w: World, as: User, r: Raw, body: { draftVersion: number; lines: Line[] | null; memo: string | null; createRule?: boolean }): Promise<Answer> =>
   api('PUT', `${base(w)}/drafts/${r.id}`, { handle: as.handle, body });
-export const post = (w: World, as: User, body: { rows: unknown[]; lines: Line[]; memo?: string; create_rule?: boolean }): Promise<Answer> =>
+export const post = (w: World, as: User, body: { rows: unknown[]; lines: Line[]; memo?: string | null; createRule?: boolean }): Promise<Answer> =>
   api('POST', `${base(w)}/drafts/post`, { handle: as.handle, body });
 export const postSelected = (w: World, as: User, rows: unknown[]): Promise<Answer> => api('POST', `${base(w)}/drafts/post-selected`, { handle: as.handle, body: { rows } });
 export const removeRule = (w: World, as: User, ruleId: string, version: number): Promise<Answer> => api('DELETE', `${base(w)}/rules/${ruleId}?version=${version}`, { handle: as.handle });
