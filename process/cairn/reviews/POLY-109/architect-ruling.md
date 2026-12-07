@@ -420,3 +420,13 @@ The detail texts replace §9's:
 - `<n> entities verified, none checked yet` (OK), when no entity has a record and none is older than 8 days
 
 qa asserts each form's length is at most 56 characters with the widest values: 3-digit counts, the `stamp()` and `age()` outputs.
+
+### Addendum 4 — §5.1 `number_gap`: which journal number it reports (backend-109)
+
+`number_gap` reports the first **missing** number. Order the entity's entries by `journal_number`; the reported number is the first position k (1-based) whose entry's number is not k, i.e. k itself.
+
+- Entries 1, 3 (2 gone): `number_gap` at 2.
+- Entries 2, 3 (1 gone): `number_gap` at 1.
+- Entries 1, 2, 2: `number_gap` at 3, since position 3 holds 2. A duplicate cannot be stored under the unique key, so this case is reached only through a superuser edit.
+
+§5.1's rule is unchanged: the verdict is the link code at the lowest journal number. With 1, 3, entry 3's `prev_mismatch` sits at 3 and `number_gap` at 2 wins. qa's fault test for a deleted middle entry (with its chain row) asserts `number_gap` at 2.
