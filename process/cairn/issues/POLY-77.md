@@ -45,3 +45,7 @@ Carried from POLY-64's architect build review (`process/cairn/reviews/POLY-64/ar
 ### @team-lead — 2026-12-06
 
 From POLY-191 (Principal, 2026-12-06): a bank transaction of exactly 0.00 cannot be posted (the ledger holds no zero line; refused as G5 `zero_amount`) and POLY-191 gives it no way to leave For review. The built-in source never produces one. Before the first real feed goes live, decide what happens to such rows: a dismiss action with its own record, or not importing them as review rows at all. seceng and the designer rule it then.
+
+### @team-lead — 2026-12-06
+
+From POLY-191 (ruling addendum 13 and §6a): (1) nothing stores a row's position inside an import batch, so For review cannot show the bank's own order; a real adapter should set an import sequence column on raw_transaction at import (a migration on the import tables). (2) raw_transaction.memo is not sent to the review screens while the fake stores NULL; the designer places it in Bank details when a real feed fills it.

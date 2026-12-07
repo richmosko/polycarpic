@@ -134,3 +134,14 @@ Build-stage rulings (lead's picks where the architect and seceng agreed, 2026-12
 ### @team-lead — 2026-12-06
 
 Decision 15 (Principal, 2026-12-07 UTC): option C. The "already bumped in this transaction" test uses a trigger-written 64-bit transaction id column and the transaction's start time beside it, both required to match; no app grant on either. It replaces the 32-bit xmin comparison, whose wraparound collision seceng had recorded as an accepted residual; the Principal accepts no residual here. Reason: with xmin, or with the 64-bit id alone after a logical restore, one bump could be skipped and a second manager could post over another's newer save without a "changed" warning. Ruling addendum 11 carries it.
+
+### @team-lead — 2026-12-06
+
+Build stage closed at 69da0e63 (2026-12-07 UTC). The lead's picks during the build, none a risk acceptance:
+- A viewer's dialog shows the Date as a labelled value, not a read-only field (the spec's "no fields"; qa's test stands).
+- The card liability index is withdrawn and today's behaviour kept (ruling addendum 12, option b): a card's bank line is its one liability account, counted in the app and in the database; none or several is blocked and refused G5. seceng: meets D12, condition 4.
+- Row order (addendum 13): For review by bank date, import batch, payee, amount. Posted keeps newest entry first by journal number, compared as a number; the first draft of the addendum would have removed that sort and was amended before any push.
+- Viewer wording rule (design spec 85bae0d8): nothing a viewer reads tells them to do what only a manager or owner can.
+- Harness guard C5: the competing-posts test waits through helpers/founder.ts waitingInDatabase, scoped to its own database; SERIAL and the guard untouched.
+Verdicts: qa PASS on 69da0e63 (e2e 290, db 3067 in 111 of 111 files, config 99, unit 2080; reds: this Mac's Compose 5.8.1 against the 5.7.1 pin, and one existing web test that did not start once, 24 of 24 on repeat). seceng build review: pass, F1 and F2 (both Low) fixed and confirmed at 15042da2, no residual. Designer: 116 built screenshots compared, eleven fixes confirmed on the running app. Lead's browser walk as owner and viewer on 26659414: clean.
+Left to CI: image, provision, backup job, deploy-real.

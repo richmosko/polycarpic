@@ -28,3 +28,7 @@ Decomposition 2026-11-08: realised-gain income accounts split by holding period 
 ### @team-lead — 2026-12-06
 
 From POLY-191 (Principal, 2026-12-06): the aggregator's own category becomes the second source of an account suggestion. Order of trust: (1) the entity's own rule, (2) the aggregator's category mapped to an account, (3) no account yet. Today the category exists only inside `raw_transaction_payload`, which no screen reads (POLY-191 decision 4), and nothing in PRD or ARCH specifies its use. For this issue's ruling: the import step copies the provider's category into a column of its own on the raw row (so the payload stays unread), a mapping from provider category to an account or category of the entity's chart, and the suggestion shown with its source named ("Suggested by the bank's category") so it is not mistaken for a rule. seceng reviews the new column as bank-supplied text (POLY-191 D31).
+
+### @team-lead — 2026-12-06
+
+From POLY-191 (ruling addendum 12): once sub-accounts can be added, a card or tax authority can hold two liability sub-accounts. POLY-191 then blocks that card's rows as unmapped_account and refuses the post (G5). This issue needs a way to mark which account is the card's, and design text for the blocked case.
