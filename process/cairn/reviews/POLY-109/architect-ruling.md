@@ -439,21 +439,29 @@ Addendum 3(c)'s stale form cannot meet its own 56-character limit: with 3-digit 
 
 With the widest values, `999/999 not verified in 8d (oldest 2026-11-20 18:40Z)` is 53 characters. An entity never verified gives `(oldest never)`. Every other form in 3(c) is unchanged, and qa's 56-character assertion stands.
 
-### Addendum 6 — `journal_chain` primary key under C-18; the permission-matrix row
+### Addendum 6 — `journal_chain` keyed by `entry_id` (C-18); the permission-matrix row
 
-**(a) The `pk_not_uuid` exemption** (backend-109's question; seceng, `seceng-build-review.md` @ 1a1f208d, "`journal_chain:pk_not_uuid` reason exemption").
+**(a) The primary key is `entry_id`; C-18 gets no exemption** (backend-109's question; the lead's pick; seceng agrees and has withdrawn its exemption, `seceng-build-review.md` @ 73203ef3).
 
-§2's key stands: `PRIMARY KEY (entity_id, journal_number)`, the chain's order. pgTAP 02 lists `public.journal_chain:pk_not_uuid` as the sixth per-reason exemption.
+§2's `PRIMARY KEY (entity_id, journal_number)` tripped pgTAP 02's `pk_not_uuid` check (C-18). The key changes; the columns do not. §2's `journal_chain` constraints become:
+- `journal_chain_pkey PRIMARY KEY (entry_id)`, a uuid that is already NOT NULL and the entry's own id. It replaces `journal_chain_entity_id_journal_number_pk`.
+- `journal_chain_entity_id_journal_number_key UNIQUE (entity_id, journal_number)`, the chain's order, still one link per number per entity.
+- `journal_chain_entry_id_key UNIQUE (entry_id)` is dropped, because the primary key covers it.
+- The FKs, the CHECKs, `alg_version` and "no default on any column" are unchanged.
 
-The ground: C-18 answers T-17, an existence probe through foreign-key checks on sequential ids. That threat does not reach this key, for three reasons:
-- no table references `journal_chain`;
-- the key's first column is the entity's uuid;
-- the bigint is the entity's own Journal ID, which its members already see.
+The change goes in 0041 (unmerged, so no deployed database carries the old key), `packages/db/src/schema/ledger.ts`, and the 0041 and 0042 snapshots. pgTAP 02's per-reason list stays at five entries, and no `journal_chain` entry is added.
 
-Conditions for the test edit (qa-109):
-1. The entry's comment names POLY-109 ruling §2 and seceng's review.
-2. The cardinality assertion moves from 5 to 6.
-3. A new assertion pins the ground: no foreign key references `public.journal_chain` (`pg_constraint` with `contype = 'f'` and `confrelid = 'public.journal_chain'::regclass` is empty). If a later table points at the chain, the test goes red and the exemption has to be argued again.
+**Ruled texts:**
+- §4.2 step 2 (`journal entry <id> is already chained`, 23505) stays as it is. `chain_entry` raises it from its own lookup before the insert, so it names no constraint.
+- H9's text list and no other text in this ruling names a `journal_chain` constraint, so nothing else changes.
+- A duplicate that reaches the insert without that check (a superuser write) now fails on `journal_chain_pkey` or on the new unique key. No test asserts either name.
+- ARCH §3.4's purge note ("its key points at the entry") becomes literally true; the ARCH text does not change.
+
+**Unchanged:**
+- The encoding, `fields-v1.json`, the golden vectors and `alg_version`: no chain-row column is hashed.
+- The verifier (`verify-v1.sql`, `app.verify_chain`): it joins on `(entity_id, journal_number)`, which the unique index serves as the primary key did.
+- §5.1's break codes.
+- The backfill: it has no ON CONFLICT and names no constraint.
 
 **(b) The `journal-chain-read` row in `packages/tenancy/permission-matrix.json`** (qa-109). It takes the shape of the existing `journal-counter-read` row and matches §2 item 1 and 0042:
 - `action`: `Read the journal hash chain`; `tables`: `["public.journal_chain"]`.
