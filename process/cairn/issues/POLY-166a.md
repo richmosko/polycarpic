@@ -1,7 +1,7 @@
 ---
 id: POLY-166a
 title: Plan: seceng conditions and reviews
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-166
 blocked_by: []
@@ -11,7 +11,12 @@ stage: plan
 estimate.cost_usd: "22.00"
 estimate.tokens: 55000000
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "12.0187"
+actual.tokens: 28555216
+actual.gate_cycles: 7
+actual.wall_clock: 175
+ratio: "0.55"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-07
