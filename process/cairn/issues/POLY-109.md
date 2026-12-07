@@ -95,3 +95,13 @@ Lead decisions on the ruling's open points (`reviews/POLY-109/architect-ruling.m
 - **Addendum 1:** seceng's correction of §14.16 (`seceng-ruling-review.md`, "Confirmation @ ce0af678").
 - **Addendum 2:** the deploy correction to §5.5 (all four failure cases stop before 0042 is applied; a missing role reads `plan-diverged`; four operator steps). Its file form, a new `staging-alert.env` / `prod-alert.env`, is **provisional**: devops is measuring whether an env file the worker already lists keeps rollback, and the lead names the form once.
 - **Addendum 3:** (a) poly_verify's `SELECT (id, email)` column grant on `public."user"`, seceng's "A1" @ 871b7815, four MUSTs; (b) the reference encoder lives in `tests/db/helpers/chain-encoder.ts`; (c) the status item's line forms and their priority.
+
+### @team-lead — 2026-12-07
+
+**Env-file form decided: A, a new `<project>-alert.env` listed by the worker only** (addendum 2's provisional form becomes final). Under the Principal's loop grant, on devops's measurement.
+
+- **Why:** under A an address that was never set stops the deploy at `render-env` without quarantining the release, so writing the file lets the next poll deploy; under B the same mistake quarantines the release for good and needs a new build. A keeps the address in the worker alone, as seceng's R10 names; B would also put it in front of auth, the internet-facing service.
+- **What A costs:** no rollback across this one release on staging (`guard-env`, both automatic and by hand; INFRA §8.15). Staging holds synthetic data and the previous image runs on 0041/0042 anyway; production has no release yet, so it loses nothing.
+- **Passed over:** B, a second line in the existing mail env file, which keeps rollback and needs no guard-policy or compose change.
+- **Not measured:** compose's missing-file text was read on Compose 5.8.1, not the 5.7.1 pin. Tests assert the refusal reason and the file path, not the full sentence.
+- The operator steps are four under either form.
