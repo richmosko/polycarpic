@@ -283,3 +283,21 @@ opened from the selector or the nothing-usable block starts at the right step an
 - Test (frontend, `routes/layout.server.test.ts`): the key set is exactly `{resume, hasPassword}` when locked and not held; no
   `setUp` key when held or when `locked = 0`.
 Both fields are the caller's own account state, name no entity, and the pages are `no-store` (R10): not a widening.
+
+## Addendum 3 — qa's two test deviations (`test-seam.md` @ fe28cf1b; lead's request)
+
+**T2, tenancy group: 0 rows accepted, on the membership writes only.** `poly_app` has no tenancy INSERT guarded by `has_role`
+[code: 0031 revoked the `invitation` INSERT; `membership` never had one], so an owner write filtered by its USING clause answers 0
+rows, not 42501. Checklist A: `UPDATE public.entity` alone would pass a wrong build, because `entity_select` (R3) hides the row
+before `entity_update`'s `has_role` (R2) is reached: R2 reverted, 0 rows still. The `membership` policies do not use
+`visible_entities`, so they discriminate. Required: as the locked owner, `UPDATE public.membership SET role = 'viewer'` on another
+member's manager row and `DELETE` of another member's viewer row, each 0 rows and the row unchanged (read as superuser); the enrolled
+twin changes the same rows; **shown red with R2 reverted and R3 intact**. The entity UPDATE may stay as an extra row, not as T2's
+tenancy evidence.
+
+**`locked-routes.test.ts` in `ops`, SERIAL: accepted, with ops' paths widened.** A tenancy-only change does **not** run it today:
+`ops.paths` (`infra/ci/changes.mjs:51`) covers `apps/web/src` and `packages/db` (shared) but not the packages T12, T13 and T17 depend
+on: `packages/tenancy` (R7's `provisionPerson`, `landingEntity`, `listMyEntities`), `packages/auth/src/web*` (`myShell`,
+`mySecondStep`) and the packages the `entities/[id]` routes call. qa adds to `DB_AREAS.ops.paths`: `/^packages\/tenancy\//`,
+`/^packages\/auth\/src\/web/`, `/^packages\/(ledger|posting|import|secrets)\//`, and reports the `ops` area's time in the PR run.
+`tests/ci/db-filter-imports.test.ts` and `db-areas.test.ts` must stay green.
