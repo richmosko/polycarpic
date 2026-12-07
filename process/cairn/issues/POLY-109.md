@@ -1,12 +1,12 @@
 ---
 id: POLY-109
 title: Ledger hash chain + verifier
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107, POLY-64]
 assignee: backend-lead
-paths: [packages/ledger/**, packages/db/migrations/**, apps/worker/**]
+paths: [packages/**, apps/worker/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, .gitignore, infra/**, scripts/layers/**, .github/workflows/**, docs/ARCH/**, docs/SECURITY/**, docs/INFRA/**, process/cairn/reviews/POLY-109/**, process/cairn/issues/POLY-109.md, process/DECISIONS.md]
 labels: [ledger, db, security]
 priority: null
 pr: null
@@ -30,3 +30,7 @@ SECURITY C-24 / ARCH §3.2.9 (Principal P4, 2026-11-07): journal_chain written a
 ### @team-lead — 2026-12-06
 
 Required here, by the Principal's decision of 2026-12-06 on POLY-191 (decision 12, deferring once more from POLY-64 and POLY-191): the restore drill's trigger list (`LEDGER_TRIGGERS` in `infra/backup/restore-lib.sh`) gains the import and posting guards, so a restore that came back without them fails the drill. At least: `raw_transaction_90_frozen` and `raw_transaction_91_no_truncate` (POLY-64), and every ENABLE ALWAYS trigger POLY-191's migrations add on `raw_transaction`, `draft`, `rule` and `journal_entry` (the names are in `process/cairn/reviews/POLY-191/architect-ruling.md`). Count the list against the catalog, not against this comment. This is an acceptance item of this issue, not a note; until it lands, the drill does not check those guards.
+
+### @team-lead — 2026-12-06
+
+Feature started. Branch: `feature/poly-109-ledger-hash-chain`.
