@@ -438,3 +438,27 @@ Addendum 3(c)'s stale form cannot meet its own 56-character limit: with 3-digit 
 `<k>/<n> not verified in 8d (oldest <stamp>)` (RED)
 
 With the widest values, `999/999 not verified in 8d (oldest 2026-11-20 18:40Z)` is 53 characters. An entity never verified gives `(oldest never)`. Every other form in 3(c) is unchanged, and qa's 56-character assertion stands.
+
+### Addendum 6 — `journal_chain` primary key under C-18; the permission-matrix row
+
+**(a) The `pk_not_uuid` exemption** (backend-109's question; seceng, `seceng-build-review.md` @ 1a1f208d, "`journal_chain:pk_not_uuid` reason exemption").
+
+§2's key stands: `PRIMARY KEY (entity_id, journal_number)`, the chain's order. pgTAP 02 lists `public.journal_chain:pk_not_uuid` as the sixth per-reason exemption.
+
+The ground: C-18 answers T-17, an existence probe through foreign-key checks on sequential ids. That threat does not reach this key, for three reasons:
+- no table references `journal_chain`;
+- the key's first column is the entity's uuid;
+- the bigint is the entity's own Journal ID, which its members already see.
+
+Conditions for the test edit (qa-109):
+1. The entry's comment names POLY-109 ruling §2 and seceng's review.
+2. The cardinality assertion moves from 5 to 6.
+3. A new assertion pins the ground: no foreign key references `public.journal_chain` (`pg_constraint` with `contype = 'f'` and `confrelid = 'public.journal_chain'::regclass` is empty). If a later table points at the chain, the test goes red and the exemption has to be argued again.
+
+**(b) The `journal-chain-read` row in `packages/tenancy/permission-matrix.json`** (qa-109). It takes the shape of the existing `journal-counter-read` row and matches §2 item 1 and 0042:
+- `action`: `Read the journal hash chain`; `tables`: `["public.journal_chain"]`.
+- `cells`: viewer `allow`, manager `allow`, owner `allow`, the same as `read-books`, because the chain is readable wherever the entries are.
+- `probe`: one `select`, `select entry_id from public.journal_chain where entity_id = :entity`. There is no write probe, because no login role holds a write privilege to probe.
+- `note`: `enforced by: SELECT policy journal_chain_select TO poly_app, entity_id = any ((select app.visible_entities())). No login role holds INSERT, UPDATE, DELETE or TRUNCATE; the only writers are app.chain_entry() (poly_journal, at commit) and the purge for a tombstoned entity (poly_purge). poly_verify reads it only inside app.verify_chain(), which poly_worker alone executes (C-24).`
+
+The row asserts only poly_app's read. The non-login roles' policies are pinned by `ledger-chain-grants.test.ts`, not by the matrix.
