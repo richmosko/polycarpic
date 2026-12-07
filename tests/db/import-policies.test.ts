@@ -178,7 +178,7 @@ describe('RC3 and the freeze: what the worker cannot change', () => {
     expect(await refusal(asJob((q) => q(`DELETE FROM public.raw_transaction WHERE id = $1`, [RAW1])))).toEqual(denied('raw_transaction'));
   });
   // Ruling 8.1 #6, second half: the trigger's own refusal, a separate layer from the grant. The owner (the superuser) holds the privilege, so only the trigger can refuse.
-  it('a posted row refuses UPDATE, DELETE and TRUNCATE through the trigger even for the table owner; an unposted row takes the same owner's no-op UPDATE and DELETE [red if: the freeze trigger is missing]', async () => {
+  it('a posted row refuses UPDATE, DELETE and TRUNCATE through the trigger even for the table owner; the same owner can still no-op UPDATE and DELETE an unposted row [red if: the freeze trigger is missing]', async () => {
     // POLY-191: a row is posted only by a journal entry (the database refuses a hand-set status), so this one is posted for real.
     const posted = await postedRow();
     // The positive controls are the two things an unposted row still allows: an UPDATE that changes no column (D5, with D55,

@@ -32,6 +32,8 @@ export const DB_AREAS = {
     paths: [/^packages\/tenancy\//, /^tests\/db\/pgtap\//,
       // POLY-107: the ledger files import packages/ledger, so a change there runs them
       /^packages\/ledger\//,
+      // POLY-191: posting-list runs the real layout load before the Transactions page load
+      /^apps\/web\/src\/routes\/\+layout\.server\.ts$/,
       // POLY-64: the import tests run packages/import and the worker's import job
       /^packages\/import\//, /^packages\/secrets\//, /^apps\/worker\/src\/jobs\/(import-poll|schedule)\.ts$/,
       // POLY-191: the posting files reach packages/posting through the drafts and rules routes, and the transactions page load
