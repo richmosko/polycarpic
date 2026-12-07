@@ -39,7 +39,9 @@ describe('the committed schema', () => {
     const keys = Object.keys(schema().properties).sort();
     expect(keys).toEqual(['commit', 'connection_id', 'count', 'deadline', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'passkey_id', 'peak_waiting', 'per_address', 'queue_full', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var',
       // POLY-191: posting.gate_failed (D30) and posting.bulk (D40); `entity_id` and `failed` were already declared
-      'gate', 'draft_count', 'requested', 'count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed'].sort());
+      'gate', 'draft_count', 'requested', 'count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed',
+      // POLY-109 ruling §5.4: ledger_verify.run, four counts
+      'live', 'ok', 'broken', 'unreadable'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
     // D30, D40: nothing that could carry a payee, memo, amount, account or database text

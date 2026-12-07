@@ -39,7 +39,7 @@ const good = (svc: Svc, over: Env = {}): Env => {
 };
 // POLY-137 R1.3: a release auth or worker must carry the Resend key and MAIL_FROM (the negative cases are in mail-137.test.ts).
 const prod = (svc: Svc, over: Env = {}): Env =>
-  good(svc, { APP_ENV: 'production', TLS_MODE: 'real-domain', PUBLIC_ORIGIN: 'https://app.example.com', PLAID_ENV: 'production', DATABASE_SSLMODE: 'verify-full', ...(svc === 'auth' || svc === 'worker' ? { RESEND_API_KEY_FILE: file('re_key\n'), MAIL_FROM: 'polycarpic <no-reply@mail.example.com>' } : {}), ...over });
+  good(svc, { APP_ENV: 'production', TLS_MODE: 'real-domain', PUBLIC_ORIGIN: 'https://app.example.com', PLAID_ENV: 'production', DATABASE_SSLMODE: 'verify-full', ...(svc === 'auth' || svc === 'worker' ? { RESEND_API_KEY_FILE: file('re_key\n'), MAIL_FROM: 'polycarpic <no-reply@mail.example.com>' } : {}), ...(svc === 'worker' ? { OPERATOR_ALERT_EMAIL: 'operator@example.com' } : {}), ...over });
 const stage = (svc: Svc, over: Env = {}): Env => prod(svc, { APP_ENV: 'staging', PLAID_ENV: 'sandbox', ...over });
 
 const vars = (svc: Svc, env: Env) => checkConfig(svc, env).map((p) => p.var);
