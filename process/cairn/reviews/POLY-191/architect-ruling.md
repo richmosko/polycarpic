@@ -413,3 +413,80 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
     - on `rule`: `rule_10_stamp`, `rule_50_audit`, `rule_91_no_truncate`;
     - elsewhere: `raw_transaction_40_import`, `raw_transaction_80_change`, `journal_entry_40_import`.
   - Constraints: every name above and in backend-lead's list: `draft_raw_transaction_id_key`, `draft_entity_id_id_key`, `draft_raw_fk`, `draft_entry_fk`, `draft_actor_id_fkey`, `draft_line_draft_fk`, `draft_line_draft_id_line_no_key`, `draft_line_entity_id_id_key`, `draft_line_line_no_check`, `draft_line_side_check`, `draft_line_amount_check`, `draft_line_amount_nan_check`, `draft_line_amount_cents_check`, `rule_match_kind_check`, `rule_source_raw_fk`.
+
+## Addendum 7: every DTO field, by name, type and format (qa, backend and frontend pin these)
+
+**Casing.** Every field on the wire is camelCase, both in the page load and in route bodies and answers, as the existing routes do (`provider-accounts/[pa]` takes `custodialAccountId`; `custodial-accounts` loads `entityId`). The snake_case names earlier in this ruling and in D36 and D40 (`raw_transaction_id`, `draft_version`, `journal_number`, `create_rule`, `rule_id` and the rest) map one to one onto the camelCase names below, which govern. Codes, statuses, kinds and sides stay the lowercase strings already ruled (`already_posted`, `debit`).
+
+**Formats.**
+
+| Name | Format |
+|---|---|
+| `uuid` | lowercase hyphenated, 36 characters |
+| `date` | `YYYY-MM-DD` |
+| `instant` | ISO 8601 UTC with milliseconds and `Z`, e.g. `2026-12-06T17:28:04.123Z` |
+| `money` | decimal string, exactly 2 decimals, `-` for negative, no `+`, no grouping, e.g. `-84.20`, `3000.00`. A raw transaction's amount is signed: money in is positive. Request amounts are compared numerically with the stored `numeric`, so `84.2` and `84.20` are equal. A raw amount with sub-cent digits is G5 `not_cents` (unreachable with the fake adapter). |
+| `lineAmount` | `money`, always positive (the side carries the direction), at most 2 decimals (L1) |
+| `journalNumber` | the ledger's bare decimal text, e.g. `216` (`PostedEntry.journalNumber`). The client shows it as `JE-` plus the number zero-padded to 6 digits. |
+| `path` | account names joined by ` › ` (U+203A with a space either side), e.g. `Income › Consulting` |
+
+**Page load `/transactions`: `data.review`** (null when there is no current entity)
+
+| Field | Type |
+|---|---|
+| `forReview` | `ReviewRow[]` (≤ 500) |
+| `posted` | `PostedRow[]` (≤ 100, plus the P1 row) |
+| `counts` | `{forReview: number, posted: number}` |
+| `lastImportAt` | `instant \| null` |
+| `canPost` | `boolean` (manager or owner) |
+| `accounts` | `PostableAccount[]` for managers and owners; `[]` for a viewer |
+
+**`ReviewRow`**
+
+| Field | Type |
+|---|---|
+| `rawTransactionId` | `uuid` |
+| `postedDate` | `date` |
+| `payee` | `string` (`cleanBankText`) |
+| `amount` | `money` |
+| `currency` | `string`, ISO 4217 (`USD`) |
+| `source` | `{custodialAccountId: uuid \| null, accountName: string, institution: string, provider: string}` |
+| `lockedAccount` | `{accountId: uuid, path: path} \| null` (null is G5 `unmapped_account`) |
+| `draftVersion` | `number` (0 = no draft) |
+| `memo` | `string \| null` (the saved entry memo) |
+| `rule` | `RuleRef \| null`: the rule that matches, saved draft or not ("Changed from rule") |
+| `proposal` | `{kind: 'rule', ruleId, ruleVersion, accountId, path}` \| `{kind: 'saved', draftVersion, lines: LineDTO[]}` \| `{kind: 'none'}` |
+| `ready` | `boolean`: a display hint from `evaluate`. The server re-checks at post. |
+| `bank` | `{description: string, reference: string \| null, importedAt: instant}` (§6a, D57) |
+
+**`RuleRef`:** `{ruleId: uuid, ruleVersion: number, pattern: string, accountId: uuid, path: path}`.
+
+**`LineDTO`:** `{accountId: uuid \| null, path: path \| null, side: 'debit' \| 'credit', amount: lineAmount, memo: string \| null}`.
+
+**`PostableAccount`:** `{id: uuid, number: string, path: path, class: 'asset' \| 'income' \| 'expense'}`.
+
+**`PostedRow`**
+
+| Field | Type |
+|---|---|
+| `rawTransactionId` | `uuid` |
+| `postedDate`, `payee`, `amount`, `currency`, `source` | as in `ReviewRow` |
+| `journalNumber` | `journalNumber` |
+| `postedAt` | `instant` (the entry's `created_at`) |
+| `postedBy` | `{kind: 'member', name: string} \| {kind: 'former'} \| {kind: 'manager'}` (D54) |
+| `description` | `string` (the entry's description) |
+| `lines` | `LineDTO[]` (the manager's lines) |
+
+**Requests.** `ManagerLine` is `{accountId: uuid \| null, side, amount: lineAmount, memo: string \| null}`.
+- **`POST …/drafts/post`** (dialog, group, inline Post):
+  - body: `{rows: [{rawTransactionId, draftVersion, amount: money, postedDate: date}] (1..200), lines: ManagerLine[1..50], memo?: string \| null, createRule?: boolean}`;
+  - answer: 200 `{status: 'posted', journalNumber}`.
+  - Inline Post sends the row's one displayed line on this route.
+- **`POST …/drafts/post-selected`:**
+  - body: `{rows: [{rawTransactionId, draftVersion, amount, postedDate, basis}] (1..100)}`, where `basis` is `{kind: 'rule', ruleId, ruleVersion, accountId}` or `{kind: 'saved', line: ManagerLine}`;
+  - answer: 200 `{results: [{rawTransactionId, status, journalNumber?, gate?, code?, postedBy?}]}`. `gate` is `'G1'`..`'G6'` with `needs_review`; `code` is the check code; `postedBy` is D40-amended, for `already_posted` only.
+- **`PUT …/drafts/{rawTransactionId}`:**
+  - body: `{draftVersion, lines: ManagerLine[0..50] \| null, memo: string \| null, createRule?: boolean}`;
+  - answer: 200 `{draftVersion}`.
+- **`DELETE …/rules/{ruleId}?version=n`:** answer 204.
+- **Errors:** `{code}`, plus `gate` on a 422 gate failure.
