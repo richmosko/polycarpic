@@ -1,10 +1,10 @@
 // POLY-89 criteria 1 and 6 (the sign-in gate) and POLY-150 criterion C5 (ruling R9 specs 1 and 2, R1.3, R3.0, R3.5, R3.6, R10): a held manager is sent to the one
 // Settings page and enrols in the set-up DIALOG, end to end against the real handler, by authenticator app and by passkey. Titles end [red if: <mutation>].
-// Ada is serve.ts's user: her only entity is her own Person, so no step is asked. Manny is the state `reset-mfa` leaves a manager in.
-// Enid (manages "Shared Co") and Pia (no manager seat, so never held) are used by one spec each; their signed-in state is written by serve.ts, because the
+// Ada is serve.ts's user: her only entity is her own Person, so no step is asked. Manny and Enid are managers the operator reset
+// (`reset-mfa`), which is what holds a user (POLY-166). Enid (manages "Shared Co") and Pia (no seat on a shared entity, so never held) are used by one spec each; their signed-in state is written by serve.ts, because the
 // sign-in limiter is the service's real one (5 a minute for the one address every request here shares) and a spec that is not about signing in does not spend it.
 import { expect } from '@playwright/test';
-import { appendFlow, base, cookieNames, enrolByAppToCodes, expectNoSecretsKept, openSetup, outboxMark, codeFor, PASSWORD, seed, signInUi, slot, watchUrls, watchWebWrites, test } from './support.ts';
+import { appendFlow, base, cookieNames, enrolByAppToCodes, expectNoSecretsKept, openSetup, outboxMark, codeFor, PASSWORD, readOutFor, seed, signInUi, slot, watchUrls, watchWebWrites, test } from './support.ts';
 
 /** The gate's redirect (R1.3, P2): the one Settings page, `setup=1`, and `next` = the path asked for, through safe-next. */
 const expectGate = (location: string | null | undefined, nextPath: string, label: string) => {
@@ -24,7 +24,7 @@ test.describe('C1: a new user with only the own Person', () => {
   });
 });
 
-test.describe('C6: a manager with no second step (after reset-mfa)', () => {
+test.describe('C6: a manager after reset-mfa, with no new second step yet', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('signs in, and every page redirects to /settings/second-step?setup=1  [red if: the gate is not in the session loader, or drops the setup hint (R1.3)]', async ({ page }) => {
@@ -70,7 +70,7 @@ test.describe('C5 spec 1: enrol by authenticator app from the gate (Enid)', () =
     // P1: the held page's selector shows the user's own name as its only label, and no entity's (no entity query runs on that route).
     await expect(page.getByText('Enid Enrol (Person)').first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText(shared.sharedEntityName);
-    const { key, codes } = await enrolByAppToCodes(page, 'enid@e2e.test');
+    const { key, codes } = await enrolByAppToCodes(page, 'enid@e2e.test', await readOutFor('enid', 'enid@e2e.test'));
     appendFlow('flows.jsonl', { user: 'enid', key, codes });
     const dlg = page.getByRole('dialog');
     await expect(dlg.getByRole('button', { name: 'Finish' })).toBeDisabled();

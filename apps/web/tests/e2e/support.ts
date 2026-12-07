@@ -167,7 +167,7 @@ export function watchWebWrites(page: Page): string[] {
 }
 
 /** In the dialog: password, emailed code, password again, TOTP: stops with the ten codes on screen. Returns the key and the codes. */
-export async function enrolByAppToCodes(page: Page, email: string): Promise<{ key: string; codes: string[] }> {
+export async function enrolByAppToCodes(page: Page, email: string, readOut?: string): Promise<{ key: string; codes: string[] }> {
   const dlg = await openSetup(page);
   await dlg.getByLabel('Password', { exact: true }).fill(PASSWORD);
   const mark = outboxMark();
@@ -175,6 +175,11 @@ export async function enrolByAppToCodes(page: Page, email: string): Promise<{ ke
   await dlg.getByRole('button', { name: 'Continue' }).click();
   const code = await codeFor(email, mark);
   await dlg.getByLabel('Code from the email').fill(code);
+  // After an operator reset the same step also takes the code read out on the call.
+  if (readOut !== undefined) {
+    await dlg.getByLabel('8-digit code from the call').fill(readOut);
+    await slot('/second-step/confirm-reset-code');
+  }
   await slot('/second-step/confirm-code');
   await dlg.getByRole('button', { name: 'Continue' }).click();
   await dlg.getByRole('radio', { name: /authenticator app/i }).click(); // Passkey leads since POLY-169, so the app is chosen
@@ -188,6 +193,15 @@ export async function enrolByAppToCodes(page: Page, email: string): Promise<{ ke
   await expect(dlg.getByTestId('backup-code')).toHaveCount(10);
   const codes = (await dlg.getByTestId('backup-code').allTextContents()).map((c) => c.trim());
   return { key, codes };
+}
+
+/** The read-out code serve.ts got from the user's operator reset, with its 30 minutes starting now: the seed runs before the build. */
+export async function readOutFor(key: string, email: string): Promise<string> {
+  const { db, server } = seed<{ db: string; server: unknown }>('db.json');
+  process.env.POLY_TEST_SERVER = JSON.stringify(server);
+  const { must } = await import('../../../../tests/db/helpers/pg.ts');
+  must(`UPDATE app.reset_code SET expires_at = now() + interval '30 minutes' WHERE user_id = (SELECT id FROM public."user" WHERE email = '${email.replace(/'/g, "''")}')`, db);
+  return seed<Record<string, string>>('reset-codes.json')[key]!;
 }
 
 /**
