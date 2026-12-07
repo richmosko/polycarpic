@@ -44,3 +44,14 @@ None that block. One note for the record:
 - devops: `restore-lib.sh` (56 entries, schema-qualified), `drill.sh` DR12, which must prepare `verify-v1.sql` from the checkout and give the R9 missing-file line; `10_ledger.py` (H29: five forms, counts only); `provision.sh --alert-email`; compose `env_file` with `required: true` (R10); addendum 2's four failure texts in `docs/INFRA`.
 - qa: the R8 timing figure; that `drill-trigger-list.test.ts` compares the two sets in both directions; and that each new security test was shown red first (the red-run notes).
 - backend: the hand-off naming addendum 3(a).
+
+## The four pins changed outside ruling §13 (qa 0854fb05, 4f6d2871)
+
+All four still guard what they guarded before. None is loosened beyond the new field or the new importer it names.
+
+- **`packages/config/src/loader.test.ts`: still guards.** The production fixture gives `OPERATOR_ALERT_EMAIL` to the worker only (`...(svc === 'worker' ? {...} : {})`, line 42). The other services' fixtures stay without it, so the "forbidden outside the worker" refusal in `check.ts:265` is still exercised wherever the fixture would otherwise leak it. The refusals themselves (`forbidden`, `not_set`, `invalid`) are pinned in `tests/config/check-config.test.ts`.
+- **`log.test.ts` and `log-seceng.test.ts` (C-33): still guard.** `log.schema.json` gains `live`, `ok`, `broken` and `unreadable`, each `integer`, minimum 0, maximum 1 000 000. An integer field cannot carry text, so no ledger content can ride on them. The declared-key test is still an exact sorted list, so any other new key still fails. The `ledger_verify.target` line uses `entity_id`, which is already declared with the uuid pattern. Its `err` is `{type, code}` through the existing lift, never a message. The no-free-text filters are unchanged.
+- **`tests/layers/mail-137.test.ts`: still guards, and it is tighter for the new names.**
+  - `packages/db/src/jobs.ts` stays confined to an exact importer list; the change adds `apps/worker/src/jobs/ledger-verify.ts` and nothing else. Any other file importing it still fails.
+  - `verify_targets` and `verify_chain` join the reserved definer literals, so those names may appear only in `jobs.ts`. That is a new restriction, not a relaxation.
+  - Note, outside this loop: `@poly/mail` itself has no importer confinement (`layers.json:7`). `ledger-verify.ts` sends the operator mail directly, as `mail.ts` sends the outbox. That was true before this loop and is not changed by it.
