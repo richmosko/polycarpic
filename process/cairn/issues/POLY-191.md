@@ -1,7 +1,7 @@
 ---
 id: POLY-191
 title: Import drafts and confirm
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
@@ -10,7 +10,7 @@ paths: [packages/posting/**, packages/import/**, packages/ledger/**, packages/db
 estimate.cost_usd: "255.00"
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/201
 created: 2026-12-06
 updated: 2026-12-06
 ---
@@ -145,3 +145,7 @@ Build stage closed at 69da0e63 (2026-12-07 UTC). The lead's picks during the bui
 - Harness guard C5: the competing-posts test waits through helpers/founder.ts waitingInDatabase, scoped to its own database; SERIAL and the guard untouched.
 Verdicts: qa PASS on 69da0e63 (e2e 290, db 3067 in 111 of 111 files, config 99, unit 2080; reds: this Mac's Compose 5.8.1 against the 5.7.1 pin, and one existing web test that did not start once, 24 of 24 on repeat). seceng build review: pass, F1 and F2 (both Low) fixed and confirmed at 15042da2, no residual. Designer: 116 built screenshots compared, eleven fixes confirmed on the running app. Lead's browser walk as owner and viewer on 26659414: clean.
 Left to CI: image, provision, backup job, deploy-real.
+
+### @team-lead — 2026-12-06
+
+PR opened: https://github.com/richmosko/polycarpic/pull/201. Awaiting Validate. The Principal's answer on SECURITY R-39 (posting limits in memory) is pending.
