@@ -115,3 +115,20 @@ Reviewed `architect-ruling.md` @ a91098ef (revision one) against `seceng-conditi
   - the privilege pin asserts poly_verify's grant on `user` is exactly `(id, email)` SELECT;
   - `verify_chain` reads `user` only joined to an owner `membership` row;
   - the build hand-off states this as a deviation from §5.3.
+
+**Ruling on the two options (the lead's question).** Option 1, the column grant, stands.
+
+- **Option 1: `GRANT SELECT (id, email) ON public."user" TO poly_verify`.**
+  - A flaw in `verify_chain` (it is plpgsql with no dynamic SQL, so this means a logic bug, not an injection) can read every user's id and email inside the function.
+  - It can leak them only through the paths the function writes: its return value (verdict, number, count; no text) and the outbox. The R5 WITH CHECK refuses any outbox row whose address is not the user's own email and whose payload does not name an entity that user owns. So the most a bug could do is mail an owner of some entity at their own address.
+  - This follows the existing pattern: poly_govern holds `SELECT (id, email, email_verified, signup_txid)` and `(two_factor_enabled, second_step_at, email)` on `user` for its mail definers (0007:11, 0013:10). poly_app, a login role, already reads the whole table (0001:25). The grant opens nothing that is closed today.
+- **Option 2: an existing definer that returns one entity's owners' addresses.**
+  - None exists. `app.my_entity_members()` (0029) answers for the caller's own memberships, not for a named entity. So this option means a new definer, owned by poly_authz or poly_govern, holding the same `user (email)` grant, with EXECUTE granted to poly_verify.
+  - A flaw in `verify_chain` could then call it with any entity id and collect every owner's email. In a household instance owners are most users, so the reach is nearly the same as option 1.
+  - It costs a new definer, an allowlist entry and a cross-role EXECUTE. Its only gain is that non-owner users' emails stay out of reach of a bug in a NOLOGIN function whose outbox is already pinned.
+
+**Option 1 conditions (MUST):**
+- the privilege pin asserts poly_verify holds exactly `SELECT (id, email)` on `user` and nothing else there;
+- `verify_chain` reads `user` only in a join through an owner `membership` row of `p_entity`;
+- §14.19's outbox refusals are built as ruled;
+- the build hand-off names this as addendum A1 to §5.3.
