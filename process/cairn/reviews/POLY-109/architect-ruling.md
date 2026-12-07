@@ -359,30 +359,32 @@ Counts and times only (H27). No entity ids or names in the line.
 
 Addendum 1 is seceng's §14.16 correction, recorded on the issue.
 
-### Addendum 2 — §5.5 deploy failures and operator steps, corrected against the deploy code (devops-109)
+### Addendum 2 — §5.3 user read, the reference encoder, the §9 status lines
 
-Read at `infra/ops/lib/deployer.py` `_apply`, lines 901–921. It replaces §5.5's failure table and its "Operator steps before the merge".
+seceng's file calls part (a) "A1"; it is this addendum's part (a). The deploy correction of §5.5 is addendum 3. It is not yet issued: the lead is measuring the env-file placement first. The text pushed earlier under this number at 206e04f2 is withdrawn and must not be built from.
 
-The deployer runs `check-config` for each app service, then `migrate --plan`, before any migration. A refusal of either quarantines the digest for good, so a fix needs a new build.
+**(a) poly_verify's read of `user`** — a deviation from §5.3's policy form (backend-109; seceng, `seceng-ruling-review.md` @ 871b7815, "Ruling on the two options", option 1).
 
-| Missing or wrong | Where it stops | What the deployer reports | 0042 applied? |
-|---|---|---|---|
-| `poly_verify` role, on a box that already has a release | `migrate --plan` exits 2 | `plan-diverged`. The `roles missing … poly_verify` text goes only to the one-off's stderr, which the deployer drops. `roles-missing` is the first-deploy reading only. | No |
-| Alert env file | compose render, before `check-config` | compose's text for the missing env file; devops records it, measured on the pinned Compose | No |
-| Value invalid | `check-config` for worker, before `migrate --plan` | `check-config` (worker log: `OPERATOR_ALERT_EMAIL must be one email address`, code `invalid`) | No |
-| File present, variable empty | `check-config` for worker, before `migrate --plan` | `check-config` (worker log: `OPERATOR_ALERT_EMAIL is not set`, code `not_set`) | No |
+`public."user"` has no row security (the BetterAuth table, C-13 exemption), so §5.3's "USING an owner membership exists" cannot be a policy. It is replaced by a column grant only: `GRANT SELECT (id, email) ON public."user" TO poly_verify`. There is no policy and no RLS change. MUST:
+1. The privilege pin asserts poly_verify holds exactly `SELECT (id, email)` on `user` and nothing else there.
+2. `verify_chain` reads `user` only in a join through an owner `membership` row of `p_entity`.
+3. §14.19's outbox refusals are built as ruled.
+4. The build hand-off names this as addendum 2(a) / seceng's A1 to §5.3.
 
-**No case leaves 0042 applied under the previous image.** Every one fails closed with the running release untouched.
+**(b) Where the reference encoder lives** (qa-109, red slice at 699d8c7c). The TypeScript reference encoder is `tests/db/helpers/chain-encoder.ts`, shared by the db tests and the vector test. It is not inside `chain-vectors.test.ts` as §3.3 words it.
 
-**Operator steps before the merge**, in this order. The Principal runs them (P4); devops writes the commands in the runbook.
+H24 holds with this placement. The file imports only `node:crypto`, `node:fs`, `node:path` and `node:url`, and reads one data file, `packages/ledger/chain/fields-v1.json`, which R3 already has it parse. It shares no code with `app.chain_entry()` or `verify-v1.sql`, both SQL, which encode their field order themselves. The vectors bind all three, and the catalog test binds `fields-v1.json` to the tables. Condition kept: nothing outside `tests/` imports it, and it never reads a `.sql` file.
 
-1. Stop the staging deploy timer. It stays stopped until this merge's `main` build is green, and no other merge lands in that window: once `roles.sql` creates `poly_verify`, any older image's exact-membership check reads `plan-diverged` and quarantines that release.
-2. Install the new ops bundle (`infra/ops/install.sh`). The installed guard policy pins each service's `env_file` list, and the bundle carries `--alert-email` and the `roles.sql` with `poly_verify`.
-3. `provision --stage host … --alert-email <addr>`, which writes `/etc/polycarpic/staging-alert.env`.
-4. `provision --stage database --project staging`.
+**(c) The §9 status lines** (devops-109). `polycarpic-ops status` cuts at 80 columns, which leaves 56 characters of detail.
 
-Prod repeats steps 2–4 before the first prod release that carries 0042, with prod's deploy held the same way.
+One line per project. When several conditions hold, the first in this order wins: WAIT, unreadable, break, stale, OK.
 
-**No rollback across this release** (INFRA §8.15). It is the first release after a pinned-list change, so the previous release's render is refused by the new policy. Prod has the same gap. Recorded, not changed here.
+The detail texts replace §9's:
+- `postgres is not running` (WAIT)
+- `could not be read` (RED)
+- `<b> live entities' last check found a break` (RED)
+- `<k> of <n> not verified in 8 days (oldest <stamp>)` (RED); an entity never verified makes it `oldest never`
+- `<n> entities verified, oldest <stamp> (<age>)` (OK)
+- `<n> entities verified, none checked yet` (OK), when no entity has a record and none is older than 8 days
 
-**File names:** `staging-alert.env` and `prod-alert.env`, i.e. `<project>-alert.env` with the literal project name, as devops proposed.
+qa asserts each form's length is at most 56 characters with the widest values: 3-digit counts, the `stamp()` and `age()` outputs.
