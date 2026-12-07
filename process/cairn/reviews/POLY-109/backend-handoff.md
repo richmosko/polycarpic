@@ -54,7 +54,7 @@ Commits: `85fcf583` (thin slice), `a2d8a0ad` (final 0042 and `verify-v1.sql`), `
 
 ## Open
 
-- `journal_chain`'s ruled primary key `(entity_id, journal_number)` trips pgTAP `02_rls_catalog.sql` `pk_not_uuid` (C-18). The ruling does not cover it; the exemption entry needs seceng's review (sent to seceng-109; qa owns the test).
+- `journal_chain`'s ruled primary key `(entity_id, journal_number)` trips pgTAP `02_rls_catalog.sql` `pk_not_uuid` (C-18). The ruling does not cover it. seceng accepted the exemption at `1a1f208d`; the test edit is qa's.
 
 ## Ran
 
