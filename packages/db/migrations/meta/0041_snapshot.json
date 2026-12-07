@@ -1624,8 +1624,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "journal_chain_entity_id_journal_number_key": {
-          "name": "journal_chain_entity_id_journal_number_key",
+        "journal_chain_entity_number_key": {
+          "name": "journal_chain_entity_number_key",
           "nullsNotDistinct": false,
           "columns": [
             "entity_id",

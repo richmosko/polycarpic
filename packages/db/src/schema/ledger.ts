@@ -162,7 +162,7 @@ export const journalChain = pgTable(
     algVersion: smallint('alg_version').notNull(),
   },
   (t) => [
-    unique('journal_chain_entity_id_journal_number_key').on(t.entityId, t.journalNumber),
+    unique('journal_chain_entity_number_key').on(t.entityId, t.journalNumber),
     foreignKey({ name: 'journal_chain_entry_fk', columns: [t.entityId, t.entryId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
     check('journal_chain_journal_number_check', sql`${t.journalNumber} >= 1`),
     check('journal_chain_prev_hash_check', sql`octet_length(${t.prevHash}) = 32`),

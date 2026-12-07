@@ -5,7 +5,7 @@ CREATE TABLE "journal_chain" (
 	"prev_hash" "bytea" NOT NULL,
 	"entry_hash" "bytea" NOT NULL,
 	"alg_version" smallint NOT NULL,
-	CONSTRAINT "journal_chain_entity_id_journal_number_key" UNIQUE("entity_id","journal_number"),
+	CONSTRAINT "journal_chain_entity_number_key" UNIQUE("entity_id","journal_number"),
 	CONSTRAINT "journal_chain_journal_number_check" CHECK ("journal_chain"."journal_number" >= 1),
 	CONSTRAINT "journal_chain_prev_hash_check" CHECK (octet_length("journal_chain"."prev_hash") = 32),
 	CONSTRAINT "journal_chain_entry_hash_check" CHECK (octet_length("journal_chain"."entry_hash") = 32),
