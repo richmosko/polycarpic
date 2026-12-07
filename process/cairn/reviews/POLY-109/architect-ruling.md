@@ -361,7 +361,7 @@ Addendum 1 is seceng's §14.16 correction, recorded on the issue.
 
 ### Addendum 2 — §5.5 deploy failures and operator steps, corrected against the deploy code (devops-109)
 
-This is the text first pushed at 206e04f2. The lead confirmed its number; the file form is provisional (below).
+This is the text first pushed at 206e04f2. The file form is decided: form A (lead, issue @ 5eb88cd8).
 
 Read at `infra/ops/lib/deployer.py` `_apply`, lines 901–921. This addendum replaces §5.5's failure table and its "Operator steps before the merge".
 
@@ -370,7 +370,7 @@ The deployer runs `check-config` for each app service, then `migrate --plan`, be
 | Missing or wrong | Where it stops | What the deployer reports | 0042 applied? |
 |---|---|---|---|
 | `poly_verify` role, on a box that already has a release | `migrate --plan` exits 2 | `plan-diverged`. The `roles missing … poly_verify` text goes only to the one-off's stderr, which the deployer drops. `roles-missing` is the first-deploy reading only. | No |
-| Alert env file | compose render, before `check-config` | compose's text for the missing env file; devops records it, measured on the pinned Compose | No |
+| Alert env file never written | compose render, before `check-config` | `render-env`; the release is **not** quarantined, so writing the file lets the next poll deploy. Compose's missing-file sentence was read on Compose 5.8.1, not the 5.7.1 pin, so tests assert the refusal reason (`render-env`) and the file path, never the full sentence. | No |
 | Value invalid | `check-config` for worker, before `migrate --plan` | `check-config` (worker log: `OPERATOR_ALERT_EMAIL must be one email address`, code `invalid`) | No |
 | File present, variable empty | `check-config` for worker, before `migrate --plan` | `check-config` (worker log: `OPERATOR_ALERT_EMAIL is not set`, code `not_set`) | No |
 
@@ -385,11 +385,9 @@ The deployer runs `check-config` for each app service, then `migrate --plan`, be
 
 Prod repeats steps 2–4 before the first prod release that carries 0042, with prod's deploy held the same way.
 
-**No rollback across this release** (INFRA §8.15). It is the first release after a pinned-list change, so the new policy refuses the previous release's render. Prod has the same gap. Recorded, not changed here.
+**No rollback across this release** (INFRA §8.15). It is the first release after a pinned-list change, so the new policy refuses the previous release's render, automatic or by hand, as `guard-env`. Staging holds synthetic data; prod has no release yet. Recorded, not changed here.
 
-**File form (provisional):** `staging-alert.env` and `prod-alert.env`, i.e. `<project>-alert.env` with the literal project name.
-- devops is measuring whether an env file the worker already lists avoids the pinned-list change and keeps rollback.
-- The lead picks the form once. If the pick differs, this addendum (steps 2–3 and the rollback paragraph) is amended in one push.
+**File form (decided, A):** `staging-alert.env` and `prod-alert.env`, i.e. `<project>-alert.env` with the literal project name, listed in the worker's `env_file` only. Passed over: B, a second line in the existing mail env file. B keeps rollback, but an unset address there quarantines the release for good, and it puts the address in front of auth as well.
 
 ### Addendum 3 — §5.3 user read, the reference encoder, the §9 status lines
 
