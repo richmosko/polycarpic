@@ -18,12 +18,12 @@ SECURITY C-24 / ARCH §3.2.9 (Principal P4, 2026-11-07): journal_chain written a
 
 ## Acceptance criteria
 
-- [x] journal_chain is append-only, inserted only by poly_journal; the head lives on the counter; entries are never UPDATEd to hold a hash.
-- [x] The canonical encoding spec (field order, numeric text form, UTF-8 NFC) is committed beside the code with alg_version = 1 and golden vectors.
-- [x] The late-line BEFORE INSERT trigger on journal_line refuses a line for an already chained entry.
-- [x] The weekly verifier job runs via app.job_targets; a break writes an audit_event, a notification, and an email to every owner and the operator.
-- [x] ledger.head(entity) returns {journal_number, entry_hash, alg_version}, null for an entity with no posted entry.
-- [x] Tests: ARCH §3.2.9 Tests, except the export-head equality (POLY-110).
+- [x] journal_chain is append-only, inserted only by poly_journal; the head lives on the counter; entries are never UPDATEd to hold a hash. — tests/db/ledger-chain-grants.test.ts: privilege set and H2 refusals; tests/db/ledger-chain.test.ts: head on the counter
+- [x] The canonical encoding spec (field order, numeric text form, UTF-8 NFC) is committed beside the code with alg_version = 1 and golden vectors. — packages/ledger/src/chain-vectors.test.ts: canonical bytes and link hash; tests/db/ledger-chain-text.test.ts
+- [x] The late-line BEFORE INSERT trigger on journal_line refuses a line for an already chained entry. — tests/db/ledger-chain.test.ts: the late-line guard
+- [x] The weekly verifier job runs via app.job_targets; a break writes an audit_event, a notification, and an email to every owner and the operator. — tests/db/ledger-chain-verify.test.ts: a break writes one ledger.chain_break, one notification and one mail per owner; apps/worker/src/jobs/ledger-verify.test.ts (ruled as app.verify_targets())
+- [x] ledger.head(entity) returns {journal_number, entry_hash, alg_version}, null for an entity with no posted entry. — tests/db/ledger-chain.test.ts: head(tx, entityId)
+- [x] Tests: ARCH §3.2.9 Tests, except the export-head equality (POLY-110). — tests/db/ledger-chain*.test.ts, per the table in qa-engineer's gate record
 
 ## Comments
 
