@@ -42,6 +42,29 @@ export function expectedHash(db: string, entryId: string, prevHex: string): stri
 }
 export const seedHex = (entity: string): string => seed(entity).toString('hex');
 
+const LEDGER_TABLES = ['public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter'];
+const tableList = (tables: string[]) => `ARRAY[${tables.map((t) => `'${t}'::regclass`).join(', ')}]`;
+/**
+ * A superuser edit behind every guard: the named tables' user triggers (ENABLE ALWAYS included) off, foreign keys off (replica mode), `sql`
+ * run, then every trigger put back as it was, all in one transaction. Returns the psql rows of `sql`. A caller proves the fault landed
+ * (a row read back, or RETURNING) before it asserts any detection.
+ */
+export function tamper(db: string, sql: string, tables: string[] = LEDGER_TABLES): string[][] {
+  const restore = must(`SELECT format('ALTER TABLE %s %s TRIGGER %I;', t.tgrelid::regclass, CASE t.tgenabled WHEN 'A' THEN 'ENABLE ALWAYS' WHEN 'R' THEN 'ENABLE REPLICA' WHEN 'D' THEN 'DISABLE' ELSE 'ENABLE' END, t.tgname)
+    FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgrelid = ANY (${tableList(tables)})`, db).rows.map((r) => r[0]!);
+  return must(`BEGIN;
+${tables.map((t) => `ALTER TABLE ${t} DISABLE TRIGGER USER;`).join('\n')}
+SET LOCAL session_replication_role = replica;
+${sql};
+SET LOCAL session_replication_role = origin;
+${restore.join('\n')}
+COMMIT;`, db).rows;
+}
+/** The trigger states of the four ledger tables, for a "tamper put everything back" check. */
+export const triggerStates = (db: string): string[] =>
+  must(`SELECT t.tgrelid::regclass::text || ':' || t.tgname || ':' || t.tgenabled::text FROM pg_trigger t WHERE NOT t.tgisinternal
+    AND t.tgrelid = ANY (${tableList(LEDGER_TABLES)}) ORDER BY 1`, db).rows.map((r) => r[0]!);
+
 /** The whole chain a correct build holds for these entry ids, in this order from the seed. */
 export function expectedChain(db: string, entity: string, entryIds: string[]): ChainRow[] {
   let prev = seedHex(entity);
