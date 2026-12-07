@@ -1,9 +1,10 @@
 // POLY-109c: app.verify_chain (architect-ruling.md §5.1, §5.2, addendum 4; seceng H22, H25–H28, R4, R6). Every fault is a superuser edit
 // behind the guards, proved to have landed before the verdict is read, and each asserts its exact code and journal number: "ok on a clean
 // ledger" alone would pass a verifier that always says ok (§14.4).
+import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated, dbEnv } from './helpers/api';
-import { must } from './helpers/pg';
+import { ROOT, must } from './helpers/pg';
 import { ID, fail, ledgerFixture, postEntry, scratchEntity, seedAccounts, tombstone, type LedgerFx } from './helpers/ledger';
 import { link } from './helpers/chain-encoder';
 import { chainOf, storedEntry, tamper, triggerStates } from './helpers/chain';
@@ -293,6 +294,58 @@ describe('@poly/db/jobs verifyChain(): its own transaction', () => {
       const r = await fail(jobs.verifyChain('00000000-0000-4000-8000-0000000109aa'));
       expect(r.message).toBe('probe repeatable read 1min');
     } finally { await st.close(); }
+  });
+});
+
+// §9, addendum 3(c), H29: the query `polycarpic-ops status` reads, run as it is against a database. One line `<live>|<stale>|<broken>|<oldest>`.
+describe('infra/ops/status/10_ledger.py: SQL', () => {
+  let db: string;
+  let sql: string;
+  beforeAll(() => {
+    db = cloneMigrated();
+    sql = execFileSync('python3', ['-c', 'import sys, importlib; sys.path.insert(0, "infra/ops"); print(importlib.import_module("status.10_ledger").SQL)'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  });
+  const T = `date_trunc('second', now())`;
+  const id = (n: number) => `00000000-0000-4000-8000-00000010901${n}`;
+  const entity = (n: number, daysOld: number) => `INSERT INTO public.entity (id, created_at, type_id, name, tax_classification)
+    VALUES ('${id(n)}', ${T} - interval '${daysOld} days', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'status ${n}', 'business_pass_through');`;
+  const event = (n: number, kind: string, daysAgo: number) => `INSERT INTO public.audit_event (created_at, entity_id, actor, kind) VALUES (${T} - interval '${daysAgo} days', '${id(n)}', 'system', '${kind}');`;
+  const ok = (n: number, d: number) => event(n, 'ledger.chain_verified', d);
+  const broke = (n: number, d: number) => event(n, 'ledger.chain_break', d);
+  /** The query's one line after `setup`, and the epoch of the second `daysAgo` before now, from the same transaction. */
+  function read(setup: string, daysAgo = 0): [string, string] {
+    const r = must(`BEGIN; ALTER TABLE public.entity DISABLE TRIGGER USER; ALTER TABLE public.audit_event DISABLE TRIGGER USER; ${setup}
+      SELECT 'epoch:' || extract(epoch FROM ${T} - interval '${daysAgo} days')::bigint; ${sql}; ROLLBACK;`, db).rows.map((x) => x.join('|'));
+    expect(r, 'the epoch row and one line').toHaveLength(2);
+    return [r[1]!, r[0]!.slice('epoch:'.length)];
+  }
+
+  it('it starts by making the session read-only, and no entity is `0|0|0|`', () => {
+    expect(sql.startsWith('SET default_transaction_read_only = on;')).toBe(true);
+    expect(read('')[0]).toBe('0|0|0|');
+  });
+  it('an entity younger than 8 days with no record is not stale; an older one is, and reads `never`', () => {
+    expect(read(entity(1, 7) + entity(2, 0))[0]).toBe('2|0|0|');
+    expect(read(entity(1, 7) + entity(2, 9))[0]).toBe('2|1|0|never');
+  });
+  it('the newest ledger.chain_verified per entity is judged: 9 days old is stale, 7 days is not', () => {
+    const [stale, nine] = read(entity(1, 40) + ok(1, 30) + ok(1, 9), 9);
+    expect(stale).toBe(`1|1|0|${nine}`);
+    const [fresh, seven] = read(entity(1, 40) + ok(1, 30) + ok(1, 7), 7);
+    expect(fresh).toBe(`1|0|0|${seven}`);
+  });
+  it('oldest is the oldest of the newest records, and other audit kinds do not count', () => {
+    const [line, three] = read(entity(1, 40) + entity(2, 40) + ok(1, 1) + ok(2, 3) + ok(2, 30) + event(1, 'ledger.chain_verified_x', 0), 3);
+    expect(line).toBe(`2|0|0|${three}`);
+    expect(read(entity(1, 40) + event(1, 'entity.created', 0))[0]).toBe('1|1|0|never');
+  });
+  it('broken counts entities whose newest chain event is a break, not those verified since', () => {
+    expect(read(entity(1, 1) + entity(2, 1) + ok(1, 1) + broke(1, 0) + broke(2, 1) + ok(2, 0))[0].split('|').slice(0, 3)).toEqual(['2', '0', '1']);
+  });
+  it('a tombstoned entity is not counted', () => {
+    const [line, one_] = read(entity(1, 40) + ok(1, 1) + entity(2, 40) + broke(2, 0)
+      + `UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL WHERE id = '${id(2)}';`, 1);
+    expect(line).toBe(`1|0|0|${one_}`);
   });
 });
 

@@ -27,6 +27,17 @@ function entitySql(name: string, body: string): string {
 END $seed$`;
 }
 
+/** `sql` behind the guards of the two tables it edits: each armed trigger is disabled, then put back to ENABLE ALWAYS, in one statement. */
+export function chainFault(sql: string): string {
+  return `DO $fault$ DECLARE r record; armed text[]; BEGIN
+  SELECT array_agg(format('%s %I', tgrelid::regclass, tgname)) INTO armed FROM pg_trigger
+   WHERE tgrelid IN ('public.journal_entry'::regclass, 'public.entity_journal_counter'::regclass) AND NOT tgisinternal AND tgenabled = 'A';
+  FOR r IN SELECT split_part(x, ' ', 1) AS t, split_part(x, ' ', 2) AS g FROM unnest(armed) x LOOP EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %s', r.t, r.g); END LOOP;
+  ${sql};
+  FOR r IN SELECT split_part(x, ' ', 1) AS t, split_part(x, ' ', 2) AS g FROM unnest(armed) x LOOP EXECUTE format('ALTER TABLE %s ENABLE ALWAYS TRIGGER %s', r.t, r.g); END LOOP;
+END $fault$`;
+}
+
 /** Seed the ledger on the stack's source database. Call once, before the first backup; the last entry is stamped by the database's clock at that moment. */
 export function seedLedger(s: Stack): void {
   s.superSql(`INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'ledger-seed', 'ledger-seed@example.test')`);
@@ -42,7 +53,8 @@ export function seedLedger(s: Stack): void {
   // T: one entry, then the purge's end state: tombstoned, no rows, no counter
   s.superSql(entitySql('seed-T', post('en', [['cash', '1.0000'], ['sales', '-1.0000']])));
   s.superSql(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE name = 'seed-T'`);
-  s.superSql(`SET ROLE poly_purge; DELETE FROM public.journal_line WHERE entity_id IN (SELECT id FROM public.entity WHERE purged_at IS NOT NULL);
+  s.superSql(`SET ROLE poly_purge; DELETE FROM public.journal_chain WHERE entity_id IN (SELECT id FROM public.entity WHERE purged_at IS NOT NULL);
+    DELETE FROM public.journal_line WHERE entity_id IN (SELECT id FROM public.entity WHERE purged_at IS NOT NULL);
     DELETE FROM public.journal_entry WHERE entity_id IN (SELECT id FROM public.entity WHERE purged_at IS NOT NULL);
     DELETE FROM public.entity_journal_counter WHERE entity_id IN (SELECT id FROM public.entity WHERE purged_at IS NOT NULL);
     DELETE FROM public.ledger_account WHERE entity_id IN (SELECT id FROM public.entity WHERE purged_at IS NOT NULL)`);

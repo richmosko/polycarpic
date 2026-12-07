@@ -1,0 +1,57 @@
+// POLY-109c (architect-ruling.md §7, seceng H32, lead O6): the restore drill's trigger list is every ENABLE ALWAYS trigger of the schemas
+// public and app, as `<schema>.<table>:<trigger>`. Set equality with the catalog in both directions, with no exclusion list: a count alone
+// would pass a list that swaps one trigger for another (§14.8).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { cloneMigrated } from './helpers/api';
+import { ROOT, psql } from './helpers/pg';
+
+/** The names in `LEDGER_TRIGGERS='...'` of restore-lib.sh, as the drill reads them. */
+function listed(): string[] {
+  const sh = readFileSync(join(ROOT, 'infra', 'backup', 'restore-lib.sh'), 'utf8');
+  const all = [...sh.matchAll(/^LEDGER_TRIGGERS='([^']*)'/gm)];
+  expect(all, 'one LEDGER_TRIGGERS assignment').toHaveLength(1);
+  return all[0]![1]!.split(/\s+/).filter(Boolean);
+}
+
+let db: string;
+beforeAll(() => { db = cloneMigrated(); });
+/** The catalog's set; `setup` runs first in a rolled-back transaction. */
+function armed(setup = ''): string[] {
+  const r = psql(`BEGIN; ${setup}
+    SELECT n.nspname || '.' || c.relname || ':' || t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE t.tgenabled = 'A' AND NOT t.tgisinternal AND n.nspname IN ('public', 'app'); ROLLBACK;`, db);
+  expect(r.ok, r.err).toBe(true);
+  return r.rows.map((x) => x[0]!).sort();
+}
+const gaps = (setup = '') => {
+  const have = armed(setup);
+  const want = listed();
+  return { notInList: have.filter((t) => !want.includes(t)), notInCatalog: want.filter((t) => !have.includes(t)) };
+};
+
+describe('LEDGER_TRIGGERS against the catalog', () => {
+  it('every entry is <schema>.<table>:<trigger>, and none is listed twice', () => {
+    const names = listed();
+    expect(names.filter((n) => !/^(public|app)\.[a-z_0-9]+:[a-z_0-9]+$/.test(n))).toEqual([]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+  });
+  it('the list and the ENABLE ALWAYS triggers of public and app are the same set', () => {
+    expect(gaps()).toEqual({ notInList: [], notInCatalog: [] });
+    expect(listed()).toHaveLength(56);
+  });
+  it('it holds the five chain triggers, the import and posting guards, and the one app trigger', () => {
+    expect(listed()).toEqual(expect.arrayContaining([
+      'public.journal_chain:journal_chain_05_refuse', 'public.journal_chain:journal_chain_90_append_only', 'public.journal_chain:journal_chain_91_no_truncate',
+      'public.journal_entry:journal_entry_50_chain', 'public.journal_line:journal_line_15_chain_guard',
+      'public.raw_transaction:raw_transaction_90_frozen', 'public.raw_transaction:raw_transaction_91_no_truncate', 'public.journal_entry:journal_entry_40_import',
+      'app.job_grant:job_grant_91_no_truncate',
+    ]));
+  });
+  it('a trigger added without a list entry is reported, and so is a listed trigger that is gone or no longer ALWAYS', () => {
+    expect(gaps(`CREATE TRIGGER qa_extra BEFORE TRUNCATE ON public.journal_chain FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();
+      ALTER TABLE public.journal_chain ENABLE ALWAYS TRIGGER qa_extra;`).notInList).toEqual(['public.journal_chain:qa_extra']);
+    expect(gaps('ALTER TABLE public.journal_chain ENABLE TRIGGER journal_chain_05_refuse;').notInCatalog).toEqual(['public.journal_chain:journal_chain_05_refuse']);
+  });
+});

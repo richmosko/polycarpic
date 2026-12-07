@@ -61,6 +61,9 @@ export function laptop(s: Stack, fake?: Fake): Laptop {
   // drill.sh reads roles.sql as `$here/../packages/db/sql/roles.sql` (DR5, DR6)
   mkdirSync(join(dir, 'packages', 'db', 'sql'), { recursive: true });
   copyFileSync(join(ROOT, 'packages', 'db', 'sql', 'roles.sql'), join(dir, 'packages', 'db', 'sql', 'roles.sql'));
+  // POLY-109: DR12 reads the verifier from the checkout, `$here/../packages/ledger/chain/verify-v1.sql`
+  mkdirSync(join(dir, 'packages', 'ledger', 'chain'), { recursive: true });
+  copyFileSync(join(ROOT, 'packages', 'ledger', 'chain', 'verify-v1.sql'), join(dir, 'packages', 'ledger', 'chain', 'verify-v1.sql'));
 
   const read = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : '');
   return {
