@@ -18,12 +18,12 @@ SECURITY C-24 / ARCH §3.2.9 (Principal P4, 2026-11-07): journal_chain written a
 
 ## Acceptance criteria
 
-- [ ] journal_chain is append-only, inserted only by poly_journal; the head lives on the counter; entries are never UPDATEd to hold a hash.
-- [ ] The canonical encoding spec (field order, numeric text form, UTF-8 NFC) is committed beside the code with alg_version = 1 and golden vectors.
-- [ ] The late-line BEFORE INSERT trigger on journal_line refuses a line for an already chained entry.
-- [ ] The weekly verifier job runs via app.job_targets; a break writes an audit_event, a notification, and an email to every owner and the operator.
-- [ ] ledger.head(entity) returns {journal_number, entry_hash, alg_version}, null for an entity with no posted entry.
-- [ ] Tests: ARCH §3.2.9 Tests, except the export-head equality (POLY-110).
+- [x] journal_chain is append-only, inserted only by poly_journal; the head lives on the counter; entries are never UPDATEd to hold a hash.
+- [x] The canonical encoding spec (field order, numeric text form, UTF-8 NFC) is committed beside the code with alg_version = 1 and golden vectors.
+- [x] The late-line BEFORE INSERT trigger on journal_line refuses a line for an already chained entry.
+- [x] The weekly verifier job runs via app.job_targets; a break writes an audit_event, a notification, and an email to every owner and the operator.
+- [x] ledger.head(entity) returns {journal_number, entry_hash, alg_version}, null for an entity with no posted entry.
+- [x] Tests: ARCH §3.2.9 Tests, except the export-head equality (POLY-110).
 
 ## Comments
 
@@ -148,3 +148,16 @@ Red-first, security tests:
 - 9df3a3ae: red by removing each of the two new L4 refusals.
 
 For POLY-189: the L4 "unreadable" shim matches the text `from pg_trigger`. A rewording fails loudly (the case asserts it fired), never a false pass; tag each lib query and match the tag.
+
+### @team-lead — 2026-12-07
+
+Acceptance criteria ticked at 6d6b06df, each against qa-engineer's proving tests (tests/db unless a path is given):
+1. ledger-chain-grants.test.ts (privilege set, H2 refusals, UPDATE/DELETE/TRUNCATE refused); ledger-chain.test.ts (head on the counter, no hash column on journal_entry).
+2. packages/ledger/src/chain-vectors.test.ts; ledger-chain-text.test.ts.
+3. ledger-chain.test.ts, "the late-line guard".
+4. ledger-chain-verify.test.ts, ledger-chain-grants.test.ts, apps/worker/src/jobs/ledger-verify.test.ts, tests/config/check-config.test.ts; the wrapper verifyTargets() against a database at 6d6b06df. The criterion's "via app.job_targets" was ruled as app.verify_targets() (H28, ruling ce0af678).
+5. ledger-chain.test.ts, "head(tx, entityId)" (signature per ruling §6).
+6. ARCH §3.2.9 Tests: table in qa-engineer's gate record; export-head equality is POLY-110.
+Added item (drill trigger list): drill-trigger-list.test.ts; tests/infra/backup/ledger-check.test.ts.
+Not tested: the verifier's `downgrade` branch, unreachable until alg_version 2 (seceng accepted, 6a2f615a).
+Sub-issues closed: 109a @ dd5442bf, 109c @ 6d6b06df, 109d @ 90e62840, 109e @ 6f7beb6a. Verdicts: seceng pass at 6f7beb6a (18e3b200); architect pins review 8c93f673.

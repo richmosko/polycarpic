@@ -1,7 +1,7 @@
 ---
 id: POLY-109d
 title: Build: chain, verifier and head
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-109
 blocked_by: []
@@ -11,7 +11,12 @@ stage: execute
 estimate.cost_usd: "50.00"
 estimate.tokens: 130000000
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "5.8981"
+actual.tokens: 26408837
+actual.gate_cycles: 6
+actual.wall_clock: 67
+ratio: "0.12"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-06

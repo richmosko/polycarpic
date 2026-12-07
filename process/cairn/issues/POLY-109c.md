@@ -1,7 +1,7 @@
 ---
 id: POLY-109c
 title: Validate: red tests and gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-109
 blocked_by: []
@@ -11,7 +11,12 @@ stage: review
 estimate.cost_usd: "45.00"
 estimate.tokens: 120000000
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "12.8954"
+actual.tokens: 64470974
+actual.gate_cycles: 11
+actual.wall_clock: 203
+ratio: "0.29"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-06
