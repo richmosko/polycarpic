@@ -45,7 +45,7 @@
     </ol>
   </nav>
   <div class="flex min-w-0 items-center max-md:order-2 max-md:ml-auto max-md:gap-0.5">
-    <EntitySelector {entities} current={page.data.current ?? null} cluster={page.data.cluster ?? null} {heldLabel} />
+    <EntitySelector {entities} current={page.data.current ?? null} cluster={page.data.cluster ?? null} {heldLabel} locked={page.data.locked ?? 0} />
     {#if more}{@render more()}{/if}
   </div>
 </header>

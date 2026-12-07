@@ -3,7 +3,9 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Icon from './Icon.svelte';
+  import { openSetUp } from '../second-step/locked.svelte';
   import { initialOf } from './entity-switcher';
+  import { lockedTitle, rowLine, rowName } from './locked-copy';
   import { withEntity, type Cluster, type SwitcherEntry } from './shell-data';
 
   let {
@@ -11,7 +13,10 @@
     current,
     cluster = null,
     heldLabel,
-  }: { entities: readonly SwitcherEntry[]; current: string | null; cluster?: Cluster | null; heldLabel?: string } = $props();
+    locked = 0,
+  }: { entities: readonly SwitcherEntry[]; current: string | null; cluster?: Cluster | null; heldLabel?: string; locked?: number } = $props();
+
+  let trigger = $state<HTMLElement | null>(null);
 
   const label = $derived(entities.find((e) => e.id === current)?.name ?? 'Entity');
   /** "trust" reads "Trust"; an entity of the user's own type has none to name. */
@@ -42,6 +47,7 @@
 {:else}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger
+      bind:ref={trigger}
       class="hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring group flex min-w-0 shrink items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium [--surface:var(--background)] hover:[--surface:var(--accent)] focus-visible:ring-2 focus-visible:outline-none data-[state=open]:[--surface:var(--accent)] max-md:min-h-11 max-md:gap-2 max-md:py-1.5 max-md:pr-2 max-md:pl-2.5"
     >
       <!-- The name is one sr-only sentence, "Entity: <name>. Switch entity", beside the visible aria-hidden name: separate absolutely positioned spans
@@ -86,7 +92,28 @@
             </DropdownMenu.RadioItem>
           {/each}
         </DropdownMenu.RadioGroup>
+        {#if locked > 0}
+          <!-- POLY-166: one row for every locked entity, a count and no more. It is reached by the arrow keys and does nothing; the dashed
+               disc, the lock and the word carry the state, and its ink is never dimmed. -->
+          <DropdownMenu.Separator class="bg-border my-1 h-px" />
+          <DropdownMenu.Item closeOnSelect={false} aria-label={rowName(locked)}>
+            {#snippet child({ props })}
+              <div {...props} aria-disabled="true" data-testid="locked-row" class="{item} text-muted-foreground min-h-[52px] cursor-not-allowed px-2.5 py-1.5">
+                <span aria-hidden="true" class="border-border flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed"><Icon name="lock" class="size-3.5" /></span>
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="truncate text-sm font-medium">{lockedTitle(locked)}</span>
+                  <span class="text-xs">{rowLine(locked)}</span>
+                </span>
+                <span aria-hidden="true" class="shrink-0 text-xs whitespace-nowrap">Locked</span>
+              </div>
+            {/snippet}
+          </DropdownMenu.Item>
+        {/if}
         <DropdownMenu.Separator class="bg-border my-1 h-px" />
+        {#if locked > 0}
+          <!-- The list closes first and hands focus back to its trigger; the dialog opens after. -->
+          <DropdownMenu.Item aria-haspopup="dialog" onSelect={() => setTimeout(() => openSetUp(trigger))} class="{item} px-2.5 py-2 text-[13px] max-md:min-h-11"><Icon name="shield" class="text-muted-foreground size-4 shrink-0" />Set up multi-factor authentication</DropdownMenu.Item>
+        {/if}
         <DropdownMenu.Item onSelect={() => goto(withEntity('/entities', current))} class="{item} px-2.5 py-2 text-[13px] max-md:min-h-11"><Icon name="entities" class="text-muted-foreground size-4 shrink-0" />Manage entities</DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>

@@ -3,6 +3,9 @@
   import { claimReturn } from '../../lib/auth/reauth-return';
   import ConfirmDialog from '../../lib/entities/ConfirmDialog.svelte';
   import EntityCard from '../../lib/entities/EntityCard.svelte';
+  import LockedCard from '../../lib/entities/LockedCard.svelte';
+  import { openSetUp } from '../../lib/second-step/locked.svelte';
+  import { bannerBody, bannerLead } from '../../lib/shell/locked-copy';
   import NewEntityDialog from '../../lib/entities/NewEntityDialog.svelte';
   import SendAgain from '../../lib/entities/SendAgain.svelte';
   import SendDialog from '../../lib/entities/SendDialog.svelte';
@@ -13,6 +16,7 @@
   import Icon from '../../lib/shell/Icon.svelte';
 
   let { data } = $props();
+  const locked = $derived(data.locked ?? 0);
   let settingUp = $state(false);
   let creating = $state(false);
   let confirming = $state<{ change: Change; triggerId: string; returned?: boolean } | null>(null);
@@ -91,7 +95,14 @@
 <svelte:head><title>Entities · Polycarpic</title></svelte:head>
 
 <!-- The set-up dialogs stay mounted while their own set-up turns this note off: their last step is still on screen. -->
-{#if data.secondStepOff}
+<!-- POLY-166: with entities locked, their banner takes this place: one ask for the same set-up. -->
+{#if locked > 0}
+  <div role="note" class="bg-secondary text-secondary-foreground mb-4 flex flex-wrap items-center gap-2 rounded-md px-4 py-2.5 text-[13px]">
+    <Icon name="shield" class="size-4 shrink-0" />
+    <span class="min-w-0 flex-1 basis-60"><strong>{bannerLead(locked)}</strong> {bannerBody(locked)}</span>
+    <button type="button" aria-haspopup="dialog" onclick={(e) => openSetUp(e.currentTarget)} class="bg-primary text-primary-foreground focus-visible:ring-ring shrink-0 rounded-md px-3 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none max-md:min-h-11">Set up multi-factor authentication</button>
+  </div>
+{:else if data.secondStepOff}
   <div role="note" class="bg-secondary text-secondary-foreground mb-4 flex flex-wrap items-center gap-2 rounded-md px-4 py-2.5 text-[13px]">
     <Icon name="shield" class="size-4 shrink-0" />
     <span class="min-w-0 flex-1 basis-60">Shared entities need multi-factor authentication. Set it up to create a Person, Trust, Business, Household or Holding.</span>
@@ -131,6 +142,7 @@
       onrow={(kind, row, m, id) => pressRow(entity, kind, row, m, id)}
     />
   {/each}
+  {#if locked > 0}<LockedCard count={locked} />{/if}
 </div>
 
 {#if creating}
