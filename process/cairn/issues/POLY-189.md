@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -30,3 +30,18 @@ Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources
 ### @team-lead — 2026-12-04
 
 From POLY-108 (2026-12-04): the journal-SQL lint and the package entry test were built there and are ticked above. One item added from that loop's inventory (O11): `journal_line.currency` is not tied to its account's currency; nothing refuses a line in a currency other than the account's. To be ruled here.
+
+### @team-lead — 2026-12-07
+
+Follow-ups from POLY-109 (merged via PR #202), to batch here:
+1. seceng N1: the app.sign_in_record and app.tx_identity guards are not ENABLE ALWAYS.
+2. Show the chain-break notice in the app; design-first (ux-designer styles it before the build).
+3. F1: an entity tombstoned while the verifier runs can read as a break (false SEV1).
+4. @poly/mail has no importer confinement.
+5. The verifier's `downgrade` branch is untested until alg_version 2. The loop that adds version 2 changes verify-v1.sql:89 to the set of known versions, tests 1,2,1 giving downgrade at 3 and a clean 1 to 2 chain giving ok, and shows the test red with :91 removed (seceng-build-review.md @ 6a2f615a).
+6. The backup tests inject an unreadable L4 by matching the query text `from pg_trigger`; tag each restore-lib query (`/* L4 */`) and match the tag.
+7. Status line "N entities verified, none checked yet" contradicts itself when no entity has been checked; reword.
+8. CI: the db job read 10.6, 12.1 and 12.9 min against a 15 min cap on 2026-12-07; shard or raise before the next db-heavy loop.
+9. CI: test_print_pdf_cleanup failed once in run 47799009252 ("timeout waiting for DevTools endpoint", 20 s); a second occurrence makes it a class.
+10. The staging runbook's Docker dry-run needs sudo on the simulated install (INFRA §8, if the step is written there).
+11. The pushed stale-verifier alert is with POLY-103 (SECURITY R-44).

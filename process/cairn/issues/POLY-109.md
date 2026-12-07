@@ -1,7 +1,7 @@
 ---
 id: POLY-109
 title: Ledger hash chain + verifier
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-107, POLY-64]
@@ -165,3 +165,9 @@ Sub-issues closed: 109a @ dd5442bf, 109c @ 6d6b06df, 109d @ 90e62840, 109e @ 6f7
 ### @team-lead — 2026-12-07
 
 PR opened: https://github.com/richmosko/polycarpic/pull/202. Awaiting Validate.
+
+### @team-lead — 2026-12-07
+
+Validate passed; merging via PR #202. Closing.
+PR run 47806461913 on 0965c6ad: 14 of 14 jobs green in 14.2 min (db 12.9 of 15, backup 11.7 of 20). seceng pass held at 0965c6ad; architect pins review 8c93f673; qa-engineer gate record above.
+Staging prepared before the merge, by team-lead on the Principal's go-ahead: deploy timer disabled, ops tool git-0965c6ad7d06 installed, staging-alert.env and prod-alert.env written (edge, host and mail env files unchanged by sha256), poly_verify created (Cannot login), Docker not upgraded. provision-check: one FAIL, H20 (the timer, disabled on purpose). The runbook's Docker dry-run needs `sudo` on the simulated install; without it apt cannot read Docker's repository list and answers "no Docker upgrade" regardless.
