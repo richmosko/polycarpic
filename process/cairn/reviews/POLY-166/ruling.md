@@ -270,3 +270,16 @@ Copy is DESIGN's, word for word, for N = 1 and N > 1.
 | backend-lead | AD1–AD3 in `0043_per_entity_lock.sql`; the sixth `definers.json` / `tests/db/helpers/definers.ts` entry; the third `gate-check.sql` line |
 | frontend-lead | `apps/web/src/lib/shell/EntitySelector.svelte`, `lib/shell/EmptyState.svelte`, `routes/entities/+page.svelte`, a locked card in `lib/entities/`, the Done handler in `lib/second-step/`; their unit and SSR tests beside them |
 | qa-engineer | T20–T22 in `tests/db/per-entity-lock.test.ts`; AD4's page routes in `tests/db/locked-routes.test.ts`; `tests/db/pgtap/04_tenancy.sql` gains `seat_locked_self`'s shape |
+
+## Addendum 2 — the layout's set-up state (lead's request; seceng-166 agrees, conditions below)
+
+`+layout.server.ts` returns `setUp: { resume: 'password' | 'email_code' | 'factor'; hasPassword: boolean }` so the set-up dialog
+opened from the selector or the nothing-usable block starts at the right step and asks no password of a password-less account
+(POLY-169 O4). Source: `mySecondStep` (`packages/auth/src/web.ts:67` → `web/second-step.ts:43`); existing definers, no new SQL.
+- Exactly two fields, built one by one from `SecondStep.step` and `.hasPassword`; never a spread of `SecondStep`. `resetCodeNeeded`
+  is not sent: `locked` is read only when not held, and held means a reset is pending, so it is always false here.
+- Present only when `locked > 0` and the user is not held; absent (no key) otherwise.
+- Its own transaction, beside `myShell`; never inside `enter` (the hook gains no second-step read).
+- Test (frontend, `routes/layout.server.test.ts`): the key set is exactly `{resume, hasPassword}` when locked and not held; no
+  `setUp` key when held or when `locked = 0`.
+Both fields are the caller's own account state, name no entity, and the pages are `no-store` (R10): not a widening.
