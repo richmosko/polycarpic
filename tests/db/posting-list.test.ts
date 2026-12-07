@@ -109,10 +109,11 @@ describe('bank.reference is cleaned on the way out', () => {
     const dirty = 'REF\u202E12\u20663\u0007\u0085\u200F\u061C-e\u0301';
     const mixed = 'x\u202E'.repeat(100);
     const plain = 'y'.repeat(200);
-    const rows = [raw(w, { txnId: dirty, payee: 'Office Supply Co.' }), raw(w, { txnId: mixed }), raw(w, { txnId: plain }), raw(w, { txnId: null })];
+    const rows = [raw(w, { txnId: dirty, payee: 'Office Supply Co.' }), raw(w, { txnId: mixed }), raw(w, { txnId: plain }), raw(w, { txnId: null }),
+      raw(w, { txnId: '\u202E\u0007' })]; // nothing left after cleaning: null, not an empty string
     for (const as of ['manager', 'viewer'] as const) {
       const review = await load(w, as);
-      expect(rows.map((r) => rowOf(review, r).bank.reference), as).toEqual(['REF123-\u00E9', 'x'.repeat(100), plain, null]);
+      expect(rows.map((r) => rowOf(review, r).bank.reference), as).toEqual(['REF123-\u00E9', 'x'.repeat(100), plain, null, null]);
       const first = rowOf(review, rows[0]!);
       expect([first.payee, first.bank.description], as).toEqual(['Office Supply Co.', 'Office Supply Co.']);
     }
