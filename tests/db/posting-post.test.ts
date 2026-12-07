@@ -296,6 +296,7 @@ describe('a failed gate: 422 naming the gate and nothing else, the transaction l
     const line = sunk.lines.map((l) => JSON.parse(l)).filter((l) => l.event === 'posting.gate_failed');
     expect(line.length, `captured: ${sunk.lines.join('')}`).toBe(1);
     expect(line[0]).toMatchObject({ entity_id: w.e, gate: 'G2', draft_count: 1 });
+    expect(Object.keys(line[0]).filter((k) => !['ts', 'level', 'service', 'event', 'commit', 'req_id'].includes(k)).sort(), 'only these (D30)').toEqual(['draft_count', 'entity_id', 'gate']);
     const all = sunk.lines.join('\n');
     for (const secret of ['CANARYPAYEE', 'canarypayee', 'CANARYMEMO', '731.94', w.cash]) expect(all).not.toContain(secret);
   });
