@@ -14,16 +14,20 @@ function render(q: any): { sql: string; params: unknown[] } {
   };
   return { sql: walk(q), params };
 }
-/** `hidden`: the own Person exists but the SELECT policy hides it (a locked seat), which app.own_person_present() reports. */
-function fakeTx(existing: boolean, hidden = false) {
+/**
+ * `hidden`: the own Person exists but the SELECT policy hides it (a locked seat), which app.own_person_present() reports.
+ * `unread`: no Person before the INSERT and none readable after it; app.own_person_present() then answers `unread.present`.
+ */
+function fakeTx(existing: boolean, hidden = false, unread?: { present: boolean }) {
   const seen: { text: string; params: unknown[] }[] = [];
   let finds = 0;
   const tx = {
     execute: async (q: any) => {
       const r = render(q);
       seen.push({ text: r.sql, params: r.params as unknown[] });
-      if (/app\.own_person_present\(\)/.test(r.sql)) return { rows: [new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined : hidden) })] };
-      if (/SELECT id FROM public\.entity/.test(r.sql)) { finds++; return { rows: existing || (!hidden && finds > 1) ? [{ id: 'person-1' }] : [] }; }
+      const inserted = seen.some((s) => /INSERT INTO public\.entity/.test(s.text));
+      if (/app\.own_person_present\(\)/.test(r.sql)) return { rows: [new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined : hidden || (inserted && unread?.present === true)) })] };
+      if (/SELECT id FROM public\.entity/.test(r.sql)) { finds++; return { rows: existing || (!hidden && !unread && finds > 1) ? [{ id: 'person-1' }] : [] }; }
       return { rows: [] };
     },
   };
@@ -58,5 +62,14 @@ describe('provisionPerson(tx, name)', () => {
     expect(await (provisionPerson as any)(tx, 'Ada')).toEqual({ personId: null, created: false });
     expect(seen.some((s) => /app\.own_person_present\(\)/.test(s.text)), 'it asks the database whether the Person exists').toBe(true);
     expect(seen.some((s) => /INSERT/.test(s.text))).toBe(false);
+  });
+  it('made but hidden at once (a pending reset): personId null, created (POLY-166 Addendum 4) [red if: the empty read-back throws]', async () => {
+    const { tx, seen } = fakeTx(false, false, { present: true });
+    expect(await (provisionPerson as any)(tx, 'Ada')).toEqual({ personId: null, created: true });
+    expect(seen.filter((s) => /INSERT INTO public\.entity/.test(s.text))).toHaveLength(1);
+  });
+  it('not readable after the insert and not there: it still throws [red if: every empty read-back is taken for a hidden Person]', async () => {
+    const { tx } = fakeTx(false, false, { present: false });
+    await expect((provisionPerson as any)(tx, 'Ada')).rejects.toThrow('provisionPerson: the Person is not visible after insert');
   });
 });

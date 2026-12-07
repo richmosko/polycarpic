@@ -207,3 +207,19 @@ describe('T17: a reset user whose own Person is hidden reaches the set-up page (
     expect(web.out()).not.toMatch(/23505|session\.provision_failed/);
   });
 });
+
+// Addendum 4: under a pending reset the Person provisionPerson has just made is hidden too.
+describe('T23: a reset user with no own Person reaches the set-up page (Addendum 4)', () => {
+  it('200 on /settings/second-step and exactly one Person is then theirs; again on a second request [red if: the empty read-back throws (500 on every page, so they can never enrol)]', async () => {
+    const { owner } = await company(db); // enrolled, with a Business and no Person
+    await operatorReset(db, val(db, `SELECT email FROM public."user" WHERE id = '${owner}'`));
+    const persons = () => num(db, `SELECT count(*) FROM public.entity WHERE self_user_id = '${owner}'`);
+    expect(persons(), 'no Person before').toBe(0);
+    const handle = handleOf(owner);
+    for (const n of [1, 2]) {
+      const r = await get(handle, '/settings/second-step');
+      expect(r.status, `request ${n}: ${web.out().slice(-600)}`).toBe(200);
+      expect(persons(), `after request ${n}`).toBe(1);
+    }
+  });
+});

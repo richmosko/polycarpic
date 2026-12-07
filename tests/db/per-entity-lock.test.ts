@@ -13,7 +13,7 @@ import { sessionWithHandle } from './helpers/handle';
 import { must as psqlMust, url } from './helpers/pg';
 import { must } from './helpers/sql';
 import {
-  GOVERNANCE, NOT_FOUND, ON_ITS_OWN, RLS, ROLE_NAMES, enrolAgain, expectRefusal, lockOnly, member, num, operatorReset, rowsAs,
+  GOVERNANCE, NOT_FOUND, ON_ITS_OWN, RLS, ROLE_NAMES, company, enrolAgain, expectRefusal, lockOnly, member, num, operatorReset, rowsAs,
   seatAs, seedBooks, sharedEntity, bankRow, tryAs, val, visibleTables, type Books, type Member, type Shared,
 } from './helpers/locked';
 
@@ -356,6 +356,14 @@ describe('R7: app.own_person_present() and provisionPerson', () => {
       expect((await rowsAs(db, u.id, 'SELECT app.own_person_present() AS p'))[0].p).toBe(true);
       expect(await withSession(sessionWithHandle(db, u.id).handle, (tx) => provisionPerson(tx, 'Again'))).toEqual({ personId: null, created: false });
       expect(num(db, `SELECT count(*) FROM public.entity WHERE self_user_id = '${u.id}'`)).toBe(1);
+
+      // Addendum 4: a pending reset and no Person yet: the one made is hidden at once.
+      const bare = (await company(db)).owner;
+      await operatorReset(db, val(db, `SELECT email FROM public."user" WHERE id = '${bare}'`));
+      const provision = () => withSession(sessionWithHandle(db, bare).handle, (tx) => provisionPerson(tx, 'Bare'));
+      expect(await provision()).toEqual({ personId: null, created: true });
+      expect(await provision()).toEqual({ personId: null, created: false });
+      expect(num(db, `SELECT count(*) FROM public.entity WHERE self_user_id = '${bare}'`)).toBe(1);
 
       const fresh = newUser(db).id;
       expect((await rowsAs(db, fresh, 'SELECT app.own_person_present() AS p'))[0].p).toBe(false);
