@@ -309,16 +309,16 @@ CREATE OR REPLACE FUNCTION app.my_notices()
                 WHEN n.kind = 'invitation.cap_reached' THEN 'cap_reached'
                 ELSE 'cancelled' END,
            e.id,
-           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            pg_catalog.left(pg_catalog.regexp_replace(
              CASE WHEN i.offer_user_id IS NOT NULL AND n.kind <> 'invitation.cap_reached'
                        AND app.member_role(i.entity_id, i.offer_user_id) IS NOT NULL
                     THEN coalesce(nullif(pg_catalog.regexp_replace(
                            (SELECT u.name FROM public."user" u WHERE u.id = i.offer_user_id),
-                           '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), ''), i.email)
+                           '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), ''), i.email)
                   WHEN n.kind = 'invitation.joined' AND i.offer_user_id IS NULL THEN (SELECT u.name FROM public."user" u WHERE u.id = i.claimed_user_id)
                   ELSE i.email END,
-             '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
+             '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
            i.role, n.created_at, n.read_at
     FROM public.notification n
     -- Compared as text: a payload that is not a uuid matches nothing and never raises.
@@ -341,8 +341,8 @@ CREATE OR REPLACE FUNCTION app.my_offers()
   SET search_path = ''
   AS $$
     SELECT i.id, i.entity_id,
-           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80),
-           coalesce(pg_catalog.left(pg_catalog.regexp_replace(n.name, '[[:cntrl:]‪-‮⁦-⁩]', '', 'g'), 80), ''),
+           pg_catalog.left(pg_catalog.regexp_replace(e.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80),
+           coalesce(pg_catalog.left(pg_catalog.regexp_replace(n.name, '[[:cntrl:]\u202A-\u202E\u2066-\u2069]', '', 'g'), 80), ''),
            i.role, app.member_role(i.entity_id, u.id), i.expires_at, i.consented_at IS NOT NULL
     FROM public."user" u
     JOIN public.invitation i ON pg_catalog.lower(i.email) = pg_catalog.lower(u.email)
