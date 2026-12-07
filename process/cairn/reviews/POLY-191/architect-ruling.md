@@ -490,3 +490,41 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
   - answer: 200 `{draftVersion}`.
 - **`DELETE …/rules/{ruleId}?version=n`:** answer 204.
 - **Errors:** `{code}`, plus `gate` on a 422 gate failure.
+
+## Addendum 8: contract gaps (backend-lead's questions; the lead's picks on the frozen points)
+
+- **Q1, the rule row's account.** Already carried: Addendum 7's rule basis is `{kind: 'rule', ruleId, ruleVersion, accountId}`. D37 compares the recomputed `(ruleId, ruleVersion, accountId)` with these three. The side is never sent: the implied line is opposite the raw row's own sign. Nothing new.
+- **Inline Post's basis (the lead's pick; seceng's text).** `POST …/drafts/post` takes an optional `rows[].basis`, the same shape as Post selected's, only when `rows` has exactly one element. A basis with more rows is a 400 `invalid`.
+  - The browser sends it on every inline Post.
+  - With it, the server applies Post selected's rules: D37's recompute for a `rule` basis; exact equality with the one stored line for a `saved` basis; and Q6 = A, under which a saved draft with more than one line, or one failing G1 or G2, gives `needs_review`. Otherwise it answers 409 `stale`, `changed` or `needs_review`, and nothing is written.
+  - A request with no `basis` is a dialog post, under the `draftVersion` check.
+  - Seceng's tests 37 and 56 run through this.
+- **Rule DELETE** answers 200 with D52's body. This replaces Addendum 7's 204.
+- **Saved basis.** `{kind: 'saved', line}`, one object (Addendum 7). seceng takes it in place of D36's one-element `lines`.
+- **Q3, the version moves exactly +1 per transaction (B; seceng's conditions).**
+  - `draft_10_stamp` skips the bump only when this same top-level transaction has already written the draft row: `(SELECT d.xmin FROM public.draft d WHERE d.id = OLD.id) = pg_catalog.pg_current_xact_id()::xid`. PL/pgSQL's `OLD` has no system columns, so xmin is read back by id (unmeasured; backend confirms it in the first migration test).
+  - The app cannot set xmin, as it could a GUC or a marker.
+  - Monotonic and never under-bumped: any transaction that changes a draft's lines or memo raises `version` at least once. If the detection is wrong, it over-bumps: a write inside a savepoint has a different xmin and bumps again, which is acceptable.
+  - The actor is re-stamped on every bumping write. The post-time line deletion (`draft_70_drop_lines`, D60) never bumps.
+  - Two concurrent saves serialise on the draft row's lock, and each moves the version by exactly 1. A new draft's first save is version 1.
+  - Tests:
+    - a save that deletes lines, inserts lines and changes the memo → +1 exactly;
+    - a transaction that only deletes one line → +1;
+    - test 26 stands as written, ending at version 3;
+    - fault case: with the skip check forced true, a line-only transaction leaves the version unchanged, and the D34 stale test catches it.
+- **Per-address limits for the four new actions (seceng's table).** The old actions keep 10 per account and 30 per address (RR2).
+
+  | Action | Per account per minute | Per address per minute |
+  |---|---|---|
+  | `post` | 60 | 180 |
+  | `post_selected` | 6 | 18 |
+  | `save` | 120 | 360 |
+  | `rule_remove` | 30 | 90 |
+
+  Test: the 181st `post` from one address, spread across two accounts, gets 429.
+- **`rule_20_version`, ruled.** BEFORE UPDATE ON `rule`, per row, ENABLE ALWAYS, invoker: `NEW.version := OLD.version + 1`. No route updates a rule in this loop, because rules are created and deleted. The trigger keeps D36's version meaningful for any UPDATE that the D19 policy allows, and for POLY-197's edit. It joins Addendum 6's pinned trigger list.
+- **What a rule is called on screen.** `RuleRef` gains `displayName: string | null`.
+  - **When it has a value:** `cleanBankText` of `raw_transaction.payee` on the rule's `source_raw_transaction_id`, read in the same list query under the reader's own RLS, e.g. "Blue Bottle Coffee". It is the same column, and the same cleaning, that every reader, viewers included, already gets as `ReviewRow.payee`, so it reveals nothing new.
+  - **When it is null:** the source row is unreadable under the reader's RLS, or its payee cleans to empty. It cannot be gone while the rule exists. `source_raw_transaction_id` is NOT NULL with `rule_source_raw_fk` (§2), and raw rows are deleted only by an entity purge, which removes the entity's rules with them. The left join still treats a missing row as null.
+  - **On screen:** "Rule: Blue Bottle Coffee" from `displayName`; when it is null, the designer's fallback, the lower-cased `pattern` as stored, in quotes ("Rule: “blue bottle coffee”").
+  - `pattern` stays in `RuleRef`.
