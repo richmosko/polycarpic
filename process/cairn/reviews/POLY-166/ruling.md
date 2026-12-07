@@ -11,10 +11,13 @@ Architect. Basis: the lead's decisions on POLY-166 (@ 870c3af1, decision 8 as co
    sets `second_step_at` (0027:273) and replaced by a later reset (0027:96) [code]; there is no purge and `reset_pending()` reads
    no expiry (0027:105). So every reset user is "pending" until they enrol, and decision 5 keeps the full redirect for all of them.
    The invariant **reset row ⇒ `second_step_at IS NULL`** holds by the same two writes; §2 relies on it and qa tests it (T19).
-2. **`recent_auth_ok()` needs an enrolled user.** Its one writer is `complete_step_up` (0019:205), which refuses a user with no
-   `second_step_at` (0019:2 and :171, `step_up_refused`) [code]; `require_enrolled_inviter` (0013:413) backs every invitation INSERT.
-   The inventory's §7 "takeover path" through `issue_invitation` is therefore **refuted** (corrected there); L5's check ahead of
-   step-up is a second barrier, not the only one.
+2. **A locked owner cannot reach `issue_invitation` or `issue_offer` today** (settled with seceng from the code). A new session
+   has `recent_auth_at` NULL (0013:618). It is stamped only by a first TOTP grant used in that transaction (0013:277-291), a first
+   passkey enrolment (0013:268), or `complete_step_up`, which needs `second_step_at` (0021:318). Every stamp an unenrolled user can
+   get ends the lock in the same transaction. Both calls fail at `recent_auth_ok()` (0031:186, :217), and the BEFORE INSERT trigger
+   `invitation_05_second_step` (0013:772, `require_enrolled_inviter`) refuses `issue_row`'s INSERT (0031:156) with 42501
+   `second_step_required`. R5's lock check in front of both is a third layer. The inventory's earlier "takeover path" was wrong
+   and is corrected there.
 3. **The own Person can be hidden.** Under the lock, `entity_select` hides the user's own Person while a reset is pending or once
    it is shared. `provisionPerson` (`packages/tenancy/src/index.ts:33-46`), run by `hooks.server.ts:29` on every signed-in request,
    would then INSERT a second Person, hit `entity_self_user_id_unique`, retry once and throw: **every request of a reset user,
