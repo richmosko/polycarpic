@@ -163,3 +163,45 @@ says `has_role` reads, never locks, so that is acceptable; the ruling states it.
   headroom**, and a new migration runs every `tests/db` file; `deploy-real` 772/900; `backup` 704/1200; `lint` 356/600; e2e shards
   255 and 205. A new db test of ~30–60 s [guess] leaves the `db` job within ~60 s of its cap; qa should time the new file locally and
   the lead should consider the cap before the PR.
+
+## 7. Check of seceng's main finding (on the lead's request)
+
+All [code], counted by script over every `CREATE POLICY` not later dropped, and every definer `poly_app`/`poly_worker` may execute
+(`definers.json`), at `1add7f2b`.
+
+**Policies of `poly_app` / `poly_worker` / `poly_journal`, by the function they use (81):**
+
+| Command | `has_role` | `visible_entities` | neither |
+|---|---|---|---|
+| SELECT | 9 (`membership`, `invitation`, `audit_event`, `raw_transaction_payload`; 5 worker) | **14** (`entity`, `ledger_account`, `journal_entry`, `journal_line`, `entity_journal_counter`, `custodial_account`, `provider_connection`, `provider_account`, `import_batch`, `raw_transaction`, `draft`, `draft_line`, `rule`, `journal_chain`) | 12 (`notification`, `entity_type`; 10 `poly_journal` reads, trigger-guarded) |
+| INSERT | 17 | 0 | 5 (`entity`, `entity_type`; 3 `poly_journal`) |
+| UPDATE | 9 | 0 | 3 (`notification`; 2 `poly_journal`) |
+| DELETE | 3 | 0 | 1 (`poly_journal`) |
+
+The 38 `has_role` policies match §1.3. **Confirmed: every tenant read of ledger, custodial, import and posting data goes through
+`visible_entities()` (any role).** A lock in `has_role` alone leaves a locked manager or owner reading all 14 tables with a password
+only. That is D-4: (b) is required, not a preference.
+
+**Definers that check the caller's authority through `app.member_role` (0031:78; STABLE, `poly_authz`, reads membership rows, no
+MFA state) — missed by §1.3:**
+
+| Definer | Where | Effect for a locked owner today if only `has_role` changes |
+|---|---|---|
+| `issue_invitation` | 0031:177, check :190 | **Can invite any address as owner** on a sole-owner shared entity: `recent_auth_ok()` is a password sign-in within 300 s (0015:135). Invitee enrols their own MFA and is seated. **A takeover path for the password holder.** |
+| `issue_offer` | 0031:208, check :221 | Can offer a raise to an existing member. |
+| `withdraw_invitation` | 0031:245, checks :255, :259 | Can withdraw invitations. |
+| `entity_invitations` | 0031:465, :474 | Reads the entity's invitations (addresses). |
+| `my_notices` | 0032:12, :45 | Reads invitation notices with addresses and entity names. |
+
+**Confirmed for the three seceng named; two more (`issue_invitation`, `issue_offer`) are the writes and the worse.** The other
+`member_role` uses are about a *target* user, not the caller, and must stay unlocked: `issue_invitation:201` (already a member),
+`issue_offer:227` (the member's current role), `my_offers` 0031:431, `my_notices` 0032:29. So the fix is not a lock inside
+`member_role`; it is the caller checks (:190, :221, :255, :259, :474, 0032:45) moving to `has_role(entity, 'owner')` or a lock-aware
+twin. Other `poly_app` definers reading membership: `my_entity_members` (has_role + visible_entities, covered), `accept_offer`
+(the caller is the invitee; R1's trigger needs MFA for the raise), `owner_count` (counts, D-2). `verify_chain` (`poly_worker`)
+notifies every owner row, locked owners included: harmless, the notice is the recipient's own.
+
+**Guards (add to §5):** `tests/db/offers.test.ts`, `offers-api.test.ts`, `offers-signup.test.ts` exercise these definers; the
+assertions list gains: 10. a locked owner's `issue_invitation` refused, asserting SQLSTATE and message, with a recent password
+sign-in (`recent_auth_ok` true), else the test passes on `step_up_required`; 11. `entity_invitations()` / `my_notices()` return no row
+for a locked owner while returning rows for the same owner once enrolled.
