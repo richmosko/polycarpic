@@ -27,7 +27,9 @@ allows a `SERIAL` file in `migrate` or `ops` only. Component and SSR tests of th
 
 - **Locked-only member:** `lockOnly(db, userId)`: superuser, triggers off; no factor, `second_step_at` NULL, no reset row.
 - **Reset member:** `operatorReset(db, email)`: the real `app.reset_second_step($1)` as `poly_operator`.
-- `sharedEntity(db)`: a Business with an enrolled founder and, per role, `locked[role]` (to be locked) and `twin[role]` (enrolled,
+- **The count's text is exact:** web must send `SELECT app.my_locked_count()` with no alias; the result column is
+  `my_locked_count`. Any other text is refused (`ON_ITS_OWN`).
+- `company(db)`: a Business with its sole enrolled owner. `sharedEntity(db)`: a Business with an enrolled founder and, per role, `locked[role]` (to be locked) and `twin[role]` (enrolled,
   the positive case). `member(db)` / `seatAs(db, entity, user, role)` / `enrolAgain(db, user)`.
 - `seedBooks(db, entity, owner)`: a row in every `visible_entities` table. `visibleTables(db)`: that list from `pg_policies`.
 

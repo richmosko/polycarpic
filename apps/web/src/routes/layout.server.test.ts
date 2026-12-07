@@ -1,5 +1,5 @@
 // POLY-128 R4: the root layout's session projection carries no token (ARCH §3.1c).
-// POLY-133 R3 (S8, S12, S13, S14, S15): the layout's keys are exactly session, switcher, current, cluster; a held user gets none of the last three.
+// POLY-133 R3 (S8, S12, S13, S14, S15): the layout's keys are exactly session, switcher, current, cluster, locked (POLY-166); a held user gets none of the last four.
 // `@poly/auth/web` is replaced here (the real read is shown in tests/db and the e2e); the load and shell-data are real.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,7 +25,7 @@ type Ev = { locals: unknown; url?: URL; cookies?: { get(n: string): string | und
 const run = async (e: Ev) =>
   (await (load as (e: unknown) => unknown)({ url: new URL('http://x/dashboard'), cookies: { get: () => undefined }, ...e })) as Record<string, unknown>;
 const session = { user: { id: 'u1', name: 'Ada', image: null, email: 'a@b.c' }, expiresAt: '2030-01-01T00:00:00Z', token: 'secret', id: 'sess' };
-const signedIn = { session, handle: 'h'.repeat(43) };
+const signedIn = { session, handle: 'h'.repeat(43), lockedCount: 0 };
 
 beforeEach(() => { calls.length = 0; });
 
@@ -42,9 +42,14 @@ describe('root +layout.server load', () => {
     expect(Object.keys((out.session as { user: object }).user).sort()).toEqual(['id', 'image', 'name']);
     expect(JSON.stringify(out)).not.toMatch(/secret|a@b\.c|sess"/);
   });
-  it('a signed-in user gets exactly session, switcher, current, cluster  [red if: a key is added or missing]', async () => {
+  it('a signed-in user gets exactly session, switcher, current, cluster, locked  [red if: a key is added or missing]', async () => {
     const out = await run({ locals: signedIn });
-    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'session', 'switcher']);
+    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'switcher']);
+  });
+  it('POLY-166: locked is locals.lockedCount, beside a switcher the layout does not filter  [red if: the count is dropped or computed from the list]', async () => {
+    const out = await run({ locals: { ...signedIn, lockedCount: 4 } });
+    expect(out.locked).toBe(4);
+    expect((out.switcher as unknown[]).length).toBe(2);
   });
   it('the switcher carries only id, name, type and the callers own role per entity (A3.1)  [red if: a count, tax field or another member leaks]', async () => {
     const out = await run({ locals: signedIn });

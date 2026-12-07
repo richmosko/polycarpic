@@ -14,14 +14,16 @@ function render(q: any): { sql: string; params: unknown[] } {
   };
   return { sql: walk(q), params };
 }
-function fakeTx(existing: boolean) {
+/** `hidden`: the own Person exists but the SELECT policy hides it (a locked seat), which app.own_person_present() reports. */
+function fakeTx(existing: boolean, hidden = false) {
   const seen: { text: string; params: unknown[] }[] = [];
   let finds = 0;
   const tx = {
     execute: async (q: any) => {
       const r = render(q);
       seen.push({ text: r.sql, params: r.params as unknown[] });
-      if (/SELECT id FROM public\.entity/.test(r.sql)) { finds++; return { rows: existing || finds > 1 ? [{ id: 'person-1' }] : [] }; }
+      if (/app\.own_person_present\(\)/.test(r.sql)) return { rows: [new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined : hidden) })] };
+      if (/SELECT id FROM public\.entity/.test(r.sql)) { finds++; return { rows: existing || (!hidden && finds > 1) ? [{ id: 'person-1' }] : [] }; }
       return { rows: [] };
     },
   };
@@ -49,6 +51,12 @@ describe('provisionPerson(tx, name)', () => {
   it('an existing Person is returned untouched and nothing is inserted (idempotent) [red if: it inserts twice]', async () => {
     const { tx, seen } = fakeTx(true);
     expect(await (provisionPerson as any)(tx, 'Ada')).toEqual({ personId: 'person-1', created: false });
+    expect(seen.some((s) => /INSERT/.test(s.text))).toBe(false);
+  });
+  it('a Person that exists but is hidden: personId null and nothing inserted (POLY-166 R7) [red if: it inserts a second Person, or throws on the invisible row]', async () => {
+    const { tx, seen } = fakeTx(false, true);
+    expect(await (provisionPerson as any)(tx, 'Ada')).toEqual({ personId: null, created: false });
+    expect(seen.some((s) => /app\.own_person_present\(\)/.test(s.text)), 'it asks the database whether the Person exists').toBe(true);
     expect(seen.some((s) => /INSERT/.test(s.text))).toBe(false);
   });
 });
