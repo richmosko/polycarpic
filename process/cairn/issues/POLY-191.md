@@ -1,7 +1,7 @@
 ---
 id: POLY-191
 title: Import drafts and confirm
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
@@ -153,3 +153,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/201. Awaiting Validate. 
 ### @team-lead — 2026-12-06
 
 Principal's decision 16 (2026-12-07 UTC), SECURITY R-39: option A. The posting routes' rate limits are counted in the web process's memory and reset on a restart; the Principal accepts that under R-39. Reach as put to them: only an account already acting as manager or owner, one fresh minute's allowance per restart, every post still checked at commit and recorded under its name. Options not taken: record it as an open finding, or build database-held counters in this loop. seceng's first edit (03bfaf6f) had widened R-39 under the 2026-12-02 signature before the question was asked; corrected at 37c73649 with both dates.
+
+### @team-lead — 2026-12-06
+
+Validate passed (qa PASS on 69da0e63; seceng build review pass; CI green on 355cdbe4); the Principal gave the word. Merging via PR #201. Closing.
