@@ -62,3 +62,12 @@ The Principal's answer of 2026-12-07 ("lets go with your recs for this issue run
 - **S-O1 decided by the Principal:** no off-box anchor in this loop; the gap is stated in R-1 and C-24's limits until POLY-110. DECISIONS entry of 2026-12-07. The weekly head mail is not built.
 - **The operator's address:** stands as decided at 9e575841 (the Principal was told it adds a setup step and raised no objection).
 - **H29, the lead's reading of the same grant, stated to the Principal:** seceng's proposal is taken. This loop records when each entity was last fully verified and `polycarpic-ops status` shows RED past 8 days; the pushed alert waits for POLY-103's host timers. The deferral gets its own DECISIONS entry once the architect has sized it, and is listed in the closing summary so the Principal can reverse it.
+
+### @team-lead — 2026-12-06
+
+Lead decisions on the ruling's open points (`reviews/POLY-109/architect-ruling.md` @ 54c3af69, §10):
+
+- **P1:** out, by the Principal's decision (DECISIONS 2026-12-07). The ruling's revision deletes the §8 items and the `ledger_head` value from the §2.8 CHECK and the §5.3 policy.
+- **P2:** the status item `infra/ops/status/10_ledger.py` ships in this loop; the alert half is deferred to POLY-103 (DECISIONS 2026-12-07, second entry).
+- **P3 decided:** showing the `ledger.chain_break` notification in the app is a follow-up, filed on POLY-189 after the merge and built design-first. Reason: a new user-facing state needs the designer before a build, and the owners' mail and the operator's mail already carry the SEV1. This loop writes the row and tests that it is written.
+- **P4:** the two provision commands on staging are the Principal's to run before the merge; the merge waits for them. The lead hands over a complete runbook when the build is green.
