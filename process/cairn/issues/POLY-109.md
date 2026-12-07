@@ -113,3 +113,38 @@ Lead decisions on the ruling's open points (`reviews/POLY-109/architect-ruling.m
 - **Why:** two constraint lines in the unmerged 0041 and `ledger.ts` avoid growing a control's exception list; no tenant ledger table has a non-uuid key today; the primary key now also refuses chaining one entry twice. The encoding, vectors, verifier and `head()` are unchanged, and pgTAP 02 stays at five entries.
 - **Passed over:** a sixth `pk_not_uuid` exemption with a test that no foreign key references the table; a new uuid `id` column (no column default is allowed, so the writer and the backfill would each generate it).
 - The architect records it as addendum 6 with the exact constraint names; backend and qa change code and tests only from that sha.
+
+### @qa-engineer — 2026-12-07
+
+**POLY-109c gate record: 6f7beb6a** (one test commit on top, 9df3a3ae, unpushed when written)
+
+| Run | sha | Result |
+|---|---|---|
+| tests/db whole | 16737fbc | 117/117 files, 3234 pass, 1 skip (opt-in slow-client measurement, POLY_MEASURE_S6). Stands: later diff is restore-lib.sh and two review files |
+| drill-trigger-list | 6f7beb6a | 4/4 |
+| backup | 6f7beb6a | 183/183, unedited |
+| tests/infra | 6f7beb6a | 736 pass, 3 skip |
+| ops/test_deploy_t13.py | 6f7beb6a | 5/5 |
+| ledger-read with new L4 cases | 9df3a3ae | 22/22 (about 8 s added) |
+| provision | 16737fbc | 279/279 |
+| image | 16737fbc | 107/109; the same 2 secret-file permission cases fail on main on this Mac |
+| ops and operator suites | 16737fbc | by CI run 47790361156 only (test_status.py alone: 66/66) |
+| pnpm pre-pr | 16737fbc | 20 steps ok, 1 fail: Compose pin 5.7.1, this Mac has 5.8.1 |
+| pnpm test, tests/config | 16737fbc | unit green; config 106 pass, 15 skip |
+| deploy-real | | CI only |
+
+Suite time, same Mac, same night, against main 66309df: db 7.3 min (main 6.5, +0.7); backup 11.9 min (main 12.9; 17.8 at 16737fbc, which hit CI's 20-minute cap).
+
+R8: one verify_chain call on 5 entities x 10,000 entries: 0.45 s against the 60 s timeout.
+
+Ruled items: H1-H33, R1-R10 and addenda 1-6 each have a test. Not covered: H21 `downgrade` (unreachable with one version); H29's Path B ping (not built, POLY-103).
+
+Red-first, security tests:
+- 915e30bb, 88ce673a before 85fcf583: chain at commit, H5, H6, H9-H12.
+- e736d0a3 before a2d8a0ad: poly_verify reach and WITH CHECKs, verifier text, vectors.
+- 0976e17a before a2d8a0ad and f9d82150: verifier, backfill, head(), worker job, check-config (rerun: 40 red / 15 green, all "does not exist").
+- 3f58e9be before 5ad3a5d4 and abde4102: drill list, DR12, status.
+- NOT red-first: grant tests H1-H4 (after 85fcf583). Shown red since on planted faults: chain triggers disabled 11/34 red; INSERT granted to poly_app 2/34 red.
+- 9df3a3ae: red by removing each of the two new L4 refusals.
+
+For POLY-189: the L4 "unreadable" shim matches the text `from pg_trigger`. A rewording fails loudly (the case asserts it fired), never a false pass; tag each lib query and match the tag.
