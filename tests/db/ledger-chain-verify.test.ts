@@ -297,6 +297,28 @@ describe('@poly/db/jobs verifyChain(): its own transaction', () => {
   });
 });
 
+// §5.4 step 1: the one line that joins the weekly job to app.verify_targets(). The job's own tests mock it.
+describe('@poly/db/jobs verifyTargets(): the list the weekly job walks', () => {
+  it('as poly_worker: every live entity id as a plain string, the tombstoned one left out', async () => {
+    const live = await scratchEntity(f, O);
+    const gone = await scratchEntity(f, O);
+    tombstone(f.db, gone);
+    const want = rows('SELECT id FROM public.entity WHERE purged_at IS NULL ORDER BY id').map((r) => r[0]!);
+    expect(want).toContain(live);
+    expect(one(`SELECT count(*) FROM public.entity WHERE id = '${gone}' AND purged_at IS NOT NULL`)).toBe('1');
+    vi.resetModules();
+    const st: any = await import('../../packages/db/src/startup.ts');
+    await st.close();
+    st.configure({ worker: dbEnv('poly_worker', f.db), max: 2 });
+    try {
+      const jobs: any = await import('../../packages/db/src/jobs.ts');
+      const got: string[] = await jobs.verifyTargets();
+      expect([...got].sort()).toEqual([...want].sort());
+      expect(got).not.toContain(gone);
+    } finally { await st.close(); }
+  });
+});
+
 // §9, addendum 3(c), H29: the query `polycarpic-ops status` reads, run as it is against a database. One line `<live>|<stale>|<broken>|<oldest>`.
 describe('infra/ops/status/10_ledger.py: SQL', () => {
   let db: string;
