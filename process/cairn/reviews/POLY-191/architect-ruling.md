@@ -635,3 +635,31 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
     - `:draft`: the unposted draft on `:raw`, holding at least one saved `draft_line`;
     - `:account`: that entity's account `5` (postable, so RR1 is not what refuses);
     - `:rule`: a seeded `equals` rule whose pattern differs from `'matrix probe'`.
+
+## Addendum 13: row order within one bank date
+
+Both lists stay "newest bank date first". Within a date the order is built only from stored content, so the same data gives the same order whatever the random row ids. Nothing stores the order the bank sent rows in inside a batch, so no list claims it. The import-sequence column that would hold it is a follow-up for the lead to file. `list.ts` takes one ORDER BY per list in place of the shared `r.posted_date DESC, d.entry_id, r.id`:
+
+- **For review:**
+  ```sql
+  ORDER BY r.posted_date DESC, b.started_at ASC, r.payee ASC, r.amount ASC, r.id ASC
+  ```
+  Within a date: the earliest import batch first, then payee, then amount. `r.id` only splits rows that look identical (twins).
+
+- **Posted:** one entry's rows stay together, ordered by the entry's own first payee and amount, with no read of the journal tables:
+  ```sql
+  ORDER BY r.posted_date DESC,
+           min(r.payee)  OVER (PARTITION BY d.entry_id) ASC,
+           min(r.amount) OVER (PARTITION BY d.entry_id) ASC,
+           d.entry_id ASC,
+           r.payee ASC, r.amount ASC, r.id ASC
+  ```
+  - An entry's rows share one bank date (G3), so the partition never splits a date.
+  - `d.entry_id`, a random uuid, decides only between entries whose first payee and first amount are equal.
+  - The window runs over the entity's posted rows before `LIMIT 100` (unmeasured; the same scan as today).
+
+- **Newest entry first by journal number is not done here.** It needs `journal_entry.journal_number` in the posted read. `@poly/posting` cannot name `journal_entry` (the journal-SQL lint, scripts/layers/plugin.mjs:193). Taking the number through `@poly/ledger`'s `entrySummaries` would sort after the limited read, so the latest 100 would be chosen by bank date alone. It belongs with the General Ledger work, which owns entry-grained views.
+
+- **Tests (qa, the list area):**
+  1. **For review order is content-only.** On one date, batch 1 holds payees "Zeta" and "Alpha", inserted in that order. Batch 2, started later, holds "Aardvark". The load gives Alpha, Zeta, Aardvark. Inserting batch 1's rows in the reverse order gives the same result.
+  2. **Posted keeps an entry together.** On one date there is a grouped entry of "Mocha" −3.00 and "Latte" −4.00, and a single entry "Kale" −9.00. The load gives Kale; then Latte and Mocha, adjacent, in that order. The order is the same after the rows are re-seeded with new ids.
