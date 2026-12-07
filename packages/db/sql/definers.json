@@ -11,6 +11,8 @@
   { "function": "app.drop_posted_lines()", "owner": "poly_journal", "execute": [] },
   { "function": "app.draft_link_own_entry()", "owner": "poly_journal", "execute": [] },
   { "function": "app.check_import_entry()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.chain_entry()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.journal_line_chain_guard()", "owner": "poly_journal", "execute": [] },
   { "function": "app.audit_rule_change()", "owner": "poly_govern", "execute": [] },
   { "function": "app.visible_entities()", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.owner_count(uuid)", "owner": "poly_authz", "execute": ["poly_app"] },

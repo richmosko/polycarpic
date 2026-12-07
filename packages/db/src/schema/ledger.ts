@@ -1,7 +1,7 @@
 // The ledger tables (ARCH §3.1, §3.2; POLY-107 ruling §1, §2.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY,
 // policies, grants, functions and triggers are hand-written in 0034_ledger_rules.sql, because the functions need these tables first.
 import { sql } from 'drizzle-orm';
-import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { entity } from './tenancy.ts';
 
@@ -10,6 +10,7 @@ const tstz = (name: string) => timestamp(name, { withTimezone: true });
 // Written as regex escapes, so this source file holds none of the characters.
 export const TEXT_CONTROLS = sql.raw(String.raw`'[\x01-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]'`);
 const xid8 = customType<{ data: string }>({ dataType: () => 'xid8' });
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 // POLY-108 (arch-ruling §1.1): a bank, brokerage or card account. No provider column (POLY-64's provider_account carries the mapping), and the
 // mask is the last four characters only, never a number.
@@ -74,8 +75,15 @@ export const entityJournalCounter = pgTable(
   {
     entityId: uuid('entity_id').primaryKey().references(() => entity.id),
     lastNumber: bigint('last_number', { mode: 'bigint' }).notNull().default(sql`0`),
+    // POLY-109: the chain head. head_number 0 holds the entity's seed (packages/ledger/chain/ENCODING.md).
+    headNumber: bigint('head_number', { mode: 'bigint' }).notNull().default(sql`0`),
+    headHash: bytea('head_hash').notNull(),
   },
-  (t) => [check('entity_journal_counter_last_number_check', sql`${t.lastNumber} >= 0`)],
+  (t) => [
+    check('entity_journal_counter_last_number_check', sql`${t.lastNumber} >= 0`),
+    check('entity_journal_counter_head_number_check', sql`${t.headNumber} >= 0`),
+    check('entity_journal_counter_head_hash_check', sql`octet_length(${t.headHash}) = 32`),
+  ],
 ).enableRLS();
 
 export const journalEntry = pgTable(
@@ -139,5 +147,27 @@ export const journalLine = pgTable(
     check('journal_line_fx_rate_check', sql`${t.fxRate} > 0 AND ${t.fxRate} <> 'NaN'`),
     check('journal_line_memo_check', sql`char_length(${t.memo}) <= 500`),
     check('journal_line_memo_text_check', sql`${t.memo} !~ ${TEXT_CONTROLS}`),
+  ],
+).enableRLS();
+
+// POLY-109: one link per posted entry, written at commit by app.chain_entry() alone. No column has a default.
+export const journalChain = pgTable(
+  'journal_chain',
+  {
+    entityId: uuid('entity_id').notNull().references(() => entity.id),
+    journalNumber: bigint('journal_number', { mode: 'bigint' }).notNull(),
+    entryId: uuid('entry_id').notNull(),
+    prevHash: bytea('prev_hash').notNull(),
+    entryHash: bytea('entry_hash').notNull(),
+    algVersion: smallint('alg_version').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.entityId, t.journalNumber] }),
+    unique('journal_chain_entry_id_key').on(t.entryId),
+    foreignKey({ name: 'journal_chain_entry_fk', columns: [t.entityId, t.entryId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
+    check('journal_chain_journal_number_check', sql`${t.journalNumber} >= 1`),
+    check('journal_chain_prev_hash_check', sql`octet_length(${t.prevHash}) = 32`),
+    check('journal_chain_entry_hash_check', sql`octet_length(${t.entryHash}) = 32`),
+    check('journal_chain_alg_version_check', sql`${t.algVersion} >= 1`),
   ],
 ).enableRLS();
