@@ -92,6 +92,9 @@ export const POSTING_GRANTS = ['poly_govern routine app.audit_rule_change() [EXE
 /** POLY-109 (ruling §5.3): what 0042 adds to the three snapshotted roles. poly_verify's own reach is pinned in ledger-chain-grants.test.ts. */
 export const CHAIN_GRANTS = ['poly_worker routine app.verify_chain(uuid) [EXECUTE]', 'poly_worker routine app.verify_targets() [EXECUTE]'];
 
+/** POLY-166 (ruling R1, R1b): poly_govern executes the lock predicate (its definers call it) and owns the one-user reset_pending. */
+export const LOCK_GRANTS = ['poly_govern routine app.reset_pending(uuid) [EXECUTE]', 'poly_govern routine app.seat_locked(uuid,uuid) [EXECUTE]'];
+
 export const RESET_CODE_GRANTS = [
   'poly_govern column app.reset_code.attempts [UPDATE]',
   'poly_govern column app.reset_code.confirmed_session_id [UPDATE]',

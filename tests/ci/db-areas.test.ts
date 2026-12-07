@@ -71,13 +71,13 @@ describe('C8 classify', () => {
 
   const ONLY: [string[], (typeof AREAS)[number][], string][] = [
     [['packages/auth/src/index.ts'], ['auth'], 'packages/auth dropped from auth, or widened to all'],
-    [['packages/tenancy/src/index.ts'], ['auth', 'tenancy'], 'packages/tenancy dropped from auth or tenancy'],
-    [['packages/tenancy/permission-matrix.json'], ['auth', 'tenancy'], 'the matrix json dropped'],
+    [['packages/tenancy/src/index.ts'], ['auth', 'tenancy', 'ops'], 'packages/tenancy dropped from auth or tenancy'],
+    [['packages/tenancy/permission-matrix.json'], ['auth', 'tenancy', 'ops'], 'the matrix json dropped'],
     [['tests/db/pgtap/02_rls_catalog.sql'], ['tenancy'], 'tests/db/pgtap dropped from tenancy'],
     // POLY-129: entities-api runs web's hooks, the /api/v1 routes and @poly/auth/web
     [['apps/web/src/routes/api/v1/entities/+server.ts'], ['tenancy', 'ops'], 'the API routes dropped from tenancy'],
     [['apps/web/src/hooks.server.ts'], ['tenancy', 'ops'], 'the hooks (the API posture) dropped from tenancy'],
-    [['packages/auth/src/web.ts'], ['auth', 'tenancy'], 'the web session wrappers dropped from tenancy'],
+    [['packages/auth/src/web.ts'], ['auth', 'tenancy', 'ops'], 'the web session wrappers dropped from tenancy'],
     [['apps/web/src/ops/status.ts'], ['ops'], 'apps/web/src/ops dropped from ops'],
     [['apps/web/src/main.ts'], ['ops'], 'main.ts dropped from ops'],
     // POLY-161: the built app is what the web-server suites serve

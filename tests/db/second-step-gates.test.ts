@@ -812,9 +812,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
       }
     });
   }
-  it('app.second_step_required(), app.enrolment_grant_live() and app.reset_pending() are STABLE, take no arguments, return boolean and write nothing (the exempt read definers; POLY-169 A1.1 adds the third) [red if: one is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
-    const rows = must(`SELECT proname, provolatile, pronargs, prorettype::regtype::text, prosrc ~* '(insert\\s+into|update\\s+[a-z_".]+\\s+set|delete\\s+from)' FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND proname IN ('second_step_required', 'enrolment_grant_live', 'reset_pending') ORDER BY 1`, db).rows;
-    expect(rows).toEqual([['enrolment_grant_live', 's', '0', 'boolean', 'f'], ['reset_pending', 's', '0', 'boolean', 'f'], ['second_step_required', 's', '0', 'boolean', 'f']]);
+  it('app.second_step_required(), app.enrolment_grant_live() and app.reset_pending() are STABLE, return boolean and write nothing, and take no argument but for reset_pending's POLY-166 one-user form (the exempt read definers; POLY-169 A1.1 adds the third) [red if: one is volatile, takes an argument, or has an INSERT, UPDATE or DELETE in its body]', () => {
+    const rows = must(`SELECT proname, provolatile, pronargs, prorettype::regtype::text, prosrc ~* '(insert\\s+into|update\\s+[a-z_".]+\\s+set|delete\\s+from)' FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND proname IN ('second_step_required', 'enrolment_grant_live', 'reset_pending') ORDER BY 1, 3`, db).rows;
+    expect(rows).toEqual([['enrolment_grant_live', 's', '0', 'boolean', 'f'], ['reset_pending', 's', '0', 'boolean', 'f'], ['reset_pending', 's', '1', 'boolean', 'f'], ['second_step_required', 's', '0', 'boolean', 'f']]);
   });
   it('N1 (green today BY DESIGN, a pin): the exact set of app functions poly_app may EXECUTE, so a new one fails until someone reviews it [red if: a function is granted to poly_app, or one of these loses its grant]', () => {
     const got = must(`SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('poly_app', p.oid, 'EXECUTE') ORDER BY 1`, db).rows.map((r) => r[0]);
@@ -833,7 +833,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
     const offerNine = ['app.issue_invitation(uuid,text,text)', 'app.issue_offer(uuid,uuid,text)', 'app.withdraw_invitation(uuid)', 'app.accept_offer(uuid)', 'app.decline_offer(uuid)', 'app.my_offers()', 'app.my_offer_by_token(bytea)', 'app.entity_invitations()', 'app.my_notices()'];
     // POLY-64 K33 (seceng second batch row 5): exactly one more, the minting definer the link route calls.
     const mint = 'app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)';
-    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint].filter((f) => !twelve.includes(f)).sort());
+    // POLY-166 R11 and Addendum 1: the three caller-bound reads of the lock.
+    const lockThree = ['app.my_locked_count()', 'app.own_person_present()', 'app.seat_locked_self(uuid)'];
+    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockThree].filter((f) => !twelve.includes(f)).sort());
     expect(must(`SELECT has_function_privilege('poly_auth', 'app.reset_second_step(text)', 'EXECUTE')`, db).rows[0]![0]).toBe('f');
     // R1.5 (d88aa7ae): the group a function is in is part of the pin. The three (and reset_second_step) carry the exact-call check, which
     // reads current_query(); the seven helpers do not, so a function that moves between groups fails here.

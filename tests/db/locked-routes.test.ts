@@ -9,8 +9,10 @@ import { HANDLE_COOKIE, sessionWithHandle } from './helpers/handle';
 import { company, enrolAgain, lockOnly, member, num, operatorReset, rowsAs, seatAs, seedBooks, val, type Books, type Member } from './helpers/locked';
 import { ROOT } from './helpers/pg';
 import { must } from './helpers/sql';
-import { ORIGIN, ask, startWeb, type Reply, type Web } from './helpers/web-server';
+import { ORIGIN_HOST, ask, startWeb, type Reply, type Web } from './helpers/web-server';
 
+// adapter-node's origin is https behind the proxy, whatever PUBLIC_ORIGIN's scheme (web-server.test.ts).
+const ORIGIN = `https://${ORIGIN_HOST}`;
 const ROUTES = join(ROOT, 'apps/web/src/routes');
 /** The route manifest: every directory under routes that holds `file`, as a URL path. */
 const routesWith = (file: string): string[] =>
@@ -104,7 +106,7 @@ describe('T12: neither state lets an unenrolled member read or act on a shared e
   it('enrolled again, the same member reads the entity by the same requests [positive case]', async () => {
     enrolAgain(db, u.id);
     const r = await get(handle, `/api/v1/entities/${entity}/custodial-accounts`);
-    expect(r.status, r.body).toBe(200);
+    expect(r.status, web.out().slice(-1500)).toBe(200);
     expect(r.body).toContain(books.custodial);
     expect((await get(handle, `/custodial-accounts?entity=${entity}`)).body).toContain(NAME);
   });

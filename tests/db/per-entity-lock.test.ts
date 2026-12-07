@@ -10,7 +10,7 @@ import { seedGrant } from './helpers/job';
 import { newToken, tokenHash } from './helpers/invitation';
 import { pgmod } from './helpers/second-step';
 import { sessionWithHandle } from './helpers/handle';
-import { url } from './helpers/pg';
+import { must as psqlMust, url } from './helpers/pg';
 import { must } from './helpers/sql';
 import {
   GOVERNANCE, NOT_FOUND, ON_ITS_OWN, RLS, ROLE_NAMES, enrolAgain, expectRefusal, lockOnly, member, num, operatorReset, rowsAs,
@@ -301,7 +301,7 @@ describe('T9: app.my_locked_count() (R6)', () => {
 /** Policies that reach poly_app or poly_worker and name none of the three guards. */
 const unguarded = (database: string): string[] =>
   must(`SELECT schemaname || '.' || tablename || '.' || policyname FROM pg_policies
-    WHERE roles && ARRAY['poly_app', 'poly_worker']::name[]
+    WHERE roles && ARRAY['poly_app', 'poly_worker']::name[] AND policyname <> 'tx_identity_own' -- the marker's own row, no entity data
       AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ '(has_role|visible_entities|current_user_id)' ORDER BY 1`, database).rows.map((r) => r[0]!);
 
 describe('T10: no third path to entity rows', () => {
@@ -428,8 +428,8 @@ describe('T15: the verifier and the purge role see the same with the owner locke
     const tables = must(`SELECT DISTINCT p.tablename FROM pg_policies p JOIN information_schema.columns c ON c.table_schema = p.schemaname AND c.table_name = p.tablename AND c.column_name = 'entity_id'
       WHERE p.schemaname = 'public' AND p.roles && ARRAY['poly_purge']::name[] AND p.cmd = 'SELECT' ORDER BY 1`, db).rows.map((r) => r[0]!);
     expect(tables.length).toBeGreaterThan(0);
-    const verify = () => must(`SET ROLE poly_worker; SELECT verdict, coalesce(journal_number::text, ''), entries FROM app.verify_chain('${b.entity}')`, db).rows;
-    const purge = () => tables.map((t) => `${t}:${must(`SET ROLE poly_purge; SELECT count(entity_id) FROM public.${t} WHERE entity_id = '${b.entity}'`, db).rows[0]![0]}`);
+    const verify = () => psqlMust(`SET ROLE poly_worker; SELECT verdict, coalesce(journal_number::text, ''), entries FROM app.verify_chain('${b.entity}')`, db).rows;
+    const purge = () => tables.map((t) => `${t}:${psqlMust(`SET ROLE poly_purge; SELECT count(entity_id) FROM public.${t} WHERE entity_id = '${b.entity}'`, db).rows[0]![0]}`);
     const before = { verify: verify(), purge: purge() };
     expect(before.verify.length).toBeGreaterThan(0);
     lockOnly(db, b.owner);
