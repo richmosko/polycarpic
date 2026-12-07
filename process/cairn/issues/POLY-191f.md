@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-191
 blocked_by: []
 assignee: qa-engineer
-paths: [tests/**, packages/posting/src/**, packages/ledger/src/**, apps/web/src/lib/api/**, apps/web/src/lib/transactions/**, apps/web/src/routes/transactions/**, apps/web/tests/e2e/**, infra/ci/changes.mjs, infra/ci/**, process/cairn/reviews/POLY-191/**, process/cairn/issues/POLY-191.md, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, apps/*/package.json, packages/*/package.json, .gitignore]
+paths: [tests/**, packages/posting/src/**, packages/ledger/src/**, apps/web/src/lib/api/**, apps/web/src/lib/transactions/**, apps/web/src/routes/transactions/**, apps/web/tests/e2e/**, infra/ci/changes.mjs, infra/ci/**, process/cairn/reviews/POLY-191/**, process/cairn/issues/POLY-191.md, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, apps/*/package.json, packages/*/package.json, .gitignore, packages/config/src/log.test.ts, packages/config/src/log-seceng.test.ts]
 stage: review
 estimate.cost_usd: "60.00"
 estimate.gate_cycles: 4
