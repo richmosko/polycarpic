@@ -58,8 +58,14 @@ export interface RuleRef {
   displayName: string | null;
 }
 
+export type AccountType = 'checking' | 'savings' | 'brokerage' | 'crypto_wallet' | 'credit_card' | 'tax_authority';
+/** Why a waiting row cannot post, as the server's locked-leg lookup finds it. */
+export type Blocked = 'unmapped_account' | 'unsupported_account';
+
 export interface Source {
   custodialAccountId: string | null;
+  /** As stored; null while unmapped. */
+  accountType: AccountType | null;
   /** The custodial account's name; the provider account's name while it is unmapped. */
   accountName: string;
   /** Empty while unmapped. */
@@ -85,6 +91,8 @@ export interface ReviewRow {
   /** The rule that matches the payee, whether or not a saved draft overrides it. */
   rule: RuleRef | null;
   proposal: Proposal;
+  /** Set when the row cannot post whatever its lines say. It is then Review only. */
+  blocked: Blocked | null;
   /** The proposed lines pass every check. A display hint: the server checks again at post. */
   ready: boolean;
   bank: { description: string; reference: string | null; importedAt: string };
@@ -283,7 +291,7 @@ const netOf = (rows: readonly CheckRow[]): bigint => rows.reduce((sum, r) => sum
 
 export const PASS_TEXT: Record<Gate, (c: TextContext) => string> = {
   G1: () => 'Debits equal credits',
-  G2: (c) => `Every line has an account in ${c.entityName}'s books`,
+  G2: (c) => `Every line has an account in ${c.entityName}’s books`,
   G3: (c) => `Dated ${shortDate(c.rows[0]?.postedDate ?? '')}, the bank date${c.rows.length > 1 ? ` of all ${c.rows.length} transactions` : ''}`,
   G4: () => 'Not posted already',
   G5: (c) => {
@@ -292,21 +300,21 @@ export const PASS_TEXT: Record<Gate, (c: TextContext) => string> = {
       ? `Bank lines match the bank: ${c.rows.length} transactions ${direction} ${c.bankAccountName ?? ''}`
       : `Bank line matches the bank: ${money(c.rows[0]?.amount ?? '0')} ${direction} ${c.bankAccountName ?? ''}`;
   },
-  G6: (c) => `You can post in ${c.entityName} (you're ${c.role === 'owner' ? 'an owner' : 'a manager'})`,
+  G6: (c) => `You can post in ${c.entityName} (you’re ${c.role === 'owner' ? 'an owner' : 'a manager'})`,
 };
 
 const listed = (n: readonly number[]): string => (n.length <= 1 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
 
-const CANNOT_POST = "Can't be posted yet.";
+const CANNOT_POST = "Can’t be posted yet.";
 const UNSUPPORTED: Record<string, string> = { crypto_wallet: 'a crypto wallet', tax_authority: 'a tax authority account' };
 
 /** The failing line of a check, keyed by its code. */
 export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => string> = {
   unmapped_account: (_check, c) =>
-    `${c.bankAccountName ?? ''} isn't linked to an account in ${c.entityName}'s books yet. Link it on Custodial Accounts, then post.`,
+    `${c.bankAccountName ?? ''} isn’t linked to an account in ${c.entityName}’s books yet. Link it on Custodial Accounts, then post.`,
   unsupported_account: (_check, c) => {
     const kind = UNSUPPORTED[c.bankAccountType ?? ''];
-    return kind ? `Transactions from ${kind} can't be posted here.` : CANNOT_POST;
+    return kind ? `Transactions from ${kind} can’t be posted here.` : CANNOT_POST;
   },
   not_cents: () => CANNOT_POST,
   unbalanced: (check) => {
@@ -321,11 +329,11 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
     const direction = netOf(c.rows) < 0n ? 'went to' : 'came from';
     return `Line ${n[0]} needs an account. Choose where this ${money(line?.amount ?? '0')} ${direction}.`;
   },
-  invalid_account: (_check, c) => `That account isn't in ${c.entityName}'s books. Choose another account.`,
+  invalid_account: (_check, c) => `That account isn’t in ${c.entityName}’s books. Choose another account.`,
   dates_differ: () => 'These transactions are from more than one bank date. Group transactions from one date at a time.',
   already_posted: (_check, c) => (c.poster ? `${c.poster.name} posted it at ${c.poster.time} as ${c.poster.journalId}.` : 'Another manager posted it.'),
-  bank_line_mismatch: () => "The bank line no longer matches the bank's amount. Close and open the transaction again.",
+  bank_line_mismatch: () => "The bank line no longer matches the bank’s amount. Close and open the transaction again.",
   currency: (check) => `This transaction is in ${check.currency ?? ''}; only US dollars post for now.`,
-  zero_amount: () => "$0.00 from the bank, so it can't be posted.",
+  zero_amount: () => "$0.00 from the bank, so it can’t be posted.",
   not_manager: (_check, c) => `You can view ${c.entityName} but not post in it. An owner can change your role.`,
 };

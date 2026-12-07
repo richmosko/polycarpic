@@ -4,6 +4,7 @@ import { sql, type Tx } from '@poly/db';
 import { accountPaths, entrySummaries, lockedLegAccounts, postableAccounts } from '@poly/ledger';
 import {
   decimalOf,
+  type AccountType,
   evaluate,
   FOR_REVIEW_LIMIT,
   POSTED_LIMIT,
@@ -44,6 +45,7 @@ type RawRead = {
   provider_txn_id: string | null;
   custodial_account_id: string | null;
   account_name: string;
+  account_type: AccountType | null;
   institution: string | null;
   provider: string;
   imported_at: string;
@@ -55,7 +57,7 @@ type RawRead = {
 
 const rawRead = (where: ReturnType<typeof sql>, limit: number) => sql`
   SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, r.provider_txn_id, p.custodial_account_id,
-         coalesce(c.name, p.name) AS account_name, c.institution, n.provider, ${iso('b.started_at')} AS imported_at,
+         coalesce(c.name, p.name) AS account_name, c.account_type, c.institution, n.provider, ${iso('b.started_at')} AS imported_at,
          d.id AS draft_id, d.version, d.memo, d.entry_id
     FROM public.raw_transaction r
     JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
@@ -67,7 +69,7 @@ const rawRead = (where: ReturnType<typeof sql>, limit: number) => sql`
    ORDER BY r.posted_date DESC, d.entry_id, r.id
    LIMIT ${limit}`;
 
-const sourceOf = (r: RawRead) => ({ custodialAccountId: r.custodial_account_id, accountName: r.account_name, institution: r.institution ?? '', provider: r.provider });
+const sourceOf = (r: RawRead) => ({ custodialAccountId: r.custodial_account_id, accountType: r.account_type, accountName: r.account_name, institution: r.institution ?? '', provider: r.provider });
 
 /** The saved lines of the given drafts, in line order. */
 export async function savedLines(tx: Tx, entityId: string, draftIds: readonly string[]): Promise<Map<string, ManagerLine[]>> {
@@ -130,6 +132,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       currency: r.currency,
       source: sourceOf(r),
       lockedAccount: leg === null ? null : { accountId: leg, path: paths.get(leg) ?? '' },
+      blocked: r.custodial_account_id === null ? 'unmapped_account' : leg === null ? 'unsupported_account' : null,
       draftVersion: r.version ?? 0,
       memo: r.memo,
       rule,
