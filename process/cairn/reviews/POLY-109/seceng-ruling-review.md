@@ -105,3 +105,13 @@ Reviewed `architect-ruling.md` @ a91098ef (revision one) against `seceng-conditi
   - The previous worker never verified, so nothing that ran before is lost.
   - The schema change is additive.
   - **SHOULD (devops, not gating):** if the deployer can run the worker's `check-config` against the new release before `migrate`, these two rows would stop before 0042 as well. If it cannot, the table stands as written.
+
+## Note on §5.3 `user` read (backend-109's question, build stage)
+
+`public."user"` is a BetterAuth table on C-13's exemption list and has no row security, so "SELECT `(id, email)` on `user` USING an owner membership exists" cannot be a policy. **Accepted:** a column grant only, `GRANT SELECT (id, email) ON public."user" TO poly_verify`, and nothing wider.
+
+- The reach is unchanged in practice. poly_verify is NOLOGIN, owns only `verify_targets` and `verify_chain`, and neither returns an email. The outbox WITH CHECK (R5) still pins the address to an owner's own email.
+- Conditions for the build:
+  - the privilege pin asserts poly_verify's grant on `user` is exactly `(id, email)` SELECT;
+  - `verify_chain` reads `user` only joined to an owner `membership` row;
+  - the build hand-off states this as a deviation from §5.3.
