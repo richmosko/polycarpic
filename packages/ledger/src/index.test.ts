@@ -22,6 +22,8 @@ test('the export list is exactly the ruled one', () => {
       'createOtherAsset',
       'custodialSummary',
       'formatJournalId',
+      // POLY-109 ruling §6
+      'head',
       'name',
       'natureTotals',
       'postEntries',

@@ -147,6 +147,39 @@ describe('the counter guard: the head moves forward by one, with its hash, never
   });
 });
 
+// H30, ruling §6: the head the export will carry, read under the caller's own row-level security.
+describe('head(tx, entityId)', () => {
+  const headFor = async (uid: string, entity: string) => {
+    const ledger = await import('../../packages/ledger/src/index.ts') as any;
+    return f.tenant(uid, (tx) => ledger.head(tx, entity));
+  };
+  it('null for an entity with no posted entry', async () => {
+    expect(await headFor(O, (await fresh()).e)).toBeNull();
+  });
+  it('the last link, as text number, 64 hex hash and version; it is the head the verifier accepts', async () => {
+    const { e, a } = await fresh();
+    await post(e, a);
+    await post(e, a, 'second');
+    const last = chainOf(f.db, e).at(-1)!;
+    const got = await headFor(O, e);
+    expect(got).toEqual({ journalNumber: '2', entryHash: last.entryHash, algVersion: 1 });
+    expect(got.entryHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(headOf(f.db, e).headHash).toBe(got.entryHash);
+    expect(must(`SELECT verdict FROM app.verify_chain('${e}')`, f.db).rows).toEqual([['ok']]);
+  });
+  // §14.12: a non-member of a real, posted entity and an unknown id are the same null.
+  it('a viewer reads it; a non-member of that entity and an unknown id get the identical null', async () => {
+    const a = seedAccounts(f.db, f.S.entity, `h${++seq}`);
+    await f.tenant(O, (tx) => postEntry(f, tx, f.S.entity, pair(a)));
+    const seen = await headFor(ID.viewer, f.S.entity);
+    expect(seen).toEqual(await headFor(O, f.S.entity));
+    expect(seen).not.toBeNull();
+    const outsider = await headFor(ID.outsider, f.S.entity);
+    expect(outsider).toBeNull();
+    expect(await headFor(ID.outsider, '00000000-0000-4000-8000-0000000109ee')).toStrictEqual(outsider);
+  });
+});
+
 // H9, H10, H11: one link per entry, in number order, under the counter lock; a refused posting leaves nothing.
 describe('app.chain_entry(): order, one link, and nothing left by a refused posting', () => {
   const state = (e: string) => ({ chain: chainOf(f.db, e), head: headOf(f.db, e) });
