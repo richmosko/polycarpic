@@ -387,3 +387,29 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
 - D12's multiset: −60/−40 against −50/−50 → G5.
 - The Posted tab lists the manager's lines, with the D54 shape for a viewer.
 - Matrix: `draft_line` joins the `draft-write` and `read-drafts-rules` rows.
+
+## Addendum 6: build gaps (backend-lead's layout, before any migration commit)
+
+- **The version bump is three triggers.** Postgres refuses transition tables on a trigger with more than one event. So `draft_line_50_bump` becomes three AFTER statement triggers: `draft_line_50_bump_insert` (REFERENCING NEW TABLE), `draft_line_50_bump_update` (OLD and NEW TABLE) and `draft_line_50_bump_delete` (OLD TABLE). All three are ENABLE ALWAYS and run one invoker function, `app.bump_draft_version()`. Its behaviour is unchanged from Addendum 5: it bumps only touched drafts with `entry_id IS NULL`, once per draft per statement. A row trigger is not used, because it would bump once per line.
+- **D10's third text gets a trigger.** `raw transaction % is posted without an entry` is raised by a third deferred constraint trigger, `raw_transaction_40_import`. It is AFTER INSERT OR UPDATE OF status ON raw_transaction, DEFERRABLE INITIALLY DEFERRED, per row, ENABLE ALWAYS, and calls the same `app.check_import_entry()`.
+  - For this table the function checks only rows with `NEW.status = 'posted'`: a draft must exist for that raw row with `entry_id` set to an entry marked `source_ref = 'import'`.
+  - It adds no function, definer or grant: poly_journal already reads `draft` and `raw_transaction` (RR4).
+  - The RR3 flip fires it too, and it passes at commit, because the draft carries the entry.
+- **Names. backend-lead's list is accepted, with these corrections:**
+  - the line memo CHECK is `draft_line_memo_text_check` (Addendum 5 and RR5), not `draft_line_memo_check`;
+  - `draft_offset_account_fk` is withdrawn from RR5, because the column is gone (Addendum 5);
+  - names the list leaves out: `draft_actor_kind_check`, `draft_memo_text_check` (§2), `rule_pattern_check` (length 1 to 100), `rule_pattern_text_check` (D31), `rule_offset_account_fk`, `rule_entity_id_match_kind_pattern_key`, `draft_line_account_fk`.
+- **The full set qa pins:**
+  - Policies:
+    - `draft_select`, `draft_insert`, `draft_update`;
+    - `draft_line_select`, `draft_line_insert`, `draft_line_delete`;
+    - `rule_select`, `rule_insert`, `rule_delete`;
+    - `raw_transaction_journal_flip`;
+    - `raw_transaction_journal_select`, `provider_account_journal_select`, `custodial_account_journal_select`, `ledger_account_journal_select`, `draft_journal_select`;
+    - `draft_line_journal_select`, `draft_line_journal_delete`.
+  - Triggers:
+    - on `draft`: `draft_10_stamp`, `draft_20_own_entry`, `draft_40_import`, `draft_60_flip`, `draft_70_drop_lines`, `draft_90_frozen`, `draft_91_no_truncate`;
+    - on `draft_line`: `draft_line_50_bump_insert`, `_update` and `_delete`, `draft_line_90_frozen`, `draft_line_91_no_truncate`;
+    - on `rule`: `rule_10_stamp`, `rule_50_audit`, `rule_91_no_truncate`;
+    - elsewhere: `raw_transaction_40_import`, `raw_transaction_80_change`, `journal_entry_40_import`.
+  - Constraints: every name above and in backend-lead's list: `draft_raw_transaction_id_key`, `draft_entity_id_id_key`, `draft_raw_fk`, `draft_entry_fk`, `draft_actor_id_fkey`, `draft_line_draft_fk`, `draft_line_draft_id_line_no_key`, `draft_line_entity_id_id_key`, `draft_line_line_no_check`, `draft_line_side_check`, `draft_line_amount_check`, `draft_line_amount_nan_check`, `draft_line_amount_cents_check`, `rule_match_kind_check`, `rule_source_raw_fk`.
