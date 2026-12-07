@@ -48,3 +48,9 @@ Feature started. Branch: `feature/poly-166-per-entity-mfa-lock`. The Principal d
 9. **Decided: the hot path is measured, not assumed** (D-9; seceng L10): enrolled callers pay one primary-key read; qa measures before and after on seeded rows; the ruling states the threshold.
 
 **Not decided here:** notifying co-owners when a member is reset (seceng A1) is out of this loop and goes to a follow-up issue. The roll-up map's locked state is drawn but not built, because the map does not exist yet. The CI `db` job stands at 779 s of 900 s; qa times the new tests before the PR and the lead decides on the cap then.
+
+### @team-lead — 2026-12-07
+
+**Decision 8 corrected** (team-lead, 2026-12-07, on seceng's read of 870c3af1). "Web never learns a locked id" was not true as written: `membership_select` (0003) keeps the user's own rows through `user_id = app.current_user_id()`, so a locked user's own membership rows still give web each locked entity's id and role (`packages/tenancy/src/invitation.ts:89` reads them).
+
+**Decided:** the own-row clause leaves out a locked entity too, so that count-only holds in the database and not by web's restraint. The architect rules the mechanics and names anything that relied on reading one's own row for a locked entity (the landing entity, leaving an entity, the count definer). Passed over: allowing web to see locked ids and roles, which would be a wider disclosure than the count decided in 2.
