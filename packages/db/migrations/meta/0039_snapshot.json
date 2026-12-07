@@ -2029,22 +2029,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "ledger_account_custodial_liability_key": {
-          "name": "ledger_account_custodial_liability_key",
-          "columns": [
-            {
-              "expression": "custodial_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"ledger_account\".\"custodial_account_id\" IS NOT NULL AND \"ledger_account\".\"class\" = 'liability'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {

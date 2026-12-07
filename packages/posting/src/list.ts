@@ -5,6 +5,7 @@ import { accountPaths, entrySummaries, lockedLegAccounts, postableAccounts } fro
 import {
   decimalOf,
   type AccountType,
+  type Blocked,
   evaluate,
   FOR_REVIEW_LIMIT,
   POSTED_LIMIT,
@@ -29,6 +30,15 @@ const money = (amount: string): string => decimalOf(scaled(amount)!);
 /** The length a bank text is cut to, as the ledger takes it. */
 export const BANK_TEXT_MAX = 500;
 const payeeOf = (payee: string): string => cleanBankText(payee, BANK_TEXT_MAX);
+
+/**
+ * Why a row cannot post (addenda 10 and 12). Crypto wallets and tax authorities have no bank line. Anything else without one is unmapped: no
+ * custodial account (its type is then null), or a card whose liability account is not exactly one.
+ */
+export function blockedOf(accountType: AccountType | null, leg: string | null): Blocked | null {
+  if (leg !== null) return null;
+  return accountType === 'crypto_wallet' || accountType === 'tax_authority' ? 'unsupported_account' : 'unmapped_account';
+}
 
 /** The line a rule implies: the whole amount, on the side opposite the bank's (D37). */
 export function impliedLine(amount: string, accountId: string): ManagerLine {
@@ -119,7 +129,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
         : { kind: 'none' };
     const lines = stored ?? (rule ? [impliedLine(amount, rule.accountId)] : []);
     const ready = evaluate({
-      rows: [{ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: r.custodial_account_id !== null, bankAccountId: leg }],
+      rows: [{ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: blockedOf(r.account_type, leg) !== 'unmapped_account', bankAccountId: leg }],
       lines,
       postableAccountIds: postableIds,
       canPost: true,
@@ -132,7 +142,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       currency: r.currency,
       source: sourceOf(r),
       lockedAccount: leg === null ? null : { accountId: leg, path: paths.get(leg) ?? '' },
-      blocked: r.custodial_account_id === null ? 'unmapped_account' : leg === null ? 'unsupported_account' : null,
+      blocked: blockedOf(r.account_type, leg),
       draftVersion: r.version ?? 0,
       memo: r.memo,
       rule,

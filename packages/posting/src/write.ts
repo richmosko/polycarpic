@@ -12,10 +12,11 @@ import {
   scaled,
   shortDate,
   type Gate,
+  type AccountType,
   signedLine,
   type ManagerLine,
 } from './checks.ts';
-import { BANK_TEXT_MAX, impliedLine, savedLines } from './list.ts';
+import { BANK_TEXT_MAX, blockedOf, impliedLine, savedLines } from './list.ts';
 import { roleOf, rulesOf, UUID } from './reads.ts';
 import { PostingRefused } from './refusals.ts';
 import { suggest } from './rules.ts';
@@ -64,15 +65,16 @@ export async function requireManager(tx: Tx, entityId: string): Promise<void> {
   if (!role.manager) refuse('forbidden');
 }
 
-type Raw = { id: string; posted_date: string; amount: string; currency: string; payee: string; custodial_account_id: string | null };
+type Raw = { id: string; posted_date: string; amount: string; currency: string; payee: string; custodial_account_id: string | null; account_type: AccountType | null };
 
 /** The rows, in the order asked for. Any one not visible in this entity is not_found (D39). */
 export async function readRaws(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Raw[]> {
   if (rawIds.some((id) => !UUID.test(id))) refuse('not_found');
   const res = await tx.execute<Raw>(sql`
-    SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, p.custodial_account_id
+    SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, p.custodial_account_id, c.account_type
       FROM public.raw_transaction r
       JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+      LEFT JOIN public.custodial_account c ON c.entity_id = r.entity_id AND c.id = p.custodial_account_id
      WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${ids(rawIds)})`);
   const byId = new Map(res.rows.map((r) => [r.id, r]));
   return rawIds.map((id) => byId.get(id.toLowerCase()) ?? refuse('not_found'));
@@ -124,7 +126,7 @@ async function post(tx: Tx, entityId: string, raws: Raw[], drafts: Locked[], lin
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const bank = raws.map((r) => (r.custodial_account_id === null ? null : (legs.get(r.custodial_account_id) ?? null)));
   const result = evaluate({
-    rows: raws.map((r, i) => ({ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: r.custodial_account_id !== null, bankAccountId: bank[i]! })),
+    rows: raws.map((r, i) => ({ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: blockedOf(r.account_type, bank[i]!) !== 'unmapped_account', bankAccountId: bank[i]! })),
     lines,
     postableAccountIds: await postableIds(tx, entityId),
     canPost: true,

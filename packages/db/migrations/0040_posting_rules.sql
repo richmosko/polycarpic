@@ -318,7 +318,13 @@ CREATE FUNCTION app.check_import_entry() RETURNS trigger
       FROM public.draft d
       JOIN public.raw_transaction r ON r.entity_id = d.entity_id AND r.id = d.raw_transaction_id
       JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
-     WHERE d.entry_id = v_entry AND p.custodial_account_id IS NULL
+      LEFT JOIN public.custodial_account c ON c.entity_id = p.entity_id AND c.id = p.custodial_account_id
+     WHERE d.entry_id = v_entry
+       AND (p.custodial_account_id IS NULL
+         -- A card's bank line is its liability account only when there is exactly one; with none, or two or more, none is chosen.
+         OR (c.account_type = 'credit_card'
+           AND (SELECT count(*) FROM public.ledger_account a
+                 WHERE a.entity_id = p.entity_id AND a.custodial_account_id = p.custodial_account_id AND a.class = 'liability') <> 1))
      LIMIT 1;
     IF FOUND THEN
       RAISE EXCEPTION 'raw transaction % has no custodial account', v_raw USING ERRCODE = '23514';
@@ -331,8 +337,8 @@ CREATE FUNCTION app.check_import_entry() RETURNS trigger
     END IF;
 
     -- One bank line per raw row (L4): per custodial, the lines on its locked account and the rows' amounts are the same multiset, currency
-    -- and sign included. The locked account is a card's liability account, or the cash account of a checking, savings or brokerage account;
-    -- no other type has one, so its rows match nothing.
+    -- and sign included. The locked account is a card's one liability account (checked above), or the cash account of a checking, savings or
+    -- brokerage account; no other type has one, so its rows match nothing.
     IF EXISTS (
       WITH consumed AS (
         SELECT p.custodial_account_id AS custodial, r.currency, r.amount

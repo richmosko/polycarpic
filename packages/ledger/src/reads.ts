@@ -65,7 +65,8 @@ export async function postableAccounts(tx: Tx, entityId: string): Promise<Postab
 
 /**
  * The one account an imported row's bank line goes to, per custodial account (D12): a card's liability account, or the cash account of a
- * checking, savings or brokerage account. Null for any other type, and for an id that is not the entity's.
+ * checking, savings or brokerage account. Null for any other type, for an id that is not the entity's, and for a card with no liability
+ * account or more than one: none is ever picked. app.check_import_entry() counts the same rows.
  */
 export async function lockedLegAccounts(tx: Tx, entityId: string, custodialIds: readonly string[]): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>(custodialIds.map((id) => [id, null]));
@@ -75,7 +76,9 @@ export async function lockedLegAccounts(tx: Tx, entityId: string, custodialIds: 
       FROM public.custodial_account c
       JOIN public.ledger_account a ON a.entity_id = c.entity_id AND a.custodial_account_id = c.id
      WHERE c.entity_id = ${entityId}::uuid AND c.id IN (${list(custodialIds)})
-       AND ((c.account_type = 'credit_card' AND a.class = 'liability')
+       AND ((c.account_type = 'credit_card' AND a.class = 'liability'
+              AND (SELECT count(*) FROM public.ledger_account x
+                    WHERE x.entity_id = c.entity_id AND x.custodial_account_id = c.id AND x.class = 'liability') = 1)
          OR (c.account_type IN ('checking', 'savings', 'brokerage') AND a.nature_class = 'cash'))`);
   for (const r of res.rows) out.set(r.custodial, r.account);
   return out;

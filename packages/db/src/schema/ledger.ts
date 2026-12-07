@@ -66,8 +66,6 @@ export const ledgerAccount = pgTable(
     check('ledger_account_tax_tag_check', sql`${t.taxTag} IN ('st_gain','lt_gain')`),
     uniqueIndex('ledger_account_custodial_nature_key').on(t.custodialAccountId, t.natureClass).where(sql`${t.custodialAccountId} IS NOT NULL AND ${t.natureClass} IS NOT NULL`),
     uniqueIndex('ledger_account_entity_nature_key').on(t.entityId, t.natureClass).where(sql`${t.custodialAccountId} IS NULL AND ${t.natureClass} IS NOT NULL`),
-    // POLY-191 D12: one liability account per card, so the locked bank line of an imported card row is single-valued.
-    uniqueIndex('ledger_account_custodial_liability_key').on(t.custodialAccountId).where(sql`${t.custodialAccountId} IS NOT NULL AND ${t.class} = 'liability'`),
   ],
 ).enableRLS();
 
