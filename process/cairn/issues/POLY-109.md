@@ -79,3 +79,11 @@ Lead decisions on the ruling's open points (`reviews/POLY-109/architect-ruling.m
 - **Addendum 1 (seceng's correction, in its confirmation):** §14.16 as written cannot reach the postcondition. With `journal_entry_journal_select` dropped, the step-3 check fires its `(counter)` text first: qa asserts that text there, and adds a case that drops `journal_chain_journal_select` to reach `chain backfill: the chain does not cover the ledger` (23514).
 - **Not gating, for devops:** run the worker's check-config before migrate if the deployer allows it, so a bad `OPERATOR_ALERT_EMAIL` stops the deploy before 0042 is applied. seceng's finding is that 0042 applied under the previous image is safe (the triggers live in the database).
 - **To file on POLY-189 after the merge:** seceng's N1 (the `app.sign_in_record` and `app.tx_identity` guards are plain ENABLE, so replica mode skips them and the drill does not check them), and P3 (showing the chain-break notice in the app, design-first).
+
+### @team-lead — 2026-12-07
+
+**Addenda numbering, fixed by the lead after two crossings** (the file on origin at d9291594 is the reference; any earlier message of mine that numbered them differently is withdrawn):
+
+- **Addendum 1:** seceng's correction of §14.16 (in `seceng-ruling-review.md`, "Confirmation @ ce0af678").
+- **Addendum 2 @ d9291594:** (a) poly_verify's `SELECT (id, email)` column grant on `public."user"`, seceng's "A1" @ 871b7815, four MUSTs; (b) the reference encoder lives in `tests/db/helpers/chain-encoder.ts`; (c) the status item's line forms and their priority.
+- **Addendum 3, not yet issued:** the deploy correction to §5.5. Its text at 206e04f2 is withdrawn from the file. What is already established from the deploy code and will be in it: all four failure cases stop before 0042 is applied; a missing role reads `plan-diverged`; four operator steps. What is NOT decided: whether the operator's address goes in a new env file or one the worker already lists (devops is measuring the effect on rollback). The lead names the form once.
