@@ -185,7 +185,7 @@ describe('the page is out of date (409)', () => {
     expect((await save(w, w.manager, r, { draftVersion: 0, lines: out(w, r), memo: null })).status).toBe(200);
     const d = draftOf(db, r.id)!;
     const def = one(db, `SELECT pg_get_functiondef(tgfoid) FROM pg_trigger WHERE tgrelid = 'public.draft'::regclass AND tgname = 'draft_10_stamp'`);
-    const forced = def.replace(/\(\s*SELECT\s+d\.xmin\b[\s\S]*?pg_current_xact_id\(\)::(pg_catalog\.)?xid/i, 'true');
+    const forced = def.replace(/\(\s*SELECT\s+d\.xmin\b[\s\S]*?pg_current_xact_id\(\)::(pg_catalog\.)?xid/i, 'false'); // "this transaction already wrote it": no step
     expect(forced, 'the ruled xmin skip test is in the stamp, and was replaced').not.toBe(def);
     const addLine = async () => {
       const c = await openSuper(db, w.owner.id, 'session');
@@ -278,7 +278,9 @@ describe('a failed gate: 422 naming the gate and nothing else, the transaction l
     ];
     for (const [label, r] of cases) {
       const amount = label === 'sub-cent' ? '-84.21' : r.amount;
-      const a = await post(w, w.manager, { rows: [{ ...rowRef(r), amount }], lines: [debit(w.expenses, '84.20')] });
+      // no line balances a $0.00 bank line, so send a pair that balances itself: G1 passes and G5 is the failure
+      const lines = label === 'zero' ? [debit(w.expenses, '1.00'), credit(w.income, '1.00')] : [debit(w.expenses, '84.20')];
+      const a = await post(w, w.manager, { rows: [{ ...rowRef(r), amount }], lines });
       // a sub-cent row is shown rounded, so the request's amount may also read as stale; the ruled answer is the gate
       if (label === 'sub-cent') expect([422, 409], `${label}: ${a.text}`).toContain(a.status);
       else expect(refusal(a), label).toEqual(gate('G5'));
