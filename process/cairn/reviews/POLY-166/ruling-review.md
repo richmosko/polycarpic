@@ -1,6 +1,6 @@
 # POLY-166 — seceng's review of the ruling
 
-I reviewed `ruling.md` @ da30e0f7, with §0.2 @ 5f41c69c and the decisions through decision 10 @ 16293a3d, against `seceng-conditions.md` @ 65eb39bd. Code was read at 16293a3d. Tags: **[code]** read (file:line), **[guess]** not read. I ran nothing.
+I reviewed `ruling.md` @ 5f41c69c (the ruling's tip; only §0.2 differs from da30e0f7), with the decisions through decision 10 @ 16293a3d, against `seceng-conditions.md` @ 65eb39bd. Code was read at 16293a3d. Tags: **[code]** read (file:line), **[guess]** not read. I ran nothing.
 
 **Verdict: builders may start on R1–R11 as written.** None of them needs changing. Two additions are MUSTs: D1 and D3, small and both in `0043`. They extend the decision-8 rule to two more own-row reads, so they land as an addendum alongside R4, not as edits to R1–R11. The other deltas are SHOULDs or test additions.
 
