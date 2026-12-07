@@ -46,6 +46,15 @@ export function impliedLine(amount: string, accountId: string): ManagerLine {
   return { accountId, side: v > 0n ? 'credit' : 'debit', amount: decimalOf(v < 0n ? -v : v), memo: null };
 }
 
+const compare = (a: bigint, b: bigint): number => (a < b ? -1 : a > b ? 1 : 0);
+/** Posted as shown: newest bank date, then newest entry by journal number (as an integer, never text), then payee, amount and id. */
+const presentOrder = (a: PostedRow, b: PostedRow): number =>
+  b.postedDate.localeCompare(a.postedDate) ||
+  compare(BigInt(b.journalNumber), BigInt(a.journalNumber)) ||
+  a.payee.localeCompare(b.payee) ||
+  compare(scaled(a.amount)!, scaled(b.amount)!) ||
+  a.rawTransactionId.localeCompare(b.rawTransactionId);
+
 type RawRead = {
   id: string;
   posted_date: string;
@@ -65,7 +74,16 @@ type RawRead = {
   entry_id: string | null;
 };
 
-const rawRead = (where: ReturnType<typeof sql>, limit: number) => sql`
+// Addendum 13: newest bank date first, then stored content only, so the same data lists in the same order whatever the row ids.
+const FOR_REVIEW_ORDER = sql`r.posted_date DESC, b.started_at ASC, r.payee ASC, r.amount ASC, r.id ASC`;
+/** Which posted rows are loaded, an entry's rows kept together at the cut. The order shown is presentOrder's, once the journal numbers are read. */
+const POSTED_ORDER = sql`r.posted_date DESC,
+  min(r.payee) OVER (PARTITION BY d.entry_id) ASC,
+  min(r.amount) OVER (PARTITION BY d.entry_id) ASC,
+  d.entry_id ASC,
+  r.payee ASC, r.amount ASC, r.id ASC`;
+
+const rawRead = (where: ReturnType<typeof sql>, order: ReturnType<typeof sql>, limit: number) => sql`
   SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, r.provider_txn_id, p.custodial_account_id,
          coalesce(c.name, p.name) AS account_name, c.account_type, c.institution, n.provider, ${iso('b.started_at')} AS imported_at,
          d.id AS draft_id, d.version, d.memo, d.entry_id
@@ -76,7 +94,7 @@ const rawRead = (where: ReturnType<typeof sql>, limit: number) => sql`
     LEFT JOIN public.custodial_account c ON c.entity_id = r.entity_id AND c.id = p.custodial_account_id
     LEFT JOIN public.draft d ON d.entity_id = r.entity_id AND d.raw_transaction_id = r.id
    WHERE ${where}
-   ORDER BY r.posted_date DESC, d.entry_id, r.id
+   ORDER BY ${order}
    LIMIT ${limit}`;
 
 const sourceOf = (r: RawRead) => ({ custodialAccountId: r.custodial_account_id, accountType: r.account_type, accountName: r.account_name, institution: r.institution ?? '', provider: r.provider });
@@ -96,7 +114,7 @@ export async function savedLines(tx: Tx, entityId: string, draftIds: readonly st
 }
 
 async function forReviewRows(tx: Tx, entityId: string, postable: readonly PostableAccount[]): Promise<ReviewRow[]> {
-  const raws = (await tx.execute<RawRead>(rawRead(sql`r.entity_id = ${entityId}::uuid AND r.status = 'unposted'`, FOR_REVIEW_LIMIT))).rows;
+  const raws = (await tx.execute<RawRead>(rawRead(sql`r.entity_id = ${entityId}::uuid AND r.status = 'unposted'`, FOR_REVIEW_ORDER, FOR_REVIEW_LIMIT))).rows;
   if (raws.length === 0) return [];
   const postableIds = new Set(postable.map((a) => a.id));
   const rules = await rulesOf(tx, entityId);
@@ -161,10 +179,10 @@ export async function memberNames(tx: Tx, entityId: string): Promise<Map<string,
 
 async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: string | undefined): Promise<PostedRow[]> {
   const base = sql`r.entity_id = ${entityId}::uuid AND r.status = 'posted' AND d.entry_id IS NOT NULL`;
-  const raws = (await tx.execute<RawRead>(rawRead(base, POSTED_LIMIT))).rows;
+  const raws = (await tx.execute<RawRead>(rawRead(base, POSTED_ORDER, POSTED_LIMIT))).rows;
   // P1: `focus` is a filter on this entity's posted rows. Anything else, a malformed id included, adds nothing.
   if (focus !== undefined && UUID.test(focus) && !raws.some((r) => r.id === focus.toLowerCase())) {
-    raws.push(...(await tx.execute<RawRead>(rawRead(sql`${base} AND r.id = ${focus}::uuid`, 1))).rows);
+    raws.push(...(await tx.execute<RawRead>(rawRead(sql`${base} AND r.id = ${focus}::uuid`, POSTED_ORDER, 1))).rows);
   }
   if (raws.length === 0) return [];
   const summaries = new Map((await entrySummaries(tx, entityId, [...new Set(raws.map((r) => r.entry_id!))])).map((e) => [e.id, e]));
@@ -188,13 +206,7 @@ async function postedRows(tx: Tx, entityId: string, manager: boolean, focus: str
       lines: e.lines,
     };
   });
-  // Newest bank date first; the rows of one entry sit together.
-  return rows.sort(
-    (a, b) =>
-      b.postedDate.localeCompare(a.postedDate) ||
-      Number(BigInt(b.journalNumber) - BigInt(a.journalNumber)) ||
-      a.rawTransactionId.localeCompare(b.rawTransactionId),
-  );
+  return rows.sort(presentOrder);
 }
 
 export async function reviewList(tx: Tx, entityId: string, opts: { posted?: string | undefined } = {}): Promise<ReviewList> {
