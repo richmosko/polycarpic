@@ -310,6 +310,35 @@ describe('removing a rule (D52)', () => {
   });
 });
 
+describe('each write route, each role (addendum 12, seceng condition 3)', () => {
+  type Case = { w: World; r: Raw; rule: Rule };
+  const ROUTES: [string, (c: Case, as: User) => ReturnType<typeof post>][] = [
+    ['drafts/post', (c, as) => post(c.w, as, { rows: [rowRef(c.r)], lines: [debit(c.w.expenses, '84.20')] })],
+    ['drafts/post-selected', (c, as) => postSelected(c.w, as, [byRule(c.r, c.rule)])],
+    ['PUT drafts/{id}', (c, as) => save(c.w, as, c.r, { draftVersion: 0, lines: [debit(c.w.suspense, '84.20')], memo: null })],
+    ['DELETE rules/{id}', (c, as) => removeRule(c.w, as, c.rule.id, c.rule.version)],
+  ];
+  const state = (w: World) => one(db, `SELECT concat_ws('/', (SELECT count(*) FROM public.journal_entry WHERE entity_id = '${w.e}'), (SELECT count(*) FROM public.draft WHERE entity_id = '${w.e}'),
+    (SELECT count(*) FROM public.draft_line WHERE entity_id = '${w.e}'), (SELECT count(*) FROM public.rule WHERE entity_id = '${w.e}'), (SELECT count(*) FROM public.raw_transaction WHERE entity_id = '${w.e}' AND status = 'posted'))`);
+  for (const [route, send] of ROUTES) {
+    it(`${route}: viewer 403 and non-member 404 with nothing written; manager and owner 200 [red if: the route's role answer differs]`, async () => {
+      const w = await world(db);
+      const rule = await ruleOf(w);
+      const c: Case = { w, r: raw(w), rule };
+      const before = state(w);
+      expect(refusal(await send(c, w.viewer))).toEqual(refused(403, 'forbidden'));
+      expect(refusal(await send(c, w.outsider))).toEqual(refused(404, 'not_found'));
+      expect(state(w)).toBe(before);
+      const asManager = await send(c, w.manager);
+      expect(asManager.status, asManager.text).toBe(200);
+      expect(state(w)).not.toBe(before);
+      const again = await world(db);
+      const asOwner = await send({ w: again, rule: await ruleOf(again), r: raw(again) }, again.owner);
+      expect(asOwner.status, asOwner.text).toBe(200);
+    });
+  }
+});
+
 describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () => {
   const MISSING = '00000000-0000-4000-8000-00000000dead';
   const calls = (w: World) => {

@@ -9,6 +9,7 @@ import { asWorker, enter, marked, seedGrant } from './helpers/job';
 import { ID, importFixture, must, psql, scratchEntity, seedAccount, seedBatch, seedConnection, seedRaw, type ImportFx } from './helpers/import';
 import { sessionWithHandle } from './helpers/handle';
 import { expectRefused } from './helpers/ledger';
+import { handPost, type World } from './helpers/posting';
 import { codeOf, fails, msgOf } from './helpers/second-step';
 
 let f: ImportFx;
@@ -56,6 +57,22 @@ const asJob = <T>(fn: (q: any) => Promise<T>, o: { entity?: string; conn?: strin
 /** A withSession for `uid` whose session has passed (or not) a step-up. */
 const web = <T>(uid: string, fn: (tx: any) => Promise<T>, fresh = true): Promise<T> => withSession(sessionWithHandle(db, uid, { fresh }).handle, fn);
 const wq = (tx: any, text: string, v: unknown[] = []) => f.q(tx, text, v);
+
+/** A bank transaction of C2 posted by its manager: its own custodial account and cash leg, the entry through @poly/ledger. */
+async function postedRow(): Promise<string> {
+  const custodial = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${E}', 'freeze', 'Bank Y', 'checking') RETURNING id`);
+  const chart = (no: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${E}' AND number = '${no}'`);
+  const cash = one(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id)
+    VALUES ('${E}', '9001', 'freeze cash', 'asset', 'debit', 'USD', '${chart('11')}', 'cash', '${custodial}') RETURNING id`);
+  const account = seedAccount(db, E, C2, 'freeze-1');
+  must(`UPDATE public.provider_account SET custodial_account_id = '${custodial}' WHERE id = '${account}'`, db);
+  const id = seedRaw(db, E, C2, B2, account, 0x7b)!;
+  const [date, amount] = must(`SELECT posted_date::text, amount::text FROM public.raw_transaction WHERE id = '${id}'`, db).rows[0] as [string, string];
+  const manager = { id: M, handle: sessionWithHandle(db, M).handle, name: 'manager' };
+  await handPost({ db, e: E } as World, manager, [{ id, date, amount, payee: '' }], [{ account: cash, amount }, { account: chart('5'), amount: amount.startsWith('-') ? amount.slice(1) : `-${amount}` }]);
+  expect(one(`SELECT status FROM public.raw_transaction WHERE id = '${id}'`), 'the fixture is posted').toBe('posted');
+  return id;
+}
 
 describe('K14 and RC11: under a job marker, six tenant tables refuse the worker (wrong build 7)', () => {
   const SIX = ['entity', 'membership', 'invitation', 'audit_event', 'notification', 'entity_type'];
@@ -159,11 +176,11 @@ describe('RC3 and the freeze: what the worker cannot change', () => {
     expect(await refusal(asJob((q) => q(`DELETE FROM public.raw_transaction WHERE id = $1`, [RAW1])))).toEqual(denied('raw_transaction'));
   });
   // Ruling 8.1 #6, second half: the trigger's own refusal, a separate layer from the grant. The owner (the superuser) holds the privilege, so only the trigger can refuse.
-  it('a posted row refuses UPDATE, DELETE and TRUNCATE through the trigger even for the table owner; the same UPDATE on a draft row succeeds [red if: the freeze trigger is missing]', () => {
-    const draft = one(`SELECT id FROM public.raw_transaction WHERE connection_id = '${C2}' LIMIT 1`);
-    const posted = must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, dedup_hash, status)
-      VALUES ('${E}', '${C2}', '${B2}', '${PA2}', DATE '2026-01-11', 3, 'USD', 'posted', '', decode(repeat('7b', 32), 'hex'), 'posted') RETURNING id`, db).rows[0]![0]!;
-    expect(must(`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${draft}'`, db).ok).toBe(true);
+  it('a posted row refuses UPDATE, DELETE and TRUNCATE through the trigger even for the table owner; the same UPDATE on an unposted row succeeds [red if: the freeze trigger is missing]', async () => {
+    const unposted = one(`SELECT id FROM public.raw_transaction WHERE connection_id = '${C2}' LIMIT 1`);
+    // POLY-191: a row is posted only by a journal entry (the database refuses a hand-set status), so this one is posted for real.
+    const posted = await postedRow();
+    expect(must(`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${unposted}'`, db).ok).toBe(true);
     // security-review.md @ 0721b030 B2: the code and the message, not "some SQLSTATE" (a refusal asserted only as "it fails" has hidden a broken guard before).
     for (const sql of [`UPDATE public.raw_transaction SET memo = 'edited' WHERE id = '${posted}'`, `DELETE FROM public.raw_transaction WHERE id = '${posted}'`]) {
       expectRefused(psql(sql, db), '42501', 'a posted raw transaction is frozen', sql);
