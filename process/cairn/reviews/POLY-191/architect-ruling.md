@@ -581,3 +581,23 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
   - A write inside a savepoint plus one outside it → +1.
   - Addendum 8's other version tests stand.
 - **Rule DELETE's body.** 200 with exactly `{}`, `Content-Type: application/json`. The client reloads the page data. Tests assert the status and the exact body.
+
+## Addendum 12: §4's G6 row, and the permission matrix
+
+- **§4's G6 row, corrected so that it agrees with RR5.** The row reads: G6 | `not_manager` | 42501 `new row violates row-level security policy for table "journal_entry"` (and the same for `"journal_line"`, `"draft"` and `"draft_line"`), and 23514 `posting date not allowed`.
+  - The stamp text `journal entries need a signed-in user` is struck from it. It belongs to no RR5 row. It is unmapped, so `journalRefusalGate` returns `null` for it, and the post answers `failed`, a 500 logged as `web.error` (RR5, Addendum 1). The same applies to `drafts need a signed-in user` and `rules need a signed-in user`.
+  - Backend's `journalRefusalGate` follows RR5, and qa's test, written from RR5, stands.
+  - RR5's G6 row gains `"draft_line"`, because a viewer's line insert is refused by row security.
+- **The permission matrix.** `packages/tenancy/permission-matrix.json` is the architect's, under POLY-191c, as §7 rules. The edit lands with this addendum.
+  - The matrix is per table and per action, not per route. Routes are covered by the route tests (§8, D13).
+  - In every probe, the outsider (a non-member) is denied by the harness's own rule. The rows:
+
+  | Row | Tables | viewer | manager | owner | Probe |
+  |---|---|---|---|---|---|
+  | `read-drafts-rules` (new) | draft, draft_line, rule | allow | allow | allow | `select id … where entity_id = :entity` on each |
+  | `draft-write` | draft, draft_line (added) | deny | allow | allow | `update public.draft set memo = memo …` (unposted); insert a `draft_line` (line_no 50, debit 1, no account) on the entity's unposted draft |
+  | `chart-rules-edit` | ledger_account, custodial_account, rule | deny | allow | allow | insert an `equals` rule onto account `5` from the entity's raw row |
+  | `rule-auto-post-opt-in` | rule | deny | allow | allow | stays inactive: `requires: ["app.set_rule_auto_post"]` |
+
+  - The matrix seed in `tests/db/helpers/matrix.ts` (qa) gives each entity a raw row, an unposted draft with one saved line, and a rule. The select probes need rows to count, and the update and insert probes need an unposted draft.
+  - seceng confirms the rows.

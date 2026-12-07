@@ -80,18 +80,62 @@
       "note": "viewer: own row; enforced by: SELECT policy on membership"
     },
     {
+      "id": "read-drafts-rules",
+      "action": "Read drafts, their saved lines and the entity's rules (For review)",
+      "tables": [
+        "public.draft",
+        "public.draft_line",
+        "public.rule"
+      ],
+      "cells": {
+        "viewer": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": [
+        {
+          "op": "select",
+          "table": "public.draft",
+          "sql": "select id from public.draft where entity_id = :entity"
+        },
+        {
+          "op": "select",
+          "table": "public.draft_line",
+          "sql": "select id from public.draft_line where entity_id = :entity"
+        },
+        {
+          "op": "select",
+          "table": "public.rule",
+          "sql": "select id from public.rule where entity_id = :entity"
+        }
+      ],
+      "note": "enforced by: SELECT policies draft_select, draft_line_select, rule_select: entity_id = any ((select app.visible_entities())). No raw payload is reachable through them (read-raw-payload)."
+    },
+    {
       "id": "draft-write",
       "action": "Create, edit or delete a draft; confirm a draft (post); reverse an entry",
       "tables": [
-        "public.draft"
+        "public.draft",
+        "public.draft_line"
       ],
       "cells": {
         "viewer": "deny",
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
-      "note": "enforced by: Per-command policies with WITH CHECK app.has_role(entity_id,'manager')"
+      "probe": [
+        {
+          "op": "update",
+          "table": "public.draft",
+          "sql": "update public.draft set memo = memo where entity_id = :entity and entry_id is null"
+        },
+        {
+          "op": "insert",
+          "table": "public.draft_line",
+          "sql": "insert into public.draft_line (entity_id, draft_id, line_no, side, amount) select :entity, d.id, 50, 'debit', 1 from public.draft d where d.entity_id = :entity and d.entry_id is null limit 1"
+        }
+      ],
+      "note": "enforced by: Per-command policies with WITH CHECK app.has_role(entity_id,'manager') on draft and draft_line. A posted draft and its lines are frozen (draft_90_frozen, draft_line_90_frozen)."
     },
     {
       "id": "chart-rules-edit",
@@ -106,7 +150,13 @@
         "manager": "allow",
         "owner": "allow"
       },
-      "probe": null,
+      "probe": [
+        {
+          "op": "insert",
+          "table": "public.rule",
+          "sql": "insert into public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) select :entity, 'equals', 'matrix probe', a.id, r.id from public.ledger_account a, public.raw_transaction r where a.entity_id = :entity and a.number = '5' and r.entity_id = :entity limit 1"
+        }
+      ],
       "note": "enforced by: As above. auto_post creation writes an audit_event."
     },
     {
@@ -267,6 +317,7 @@
     },
     {
       "id": "rule-auto-post-opt-in",
+      "requires": ["app.set_rule_auto_post"],
       "action": "Rule auto-post opt-in (opting in counts as confirmation)",
       "tables": [
         "public.rule"
