@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { fail, openSuper, expectRefused, runAs } from './helpers/ledger';
 import { must, psql } from './helpers/pg';
-import { count, custodialOf, draftOf, entry, handDraft, handPost, legs, asUser, one, providerAccountOf, raw, statusOf, world, type World } from './helpers/posting';
+import { cardWith, count, custodialOf,draftOf, entry, handDraft, handPost, legs, asUser, one, providerAccountOf, raw, statusOf, world, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
 import { postEntry } from '../../packages/ledger/src/index.ts';
 
@@ -80,6 +80,30 @@ describe('G5: the bank lines are the bank transactions, one each (D12 re-issued,
     const r = raw(w, { providerAccount: pa, amount: '-12.00' });
     await handPost(w, w.manager, [r], [{ account: card.account!, amount: '-12.00' }, { account: w.expenses, amount: '12.00' }]);
     expect(statusOf(db, r.id)).toBe('posted');
+  });
+});
+
+describe('a card has a locked leg only when it has exactly one liability account (addendum 12, seceng condition 4 a, c, d)', () => {
+  const entries = () => count(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${w.e}'`);
+  const bank = (account: string) => [{ account, amount: '-12.00' }, { account: w.expenses, amount: '12.00' }];
+  const noLeg = async (r: Awaited<ReturnType<typeof cardWith>>['r'], lines: { account: string; amount: string }[]) => {
+    const before = entries();
+    const f = await fail(handPost(w, w.manager, [r], lines));
+    expect([f.code, f.message]).toEqual(['23514', `raw transaction ${r.id} has no custodial account`]);
+    expect([statusOf(db, r.id), draftOf(db, r.id), entries()]).toEqual(['unposted', null, before]);
+  };
+  it('(a) two liability accounts: a bank line on the first and a bank line on the second are both refused [red if: the lookup picks one by LIMIT 1 or by order, or matches either]', async () => {
+    const card = await cardWith(w, 2);
+    for (const account of card.accounts) await noLeg(card.r, bank(account));
+  });
+  it('(c) no liability account: refused with the same text [red if: the missing leg is reported as a mismatch, or the row posts without a bank line]', async () => {
+    const card = await cardWith(w, 0);
+    await noLeg(card.r, [{ account: w.income, amount: '-12.00' }, { account: w.expenses, amount: '12.00' }]);
+  });
+  it('(d) exactly one liability account posts [red if: the count refuses every card]', async () => {
+    const card = await cardWith(w, 1);
+    await handPost(w, w.manager, [card.r], bank(card.accounts[0]!));
+    expect(statusOf(db, card.r.id)).toBe('posted');
   });
 });
 

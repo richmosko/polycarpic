@@ -60,6 +60,25 @@ export function providerAccountOf(db: string, e: string, connection: string, cus
     VALUES ('${e}', '${connection}', ${q(ref)}, ${q(`Acct ${ref}`)}, ${q(custodial)}) RETURNING id`);
 }
 
+/** A credit card with this many liability sub-accounts (the product makes one; 0 and 2 are reachable only through the database) and one bank transaction on it. */
+export async function cardWith(w: World, liabilities: 0 | 1 | 2): Promise<{ custodial: string; accounts: string[]; r: Raw }> {
+  let custodial: string;
+  const accounts: string[] = [];
+  if (liabilities === 0) {
+    custodial = one(w.db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${w.e}', 'bare card', 'Card Co', 'credit_card') RETURNING id`);
+  } else {
+    const card = await custodialOf(w.db, w.e, w.owner.handle, 'credit_card', `Card ${liabilities}`);
+    custodial = card.custodial;
+    accounts.push(card.account!);
+    if (liabilities === 2) {
+      accounts.push(one(w.db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
+        SELECT entity_id, number || '9', 'second card leg', class, normal_side, currency, parent_id, custodial_account_id FROM public.ledger_account WHERE id = '${card.account}' RETURNING id`));
+    }
+  }
+  expect(count(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}' AND custodial_account_id = '${custodial}' AND class = 'liability'`), 'the fixture').toBe(liabilities);
+  return { custodial, accounts, r: raw(w, { amount: '-12.00', providerAccount: providerAccountOf(w.db, w.e, w.connection, custodial, `card-${custodial}`) }) };
+}
+
 export async function world(db: string): Promise<World> {
   const tag = Math.random().toString(36).slice(2, 8);
   const owner = signedIn(db, { name: `Olive Owner-${tag}` });

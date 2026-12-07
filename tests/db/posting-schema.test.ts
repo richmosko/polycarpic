@@ -46,10 +46,8 @@ describe('shape', () => {
     expect(rows(`SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
       WHERE d.adrelid = 'public.raw_transaction'::regclass AND a.attname = 'status'`)).toEqual([["'unposted'::text"]]);
   });
-  it('the card leg is single-valued: a unique partial index on ledger_account (custodial_account_id) for liabilities (ruling §2)', () => {
-    const def = rows(`SELECT indexdef FROM pg_indexes WHERE indexname = 'ledger_account_custodial_liability_key'`)[0]?.[0] ?? '';
-    expect(def).toMatch(/^CREATE UNIQUE INDEX .* ON public\.ledger_account USING btree \(custodial_account_id\) WHERE/);
-    expect(def).toContain("class = 'liability'::text");
+  it('no unique index limits a card to one liability account: addendum 12 withdrew it (POLY-108 sub-accounts may repeat)', () => {
+    expect(rows(`SELECT indexname FROM pg_indexes WHERE indexname = 'ledger_account_custodial_liability_key'`)).toEqual([]);
   });
 });
 

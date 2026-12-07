@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, must, psql } from './pg';
+import { seedRaw } from './import';
 
 export type Cell = 'allow' | 'deny' | 'own';
 export type Actor = 'viewer' | 'manager' | 'owner' | 'outsider';
@@ -118,19 +119,35 @@ export function coverageGaps(db: string, rows: MatrixRow[], unlisted: { table: s
 }
 
 // ---- probe runner ------------------------------------------------------------------------------------------------
-export type Fixture = { users: Record<Actor, string>; entity: string; otherEntity: string };
-const NAMES = ['entity', 'other_entity', 'actor', 'owner', 'manager', 'viewer', 'outsider'] as const;
+export type Fixture = { users: Record<Actor, string>; entity: string; otherEntity: string; posting?: Posting };
+const NAMES = ['entity', 'other_entity', 'actor', 'owner', 'manager', 'viewer', 'outsider', 'draft', 'rule', 'account', 'raw_no_draft', 'raw'] as const;
+
+/** The ids the draft and rule probes bind (POLY-191 addendum 12, seceng conditions 1 and 2), so an outsider's denial is a write policy's. */
+export type Posting = { draft: string; rule: string; account: string; raw: string; raw_no_draft: string };
+type Seeder = { db: string; entity: string; writer: string; connection: string; batch: string; account: string; hash: number; tenant: (uid: string, fn: (tx: any) => Promise<any>) => Promise<any>; q: (tx: any, text: string, p?: unknown[]) => Promise<any[]> };
+/** One entity's posting rows: a drafted raw row with one saved line, a rule from it, and a raw row with no draft. */
+export async function seedPosting(s: Seeder): Promise<Posting> {
+  const raw = seedRaw(s.db, s.entity, s.connection, s.batch, s.account, s.hash)!;
+  const raw_no_draft = seedRaw(s.db, s.entity, s.connection, s.batch, s.account, s.hash + 1)!;
+  return s.tenant(s.writer, async (tx) => {
+    const draft = (await s.q(tx, `INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [s.entity, raw]))[0].id;
+    const account = (await s.q(tx, `SELECT id FROM public.ledger_account WHERE entity_id = $1 AND number = '5'`, [s.entity]))[0].id;
+    await s.q(tx, `INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 1)`, [s.entity, draft, account]);
+    const rule = (await s.q(tx, `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', 'matrix payee', $2, $3) RETURNING id`, [s.entity, account, raw]))[0].id;
+    return { draft, rule, account, raw, raw_no_draft };
+  });
+}
 
 /** Bind :names to $n in order of appearance. */
 export function bind(sql: string, fx: Fixture, actor: string): { text: string; params: string[] } {
   const params: string[] = [];
-  const val: Record<string, string> = { entity: fx.entity, other_entity: fx.otherEntity, actor, ...fx.users };
+  const val: Record<string, string> = { entity: fx.entity, other_entity: fx.otherEntity, actor, ...fx.users, ...fx.posting };
   const text = sql.replace(new RegExp(`:(${NAMES.join('|')})\\b`, 'g'), (_m, n: string) => { params.push(val[n]); return `$${params.length}::uuid`; });
   return { text, params };
 }
 /** The same sql with literals, for the superuser count. */
 export function literal(sql: string, fx: Fixture, actor: string): string {
-  const val: Record<string, string> = { entity: fx.entity, other_entity: fx.otherEntity, actor, ...fx.users };
+  const val: Record<string, string> = { entity: fx.entity, other_entity: fx.otherEntity, actor, ...fx.users, ...fx.posting };
   return sql.replace(new RegExp(`:(${NAMES.join('|')})\\b`, 'g'), (_m, n: string) => `'${val[n]}'::uuid`);
 }
 export const superCount = (db: string, sql: string, fx: Fixture, actor: string): number =>

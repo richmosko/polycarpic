@@ -5,7 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { REAL_MIGRATIONS, dbEnv, freshDb, migrateCli } from './helpers/api';
 import { crossTenantRows } from './helpers/cross-tenant';
-import { activeRows, checkProbe, loadMatrix, runAs, runnableEntries, type Actor, type Fixture } from './helpers/matrix';
+import { activeRows, checkProbe, loadMatrix, runAs, runnableEntries, seedPosting, type Actor, type Fixture, type Posting } from './helpers/matrix';
+let posting: Posting;
 import { must, psql, url } from './helpers/pg';
 import { pgmod } from './helpers/second-step';
 import { ID, seedTenancy, type Seed } from './helpers/tenancy';
@@ -83,19 +84,11 @@ beforeAll(async () => {
   const batch = seedBatch(db, E, conn);
   const rawId = seedRaw(db, E, conn, batch, acct, 1);
   must(`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) VALUES ('${rawId}', '${E}', '{"k":1}'::jsonb)`, db);
-  // POLY-191: a draft, one of its lines and a rule in E and in F, written by that entity's own member, so the draft and rule probes
-  // read rows that exist. E's first raw row above stays without a draft, for the insert probe.
+  // POLY-191 (addendum 12): E and F each hold a drafted raw row with one saved line, a rule, and a raw row with no draft. The owner of
+  // each writes them: a rule leaves an audit_event its creator can read, and the manager of E must read none.
+  posting = await seedPosting({ db, entity: E, writer: ID.owner, connection: conn, batch, account: acct, hash: 2, tenant, q });
   const other = seedConnection(db, F, ID.outsider);
-  const books: [string, string, string, string, string][] = [[E, ID.manager, conn, batch, acct], [F, ID.outsider, other, seedBatch(db, F, other), seedAccount(db, F, other, 'tenancy-2')]];
-  for (const [entity, member, connection, itsBatch, account] of books) {
-    const drafted = seedRaw(db, entity, connection, itsBatch, account, entity === E ? 2 : 3);
-    await tenant(member, async (tx) => {
-      const draft = (await q(tx, `INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [entity, drafted]))[0].id;
-      const expenses = (await q(tx, `SELECT id FROM public.ledger_account WHERE entity_id = $1 AND number = '5'`, [entity]))[0].id;
-      await q(tx, `INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 1)`, [entity, draft, expenses]);
-      await q(tx, `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', 'tenancy payee', $2, $3)`, [entity, expenses, drafted]);
-    });
-  }
+  await seedPosting({ db, entity: F, writer: ID.outsider, connection: other, batch: seedBatch(db, F, other), account: seedAccount(db, F, other, 'tenancy-2'), hash: 4, tenant, q });
 });
 afterAll(async () => { await st?.close?.(); });
 
@@ -458,7 +451,7 @@ describe('workers (ruling R4)', () => {
 });
 
 describe('the §4.2.1 matrix rows for these tables (criterion 6), probed as four actors each', () => {
-  const fx = (): Fixture => ({ users: S.users, entity: S.entity, otherEntity: S.otherEntity });
+  const fx = (): Fixture => ({ users: S.users, entity: S.entity, otherEntity: S.otherEntity, posting });
   const probeAll = async () => {
     const { rows } = loadMatrix();
     const { active } = activeRows(db, rows);

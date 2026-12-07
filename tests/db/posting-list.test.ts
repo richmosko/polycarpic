@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
-import { asUser, count, credit, custodialOf, debit, draftOf, entry, handPost, legs, one, post, postSelected, providerAccountOf, raw, rowRef, save, world, type Raw, type User, type World } from './helpers/posting';
+import { asUser, cardWith, count,credit, custodialOf, debit, draftOf, entry, handPost, legs, one, post, postSelected, providerAccountOf, raw, rowRef, save, world, type Raw, type User, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
 
 let db: string;
@@ -31,6 +31,30 @@ async function load(w: World, as: As, o: { posted?: string; entity?: string | nu
   });
   return data.review === null ? null : await data.review; // it may be streamed (design state #loading)
 }
+describe('a card without exactly one liability account (addendum 12, seceng condition 4 b, c, d)', () => {
+  for (const liabilities of [2, 0] as const) {
+    it(`${liabilities} liability accounts: loads unmapped_account, no locked leg, and the dialog post answers 422 G5 with nothing written [red if: the web lookup returns one of them]`, async () => {
+      const { lockedLegAccounts } = await import('../../packages/ledger/src/index.ts');
+      const w = await world(db);
+      const card = await cardWith(w, liabilities);
+      const row = rowOf(await load(w, 'manager'), card.r);
+      expect([row.blocked, row.ready, row.lockedAccount]).toEqual(['unmapped_account', false, null]);
+      expect(await asUser(w.manager, async (_q, tx) => (await lockedLegAccounts(tx, w.e, [card.custodial])).get(card.custodial) ?? null)).toBeNull();
+      const a = await post(w, w.manager, { rows: [rowRef(card.r)], lines: [debit(w.expenses, '12.00')] });
+      expect([a.status, a.body], a.text).toEqual([422, { code: 'gate_failed', gate: 'G5' }]);
+      expect([draftOf(db, card.r.id), count(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${w.e}'`), one(db, `SELECT status FROM public.raw_transaction WHERE id = '${card.r.id}'`)]).toEqual([null, 0, 'unposted']);
+    });
+  }
+  it('exactly one: loads with that account as the locked leg and posts [red if: every card is held back]', async () => {
+    const w = await world(db);
+    const card = await cardWith(w, 1);
+    const row = rowOf(await load(w, 'manager'), card.r);
+    expect([row.blocked, row.lockedAccount?.accountId]).toEqual([null, card.accounts[0]]);
+    const a = await post(w, w.manager, { rows: [rowRef(card.r)], lines: [debit(w.expenses, '12.00')] });
+    expect(a.status, a.text).toBe(200);
+  });
+});
+
 const rowOf = (review: any, r: Raw) => review.forReview.find((x: any) => x.rawTransactionId === r.id);
 const postedOf = (review: any, r: Raw) => review.posted.find((x: any) => x.rawTransactionId === r.id);
 async function ruleOf(w: World, pattern: string, account: string, o: { kind?: string; source?: Raw } = {}): Promise<string> {
