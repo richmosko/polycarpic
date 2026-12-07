@@ -64,9 +64,14 @@ chrome = spawn(chromePath, [
   `--user-data-dir=${userDataDir}`, "--remote-debugging-port=0", "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] });
 
+// A cold Chrome on a loaded CI runner has taken more than 20 s to open its endpoint (POLY-189 item 9), so the wait is a minute.
+// PRINT_PDF_DEVTOOLS_WAIT_MS overrides it. A timeout shows the end of what Chrome wrote, so the next one can be diagnosed.
+const DEVTOOLS_WAIT_MS = Number(process.env.PRINT_PDF_DEVTOOLS_WAIT_MS) || 60000;
 const wsUrl = await new Promise((resolve, reject) => {
   let buf = "";
-  const to = setTimeout(() => reject(new Error("timeout waiting for DevTools endpoint")), 20000);
+  const to = setTimeout(() => reject(new Error(
+    `timeout waiting for DevTools endpoint after ${DEVTOOLS_WAIT_MS} ms; chrome wrote: ${buf.slice(-2000).trim() || "(nothing)"}`,
+  )), DEVTOOLS_WAIT_MS);
   chrome.stderr.on("data", (d) => {
     buf += d.toString();
     const m = buf.match(/ws:\/\/[^\s]+\/devtools\/browser\/[a-f0-9-]+/);
