@@ -528,3 +528,12 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
   - **When it is null:** the source row is unreadable under the reader's RLS, or its payee cleans to empty. It cannot be gone while the rule exists. `source_raw_transaction_id` is NOT NULL with `rule_source_raw_fk` (§2), and raw rows are deleted only by an entity purge, which removes the entity's rules with them. The left join still treats a missing row as null.
   - **On screen:** "Rule: Blue Bottle Coffee" from `displayName`; when it is null, the designer's fallback, the lower-cased `pattern` as stored, in quotes ("Rule: “blue bottle coffee”").
   - `pattern` stays in `RuleRef`.
+
+## Addendum 9: two more `@poly/ledger` exports (backend-lead's layout)
+
+`@poly/ledger` exports exactly §4's three reads plus these two, and `packages/ledger/src/index.test.ts` pins all five.
+- **`accountPaths(tx, entityId, accountIds: string[]) → Promise<Map<string, string>>`**: account id → `path` (Addendum 7's format) for the given ids, read under the caller's RLS within `entityId`. An id that is unknown or another entity's is absent from the map, never an error. It gives the bank lines' paths (`lockedAccount.path`) and the paths of `LineDTO` and `RuleRef`.
+- **`journalRefusalGate(err: unknown) → {gate: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6', code: string} | null`**: the RR5 rows whose text or constraint belongs to `journal_entry`, `journal_line` or `check_import_entry`. It lives in the ledger because the journal-SQL lint keeps those texts there.
+  - It matches by SQLSTATE plus exact text, or by constraint name, as RR5 does. Anything else returns `null`, which the caller treats as `failed` (500, `web.error`).
+  - RR5's other rows (draft, draft_line, rule) map in `@poly/posting`.
+  - Tests: each mapped row gives its gate and code; an unlisted 42501 or 23514 gives `null`.
