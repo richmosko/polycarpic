@@ -360,7 +360,9 @@ is still above 1.25×, the ruling reopens once more, with the per-statement form
 - T11: the catalog list of bodies reading `second_step_at` becomes 13, with `has_role` added.
 - The equivalence test (new, qa, `tests/db/per-entity-lock.test.ts`): `has_role(e, r)` equals `EXISTS(seat at ≥ r) AND NOT
   seat_locked(e, caller)` over enrolled, unenrolled-exempt, unenrolled-shared and reset callers, for every role. It is red on a fast path
-  that tests `IS NULL`, or one that skips `reset_pending`.
+  that tests `IS NULL`, or one that skips `reset_pending`. It also covers an enrolled caller who has a `reset_code` row (a fixture
+  outside the invariant), so a later change to `seat_locked`'s branch order turns it red. T11 names `has_role` among the 13.
+- Comments: the `has_role` and `seat_locked` bodies each carry one line naming the other and the equivalence test.
 - Mutants:
   - `has_role` with the lock arm removed: red.
   - the fast path always true: red.
@@ -372,3 +374,7 @@ is still above 1.25×, the ruling reopens once more, with the per-statement form
 - backend-lead: the two statements in `0043`, plus the T11 catalog count in gate-check if it pins one.
 - qa: the equivalence test first, red against a planted wrong fast path, then the re-runs.
 - architect: ARCH's "an enrolled caller pays one primary-key read" line, after the measurement.
+
+seceng-166 agrees to AF1 and AF2 (2026-12-07): AF1 gives the same answer for every input, and AF2 equals AD1. Its two conditions are
+written in above: the equivalence test covers an enrolled caller with a reset row and T11 names `has_role`, and the two bodies carry
+the cross-comments. The read is live and nothing is cached.
