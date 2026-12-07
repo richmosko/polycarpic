@@ -107,3 +107,24 @@ Conditions:
    | `drafts/post`, `drafts/post-selected`, `PUT drafts/{id}`, `DELETE rules/{id}` | 403 `forbidden`, nothing written | 404 `not_found`, nothing written | 200 | 200 |
 
    The page load is tested too. A viewer gets `canPost: false` and `accounts: []`, with D54's posted-by shape. A non-member gets no `data.review` rows for that entity. Each D25 test names its route.
+
+**Addendum 12, second part (9fc18961 on origin, the same content as 1bb9b4ba; the liability index withdrawn): confirmed, with condition 4**
+A counted lookup that fails closed in both places meets D12.
+- **Why.** D12 needs the locked leg to be one account, chosen by the data and never by the build. "Exactly one, else none" gives that without the index.
+- **The database is the authority.** If the screen and the database disagree, the post is either refused, or merely held back:
+  - **web finds one, database finds two:** G5 at COMMIT, no entry;
+  - **web finds two, database finds one:** the row shows as blocked when it could post. That costs availability only.
+- **The second liability sub-account cannot be used as a bank leg either.** It carries the custodial account's id, so RR1 refuses it as a manager's line.
+- **Wrong builds:**
+  - `LIMIT 1`, or an ORDER BY, in `check_import_entry`, which posts against whichever of two accounts the plan returns;
+  - a count with a predicate the other side lacks, so the two sides count different rows;
+  - a web lookup that returns one of two.
+
+Condition 4: **one predicate, tested so a pick cannot pass.**
+- Both `lockedLegAccounts` and `check_import_entry` count exactly `entity_id = E AND custodial_account_id = C AND class = 'liability'`, with no other filter, and use the leg only when `count(*) = 1`.
+- **Tests:**
+  - (a) As owner, add a second liability sub-account under a card. Then a manager's bank line on the first account, posted through the database with the app's checks absent, fails at COMMIT with `raw transaction % has no custodial account`. A bank line on the second account fails the same way. With both cases, a `LIMIT 1` build passes one of them, so this test bites.
+  - (b) The same card loads `blocked: 'unmapped_account'`, and `lockedLegAccounts` returns no entry for it, never one of the two. A dialog post gives 422 G5 and writes no entry; the raw row stays unposted.
+  - (c) A card with no liability sub-account behaves the same as (a) and (b).
+  - (d) A card with exactly one liability sub-account posts as before.
+  - (e) `custodial-ledger.test.ts:154` stands unchanged.
