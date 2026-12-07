@@ -537,3 +537,20 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
   - It matches by SQLSTATE plus exact text, or by constraint name, as RR5 does. Anything else returns `null`, which the caller treats as `failed` (500, `web.error`).
   - RR5's other rows (draft, draft_line, rule) map in `@poly/posting`.
   - Tests: each mapped row gives its gate and code; an unlisted 42501 or 23514 gives `null`.
+
+## Addendum 10: the account type, and why a row cannot post
+
+- **`ReviewRow.source` and `PostedRow.source` gain `accountType`.** Its value is the custodial account's `account_type` exactly as stored (0035's `custodial_account_account_type_check`): `'checking' | 'savings' | 'brokerage' | 'crypto_wallet' | 'credit_card' | 'tax_authority'`, or `null` when the provider account is mapped to no custodial account.
+  - It is a column every reader already reads: `poly_app` has SELECT on all of `custodial_account` (0036:10) under `custodial_account_select`, which is viewer and up (`visible_entities`). The custodial-accounts page shows it today.
+  - It adds no grant, policy or definer.
+- **`ReviewRow` gains `blocked: 'unmapped_account' | 'unsupported_account' | null`,** computed by the server from the same §2 locked-leg lookup that `lockedLegAccounts` and the trigger use. The screen never derives it.
+  - `unmapped_account`: `source.custodialAccountId` is null.
+  - `unsupported_account`: the type has no locked leg (`crypto_wallet`, `tax_authority`).
+  - `null`: `lockedAccount` is set.
+  - A blocked row is Review only, and it is never `ready`. Its checks list carries G5 with the same code. The server refuses a post of it with 422 `{code: 'gate_failed', gate: 'G5'}`, and Post selected answers `needs_review` with that code.
+  - The screen picks the designer's text from `blocked` and then `source.accountType` ("Transactions from a crypto wallet can't be posted here.", "…from a tax authority account…"). "Can't be posted yet." remains only for a `blocked` value the screen does not know.
+- Tests:
+  - a crypto_wallet row and a tax_authority row each load with `blocked: 'unsupported_account'` and their `accountType`;
+  - an unmapped row loads with `blocked: 'unmapped_account'` and `accountType: null`;
+  - a viewer gets the same two fields;
+  - posting either kind gives G5 with its code.
