@@ -77,3 +77,12 @@ Read at f24963a7: `architect-ruling.md` (76487139) against `seceng-conditions.md
 - **(c)** G5 `not_cents` is accepted. A sub-cent raw amount would otherwise be shown rounded by `money` and posted unrounded.
 - **(d)** The saved basis is `line`, a single `ManagerLine`. The singular makes Q6 = A structural: a multi-line basis cannot be expressed. It must equal the one stored line exactly. My D36 and D60 text "`lines` with exactly one" reads as `line`.
 - Inline Post now uses the dialog route with the row's one displayed line. That still posts exactly what was shown. Staleness is `draftVersion`, the rate is the dialog's 60 a minute, and a crafted request posts only lines its sender supplied, so Q6 = A's concern (lines posted unseen) does not arise.
+
+**Confirmed at 986613be** (ruling addenda 8, 9 and 10; seceng, 2026-12-06), with one condition:
+1. **The xmin skip suppresses only the version increment.** `draft_10_stamp` stamps `actor_kind` and `actor_id` on every UPDATE that leaves `entry_id` unchanged, whether or not the bump is skipped. The actor then never depends on which identity wrote the row first in a transaction. Test: in one transaction, two writes to a draft leave `version` +1 and the actor of the second write.
+
+Read, with nothing further:
+- **Addendum 8.** The inline-Post basis, the 200 on rule DELETE, the single `line`, the per-address limits and B's rules (never under, over is acceptable, D60 never bumps, the fault test) are as answered. The rule basis carries `accountId`, so D37 compares the account too. `rule_20_version` is invoker and ENABLE ALWAYS. `displayName` is read under the reader's RLS, from the same cleaned `payee` a viewer already gets, and its quoted-pattern fallback is D31-checked text.
+- **Addendum 9.** `accountPaths` is RLS-bound, and it drops unknown or foreign ids silently. `journalRefusalGate` maps only by SQLSTATE plus exact text, or by constraint name. Its `null` becomes 500 `failed`, and the database text never reaches the client (RR5).
+- **Addendum 10.** `accountType` is a column viewers already read: no grant, policy or definer. `blocked` is a hint computed by the server. The post route re-derives G5 itself, with the trigger as the backstop.
+- **Residual, accepted, not a condition.** A 32-bit `xmin` equal to the current transaction id by wraparound could skip one bump. That needs a draft row untouched for about 2^32 transactions and an exact match. No client can steer it, and D34's other checks still apply.
