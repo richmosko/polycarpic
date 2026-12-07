@@ -100,7 +100,7 @@
   <div role="note" class="bg-secondary text-secondary-foreground mb-4 flex flex-wrap items-center gap-2 rounded-md px-4 py-2.5 text-[13px]">
     <Icon name="shield" class="size-4 shrink-0" />
     <span class="min-w-0 flex-1 basis-60"><strong>{bannerLead(locked)}</strong> {bannerBody(locked)}</span>
-    <button type="button" aria-haspopup="dialog" onclick={(e) => openSetUp(e.currentTarget)} class="bg-primary text-primary-foreground focus-visible:ring-ring shrink-0 rounded-md px-3 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none max-md:min-h-11">Set up multi-factor authentication</button>
+    <button type="button" aria-haspopup="dialog" onclick={(e) => openSetUp(e.currentTarget)} class="bg-primary text-primary-foreground focus-visible:ring-ring shrink-0 rounded-md px-3 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none max-md:ml-6 max-md:min-h-11">Set up multi-factor authentication</button>
   </div>
 {:else if data.secondStepOff}
   <div role="note" class="bg-secondary text-secondary-foreground mb-4 flex flex-wrap items-center gap-2 rounded-md px-4 py-2.5 text-[13px]">

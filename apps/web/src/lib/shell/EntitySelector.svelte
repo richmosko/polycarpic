@@ -72,7 +72,7 @@
         sideOffset={6}
         collisionPadding={12}
         aria-label="Entities"
-        class="bg-popover text-popover-foreground border-popover-border z-30 max-h-[70svh] w-[260px] overflow-y-auto rounded-md border p-1.5 shadow-lg max-md:w-[calc(100vw-24px)] max-md:max-h-[calc(100svh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-80px)] max-md:rounded-lg"
+        class="bg-popover text-popover-foreground border-popover-border z-30 max-h-[70svh] {locked > 0 ? 'w-[300px]' : 'w-[260px]'} overflow-y-auto rounded-md border p-1.5 shadow-lg max-md:w-[calc(100vw-24px)] max-md:max-h-[calc(100svh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-80px)] max-md:rounded-lg"
       >
         <DropdownMenu.RadioGroup value={current ?? ''}>
           {#each entities as entity (entity.id)}
