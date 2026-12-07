@@ -11,7 +11,7 @@ labels: [ledger, db, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 SECURITY C-24 / ARCH §3.2.9 (Principal P4, 2026-11-07): journal_chain written at commit by the deferred app.chain_entry() trigger under the counter lock, the late-line guard, a pinned and versioned canonical encoding, and the weekly per-entity verifier whose break is SEV1. It exposes the head the export carries.
@@ -71,3 +71,11 @@ Lead decisions on the ruling's open points (`reviews/POLY-109/architect-ruling.m
 - **P2:** the status item `infra/ops/status/10_ledger.py` ships in this loop; the alert half is deferred to POLY-103 (DECISIONS 2026-12-07, second entry).
 - **P3 decided:** showing the `ledger.chain_break` notification in the app is a follow-up, filed on POLY-189 after the merge and built design-first. Reason: a new user-facing state needs the designer before a build, and the owners' mail and the operator's mail already carry the SEV1. This loop writes the row and tests that it is written.
 - **P4:** the two provision commands on staging are the Principal's to run before the merge; the merge waits for them. The lead hands over a complete runbook when the build is green.
+
+### @team-lead — 2026-12-07
+
+**Ruling frozen at ce0af678** (`reviews/POLY-109/architect-ruling.md`), confirmed unconditional by seceng at 96ad72c5 (`seceng-ruling-review.md`, "Confirmation @ ce0af678"). All of R1–R10 adopted. Further changes arrive only as numbered addenda pushed before they are built or tested.
+
+- **Addendum 1 (seceng's correction, in its confirmation):** §14.16 as written cannot reach the postcondition. With `journal_entry_journal_select` dropped, the step-3 check fires its `(counter)` text first: qa asserts that text there, and adds a case that drops `journal_chain_journal_select` to reach `chain backfill: the chain does not cover the ledger` (23514).
+- **Not gating, for devops:** run the worker's check-config before migrate if the deployer allows it, so a bad `OPERATOR_ALERT_EMAIL` stops the deploy before 0042 is applied. seceng's finding is that 0042 applied under the previous image is safe (the triggers live in the database).
+- **To file on POLY-189 after the merge:** seceng's N1 (the `app.sign_in_record` and `app.tx_identity` guards are plain ENABLE, so replica mode skips them and the drill does not check them), and P3 (showing the chain-break notice in the app, design-first).
