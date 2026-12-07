@@ -378,3 +378,56 @@ is still above 1.25×, the ruling reopens once more, with the per-statement form
 seceng-166 agrees to AF1 and AF2 (2026-12-07): AF1 gives the same answer for every input, and AF2 equals AD1. Its two conditions are
 written in above: the equivalence test covers an enrolled caller with a reset row and T11 names `has_role`, and the two bodies carry
 the cross-comments. The read is live and nothing is cached.
+
+## Addendum 6 — §6 settled: the owner read once per statement (supersedes Addendum 5's AF1 and AF2)
+
+Measured by qa @ f08d2a72 (hot-path.md, three rounds, ratio to 0042, (a)/(b)/(c)):
+
+| Form | (a) | (b) | (c) |
+|---|---|---|---|
+| AF1 + AF2 (Addendum 5, built) | 1.45 | 1.20 | 1.01 |
+| C1 (the user row joined inside `has_role`) | 1.47 | 1.19 | 1.0 |
+| **C2, `has_role` as R2** | **0.045** | **1.17** | **1.0** |
+| C2, keeping AF1 | 0.045 | 1.14 | 1.0 |
+
+**AG1 — `has_role` back to R2 as first built.** AF1 is removed: it gained 0.03 on (b), and it was the one copy of `seat_locked`'s
+first branch. T11 stays at the 12 bodies of §5, and seceng's conditions on Addendum 5 lapse with AF1.
+
+**AG2 — `app.role_entities(p_role text) RETURNS uuid[]`**, `LANGUAGE sql STABLE SECURITY DEFINER`, owner `poly_authz`,
+`SET search_path = ''`, EXECUTE `poly_app` only. Body: `coalesce(array_agg(m.entity_id), '{}')` over `membership m` where
+`m.user_id = app.current_user_id()`, rank ≥ `p_role` (`has_role`'s CASE), `has_role`'s `job_entity_id` rule, and
+`NOT app.seat_locked(m.entity_id, m.user_id)`. It is the set form of `has_role`, as `visible_entities` is of viewer. It shows the
+caller only their own unlocked entity ids, which `visible_entities` already does. It gets an entry in `definers.json` and a row in
+the catalog pin of `poly_app`'s set.
+
+**AG3 — `audit_event_select`** `FOR SELECT TO poly_app USING (entity_id = ANY (((SELECT app.role_entities('owner')))::uuid[]) OR
+(actor_user_id = app.current_user_id() AND (entity_id IS NULL OR NOT app.seat_locked_self(entity_id))))`. The cast is needed, or
+the policy fails with 42883. This gives the same rows as AD1: the array holds exactly the entities where `has_role(e, 'owner')` is
+true. The owner arm is one InitPlan per statement.
+
+**Live reads.** Each statement evaluates the array afresh; nothing is cached and the flag on the marker is not used. A statement
+after enrolment, or after a reset, in the same transaction sees the new state.
+
+**Unmeasured.** A caller's own actor rows on entities they do not own still call `seat_locked_self` once per row. They are bounded
+by the user's own actions.
+
+**In use.** No screen, route or job reads `audit_event` through `audit_event_select` today: no file under `packages/` or `apps/`
+names the table outside schema and tests [code]. The holds (0021, 0027) and the verifier (0042) read it as `poly_govern` and
+`poly_verify` under their own policies. A future activity screen is the first reader. Row counts per entity are not known.
+
+**Re-run:**
+- T20 and T22, plus T22's catalog pin with `role_entities` added.
+- AG-eq (new, qa, `tests/db/per-entity-lock.test.ts`): `e = ANY(role_entities(r))` equals `has_role(e, r)` for every role, over
+  enrolled, unenrolled-exempt, unenrolled-shared and reset callers, and under a job marker.
+- T-audit (new): a locked owner reads 0 `audit_event` rows that others wrote on the locked entity, and all of them once enrolled.
+- Mutants:
+  - `role_entities` without the lock term: red on T-audit and AG-eq.
+  - AG3 with the actor term dropped: red on T20.
+  - AG3 with the owner arm dropped: red on the owner rows.
+  - `has_role` with the lock arm removed: still red, on T1 and T2.
+- Hot path (a), (b) and (c).
+
+**Who builds:**
+- backend-lead: revert AF1, add AG2 and AG3 in `0043`, and the `definers.json` / gate-check entries.
+- qa: AG-eq and T-audit red first.
+- architect: ARCH §3.1c after the build.
