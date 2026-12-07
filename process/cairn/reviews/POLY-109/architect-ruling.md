@@ -389,6 +389,8 @@ Prod repeats steps 2–4 before the first prod release that carries 0042, with p
 
 **File form (decided, A):** `staging-alert.env` and `prod-alert.env`, i.e. `<project>-alert.env` with the literal project name, listed in the worker's `env_file` only. Passed over: B, a second line in the existing mail env file. B keeps rollback, but an unset address there quarantines the release for good, and it puts the address in front of auth as well.
 
+**DR12 FAIL text, ASCII only** (devops-109). The drill's `res` filter turns non-ASCII into `?`, so §7's multiplication sign is replaced. Exact line: `FAIL DR12 <inst>: <k> of <n> entities break (<code> x<count>, <code> x<count>)`. Codes are sorted by byte order, each appears once with its count of broken entities, and they are joined by `, `. Example: `FAIL DR12 base: 2 of 3 entities break (hash_mismatch x1, head_mismatch x1)`. qa asserts the whole line, and that it contains no byte above 0x7F.
+
 ### Addendum 3 — §5.3 user read, the reference encoder, the §9 status lines
 
 seceng's file calls part (a) "A1"; A1 and addendum 3(a) are the same thing.
