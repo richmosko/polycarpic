@@ -1,7 +1,7 @@
 ---
 id: POLY-166b
 title: Plan: architect inventory and ruling
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-166
 blocked_by: []
@@ -11,7 +11,12 @@ stage: plan
 estimate.cost_usd: "22.00"
 estimate.tokens: 55000000
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "18.9231"
+actual.tokens: 48578882
+actual.gate_cycles: 12
+actual.wall_clock: 175
+ratio: "0.86"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-07
