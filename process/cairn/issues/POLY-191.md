@@ -118,3 +118,7 @@ Decision 13 (Principal, 2026-12-06): general multi-line entries, in this loop. A
 ### @team-lead — 2026-12-06
 
 Decision 14 (Principal, 2026-12-06): option A. A saved draft with more than one manager's line posts only from the dialog, where every line is visible. Inline Post and Post selected take one-line drafts only; a multi-line row in a bulk request is skipped as needs review and no entry is written. Reason: the list shows one account per row, so another manager could otherwise post lines they never saw, under their own name. Lead's pick that follows: a draft's working lines are deleted at post, the draft keeps the saver as its actor (seceng test 28), and the deleting mechanism is seceng's to accept.
+
+### @team-lead — 2026-12-06
+
+Principal, 2026-12-06, on the multi-line design at e0fb0a7c: (1) a split may be saved while out of balance or with a line that has no account yet; it is Review only and cannot post until complete. (2) A 0.00 bank transaction cannot be posted or dismissed in this loop; noted on POLY-77 for the first real feed. Plan stage state: ruling addenda 1 to 5, conditions addenda 1 to 7 (D1 to D60, tests 1 to 57), seceng unconditional at e4abae95. Split entries inline with one-click posting filed as POLY-199.

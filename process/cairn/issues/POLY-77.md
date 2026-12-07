@@ -41,3 +41,7 @@ Carried from POLY-64 (seceng, RC10d and RC10e in `process/cairn/reviews/POLY-64/
 ### @team-lead — 2026-12-06
 
 Carried from POLY-64's architect build review (`process/cairn/reviews/POLY-64/arch-build-review.md` @ 3cd36de8, advisory 1). In POLY-64 `ingest` always calls `fetchTransactions(null, …)` and `adapterFor` refuses every provider but `fake`. A real adapter must read `provider_connection`'s sealed columns under the worker's SELECT policy and pass them to the opener; that read is unbuilt.
+
+### @team-lead — 2026-12-06
+
+From POLY-191 (Principal, 2026-12-06): a bank transaction of exactly 0.00 cannot be posted (the ledger holds no zero line; refused as G5 `zero_amount`) and POLY-191 gives it no way to leave For review. The built-in source never produces one. Before the first real feed goes live, decide what happens to such rows: a dismiss action with its own record, or not importing them as review rows at all. seceng and the designer rule it then.
