@@ -15,9 +15,15 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-109 (Ledger hash chain + verifier) merged 2026-12-07 via PR [#202](https://github.com/richmosko/polycarpic/pull/202) — ARCH v1.48.1, SECURITY v1.42; follow-ups on POLY-189._
+- **Feature:** Per-entity second-step lock
+- **Issue:** POLY-166 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-166-per-entity-mfa-lock`
+- **Started:** 2026-12-07
+- **Goal:** the database refuses manager and owner rights on a shared entity while the user has no MFA method; the user's own Person stays usable and the single redirect goes.
+- **Status:** In Progress
 
-- **Next:** POLY-110 (export with ledger fingerprint), which also carries the chain head off the box (SECURITY R-1). POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-02 (55f3b05, `edge-4`), not read since the POLY-143, POLY-131, POLY-107, POLY-108, POLY-130, POLY-64 and POLY-191 merges. Three findings of the Principal's staging run are on POLY-180.
+- **Next:** POLY-110 (export with ledger fingerprint), which also carries the chain head off the box (SECURITY R-1); the Principal asked on 2026-12-07 for it to follow POLY-166 under the same delegation. POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-07 (c005251, after the POLY-109 merge). Three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 
