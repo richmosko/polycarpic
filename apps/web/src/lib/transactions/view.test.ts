@@ -112,6 +112,12 @@ describe('the dialog', () => {
 describe('posting many', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => row({ rawTransactionId: `r${i}` }));
   const ok = (part: ReviewRow[], from: number): Answer => ({ status: 200, code: null, results: part.map((r, i) => ({ rawTransactionId: r.rawTransactionId, status: 'posted', journalNumber: String(from + i) })) });
+  it('a part the server did not finish stops as a server stop, and only a lost role says role  [red if: running out of time reads as a role change]', async () => {
+    const cut = (last: { status: string; code?: string }) =>
+      postMany(many(2), async (part) => ({ status: 200, code: null, results: [ok(part, 216).results![0]!, { rawTransactionId: part[1]!.rawTransactionId, ...last }] }));
+    expect((await cut({ status: 'not_attempted' })).stopped).toBe('server');
+    expect((await cut({ status: 'needs_review', code: 'not_manager' })).stopped).toBe('role');
+  });
   it('sends parts of 100 and stops at a 429 without retrying  [red if: a later part is sent or the refused one resent]', async () => {
     const sizes: number[] = [];
     const run = await postMany(many(240), async (part) => {

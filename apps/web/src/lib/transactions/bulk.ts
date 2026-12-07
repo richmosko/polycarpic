@@ -8,8 +8,8 @@ export type Stop = 'rate' | 'role' | 'server';
 export type Run = { selected: ReviewRow[]; skipped: ReviewRow[]; sent: ReviewRow[]; results: RowResult[]; stopped: Stop | null };
 
 /**
- * Sends the ready rows in parts of 100, each after the previous answer. It stops at the first part refused as a whole, or whose
- * result carries a role change, sends nothing after it and never retries.
+ * Sends the ready rows in parts of 100, each after the previous answer. It stops at the first part refused as a whole, whose
+ * result carries a role change, or that the server did not finish; it sends nothing after it and never retries.
  */
 export async function postMany(selected: ReviewRow[], send: (part: ReviewRow[]) => Promise<Answer>, progress: (done: number) => void = () => {}): Promise<Run> {
   const sent = selected.filter((r) => notReady(r) === null);
@@ -24,8 +24,10 @@ export async function postMany(selected: ReviewRow[], send: (part: ReviewRow[]) 
     run.results.push(...a.results);
     done += part.length;
     progress(done);
-    if (a.results.some((r) => r.status === 'not_attempted')) {
-      run.stopped = 'role';
+    // `not_attempted` alone is the server running out of its time for the part, not a change of role.
+    const role = a.results.some((r) => r.code === 'not_manager');
+    if (role || a.results.some((r) => r.status === 'not_attempted')) {
+      run.stopped = role ? 'role' : 'server';
       break;
     }
   }
