@@ -55,3 +55,14 @@ All four still guard what they guarded before. None is loosened beyond the new f
   - `packages/db/src/jobs.ts` stays confined to an exact importer list; the change adds `apps/worker/src/jobs/ledger-verify.ts` and nothing else. Any other file importing it still fails.
   - `verify_targets` and `verify_chain` join the reserved definer literals, so those names may appear only in `jobs.ts`. That is a new restriction, not a relaxation.
   - Note, outside this loop: `@poly/mail` itself has no importer confinement (`layers.json:7`). `ledger-verify.ts` sends the operator mail directly, as `mail.ts` sends the outbox. That was true before this loop and is not changed by it.
+
+## devops's row (read at the tip including c1ff15bf)
+
+| Item | Result | How |
+|---|---|---|
+| H32 | pass (on text) | `LEDGER_TRIGGERS` holds 56 entries in the form `<schema>.<table>:<trigger>`. Set equality with `pg_trigger` is `drill-trigger-list.test.ts`, whose run is still to be read. |
+| H33, R9 | pass | `chain_check` reads `verify-v1.sql` from this checkout and checks the file before any psql call: `FAIL … (verifier file missing)`. It runs as postgres with `default_transaction_read_only = on` and `search_path = ''`, so nothing in the restored database can stand in for a built-in, and it never calls the restored `app.verify_chain`. It checks the entity ids against the uuid pattern before splicing them in. Any row it cannot parse, or a row count different from the live count, is FAIL, never a pass. The line carries counts and codes only. |
+| H29 | pass | `10_ledger.py`: freshness comes from `ledger.chain_verified` only, and an entity whose newest event is a break is RED first. Any other output from psql is RED `could not be read`; postgres down is WAIT. No id or name leaves the database. |
+| R10 | pass | `{path: /etc/polycarpic/<project>-alert.env, required: true}` is on the worker only, in staging and prod. `provision.sh --alert-email` refuses anything but one address (`[A-Za-z0-9._+-]+@…`), so nothing can be injected into the env file. It writes `OPERATOR_ALERT_EMAIL` alone, mode 0644; the address is not secret. Without the flag no file is written, so the render stops, which matches addendum 2. |
+
+Still open for the verdict: qa's R8 timing figure and red-first record; backend's hand-off naming 3(a); the final sha's green gate.
