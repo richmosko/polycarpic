@@ -236,8 +236,8 @@ describe('refused whole, before any row (D39, D48, tests 20, 42)', () => {
     expect(statuses(await postSelected(w, w.manager, [byRule(r, rule)]))).toEqual(['posted']);
     const bulk = sunk.lines.map((l) => JSON.parse(l)).filter((l) => l.event === 'posting.bulk');
     expect(bulk.length, sunk.lines.join('')).toBe(1);
-    expect(bulk[0]).toMatchObject({ entity_id: w.e, requested: 1, posted: 1, changed: 0, already_posted: 0, needs_review: 0, not_attempted: 0, failed: 0 });
-    expect(Object.keys(bulk[0]).filter((k) => !['ts', 'level', 'service', 'event', 'commit', 'req_id'].includes(k)).sort()).toEqual(['already_posted', 'changed', 'entity_id', 'failed', 'needs_review', 'not_attempted', 'posted', 'requested']);
+    expect(bulk[0]).toMatchObject({ entity_id: w.e, requested: 1, count_posted: 1, count_changed: 0, count_already_posted: 0, count_needs_review: 0, count_not_attempted: 0, count_failed: 0 });
+    expect(Object.keys(bulk[0]).filter((k) => !['ts', 'level', 'service', 'event', 'commit', 'req_id'].includes(k)).sort()).toEqual(['count_already_posted', 'count_changed', 'count_failed', 'count_needs_review', 'count_not_attempted', 'count_posted', 'entity_id', 'requested']);
     for (const s of ['CANARYPAYEE', 'canarypayee', '731.94', w.expenses]) expect(sunk.lines.join('\n')).not.toContain(s);
   });
 });

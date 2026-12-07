@@ -39,30 +39,45 @@ describe('the committed schema', () => {
     const keys = Object.keys(schema().properties).sort();
     expect(keys).toEqual(['commit', 'connection_id', 'count', 'deadline', 'deleted', 'dropped', 'entity_id', 'err', 'event', 'failed', 'fault', 'job', 'kind', 'latency_ms', 'level', 'method', 'migration', 'ms', 'outcome', 'passkey_id', 'peak_waiting', 'per_address', 'queue_full', 'req_id', 'route', 'run_id', 'sent', 'service', 'status', 'ts', 'user_id', 'var',
       // POLY-191: posting.gate_failed (D30) and posting.bulk (D40); `entity_id` and `failed` were already declared
-      'gate', 'draft_count', 'requested', 'posted', 'changed', 'already_posted', 'needs_review', 'not_attempted'].sort());
+      'gate', 'draft_count', 'requested', 'count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
     // D30, D40: nothing that could carry a payee, memo, amount, account or database text
     expect(keys.filter((k) => /payee|memo|amount|account(?!_)|name|description|pattern|journal|detail|text/i.test(k))).toEqual([]);
   });
-  const COUNTS = ['draft_count', 'requested', 'posted', 'changed', 'already_posted', 'needs_review', 'not_attempted', 'failed'] as const;
-  it('POLY-191: the gate is one of G1 to G6 and every posting count is a bounded integer  [red if: a posting field is free text]', () => {
+  const COUNTS = ['count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed'] as const;
+  it('POLY-191: the gate is G1 to G6 and the posting counts are integers bounded by the route caps  [red if: a posting field is free text or unbounded]', () => {
     expect(schema().properties.gate).toEqual({ type: 'string', enum: ['G1', 'G2', 'G3', 'G4', 'G5', 'G6'] });
-    for (const k of COUNTS) expect(schema().properties[k], k).toEqual({ type: 'integer', minimum: 0, maximum: 1000000 });
+    expect(schema().properties.draft_count).toEqual({ type: 'integer', minimum: 1, maximum: 200 });
+    expect(schema().properties.requested).toEqual({ type: 'integer', minimum: 1, maximum: 100 });
+    for (const k of COUNTS) expect(schema().properties[k], k).toEqual({ type: 'integer', minimum: 0, maximum: 100 });
   });
-  it('POLY-191 D30, D40: the two posting lines arrive whole, and bank text beside them is dropped  [red if: the allowlist drops a field, or admits one that carries text]', () => {
-    const refused = { entity_id: UUID, gate: 'G2', draft_count: 1 };
-    const bulk = { entity_id: UUID, requested: 6, posted: 1, changed: 1, already_posted: 1, needs_review: 1, not_attempted: 1, failed: 1 };
-    for (const [event, fields] of [['posting.gate_failed', refused], ['posting.bulk', bulk]] as const) {
+  const refused = { entity_id: UUID, gate: 'G2', draft_count: 1 };
+  const bulk = { entity_id: UUID, requested: 6, count_posted: 1, count_changed: 1, count_already_posted: 1, count_needs_review: 1, count_not_attempted: 1, count_failed: 1 };
+  const LINES = [['posting.gate_failed', refused], ['posting.bulk', bulk]] as const;
+  it('POLY-191 D30, D40: the two posting lines arrive whole and share only the entity  [red if: the allowlist drops a field]', () => {
+    expect(Object.keys(refused).filter((k) => k in bulk)).toEqual(['entity_id']);
+    for (const [event, fields] of LINES) {
       const { log, json } = make();
       log.info(event, fields);
       expect(json()[0]).toMatchObject(fields);
       expect(json()[0]).not.toHaveProperty('dropped');
       expect(validate(json()[0]), JSON.stringify(validate.errors)).toBe(true);
+    }
+  });
+  it('POLY-191: G7, a count past its cap and a key nobody ruled are refused, and bank text beside the fields is dropped', () => {
+    const line = { ts: '2026-12-06T12:00:00.000Z', level: 'info', service: 'web', event: 'posting.bulk' };
+    expect(validate({ ...line, ...bulk })).toBe(true);
+    expect(validate({ ...line, ...refused, draft_count: 200 })).toBe(true);
+    const bad: Record<string, unknown>[] = [{ ...refused, gate: 'G7' }, { ...refused, draft_count: 0 }, { ...refused, draft_count: 201 }, { ...bulk, requested: 0 }, { ...bulk, requested: 101 },
+      ...COUNTS.flatMap((k) => [{ ...bulk, [k]: 101 }, { ...bulk, [k]: -1 }, { ...bulk, [k]: '1' }]), { ...refused, payee: 'x' }, { ...bulk, count_other: 1 }];
+    for (const fields of bad) expect(validate({ ...line, ...fields }), JSON.stringify(fields)).toBe(false);
+    for (const [event, fields] of LINES) {
       const m = make();
-      m.log.info(event, { ...fields, payee: 'CANARY', memo: 'CANARY', amount: '84.20', account: 'CANARY', message: 'CANARY', gate: 'CANARY' });
+      m.log.info(event, { ...fields, payee: 'CANARY', memo: 'CANARY', amount: '84.20', account: 'CANARY', message: 'CANARY', gate: 'G7' });
       expect(m.out()).not.toContain('CANARY');
       expect(m.out()).not.toContain('84.20');
+      expect(m.out()).not.toContain('G7');
       expect(m.json()[0].dropped).toBe(6);
     }
   });
