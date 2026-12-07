@@ -104,9 +104,10 @@ describe('a row that is not what was shown is `changed` and nothing of it is wri
     for (const [label, off] of [['account', { accountId: w.suspense }], ['side', { side: 'credit' }], ['amount', { amount: '84.21' }], ['memo', { memo: 'paper' }], ['no memo', { memo: null }]] as const) {
       expect(statuses(await postSelected(w, w.manager, [bySaved(r, v, { ...line, ...off })])), label).toEqual(['changed']);
     }
-    expect(statuses(await postSelected(w, w.manager, [bySaved(r, v + 1, line)])), 'version').toEqual(['changed']);
+    // the owner from here: six a minute per account (D42)
+    expect(statuses(await postSelected(w, w.owner, [bySaved(r, v + 1, line)])), 'version').toEqual(['changed']);
     expect(entriesOf(db, w.e)).toBe(0);
-    expect(statuses(await postSelected(w, w.manager, [bySaved(r, v, line)]))).toEqual(['posted']);
+    expect(statuses(await postSelected(w, w.owner, [bySaved(r, v, line)]))).toEqual(['posted']);
   });
 });
 
@@ -235,7 +236,7 @@ describe('refused whole, before any row (D39, D48, tests 20, 42)', () => {
     expect(statuses(await postSelected(w, w.manager, [byRule(r, rule)]))).toEqual(['posted']);
     const bulk = sunk.lines.map((l) => JSON.parse(l)).filter((l) => l.event === 'posting.bulk');
     expect(bulk.length, sunk.lines.join('')).toBe(1);
-    expect(bulk[0]).toMatchObject({ entity_id: w.e, requested: 1 });
+    expect(bulk[0]).toMatchObject({ entity_id: w.e, requested: 1, posted: 1, changed: 0, already_posted: 0, needs_review: 0, not_attempted: 0, failed: 0 });
     for (const s of ['CANARYPAYEE', 'canarypayee', '731.94', w.expenses]) expect(sunk.lines.join('\n')).not.toContain(s);
   });
 });
