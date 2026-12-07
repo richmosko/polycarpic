@@ -554,3 +554,30 @@ Decision 13: an import entry is one locked bank line per bank transaction, plus 
   - an unmapped row loads with `blocked: 'unmapped_account'` and `accountType: null`;
   - a viewer gets the same two fields;
   - posting either kind gives G5 with its code.
+
+## Addendum 11: the stamp, the bump mechanism (the Principal's form C), rule DELETE's body
+
+- **The actor is always stamped (seceng's condition at 0e1211df).** The skip suppresses only the version increment. `draft_10_stamp` (`app.draft_stamp()`) stamps `actor_kind` and `actor_id` on every UPDATE that leaves `entry_id` unchanged, skipped bump or not.
+- **The bump mechanism, form C.** It replaces Addendum 8's xmin read-back.
+  - `draft` gains two columns, both NOT NULL with no default:
+    - `bumped_xact xid8`;
+    - `bumped_at timestamptz`.
+  - `app.draft_stamp()` sets `NEW.bumped_xact := pg_catalog.pg_current_xact_id()` and `NEW.bumped_at := pg_catalog.transaction_timestamp()` on INSERT and on every UPDATE that bumps.
+  - On an UPDATE that leaves `entry_id` unchanged, it skips the version increment only when `OLD.bumped_xact = pg_catalog.pg_current_xact_id() AND OLD.bumped_at = pg_catalog.transaction_timestamp()`. Otherwise it sets `version := OLD.version + 1`.
+  - On a skipped bump, it keeps `NEW.bumped_xact` and `NEW.bumped_at` at the OLD values, so a value the app sends never survives.
+  - `pg_current_xact_id()` is the top-level id, so a write inside a savepoint also bumps once. Every transaction moves the version by exactly +1, and a new draft starts at 1.
+  - No residual is accepted. A skip after a logical restore would need both the same 64-bit id and the same microsecond start time.
+- **Grants and pins.**
+  - Neither column is in `poly_app`'s `draft` INSERT or UPDATE column lists, or in any other role's write grant.
+  - Neither is in any DTO.
+  - `02_rls_catalog.sql` pins that `poly_app` holds no INSERT or UPDATE on `draft.bumped_xact` or `draft.bumped_at` (`has_column_privilege`).
+  - Neither column is part of Addendum 6's constraint list.
+- **Which migration.** The columns go in `0039_posting_tables.sql` (and `packages/db/src/schema/posting.ts`), and the trigger logic in `0040_posting_rules.sql`'s `app.draft_stamp()`, both edited in place. Both files are unmerged and have run only in test databases, so the loop's tables stay in one file rather than being split into a 0041.
+- **Tests.**
+  - As owner with the trigger enabled, an UPDATE that sets `bumped_xact` and `bumped_at` by hand leaves the trigger's values.
+  - Two writes by two users in one transaction give version +1, with the second writer as the actor.
+  - Fault case: with the skip check forced true (the function replaced in a test transaction as owner), a line-only transaction leaves the version unchanged, and the D34 stale test catches it.
+  - Restored-cluster case: as owner, set a draft's `bumped_xact` to the current transaction's `pg_current_xact_id()` and `bumped_at` to an earlier time, with the trigger disabled for that one statement. Then a write in the same transaction must bump, +1.
+  - A write inside a savepoint plus one outside it → +1.
+  - Addendum 8's other version tests stand.
+- **Rule DELETE's body.** 200 with exactly `{}`, `Content-Type: application/json`. The client reloads the page data. Tests assert the status and the exact body.
