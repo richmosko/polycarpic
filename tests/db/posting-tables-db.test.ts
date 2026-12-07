@@ -156,6 +156,20 @@ describe('the bump mechanism: the stepping transaction\'s 64-bit id and start ti
     await asTx(async (q) => { await q(`UPDATE public.draft SET memo = 'steps' WHERE id = $1`, [d.id]); await q(forge, [d.id]); });
     expect([marks(d.id)[0] === '1', marks(d.id)[1] === '2000', version(d.id)]).toEqual([false, false, 3]);
   });
+  it('a post (an UPDATE of entry_id) with hand values keeps the OLD values (seceng, on addendum 11) [red if: the link path keeps NEW]', async () => {
+    const d = await newDraft();
+    const row = `SELECT bumped_xact::text AS x, bumped_at::text AS t, version FROM public.draft WHERE id = $1`;
+    const c = await openSuper(db, w.manager.id, 'session');
+    try {
+      const before = (await c.q(row, [d.id]))[0];
+      const entry = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref) VALUES ($1, '2026-01-12', 'hand', 'import') RETURNING id`, [w.e]))[0].id;
+      const set = await c.q(`UPDATE public.draft SET entry_id = $1, bumped_xact = '1'::xid8, bumped_at = '2000-01-01' WHERE id = $2 RETURNING entry_id`, [entry, d.id]);
+      expect(set.length, 'the link was written').toBe(1);
+      expect((await c.q(row, [d.id]))[0]).toEqual(before);
+    } finally {
+      await c.end(); // rolled back: the commit checks are not the subject
+    }
+  });
   it('a restored cluster: the same transaction id with an earlier start time still steps [red if: only the id is compared]', async () => {
     const d = await newDraft();
     await asTx(async (q) => {
