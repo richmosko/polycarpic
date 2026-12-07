@@ -1,6 +1,6 @@
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["entities", "entities-b", "selector", "selector-b", "reset", "link", "link-b", "unlocked"];
+  var states = ["entities", "selector", "nothing", "unlocked"];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = states[0];

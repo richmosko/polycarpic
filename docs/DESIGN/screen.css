@@ -2855,21 +2855,15 @@ ol.backup-codes { margin-top: 0; }
 /* =====================================================================
    Locked entities (styled-screens/entities-locked.html;
    design-system-spec.md § Locked entities). A user who needs
-   multi-factor authentication and has none: entities where they are
-   owner or manager are locked. The cue is never colour alone: a dashed
-   edge, a lock icon and the word "Locked" on every locked item. Ink
-   stays --muted-foreground at full opacity (no opacity dimming), so a
-   locked name keeps AA contrast.
+   multi-factor authentication and has none: every shared entity is
+   locked and web knows only how many. One locked item shows the count.
+   The cue is never colour alone: a dashed edge, a lock icon and the
+   word "Locked". Ink stays --muted-foreground at full opacity (no
+   opacity dimming), so the text keeps AA contrast.
    ===================================================================== */
-.pack-locked { border-style: dashed; background: transparent; }
-.pack-parent.pack-locked { background: transparent; }
-.pack-locked > .pack-parent-head, .pack-child.pack-locked { color: var(--muted-foreground); cursor: default; }
-.pack-locked > .pack-parent-head:hover, .pack-child.pack-locked:hover { background: none; }
-.pack-locked .badge { background: transparent; color: var(--muted-foreground); border-color: var(--border); }
-.pack-lock { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
-.pack-lock svg { width: 12px; height: 12px; }
-.pack-locked-count { border-color: var(--border); box-shadow: none; }
 .pack-count { margin-top: 6px; }
+.pack-count-locked { display: flex; align-items: center; gap: 6px; }
+.pack-count-locked .icon { width: 12px; height: 12px; flex: none; }
 .entity-badges { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .badge-locked { color: var(--muted-foreground); }
 .badge-locked .icon { width: 12px; height: 12px; }
@@ -2883,7 +2877,6 @@ ol.backup-codes { margin-top: 0; }
 .entity-menu .entity-row[aria-disabled="true"]:hover { background: none; }
 .entity-menu .entity-avatar-locked { background: transparent; border: 1px dashed var(--border); color: var(--muted-foreground); }
 .entity-menu .entity-avatar-locked svg { width: 14px; height: 14px; }
-.entity-menu-note { margin: 0; padding: 6px 10px 2px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
 .banner-done .icon { color: var(--positive); }
 .banner-done > span:not(.icon) { flex: 1; }
 .banner-done:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
