@@ -211,14 +211,19 @@ for (const who of ['lone', 'nobody'] as const) {
       for (const posted of [false, true]) {
         const [html, data] = await served(page, posted);
         for (const body of [html, data]) expect(ids().secrets.filter((x) => body.includes(x))).toEqual([]);
-        // the member's own row is there, so an empty answer is not what passed the line above
-        if (who === 'lone') expect(data).toContain('Lone Own Bakery');
+        // (a2) and (b): the accounts sent are her own Person's only; for `lone` her own row and account are there, so an empty answer is
+        // not what passed the lines above.
+        expect(ids().notHers.filter((id) => data.includes(id))).toEqual([]);
+        if (who === 'lone') {
+          expect(data).toContain('Lone Own Bakery');
+          expect(data).toContain(ids().loneExpenses);
+        }
+        // what she lands on is her own Person, with its counts
+        await open(page, `${ids().foreign}${posted ? `&posted=${ids().foreignPosted}` : ''}`);
+        await expect(tab(page, 'For review')).toContainText(who === 'lone' ? '1' : '0');
+        await expect(tab(page, 'Posted')).toContainText('0');
+        await expect(page.getByText(who === 'lone' ? 'Lone Own Bakery' : 'No imported transactions yet').first()).toBeVisible();
       }
-      // (a2) and (b): what she lands on is her own Person, with its counts and nothing else.
-      await open(page, ids().foreign);
-      await expect(tab(page, 'For review')).toContainText(who === 'lone' ? '1' : '0');
-      await expect(tab(page, 'Posted')).toContainText('0');
-      await expect(page.getByText(who === 'lone' ? 'Lone Own Bakery' : 'No imported transactions yet').first()).toBeVisible();
     });
   });
 }

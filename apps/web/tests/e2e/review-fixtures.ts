@@ -16,7 +16,9 @@ export function seedReviewUsers(o: { db: string; hash: string; must: Must }): Re
 }
 
 /** `secrets`: every string of Foreign Trust that no non-member may be sent; `foreignPosted`: its posted bank transaction. */
-export type SeededReview = { books: string; bulk: string; looks: string; db: string; foreign: string; foreignPosted: string; foreignAccount: string; secrets: string[] };
+export type SeededReview = { books: string; bulk: string; looks: string; db: string; foreign: string; foreignPosted: string; foreignAccount: string; secrets: string[];
+  /** `lone`'s Person's Expenses account, and every account of every other entity seeded by now. */
+  loneExpenses: string; notHers: string[] };
 export const BULK_ROWS = 201; // three parts: 100, 100, 1
 
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
@@ -79,7 +81,10 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   asOwner(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${foreign.id}', 'equals', 'xcanary-ruled', '${account}', '${ruled}');`);
   const rule = one(`SELECT id FROM public.rule WHERE entity_id = '${foreign.id}'`);
   const posted = foreign.raw('XCANARY-POSTED', '-13.00', '2026-01-12');
+  const loneExpenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${lones.id}' AND number = '5'`);
+  const notHers = must(`SELECT id FROM public.ledger_account WHERE entity_id <> '${lones.id}'`, db).rows.map((r) => r[0]!);
   return {
+    loneExpenses, notHers,
     books: books.id, bulk: bulk.id, looks: looks.id, db, foreign: foreign.id, foreignPosted: posted, foreignAccount: account,
     secrets: [foreign.id, drafted, ruled, posted, 'XCANARY-DRAFTED', 'XCANARY-RULED', 'XCANARY-POSTED', account, 'XCANARY-ACCOUNT', rule, 'xcanary-ruled'],
   };
