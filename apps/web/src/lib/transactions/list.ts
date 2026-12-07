@@ -1,7 +1,7 @@
 // What the For review list shows and allows, from the rows alone (DESIGN § Reviewing and posting imported drafts).
 import { shortDate } from './format';
 import { cents, money, signed } from './money';
-import type { ReviewRow, RuleRef, Side } from './types';
+import type { PostedRow, ReviewRow, RuleRef, Side } from './types';
 
 export const GROUP_CAP = 200;
 export const PART_SIZE = 100;
@@ -74,11 +74,17 @@ export function cannotPost(row: ReviewRow, entity: string): string | null {
   }
 }
 
-/** The line under a split, or under a saved line that doesn't balance. */
-export function rowNote(row: ReviewRow): string | null {
+/** What Posted names: the account every one of the entry's lines uses, or null when they use more than one. */
+export function postedPath(row: PostedRow): string | null {
+  const [first] = row.lines;
+  return first && row.lines.every((l) => l.accountId === first.accountId) ? first.path : null;
+}
+
+/** The line under a split, or under a saved line that doesn't balance. A viewer posts nothing, so isn't told where a split posts. */
+export function rowNote(row: ReviewRow, canPost = true): string | null {
   switch (notReady(row)) {
     case 'split':
-      return 'A split posts from Review.';
+      return canPost ? 'A split posts from Review.' : null;
     case 'split_unbalanced':
     case 'unbalanced':
       return `Out of balance by ${money(difference(row))}. Review it to finish.`;

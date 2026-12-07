@@ -33,7 +33,7 @@
   const line = $derived(saved && !split ? (saved.lines[0] ?? null) : null);
   const side = $derived<Side>(line?.side ?? opposite(row.amount));
   const path = $derived(row.proposal.kind === 'rule' ? row.proposal.path : (line?.path ?? null));
-  const note = $derived(rowNote(row));
+  const note = $derived(rowNote(row, canPost));
   const blocked = $derived(cannotPost(row, entity));
 </script>
 

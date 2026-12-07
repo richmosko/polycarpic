@@ -3,6 +3,7 @@
   import Icon from '../shell/Icon.svelte';
   import AcctPath from './AcctPath.svelte';
   import { shortDate, sourceLine } from './format';
+  import { postedPath } from './list';
   import { cents, signed } from './money';
   import { journalId } from './requests';
   import type { PostedBy, PostedRow } from './types';
@@ -19,12 +20,13 @@
   </div>
   {#each rows as row, i (row.rawTransactionId)}
     {@const amount = cents(row.amount)}
+    {@const path = postedPath(row)}
     <div class="posted-row" class:is-same-entry={rows[i - 1]?.journalNumber === row.journalNumber} role="row">
       <span role="cell" class="posted-date">{shortDate(row.postedDate)}</span>
       <span role="cell" class="posted-payee">{row.payee}<span class="row-source"><span class="icon"><Icon name="custodial" class="" /></span>{sourceLine(row.source)}</span></span>
       <span role="cell" class="posted-acct">
-        {#if row.lines.length === 1 && row.lines[0]?.path}
-          <AcctPath path={row.lines[0].path} />
+        {#if path}
+          <AcctPath {path} />
         {:else}
           <span class="acct-path"><span class="acct-leaf">Split · {row.lines.length} lines</span></span>
         {/if}

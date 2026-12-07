@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { banner, postMany } from './bulk';
 import { openingLines } from './edit';
 import { gatesFor } from './gates';
-import { cannotPost, groupProblem, notReady, rowNote, ruleTag, skippedSentence } from './list';
+import { cannotPost, groupProblem, notReady, postedPath, rowNote, ruleTag, skippedSentence } from './list';
 import { typedCents } from './money';
 import { refusalOf } from './refusals';
 import { postInline, type Answer } from './requests';
-import type { ReviewRow } from './types';
+import type { PostedRow, ReviewRow } from './types';
 
 const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses' };
 const ref = { ...rule, pattern: 'office supply co.', displayName: 'Office Supply Co.' };
@@ -82,6 +82,20 @@ describe('what the routes are sent', () => {
       rows: [{ rawTransactionId: 'a', draftVersion: 0, amount: '-84.20', postedDate: '2026-09-12', basis: { kind: 'rule', ruleId: 'r1', ruleVersion: 1, accountId: 'exp' } }],
       lines: [{ accountId: 'exp', side: 'debit', amount: '84.20', memo: null }],
     });
+  });
+});
+
+describe('what Posted names, and what a viewer is told', () => {
+  const entry = (...lines: ReturnType<typeof line>[]) => ({ lines }) as unknown as PostedRow;
+  const elsewhere = { ...line('debit', '1.00', 'sus'), path: 'Assets › Suspense' };
+  it('names the one account a split or group uses, and none when there are two  [red if: it counts lines]', () => {
+    expect(postedPath(entry(line('debit', '1.00'), line('debit', '2.00')))).toBe('Expenses');
+    expect(postedPath(entry(line('debit', '1.00'), elsewhere))).toBeNull();
+  });
+  it('tells a manager, and not a viewer, that a split posts from Review  [red if: a viewer is sent to post]', () => {
+    const split = row(saved(line('debit', '80.00'), line('debit', '4.20')));
+    expect(rowNote(split, true)).toBe('A split posts from Review.');
+    expect(rowNote(split, false)).toBeNull();
   });
 });
 
