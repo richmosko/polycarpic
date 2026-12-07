@@ -1569,7 +1569,7 @@
         "entry_id": {
           "name": "entry_id",
           "type": "uuid",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true
         },
         "prev_hash": {
@@ -1622,22 +1622,15 @@
           "onDelete": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "journal_chain_entity_id_journal_number_pk": {
-          "name": "journal_chain_entity_id_journal_number_pk",
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "journal_chain_entity_id_journal_number_key": {
+          "name": "journal_chain_entity_id_journal_number_key",
+          "nullsNotDistinct": false,
           "columns": [
             "entity_id",
             "journal_number"
           ]
-        }
-      },
-      "uniqueConstraints": {
-        "journal_chain_entry_id_key": {
-          "name": "journal_chain_entry_id_key",
-          "columns": [
-            "entry_id"
-          ],
-          "nullsNotDistinct": false
         }
       },
       "policies": {},

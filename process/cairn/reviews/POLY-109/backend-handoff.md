@@ -52,9 +52,9 @@ Commits: `85fcf583` (thin slice), `a2d8a0ad` (final 0042 and `verify-v1.sql`), `
 - `check.ts` refuses `OPERATOR_ALERT_EMAIL` as `forbidden` outside the worker. Its address rule has no length cap and does not require a dot.
 - `verify_chain` sets `#variable_conflict use_column`.
 
-## Open
+## Changed after the first push: addendum 6 (`29e6fb43`)
 
-- `journal_chain`'s ruled primary key `(entity_id, journal_number)` trips pgTAP `02_rls_catalog.sql` `pk_not_uuid` (C-18). The ruling does not cover it. seceng accepted the exemption at `1a1f208d`; the test edit is qa's.
+§2's primary key tripped pgTAP `02_rls_catalog.sql` `pk_not_uuid` (C-18). `journal_chain` is now `journal_chain_pkey` PRIMARY KEY `(entry_id)` with UNIQUE `journal_chain_entity_id_journal_number_key`; `journal_chain_entry_id_key` is gone. 0041, `schema/ledger.ts` and the 0041/0042 snapshots changed; 0042 and `verify-v1.sql` did not. No exemption is needed. Checked: `generate` empty, typecheck, lint. Not run against a database.
 
 ## Ran
 

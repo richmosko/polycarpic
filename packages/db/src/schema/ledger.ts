@@ -1,7 +1,7 @@
 // The ledger tables (ARCH §3.1, §3.2; POLY-107 ruling §1, §2.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY,
 // policies, grants, functions and triggers are hand-written in 0034_ledger_rules.sql, because the functions need these tables first.
 import { sql } from 'drizzle-orm';
-import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { entity } from './tenancy.ts';
 
@@ -156,14 +156,13 @@ export const journalChain = pgTable(
   {
     entityId: uuid('entity_id').notNull().references(() => entity.id),
     journalNumber: bigint('journal_number', { mode: 'bigint' }).notNull(),
-    entryId: uuid('entry_id').notNull(),
+    entryId: uuid('entry_id').primaryKey(),
     prevHash: bytea('prev_hash').notNull(),
     entryHash: bytea('entry_hash').notNull(),
     algVersion: smallint('alg_version').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.entityId, t.journalNumber] }),
-    unique('journal_chain_entry_id_key').on(t.entryId),
+    unique('journal_chain_entity_id_journal_number_key').on(t.entityId, t.journalNumber),
     foreignKey({ name: 'journal_chain_entry_fk', columns: [t.entityId, t.entryId], foreignColumns: [journalEntry.entityId, journalEntry.id] }),
     check('journal_chain_journal_number_check', sql`${t.journalNumber} >= 1`),
     check('journal_chain_prev_hash_check', sql`octet_length(${t.prevHash}) = 32`),
