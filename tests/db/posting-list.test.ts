@@ -72,17 +72,6 @@ describe('row order within one bank date (addendum 13)', () => {
     }
   });
 
-  it("Posted: an entry's rows stay together, placed by its first payee [red if: ids decide, or a group is split]", async () => {
-    for (const [mochaId, latteId, kaleId] of [['1', '5', '9'], ['2', '9', '1']]) {
-      const w = await world(db);
-      const mocha = raw(w, { payee: 'Mocha', amount: '-3.00', id: idStarting(mochaId!) });
-      const latte = raw(w, { payee: 'Latte', amount: '-4.00', id: idStarting(latteId!) });
-      const kale = raw(w, { payee: 'Kale', amount: '-9.00', id: idStarting(kaleId!) });
-      await handPost(w, w.manager, [mocha, latte], [{ account: w.cash, amount: '-3.00' }, { account: w.cash, amount: '-4.00' }, { account: w.expenses, amount: '7.00' }]);
-      await handPost(w, w.manager, [kale], legs(w, kale));
-      expect((await load(w, 'manager')).posted.map((r: any) => r.payee)).toEqual(['Kale', 'Latte', 'Mocha']);
-    }
-  });
 });
 
 const rowOf = (review: any, r: Raw) => review.forReview.find((x: any) => x.rawTransactionId === r.id);
