@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-191
 blocked_by: []
 assignee: frontend-lead
-paths: [apps/web/src/routes/transactions/**, apps/web/src/lib/transactions/**, packages/ui/src/**, apps/web/src/hooks.server.ts, apps/web/tests/e2e/**, apps/web/src/lib/api/**, process/cairn/reviews/POLY-191/**, process/cairn/issues/POLY-191.md, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, apps/*/package.json, packages/*/package.json, .gitignore, apps/web/src/lib/server/transactions/**]
+paths: [apps/web/src/routes/transactions/**, apps/web/src/lib/transactions/**, packages/ui/src/**, apps/web/src/hooks.server.ts, apps/web/tests/e2e/**, apps/web/src/lib/api/**, process/cairn/reviews/POLY-191/**, process/cairn/issues/POLY-191.md, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, apps/*/package.json, packages/*/package.json, .gitignore, apps/web/src/lib/server/transactions/**, apps/web/src/lib/shell/icons.ts]
 stage: execute
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 4
