@@ -167,6 +167,16 @@
           "sql": "insert into public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) values (:entity, 'equals', 'matrix probe', :account, :raw)"
         },
         {
+          "op": "insert",
+          "table": "public.ledger_account",
+          "sql": "insert into public.ledger_account (entity_id, number, name, class, normal_side, currency) values (:entity, 'probe-9998', 'Probe', 'expense', 'debit', 'USD')"
+        },
+        {
+          "op": "insert",
+          "table": "public.custodial_account",
+          "sql": "insert into public.custodial_account (entity_id, name, institution, account_type, number_mask) values (:entity, 'Probe', 'Probe', 'checking', '0000')"
+        },
+        {
           "op": "delete",
           "table": "public.rule",
           "sql": "delete from public.rule where entity_id = :entity and id = :rule"
