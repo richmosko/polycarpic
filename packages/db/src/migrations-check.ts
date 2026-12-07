@@ -6,7 +6,7 @@ import path from 'node:path';
 import { checkJournalOrder, MigrateRefusal } from './journal.ts';
 
 /** poly_owner plus the C-10 definer-owner roles: the only role-switch targets a migration may name. Adding one is an ARCH + SECURITY change. */
-export const DEFINER_OWNERS = ['poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal'] as const;
+export const DEFINER_OWNERS = ['poly_authz', 'poly_purge', 'poly_rollup', 'poly_graph', 'poly_stake', 'poly_govern', 'poly_journal', 'poly_verify'] as const;
 const ALLOWED = new Set<string>(['poly_owner', ...DEFINER_OWNERS]);
 
 /** The one applied dynamic statement (POLY-134 ruling §1): file name → exact statement text, whitespace runs collapsed, no `;`.

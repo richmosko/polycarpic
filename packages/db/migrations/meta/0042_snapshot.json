@@ -3110,7 +3110,7 @@
       "checkConstraints": {
         "mail_outbox_kind_check": {
           "name": "mail_outbox_kind_check",
-          "value": "\"app\".\"mail_outbox\".\"kind\" IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked','second_step_reset','invitation','role_offer')"
+          "value": "\"app\".\"mail_outbox\".\"kind\" IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked','second_step_reset','invitation','role_offer','ledger_chain_break')"
         }
       },
       "isRLSEnabled": false
