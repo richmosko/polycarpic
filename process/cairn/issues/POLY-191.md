@@ -130,3 +130,7 @@ Principal approved the redrawn screens at e0fb0a7c (2026-12-06). Plan stage clos
 ### @team-lead — 2026-12-06
 
 Build-stage rulings (lead's picks where the architect and seceng agreed, 2026-12-07 UTC), all in ruling addenda 6 to 8 (dd40b713, 086fce5c, 883a517c): three bump triggers and raw_transaction_40_import; every DTO and format, wire camelCase; inline Post sends an optional single-row basis on drafts/post and the server enforces D36/D37 and decision 14; per-address limits three times the account limit for the four new actions; a draft's version rises exactly once per transaction, over-bumping on doubt; RuleRef.displayName from the source transaction's payee. The Journal ID on the Posted tab is text in this loop. The designer's build texts are in the spec at 5f931017.
+
+### @team-lead — 2026-12-06
+
+Decision 15 (Principal, 2026-12-07 UTC): option C. The "already bumped in this transaction" test uses a trigger-written 64-bit transaction id column and the transaction's start time beside it, both required to match; no app grant on either. It replaces the 32-bit xmin comparison, whose wraparound collision seceng had recorded as an accepted residual; the Principal accepts no residual here. Reason: with xmin, or with the 64-bit id alone after a logical restore, one bump could be skipped and a second manager could post over another's newer save without a "changed" warning. Ruling addendum 11 carries it.
