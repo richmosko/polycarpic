@@ -8,6 +8,7 @@
 // its own part from one line that carries every failing sub-check, and leave the others as they were.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { laptop, type Laptop } from './laptop.ts';
+import { chainFault } from './ledger-seed.ts';
 import { attach, pgContainer, sh, type Stack } from './stack.ts';
 
 let s: Stack, lap: Laptop;
@@ -17,11 +18,6 @@ let TB = ''; // a T inside the window of the seeded newest entry: one minute aft
 const DBS: string[] = [];
 const pg = (db: string, sql: string) => s.superSql(sql, db);
 
-const TRIGGERS: Record<string, string[]> = {
-  journal_entry: ['journal_entry_05_refuse', 'journal_entry_90_append_only', 'journal_entry_91_no_truncate', 'journal_entry_10_stamp', 'journal_entry_20_lines', 'journal_entry_30_mirror'],
-  journal_line: ['journal_line_05_refuse', 'journal_line_90_append_only', 'journal_line_91_no_truncate', 'journal_line_10_open_entry', 'journal_line_20_balanced'],
-  entity_journal_counter: ['entity_journal_counter_05_refuse', 'entity_journal_counter_90_append_only', 'entity_journal_counter_91_no_truncate'],
-};
 const A = `(select id from public.entity where name = 'seed-A')`;
 const B = `(select id from public.entity where name = 'seed-B')`;
 const entry = (e: string, n: number) => `(select id from public.journal_entry where entity_id = ${e} and journal_number = ${n})`;
@@ -30,9 +26,7 @@ const entry = (e: string, n: number) => `(select id from public.journal_entry wh
 function copy(name: string, tables: string[], sql: string, after = ''): string {
   const db = `lc_${name.toLowerCase()}`;
   pg('postgres', `CREATE DATABASE ${db} TEMPLATE lc_base`); DBS.push(db);
-  const off = tables.map((t) => `ALTER TABLE public.${t} DISABLE TRIGGER USER`).join('; ');
-  const on = tables.map((t) => `ALTER TABLE public.${t} ENABLE ALWAYS TRIGGER ${TRIGGERS[t]!.join(', ENABLE ALWAYS TRIGGER ')}`).join('; ');
-  if (sql) pg(db, `BEGIN; ${off}; ${sql}; ${on}; COMMIT`);
+  if (sql) pg(db, chainFault(sql, tables));
   if (after) pg(db, after);
   return db;
 }
@@ -81,10 +75,10 @@ describe('each planted fault: the one failing sub-check, named, with its count (
   const faults: Array<{ name: string; tables: string[]; sql: string; labels: string[]; text: string[] }> = [
     { name: 'oneline', tables: ['journal_line'], sql: `DELETE FROM public.journal_line WHERE entry_id = ${entry(B, 1)} AND line_no = 2`, labels: ['L1', 'L2'], text: ['L1 1 entries do not balance or have fewer than two lines', 'L2 1 entities have a non-zero trial balance'] },
     { name: 'amount', tables: ['journal_line'], sql: `UPDATE public.journal_line SET base_amount = base_amount + 0.0001 WHERE entry_id = ${entry(A, 1)} AND line_no = 1`, labels: ['L1', 'L2'], text: ['L1 1 entries do not balance or have fewer than two lines', 'L2 1 entities have a non-zero trial balance'] },
-    { name: 'gap', tables: ['journal_line', 'journal_entry'], sql: `DELETE FROM public.journal_line WHERE entry_id = ${entry(A, 2)}; DELETE FROM public.journal_entry WHERE id = ${entry(A, 2)}`, labels: ['L3'], text: ['L3 numbers are not 1..n without a gap in 1 entities'] },
+    { name: 'gap', tables: ['journal_chain', 'journal_line', 'journal_entry'], sql: `DELETE FROM public.journal_chain WHERE entry_id = ${entry(A, 2)}; DELETE FROM public.journal_line WHERE entry_id = ${entry(A, 2)}; DELETE FROM public.journal_entry WHERE id = ${entry(A, 2)}`, labels: ['L3'], text: ['L3 numbers are not 1..n without a gap in 1 entities'] },
     { name: 'behind', tables: ['entity_journal_counter'], sql: `UPDATE public.entity_journal_counter SET last_number = last_number - 1 WHERE entity_id = ${A}`, labels: ['L3'], text: ['L3 the counter is not in step with the newest number in 1 entities'] },
     { name: 'nocounter', tables: ['entity_journal_counter'], sql: `DELETE FROM public.entity_journal_counter WHERE entity_id = ${B}`, labels: ['L3'], text: ['L3 1 live entities have no counter row'] },
-    { name: 'tombstone', tables: ['entity_journal_counter'], sql: `INSERT INTO public.entity_journal_counter (entity_id, last_number) SELECT id, 0 FROM public.entity WHERE purged_at IS NOT NULL`, labels: ['L3'], text: ['L3 1 tombstoned entities hold a counter row or journal rows'] },
+    { name: 'tombstone', tables: ['entity_journal_counter'], sql: `INSERT INTO public.entity_journal_counter (entity_id, last_number, head_number, head_hash) SELECT id, 0, 0, sha256('x') FROM public.entity WHERE purged_at IS NOT NULL`, labels: ['L3'], text: ['L3 1 tombstoned entities hold a counter row or journal rows'] },
   ];
   for (const f of faults) {
     it(`${f.name}: FAIL DR9 on the base, sub-checks ${f.labels.join(' and ')}, and nothing else`, () => {
@@ -191,7 +185,7 @@ describe('L5, the newest entry within 20 minutes of T on the base only (R15a)', 
   });
   it('case 3: accounts and counters but no entries: FAIL L5 alone, "no journal entries ... (newest entry none)"', () => {
     need();
-    const db = copy('l5none', ['journal_line', 'journal_entry', 'entity_journal_counter'], 'DELETE FROM public.journal_line; DELETE FROM public.journal_entry; UPDATE public.entity_journal_counter SET last_number = 0');
+    const db = copy('l5none', ['journal_chain', 'journal_line', 'journal_entry', 'entity_journal_counter'], 'DELETE FROM public.journal_chain; DELETE FROM public.journal_line; DELETE FROM public.journal_entry; UPDATE public.entity_journal_counter SET last_number = 0');
     const r = check(db, 'base', T);
     expect({ kind: r.kind, labels: r.labels }).toEqual({ kind: 'FAIL', labels: ['L5'] });
     expect(r.text).toBe('base: L5 no journal entries, so the 20-minute window cannot be checked (newest entry none); newest entry none');

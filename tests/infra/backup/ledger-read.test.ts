@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Files, fixtures, plantObject, tsToMs } from './artifacts.ts';
 import { type Laptop, laptop } from './laptop.ts';
+import { chainFault } from './ledger-seed.ts';
 import { APP_KEY, INSTANCE, KEY_ID, type Stack, attach, pgContainer, sh } from './stack.ts';
 import { type Fake, attachFake } from './uploader.ts';
 
@@ -103,7 +104,8 @@ describe('D2: a duplicate number hiding a gap (1, 3, 3), the unique key gone in 
     // seed-A has five: 1..5 becomes 1, 3, 3, 4, 5 (n = 5, max = 5, min = 1): min and max alone see nothing wrong.
     const key = pg('lr_dup', `select conname from pg_constraint where conrelid = 'public.journal_entry'::regclass and contype = 'u' and pg_get_constraintdef(oid) like '%journal_number%'`);
     expect(key, 'the unique key on (entity_id, journal_number)').not.toBe('');
-    pg('lr_dup', `BEGIN; ALTER TABLE public.journal_entry DISABLE TRIGGER USER; ALTER TABLE public.journal_entry DROP CONSTRAINT ${key}; UPDATE public.journal_entry SET journal_number = 3 WHERE entity_id = (select id from public.entity where name = 'seed-A') AND journal_number = 2; ALTER TABLE public.journal_entry ENABLE ALWAYS TRIGGER journal_entry_05_refuse, ENABLE ALWAYS TRIGGER journal_entry_90_append_only, ENABLE ALWAYS TRIGGER journal_entry_91_no_truncate, ENABLE ALWAYS TRIGGER journal_entry_10_stamp, ENABLE ALWAYS TRIGGER journal_entry_20_lines, ENABLE ALWAYS TRIGGER journal_entry_30_mirror; COMMIT`);
+    pg('lr_dup', `ALTER TABLE public.journal_entry DROP CONSTRAINT ${key}`);
+    pg('lr_dup', chainFault(`UPDATE public.journal_entry SET journal_number = 3 WHERE entity_id = (select id from public.entity where name = 'seed-A') AND journal_number = 2`, ['journal_entry']));
     const script = `HERE='${lap.infra}'; . "$HERE/backup/restore-lib.sh"; set +e; res() { printf '%s %s %s\\n' "$1" "$2" "$3"; }; LEDGER_DB=lr_dup ledger_check dump ${pgContainer()} '${TB}'`;
     const r = sh('bash', ['-c', script]);
     const line = /^(PASS|FAIL) DR9 (.*)$/m.exec(r.out);

@@ -283,12 +283,12 @@ describe('DR9 and DR12 on real restores (R15, R15a, F8): each case is one real r
   const B_ID = `(SELECT id FROM public.entity WHERE name = 'seed-B')`;
   const PASSES = (i: string) => `PASS ${i}: 2 entities, 7 entries chained and verified`;
 
-  it('DR12 judges each instance on its own rows: a chain row deleted in the restored dump only -> FAIL on dump (entry_unchained), PASS on base, both DR9 PASS, `DRILL FAILED: DR12`, exit 1', () => {
+  it('DR12 judges each instance on its own rows: a chain row deleted in the restored dump only -> FAIL on dump (entry_unchained), PASS on base, both DR9 PASS; DR7 fails too, since the two copies now hold different row counts; `DRILL FAILED: DR12, DR7`, exit 1', () => {
     plant();
     const r = lap.run('drill.sh', DRILL(beforeOf(SET)), { infra: tampered({ dump: chain(`DELETE FROM public.journal_chain WHERE journal_number = 2 AND entity_id = ${B_ID}`) }) });
     expect(lines(r.out, 'DR9').map((l) => l.kind), r.out.slice(-1800)).toEqual(['PASS', 'PASS']);
     expect(dr12(r.out)).toEqual(['FAIL dump: 1 of 2 entities break (entry_unchained x1)', PASSES('base')]);
-    expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: 'DRILL FAILED: DR12' });
+    expect({ code: r.code, last: last(r.out) }).toEqual({ code: 1, last: 'DRILL FAILED: DR12, DR7' });
   }, 600_000);
 
   // H33: the verifier is the checkout's file run as postgres, never the function inside the copy under test.

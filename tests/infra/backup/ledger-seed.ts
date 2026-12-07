@@ -27,11 +27,12 @@ function entitySql(name: string, body: string): string {
 END $seed$`;
 }
 
-/** `sql` behind the guards of the two tables it edits: each armed trigger is disabled, then put back to ENABLE ALWAYS, in one statement. */
-export function chainFault(sql: string): string {
+/** `sql` (DML only) behind the guards of the tables it edits: every armed trigger on them, read from the catalog, is disabled and then put back to
+ *  ENABLE ALWAYS, in one statement, so a trigger added later cannot be left disarmed by a fault. */
+export function chainFault(sql: string, tables: string[] = ['journal_entry', 'entity_journal_counter']): string {
   return `DO $fault$ DECLARE r record; armed text[]; BEGIN
   SELECT array_agg(format('%s %I', tgrelid::regclass, tgname)) INTO armed FROM pg_trigger
-   WHERE tgrelid IN ('public.journal_entry'::regclass, 'public.entity_journal_counter'::regclass) AND NOT tgisinternal AND tgenabled = 'A';
+   WHERE tgrelid IN (${tables.map((t) => `'public.${t}'::regclass`).join(', ')}) AND NOT tgisinternal AND tgenabled = 'A';
   FOR r IN SELECT split_part(x, ' ', 1) AS t, split_part(x, ' ', 2) AS g FROM unnest(armed) x LOOP EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %s', r.t, r.g); END LOOP;
   ${sql};
   FOR r IN SELECT split_part(x, ' ', 1) AS t, split_part(x, ' ', 2) AS g FROM unnest(armed) x LOOP EXECUTE format('ALTER TABLE %s ENABLE ALWAYS TRIGGER %s', r.t, r.g); END LOOP;
