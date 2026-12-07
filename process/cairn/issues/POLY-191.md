@@ -122,3 +122,7 @@ Decision 14 (Principal, 2026-12-06): option A. A saved draft with more than one 
 ### @team-lead — 2026-12-06
 
 Principal, 2026-12-06, on the multi-line design at e0fb0a7c: (1) a split may be saved while out of balance or with a line that has no account yet; it is Review only and cannot post until complete. (2) A 0.00 bank transaction cannot be posted or dismissed in this loop; noted on POLY-77 for the first real feed. Plan stage state: ruling addenda 1 to 5, conditions addenda 1 to 7 (D1 to D60, tests 1 to 57), seceng unconditional at e4abae95. Split entries inline with one-click posting filed as POLY-199.
+
+### @team-lead — 2026-12-06
+
+Principal approved the redrawn screens at e0fb0a7c (2026-12-06). Plan stage closed; build team spawned: qa-engineer (POLY-191f), backend-lead (POLY-191d), frontend-lead (POLY-191e). Estimate for the loop about $295 to $315.
