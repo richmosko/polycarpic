@@ -118,8 +118,21 @@ revoked, as every migration does; the C-85 scan must pass on it unchanged.
 - **W4:** `/settings/sessions` reachable; revoking another session needs step-up (0015:180), so it is unavailable to a locked
   user. `/api/v1/me/offers*` and `/api/v1/me/notices` per R5. `/invitation`, `/passkey-offer`: user-scope, unchanged; a seat still
   needs MFA (0027). Dashboard reads `listMyEntities` (filtered); `/reports` has no server load.
-- **Rendering:** the selector row, the Entities screen line and the prompt follow DESIGN's count-only states. **Those states are not
-  on origin at this sha**; the walk from each state to its route and data source (`locked`, `switcher`) is an addendum once they are.
+- **Rendering:** DESIGN's variant B (`docs/DESIGN/styled-screens/entities-locked.html` @ 08dfc708), walked below. Rows marked
+  **conflict** are not built until the lead rules; everything else is buildable from `locked` and `switcher` alone.
+
+| DESIGN state | Route | Data source | Verdict |
+|---|---|---|---|
+| `#selector-b`: one disabled row "4 more entities", Set up MFA, Manage entities | every signed-in page (shell) | layout `locked` (R6 via `locals.lockedCount`) | buildable |
+| `#entities-b`: banner with the count; one card "4 more entities" | `/entities` | layout `locked` through `parent()` | buildable |
+| `#entities-b`: the Person card's Included under "2 locked entities" | `/entities` | none: R6 returns a total, and parent links of a locked entity are hidden by R3 | **conflict**: needs a second number the count decision does not give; drop the line |
+| `#entities-b` map circle "4 more entities" | — | — | not built (no map; criterion 3) |
+| `#link-b`: a typed URL shows "this entity is locked" | `?entity=<id>` on any page | none: web cannot tell a locked id from an unknown one (decision 8, W2) | **conflict**: unbuildable by design; the answer is the never-held one (the page opens on another entity) |
+| `#reset`: "Your MFA was reset, so 4 of your entities are locked … Your own Person works as usual" | `/entities` | — | **conflict**: decision 5 redirects a pending reset to `/settings/second-step` and locks the own Person, and §0.1 makes every reset user pending until enrolment, so this screen is never reached |
+| `#unlocked`: Done reloads data in place, status line with the old count | `/entities`, any page | `invalidateAll()`; the count read before set-up | buildable |
+| wording "owner or manager … You own or manage them" | all | — | **conflict**: decision 1 locks viewers too; the words must cover a viewer seat |
+| the held set-up page (removed from DESIGN: `second-step-required.html` deleted) | `/settings/second-step` under the redirect | today's page | **conflict**: decision 5 keeps that page for every reset user; DESIGN must keep its drawing |
+
 - **A1:** no audit row per refusal; web logs a locked refusal under its route's usual code, with no entity name.
 
 ## 3. Who builds what
