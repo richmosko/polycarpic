@@ -72,6 +72,34 @@ describe('row order within one bank date (addendum 13)', () => {
     }
   });
 
+
+  it('Posted: newest journal number first within a date, compared as a number, with one entry\'s rows together [red if: numbers compare as text, content outranks the number, or ids order a group]', async () => {
+    const w = await world(db);
+    let posted = 0;
+    const postOn = async (date: string, ...rows: [payee: string, amount: string, id?: string][]) => {
+      const raws = rows.map(([payee, amount, id]) => raw(w, { date, payee, amount, ...(id ? { id: idStarting(id) } : {}) }));
+      const lines = [...raws.map((r) => ({ account: w.cash, amount: r.amount })), { account: w.expenses, amount: raws.reduce((sum, r) => sum - Number(r.amount), 0).toFixed(2) }];
+      await handPost(w, w.manager, raws, lines);
+      posted += 1;
+    };
+    const fillTo = async (n: number) => { while (posted < n) await postOn('2025-01-01', ['filler', '-1.00']); };
+    // the group's ids put Mocha first, so an order by id is wrong every time
+    const group = (): [string, string, string][] => [['Mocha', '-3.00', '1'], ['Latte', '-4.00', '9']];
+    await fillTo(8);
+    await postOn('2026-01-12', ...group()); // JE 9
+    await postOn('2026-01-12', ['Kale', '-9.00']); // JE 10
+    await postOn('2026-01-11', ['Apple', '-1.00']);
+    await postOn('2026-01-11', ['Zucchini', '-2.00']);
+    await fillTo(98);
+    await postOn('2026-01-13', ...group()); // JE 99
+    await postOn('2026-01-13', ['Kale', '-9.00']); // JE 100
+    const rows = (await load(w, 'manager')).posted.filter((r: any) => r.payee !== 'filler').map((r: any) => [r.postedDate, r.journalNumber, r.payee]);
+    expect(rows).toEqual([
+      ['2026-01-13', '100', 'Kale'], ['2026-01-13', '99', 'Latte'], ['2026-01-13', '99', 'Mocha'],
+      ['2026-01-12', '10', 'Kale'], ['2026-01-12', '9', 'Latte'], ['2026-01-12', '9', 'Mocha'],
+      ['2026-01-11', '12', 'Zucchini'], ['2026-01-11', '11', 'Apple'],
+    ]);
+  }, 240_000);
 });
 
 const rowOf = (review: any, r: Raw) => review.forReview.find((x: any) => x.rawTransactionId === r.id);
