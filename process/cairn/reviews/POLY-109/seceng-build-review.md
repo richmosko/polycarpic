@@ -109,3 +109,18 @@ Withdrawn: the sixth exemption entry and its no-foreign-key assertion.
   - `ledger-read` `lr_dup` drops the key outside the fault, then edits through `chainFault`.
   - In the drill case, a chain row deleted in the dump copy only still asserts `FAIL DR12` on dump and `PASS` on base. It now also expects DR7, because the two copies hold different row counts. That is DR7 doing its job, and it adds to what the test catches.
 - **devops's `edge.env` test (3047e8fe):** `--alert-email` alone leaves every other env file byte for byte. This is a positive guard that the new flag touches only its own file.
+
+## `downgrade` (H21): accepted as unreachable until a second version exists
+
+I read the branch itself, at `verify-v1.sql:77` and `:91`:
+- `alg_before` is the maximum `alg_version` over the strictly earlier links (`ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING`, ordered by `link_number`). It is NULL for link 1, so the comparison there is NULL and flags nothing.
+- `downgrade` fires on a link whose version is lower than any earlier link's. The logic is correct.
+
+It cannot be the verdict while version 1 is the only known version. A downgrade needs an earlier link above version 1. That link is `unknown_alg` (`:89`, `alg_version <> 1`) at a lower journal number, and the verdict is the lowest number. So `unknown_alg` always reports first. Nothing is hidden by this: any link that is not version 1 is already a break, and SEV1 follows.
+
+**Accepted**, with the test due in the loop that adds alg_version 2 (the lead files it). That loop must:
+- change `:89` to the set of known versions;
+- add a downgrade test (links 1, 2, 1 gives `downgrade` at 3) and a test that a mixed 1 → 2 chain gives `ok`;
+- show the downgrade test red with `:91` removed.
+
+Not required now. If the lead wants the branch exercised today, the one way is a test that loads `verify-v1.sql`, removes the `unknown_alg` line by an exact string replace (asserting the replace happened), and runs the result on planted links 1, 2, 1, expecting `downgrade` at 3. I do not ask for it: it would test a query that never ships.
