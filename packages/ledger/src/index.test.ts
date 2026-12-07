@@ -6,6 +6,12 @@ test('the export list is exactly the ruled one', () => {
   expect(Object.keys(ledger).sort()).toEqual(
     [
       'ACCOUNT_TYPES',
+      // POLY-191 ruling §4 (three reads) and addendum 9 (two)
+      'accountPaths',
+      'entrySummaries',
+      'journalRefusalGate',
+      'lockedLegAccounts',
+      'postableAccounts',
       'LedgerInputError',
       'LedgerRefused',
       'NATURE_CLASSES',

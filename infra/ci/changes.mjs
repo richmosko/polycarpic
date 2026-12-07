@@ -28,7 +28,7 @@ export const DB_AREAS = {
       /^apps\/worker\/src\/jobs\//, /^packages\/mail\//],
   },
   tenancy: {
-    tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api', 'offers', 'offers-api', 'ledger-tables', 'ledger-append-only', 'ledger-rules', 'ledger-numbering', 'ledger-migration', 'ledger-matrix', 'ledger-posting', 'ledger-mirror', 'ledger-bounds', 'ledger-property', 'custodial-tables', 'custodial-seed', 'custodial-ledger', 'custodial-backfill', 'custodial-service', 'custodial-api', 'import-tables', 'import-link', 'import-link-post', 'import-fault-500', 'import-enter-job', 'import-grants', 'import-policies', 'import-poll', 'posting-slice', 'posting-migration', 'posting-schema']),
+    tests: T(['tenancy', 'founder', 'owner-transition', 'role-raise-refusal', 'matrix', 'wrappers', 'battery', 'pgtap', 'entity-members', 'entities-api', 'offers', 'offers-api', 'ledger-tables', 'ledger-append-only', 'ledger-rules', 'ledger-numbering', 'ledger-migration', 'ledger-matrix', 'ledger-posting', 'ledger-mirror', 'ledger-bounds', 'ledger-property', 'custodial-tables', 'custodial-seed', 'custodial-ledger', 'custodial-backfill', 'custodial-service', 'custodial-api', 'import-tables', 'import-link', 'import-link-post', 'import-fault-500', 'import-enter-job', 'import-grants', 'import-policies', 'import-poll', 'posting-slice', 'posting-migration', 'posting-schema', 'posting-gates-db', 'posting-tables-db', 'posting-save', 'posting-post', 'posting-bulk', 'posting-list']),
     paths: [/^packages\/tenancy\//, /^tests\/db\/pgtap\//,
       // POLY-107: the ledger files import packages/ledger, so a change there runs them
       /^packages\/ledger\//,
