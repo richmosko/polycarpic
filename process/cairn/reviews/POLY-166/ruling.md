@@ -301,3 +301,17 @@ on: `packages/tenancy` (R7's `provisionPerson`, `landingEntity`, `listMyEntities
 `mySecondStep`) and the packages the `entities/[id]` routes call. qa adds to `DB_AREAS.ops.paths`: `/^packages\/tenancy\//`,
 `/^packages\/auth\/src\/web/`, `/^packages\/(ledger|posting|import|secrets)\//`, and reports the `ops` area's time in the PR run.
 `tests/ci/db-filter-imports.test.ts` and `db-areas.test.ts` must stay green.
+
+## Addendum 4 — R7 when no own Person exists yet (qa-166 @ 9d292257)
+
+A user with a pending reset and no own Person (an account whose Person was never provisioned) gets one inserted by
+`provisionPerson`; the lock then hides it (R1: a pending reset locks the own Person), so the read-back finds nothing and the function
+throws, and every page, the set-up page included, answers 500 [code `packages/tenancy/src/index.ts:42-50`].
+**Ruled: create it, return `personId: null`.** The insert stays (every signed-in user keeps a Person, the invariant the rest of web
+assumes; the founder seat passes `membership_05` through the 1-argument exemption, as today). After the INSERT, when the read-back
+finds no row, call `app.own_person_present()`: true → `{ personId: null, created: true }`; false → throw as today (an insert that
+wrote nothing is still a fault). Not skipping: a skipped insert would leave the user with no Person after enrolment until a later
+request, and two code paths for one invariant.
+Test (qa, red first): a pending-reset user with no Person row requests `/settings/second-step` → 200; afterwards exactly one entity
+row with `self_user_id` = that user (read as superuser); the unit test of `provisionPerson` covers `{ personId: null, created: true }`
+and the throw when `own_person_present()` is false.
