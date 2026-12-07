@@ -1,13 +1,15 @@
-// The offer routes' rate limits (POLY-174 R3, C26): in memory, fixed one-minute windows, one web process (a restart resets them).
+// The routes' rate limits (POLY-174 R3, C26; POLY-191 RR2): in memory, fixed one-minute windows, one web process (a restart resets them).
 // Each action counts per account and per client address; the address is the reading the sign-in service shares (seceng O6). A
 // request whose address does not resolve counts per account only: unresolved requests never share a bucket.
 import { clientAddressKey, HttpError, UNRESOLVED } from '@poly/auth/web';
 
-export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'map';
+export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'map' | 'post' | 'post_selected' | 'save' | 'rule_remove';
 
 export const WINDOW_MS = 60_000;
 export const PER_ACCOUNT = 10;
 export const PER_ADDRESS = 30;
+/** POLY-191 (D42, D45, D52): the posting actions are daily work, so each has its own account limit; its address limit keeps the same ratio. */
+const POSTING_PER_ACCOUNT: Partial<Record<LimitedAction, number>> = { post: 60, post_selected: 6, save: 120, rule_remove: 30 };
 
 export function createRateLimiter(now: () => number = Date.now) {
   let window = -1;
@@ -28,7 +30,8 @@ export function createRateLimiter(now: () => number = Date.now) {
       const account = count(`${action} account ${userId}`);
       const key = clientAddressKey(forwardedFor);
       const address = key === UNRESOLVED ? 0 : count(`${action} address ${key}`);
-      return account <= PER_ACCOUNT && address <= PER_ADDRESS;
+      const perAccount = POSTING_PER_ACCOUNT[action] ?? PER_ACCOUNT;
+      return account <= perAccount && address <= perAccount * (PER_ADDRESS / PER_ACCOUNT);
     },
   };
 }

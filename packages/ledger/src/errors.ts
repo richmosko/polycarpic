@@ -3,7 +3,7 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   constructor(code: LedgerInputCode, message: string) {
@@ -20,4 +20,41 @@ export class LedgerRefused extends Error {
     super('not found');
     this.name = 'LedgerRefused';
   }
+}
+
+export interface JournalRefusal {
+  gate: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6';
+  code: 'unbalanced' | 'invalid_account' | 'dates_differ' | 'already_posted' | 'unmapped_account' | 'bank_line_mismatch' | 'not_manager';
+}
+
+const whole = (text: string): RegExp => new RegExp(`^${text.replaceAll('%', '[0-9a-f-]{36}')}$`);
+const rls = (table: string): RegExp => whole(`new row violates row-level security policy for table "${table}"`);
+
+/** The refusals of the journal and of its import check (POLY-191 RR5): SQLSTATE and the exact text. */
+const BY_MESSAGE: [sqlstate: string, message: RegExp, gate: JournalRefusal['gate'], code: JournalRefusal['code']][] = [
+  ['23514', whole('journal entry % has fewer than two lines'), 'G1', 'unbalanced'],
+  ['23514', whole('journal entry % is not balanced'), 'G1', 'unbalanced'],
+  ['23514', whole('journal entry % date differs from its raw transactions'), 'G3', 'dates_differ'],
+  ['23514', whole('journal entry % is linked to no draft'), 'G4', 'already_posted'],
+  ['23514', whole('journal entry % links drafts but is not marked imported'), 'G4', 'already_posted'],
+  ['23514', whole('raw transaction % is posted without an entry'), 'G4', 'already_posted'],
+  ['23514', whole('raw transaction % has no custodial account'), 'G5', 'unmapped_account'],
+  ['23514', whole('journal entry % custodial leg does not match its raw transactions'), 'G5', 'bank_line_mismatch'],
+  ['23514', whole('journal entry % posts to a custodial account its raw transactions do not touch'), 'G5', 'bank_line_mismatch'],
+  ['42501', whole('journal entries need a signed-in user'), 'G6', 'not_manager'],
+  ['42501', rls('journal_entry'), 'G6', 'not_manager'],
+  ['42501', rls('journal_line'), 'G6', 'not_manager'],
+  ['23514', whole('posting date not allowed'), 'G6', 'not_manager'],
+];
+
+type PgError = { code?: unknown; message?: unknown; constraint?: unknown; cause?: unknown };
+
+/** The gate a database error stands for, if it is one of the journal's own refusals. Anything else is null: the caller's failure. */
+export function journalRefusalGate(err: unknown): JournalRefusal | null {
+  for (let e = err as PgError | undefined, i = 0; e && typeof e === 'object' && i < 5; e = e.cause as PgError | undefined, i++) {
+    if (e.code === '23503' && e.constraint === 'journal_line_account_fk') return { gate: 'G2', code: 'invalid_account' };
+    const hit = BY_MESSAGE.find(([sqlstate, message]) => sqlstate === e.code && typeof e.message === 'string' && message.test(e.message));
+    if (hit) return { gate: hit[2], code: hit[3] };
+  }
+  return null;
 }

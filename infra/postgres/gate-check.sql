@@ -83,7 +83,11 @@ WITH logins AS (
   VALUES ('public.two_factor', 'two_factor_80_sync'), ('public.passkey', 'passkey_80_sync')
 ), definers(sig, owner) AS (
   VALUES ('app.guard_second_step_lock()', 'poly_govern'), ('app.record_session_sign_in()', 'poly_govern'),
-         ('app.sync_second_step()', 'poly_govern')
+         ('app.sync_second_step()', 'poly_govern'),
+         -- POLY-191: the raw flip, the posted draft's line removal, the link and import checks, the rule audit
+         ('app.flip_raw_posted()', 'poly_journal'), ('app.drop_posted_lines()', 'poly_journal'),
+         ('app.draft_link_own_entry()', 'poly_journal'), ('app.check_import_entry()', 'poly_journal'),
+         ('app.audit_rule_change()', 'poly_govern')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
@@ -119,7 +123,7 @@ WITH logins AS (
          CASE WHEN g.oid IS NULL THEN 'missing' ELSE 'tgenabled = ' || g.tgenabled::text || ', not O' END
   FROM trig LEFT JOIN pg_trigger g ON g.tgrelid = to_regclass(tbl) AND g.tgname = name AND NOT g.tgisinternal
   WHERE g.oid IS NULL OR g.tgenabled <> 'O'
-  -- 3. the two trigger definers: owner, SECURITY DEFINER, executable by no login role
+  -- 3. the trigger definers: owner, SECURITY DEFINER, executable by no login role
   UNION ALL
   SELECT 'FAIL function ' || sig || ': missing' FROM definers WHERE to_regprocedure(sig) IS NULL
   UNION ALL

@@ -6,8 +6,9 @@ import { LedgerInputError } from './errors.ts';
 
 export const name = '@poly/ledger';
 
-export { LedgerInputError, LedgerRefused, type LedgerInputCode } from './errors.ts';
+export { journalRefusalGate, LedgerInputError, LedgerRefused, type JournalRefusal, type LedgerInputCode } from './errors.ts';
 export * from './custodial.ts';
+export * from './reads.ts';
 
 export type { Decimal } from './errors.ts';
 import type { Decimal } from './errors.ts';
@@ -45,6 +46,11 @@ const MAX_LINES = 500;
 const AMOUNT = /^-?\d{1,16}(\.\d{1,4})?$/;
 const FX_RATE = /^\d{1,10}(\.\d{1,10})?$/;
 const SCALE = 4;
+/** POLY-191 D31: control and bidirectional-control characters. The database refuses them too, on the same two columns. */
+const TEXT_CONTROLS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
+const checkText = (t: string): void => {
+  if (TEXT_CONTROLS.test(t)) throw new LedgerInputError('bad_text', 'description and memo take no control or bidirectional characters');
+};
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /** 'JE-000214': six digits minimum, more when needed. The number is text, so no float ever touches it. */
@@ -72,12 +78,14 @@ function checkDate(d: unknown): string {
 }
 
 /** Everything the package can refuse without the database, in one place and before anything is sent. */
-function validate(e: Pick<EntryInput, 'postingDate' | 'lines'>): void {
+function validate(e: Pick<EntryInput, 'postingDate' | 'description' | 'lines'>): void {
   if (e.lines.length > MAX_LINES) throw new LedgerInputError('too_many_lines', `an entry has at most ${MAX_LINES} lines`);
   if (e.lines.length < 2) throw new LedgerInputError('too_few_lines', 'an entry has at least two lines');
   checkDate(e.postingDate);
+  checkText(e.description);
   let sum = 0n;
   for (const l of e.lines) {
+    if (l.memo !== undefined) checkText(l.memo);
     scaled(l.nativeAmount, 'nativeAmount');
     sum += scaled(l.baseAmount, 'baseAmount');
     if (l.fxRate !== undefined && (typeof l.fxRate !== 'string' || !FX_RATE.test(l.fxRate))) throw new LedgerInputError('bad_amount', 'fxRate is not a decimal with at most 10 decimals');

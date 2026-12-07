@@ -1,1 +1,11 @@
+// The posting package (ARCH §3.2a; POLY-191). Server only: a browser loads `@poly/posting/checks` and nothing else (D56). Every function runs
+// on a transaction the caller got from withSession; this package opens no connection and sets nothing.
 export const name = '@poly/posting';
+
+export * from './checks.ts';
+export { reviewList } from './list.ts';
+export { PostingRefused, refusalOf, type RefusalCode } from './refusals.ts';
+export { suggest, type Rule } from './rules.ts';
+export { postSelected, BUDGET_MS, type RowResult, type RowStatus, type Run, type SelectedOptions } from './selected.ts';
+export { cleanBankText, rulePattern } from './text.ts';
+export { confirm, confirmRow, removeRule, save, type Basis, type DialogEntry, type Posted, type RowRef, type SaveInput, type SelectedRow } from './write.ts';

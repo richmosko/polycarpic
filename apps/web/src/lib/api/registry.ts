@@ -7,7 +7,16 @@ import {
   created,
   createCustodialBody,
   custodialAccount,
+  draftParams,
   emptyBody,
+  postBody,
+  postedEntry,
+  postingError,
+  postResults,
+  postSelectedBody,
+  ruleParams,
+  savedDraft,
+  saveBody,
   entityParams,
   entitySummary,
   errorBody,
@@ -38,7 +47,7 @@ export interface ApiResponse {
   schema?: z.ZodType;
 }
 export interface ApiRoute {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** OpenAPI path: `{name}` for a route parameter. */
   path: string;
   summary: string;
@@ -81,6 +90,16 @@ const memberRefusals = {
   403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)'),
   404: refusal("not_found: no such member, the caller is not an owner, a raise, the same role, or the caller's own row"),
   409: refusal('multi_owner, founder or last_owner'),
+};
+
+/** The posting routes (POLY-191 ruling §5): managers and owners, no step-up. */
+const postingRefusals = {
+  400: refusal('invalid'),
+  ...changing,
+  403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or forbidden (a member below manager)'),
+  404: refusal('not_found: no such entity, row or rule, or the caller is not a member'),
+  415: notJson,
+  429: refusal('too_many'),
 };
 
 export const ROUTES: readonly ApiRoute[] = [
@@ -186,6 +205,44 @@ export const ROUTES: readonly ApiRoute[] = [
     summary: "Map a provider account to a custodial account, or unmap it, and set whether it is tracked (managers and owners)",
     request: { params: providerAccountParams, body: mapBody },
     responses: { 200: ok('Updated', providerAccount), 400: refusal('invalid'), ...changing, 404: refusal('not_found: no such account, or the caller may not map here'), 415: notJson, 429: refusal('too_many') },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/drafts/post',
+    summary: "Post one entry from imported rows: the review dialog's Post, or a row's own Post",
+    request: { params: entityParams, body: postBody },
+    responses: {
+      200: ok('Posted', postedEntry),
+      ...postingRefusals,
+      409: refusal("already_posted, stale or rule_exists; for a row's own Post also changed or needs_review"),
+      422: { description: 'gate_failed (with the gate), invalid_account, rule_not_possible or rule_limit_reached', schema: postingError },
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/drafts/post-selected',
+    summary: 'Post each selected row as its own entry, one after another',
+    request: { params: entityParams, body: postSelectedBody },
+    responses: { 200: ok('One outcome per row', postResults), ...postingRefusals },
+  },
+  {
+    method: 'PUT',
+    path: '/api/v1/entities/{id}/drafts/{rawTransactionId}',
+    summary: "Save a draft's lines and memo without posting, or follow the rule again",
+    request: { params: draftParams, body: saveBody },
+    responses: {
+      200: ok('Saved', savedDraft),
+      ...postingRefusals,
+      409: refusal('already_posted, stale or rule_exists'),
+      422: refusal('invalid_account, rule_not_possible or rule_limit_reached'),
+    },
+  },
+  {
+    method: 'DELETE',
+    path: '/api/v1/entities/{id}/rules/{ruleId}',
+    summary: 'Remove a rule; the query parameter `version` is the version shown',
+    request: { params: ruleParams },
+    responses: { 200: ok('Removed'), ...postingRefusals, 409: refusal('stale') },
   },
   {
     method: 'POST',

@@ -156,6 +156,21 @@ export function generateConfig(layers, opts = {}) {
     rules['poly/no-require-factory'] = 2;
     rules['import-x/no-extraneous-dependencies'] = [2, { packageDir: [path.join(root, e.dir), root], devDependencies: true }];
     cfg.push({ name: `poly/restrictions/${n}`, files: [base(n)], plugins: { poly }, rules });
+    // POLY-191 D56: a package's root named in `serverOnly` is for the listed server files alone, so client code can load only its pure subpath.
+    // A later block replaces a rule whole, so it repeats this package's lists and adds the root.
+    for (const [root_, importers] of Object.entries(layers.serverOnly?.[n] ?? {})) {
+      const message = `${root_} is for server files only (${importers.join(', ')}); anything a browser may load imports its checks subpath (layers.json serverOnly).`;
+      cfg.push({
+        name: `poly/server-only/${n}/${root_}`,
+        files: [base(n)],
+        ignores: importers,
+        plugins: { poly },
+        rules: {
+          'no-restricted-imports': [2, { paths: [...paths, { name: root_, message }], patterns }],
+          'poly/no-banned-specifier': [2, { specifiers: [...banned, root_], message: 'not allowed in this package (dynamic import or require).' }],
+        },
+      });
+    }
     if (n === 'auth') {
       // A later block replaces the rule whole, so it repeats the auth lists and adds web's refusals for packages/auth/src/web*.
       cfg.push({

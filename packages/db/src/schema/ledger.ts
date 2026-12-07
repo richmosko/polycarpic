@@ -6,6 +6,9 @@ import { user } from './auth.ts';
 import { entity } from './tenancy.ts';
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
+// POLY-191 D31: the control and bidirectional-control characters no stored text takes. A literal, not a parameter: a CHECK takes no parameter.
+// Written as regex escapes, so this source file holds none of the characters.
+export const TEXT_CONTROLS = sql.raw(String.raw`'[\x01-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]'`);
 const xid8 = customType<{ data: string }>({ dataType: () => 'xid8' });
 
 // POLY-108 (arch-ruling §1.1): a bank, brokerage or card account. No provider column (POLY-64's provider_account carries the mapping), and the
@@ -63,6 +66,8 @@ export const ledgerAccount = pgTable(
     check('ledger_account_tax_tag_check', sql`${t.taxTag} IN ('st_gain','lt_gain')`),
     uniqueIndex('ledger_account_custodial_nature_key').on(t.custodialAccountId, t.natureClass).where(sql`${t.custodialAccountId} IS NOT NULL AND ${t.natureClass} IS NOT NULL`),
     uniqueIndex('ledger_account_entity_nature_key').on(t.entityId, t.natureClass).where(sql`${t.custodialAccountId} IS NULL AND ${t.natureClass} IS NOT NULL`),
+    // POLY-191 D12: one liability account per card, so the locked bank line of an imported card row is single-valued.
+    uniqueIndex('ledger_account_custodial_liability_key').on(t.custodialAccountId).where(sql`${t.custodialAccountId} IS NOT NULL AND ${t.class} = 'liability'`),
   ],
 ).enableRLS();
 
@@ -101,6 +106,7 @@ export const journalEntry = pgTable(
     check('journal_entry_journal_number_check', sql`${t.journalNumber} >= 1`),
     check('journal_entry_posting_date_check', sql`isfinite(${t.postingDate})`),
     check('journal_entry_description_check', sql`char_length(${t.description}) <= 500`),
+    check('journal_entry_description_text_check', sql`${t.description} !~ ${TEXT_CONTROLS}`),
     check('journal_entry_actor_kind_check', sql`${t.actorKind} IN ('user','rule','system')`),
     check('journal_entry_source_ref_check', sql`char_length(${t.sourceRef}) <= 200`),
     check('journal_entry_one_link_check', sql`num_nonnulls(${t.reversesEntryId}, ${t.replacesEntryId}) <= 1`),
@@ -134,5 +140,6 @@ export const journalLine = pgTable(
     check('journal_line_base_amount_nan_check', sql`${t.baseAmount} <> 'NaN'`),
     check('journal_line_fx_rate_check', sql`${t.fxRate} > 0 AND ${t.fxRate} <> 'NaN'`),
     check('journal_line_memo_check', sql`char_length(${t.memo}) <= 500`),
+    check('journal_line_memo_text_check', sql`${t.memo} !~ ${TEXT_CONTROLS}`),
   ],
 ).enableRLS();
