@@ -1,0 +1,46 @@
+---
+kind: review
+issue: POLY-109
+author: seceng
+base: f9d82150
+status: early read of backend-109's row; the verdict waits for the gate's final sha
+---
+# POLY-109 build review (early read @ f9d82150)
+
+Read: `0042_ledger_chain_rules.sql` in full; `verify-v1.sql`; `packages/db/src/jobs.ts` (verify wrappers); `apps/worker/src/jobs/ledger-verify.ts`; `packages/mail/src/templates.ts` (the two mails); `packages/config/src/check.ts` and `registry.ts`; `packages/ledger/src/chain.ts`; the case lists of `ledger-chain`, `-verify`, `-grants`, `-backfill`, `-text`; `tests/db/helpers/chain-encoder.ts`. I ran nothing: no container suites. devops's row (drill, DR12, status item, provision, compose) is not on origin yet, so R9, R10 as deployed, H32, H33 and H29's status line are still open.
+
+**No MUST fails in backend's row.** Two items wait on hand-offs (below).
+
+## Checked as built
+
+| Item | Result | How |
+|---|---|---|
+| N2, stamp | pass | The function body was extracted from 0034 and from 0042 and diffed. The only differences are `CREATE OR REPLACE` and the two `normalize(…, NFC)` lines, placed after the counter step and before the forced columns. No check order changed. |
+| N2, `refuse_journal_row` | pass | Diffed against 0034, its only earlier definition. The DELETE branch with the `poly_purge` tombstone exception is unchanged, and so is the final append-only refusal. The counter branch carries §4.1's six rules in the ruled order and texts. `journal_chain` uses the same function, so the purge exception reaches it through `OLD.entity_id`. |
+| `create_journal_counter` | pass | The only change is the insert of `head_number = 0` and the seed. The `counter_journal_insert` WITH CHECK pins the same seed (H6). |
+| H24 | pass | `verify-v1.sql` builds fields with `VALUES` lists and `string_agg` over CTEs, while `chain_entry` uses `unnest(ARRAY[…]) WITH ORDINALITY` over a row variable. They share no function, view or helper, and `verify-v1.sql` calls no `app.` function. The copy embedded in `verify_chain` between the markers is byte-identical to the repository file (extracted and diffed). The vectors come from `tests/db/helpers/chain-encoder.ts`, which uses `node:crypto` only and imports no SQL. |
+| R1 | pass | Steps 3–6 run as poly_journal. The temporary `entity (id, purged_at)` read is granted and dropped in this file. The postcondition raises `the chain does not cover the ledger` (23514). The backfill test takes my §14.16 correction: `(counter)` when entries cannot be read, plus two cases that do reach the postcondition (the chain select policy never created, and the backfill trigger disabled). |
+| R2 | pass | The lookup is `entity_id = NEW.entity_id AND entry_id = NEW.entry_id`, and `ledger-chain.test.ts:321` asserts 23503 for another entity's chained entry. |
+| R3 | pass (on the case list) | `fields-v1.json` is parsed by the encoder; the catalog case is in `ledger-chain-text.test.ts`. |
+| R4 | pass | `v_recent_same` and `v_mailed` are both read before any insert. Covered by `-verify:229, 248, 260`. |
+| R5 | pass | All three WITH CHECKs are as ruled. `-grants:229–255` inserts each wrong row as poly_verify and asserts 42501 with its text. |
+| R6 | pass | The cap is per kind; covered by `-verify:220, 240, 260`. |
+| R7 | pass | A regular table, `REVOKE ALL … FROM PUBLIC`, and the `cleanup incomplete` assertion is tested (`-backfill:175`). |
+| R8 | pass in code; the figure is open | Every CTE is filtered on `$1` first, and the worker sets REPEATABLE READ with `SET LOCAL statement_timeout = '60s'` (`jobs.ts:68–69`). qa's 5 × 10 000 timing is not recorded yet. |
+| Addendum 3(a) | 3 of 4 pass | (1) The pin `-grants:201` holds `user.id` and `user.email` SELECT exactly, and `:264` refuses `name` and UPDATE. (2) `verify_chain` reads `user` only in `JOIN … ON u.id = m.user_id WHERE m.entity_id = p_entity AND m.role = 'owner'`, and the outbox WITH CHECK reads it only by `user_id`. (3) §14.19's refusals are built. **(4) Open:** the build hand-off naming 3(a) is not in POLY-109c/d yet. |
+| H5, H6, H8, H9, H12, H17, H18, H19 | pass | As ruled, with the SET clauses on `chain_entry` and both verify functions. |
+| H25, H26, H27 | pass | The job counts `unknown_entity` and every throw as unreadable, never as verified. The operator mail carries ids, codes and numbers only. Errors are logged as `{type, code}`, never the message. The owners' mail carries the entity name, the code and the number, with no hash, amount or memo. The canary case is `-verify:301`. |
+| H30 | pass | `head()` is one query under the caller's RLS; an unknown id and a non-member get the same null (`ledger-chain.test.ts:171`). |
+| §5.5 config | pass | `check.ts:263–269`: forbidden in every service but the worker; `not_set` in staging and production; `invalid` unless it is exactly one address. |
+
+## Findings
+
+None that block. One note for the record:
+
+- **F1 (note).** The worker counts an `unknown_entity` answer as unreadable and sends the operator a SEV1 mail. An entity tombstoned between `verify_targets()` and its `verify_chain` call therefore produces a false alert. That direction is safe and the event is rare, so no change is needed.
+
+## Still to read at the final sha
+
+- devops: `restore-lib.sh` (56 entries, schema-qualified), `drill.sh` DR12, which must prepare `verify-v1.sql` from the checkout and give the R9 missing-file line; `10_ledger.py` (H29: five forms, counts only); `provision.sh --alert-email`; compose `env_file` with `required: true` (R10); addendum 2's four failure texts in `docs/INFRA`.
+- qa: the R8 timing figure; that `drill-trigger-list.test.ts` compares the two sets in both directions; and that each new security test was shown red first (the red-run notes).
+- backend: the hand-off naming addendum 3(a).
