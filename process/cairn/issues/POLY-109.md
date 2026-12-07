@@ -87,3 +87,11 @@ Lead decisions on the ruling's open points (`reviews/POLY-109/architect-ruling.m
 - **Addendum 1:** seceng's correction of §14.16 (in `seceng-ruling-review.md`, "Confirmation @ ce0af678").
 - **Addendum 2 @ d9291594:** (a) poly_verify's `SELECT (id, email)` column grant on `public."user"`, seceng's "A1" @ 871b7815, four MUSTs; (b) the reference encoder lives in `tests/db/helpers/chain-encoder.ts`; (c) the status item's line forms and their priority.
 - **Addendum 3, not yet issued:** the deploy correction to §5.5. Its text at 206e04f2 is withdrawn from the file. What is already established from the deploy code and will be in it: all four failure cases stop before 0042 is applied; a missing role reads `plan-diverged`; four operator steps. What is NOT decided: whether the operator's address goes in a new env file or one the worker already lists (devops is measuring the effect on rollback). The lead names the form once.
+
+### @team-lead — 2026-12-07
+
+**Addenda numbering, final: the ruling file on origin at 4983aed6 is the reference.** This replaces my comment at b00eab6a, which crossed the architect's push. No revert; the content of the addenda did not change in any of the pushes, only the labels.
+
+- **Addendum 1:** seceng's correction of §14.16 (`seceng-ruling-review.md`, "Confirmation @ ce0af678").
+- **Addendum 2:** the deploy correction to §5.5 (all four failure cases stop before 0042 is applied; a missing role reads `plan-diverged`; four operator steps). Its file form, a new `staging-alert.env` / `prod-alert.env`, is **provisional**: devops is measuring whether an env file the worker already lists keeps rollback, and the lead names the form once.
+- **Addendum 3:** (a) poly_verify's `SELECT (id, email)` column grant on `public."user"`, seceng's "A1" @ 871b7815, four MUSTs; (b) the reference encoder lives in `tests/db/helpers/chain-encoder.ts`; (c) the status item's line forms and their priority.
