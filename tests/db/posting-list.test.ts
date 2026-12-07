@@ -1,6 +1,7 @@
 // POLY-191f: what the Transactions page load returns (`data.review`), on a real database as the signed-in member.
 // Fields and formats: ruling §4, §6, §6a, addenda 1 (RR1, RR6), 3, 4 (P1), 7, 8; seceng D21, D26, D31, D34, D37, D54, D57,
 // tests 1, 9, 10, 47. Titles end [red if: <wrong build>].
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
@@ -52,6 +53,35 @@ describe('a card without exactly one liability account (addendum 12, seceng cond
     expect([row.blocked, row.lockedAccount?.accountId]).toEqual([null, card.accounts[0]]);
     const a = await post(w, w.manager, { rows: [rowRef(card.r)], lines: [debit(w.expenses, '12.00')] });
     expect(a.status, a.text).toBe(200);
+  });
+});
+
+// Addendum 13: within one bank date the order comes from stored content, never from the random row ids. The ids are chosen here so that
+// an order by id gives the wrong answer every time.
+describe('row order within one bank date (addendum 13)', () => {
+  const idStarting = (digit: string) => `${digit}${randomUUID().slice(1)}`;
+
+  it('For review: the earlier import batch first, then payee, whichever way the rows went in [red if: ids or insertion order decide]', async () => {
+    for (const payees of [['Zeta', 'Alpha'], ['Alpha', 'Zeta']]) {
+      const w = await world(db);
+      const later = one(db, `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, started_at, finished_at)
+        VALUES ('${w.e}', '${w.connection}', 'done', DATE '2026-01-01', DATE '2026-01-31', now() + interval '1 hour', now() + interval '1 hour') RETURNING id`);
+      raw({ ...w, batch: later }, { payee: 'Aardvark', id: idStarting('1') });
+      for (const payee of payees) raw(w, { payee, id: idStarting(payee === 'Zeta' ? '2' : '9') });
+      expect((await load(w, 'manager')).forReview.map((r: any) => r.payee), payees.join(' then ')).toEqual(['Alpha', 'Zeta', 'Aardvark']);
+    }
+  });
+
+  it("Posted: an entry's rows stay together, placed by its first payee [red if: ids decide, or a group is split]", async () => {
+    for (const [mochaId, latteId, kaleId] of [['1', '5', '9'], ['2', '9', '1']]) {
+      const w = await world(db);
+      const mocha = raw(w, { payee: 'Mocha', amount: '-3.00', id: idStarting(mochaId!) });
+      const latte = raw(w, { payee: 'Latte', amount: '-4.00', id: idStarting(latteId!) });
+      const kale = raw(w, { payee: 'Kale', amount: '-9.00', id: idStarting(kaleId!) });
+      await handPost(w, w.manager, [mocha, latte], [{ account: w.cash, amount: '-3.00' }, { account: w.cash, amount: '-4.00' }, { account: w.expenses, amount: '7.00' }]);
+      await handPost(w, w.manager, [kale], legs(w, kale));
+      expect((await load(w, 'manager')).posted.map((r: any) => r.payee)).toEqual(['Kale', 'Latte', 'Mocha']);
+    }
   });
 });
 
