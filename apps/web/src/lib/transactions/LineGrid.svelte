@@ -1,6 +1,6 @@
 <script lang="ts">
   // The lines grid: the bank's lines, locked and never controls, then the manager's own (editable, or text for a viewer).
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import Icon from '../shell/Icon.svelte';
   import AcctPath from './AcctPath.svelte';
   import { badAmount, emptyLine, MAX_LINES, totals, type EditLine } from './edit';
@@ -40,10 +40,26 @@
   const diff = $derived(sum.debit - sum.credit);
   const full = $derived(lines.length >= MAX_LINES);
   const number = (i: number) => rows.length + i + 1;
+
+  let box = $state<HTMLElement | null>(null);
+  /** Focus follows the line added, or the one before the line removed, so a keyboard user keeps their place. */
+  async function focusLine(i: number) {
+    await tick();
+    box?.querySelector<HTMLElement>(`[data-line="${number(i)}"] select`)?.focus();
+  }
+  function add() {
+    if (full) return;
+    lines = [...lines, emptyLine()];
+    void focusLine(lines.length - 1);
+  }
+  function remove(i: number) {
+    lines = lines.filter((_, at) => at !== i);
+    void focusLine(Math.max(i - 1, 0));
+  }
 </script>
 
 <span class="eyebrow cl-eyebrow" id="ml-title">Lines</span>
-<div class="ml-box">
+<div class="ml-box" bind:this={box}>
   <div class="ml-table" role="table" aria-labelledby="ml-title">
     <div class="ml-row ml-head" role="row">
       <span role="columnheader"><span class="sr-only">Line</span></span><span role="columnheader">Account</span><span role="columnheader">Line memo</span><span
@@ -110,7 +126,7 @@
           </span>
           <span role="cell" class="ml-rm">
             {#if lines.length > 1 && !locked}
-              <button class="icon-btn" type="button" aria-label="Remove line {n}" onclick={() => (lines = lines.filter((l) => l !== line))}><span class="icon"><Icon name="x" class="" /></span></button>
+              <button class="icon-btn" type="button" aria-label="Remove line {n}" onclick={() => remove(i)}><span class="icon"><Icon name="x" class="" /></span></button>
             {/if}
           </span>
         {:else}
@@ -135,7 +151,7 @@
         disabled={locked}
         aria-disabled={full ? 'true' : undefined}
         aria-describedby={full ? 'ml-full' : undefined}
-        onclick={() => !full && (lines = [...lines, emptyLine()])}><span class="icon icon-sm"><Icon name="plus" class="" /></span>Add line</button
+        onclick={add}><span class="icon icon-sm"><Icon name="plus" class="" /></span>Add line</button
       >
       {#if full}<span class="row-meta" id="ml-full">An entry holds at most 50 of your lines.</span>{/if}
     </div>

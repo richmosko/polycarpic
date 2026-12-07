@@ -319,3 +319,5 @@
 }
 .txn .load-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 20px 0; font-size: 13px; }
 .txn .load-failed .icon { flex: none; color: var(--destructive); }
+.txn .ml-box select:disabled, .txn .ml-box input:disabled, .txn .confirm-modal input:disabled { opacity: 0.6; cursor: not-allowed; }
+.txn .load-failed > span:not(.icon) { max-width: calc(100% - 26px); }

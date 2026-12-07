@@ -307,7 +307,7 @@
         {:else}
           {#if result}
             <div class="bulk-result" role="status">
-              <span class="icon bulk-result-icon"><Icon name="circle-alert" class="" /></span>
+              <span class="icon bulk-result-icon"><Icon name="alert" class="" /></span>
               <div>
                 <strong>{result.lead}</strong>
                 {result.rest}

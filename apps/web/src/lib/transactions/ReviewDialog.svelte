@@ -96,6 +96,13 @@
   function useRule() {
     if (rule) lines = [ruleLine(first, rule.accountId)];
   }
+  /** Into the question when it opens, and back to the link that asked it when the rule is kept. */
+  async function confirmRemove(asking: boolean) {
+    confirmingRemove = asking;
+    await tick();
+    content?.querySelector<HTMLElement>(asking ? '.keep-rule' : '.remove-rule-open')?.focus();
+  }
+
   function removeRule() {
     // The account the rule filled goes with it; one the person chose stays.
     for (const l of lines) if (l.account === rule?.accountId) l.account = '';
@@ -145,7 +152,7 @@
 {/snippet}
 
 {#snippet removeLink()}
-  {#if canPost && !locked && !confirmingRemove}<button class="link-btn" type="button" onclick={() => (confirmingRemove = true)}>Remove this rule</button>{/if}
+  {#if canPost && !locked && !confirmingRemove}<button class="link-btn remove-rule-open" type="button" onclick={() => confirmRemove(true)}>Remove this rule</button>{/if}
 {/snippet}
 
 {#snippet removeConfirm()}
@@ -159,7 +166,7 @@
         Posted entries don’t change.
       </p>
       <div class="rule-remove-actions">
-        <button class="btn btn-outline btn-sm" type="button" onclick={() => (confirmingRemove = false)}>Keep rule</button>
+        <button class="btn btn-outline btn-sm keep-rule" type="button" onclick={() => confirmRemove(false)}>Keep rule</button>
         <button class="btn btn-destructive-outline btn-sm" type="button" onclick={removeRule}>Remove rule</button>
       </div>
     </div>
