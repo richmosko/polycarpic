@@ -90,3 +90,22 @@ The security conditions are unchanged otherwise:
 - Encoding, vectors, `verify-v1.sql` and `head()`, which joins on `(entity_id, head_number)`, are untouched.
 
 Withdrawn: the sixth exemption entry and its no-foreign-key assertion.
+
+## Final read @ 16737fbc
+
+**Verdict: pass at 16737fbc, conditional only on the gate (qa's container run) and CI run 47790361156 ending green on this sha.** No security finding is open.
+
+- **Rekey (19e1da59, 90e62840, addendum 6).** `journal_chain` now has `entry_id uuid PRIMARY KEY` and `journal_chain_entity_number_key UNIQUE (entity_id, journal_number)`. The composite foreign key to `journal_entry` and the one to `entity` are unchanged. No C-18 exemption was added, and pgTAP 02 stays at five. The diff from f9d82150 to 16737fbc makes no change to `0042` or `verify-v1.sql`, so my earlier pass on them stands.
+- **R8.** One `verify_chain` call on the 5 × 10 000 ledger took 0.45 s, against a 60 s limit. Pass.
+- **Red first.** qa's red commits come before each build row: 915e30bb (thin slice); 88ce673a (counter, order, rollback, late line); e736d0a3 (grants, poly_verify, vectors, catalog, verifier text); 0976e17a (verifier, backfill, head, job, config); 3f58e9be, 44774c99 and 4b8b41c3 (drill, status, compose, provision). c5f756c6 records that `app.posting_date_allowed` (POLY-107's period-lock seam) is the one poly_journal function that is not a trigger. It existed before this loop and is not new reach; H7's "no new non-trigger function" holds.
+- **The "not on §13" pins (78bf3c7e), was / now / still guards:**
+  - **pgTAP 07, `poly_verify` holding USAGE on plpgsql: acceptable.** That privilege lets a role create plpgsql functions and run `DO` blocks. It does not let a role run plpgsql functions, which needs no USAGE. poly_verify uses it only while 0042 creates `verify_chain`. Afterwards CREATE on `app` is revoked from it (0042), so it has no schema to create a function in. It is NOLOGIN and reachable only through `poly_migrator`'s explicit `SET ROLE`. This is the same footing as the other eight definer owners, and the pin is still an exact list.
+  - **second-step-reset `BASE_GRANTS`: still guards.** `CHAIN_GRANTS` adds exactly two lines, poly_worker EXECUTE on `verify_targets` and `verify_chain`. Any other added grant still fails the diff.
+  - **The `journal-chain-read` matrix row: correct.** Viewer, manager and owner are allowed through `journal_chain_select`, and an outsider is denied. The note states that no login role writes the table.
+  - **`tenancy.test` seeded entry:** a fixture only. Entity E holds one posting so the chain row exists to probe. No assertion changed.
+- **Backup fixtures (16737fbc, 17 reds): all fixtures, none a weakened assertion. I checked each.**
+  - `ledger-check`: the `gap` fault now deletes the chain row first, because its foreign key would otherwise block the delete. The `tombstone` fault inserts the counter's new NOT NULL head columns. `l5none` clears the chain with the ledger. The labels and texts asserted are unchanged.
+  - `chainFault` now reads every armed trigger on the named tables from the catalog and re-arms them as ENABLE ALWAYS, instead of using a hand-typed list. That is stronger: a trigger added later cannot be left disarmed by a fault.
+  - `ledger-read` `lr_dup` drops the key outside the fault, then edits through `chainFault`.
+  - In the drill case, a chain row deleted in the dump copy only still asserts `FAIL DR12` on dump and `PASS` on base. It now also expects DR7, because the two copies hold different row counts. That is DR7 doing its job, and it adds to what the test catches.
+- **devops's `edge.env` test (3047e8fe):** `--alert-email` alone leaves every other env file byte for byte. This is a positive guard that the new flag touches only its own file.
