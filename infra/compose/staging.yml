@@ -115,7 +115,11 @@ services:
     image: *app-image
     command: ["worker"]
     user: "10102:10102"
-    env_file: [/etc/polycarpic/staging-host.env, /etc/polycarpic/staging-mail.env]
+    # staging-alert.env holds OPERATOR_ALERT_EMAIL alone and only the worker reads it (POLY-109): a missing file stops the render, never a silent default.
+    env_file:
+      - /etc/polycarpic/staging-host.env
+      - /etc/polycarpic/staging-mail.env
+      - {path: /etc/polycarpic/staging-alert.env, required: true}
     environment:
       APP_ENV: staging
       PLAID_ENV: sandbox

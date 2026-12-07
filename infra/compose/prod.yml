@@ -119,7 +119,11 @@ services:
     image: *app-image
     command: ["worker"]
     user: "10002:10002"
-    env_file: [/etc/polycarpic/host.env, /etc/polycarpic/mail.env]
+    # prod-alert.env holds OPERATOR_ALERT_EMAIL alone and only the worker reads it (POLY-109): a missing file stops the render, never a silent default.
+    env_file:
+      - /etc/polycarpic/host.env
+      - /etc/polycarpic/mail.env
+      - {path: /etc/polycarpic/prod-alert.env, required: true}
     environment:
       APP_ENV: production
       PLAID_ENV: production
