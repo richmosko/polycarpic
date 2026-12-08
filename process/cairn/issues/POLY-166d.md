@@ -1,7 +1,7 @@
 ---
 id: POLY-166d
 title: Validate: red tests and gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-166
 blocked_by: []
@@ -11,11 +11,16 @@ stage: review
 estimate.cost_usd: "30.00"
 estimate.tokens: 90000000
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "12.7707"
+actual.tokens: 60944662
+actual.gate_cycles: 16
+actual.wall_clock: 183
+ratio: "0.43"
+labels: [bloat]
 priority: P2
 pr: null
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 qa's failing tests first, the mutants, and the gate record, for POLY-166.

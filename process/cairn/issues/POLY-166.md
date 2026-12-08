@@ -1,7 +1,7 @@
 ---
 id: POLY-166
 title: Per-entity second-step lock
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-91]
@@ -70,3 +70,7 @@ The ruling found that a reset row lasts until enrolment (0027:273; nothing purge
 ### @team-lead — 2026-12-08
 
 PR opened: https://github.com/richmosko/polycarpic/pull/203. Awaiting Validate.
+
+### @team-lead — 2026-12-08
+
+Validate passed (qa gate.md, architect verdict.md, seceng build-review.md unconditional; PR CI run 48109229417 green, db 660 s); merging via PR #203. Closing. Follow-ups on POLY-200.
