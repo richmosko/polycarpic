@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-12-06
+updated: 2026-12-08
 ---
 
 PRD §4 Story 3. Depends on the import adapter issue. Source: docs/PRD/index.html
@@ -32,3 +32,13 @@ From POLY-191 (Principal, 2026-12-06): the aggregator's own category becomes the
 ### @team-lead — 2026-12-06
 
 From POLY-191 (ruling addendum 12): once sub-accounts can be added, a card or tax authority can hold two liability sub-accounts. POLY-191 then blocks that card's rows as unmapped_account and refuses the post (G5). This issue needs a way to mark which account is the card's, and design text for the blocked case.
+
+### @team-lead — 2026-12-08
+
+Scope note for this issue's ruling (Principal, 2026-12-08: "will we be able to tag the transfer as ordinary income?", asked of a Roth IRA conversion). As designed, no. The ruling must answer three things before the tag is built:
+
+1. **A taxable event with no income line.** A Roth conversion is a transfer between two of the entity's own accounts, so it posts asset to asset (through Cash in Transit when the dates differ, ARCH §4.3) and has no income line to carry a tax-treatment tag. The books are right to show no income. The tag therefore cannot be only a label on an income or expense line: a transfer needs a way to be marked as a taxable event with an amount and a character (ordinary income), kept apart from the book entry.
+2. **A tax wrapper on custodial accounts.** `account_type` is checking, savings, brokerage, crypto_wallet, credit_card or tax_authority; nothing tells a traditional IRA from a Roth, an HSA or a taxable brokerage account. Without it the system can neither recognise a conversion nor leave income inside a tax-advantaged account out of taxable income.
+3. **The tag vocabulary.** ARCH lists only `st_gain` and `lt_gain` ("widened by the tax work"). The list needs at least ordinary income, and a decision on the cases where book and tax differ: IRA distributions, dividends and gains inside an IRA, and the non-taxable part of a conversion when the IRA holds after-tax basis.
+
+Nothing in PRD or ARCH specifies any of this today. POLY-66 reads whatever this ruling produces (note there).
