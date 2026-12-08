@@ -74,3 +74,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/203. Awaiting Validate.
 ### @team-lead — 2026-12-08
 
 Validate passed (qa gate.md, architect verdict.md, seceng build-review.md unconditional; PR CI run 48109229417 green, db 660 s); merging via PR #203. Closing. Follow-ups on POLY-200.
+
+### @team-lead — 2026-12-08
+
+Close-out, 2026-12-08: the Principal confirmed the hold during a pending reset and the count (no names). Their 2026-11-19 intent (no lock-out of the own entity when invited to another's; acceptance may wait) is met by the offer flow, which seats nobody before first enrolment. Record: `process/DECISIONS.md`, 2026-12-08.
