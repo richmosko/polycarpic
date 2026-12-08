@@ -1,5 +1,5 @@
 // POLY-128 R4: the root layout's session projection carries no token (ARCH §3.1c).
-// POLY-133 R3 (S8, S12, S13, S14, S15): the layout's keys are exactly session, switcher, current, cluster; a held user gets none of the last three.
+// POLY-133 R3 (S8, S12, S13, S14, S15): the layout's keys are exactly session, switcher, current, cluster, locked (POLY-166); a held user gets none of the last four.
 // `@poly/auth/web` is replaced here (the real read is shown in tests/db and the e2e); the load and shell-data are real.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +15,18 @@ let shell = { entities: [summary(A, 'Ada', true), summary(B, 'Trust B')], member
 vi.mock('@poly/auth/web', async (orig) => ({
   ...((await orig()) as object),
   myShell: async () => { calls.push('myShell'); return shell; },
+  // Everything the real read returns that must not reach a page (POLY-166 Addendum 2).
+  mySecondStep: async () => {
+    calls.push('mySecondStep');
+    return {
+      secondStep: {
+        step: 'email_code', hasPassword: false, resetCodeNeeded: true, email: 'a@b.c', invitationsWaiting: 2, secondStepAt: null,
+        totpAddedAt: null, passkeys: [{ id: 'pk-1', name: 'Laptop', createdAt: '2030-01-01T00:00:00Z' }], needsAMethod: true, codesPaused: false,
+        enrolment: { challengeExpiresAt: '2030-01-01T00:00:00Z', resendAvailableAt: null, grantExpiresAt: null },
+      },
+      recentAuthOk: true,
+    };
+  },
   listMyEntities: async () => { calls.push('listMyEntities'); return shell.entities; },
   myEntityMembers: async () => { calls.push('myEntityMembers'); return shell.members; },
 }));
@@ -25,7 +37,7 @@ type Ev = { locals: unknown; url?: URL; cookies?: { get(n: string): string | und
 const run = async (e: Ev) =>
   (await (load as (e: unknown) => unknown)({ url: new URL('http://x/dashboard'), cookies: { get: () => undefined }, ...e })) as Record<string, unknown>;
 const session = { user: { id: 'u1', name: 'Ada', image: null, email: 'a@b.c' }, expiresAt: '2030-01-01T00:00:00Z', token: 'secret', id: 'sess' };
-const signedIn = { session, handle: 'h'.repeat(43) };
+const signedIn = { session, handle: 'h'.repeat(43), lockedCount: 0 };
 
 beforeEach(() => { calls.length = 0; });
 
@@ -42,9 +54,15 @@ describe('root +layout.server load', () => {
     expect(Object.keys((out.session as { user: object }).user).sort()).toEqual(['id', 'image', 'name']);
     expect(JSON.stringify(out)).not.toMatch(/secret|a@b\.c|sess"/);
   });
-  it('a signed-in user gets exactly session, switcher, current, cluster  [red if: a key is added or missing]', async () => {
+  it('a signed-in user gets exactly session, switcher, current, cluster, locked  [red if: a key is added or missing]', async () => {
     const out = await run({ locals: signedIn });
-    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'session', 'switcher']);
+    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'switcher']);
+  });
+  it('POLY-166: locked is locals.lockedCount, beside a switcher the layout does not filter  [red if: the count is dropped or computed from the list]', async () => {
+    const out = await run({ locals: { ...signedIn, lockedCount: 4 } });
+    expect(Object.keys(out).sort()).toEqual(['cluster', 'current', 'locked', 'session', 'setUp', 'switcher']);
+    expect(out.locked).toBe(4);
+    expect((out.switcher as unknown[]).length).toBe(2);
   });
   it('the switcher carries only id, name, type and the callers own role per entity (A3.1)  [red if: a count, tax field or another member leaks]', async () => {
     const out = await run({ locals: signedIn });
@@ -102,6 +120,29 @@ describe('root +layout.server load', () => {
   });
   it('a held user gets session only: no read, no switcher, current or cluster (S8, S15)  [red if: entity data is loaded before the gate]', async () => {
     const out = await run({ locals: { ...signedIn, secondStepRequired: true }, cookies: { get: () => A } });
+    expect(Object.keys(out)).toEqual(['session']);
+    expect(calls).toEqual([]);
+  });
+});
+
+// POLY-166 Addendum 2: what the set-up dialog starts from, exactly two fields, only while something is locked and the user is not held.
+describe('the layout’s set-up start', () => {
+  it('locked: exactly resume and hasPassword  [red if: another field of the second-step state reaches the page]', async () => {
+    const out = await run({ locals: { ...signedIn, lockedCount: 2 } });
+    expect(out.setUp).toStrictEqual({ resume: 'email_code', hasPassword: false });
+    expect(JSON.stringify(out)).not.toMatch(/a@b\.c|pk-1|Laptop|resetCodeNeeded|invitationsWaiting|recentAuthOk/);
+    expect(calls.filter((c) => c === 'mySecondStep')).toHaveLength(1);
+  });
+  it('nothing locked: locked is 0, no setUp key and no read  [red if: the state is read or sent for a user with nothing locked]', async () => {
+    for (const locals of [signedIn, { session, handle: signedIn.handle }]) {
+      const out = await run({ locals });
+      expect(out.locked).toBe(0);
+      expect(out).not.toHaveProperty('setUp');
+    }
+    expect(calls).not.toContain('mySecondStep');
+  });
+  it('held with a count: neither, and no read  [red if: a held user’s page carries the state]', async () => {
+    const out = await run({ locals: { ...signedIn, secondStepRequired: true, lockedCount: 2 } });
     expect(Object.keys(out)).toEqual(['session']);
     expect(calls).toEqual([]);
   });

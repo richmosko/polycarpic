@@ -5,6 +5,8 @@
   import { Dialog } from 'bits-ui';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { onDestroy, onMount, tick } from 'svelte';
+  import { page } from '$app/state';
+  import { lockedSetUp } from './locked.svelte';
   import { BUSY_HOLD_MS, SERVER_BUSY, TOO_MANY } from '../auth/messages';
   import { markEnrolled, pastOffer, rememberSetup } from '../auth/passkey-offer';
   import { safeNext } from '../safe-next';
@@ -112,12 +114,19 @@
     passkeyName = '';
   }
   let enrolled = false;
+  /** POLY-166: how many entities were locked when the dialog opened, wherever it was opened from. */
+  const lockedAtOpen = (page.data.locked as number | undefined) ?? 0;
   function turnedOn() {
     enrolled = true;
     markEnrolled(); // before the data reloads: from here the offer has nothing left to say in this tab
   }
   function close() {
     clearSecrets();
+    if (enrolled && lockedAtOpen > 0) {
+      // Done: the entities are open in the database now, so the page reads itself again in place and says so.
+      lockedSetUp.unlocked = lockedAtOpen;
+      void invalidateAll();
+    }
     if (enrolled && onfinish) onfinish();
     else onclose();
   }

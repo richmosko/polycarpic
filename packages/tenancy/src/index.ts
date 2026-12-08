@@ -25,15 +25,18 @@ export const TAX_BY_KIND: Record<EntityKind, readonly TaxClassification[]> = {
 /**
  * Gives the transaction's user their own Person (owner membership seated by the entity trigger). Idempotent. Acts for
  * app.current_user_id(); the Person takes `name` (a NULL or empty one gives 'Person'); with no user set the insert is refused (42501). No RETURNING: the new row's SELECT policy
- * cannot see the AFTER trigger's membership, so the id is read back in a second statement.
+ * cannot see the AFTER trigger's membership, so the id is read back in a second statement. A Person that exists but is hidden from the
+ * user (locked until they set up MFA, POLY-166 R7) gives personId null and no insert.
  */
-export async function provisionPerson(tx: Tx, name?: string | null): Promise<{ personId: string; created: boolean }> {
+export async function provisionPerson(tx: Tx, name?: string | null): Promise<{ personId: string | null; created: boolean }> {
   // The name is the marker user's own, from app.enter_session's row (POLY-153 R7.2): this function reads no BetterAuth table.
   const personName = typeof name === 'string' && name.trim() !== '' ? name : 'Person';
   const find = () =>
     tx.execute<{ id: string }>(sql`SELECT id FROM public.entity WHERE self_user_id = app.current_user_id()`);
   const existing = await find();
   if (existing.rows[0]) return { personId: existing.rows[0].id, created: false };
+  const present = async () => (await tx.execute<{ r: boolean }>(sql`SELECT app.own_person_present() AS r`)).rows[0]?.r === true;
+  if (await present()) return { personId: null, created: false };
   // No ON CONFLICT: its arbiter makes the INSERT also check the SELECT policy, which cannot see the AFTER trigger's
   // membership. Two concurrent first calls for one user hit the unique self_user_id; the loser fails and retries.
   await tx.execute(sql`
@@ -43,8 +46,10 @@ export async function provisionPerson(tx: Tx, name?: string | null): Promise<{ p
            app.current_user_id()
     FROM public.entity_type t WHERE t.system_key = 'person'`);
   const row = (await find()).rows[0];
-  if (!row) throw new Error('provisionPerson: the Person is not visible after insert');
-  return { personId: row.id, created: true };
+  if (row) return { personId: row.id, created: true };
+  // A pending reset locks the new Person at once (POLY-166 Addendum 4): it is there and hidden. An insert that wrote nothing is a fault.
+  if (await present()) return { personId: null, created: true };
+  throw new Error('provisionPerson: the Person is not visible after insert');
 }
 
 /**

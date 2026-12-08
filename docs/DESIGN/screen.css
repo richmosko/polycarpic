@@ -2851,3 +2851,42 @@ ol.backup-codes { margin-top: 0; }
   .ml-acct .acct-mid { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
   .ml-acct .acct-more { display: none; }
 }
+
+/* =====================================================================
+   Locked entities (styled-screens/entities-locked.html;
+   design-system-spec.md § Locked entities). A user who needs
+   multi-factor authentication and has none: every shared entity is
+   locked and web knows only how many. One locked item shows the count.
+   The cue is never colour alone: a dashed edge, a lock icon and the
+   word "Locked". Ink stays --muted-foreground at full opacity (no
+   opacity dimming), so the text keeps AA contrast.
+   ===================================================================== */
+.pack-count { margin-top: 6px; }
+.pack-count-locked { display: flex; align-items: center; gap: 6px; }
+.pack-count-locked .icon { width: 12px; height: 12px; flex: none; }
+.entity-badges { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.badge-locked { color: var(--muted-foreground); }
+.badge-locked .icon { width: 12px; height: 12px; }
+.entity-card.is-locked { background: transparent; border-style: dashed; box-shadow: none; }
+.entity-card.is-locked .entity-name { color: var(--muted-foreground); }
+.entity-card.is-locked .entity-head { margin-bottom: 8px; }
+.entity-card.is-locked .entity-head .badge-default,
+.entity-card.is-locked .entity-head .badge-secondary { background: transparent; color: var(--muted-foreground); border-color: var(--border); }
+.entity-locked-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; font-size: 13px; color: var(--muted-foreground); }
+.entity-menu .entity-row[aria-disabled="true"] { cursor: not-allowed; color: var(--muted-foreground); }
+.entity-menu .entity-row[aria-disabled="true"]:hover { background: none; }
+.entity-menu .entity-avatar-locked { background: transparent; border: 1px dashed var(--border); color: var(--muted-foreground); }
+.entity-menu .entity-avatar-locked svg { width: 14px; height: 14px; }
+.banner-done .icon { color: var(--positive); }
+.banner-done > span:not(.icon) { flex: 1; }
+.banner-done:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* The map keeps its geometry on a phone and scrolls sideways inside its
+   card; the cards below are the accessible fallback at every width. */
+.pack-scroll { overflow-x: auto; padding: 6px; margin: -6px; }
+@media (max-width: 760px) {
+  .pack-scroll .pack { justify-content: flex-start; width: max-content; }
+  .entity-card .entity-head { flex-wrap: wrap; }
+  .entity-badges { justify-content: flex-start; }
+  .entity-card .incl-row { flex-wrap: wrap; }
+  .page-status-actions { flex-direction: column; align-items: stretch; }
+}

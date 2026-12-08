@@ -32,7 +32,7 @@ function plant(db: string, entries: Planted[], counters: Record<string, number>)
   const entity = (e: string, name: string) => `INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id) VALUES
     ('${e}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_c_corp', '${U}');`;
   must(`BEGIN; SET LOCAL session_replication_role = replica;
-    INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'Seed Owner', 'chain.owner@qa.test');
+    INSERT INTO public."user" (id, name, email, second_step_at) VALUES ('${U}', 'Seed Owner', 'chain.owner@qa.test', now());
     ${entity(L1, 'Live One')} ${entity(L2, 'Live Two')} ${entity(L3, 'Empty')} ${entity(GONE, 'Gone')}
     INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${L1}', '${U}', 'owner') ON CONFLICT DO NOTHING;
     UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${GONE}';

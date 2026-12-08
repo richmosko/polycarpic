@@ -52,23 +52,3 @@
     </div>
   </section>
 {/snippet}
-
-<style>
-  /* Faint rings behind the mark, fading with distance and below it so none runs under the text; decoration only. */
-  .page-status-mark::before {
-    content: '';
-    position: absolute;
-    inset: -128px;
-    z-index: -1;
-    border-radius: 50%;
-    background: repeating-radial-gradient(circle at center, transparent 0 35px, var(--border) 35px 36px);
-    mask-image: radial-gradient(circle at center, var(--foreground) 20%, transparent 72%), linear-gradient(to bottom, var(--foreground) 46%, transparent 60%);
-    mask-composite: intersect;
-    pointer-events: none;
-  }
-  @media (max-width: 760px) {
-    .page-status-mark::before {
-      inset: -76px;
-    }
-  }
-</style>

@@ -18,7 +18,7 @@ const ACC = '00000000-0000-4000-8000-000000191051';
 const J = '00000000-0000-4000-8000-000000191061';
 const J2 = '00000000-0000-4000-8000-000000191062';
 const SEED = `
-INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'Mig Owner', 'mig.owner191@qa.test');
+INSERT INTO public."user" (id, name, email, second_step_at) VALUES ('${U}', 'Mig Owner', 'mig.owner191@qa.test', now());
 INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id) VALUES
   ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Migrated', 'business_pass_through', '${U}');
 INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${U}', 'owner');

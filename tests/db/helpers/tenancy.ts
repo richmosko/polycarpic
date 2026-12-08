@@ -16,7 +16,7 @@ type Ctx = {
   db: string;
   tenant: (uid: string, fn: (tx: any) => Promise<any>) => Promise<any>;
   q: (tx: any, text: string, p?: unknown[]) => Promise<any[]>;
-  provisionPerson: (tx: any) => Promise<{ personId: string; created: boolean }>;
+  provisionPerson: (tx: any) => Promise<{ personId: string | null; created: boolean }>;
 };
 export type Seed = {
   users: { owner: string; manager: string; viewer: string; outsider: string }; entity: string; otherEntity: string;
@@ -51,7 +51,7 @@ export async function seedTenancy({ db, tenant, q, provisionPerson }: Ctx): Prom
   const f = await tenant(u.outsider, async (tx) => {
     const p = await provisionPerson(tx);
     await q(tx, `INSERT INTO public.entity_type (name, kind, owner_user_id) VALUES ('Lodge', 'base', $1)`, [u.outsider]);
-    return p.personId;
+    return p.personId!; // X is not locked: the Person is visible
   });
   invitationOn(f, 'x-new@qa.test', u.outsider, 'bb');
   must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind) VALUES

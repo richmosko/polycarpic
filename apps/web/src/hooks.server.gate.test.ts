@@ -4,20 +4,26 @@
 import { describe, expect, it, vi } from 'vitest';
 
 let required = true;
+let lockedSeats = 0;
+const asked: string[] = [];
+const textOf = (q: any): string => (Array.isArray(q?.queryChunks) ? q.queryChunks.map(textOf).join('') : Array.isArray(q?.value) ? q.value.join('') : '$');
 const HANDLE = 'g'.repeat(43);
 vi.mock('@poly/db', async (orig) => ({
   ...((await orig()) as object),
   withSession: async (_h: string, fn: (tx: unknown, shell: unknown) => unknown) =>
-    fn({ execute: async () => ({ rows: [{ r: required }] }) }, { userId: 'u', sessionId: 's', name: 'Gated', image: null, expiresAt: '2030-01-01T00:00:00Z' }),
+    fn({ execute: async (q: unknown) => { const text = textOf(q).trim(); asked.push(text); return { rows: [text.includes('my_locked_count') ? { my_locked_count: lockedSeats } : { r: required }] }; } }, { userId: 'u', sessionId: 's', name: 'Gated', image: null, expiresAt: '2030-01-01T00:00:00Z' }),
   NoLiveSession: class extends Error {},
 }));
 vi.mock('@poly/tenancy', async (orig) => ({ ...((await orig()) as object), provisionPerson: async () => undefined }));
 
 const { handle } = await import('./hooks.server.ts');
 
+let locals: Record<string, unknown> = {};
 async function request(path: string): Promise<Response> {
   const url = new URL(`https://app.qa.test${path}`);
-  const event = { url, request: new Request(url), locals: {}, cookies: { get: (n: string) => (n === '__Host-poly_handle' ? HANDLE : undefined), set: () => {}, delete: () => {} } };
+  locals = {};
+  asked.length = 0;
+  const event = { url, request: new Request(url), locals, cookies: { get: (n: string) => (n === '__Host-poly_handle' ? HANDLE : undefined), set: () => {}, delete: () => {} } };
   const resolve = async () => new Response('page');
   return (handle as (a: unknown) => Promise<Response>)({ event, resolve });
 }
@@ -64,5 +70,23 @@ describe('the sign-in gate (R5)', () => {
     const dash = await request('/dashboard');
     expect(dash.status).toBe(200);
     expect(dash.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+// POLY-166 (ruling §2): a locked user is not redirected; web reads the count and decides nothing about the lock itself.
+describe('the locked count (POLY-166)', () => {
+  const COUNT = 'SELECT app.my_locked_count()';
+  it('a user who is only locked reaches the page, with the count in locals.lockedCount read by its exact statement [red if: a locked user is redirected, the count is not read, or the statement has an alias]', async () => {
+    required = false;
+    lockedSeats = 3;
+    const res = await request('/dashboard');
+    expect(res.status).toBe(200);
+    expect(locals.lockedCount).toBe(3);
+    expect(asked.filter((t) => t.includes('my_locked_count'))).toEqual([COUNT]);
+  });
+  it('a held user (pending reset) is redirected and the count is not read [red if: the count is read before the gate answer]', async () => {
+    required = true;
+    expect((await request('/dashboard')).status).toBe(303);
+    expect(asked.some((t) => t.includes('my_locked_count'))).toBe(false);
   });
 });

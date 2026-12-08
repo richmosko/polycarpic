@@ -1,11 +1,16 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { beforeNavigate } from '$app/navigation';
+  import { onMount, tick } from 'svelte';
+  import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { onNavigation } from '../lib/notifications/offer';
   import '../app.css';
   import { readSidebar, writeSidebar } from '../lib/shell/sidebar-state';
   import { writeEntityHint } from '../lib/shell/entity-hint';
+  import { lockedSetUp } from '../lib/second-step/locked.svelte';
+  import SecondStepSetup from '../lib/second-step/SecondStepSetup.svelte';
+  import UnlockedLine from '../lib/second-step/UnlockedLine.svelte';
+  import EmptyState from '../lib/shell/EmptyState.svelte';
+  import { NAV, pageTitle } from '../lib/shell/nav';
   import MenuSheet from '../lib/shell/MenuSheet.svelte';
   import Sidebar from '../lib/shell/Sidebar.svelte';
   import TopBar from '../lib/shell/TopBar.svelte';
@@ -17,6 +22,19 @@
 
   // The passkey offer and the invitation page are pages in Sign in's split layout, with one thing on them: no app shell (DESIGN 5.16, 5.17).
   const bare = $derived(page.url.pathname === '/passkey-offer' || page.url.pathname === '/invitation' || page.url.pathname.startsWith('/invitation/'));
+
+  // POLY-166: every entity is locked, so each entity page is the set-up prompt. Chosen here and nowhere else; an error page stays itself.
+  const nothingUsable = $derived((data.locked ?? 0) > 0 && data.switcher?.length === 0 && page.status < 400 && NAV.some((n) => n.href === page.url.pathname));
+  // The "entities are open" line belongs to the page set-up was finished on.
+  afterNavigate((n) => {
+    if (n.from && n.from.url.pathname !== n.to?.url.pathname) lockedSetUp.unlocked = 0;
+  });
+  async function closeSetUp() {
+    const opener = lockedSetUp.open?.opener;
+    lockedSetUp.open = null;
+    await tick();
+    if (!lockedSetUp.unlocked) opener?.focus();
+  }
 
   // The look follows <html data-sidebar> (set by the server from the cookie); this state only drives labels.
   let collapsed = $state(false);
@@ -44,10 +62,22 @@
     <main id="main" class="flex min-w-0 flex-1 flex-col">
       <TopBar onmenu={() => (menuOpen = true)} {menuOpen} />
       <div class="flex-1 p-6 max-md:px-4 max-md:pt-3 max-md:pb-[calc(env(safe-area-inset-bottom,0px)+24px)]">
-        {@render children()}
+        {#if lockedSetUp.unlocked > 0 && !data.locked}
+          <UnlockedLine count={lockedSetUp.unlocked} ondismiss={() => (lockedSetUp.unlocked = 0)} />
+        {/if}
+        {#if nothingUsable}
+          <EmptyState title={pageTitle(page.url.pathname, page.status)} locked={data.locked} />
+        {:else}
+          {@render children()}
+        {/if}
       </div>
     </main>
   </div>
+  <!-- Outside the page: it stays open while its own set-up unlocks the entities and the page under it redraws. -->
+  {#if lockedSetUp.open}
+    {@const start = lockedSetUp.open}
+    <SecondStepSetup resume={start.resume} hasPassword={start.hasPassword} onfinish={closeSetUp} onclose={closeSetUp} />
+  {/if}
 {:else}
   <!-- Signed out, or the offer: no app chrome, only the page. -->
   <main id="main" class="bg-background text-foreground min-h-screen p-6">

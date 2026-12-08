@@ -20,7 +20,7 @@ let db: string;
 let m: any;
 let auth: any;
 let st: any; // db/startup: the pool settings and close (apps-only entry, POLY-131 N3)
-let provisionPerson: (tx: any) => Promise<{ personId: string; created: boolean }>;
+let provisionPerson: (tx: any) => Promise<{ personId: string | null; created: boolean }>;
 let S: Seed;
 
 const q = (tx: any, text: string, p?: unknown[]) => auth.clientOf(tx).query(text, p).then((r: any) => r.rows);

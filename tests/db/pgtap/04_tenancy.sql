@@ -99,5 +99,16 @@ SELECT is((SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = 'public.audi
 SELECT is((SELECT array_agg(p.polname::text ORDER BY p.polname::text COLLATE "C") FROM pg_policy p WHERE p.polrelid = 'public.membership'::regclass AND p.polcmd = 'a'
     AND p.polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'poly_govern')]::oid[]), ARRAY['membership_seat', 'membership_seat_invited'], 'membership: two INSERT policies TO poly_govern: the founder''s seat and the seat by invitation (POLY-91 R4, R5)');
 
+-- POLY-166 (R1, R6, AD1): the lock predicate, its caller-bound form and the count web reads. Shape and EXECUTE grantees.
+SELECT is((SELECT array_agg(p.proname::text || '(' || pg_get_function_identity_arguments(p.oid) || '):' || pg_get_function_result(p.oid) || ':' || p.provolatile::text || ':' || p.prosecdef || ':' || pg_get_userbyid(p.proowner) || ':' || ('search_path=""' = ANY (p.proconfig)) ORDER BY p.proname COLLATE "C")
+    FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('seat_locked', 'seat_locked_self', 'my_locked_count', 'role_entities')),
+  ARRAY['my_locked_count():integer:s:true:poly_authz:true', 'role_entities(p_role text):uuid[]:s:true:poly_authz:true', 'seat_locked(p_entity uuid, p_user uuid):boolean:s:true:poly_authz:true', 'seat_locked_self(p_entity uuid):boolean:s:true:poly_authz:true'],
+  'seat_locked / seat_locked_self / my_locked_count: STABLE definers of poly_authz, search_path pinned (mutation: VOLATILE, or a second result column)');
+SELECT is((SELECT array_agg(g ORDER BY g COLLATE "C") FROM (SELECT p.proname::text || '=>' || CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END AS g
+    FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+    WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('seat_locked', 'seat_locked_self', 'my_locked_count', 'role_entities') AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner) x),
+  ARRAY['my_locked_count=>poly_app', 'role_entities=>poly_app', 'seat_locked=>poly_govern', 'seat_locked_self=>poly_app'],
+  'EXECUTE: seat_locked to poly_govern only; the caller-bound forms to poly_app only (mutation: grant seat_locked to poly_app, or skip REVOKE FROM PUBLIC)');
+
 SELECT * FROM finish();
 ROLLBACK;

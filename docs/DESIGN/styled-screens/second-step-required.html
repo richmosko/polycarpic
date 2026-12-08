@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Styled screen — Multi-factor authentication required (Settings)</title>
+<title>Styled screen — Multi-factor authentication reset (Settings)</title>
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../screen.css">
-<script src="js/second-step-required.js"></script>
+<script src="js/auth-state.js"></script>
 </head>
 <body>
-<!-- Multi-factor authentication required (/settings/second-step?setup=1&next=…): a user already seated on an entity that is not their own unshared Person (any role, viewer included) who has no multi-factor authentication, which in practice means one whose multi-factor authentication an operator has reset, or a member seated before it was required; or anyone with an operator reset pending. A new invitee never lands here: their invitation waits unseated and /passkey-offer#invitation-waiting tells them so. The set-up dialog opens on arrival; closing it leaves this page. #reset shows the banner for a pending operator reset, whose dialog has the read-out code as step 3 of 4 (second-step-dialog.html#reset-code). Signing in lands here, on Settings -> Sign-in and multi-factor authentication inside the app shell; every other page sends them back here. The sidebar is the usual one. The entity selector lists only their own Person, because this page loads no shared-entity data. One message says why without naming any entity. Set up multi-factor authentication opens the set-up dialog (second-step-dialog.html); when it is done the user goes on to the page they asked for. Log out stays on the panel and in the avatar menu. Nothing else of Settings shows here. States by URL hash: #page (default), #selector (the entity selector open: the Person only), #dialog (the set-up dialog open at step 1; the other states are second-step-dialog.html's). -->
+<!-- Multi-factor authentication reset (/settings/second-step?setup=1&next=…): a user whose multi-factor authentication an operator has reset, until they set up a new one. Signing in lands here, on Settings -> Sign-in and multi-factor authentication inside the app shell, and every other page, data request and form sends them back here. No entity opens, their own Person included, so the entity selector shows their Person's name, disabled and the page loads no entity data. The set-up dialog opens on arrival; its step 2 is "Two codes" (second-step-dialog.html#reset-code). Closing it leaves this page. Log out stays on the panel and in the avatar menu. Nothing else of Settings shows here. A user who is only locked (no reset pending) never lands here: see entities-locked.html. States by URL hash: #page (default), #dialog (the set-up dialog open at step 1; the other states are second-step-dialog.html's). -->
 <div class="auth-state" data-state="page"></div>
 <div class="shell">
   <aside class="sidebar" id="app-sidebar">
@@ -47,22 +47,12 @@
         <nav class="breadcrumbs" aria-label="Breadcrumb"><span class="crumb">Settings</span></nav>
       </div>
       <div class="topbar-right">
-        <div class="more-menu-wrap">
-          <button class="entity-selector" aria-haspopup="menu">
-            <span class="entity-selector-name">Mosko (Person)</span>
-            <span class="avatar-cluster"><span class="avatar">M</span></span>
-          </button>
-          <div class="auth-state" data-state="selector">
-            <div class="more-menu entity-menu" role="menu" aria-label="Entities" style="width:240px;">
-              <button class="popover-item" role="menuitemradio" aria-checked="true"><span class="avatar-cluster"><span class="avatar">M</span></span>Mosko (Person)<span class="icon entity-menu-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
-            </div>
-          </div>
-        </div>
+        <button class="entity-selector is-empty" type="button" disabled aria-label="Entity: Mosko (Person), unavailable"><span class="entity-selector-name">Mosko (Person)</span></button>
       </div>
     </div>
 
   <main class="content" style="padding-top:8px;">
-    <div class="link-health-banner second-step-banner" role="status"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span><span data-note="page"><strong>One more step before anything opens.</strong> Your account shares an entity with others, so it needs multi-factor authentication: a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. It keeps someone who learns your password away from the books shared with you. It takes about two minutes.</span><span data-note="reset" style="display:none"><strong>Your multi-factor authentication was reset.</strong> To set up a new one you need your password, a code we email you, and a code the person who runs Polycarpic reads to you on the phone call they make to you. Until then, only this page opens.</span></div>
+    <div class="link-health-banner second-step-banner" role="status"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span><span><strong>Your multi-factor authentication was reset.</strong> To set up a new one you need your password, a code we email you, and a code the person who runs Polycarpic reads to you on the phone call they make to you. Until then, only this page opens.</span></div>
     <div class="card" id="second-step">
       <div class="card-head"><span class="card-title">Sign-in and multi-factor authentication</span><span class="card-sub">Just you, every entity</span></div>
       <div class="kv-row"><span class="kv-label">Multi-factor authentication (MFA)<span class="kv-help">Off. Required for your account.</span></span><span class="kv-value"><span class="badge badge-outline">Off</span><button class="btn btn-default btn-sm" type="button" aria-haspopup="dialog">Set up multi-factor authentication</button></span></div>

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ROOT, server, url } from './helpers/pg';
 import { ENTER_SESSION, sessionWithHandle } from './helpers/handle';
 import { codeOf, fixture, pgmod, fails, msgOf } from './helpers/second-step';
-import { BASE_GRANTS as PRE_OFFERS, CHAIN_GRANTS, IMPORT_GRANTS, POSTING_GRANTS, RESET_CODE_GRANTS, grantSnapshot, withOffers } from './helpers/grants';
+import { BASE_GRANTS as PRE_OFFERS, CHAIN_GRANTS, IMPORT_GRANTS, LOCK_GRANTS, POSTING_GRANTS, RESET_CODE_GRANTS, grantSnapshot, withOffers } from './helpers/grants';
 
 // POLY-174: the base is the earlier snapshot with 0031's ruled changes (helpers/grants.ts OFFER_GRANTS).
 const BASE_GRANTS = withOffers(PRE_OFFERS);
@@ -456,7 +456,7 @@ describe('POLY-169 R10: a reset by hand-typed SQL', () => {
 });
 
 describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege snapshot changes by exactly the ruled entries', () => {
-  const RULED = [...RESET_CODE_GRANTS, ...IMPORT_GRANTS, ...POSTING_GRANTS, ...CHAIN_GRANTS]; // POLY-169 R9, POLY-64 (38 import entries), POLY-191 (1), POLY-109 (2)
+  const RULED = [...RESET_CODE_GRANTS, ...IMPORT_GRANTS, ...POSTING_GRANTS, ...CHAIN_GRANTS, ...LOCK_GRANTS]; // POLY-166 (2), POLY-169 R9, POLY-64 (38 import entries), POLY-191 (1), POLY-109 (2)
   it('POLY-191 D29: app.audit_rule_change is SECURITY DEFINER, owned by poly_govern, and no other role may execute it [red if: it runs as its caller, or EXECUTE is granted]', () => {
     const fn = `FROM pg_proc p WHERE p.oid = 'app.audit_rule_change()'::regprocedure`;
     const clone = cloneMigrated();
@@ -530,7 +530,7 @@ describe('POLY-169 R9 (replaces POLY-171 A8 "no grant changes"): the privilege s
     const planted = cloneMigrated();
     must(`GRANT SELECT ON app.mail_outbox TO poly_operator; GRANT UPDATE (name) ON public."user" TO poly_worker;
       GRANT EXECUTE ON FUNCTION app.reset_second_step(text) TO poly_worker; GRANT CREATE ON SCHEMA app TO poly_govern`, planted);
-    expect(diff(grantSnapshot(planted)).added.filter((x) => !RESET_CODE_GRANTS.includes(x) && !IMPORT_GRANTS.includes(x) && !POSTING_GRANTS.includes(x) && !CHAIN_GRANTS.includes(x)).sort()).toEqual([
+    expect(diff(grantSnapshot(planted)).added.filter((x) => !RESET_CODE_GRANTS.includes(x) && !IMPORT_GRANTS.includes(x) && !POSTING_GRANTS.includes(x) && !CHAIN_GRANTS.includes(x) && !LOCK_GRANTS.includes(x)).sort()).toEqual([
       'poly_govern schema app [CREATE USAGE]',
       'poly_operator table app.mail_outbox [SELECT]',
       'poly_worker column public.user.name [UPDATE]',

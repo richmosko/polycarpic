@@ -28,9 +28,14 @@ async function enter(handle: string) {
       const name = typeof row.name === 'string' && row.name.trim() !== '' ? row.name : 'Person';
       await provisionPerson(tx, name);
       const gate = await tx.execute<{ r: boolean }>(sql`SELECT app.second_step_required() AS r`);
+      const secondStepRequired = gate.rows[0]?.r === true;
+      // POLY-166: how many entities the database is leaving out for want of MFA, and nothing else about them. The definer answers only a
+      // statement of its own, so this one is written exactly, with no alias. A held user's page loads no entity data, so none is read.
+      const locked = secondStepRequired ? null : await tx.execute<{ my_locked_count: number }>(sql`SELECT app.my_locked_count()`);
       return {
         shell: { user: { id: row.userId, name, image: row.image ?? null }, expiresAt: new Date(row.expiresAt).toISOString() },
-        secondStepRequired: gate.rows[0]?.r === true,
+        secondStepRequired,
+        lockedCount: locked?.rows[0]?.my_locked_count ?? 0,
       };
     });
   try {
@@ -151,6 +156,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.session = entered.shell;
   event.locals.handle = handleValue;
   event.locals.secondStepRequired = entered.secondStepRequired;
+  event.locals.lockedCount = entered.lockedCount;
   return optional ? guarded(await signedInPage()) : signedInPage();
 };
 

@@ -1,4 +1,4 @@
-import { myShell } from '@poly/auth/web';
+import { myShell, mySecondStep } from '@poly/auth/web';
 import { entityLabel } from '../lib/shell/entity-switcher';
 import { clusterOf, ENTITY_HINT, readEntityHint, resolveEntity, type SwitcherEntry } from '../lib/shell/shell-data';
 import type { LayoutServerLoad } from './$types';
@@ -18,9 +18,13 @@ export const load: LayoutServerLoad = ({ locals, url, cookies }) => {
   if (!s || !locals.handle || locals.secondStepRequired) return shell;
   // POLY-133 R3: the switcher, the resolved current entity and its cluster, each under its own key (a page's data wins over the
   // layout's, and /entities has an `entities` of its own). Nothing else of the member rows leaves the server (S14).
-  return myShell(locals.handle).then(({ entities, members }) => {
+  // POLY-166: `locked` is the database's count of the entities it leaves out of the list below. Only while there are some does the page
+  // also need what the set-up dialog starts from, since its button is then on every page.
+  const locked = locals.lockedCount ?? 0;
+  const start = locked > 0 ? mySecondStep(locals.handle).then(({ secondStep: s }) => ({ resume: s.step, hasPassword: s.hasPassword })) : null;
+  return Promise.all([myShell(locals.handle), start]).then(([{ entities, members }, setUp]) => {
     const current = resolveEntity(entities, url.searchParams.get('entity'), readEntityHint(cookies.get(ENTITY_HINT), entities));
     const switcher: SwitcherEntry[] = entities.map((e) => ({ id: e.id, name: entityLabel(e), type: e.type, role: e.role }));
-    return { ...shell, switcher, current, cluster: clusterOf(members, current) };
+    return { ...shell, switcher, current, cluster: clusterOf(members, current), locked, ...(setUp ? { setUp } : {}) };
   });
 };

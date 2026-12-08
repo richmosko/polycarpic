@@ -57,7 +57,7 @@ class PrintPdfCleanupTests(unittest.TestCase):
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         )
         self.addCleanup(self._reap, proc, record)
-        deadline = time.time() + 10
+        deadline = time.time() + 30  # generous: a loaded runner starts node slowly; a healthy run leaves at once
         while time.time() < deadline:
             if record.exists() and len(record.read_text().split()) >= 2:
                 break
@@ -83,7 +83,7 @@ class PrintPdfCleanupTests(unittest.TestCase):
 
     def wait_exit(self, proc):
         try:
-            proc.wait(timeout=10)
+            proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
             self.fail("print-pdf.mjs did not exit after the signal")
 
@@ -119,12 +119,47 @@ class PrintPdfCleanupTests(unittest.TestCase):
         record = tmp / "record"
         r = subprocess.run(
             ["node", str(SCRIPT), str(chrome), "http://127.0.0.1:1/x/", str(tmp / "out.pdf")],
-            env=dict(os.environ, FAKE_CHROME_RECORD=str(record)), capture_output=True, text=True, timeout=30,
+            env=dict(os.environ, FAKE_CHROME_RECORD=str(record)), capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(r.returncode, 1, r.stderr)
         profile = Path(record.read_text().split()[0])
         self.addCleanup(shutil.rmtree, profile, ignore_errors=True)
         self.assertFalse(profile.exists(), f"the failure path left {profile}")
+
+
+@unittest.skipUnless(node_available(), "node is not installed")
+class PrintPdfEndpointWaitTests(unittest.TestCase):
+    """The wait for Chrome's DevTools endpoint: set by PRINT_PDF_DEVTOOLS_WAIT_MS, and a timeout says what Chrome wrote."""
+
+    def export(self, body, wait_ms):
+        tmp = Path(tempfile.mkdtemp(prefix="print-pdf-test-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        chrome = tmp / "fake-chrome"
+        chrome.write_text(FAKE_CHROME.replace("exec sleep 120", body), encoding="utf-8")
+        chrome.chmod(0o755)
+        record = tmp / "record"
+        r = subprocess.run(
+            ["node", str(SCRIPT), str(chrome), "http://127.0.0.1:1/x/", str(tmp / "out.pdf")],
+            env=dict(os.environ, FAKE_CHROME_RECORD=str(record), PRINT_PDF_DEVTOOLS_WAIT_MS=str(wait_ms)),
+            capture_output=True, text=True, timeout=60,
+        )
+        profile = Path(record.read_text().split()[0])
+        self.addCleanup(shutil.rmtree, profile, ignore_errors=True)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertFalse(profile.exists(), f"a failed export left {profile}")
+        return r.stderr
+
+    def test_a_timeout_names_the_wait_and_shows_what_chrome_wrote(self):
+        err = self.export('echo "dbus is slow" >&2\nexec sleep 120', 1500)
+        self.assertIn("timeout waiting for DevTools endpoint after 1500 ms", err)
+        self.assertIn("dbus is slow", err)
+
+    def test_an_endpoint_inside_the_wait_is_taken(self):
+        # the address answers nothing, so the run fails one step later: that step is only reached with the endpoint read
+        late = 'sleep 2\necho "ws://127.0.0.1:1/devtools/browser/abc-123" >&2\nexec sleep 120'
+        err = self.export(late, 30000)
+        self.assertIn("failed to open DevTools WebSocket", err)
+        self.assertNotIn("timeout waiting", err)
 
 
 SLOW_CHROME = """#!/bin/sh
@@ -173,7 +208,7 @@ class PrintPdfNormalRunTests(unittest.TestCase):
             env=dict(os.environ, REAL_CHROME=find_chrome()),
         )
         try:
-            _, err = proc.communicate(timeout=90)
+            _, err = proc.communicate(timeout=180)  # above the endpoint wait (60 s) plus the page-ready wait (30 s)
         except subprocess.TimeoutExpired:
             proc.kill()
             self.fail("print-pdf.mjs did not finish")

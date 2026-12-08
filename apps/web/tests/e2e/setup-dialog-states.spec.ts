@@ -1,8 +1,8 @@
 // POLY-169: the set-up dialog's states (seceng A5.4, O4; DESIGN 5.15). A5.4's answers are planted at the browser, so they cost no limiter
 // slot and change nothing; the operator-reset flow is the real service's. Titles end [red if: ...].
 import { expect, type Page } from '@playwright/test';
-import { READ_OUT, virtualAuthenticator } from './passkey-fixtures.ts';
-import { base, codeFor, outboxMark, PASSWORD, seed, slot, test } from './support.ts';
+import { virtualAuthenticator } from './passkey-fixtures.ts';
+import { base, codeFor, outboxMark, PASSWORD, readOutFor, seed, slot, test } from './support.ts';
 
 const NOT_SENT = 'The email with your code couldn’t be sent just now.';
 const BUSY = 'The server is busy right now. Wait a few seconds and try again.';
@@ -113,7 +113,7 @@ test.describe('O4 / R1: after an operator reset, set-up asks for the code read o
     await expect(dlg.getByText('Step 2 of 3 · Two codes')).toBeVisible();
     const emailed = await codeFor('rita@e2e.test', mark);
     await dlg.getByLabel('Code from the email').fill(emailed);
-    await dlg.getByLabel('8-digit code from the call').fill('00000000'); // not READ_OUT
+    await dlg.getByLabel('8-digit code from the call').fill('00000000'); // not the code on the call
     await slot('/second-step/confirm-reset-code');
     await dlg.getByRole('button', { name: 'Continue' }).click();
     await expect(dlg.getByRole('alert')).toBeVisible();
@@ -123,7 +123,7 @@ test.describe('O4 / R1: after an operator reset, set-up asks for the code read o
     expect(ceremonies).toEqual([]);
     await expect(dlg.getByRole('alert')).toContainText('That code didn’t work.');
     await expect(dlg.getByLabel('Code from the email'), 'the mailed code is kept').toHaveValue(emailed);
-    await dlg.getByLabel('8-digit code from the call').fill(READ_OUT);
+    await dlg.getByLabel('8-digit code from the call').fill(await readOutFor('rita', 'rita@e2e.test'));
     await slot('/second-step/confirm-reset-code');
     await slot('/second-step/confirm-code');
     await dlg.getByRole('button', { name: 'Continue' }).click();

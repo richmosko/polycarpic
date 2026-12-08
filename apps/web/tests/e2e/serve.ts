@@ -63,21 +63,28 @@ if (!cookies.some((c) => c.name === '__Host-poly_handle') || !cookies.some((c) =
 // A second session, so the Sessions spec can end another session. The step-up stamp it needs is NOT written here: this seed runs before `vite build`,
 // and a slow build outlived the 5-minute window. The spec writes it (support.ts stampStepUp) right before its action (POLY-137 R8).
 await auth.signIn(EMAIL, PASSWORD);
-// POLY-89 (R7): a manager with no second step, which is the state `polycarpic cli user reset-mfa` leaves behind. The entity belongs to an
+// POLY-89 (R7), POLY-166: managers and viewers of a shared entity. The entity belongs to an
 // enrolled owner (a verified factor and the flag as superuser, then the Business as poly_app under the marker, as the db fixtures do).
 const OWNER_ID = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Grace Owner', 'owner@e2e.test', true) RETURNING id`, db).rows[0]![0]!;
 must(`BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${OWNER_ID}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${OWNER_ID}'; COMMIT;`, db);
 const SHARED = must(`BEGIN; ${asUserSql(OWNER_ID, db)}
   INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Shared Co', 'business_pass_through');
   SELECT id FROM public.entity WHERE name = 'Shared Co'; COMMIT;`, db, { role: 'poly_app' }).rows.at(-1)![0]!;
-// A manager with no second step, seated by a superuser statement (R1.3 as amended).
+// A manager with no second step, seated by a superuser statement (R1.3 as amended). On its own that user is only locked (POLY-166).
 const addManager = (name: string, email: string): string => {
   const uid = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name}', '${email}', true) RETURNING id`, db).rows[0]![0]!;
   must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${uid}', 'credential', '${uid}', '${hash}')`, db);
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${SHARED}', '${uid}', 'manager')`, db);
   return uid;
 };
-addManager('Manny Manager', 'manager@e2e.test');
+// A user the set-up page holds is made by the operator's reset (reset-fixtures.ts), before they sign in: the reset ends every session.
+const { operatorReset, ownPerson } = await import('./reset-fixtures.ts');
+const resetCodes: Record<string, string> = {};
+const hold = (key: string, userId: string, email: string, name: string): void => {
+  ownPerson({ db, must, asUserSql }, userId, name);
+  resetCodes[key] = operatorReset(db, email);
+};
+hold('manager', addManager('Manny Manager', 'manager@e2e.test'), 'manager@e2e.test', 'Manny Manager');
 mkdirSync(join(here, '.auth'), { recursive: true });
 // A fresh run: no ledger, no outbox, no flow records from the last one.
 for (const f of ['limiter.json', 'outbox.jsonl', 'flows.jsonl', 'slot-waits.jsonl', 'slot-calls.jsonl']) writeFileSync(join(here, '.auth', f), f === 'limiter.json' ? '{}' : '', { mode: 0o600 });
@@ -86,15 +93,16 @@ writeSecret('db.json', { db, server }); // the database and server the specs' ow
 const state = (res: Response) => ({ cookies: storageCookies(res), origins: [] });
 const need = (r: Response, what: string): Response => { if (!r.ok) { stop(); throw new Error(`seed: ${what} answered ${r.status}`); } return r; };
 
-// POLY-150 R9: one user per state-changing spec, so specs share no state. Enid, Pia, Lou: managers with no second step, signed in here
+// POLY-150 R9: one user per state-changing spec, so specs share no state. Enid and Lou: managers whose second step the operator reset, so
+// the gate holds them; Pia: none. All signed in here
 // (the sign-in limiter is 5 a minute for one address across the suite, so a spec that is not about signing in starts from a state file).
-// Pia, Fay (the client-address spec's own user) and Vic hold no manager seat, so the gate never holds them (R9 spec 2 has Pia open /entities and see the message; a held manager is redirected away from it).
+// Pia, Fay (the client-address spec's own user) and Vic hold no seat on a shared entity (R9 spec 2 has Pia open /entities and see the message).
 const addPlain = (name: string, email: string): void => {
   const uid = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name}', '${email}', true) RETURNING id`, db).rows[0]![0]!;
   must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${uid}', 'credential', '${uid}', '${hash}')`, db);
 };
 for (const [key, name, held] of [['enid', 'Enid Enrol', true], ['pia', 'Pia Passkey', false], ['fay', 'Fay Address', false], ['vic', 'Vic Viewer', false], ['lou', 'Lou Order', true]] as const) {
-  if (held) addManager(name, `${key}@e2e.test`); else addPlain(name, `${key}@e2e.test`);
+  if (held) hold(key, addManager(name, `${key}@e2e.test`), `${key}@e2e.test`, name); else addPlain(name, `${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `${key}.json`), JSON.stringify(state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`))));
 }
 // A TOTP factor enrolled through the real handler: password, emailed code (the in-process stand-in), enable, verify.
@@ -169,7 +177,19 @@ writeSecret('lock-users.json', lockUsers);
 // POLY-169 (passkey-fixtures.ts): one user per spec case, so no case shares a session, a passkey counter or a hold.
 const { seedPasskeyUsers } = await import('./passkey-fixtures.ts');
 seedPasskeyUsers({ db, origin, sharedEntityId: SHARED, ownerId: OWNER_ID, hash, outDir: join(here, '.auth'), must, softAuthenticator });
-for (const key of ['vera', 'pend', 'pend2', 'idle', 'idlev', 'dina', 'rita'] as const) writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
+// POLY-166: the seated viewers the set-up page holds, one per spec file (viewer-gate, passkey-offer, settings-narrow, keepalive).
+for (const [key, name] of [['vera', 'Vera Viewer'], ['vigo', 'Vigo Viewer'], ['vilma', 'Vilma Viewer'], ['idlev', 'Ivy Idle']] as const) {
+  hold(key, must(`SELECT id FROM public."user" WHERE email = '${key}@e2e.test'`, db).rows[0]![0]!, `${key}@e2e.test`, name);
+}
+// Rita: a reset pending and no Person, the account a first load has to cope with (POLY-166 Addendum 4).
+resetCodes.rita = operatorReset(db, 'rita@e2e.test');
+for (const key of ['vera', 'vigo', 'vilma', 'pend', 'pend2', 'idle', 'idlev', 'dina', 'rita'] as const) writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
+writeSecret('reset-codes.json', resetCodes);
+// POLY-166 (locked-entities.spec.ts): managers with no second step and no reset: only locked. Lola only looks; Nils enrols.
+for (const [key, name] of [['lola', 'Lola Locked'], ['nils', 'Nils Locked']] as const) {
+  addManager(name, `${key}@e2e.test`);
+  writeSecret(`${key}.json`, state(need(await auth.signIn(`${key}@e2e.test`, PASSWORD), `${key} sign-in`)));
+}
 // Hilda has an authenticator app and is signed in: the offer's "Add a passkey" for a user who already has a method (O3).
 addPlain('Hilda Held', 'hilda@e2e.test');
 writeSecret('hilda.json', state((await enrolTotp('hilda@e2e.test')).verified));

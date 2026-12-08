@@ -1051,6 +1051,7 @@ describe('POLY-177 0032: app.my_notices() offer kinds', () => {
     const claimed = (v: string) => `'${v}', ${T}`; // claimed_user_id, claimed_at
     const seed = [
       `INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'Old Owner', 'old.owner@qa.test'), ('${V1}', 'Ola Declined', 'v1@qa.test'), ('${V2}', 'Ana Accepted', 'v2@qa.test'), ('${V3}', 'Cy Cancelled', 'v3@qa.test'), ('${V4}', 'Ida Invited', 'ida@qa.test');`,
+      `UPDATE public."user" SET second_step_at = ${T} WHERE id = '${U}';`, // POLY-166 R5: a locked owner reads no notice of a shared entity
       `INSERT INTO public.entity (id, type_id, name, tax_classification, self_user_id, founding_owner_user_id) VALUES ('${E}', (SELECT id FROM public.entity_type WHERE system_key = 'person'), 'Old Books', 'individual', '${U}', '${U}');`,
       `INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${U}', 'owner'), ('${E}', '${V1}', 'viewer'), ('${E}', '${V2}', 'manager'), ('${E}', '${V3}', 'viewer');`,
       `INSERT INTO public.invitation (id, entity_id, email, role, inviter_user_id, expires_at, issued_via, claimed_user_id, claimed_at, declined_at) VALUES ('${inv(0)}', '${E}', 'ida@qa.test', 'viewer', '${U}', ${T} + interval '7 days', 'owner', '${V4}', ${T}, ${T});`,

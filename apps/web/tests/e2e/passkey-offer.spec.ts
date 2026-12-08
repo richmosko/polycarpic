@@ -121,7 +121,7 @@ test.describe('O3: a passkey added by a user who already has a method', () => {
 });
 
 test.describe('a user the set-up page holds', () => {
-  test.use({ storageState: 'tests/e2e/.auth/vera.json' });
+  test.use({ storageState: 'tests/e2e/.auth/vigo.json' });
   test('[red] meets the set-up page instead of the offer: /passkey-offer is gated like every page  [red if: the offer is open to a gated user]', async ({ page }) => {
     const r = await page.request.get(`${base}/passkey-offer`, { maxRedirects: 0 });
     expect(r.status()).toBe(303);

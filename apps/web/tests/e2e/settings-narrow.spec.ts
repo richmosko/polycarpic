@@ -22,7 +22,7 @@ async function fits(page: Page, where: string) {
   }
 }
 
-for (const [label, state] of [['the set-up page', 'vera'], ['the set-up page after a reset', 'rita']] as const)
+for (const [label, state] of [['the set-up page', 'vilma'], ['the set-up page after a reset', 'rita']] as const)
   test.describe(label, () => {
     test.use({ storageState: `tests/e2e/.auth/${state}.json` });
     test(`at 390 wide, ${label} fits  [red if: it scrolls sideways or a button leaves the card]`, async ({ page }) => {

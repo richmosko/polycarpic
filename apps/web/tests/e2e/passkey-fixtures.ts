@@ -7,9 +7,6 @@ import type { Page } from '@playwright/test';
 
 export type PasskeyUser = { id: string; email: string; passkeyId: string; credentialId: string; privateKey: string; userHandle: string; rpId: string };
 
-/** The code the operator "reads out" to rita. */
-export const READ_OUT = '49201857';
-
 type Seed = {
   db: string; origin: string; sharedEntityId: string; ownerId: string; hash: string; outDir: string;
   must: (sql: string, db?: string) => { rows: string[][] };
@@ -23,8 +20,11 @@ export function seedPasskeyUsers(o: Seed): void {
     return id;
   };
   const seat = (id: string) => o.must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${o.sharedEntityId}', '${id}', 'viewer')`, o.db);
-  // A viewer seated on someone else's entity with no second step: the state an operator reset leaves a seated viewer in (seceng A2).
+  // Viewers seated on someone else's entity with no second step (seceng A2). serve.ts then resets each by the operator's path, which is
+  // what holds them on the set-up page (POLY-166). One per spec file.
   seat(user('vera', 'Vera Viewer'));
+  seat(user('vigo', 'Vigo Viewer'));
+  seat(user('vilma', 'Vilma Viewer'));
   // The same for the idle spec's set-up page, and a user with only their own Person for its dashboard.
   seat(user('idlev', 'Ivy Idle'));
   user('idle', 'Ian Idle');
@@ -42,9 +42,8 @@ export function seedPasskeyUsers(o: Seed): void {
   user('odile', 'Odile Offer');
   // The set-up dialog's answer to each status (A5.4; planted at the browser, so no limiter and no state).
   user('dina', 'Dina Dialog');
-  // An operator reset is pending, with a read-out code the spec knows (R1: sha256 of code ':' row id). A superuser row, as the definer writes it.
-  const rita = user('rita', 'Rita Reset');
-  o.must(`WITH n AS (SELECT gen_random_uuid() AS id) INSERT INTO app.reset_code (user_id, id, code_hash, expires_at) SELECT '${rita}', n.id, sha256(convert_to('${READ_OUT}:' || n.id::text, 'UTF8')), now() + interval '30 minutes' FROM n`, o.db);
+  // serve.ts resets rita by the operator's command before she signs in.
+  user('rita', 'Rita Reset');
   // Invitations for Sign up: one to the shared entity (the waiting state), one from the operator with no entity (the plain offer).
   const tokens: Record<string, string> = {};
   for (const [key, entity] of [['entity', o.sharedEntityId], ['operator', null]] as const) {

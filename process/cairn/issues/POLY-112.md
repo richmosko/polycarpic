@@ -11,7 +11,7 @@ labels: [db, tenancy, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 On an entity with more than one owner, inviting a member or raising a role, removing or demoting a co-owner, and any cap-table edit take effect only once every other owner approves (P5b, R-19; ARCH §3.1b; SECURITY §4.2.2, A-20, A-22, C-28). Placed in POLY-1.0, not M1 as the PM drafted (lead ruling, 2026-11-08, per ARCH §11): the M1 database gate refuses these actions on multi-owner entities until this ships. POLY-70 carries the viewer experience.
@@ -48,3 +48,7 @@ From POLY-91's architecture review (`process/cairn/reviews/POLY-91/arch-review.m
 ### @team-lead — 2026-12-01
 
 From POLY-134 (inventory.md row 174.3; POLY-174 security-review.md F1): `accept_offer` checks the offer row before the step-up stamp, the reverse of the ruled order. It leaks nothing (the rows it tells apart are the caller's own offers, which `my_offers` lists). This issue rewrites the accept path; put the stamp first, then the row, when it does. Not worth a migration alone.
+
+### @team-lead — 2026-12-07
+
+From POLY-166 (2026-12-07; `process/cairn/reviews/POLY-166/ruling.md` R10, decision 3 on POLY-166): a locked owner (no MFA after a reset) still counts as an owner and stays in the approver set, and cannot approve until they enrol. An approval waiting on them stalls. This issue decides what happens then (wait, expire and decline, or the founder's force path); SECURITY §4.2.2 states the fail-closed behaviour as built.

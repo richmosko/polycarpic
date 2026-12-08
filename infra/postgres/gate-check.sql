@@ -102,7 +102,9 @@ WITH logins AS (
          ('app.accept_offer(uuid)'), ('app.decline_offer(uuid)'), ('app.my_offers()'), ('app.my_offer_by_token(bytea)'),
          ('app.entity_invitations()'), ('app.my_notices()'),
          -- POLY-64 K33: the one definer poly_app calls to mint a job grant (RC13: a fresh step-up, kind session)
-         ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)')
+         ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)'),
+         -- POLY-166: the lock's four caller-bound definers
+         ('app.my_locked_count()'), ('app.own_person_present()'), ('app.seat_locked_self(uuid)'), ('app.role_entities(text)')
 ), member_want(m, r, inh, st, adm) AS (
   -- pg_auth_members, both ways (roles.sql is the source): poly_migrator holds the owner and the eight definer-owner roles
   -- (inherit false, set true, admin false); poly_backup holds pg_read_all_data (its inherit and set are not compared).

@@ -1,9 +1,9 @@
-// POLY-169 AC 1, seceng V3: the route walk. A viewer seated on someone else's entity with no second step meets the set-up page from every
+// POLY-169 AC 1, seceng V3: the route walk. A viewer seated on someone else's entity whose second step the operator reset (POLY-166: a
+// pending reset is what holds a user) meets the set-up page from every
 // route under src/routes that is not public, after a password sign-in and after a Google and a GitHub sign-in. A user with only their own
 // unshared Person, and a new invitee whose claim is still pending, pass every one. The routes are read from the tree, so a new one is walked.
 // Titles end [red if: <mutation>].
 import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,7 +87,7 @@ test('the walk reads the tree: the pages, the exempt set-up page and /api/v1 are
   for (const p of PUBLIC_ROUTES) expect(paths).not.toContain(p);
 });
 
-test.describe('a viewer seated on a shared entity with no second step (password sign-in)', () => {
+test.describe('a viewer seated on a shared entity with a reset pending (password sign-in)', () => {
   test.use({ storageState: 'tests/e2e/.auth/vera.json' });
   test('V3 [red]: every route that is not public answers 303 to the set-up page, but for that page and its data; the page\'s data names no shared entity  [red if: a viewer reads any route but the set-up page]', async ({ page }) => {
     expectGated(await walk(page.request, base, {}));
@@ -166,12 +166,8 @@ test.describe('AC 1: a seated viewer whose second step the operator reset', () =
     must(`INSERT INTO public.passkey (name, public_key, user_id, credential_id, counter, device_type, backed_up, transports) VALUES ('lost', 'k', '${uid}', '${email}', 0, 'singleDevice', false, 'internal')`, db);
     must(`UPDATE public."user" SET second_step_at = now() WHERE id = '${uid}'`, db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${shared.sharedEntityId}', '${uid}', 'viewer')`, db);
-    // The operator's own command (`polycarpic cli user reset-mfa`), connected as the operator's role; the code to read out is what it prints.
-    const { dbEnv } = await import('../../../../tests/db/helpers/api.ts');
-    const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-    const printed = execFileSync('sh', [join(root, 'bin', 'polycarpic'), 'cli', 'user', 'reset-mfa', email], { encoding: 'utf8', timeout: 60_000, env: { PATH: process.env.PATH!, ...dbEnv('poly_operator', db), APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: base } });
-    const readOut = /on the call: (\d{4}) (\d{4}) /.exec(printed)?.slice(1).join('') ?? '';
-    expect(readOut, 'the command printed the code').toMatch(/^\d{8}$/);
+    const { operatorReset } = await import('./reset-fixtures.ts');
+    const readOut = operatorReset(db, email);
 
     await virtualAuthenticator(page);
     await signInUi(page, email, PASSWORD, '/entities');
@@ -209,7 +205,8 @@ test.describe('AC 1: a seated viewer whose second step the operator reset', () =
 
 test.describe('AC 1 and AC 6: a first set-up on the way from a sign-in', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
-  // An authenticator app: its user can later sign in without a passkey, which a passkey-only user cannot.
+  // An authenticator app: its user can later sign in without a passkey, which a passkey-only user cannot. The user is one the sign-in
+  // sends to set-up, which since POLY-166 is one with a reset pending, so the set-up also takes the read-out code.
   test('Done lands on next and not on the offer; a later sign-in without a passkey, in the same browser, still shows the offer  [red if: the offer follows the set-up, or the set-up silences the offer after later sign-ins]', async ({ page }) => {
     const { db, server } = seed<{ db: string; server: unknown }>('db.json');
     const shared = seed<{ sharedEntityId: string }>('seeds.json');
@@ -219,12 +216,16 @@ test.describe('AC 1 and AC 6: a first set-up on the way from a sign-in', () => {
     const uid = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Fay First', '${email}', true) RETURNING id`, db).rows[0]![0]!;
     must(`INSERT INTO public.account (account_id, provider_id, user_id, password) SELECT '${uid}', 'credential', '${uid}', a.password FROM public.account a JOIN public."user" u ON u.id = a.user_id WHERE u.email = 'ada@e2e.test' AND a.provider_id = 'credential'`, db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${shared.sharedEntityId}', '${uid}', 'viewer')`, db);
+    const { asUserSql } = await import('../../../../tests/db/helpers/marker.ts');
+    const { operatorReset, ownPerson } = await import('./reset-fixtures.ts');
+    ownPerson({ db, must, asUserSql }, uid, 'Fay First');
+    const readOut = operatorReset(db, email);
 
     await signInUi(page, email, PASSWORD, '/entities');
     await page.waitForURL((u) => u.pathname === SETUP && u.searchParams.get('setup') === '1');
     // ?setup=1 opens the dialog once the page runs; the helper must not look before then, or it clicks the button the dialog covers.
     await expect(page.getByRole('dialog')).toBeVisible();
-    const { codes } = await enrolByAppToCodes(page, email);
+    const { codes } = await enrolByAppToCodes(page, email, readOut);
     const dlg = page.getByRole('dialog');
     await dlg.getByRole('checkbox').check();
     await dlg.getByRole('button', { name: 'Finish' }).click();
@@ -255,7 +256,7 @@ test.describe('after a Google and a GitHub sign-in', () => {
     if (s.error) throw new Error(s.error);
     return s;
   };
-  /** A user linked to the provider, seated as viewer on an enrolled owner's shared entity (superuser fixtures). */
+  /** A user linked to the provider, seated as viewer on an enrolled owner's shared entity (superuser fixtures), then reset by the operator. */
   async function seatedViewer(provider: 'google' | 'github'): Promise<Identity> {
     process.env.POLY_TEST_SERVER = JSON.stringify(stack().server);
     const { must } = await import('../../../../tests/db/helpers/pg.ts');
@@ -266,6 +267,10 @@ test.describe('after a Google and a GitHub sign-in', () => {
     const id = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('Walk Viewer', '${email}', true) RETURNING id`, stack().db).rows[0]![0]!;
     must(`INSERT INTO public.account (account_id, provider_id, user_id, updated_at) VALUES ('${accountIdFor(provider, identity)}', '${provider}', '${id}', now())`, stack().db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${owner.entityId}', '${id}', 'viewer')`, stack().db);
+    const { asUserSql } = await import('../../../../tests/db/helpers/marker.ts');
+    const { operatorReset, ownPerson } = await import('./reset-fixtures.ts');
+    ownPerson({ db: stack().db, must, asUserSql }, id, 'Walk Viewer');
+    operatorReset(stack().db, email);
     return identity;
   }
   async function consent(page: Page, identity: Identity) {
