@@ -1,7 +1,7 @@
 ---
 id: POLY-166
 title: Per-entity second-step lock
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-91]
@@ -9,9 +9,9 @@ assignee: backend-lead
 paths: [infra/postgres/**, packages/db/**, packages/tenancy/**, packages/auth/**, packages/ui/**, apps/web/**, apps/auth/**, apps/migrate/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-166/**, .github/workflows/**, infra/ci/**, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**, docs/INFRA/**]
 labels: [auth, security]
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/203
 created: 2026-11-24
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 A user who must have a second step and has none can view and manage their own Person; shared entities where they are owner or manager are greyed out until they set one up, enforced in the database (`app.has_role` refusing manager and owner rights on a shared entity while the user has no second step; option (c)). Decided by the Principal on 2026-11-19 (`process/DECISIONS.md`) and placed in POLY-91; split out of POLY-91 by the Principal on 2026-11-25 so that POLY-M1 closes on the held raise alone. **Designed in POLY-91's ruling as one mechanism with the held raise; built here.** Until this ships, POLY-150's single redirect stays: a user who needs a second step and has none is sent to set one up before anything else. It must land before shared entities become common, so POLY-110 and POLY-144 are blocked by it. Sources: POLY-91's comments of 2026-11-19 and 2026-11-20 (the designer's greyed-out state), `process/cairn/reviews/POLY-91/seceng-per-entity-gate.md`. seceng reviews the ruling and the build. Guessed at $45 to $80.
@@ -66,3 +66,7 @@ The ruling found that a reset row lasts until enrolment (0027:273; nothing purge
 **Web, decided:** build only the rows the ruling marks buildable: the selector's one locked row with the count and the set-up item, the Entities banner with the count and the set-up button, the "nothing usable" set-up prompt, and the redraw after set-up. Dropped: the reset banner (`#reset`), the locked-link page (`#link-b`), the "Included under N locked" line. The held set-up page stays in DESIGN and in web, with MFA wording that covers a viewer seat.
 
 **For the Principal at the close:** the behaviour asked for on 2026-11-19 (own Person usable, shared entities greyed) reaches no real user while a reset holds everything until enrolment. Opening the own Person during a pending reset is available as a later change with a risk acceptance.
+
+### @team-lead — 2026-12-08
+
+PR opened: https://github.com/richmosko/polycarpic/pull/203. Awaiting Validate.
