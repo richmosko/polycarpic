@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-06
+updated: 2026-12-08
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -54,3 +54,7 @@ Correction to the comment above: item (1), the uploader WAL race, was fixed insi
 ### @team-lead — 2026-12-06
 
 From POLY-191's validate (qa, 2026-12-07): (1) apps/web/src/routes/error-page.test.ts did not start once: ENOTEMPTY renaming node_modules/.vite/deps_temp_* to deps. Three web test files (this one, lib/entities/menu-action.test.ts, lib/second-step/alt-methods.test.ts) each start a Vite dev server on one cache directory. 24 of 24 repeats passed; it can hit CI. Untried fix: a cacheDir per file. (2) pnpm pre-pr does not run the unit job, and nothing lints or parses a test file before a push: one unlinted test commit left a whole tests/db file unparsed until the gate.
+
+### @team-lead — 2026-12-08
+
+Add to this issue (seen during POLY-166, 2026-12-08): the weekly `renovate-check` run on `main` has failed three weeks running, last on 2026-12-07 (run 47880488339), with "report.json carries 1 problem entries: the lookup is not trustworthy". Find the problem entry and either fix the lookup or make the failure say which package it is.
