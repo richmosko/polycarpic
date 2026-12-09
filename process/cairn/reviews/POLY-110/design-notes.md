@@ -32,7 +32,7 @@ Screens: `docs/DESIGN/styled-screens/export.html` (Settings › Export, `/settin
 | not readable (`invalid`, or the first line over the header cap) | `#check-unreadable` | "This file doesn’t start like an export" |
 | Viewer, manager, non-member, locked owner (S1, S2) | `#not-found` | the shell's Page not found, identical for all |
 | No MFA (own unshared Person) | `#no-mfa` | Export opens Set up multi-factor authentication first; set-up counts as the fresh check |
-| Per-entity MFA lock, own Person | `#locked` | locked banner above own Person's export, Check an export below; all locked → no Export link, a typed address answers `#not-found` |
+| Per-entity MFA lock, own Person | `#locked` | locked banner above own Person's export, Check an export below; all locked → no Export link, a typed address answers `#not-found`; the unlock prompt is on every main navigation page (`entities-locked.html#nothing`) |
 
 ## Wording
 

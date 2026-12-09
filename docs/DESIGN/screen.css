@@ -2906,7 +2906,9 @@ ol.backup-codes { margin-top: 0; }
 .export-contents dt { font-size: 12px; color: var(--muted-foreground); }
 .export-contents dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
 .export-action { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.export-action .card-sub { max-width: 56ch; }
+.export-action .card-sub { max-width: 56ch; flex: 1 1 32ch; }
+.export-action > .btn { flex: none; }
+.receipt-what { flex: 1 1 0; min-width: 0; }
 
 .fp-panel { border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); background: color-mix(in srgb, var(--primary) 5%, var(--card)); border-radius: var(--radius-lg); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
 .fp-head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
@@ -2964,6 +2966,7 @@ ol.backup-codes { margin-top: 0; }
   .export-contents { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .export-contents > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .export-action .btn { width: 100%; justify-content: center; }
+  .receipt-what { flex-basis: 100%; }
   .fp-groups { grid-template-columns: repeat(2, max-content); font-size: 15px; }
   .fp-head .fp-copy { margin-left: 0; }
   .fp-compare { grid-template-columns: 1fr max-content; }
