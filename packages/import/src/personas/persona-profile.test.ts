@@ -6,7 +6,7 @@ import { dedupHash } from '../hash.ts';
 import { PERSONAS, personaAdapter } from './index.ts';
 import { generatePersonaRows } from './generate.ts';
 import { persona1 } from './persona-1.ts';
-import type { PersonaProfile } from './profile.ts';
+import type { PersonaProfile, Schedule } from './profile.ts';
 
 const SEALED: Sealed = { enc: new Uint8Array(0), ciphertext: new Uint8Array(0), key_id: 'k1', alg_version: 1 };
 const opener = { use: vi.fn(async () => { throw new Error('a persona must not open anything'); }) } as unknown as Opener;
@@ -18,6 +18,32 @@ const yearRows = async (p: PersonaProfile = persona1) => {
   return new Map(await Promise.all(p.accounts.map(async (acct) => [acct.ref, await a.fetchTransactions(SEALED, acct.ref, YEAR)] as const)));
 };
 const cents = (s: string) => Math.round(Number(s) * 100);
+const DAY = 86_400_000;
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** The dates a schedule lands on in a range, before any jitter; a day past a month's end lands on its last day (profile.ts). */
+const scheduled = (s: Schedule, r: { from: string; to: string }): string[] => {
+  const out: string[] = [];
+  for (let t = Date.parse(`${r.from}T00:00:00Z`); t <= Date.parse(`${r.to}T00:00:00Z`); t += DAY) {
+    const d = new Date(t);
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    const hit = s.every === 'month' ? d.getUTCDate() === Math.min(s.day, last)
+      : s.every === 'semimonthly' ? s.days.some((x) => d.getUTCDate() === Math.min(x, last))
+      : s.every === 'week' ? d.getUTCDay() === s.weekday
+      : Math.round((t - Date.parse(`${s.anchor}T00:00:00Z`)) / DAY) % 14 === 0;
+    if (hit) out.push(iso(t));
+  }
+  return out;
+};
+const monthOf = (date: string) => date.slice(0, 7);
+const shift = (m: string, by: number) => { const [y, mo] = m.split('-').map(Number) as [number, number]; const t = y * 12 + (mo - 1) + by; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
+// Ranges that cut the data where a boundary could matter: the card's payment day alone, a month boundary (leap and not), the first day of history.
+const RANGES = () => [
+  { from: `2026-06-${String(persona1.cardPayment.day).padStart(2, '0')}`, to: `2026-06-${String(persona1.cardPayment.day).padStart(2, '0')}` },
+  { from: '2026-02-27', to: '2026-03-02' },
+  { from: '2024-02-28', to: '2024-03-01' },
+  { from: '2025-12-30', to: '2026-01-02' },
+  { from: persona1.historyFrom, to: persona1.historyFrom },
+];
 
 describe('a profile declares every part', () => {
   it('carries accounts, recurring payees with schedule and jitter, a salary cadence, spend distributions and one-offs', () => {
@@ -52,7 +78,8 @@ describe('persona 1 reads like a household', () => {
   it('the salary lands in the account the profile names, on its cadence, as positive amounts, every pay period of the year', async () => {
     const rows = (await yearRows()).get(persona1.salary.accountRef)!;
     const pay = rows.filter((r) => r.payee === persona1.salary.payee);
-    expect(pay.length).toBeGreaterThanOrEqual(12);
+    expect(pay.map((r) => r.postedDate)).toEqual(scheduled(persona1.salary.cadence, YEAR)); // no jitter on a salary: exactly the cadence's dates
+    expect(pay.length).toBeGreaterThan(0);
     for (const r of pay) expect(cents(r.amount), r.postedDate).toBeGreaterThan(0);
     // Control: a payee that is not in the profile finds nothing.
     expect(rows.filter((r) => r.payee === 'No Such Employer')).toHaveLength(0);
@@ -61,7 +88,10 @@ describe('persona 1 reads like a household', () => {
     const all = await yearRows();
     for (const r of persona1.recurring) {
       const hits = all.get(r.accountRef)!.filter((t) => t.payee === r.payee);
-      expect(hits.length, r.payee).toBeGreaterThanOrEqual(4);
+      const due = scheduled(r.schedule, YEAR).length; // jitter can move a row over the year's edge
+      expect(due, r.payee).toBeGreaterThan(0);
+      expect(hits.length, r.payee).toBeGreaterThanOrEqual(due - 1);
+      expect(hits.length, r.payee).toBeLessThanOrEqual(due + 1);
     }
     expect(all.get(persona1.recurring[0]!.accountRef)!.filter((t) => t.payee === 'No Such Biller')).toHaveLength(0);
   });
@@ -72,13 +102,34 @@ describe('persona 1 reads like a household', () => {
     const cardRows = all.get(card)!;
     expect(cardRows.some((r) => cents(r.amount) < 0)).toBe(true);
     const payIn = cardRows.filter((r) => cents(r.amount) > 0);
-    expect(payIn.length).toBeGreaterThanOrEqual(11);
+    expect(payIn.map((r) => r.postedDate)).toEqual(scheduled({ every: 'month', day: persona1.cardPayment.day }, YEAR));
     const key = (r: RawTxn, sign: number) => `${r.postedDate}|${sign * cents(r.amount)}`;
     const out = all.get(chk)!.filter((r) => cents(r.amount) < 0);
     const outKeys = new Set(out.map((r) => key(r, -1)));
     for (const r of payIn) expect(outKeys.has(key(r, 1)), `no checking side for ${r.postedDate} ${r.amount}`).toBe(true);
     // Control: a payment the card never received is not reported as matched.
     expect(outKeys.has('2026-01-01|-1')).toBe(false);
+  });
+  it("each card payment equals minus the previous calendar month's card outflows, payments excluded, read from the rows (one-offs and the first month of history included)", async () => {
+    const span = { from: persona1.historyFrom, to: '2026-12-31' };
+    const card = kinds(persona1, 'card')[0]!.ref;
+    const rows = await adapter.fetchTransactions(SEALED, card, span);
+    const isPayment = (r: RawTxn) => r.payee === persona1.cardPayment.payeeIn;
+    const spent = new Map<string, number>();
+    for (const r of rows) if (!isPayment(r) && cents(r.amount) < 0) spent.set(monthOf(r.postedDate), (spent.get(monthOf(r.postedDate)) ?? 0) - cents(r.amount));
+    const paid = new Map<string, number>();
+    for (const r of rows.filter(isPayment)) paid.set(monthOf(r.postedDate), (paid.get(monthOf(r.postedDate)) ?? 0) + cents(r.amount));
+    expect(paid.size, 'positive: payments exist').toBeGreaterThan(24);
+    // A card one-off is inside its month's spend, so the next payment carries it.
+    const oneOff = persona1.oneOffs.find((o) => o.accountRef === card && o.amountCents < 0)!;
+    expect(spent.get(monthOf(oneOff.date))!, "the card one-off is in its month's spend").toBeGreaterThanOrEqual(-oneOff.amountCents);
+    for (const [m, got] of paid) expect(got, `payment in ${m}`).toBe(spent.get(shift(m, -1)) ?? 0);
+    for (const [m, owed] of spent) if (m < '2026-12') expect(paid.get(shift(m, 1)) ?? 0, `paid for ${m}`).toBe(owed);
+    // First month of history: nothing came before it, so nothing is paid.
+    expect(paid.get(monthOf(persona1.historyFrom)) ?? 0).toBe(0);
+    // Control: a rule that paid the current month's spend would differ somewhere.
+    const m0 = [...paid.keys()].find((m) => (spent.get(m) ?? 0) !== (spent.get(shift(m, -1)) ?? 0))!;
+    expect(paid.get(m0)).not.toBe(spent.get(m0));
   });
   it('the brokerage reports cash movements and a balance only, no holdings or trades', async () => {
     expect(adapter.capabilities).not.toContain('holdings');
@@ -96,6 +147,11 @@ describe('determinism and speed', () => {
       const one = await adapter.fetchTransactions(SEALED, acct.ref, { from: '2026-06-15', to: '2026-06-15' });
       expect(june).toEqual(wide.filter((r) => r.postedDate >= '2026-06-10' && r.postedDate <= '2026-06-20'));
       expect(one).toEqual(wide.filter((r) => r.postedDate === '2026-06-15'));
+      const long = await adapter.fetchTransactions(SEALED, acct.ref, { from: '2019-12-01', to: '2027-01-31' });
+      for (const r of RANGES()) {
+        const got = await adapter.fetchTransactions(SEALED, acct.ref, r);
+        expect(got, `${acct.ref} ${r.from}..${r.to}`).toEqual(long.filter((t) => t.postedDate >= r.from && t.postedDate <= r.to));
+      }
     }
     expect((await adapter.fetchTransactions(SEALED, persona1.accounts[0]!.ref, YEAR)).length).toBeGreaterThan(0);
   });
