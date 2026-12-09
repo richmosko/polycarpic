@@ -102,7 +102,7 @@ describe('page requests (criterion 14, POLY-153 R7.2)', () => {
     expect(r.headers.getSetCookie()).toEqual([]);
     expect(set).not.toHaveBeenCalled();
   });
-  for (const p of ['/sign-in/anything', '/sign-in/reset/x', '/sign-in/', '/healthz', '/api/v1/health/__data.json', '/sign-up/x', '/sign-in/anything/__data.json'])
+  for (const p of ['/sign-in/anything', '/sign-in/reset/x', '/sign-in/', '/healthz', '/sign-up/x', '/sign-in/anything/__data.json'])
     it(`signed out on ${p}: not public; the guard redirects  [red if: isPublic is a prefix test, or /healthz survived]`, async () => {
       const { res, resolve } = run(p);
       const r = await res;

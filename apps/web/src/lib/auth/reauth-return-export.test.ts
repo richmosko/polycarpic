@@ -20,8 +20,13 @@ const exportPage = { key: 'export', entity: ID } as unknown as PendingReturn;
 describe('the export page return', () => {
   it('stores the key, the entity id, the user and the time alone, whatever else is handed in [red if: a path, an action or a name rides along]', () => {
     const s = store();
-    rememberReturn({ key: 'export', entity: ID, path: '/evil', action: 'x', name: 'Jo' } as unknown as PendingReturn, ME, NOW, s);
+    rememberReturn({ key: 'export', entity: ID, path: '/evil', name: 'Jo' } as unknown as PendingReturn, ME, NOW, s);
     expect(JSON.parse(s.m.get(RETURN_ITEM)!)).toEqual({ key: 'export', entity: ID, user: ME, at: NOW });
+  });
+  it('an action on the page-only key stores nothing [red if: an action is carried]', () => {
+    const s = store();
+    rememberReturn({ key: 'export', entity: ID, action: 'download' } as unknown as PendingReturn, ME, NOW, s);
+    expect(s.m.size).toBe(0);
   });
   it('is taken once, for the same account, and goes to Settings › Export [red if: the key is dropped, kept after reading, or the path is not fixed]', () => {
     const s = item();
