@@ -3055,3 +3055,6 @@ ol.backup-codes { margin-top: 0; }
 .conn-sched-line { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: 13px; color: var(--muted-foreground); }
 .conn-sched-line strong { color: var(--foreground); font-weight: 600; }
 .conn-sched-line .icon { margin-top: 1px; }
+.conn-group-label { margin: 12px 0 0; }
+.conn-card--unlinked { background: transparent; box-shadow: none; border: 1px dashed var(--border); }
+.conn-card--unlinked .conn-mark { background: var(--muted); color: var(--muted-foreground); }
