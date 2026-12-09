@@ -121,10 +121,12 @@ export async function listMyEntities(tx: Tx): Promise<EntitySummary[]> {
   }));
 }
 
-/** The members the caller may see (app.my_entity_members): owners and managers see an entity's members, a viewer only themselves. */
-export async function myEntityMembers(tx: Tx): Promise<EntityMember[]> {
+/** The members the caller may see (app.my_entity_members), of one entity when `entityId` (a uuid) is given: owners and managers see an entity's members, a viewer only themselves. */
+export async function myEntityMembers(tx: Tx, entityId?: string): Promise<EntityMember[]> {
   const r = await tx.execute<{ entity_id: string; user_id: string; name: string; role: Role; founder: boolean; me: boolean }>(
-    sql`SELECT entity_id, user_id, name, role, founder, user_id = app.current_user_id() AS me FROM app.my_entity_members()`,
+    entityId === undefined
+      ? sql`SELECT entity_id, user_id, name, role, founder, user_id = app.current_user_id() AS me FROM app.my_entity_members()`
+      : sql`SELECT entity_id, user_id, name, role, founder, user_id = app.current_user_id() AS me FROM app.my_entity_members() WHERE entity_id = ${entityId}::uuid`,
   );
   return r.rows.map((x) => ({ entityId: x.entity_id, userId: x.user_id, name: x.name, role: x.role, founder: x.founder, me: x.me }));
 }

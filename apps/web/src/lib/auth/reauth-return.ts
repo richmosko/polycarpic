@@ -12,7 +12,9 @@ export type PendingReturn =
   | { key: 'entities'; action?: undefined }
   | { key: 'invitation'; action: 'accept'; invitation: string }
   /** Multi-factor set-up and the other Settings actions: the page only, no action to reopen. */
-  | { key: 'second-step' };
+  | { key: 'second-step' }
+  /** The export page of one entity: the page only, no action to reopen. The path is built from the validated entity id. */
+  | { key: 'export'; entity: string };
 export type ReturnKey = PendingReturn['key'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,6 +24,7 @@ const uuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 function pendingOf(v: Record<string, unknown>): PendingReturn | null {
   if (v.key === 'second-step') return v.action === undefined ? { key: 'second-step' } : null;
   if (v.key === 'invitation') return v.action === 'accept' && uuid(v.invitation) ? { key: 'invitation', action: 'accept', invitation: v.invitation } : null;
+  if (v.key === 'export') return v.action === undefined && uuid(v.entity) ? { key: 'export', entity: v.entity.toLowerCase() } : null;
   if (v.key !== 'entities') return null;
   if (v.action === undefined) return { key: 'entities' };
   if (!uuid(v.entity) || !uuid(v.member)) return null;
@@ -34,6 +37,7 @@ function pendingOf(v: Record<string, unknown>): PendingReturn | null {
 export function returnPath(p: PendingReturn): string {
   if (p.key === 'entities') return '/entities';
   if (p.key === 'invitation') return `/invitation/${p.invitation}`;
+  if (p.key === 'export') return `/settings/export?entity=${p.entity}`;
   return '/settings/second-step?setup=1';
 }
 

@@ -170,7 +170,6 @@ overrides:
   better-auth>vitest: '-'
   better-auth>@sveltejs/kit: '-'
   better-auth>@better-auth/drizzle-adapter: '-'
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
 
 importers:
 
