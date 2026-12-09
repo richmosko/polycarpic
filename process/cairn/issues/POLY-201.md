@@ -1,14 +1,14 @@
 ---
 id: POLY-201
 title: Persona profiles and persona 1
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
 assignee: null
 labels: [import]
 priority: P2
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/209
 created: 2026-12-08
 updated: 2026-12-09
 ---
@@ -48,3 +48,7 @@ Feature started. Branch: `feature/poly-201-persona-profiles`. Tier: Standard (Pr
 ### @team-lead — 2026-12-09
 
 Plan amended (2026-12-09), replacing seam item 6. `linkFake` is not changed in this loop: it is reached only through the web link route, which accepts `fake` alone, so a provider argument would ship untested. The argument moves to POLY-194 with the route. "A connection names its persona" is shown here through ingest: an added case in `tests/db/import-poll.test.ts` inserts a connection whose provider is `fake-persona-1`, polls it, and finds persona 1's rows, de-duplicated on a second poll. `link.ts` is untouched; `ingest.ts` changes only in `adapterFor` (exported, resolving the persona ids).
+
+### @team-lead — 2026-12-09
+
+PR opened: https://github.com/richmosko/polycarpic/pull/209. Architect approved at 3314452b and the delta at 49999644 (`process/cairn/reviews/POLY-201/arch-review.md`). Advisories A1 to A4 were worked in this loop; A5 is on POLY-202 and POLY-203, A6 on POLY-194. The database half of criterion 4 runs in CI only (the Mac Mini has no Docker). No merge without the Principal's word.
