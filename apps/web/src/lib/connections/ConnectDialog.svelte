@@ -106,13 +106,23 @@
     ondone(`${provider?.name ?? 'The connection'} connected: ${n} ${n === 1 ? 'account' : 'accounts'} tracked.`);
     onclose();
   };
-  // Skip for now sends nothing: the accounts keep the link's defaults.
-  function skip() {
+  // Skip for now saves every account as Not tracked (DESIGN `#unmapped`): nothing imports until the user chooses a custodial account.
+  async function skip() {
+    if (saving || !linked) return;
+    saving = true;
+    saveError = false;
+    let failed = false;
+    for (const a of linked.accounts) if ((await mapProviderAccount(entity, a.id, null)).status !== 200) failed = true;
+    saving = false;
     onchanged();
-    finish(linked?.accounts.filter((a) => a.tracked).length ?? 0);
+    if (failed) {
+      saveError = true;
+      return;
+    }
+    finish(0);
   }
   const first = (node: HTMLElement) => node.focus();
-  const btnText = 'hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
+  const btnText = 'hover:bg-accent text-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
   const btnMain = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50';
   const field = 'border-input bg-card text-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 </script>
@@ -142,7 +152,7 @@
   />
 {:else if step === 'provider'}
   <Frame title="New connection" step="Step 1 of 2" {returnFocus} {onclose}>
-    <p class="text-muted-foreground -mt-2 mb-3 text-[13px]">{CONNECT_LEAD(entityName)}</p>
+    <p class="text-muted-foreground mb-3 text-[13px]">{CONNECT_LEAD(entityName)}</p>
     {#if error}
       <div role="alert" tabindex="-1" use:first class="border-border mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
         <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
@@ -196,7 +206,7 @@
     {/snippet}
   </Frame>
 {:else if step === 'map' && linked}
-  <Frame title="Choose where each account goes" step="Step 2 of 2" wide busy={saving} {returnFocus} onclose={skip}>
+  <Frame title="Choose where each account goes" step="Step 2 of 2" wide busy={saving} {returnFocus} onclose={() => void skip()}>
     <p class="text-muted-foreground mb-3 text-[13px]">Connected to {provider?.name}. It shared {linked.accounts.length} {linked.accounts.length === 1 ? 'account' : 'accounts'}.</p>
     <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:choice disabled={saving} />
     <p class="text-muted-foreground mt-3 text-[13px]">{MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
@@ -208,7 +218,7 @@
     {/if}
     {#snippet footer()}
       <span class="text-muted-foreground mr-auto text-[13px]">{trackedCount} of {linked?.accounts.length} tracked</span>
-      <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => !saving && skip()}>Skip for now</button>
+      <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => void skip()}>Skip for now</button>
       <button type="button" class={btnMain} aria-disabled={saving ? 'true' : undefined} onclick={save}>Save</button>
     {/snippet}
   </Frame>

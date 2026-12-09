@@ -112,7 +112,7 @@
 
   {#if view.connections.length === 0}
     <section class="border-border bg-card text-card-foreground flex flex-col items-center gap-2 rounded-xl border px-6 py-10 text-center" aria-labelledby="conn-empty">
-      <Icon name="link" class="text-muted-foreground size-6" />
+      <span class="bg-secondary text-secondary-foreground mb-1 inline-flex size-12 items-center justify-center rounded-full"><Icon name="link" class="size-[22px]" /></span>
       <h2 id="conn-empty" class="m-0 text-base font-semibold">{EMPTY_TITLE}</h2>
       <p class="text-muted-foreground m-0 max-w-[52ch] text-sm">{EMPTY_BODY(name)}</p>
       {#if noProviders}
@@ -132,7 +132,7 @@
     {#if unlinked.length > 0}
       <details class="mt-6" bind:open={openUnlinked}>
         <summary class="focus-visible:ring-ring mb-3 flex cursor-pointer list-none items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-          <Icon name="arrow-down" class="text-muted-foreground size-3.5 -rotate-90 transition-transform [details[open]>summary>&]:rotate-0" />
+          <Icon name="chevronRight" class="text-muted-foreground size-3.5 transition-transform [details[open]>summary>&]:rotate-90" />
           <span class="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.06em] uppercase">Unlinked</span>
           <span class="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs">{unlinked.length}</span>
         </summary>

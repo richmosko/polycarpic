@@ -99,5 +99,15 @@ describe('the Connections page', () => {
     expect(out).toContain('Primary Checking');
     expect(out).toContain('Not tracked');
     expect(out).toContain('1 of 2 tracked');
+    expect(out).not.toContain('No custodial account yet');
+  });
+  it('a tracked account with no custodial account says so on its row and under the rows, and still counts as tracked [red if: it reads Not tracked or the note is missing]', () => {
+    const open = { ...acct(3, 'High-Yield Savings', true), custodialAccountId: null };
+    const out = html({ canLink: true, connections: [conn(10, { accounts: [acct(1, 'Everyday Checking', true), open, acct(2, 'Brokerage Cash', false)] })] });
+    expect(out).toContain('No custodial account yet');
+    expect(out).toContain('2 of 3 tracked');
+    expect(out).toContain('1 tracked account has no custodial account yet.');
+    expect(out).toContain('Choose one for each with Change accounts…');
+    expect(html({ canLink: true, canMap: false, connections: [conn(10, { accounts: [open] })] })).not.toContain('Choose one for each');
   });
 });

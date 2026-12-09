@@ -5,7 +5,7 @@
   import { btnGhost, card, result, resultBody, resultTitle, tone } from '../export/styles';
   // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
   const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
-  import { attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
+  import { NO_CUSTODIAL, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
   import type { Connection, Target } from './types';
 
   let {
@@ -49,14 +49,15 @@
     bad: 'text-destructive border-[color-mix(in_srgb,var(--destructive)_40%,var(--card))] bg-[color-mix(in_srgb,var(--destructive)_6%,var(--card))]',
     outline: 'border-border text-foreground',
   } as const;
-  const link = 'text-primary underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
+  const link = 'text-foreground underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
+  const unmappedCount = $derived(c.accounts.filter((a) => a.tracked && a.custodialAccountId === null).length);
   const canChange = $derived(canMap && c.state === 'linked' && c.accounts.length > 0);
 </script>
 
-<section class="{card} mb-0" aria-labelledby="conn-{c.id}" aria-busy={badge.label === 'Syncing' || badge.label === 'Unlinking' ? 'true' : undefined} data-testid="connection-card" data-state={c.state}>
+<section class="{card} mb-0 {c.state === 'unlinked' ? 'border-dashed bg-transparent shadow-none' : ''}" aria-labelledby="conn-{c.id}" aria-busy={badge.label === 'Syncing' || badge.label === 'Unlinking' ? 'true' : undefined} data-testid="connection-card" data-state={c.state}>
   <div class="flex items-start justify-between gap-3 max-[760px]:flex-col max-[760px]:gap-2">
     <span class="flex min-w-0 items-center gap-3">
-      <span class="bg-secondary text-secondary-foreground inline-flex size-8 flex-none items-center justify-center rounded-md"><Icon name={kind ? 'flask-conical' : 'landmark'} class="size-4" /></span>
+      <span class="{c.state === 'unlinked' ? 'bg-muted text-muted-foreground' : 'bg-secondary text-secondary-foreground'} inline-flex size-8 flex-none items-center justify-center rounded-md"><Icon name={kind ? 'flask-conical' : 'landmark'} class="size-4" /></span>
       <span>
         <h2 id="conn-{c.id}" class="m-0 text-[15px] leading-snug font-semibold">{c.providerName}{#if kind}{' '}<span class="text-muted-foreground text-[13px] font-normal">{kind}</span>{/if}</h2>
         <span class="text-muted-foreground block text-xs">{metaLine(c, now)}</span>
@@ -64,7 +65,7 @@
     </span>
     <span class="flex flex-none flex-wrap justify-end gap-1.5 max-[760px]:justify-start">
       <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs {badgeClass[badge.tone]}">
-        {#if badge.label === 'Connected'}<Icon name="check" class="size-3" />{:else if badge.label === 'Syncing' || badge.label === 'Unlinking'}<Icon name="rotate-cw" class="size-3" />{:else if badge.label === 'Needs attention' || badge.label === 'Last sync failed'}<Icon name="alert" class="size-3" />{/if}{badge.label}
+        {#if badge.label === 'Unlinking'}<Icon name="unlink" class="size-3" />{:else}<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{/if}{badge.label}
       </span>
     </span>
   </div>
@@ -82,10 +83,10 @@
   {/if}
 
   {#if c.state === 'unlinking'}
-    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="rotate-cw" class="mr-1 inline size-3.5 align-[-3px]" />{slow ? unlinkingSlowLine(c.providerName) : unlinkingLine(c.providerName)}</p>
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{slow ? unlinkingSlowLine(c.providerName) : unlinkingLine(c.providerName)}</p>
   {:else if c.state === 'unlinked'}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal">
-      <Icon name="link" class="mr-1 inline size-3.5 align-[-3px]" />{unlinkedHead}{#if c.forReview > 0}: <a class={link} href={reviewHref}>{stillWaitingLine(c.forReview)}</a>{:else}.{/if}
+      <Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{unlinkedHead}{#if c.forReview > 0}: <a class={link} href={reviewHref}>{stillWaitingLine(c.forReview)}</a>{:else}.{/if}
     </p>
   {:else if c.running}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="rotate-cw" class="mr-1 inline size-3.5 align-[-3px]" />{syncingLine(c.lastBatch)}</p>
@@ -105,16 +106,24 @@
   <ul class="m-0 list-none p-0" aria-label="{c.providerName} accounts">
     {#each c.accounts as a (a.id)}
       {@const dest = a.tracked ? destOf(a.custodialAccountId) : null}
+      {@const unmapped = a.tracked && a.custodialAccountId === null}
       <li class="border-border grid grid-cols-2 items-center gap-3 border-b py-2 text-[13px] last:border-b-0 max-[760px]:grid-cols-1 max-[760px]:gap-0.5">
         <span class="min-w-0">{a.name}{#if a.numberMask}{' '}<span class="text-muted-foreground font-mono text-[13px]" title="Account number ending {a.numberMask}">{maskOf(a.numberMask)}</span>{/if}</span>
-        {#if dest}
-          <span class="inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5"><Icon name="arrow-right" class="text-muted-foreground size-3.5" />{dest}</span>
+        {#if unmapped}
+          <span class="inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5"><Icon name="alert" class="text-warning size-3.5" />{NO_CUSTODIAL}</span>
+        {:else if a.tracked}
+          <span class="inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5"><Icon name="arrow-right" class="text-muted-foreground size-3.5" />{dest ?? ''}</span>
         {:else}
           <span class="text-muted-foreground inline-flex items-center gap-1.5 max-[760px]:pl-0.5">Not tracked</span>
         {/if}
       </li>
     {/each}
   </ul>
+  {#if unmappedCount > 0 && c.state === 'linked'}
+    <p class="text-muted-foreground m-0 mt-2.5 flex items-start gap-1.5 text-[13px]" data-testid="unmapped-note">
+      <Icon name="alert" class="text-warning mt-0.5 size-3.5 shrink-0" /><span><strong class="text-foreground font-semibold">{unmappedHead(unmappedCount)}</strong>{UNMAPPED_REST}{#if canChange}{UNMAPPED_ACT}{/if}</span>
+    </p>
+  {/if}
 
   {#if c.state === 'linked' && c.canUnlink === false && canLink}
     <p class="text-muted-foreground m-0 mt-3 text-[13px]">{OTHERS_UNLINK}</p>

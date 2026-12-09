@@ -7,7 +7,7 @@ import type { Target } from '../../../lib/connections/types';
 import type { PageServerLoad } from './$types';
 
 // POLY-194 ruling §6: the connections of the current entity, read from the one GET (the page draws controls from `canLink` and `canUnlink`; the
-// database refuses regardless). The custodial accounts a provider account can be mapped to are read only for a member who can map.
+// database refuses regardless). The custodial accounts are read for every member (names of mapped accounts); the second-step state only for a member who can link.
 export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   if (!locals.handle) error(401);
   const handle = locals.handle;
@@ -19,12 +19,13 @@ export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   if (!view) error(404);
   let targets: Target[] = [];
   let secondStep: { on: boolean; resume: unknown; hasPassword: boolean; hasApp: boolean; hasPasskey: boolean } | null = null;
+  // The custodial accounts' names are read for every member: a mapped account's row names its destination, viewer or not.
+  const asOf = new Date().toISOString().slice(0, 10);
+  const items = await withSession(handle, (tx) => custodialSummary(tx, current, asOf));
+  targets = items.map((i) => ({ id: i.id, name: i.name, mask: i.numberLast4 ? `··${i.numberLast4}` : null }));
   if (view.canLink) {
     const s = (await mySecondStep(handle)).secondStep;
     secondStep = { on: s.secondStepAt !== null, resume: s.step, hasPassword: s.hasPassword, hasApp: s.totpAddedAt !== null, hasPasskey: s.passkeys.length > 0 };
-    const asOf = new Date().toISOString().slice(0, 10);
-    const items = await withSession(handle, (tx) => custodialSummary(tx, current, asOf));
-    targets = items.map((i) => ({ id: i.id, name: i.name, mask: i.numberLast4 ? `··${i.numberLast4}` : null }));
   }
   return { entity: { id: current, name: entry.name }, view, targets, secondStep };
 };

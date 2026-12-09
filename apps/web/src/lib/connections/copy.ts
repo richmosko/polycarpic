@@ -104,6 +104,11 @@ export const unlinkError = (status: number, name: string, entity: string): { tit
 
 export const OTHERS_UNLINK = 'Only the member who linked it, or an owner, can unlink it.';
 
+/** A tracked account with no custodial account yet (DESIGN `#unmapped`): the row's words and the line under the rows. */
+export const NO_CUSTODIAL = 'No custodial account yet';
+export const unmappedHead = (n: number): string => `${n} tracked ${n === 1 ? 'account has' : 'accounts have'} no custodial account yet.`;
+export const UNMAPPED_REST = ' Tracked means an account’s transactions import; a custodial account is where they go.';
+export const UNMAPPED_ACT = ' Choose one for each with Change accounts…';
 export function trackedLine(accounts: Pick<MappedAccount, 'tracked'>[]): string {
   return `${accounts.filter((a) => a.tracked).length} of ${accounts.length} tracked`;
 }
