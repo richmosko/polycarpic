@@ -72,12 +72,13 @@ describe('R8 the receipt (S18, A6) and the #done rule (Addendum 1 item 9)', () =
     expect(await lastExport(w.owner.handle, w.e)).toBeNull();
   });
   it('after an export: {at, actorUserId, fileName, sha256, bytes, head}; fileName is rebuilt from the entity id and at; sha256 and bytes are the received bytes\'; at equals the header\'s exported_at as strings  [red: at a Date, or taken from the clock again]', async () => {
-    const w = await world(db);
+    const w = (await exportWorld(db)).w; // posted entries, so the head is a real one: a null head would pass the comparison below vacuously
     const { answer, file } = await exportBytes(w.e, w.owner.handle);
     const r = await lastExport(w.owner.handle, w.e);
     const bytes = Buffer.from(answer.text, 'utf8');
     expect(Object.keys(r).sort()).toEqual(['actorUserId', 'at', 'bytes', 'fileName', 'head', 'sha256']);
-    expect(r).toMatchObject({ actorUserId: w.owner.id, sha256: sha256hex(bytes), bytes: bytes.length, head: file.header.head });
+    expect(r).toMatchObject({ actorUserId: w.owner.id, sha256: sha256hex(bytes), bytes: bytes.length,
+      head: { journalNumber: file.header.head!.journal_number, entryHash: file.header.head!.entry_hash, algVersion: file.header.head!.alg_version } }); // ChainHead is camelCase (chain.ts; ruling R8 names no other form)
     expect(typeof r.at).toBe('string');
     expect(r.at, 'item 9: the page compares these two strings').toBe(file.header.exported_at);
     expect(r.fileName).toMatch(fileNameRe(w.e));
@@ -109,8 +110,8 @@ describe('R8 the receipt (S18, A6) and the #done rule (Addendum 1 item 9)', () =
     const w = (await exportWorld(db)).w;
     const { file } = await exportBytes(w.e, w.owner.handle);
     const r = await lastExport(w.owner.handle, w.e);
-    expect(Number(storedHead(db, w.e)!.journal_number) - Number(r.head.journal_number)).toBe(0);
-    expect(r.head.journal_number).toBe(file.header.head!.journal_number);
+    expect(Number(storedHead(db, w.e)!.journal_number) - Number(r.head!.journalNumber)).toBe(0);
+    expect(r.head!.journalNumber).toBe(file.header.head!.journal_number);
   });
   it('S18: a viewer, manager or non-member reads no receipt row (the audit_event select policy)', async () => {
     const w = x.w;
