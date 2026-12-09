@@ -3,10 +3,10 @@
 // An invitation or role offer (POLY-174 R1.2) works the same way: the token is drawn per attempt, only its sha256 goes to the database,
 // and the token lives in this process for that one attempt. A row whose invitation has ended sends nothing and is closed.
 import { createHash, randomBytes } from 'node:crypto';
-import { armHoldCancel, armInvitation, claimMail, mailFailed, mailSent, type ClaimedMail } from '@poly/db/jobs';
+import { armHoldCancel, armInvitation, claimMail, exportMailActor, mailFailed, mailSent, type ClaimedMail } from '@poly/db/jobs';
 import {
   backupCodeUsedMail, backupCodesReplacedMail, methodAddedFirstMail, methodAddedHeldMail, methodRemovedMail, passwordChangedMail,
-  providerLinkedMail, providerUnlinkedMail, secondStepResetMail, invitationMail, roleOfferMail, ledgerChainBreakMail,
+  providerLinkedMail, providerUnlinkedMail, secondStepResetMail, invitationMail, roleOfferMail, ledgerChainBreakMail, exportCompletedMail,
   type LinkedProvider, type Mail, type Mailer, type Method, type OfferedRole,
 } from '@poly/mail';
 import { invitationPageLink } from '@poly/tenancy';
@@ -60,6 +60,21 @@ async function render(row: ClaimedMail, origin: string): Promise<Pick<Mail, 'sub
       const l = row.payload as { entity_name?: unknown; code?: unknown; journal_number?: unknown };
       const journalNumber = typeof l.journal_number === 'number' || typeof l.journal_number === 'string' ? l.journal_number : null;
       return ledgerChainBreakMail({ entityName: String(l.entity_name ?? ''), code: String(l.code ?? ''), journalNumber });
+    }
+    case 'export_completed': {
+      // The exporter's name and the "you" flag come from the database at send time, never from the payload (POLY-110 C1, RV5).
+      const x = row.payload as { entity_name?: unknown; at?: unknown; head?: { journal_number?: unknown; entry_hash?: unknown; alg_version?: unknown } | null; sha256?: unknown };
+      const actor = await exportMailActor(row.id);
+      if (!actor) throw new Error('an export mail names no exporter');
+      const h = x.head ?? null;
+      return exportCompletedMail({
+        entityName: String(x.entity_name ?? ''),
+        at,
+        head: h ? { journalNumber: String(h.journal_number), entryHash: String(h.entry_hash), algVersion: Number(h.alg_version) } : null,
+        sha256: String(x.sha256 ?? ''),
+        isExporter: actor.isExporter,
+        exporterName: actor.name,
+      });
     }
     default: throw new Error('unknown outbox kind');
   }

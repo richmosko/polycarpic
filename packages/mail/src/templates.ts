@@ -172,6 +172,66 @@ export const ledgerChainBreakMail = (o: { entityName: string; code: string; jour
   };
 };
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+/** `Dec 8, 2026 at 22:03 UTC` */
+const exportedAt = (d: Date | string): string => {
+  const x = typeof d === 'string' ? new Date(d) : d;
+  return `${MONTHS[x.getUTCMonth()]} ${x.getUTCDate()}, ${x.getUTCFullYear()} at ${x.toISOString().slice(11, 16)} UTC`;
+};
+/** The exporter's display name, which the database has already stripped and cut (POLY-110 C1). The mail escapes it again and leaves out a name a client could link. */
+const escaped = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const exporterLabel = (o: { isExporter: boolean; exporterName: string | null }): string => {
+  if (o.isExporter) return 'You';
+  if (o.exporterName === null) return 'An owner';
+  const shown = mailedName(o.exporterName, 'Someone');
+  return shown.left || shown.name === '' ? 'An owner' : escaped(shown.name);
+};
+
+/**
+ * POLY-110 (R8a, A4, C1): the owners' email when an export of the books is recorded, the exporter's own copy included. It is a copy of the ledger
+ * fingerprint held outside the server, so it carries the time, the entity, the Journal ID, the fingerprint version and the full hash, and the file's
+ * SHA-256; nothing else of the books. The exporter's name is in the body only, never the Subject.
+ */
+export const exportCompletedMail = (o: {
+  entityName: string;
+  at: Date | string;
+  head: { journalNumber: string; entryHash: string; algVersion: number } | null;
+  sha256: string;
+  isExporter: boolean;
+  exporterName: string | null;
+}): Body => {
+  const entity = mailedName(o.entityName, 'an entity').name;
+  const who = exporterLabel(o);
+  const anon = who === 'An owner';
+  const opening = `${who} exported the complete books of ${entity} from Polycarpic on ${exportedAt(o.at)}. Every owner of ${entity} gets this email.`;
+  const checksum = `File checksum (SHA-256), which identifies the exact file exported:\n${o.sha256}`;
+  const whose = o.isExporter ? 'your' : anon ? 'the exporting owner’s' : `${who}’s`;
+  const left = `The file went only to ${whose} browser; it is not attached here and not kept on the server.`;
+  if (!o.head) {
+    return {
+      subject: `${entity} was exported`,
+      text: [
+        opening,
+        `${entity} had no posted entries, so this export carries no ledger fingerprint. The first export after an entry is posted carries one.`,
+        checksum,
+        left,
+      ].join('\n\n'),
+    };
+  }
+  const journalId = `JE-${o.head.journalNumber.padStart(6, '0')}`;
+  const ask = o.isExporter || anon ? 'the other owners' : who;
+  return {
+    subject: `${entity} was exported: keep this ledger fingerprint`,
+    text: [
+      opening,
+      'Keep this email. It is a copy of the ledger fingerprint held outside the Polycarpic server. The ledger fingerprint is a code computed from every posted entry up to the Journal ID below, in order (a SHA-256 hash chain); if any of those entries is changed later, the fingerprint no longer matches, even if the server itself was changed.',
+      `Ledger fingerprint (version ${o.head.algVersion}) at ${journalId}:\n${o.head.entryHash}`,
+      checksum,
+      `${left} If you didn’t expect this export, ask ${ask} about it.`,
+    ].join('\n\n'),
+  };
+};
+
 export interface ChainFailure {
   entityId: string;
   /** A break code, or 'unreadable'. */
