@@ -86,6 +86,7 @@ describe('T8: the revoke job ends the connection and keeps everything it importe
     const target = { entityId: E, connectionId: t.conn };
     await dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), (tx: any) => revokeConnection(tx, NEVER_OPEN, target));
     for (const job of ['import_poll', 'connection_revoke']) {
+      expect(must(`SELECT 1 FROM app.job_targets('${job}') WHERE connection_id = '${t.conn}'`, db).rows, `job_targets ${job}`).toEqual([]);
       expect(await scheduled(job, t.conn), job).toEqual([]);
       await expect(dbm.withSystem(job, target, new Uint8Array(t.grant), async () => 1), job).rejects.toThrow();
     }
