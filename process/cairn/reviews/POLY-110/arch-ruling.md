@@ -423,3 +423,28 @@ Answers `process/cairn/reviews/POLY-110/security-ruling-review.md` (36767670). W
   - no TRUNCATE grant held by any role other than `poly_owner` or the superuser.
 
   Red first: drop `entity_write_seq_91_no_truncate`, or set it to mode O, and the test fails.
+
+
+## Addendum 4: what the write sequence promises, and `recheck_export`'s settings (the build's first run)
+
+- **A4.1 The contract is "at least once".** Every statement that writes a row of an exported table raises the `seq` of each entity it wrote, by **at least one**. A statement that writes no exported row leaves `seq` alone.
+  - Guard 4 and the export's marker test equality only. Any write makes the marker differ; how far it moves carries no meaning, and nothing reads the step size.
+  - "Exactly one per statement" is not a property of the ledger as built. Existing triggers on exported tables write other exported tables, and each of those writes is its own statement with its own bump.
+  - **The cascades**, read from 0034–0042: a scan of the trigger functions' INSERT, UPDATE and DELETE targets, plus `app.chain_entry` read by hand.
+    - `journal_entry` INSERT: `journal_entry_10_stamp` updates `entity_journal_counter`. At commit, the deferred `journal_entry_50_chain` inserts into `journal_chain` and updates `entity_journal_counter`.
+    - `draft_line` INSERT, UPDATE and DELETE: `draft_line_50_bump_*` updates `draft`.
+    - `draft` UPDATE OF `entry_id`: `draft_60_flip` updates `raw_transaction`, and `draft_70_drop_lines` deletes from `draft_line`.
+    - The scan's completeness is **(unmeasured)**. The contract and the tests below do not depend on it.
+  - **What the tests assert.** They replace the "exactly 1 per statement" assertions.
+    1. For each of the 42 `_95_write_seq_*` triggers, one statement of its event on its table moves the entity's `seq` by **at least 1**. That shows each trigger fires.
+    2. One `INSERT` of three `import_batch` rows for one entity moves `seq` by **exactly 1**. That pins the statement-level form: a row-level build moves it by 3. `import_batch` is used because no trigger on it writes any other table.
+    3. An `UPDATE` matching zero rows of an exported table leaves `seq` **unchanged**. A statement trigger fires on zero rows, and the bump must find no entity.
+    4. A write to entity A leaves entity B's `seq` **unchanged**.
+- **A4.2 `recheck_export` carries exactly `verify_chain`'s five settings** (0042), in this order. qa pins `proconfig` equal to `app.verify_chain`'s own, read from `pg_proc` in the same test, so the two cannot drift apart. They are these, in this order:
+  - `search_path=""`
+  - `TimeZone=UTC`
+  - `DateStyle=ISO, YMD`
+  - `IntervalStyle=postgres`
+  - `bytea_output=hex`
+
+  The embedded `verify-v1.sql` must give the same answer in the re-check as in `verify_chain` and the drill. These settings fix the text forms it hashes and compares, so the re-check cannot drift from the verifier with a caller's session settings. `begin_export` and `complete_export` keep `search_path` alone; they run no `verify-v1.sql`.
