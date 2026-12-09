@@ -404,3 +404,22 @@ Answers `process/cairn/reviews/POLY-110/security-ruling-review.md` (36767670). W
   - The route runs `recheck_export` in `withSession`'s default, READ COMMITTED, under `SET LOCAL statement_timeout = '60s'`.
   - `recheck_export` refuses no isolation level. It reads the verifier's answer and the stored hash at `p_number` in **one** SELECT: the embedded `verify-v1.sql`, byte for byte, as a subquery joined to the `journal_chain` row at `p_number`. That one statement has one snapshot at any level, so a posting committed mid-call cannot split the two reads.
   - qa's assumption holds.
+
+
+## Addendum 3: the sequence table's own two triggers (backend's call)
+
+- **A3.1 Both triggers are `ENABLE ALWAYS` and both go on the drill list, which holds 100 names.** They follow the counter they mirror, and the ledger's naming:
+  - **`public.entity:entity_89_write_seq`**: the `AFTER INSERT … FOR EACH ROW` trigger on `entity` that runs `app.create_write_seq()`. It mirrors `entity_90_journal_counter`, which is `ENABLE ALWAYS` and listed.
+  - **`app.entity_write_seq:entity_write_seq_91_no_truncate`**: the `BEFORE TRUNCATE` trigger that runs `app.refuse_truncate()`. It mirrors `entity_journal_counter_91_no_truncate` and `job_grant_91_no_truncate` (in schema `app`), which are both `ENABLE ALWAYS` and listed.
+  - **Count:** `LEDGER_TRIGGERS` is 56 + 42 + 2 = **100**. This replaces item 10's 98. `tests/db/drill-trigger-list.test.ts` holds it equal to `pg_trigger`.
+- **A3.2 Two names change from the build at backend-110's 0044.**
+  - `entity_write_seq_no_truncate` becomes **`entity_write_seq_91_no_truncate`**. Every ledger-side guard table uses `_91_no_truncate`; the bare `_no_truncate` form belongs to the identity tables, which are not listed.
+  - `entity_91_write_seq` becomes **`entity_89_write_seq`**, so it fires first. PostgreSQL 17, CREATE TRIGGER: "If multiple triggers of the same kind are defined for the same event, they will be fired in alphabetical order by name."
+    - As named in the build, `entity_90_journal_counter` and `entity_91_seed_chart` fire before it. They insert into `entity_journal_counter` and `ledger_account`, and those inserts' `_95_write_seq_ins` triggers fire before the seq row exists, so `bump_write_seq`'s UPDATE silently matches no row.
+    - At `_89`, the seq row exists before any exported row of the entity is written, so every write bumps it. A test asserts this: a new entity's `seq` equals the number of statements that wrote exported rows in its creation, which is more than zero.
+- **A3.3 `app.export_begun`'s trigger is not listed.** `export_begun_no_truncate` stays in mode O, off the list. It holds only per-transaction rows, as the identity tables' `_no_truncate` triggers do.
+- **A3.4 C4's catalog test names the sequence table's trigger.** For each of the 14 derived tables and `app.entity_write_seq`, it asserts:
+  - a `BEFORE TRUNCATE` trigger named `<table>_91_no_truncate`, executing `app.refuse_truncate()`, with `tgenabled = 'A'`;
+  - no TRUNCATE grant held by any role other than `poly_owner` or the superuser.
+
+  Red first: drop `entity_write_seq_91_no_truncate`, or set it to mode O, and the test fails.
