@@ -51,7 +51,7 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
       'app.connection_request:connection_request_91_no_truncate', 'app.connection_request:connection_request_50_audit',
     ]));
     // POLY-205 (security-conditions KP13, request A1): the replace audit trigger is ENABLE ALWAYS, so replica mode cannot skip the event. Its name is the builder's.
-    expect(listed().filter((n) => n.startsWith('app.credential_public_key:')), 'the replace-audit trigger is on the list').toHaveLength(1);
+    expect(listed().filter((n) => n.startsWith('app.credential_public_key:')), 'the replace-audit trigger and the no-truncate guard are on the list').toHaveLength(2);
   });
   it('a trigger added without a list entry is reported, and so is a listed trigger that is gone or no longer ALWAYS', () => {
     expect(gaps(`CREATE TRIGGER qa_extra BEFORE TRUNCATE ON public.journal_chain FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();

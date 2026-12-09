@@ -22,8 +22,8 @@ CREATE FUNCTION pg_temp.reason_exemptions() RETURNS text[] LANGUAGE sql AS $f$
   -- holds while the TO list is exactly poly_govern (asserted below) and that snapshot test is green.
   SELECT ARRAY['app.reset_code:for_all_policy', 'app.tx_identity:pk_not_uuid', 'app.sign_in_record:pk_not_uuid', 'app.second_step_streak:for_all_policy', 'app.step_up_pending:pk_not_uuid',
     -- POLY-205 (ruling OQ5; seceng to review this diff): app.credential_public_key holds public keys only, has no entity or user column and no RLS (a FORCE RLS table reads empty to its owner in a migration);
-    -- poly_app reads it, poly_authz's definer writes it, and its grants are pinned by 15_credential_keys.sql and credential-keys.test.ts. Its key is the text key_id. Five reasons, each hidden for this one table.
-    'app.credential_public_key:rls_disabled', 'app.credential_public_key:not_forced', 'app.credential_public_key:no_policy', 'app.credential_public_key:no_truncate_trigger', 'app.credential_public_key:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
+    -- poly_app reads it, poly_authz's definer writes it, and its grants are pinned by 15_credential_keys.sql and credential-keys.test.ts. Its key is the text key_id. Four reasons (seceng-205: not no_truncate_trigger; the table refuses TRUNCATE like the others, so a row is never deleted), each hidden for this one table.
+    'app.credential_public_key:rls_disabled', 'app.credential_public_key:not_forced', 'app.credential_public_key:no_policy', 'app.credential_public_key:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
 $f$;
 
 CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
@@ -104,7 +104,7 @@ $f$;
 -- per-reason list: each entry names a real relation, the list is the one entry, and each entry hides a gap that really fires
 -- (a listed-but-unneeded entry fails). The xid8 key of the identity marker is the one gap, by design.
 SELECT ok(to_regclass(split_part(e, ':', 1)) IS NOT NULL, 'reason exemption names a real relation: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
-SELECT is(cardinality(pg_temp.reason_exemptions()), 10, 'the per-reason list is exactly ten entries (POLY-205: the five of app.credential_public_key, ruled OQ5; earlier: POLY-169, seceng: the reset code''s FOR ALL policy; POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
+SELECT is(cardinality(pg_temp.reason_exemptions()), 9, 'the per-reason list is exactly nine entries (POLY-205: the four of app.credential_public_key, ruled OQ5; earlier: POLY-169, seceng: the reset code''s FOR ALL policy; POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
 SELECT ok(EXISTS (SELECT 1 FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') g WHERE g.rel::text || ':' || g.reason = e), 'reason exemption is needed, it hides a gap that fires: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
 SELECT is((SELECT coalesce(array_agg(rel::text || ':' || reason), '{}') FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') WHERE rel::text = 'app.tx_identity'), ARRAY['app.tx_identity:pk_not_uuid'], 'the marker table fires exactly pk_not_uuid without the reason list (the TRUNCATE trigger exists, every other check passes)');
 

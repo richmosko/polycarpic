@@ -45,9 +45,10 @@ SELECT is((SELECT pg_get_userbyid(proowner)::text || ' ' || prosecdef::text || '
   'poly_govern true true', 'KP13: the audit function is poly_govern, SECURITY DEFINER, empty search_path');
 SELECT is((SELECT array_agg(rolname ORDER BY rolname) FROM pg_roles WHERE NOT rolsuper AND has_function_privilege(oid, to_regprocedure('app.audit_credential_key_replaced()'), 'EXECUTE')),
   ARRAY['poly_govern']::name[], 'KP13: nobody but its owner may execute the audit function (poly_owner held it only for the migration)');
-SELECT is((SELECT array_agg(tgenabled::text) FROM pg_trigger WHERE tgrelid = 'app.credential_public_key'::regclass AND NOT tgisinternal), ARRAY['A'],
-  'KP13: the table has one trigger and it is ENABLE ALWAYS, so replica mode cannot skip the event');
-SELECT is((SELECT t.tgtype & 1 + 0 FROM pg_trigger t WHERE t.tgrelid = 'app.credential_public_key'::regclass AND NOT t.tgisinternal), 1, 'the audit trigger is a row trigger');
+SELECT is((SELECT array_agg(tgenabled::text) FROM pg_trigger WHERE tgrelid = 'app.credential_public_key'::regclass AND NOT tgisinternal), ARRAY['A','A'],
+  'KP13: the table has two triggers, the replace audit and the no-truncate guard, both ENABLE ALWAYS, so replica mode cannot skip either');
+SELECT is((SELECT count(*)::int FROM pg_trigger t WHERE t.tgrelid = 'app.credential_public_key'::regclass AND NOT t.tgisinternal AND (t.tgtype & 32) = 32 AND (t.tgtype & 2) = 2), 1, 'seceng-205: one BEFORE TRUNCATE trigger, so a row is never deleted');
+SELECT is((SELECT t.tgtype & 1 + 0 FROM pg_trigger t WHERE t.tgrelid = 'app.credential_public_key'::regclass AND NOT t.tgisinternal AND (t.tgtype & 32) = 0), 1, 'the audit trigger is a row trigger');
 
 SELECT * FROM finish();
 ROLLBACK;

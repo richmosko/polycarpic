@@ -149,7 +149,7 @@ describe('replace: the same key_id with other bytes updates the row, is reported
     expect(events()).toHaveLength(before);
   });
   it('the trigger is ENABLE ALWAYS (tgenabled A) and the event is still written under session_replication_role = replica [red if: the trigger is ENABLE or ENABLE REPLICA only]', () => {
-    expect(must(`SELECT t.tgenabled FROM pg_trigger t WHERE t.tgrelid = 'app.credential_public_key'::regclass AND NOT t.tgisinternal`, d).rows).toEqual([['A']]);
+    expect(must(`SELECT t.tgenabled FROM pg_trigger t WHERE t.tgrelid = 'app.credential_public_key'::regclass AND NOT t.tgisinternal`, d).rows, 'both triggers (replace audit, no-truncate) are ENABLE ALWAYS').toEqual([['A'], ['A']]);
     const before = events().length;
     const r = psql(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE app.credential_public_key SET public_key = decode(repeat('ab', 32), 'hex') WHERE key_id = 'k2'; COMMIT;`, d);
     expect(r.ok, r.err).toBe(true);
@@ -258,6 +258,16 @@ describe('KP9, KP11: the definer and the table, as the catalog says', () => {
     const m046 = readFileSync(join(ROOT, 'packages', 'db', 'migrations', '0046_connection_unlink_rules.sql'), 'utf8');
     const held = /GRANT UPDATE \(([^)]*)\) ON public\.provider_connection TO poly_authz/.exec(m046)![1]!.split(',').map((c) => c.trim());
     expect(cols).toEqual([...held, 'link_health'].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0))); // a later extra grant fails here
+  });
+  it('KP11, seceng-205: TRUNCATE on the table is refused 42501 "TRUNCATE on credential_public_key is not permitted" even for its owner, and the rows stay (a row is never deleted, so a grant always resolves) [red if: 0048 adds no BEFORE TRUNCATE trigger]', async () => {
+    await publishKeys(d, ['k1'], [fakePublic()]);
+    const before = JSON.stringify(keyRows(d));
+    const r = psql('TRUNCATE app.credential_public_key', d);
+    expect(r.ok).toBe(false);
+    expect(r.sqlstate).toBe('42501');
+    expect(r.err).toContain('TRUNCATE on credential_public_key is not permitted');
+    expect(JSON.stringify(keyRows(d))).toBe(before);
+    expect(must(`SELECT count(*) FROM pg_trigger WHERE tgrelid = 'app.credential_public_key'::regclass AND NOT tgisinternal AND tgtype & 32 = 32 AND tgenabled = 'A'`, d).rows).toEqual([['1']]);
   });
   it('the table has no RLS (a FORCE RLS table would read empty to its owner) and no policy [red if: RLS was enabled]', () => {
     expect(must(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'app.credential_public_key'::regclass`, d).rows).toEqual([['f', 'f']]);
