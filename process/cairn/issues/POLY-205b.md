@@ -6,7 +6,7 @@ milestone: null
 parent: POLY-205
 blocked_by: []
 assignee: seceng
-paths: [process/cairn/reviews/POLY-205/**, docs/SECURITY/**]
+paths: [process/cairn/reviews/POLY-205/**, docs/SECURITY/**, .gitleaksignore]
 stage: plan
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 3
