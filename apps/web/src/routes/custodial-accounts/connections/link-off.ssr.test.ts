@@ -40,6 +40,14 @@ describe('the Connections page with linking off', () => {
     expect(html({ canLink: false, linkOn: false, connections: [] })).toContain('An owner or manager of Family Trust makes connections.');
     expect(html({ canLink: true, linkOn: false, connections: [] })).not.toContain('An owner or manager of Family Trust makes connections.');
   });
+  it('an Unlinking card says it may wait for connecting to be switched back on, only while linking is off [red if: the card keeps the one-minute line with linking off]', () => {
+    const c = conn({ state: 'unlinking' });
+    const off = html({ canLink: true, linkOn: false, connections: [c] });
+    expect(off).toContain('This may wait until connecting is switched back on, then finishes on its own; nothing more is needed from you.');
+    expect(off).not.toContain('usually takes under a minute');
+    const on = html({ canLink: true, linkOn: true, connections: [c] });
+    expect(on).toContain('usually takes under a minute');
+  });
   it('draws no note when linking is on [red if: the note is always drawn]', () => {
     expect(html({ canLink: true, linkOn: true, connections: [conn()] })).not.toContain('switched off');
   });

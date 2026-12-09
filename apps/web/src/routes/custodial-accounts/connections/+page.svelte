@@ -138,7 +138,7 @@
   {:else}
     <div class="flex flex-col gap-3">
       {#each live as c (c.id)}
-        <ConnectionCard {c} entityId={data.entity.id} entityName={name} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} {slow} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={(e) => { open(e); dialog = { kind: 'unlink', id: c.id }; }} />
+        <ConnectionCard {c} entityId={data.entity.id} entityName={name} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} {slow} linkOn={view.linkOn} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={(e) => { open(e); dialog = { kind: 'unlink', id: c.id }; }} />
       {/each}
     </div>
     {#if unlinked.length > 0}

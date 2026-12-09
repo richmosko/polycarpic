@@ -56,6 +56,8 @@ export const syncingLine = (b: Batch | null): string => `Syncing now${b ? `, sta
 export const unlinkingLine = (name: string): string => `Revoking access at ${name}. Imports have stopped. This usually takes under a minute; you can leave this page.`;
 export const unlinkingSlowLine = (name: string): string =>
   `Still revoking access at ${name}. Imports have stopped. The provider hasn’t confirmed yet; Polycarpic keeps trying on its own, and nothing more is needed from you.`;
+export const unlinkingOffLine = (name: string): string =>
+  `Revoking access at ${name}. Imports have stopped. This may wait until connecting is switched back on, then finishes on its own; nothing more is needed from you.`;
 export const unlinkedHead = 'Access was revoked at the provider. What it imported stays in the books';
 
 /** The caution box of a connection that needs attention (DESIGN 5.19): the words are keyed by link health, the closing sentence by canUnlink. */
