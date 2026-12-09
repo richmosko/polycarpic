@@ -2,7 +2,7 @@
 // persona connection with Unlink and the stuck one as Unlinking; the viewer sees both with no control. The unlink dialog itself is the page tests'.
 // Titles end [red if: <mutation>].
 import { expect } from '@playwright/test';
-import { base, seed, test } from './support.ts';
+import { base, seed, stampStepUp, test } from './support.ts';
 import type { SeededConn } from './connections-fixtures.ts';
 
 const ids = () => seed<SeededConn>('connections.json');
@@ -30,4 +30,50 @@ test.describe('the viewer', () => {
     await expect(page.getByRole('button', { name: /Unlink/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /New connection|Connect/ })).toHaveCount(0);
   });
+});
+
+// The map step of New connection (ruling b018af35, DESIGN #unmapped). The owner links persona 1 (four accounts) and either skips, or closes the dialog.
+// The unmapped rows and the "Not tracked" rows are counted on the whole page before and after, since the seeded cards share it.
+test.describe('the map step', () => {
+  test.use(state('owner'));
+  const ACCOUNTS = 4; // persona 1's accounts, from the profile
+  const NO_CUSTODIAL = 'No custodial account yet';
+  async function toMapStep(page: import('@playwright/test').Page) {
+    const { entity } = ids();
+    await stampStepUp('conn-owner@e2e.test');
+    await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+    const before = { unmapped: await page.getByText(NO_CUSTODIAL, { exact: true }).count(), untracked: await page.getByText('Not tracked', { exact: true }).count() };
+    const patches: { url: string; body: unknown }[] = [];
+    page.on('request', (r) => { if (r.method() === 'PATCH') patches.push({ url: new URL(r.url()).pathname, body: r.postDataJSON() }); });
+    await page.getByRole('button', { name: 'New connection' }).first().click();
+    await page.getByRole('radio', { name: /Persona 1/ }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+    return { before, patches };
+  }
+  test('Skip for now sends one PATCH per account, each body exactly {custodialAccountId:null, tracked:false}, and the new card tracks nothing  [red if: Skip sends nothing, a different body, or leaves accounts tracked and unmapped]', async ({ page }) => {
+    const { before, patches } = await toMapStep(page);
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
+    await expect.poll(() => patches.length).toBe(ACCOUNTS);
+    for (const p of patches) {
+      expect(p.url).toMatch(/\/provider-accounts\/[0-9a-f-]{36}$/);
+      expect(p.body).toEqual({ custodialAccountId: null, tracked: false });
+    }
+    expect(new Set(patches.map((p) => p.url)).size, 'one PATCH for each account').toBe(ACCOUNTS);
+    await expect(page.getByText('Not tracked', { exact: true })).toHaveCount(before.untracked + ACCOUNTS);
+    await expect(page.getByText(NO_CUSTODIAL, { exact: true })).toHaveCount(before.unmapped);
+  });
+  for (const how of ['X', 'Escape'] as const)
+    test(`${how} sends no PATCH, and the new card shows "${NO_CUSTODIAL}" on every account with the note  [red if: closing saves, or the link's defaults are not drawn as unmapped]`, async ({ page }) => {
+      const { before, patches } = await toMapStep(page);
+      if (how === 'X') await page.getByRole('button', { name: 'Close' }).click();
+      else await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
+      await expect(page.getByText(NO_CUSTODIAL, { exact: true })).toHaveCount(before.unmapped + ACCOUNTS);
+      await expect(page.getByText(/accounts? (has|have) no custodial account yet\./).first()).toBeVisible();
+      await page.waitForTimeout(500);
+      expect(patches).toEqual([]);
+      await expect(page.getByText('Not tracked', { exact: true })).toHaveCount(before.untracked);
+    });
 });
