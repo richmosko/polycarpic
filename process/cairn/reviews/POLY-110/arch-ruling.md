@@ -358,3 +358,21 @@ Answers `process/cairn/reviews/POLY-110/security-ruling-review.md` (36767670). W
 - **RV6. Adopted as written.** A test added to R8's page check: `?entity=` naming an entity where the caller is a viewer, while the caller owns another entity, answers `404`. It is never the other entity's page.
 - **RV7. The page computes no hash.** R11's `#done` row reads "the receipt's SHA-256 and head, from `lastExport` after the stream ends" (RV2). Browser-side hashing stays out of scope (POLY-189).
 - **R9 includes, by reference, the 13 red tests of `security-ruling-review.md` § "What qa must show red, beyond R9 and the wrong-build list"**, each shown red on its fault first.
+- **Item 8. `journal_number` is a decimal string everywhere in JSON.** The re-check answer gives `journal_number` as a decimal string (e.g. `"214"`) or `null`, never a JSON number, matching the header and `head()`. The web route converts `recheck_export`'s `bigint` with `::text` or `String()`. The request header's `journal_number` stays a positive-integer string (`^[1-9][0-9]*$`), as R7 step 2 says. Values are bigint, so a JSON number would lose precision above 2^53.
+- **Item 9. RV2 match on time as well as bytes** (seceng's condition on RV2).
+  - The page shows `#done` only for a receipt whose `at` equals the header's `exported_at` **and** whose `bytes` equals the byte count received. Anything else renders `#dropped`.
+  - **Equal by construction.** `begin_export` also returns `exported_at`, taken from `now()`. The `export.completed` row's `created_at` defaults to `now()` in the same transaction. `now()` is fixed for a transaction, so the two are the same instant.
+  - Both are written in one text form, `to_char(<ts> AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`. `begin_export` returns it, and the header carries it verbatim; web never formats a JavaScript `Date` for it.
+  - `lastExport` returns the event's `created_at` in the same form as its `at` field. The page compares `at` with the header's `exported_at` as strings.
+  - Red test: export twice with no change to the books, and make the second `complete_export` fail after the last chunk. The page shows `#dropped`, not the first export's receipt.
+- **Item 10. R4's bump triggers: three per table, not one** (backend-lead's report; replaces R4's single `AFTER INSERT OR UPDATE OR DELETE … REFERENCING OLD TABLE AS o NEW TABLE AS n` trigger).
+  - **Why R4 cannot be built as written.** PostgreSQL 17 refuses it. CREATE TRIGGER: "Multiple events can be specified using OR, except when transition relations are requested." OLD TABLE is allowed only on a trigger that can fire on UPDATE or DELETE; NEW TABLE only on UPDATE or INSERT.
+  - **Form, option (a).** Each exported table gets three statement-level triggers, each `AFTER … FOR EACH STATEMENT`, `ENABLE ALWAYS`, all executing the one definer `app.bump_write_seq()`:
+    - `<table>_95_write_seq_ins`: `AFTER INSERT … REFERENCING NEW TABLE AS n`;
+    - `<table>_95_write_seq_upd`: `AFTER UPDATE … REFERENCING OLD TABLE AS o NEW TABLE AS n`;
+    - `<table>_95_write_seq_del`: `AFTER DELETE … REFERENCING OLD TABLE AS o`.
+  - **The definer.** It branches on `TG_OP` and reads only the transition tables that event supplies (`n`; `o ∪ n`; `o`). It then locks the distinct `entity_id`s in ascending order and adds one, as R4 says. One definer stays one `definers.json` entry.
+  - **Not option (b).** Row-level triggers would run once per row of a bulk import; statement-level keeps A3's form.
+  - **Catalog test (B4, restated).** Across schemas `public` and `app`, the set of `(table, trigger name)` pairs whose name matches `_95_write_seq_(ins|upd|del)$` equals the cross product of the derived export list with `{ins, upd, del}`, both directions. So every exported table carries all three, with the right event and transition tables, `tgenabled = 'A'` and `tgfoid` = `app.bump_write_seq()`, and no other table carries any. That is 14 × 3 = **42 triggers** today.
+  - **Drill list.** `LEDGER_TRIGGERS` in `infra/backup/restore-lib.sh` holds 56 names at 9269a2d3 and gains the 42, for **98**. `tests/db/drill-trigger-list.test.ts` holds it equal to the catalog.
+  - **Tests.** R9's bump tests stay: an insert, an update and a delete on each of the 14 tables each move `seq`, which shows each of the 42 fires.
