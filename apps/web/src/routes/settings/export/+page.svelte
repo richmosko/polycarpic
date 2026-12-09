@@ -54,7 +54,12 @@
   const receipt = $derived(
     data.receipt ? { at: data.receipt.at, byYou: data.receipt.actorUserId === data.session?.user.id, fileName: data.receipt.fileName, head: data.receipt.head } : null,
   );
-  const since = $derived(data.receipt ? sinceLine(data.receipt.head ? Number(data.receipt.head.number) : null, data.headNumber) : null);
+  const since = $derived.by(() => {
+    const r = data.receipt;
+    if (!r) return null;
+    if (r.head) return sinceLine(Number(r.head.number), data.headNumber);
+    return data.headNumber ? `Every entry posted since, ${count(data.headNumber)} so far, isn’t in it.` : null;
+  });
   const tableCount = (h: ExportHeader, table: string) => Number(h.counts?.[table] ?? 0);
 
   /** Export pressed. No method yet: set-up comes first and counts as the fresh check; the export then runs as a new request. */

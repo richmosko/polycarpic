@@ -18,6 +18,7 @@
     | { s: 'failed' }
     | { s: 'answer'; a: RecheckAnswer };
   let view = $state<View>({ s: 'idle' });
+  let file = $state<File | null>(null);
   let picked = $state<{ name: string; size: number } | null>(null);
   /** What the file's own first line said, for the words only: the answer never comes from it. */
   let seen = $state<{ at: string | null; hash: string | null; alg: number | null; number: string | null }>({ at: null, hash: null, alg: null, number: null });
@@ -25,9 +26,10 @@
   let box = $state<HTMLElement>();
   let over = $state(false);
 
-  async function check(file: File) {
-    picked = { name: file.name, size: file.size };
-    const h = await readHeaderObject(file);
+  async function check(f: File) {
+    file = f;
+    picked = { name: f.name, size: f.size };
+    const h = await readHeaderObject(f);
     if (!h) return land({ s: 'unreadable' });
     const head = headOf(h);
     seen = { at: typeof h.exported_at === 'string' && !Number.isNaN(Date.parse(h.exported_at)) ? h.exported_at : null, hash: head ? head.entry_hash : null, alg: head ? head.alg_version : null, number: head ? head.journal_number : null };
@@ -82,12 +84,17 @@
         <Icon name="clock" class="icon size-5" /><p class={resultTitle}>Checking…</p>
         <div class={resultBody}><p class={sub}>{view.n ? `Recomputing the ledger fingerprint from ${jeId(1)} to ${jeId(view.n)}. ` : ''}Only the file’s first line was sent.</p></div>
       </div>
-    {:else if view.s === 'unreadable' || view.s === 'failed'}
+    {:else if view.s === 'unreadable'}
       <div bind:this={box} tabindex="-1" role="alert" class="{result} {tone.caution} outline-none">
-        <Icon name="alert" class="icon size-5" />
-        <p class={resultTitle}>{view.s === 'unreadable' ? 'This file doesn’t start like an export' : 'The check didn’t run'}</p>
+        <Icon name="alert" class="icon size-5" /><p class={resultTitle}>This file doesn’t start like an export</p>
+        <div class={resultBody}><p>Its first line isn’t an export’s: it isn’t a Polycarpic export, it’s damaged, or it comes from a newer Polycarpic than this one. Choose the file as it was downloaded.</p></div>
+      </div>
+    {:else if view.s === 'failed'}
+      <div bind:this={box} tabindex="-1" role="alert" class="{result} {tone.caution} outline-none">
+        <Icon name="alert" class="icon size-5" /><p class={resultTitle}>The check didn’t run</p>
         <div class={resultBody}>
-          {#if view.s === 'unreadable'}<p>Its first line isn’t an export’s: it isn’t a Polycarpic export, it’s damaged, or it comes from a newer Polycarpic than this one. Choose the file as it was downloaded.</p>{:else}<p>Nothing was changed. Try again in a moment.</p>{/if}
+          <p>This server couldn’t be reached or didn’t answer, so nothing was compared. Your file and your books are unchanged.</p>
+          <p><button type="button" class={btnOutline} onclick={() => file && void check(file)}>Check again</button></p>
         </div>
       </div>
     {:else}
@@ -118,6 +125,7 @@
             {#if seen.hash}
               <div class="grid grid-cols-[max-content_1fr_max-content] items-center gap-x-3 gap-y-1.5 text-[13px] max-md:grid-cols-[1fr]">
                 <span class="{sub} text-xs">In the file</span><span class="font-mono text-[13px] [overflow-wrap:anywhere]" title={hashSpaced(seen.hash)}>{hashShort(seen.hash)}</span>
+                <span class="bg-[color-mix(in_srgb,var(--destructive)_14%,var(--card))] text-destructive inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"><Icon name="circle-x" class="size-3" />Differs</span>
               </div>
             {/if}
             <p class={sub}>Compare the file’s fingerprint with the one in the owners’ email{when ? ` from ${when.split(',').slice(0, 2).join(',')}` : ''}: if they’re the same, the file wasn’t edited.</p>

@@ -40,9 +40,10 @@
           <button type="button" class="{btnGhost} text-xs" aria-label="Copy the ledger fingerprint of the last export" onclick={copy}><Icon name={copied ? 'check' : 'copy'} class="size-3.5" />{copied ? 'Copied' : 'Copy'}</button>
         {:else}
           <span class="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs">None yet</span>
+          <span class={sub}>No entries were posted when it was exported.</span>
         {/if}
       </div>
-      {#if since}<span class={sub}>{since}</span>{/if}
+      {#if since}<span class={sub}>{since}{receipt.head && !receipt.byYou ? ' Every owner was emailed this fingerprint.' : ''}</span>{/if}
     </div>
   {:else}
     <p class="{sub} m-0">None yet. Each export is listed here with its ledger fingerprint; the file itself stays with you.</p>
