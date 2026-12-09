@@ -22,7 +22,7 @@ export async function connectionsScreen(db: string): Promise<ConnectionsScreen> 
   const make = (linker: string, health = 'ok') => {
     const c = seedConnection(db, w.e, linker, { provider: PERSONA, health });
     seedGrant(db, w.e, c);
-    const accts = personaAccounts(PERSONAS[PERSONA]!).map((a) => seedAccount(db, w.e, c, a.ref, a.name));
+    const accts = personaAccounts(PERSONAS[PERSONA]!).map((a) => seedAccount(db, w.e, c, a.ref, a.name, a.numberMask));
     return { c, accts };
   };
   const rows = (x: { c: string; accts: string[] }) => {
