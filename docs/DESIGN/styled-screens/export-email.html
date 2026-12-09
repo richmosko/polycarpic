@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Styled screen — Export email to the owners</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../screen.css">
+<style>.kv-row .kv-value { display: block; flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; text-align: right; }</style>
+<script src="js/auth-state.js"></script>
+</head>
+<body>
+<!-- The email every owner of an entity gets, the exporter included, when an export of it is recorded (flow 5.18), drawn as a mail client shows it. It is sent through the outbox in the export's own transaction, so a dropped or cancelled download sends nothing. Fixed text; the variable parts are the entity's name and the exporter's display name (plain text, line breaks and control characters stripped, capped in length, never links), the time in UTC, the Journal ID, the fingerprint version, the 64-character ledger fingerprint and the file's SHA-256. Nothing else of the books: no amounts, payees, memos, accounts or members. No links and no tracking image, so nothing in it can be mistaken for a sign-in prompt. Its purpose is a copy of the ledger fingerprint held outside the server. States by URL hash: #export (default; posted entries), #empty (no posted entries). -->
+<main class="page-medium" style="max-width:680px;padding-top:32px;">
+  <div class="auth-state" data-state="export">
+    <div class="card">
+      <div class="kv-row"><span class="kv-label">From</span><span class="kv-value">Polycarpic &lt;no-reply@polycarpic.example&gt;</span></div>
+      <div class="kv-row"><span class="kv-label">To</span><span class="kv-value">sam@example.com</span></div>
+      <div class="kv-row"><span class="kv-label">Subject</span><span class="kv-value"><strong>The Moskos was exported: keep this ledger fingerprint</strong></span></div>
+      <div style="padding:20px 0 4px;font-size:15px;line-height:1.6;">
+        <p>Rich Mosko exported the complete books of The Moskos from Polycarpic on Dec 8, 2026 at 22:03 UTC. Every owner of The Moskos gets this email.</p>
+        <p><strong>Keep this email.</strong> It is a copy of the ledger fingerprint held outside the Polycarpic server. The ledger fingerprint is a code computed from every posted entry up to the Journal ID below, in order (a SHA-256 hash chain); if any of those entries is changed later, the fingerprint no longer matches, even if the server itself was changed.</p>
+        <div class="fp-panel" role="group" aria-label="Ledger fingerprint">
+          <div class="fp-head"><span class="eyebrow">Ledger fingerprint</span><span class="fp-jid">JE-000214</span><span class="badge badge-outline badge-sm">v1</span></div>
+          <p class="fp-groups"><span>9f3a1c2e</span><span>44b07d91</span><span>c2e8a6f0</span><span>13d5b7e2</span><span>0a9c4f68</span><span>e1b3d702</span><span>5c8f9a4e</span><span>26d17b04</span></p>
+        </div>
+        <p style="margin-top:16px;"><span class="card-sub">File checksum (SHA-256), which identifies the exact file exported:</span><br><span class="fp-short">e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855</span></p>
+        <p class="card-sub">The file went only to Rich Mosko’s browser; it is not attached here and not kept on the server. If you didn’t expect this export, ask Rich Mosko about it.</p>
+      </div>
+    </div>
+  </div>
+  <div class="auth-state" data-state="empty">
+    <div class="card">
+      <div class="kv-row"><span class="kv-label">From</span><span class="kv-value">Polycarpic &lt;no-reply@polycarpic.example&gt;</span></div>
+      <div class="kv-row"><span class="kv-label">To</span><span class="kv-value">rich@example.com</span></div>
+      <div class="kv-row"><span class="kv-label">Subject</span><span class="kv-value"><strong>Mosko Holdings was exported</strong></span></div>
+      <div style="padding:20px 0 4px;font-size:15px;line-height:1.6;">
+        <p>You exported the complete books of Mosko Holdings from Polycarpic on Dec 8, 2026 at 22:03 UTC. Every owner of Mosko Holdings gets this email.</p>
+        <p>Mosko Holdings had no posted entries, so this export carries no ledger fingerprint. The first export after an entry is posted carries one.</p>
+        <p><span class="card-sub">File checksum (SHA-256), which identifies the exact file exported:</span><br><span class="fp-short">5d41402a bc4b2a76 b9719d91 1017c592 6a1f4e0b 8c2d3e4f 5a6b7c8d 9e0f1a2b</span></p>
+        <p class="card-sub">The file went only to your browser; it is not attached here and not kept on the server.</p>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
