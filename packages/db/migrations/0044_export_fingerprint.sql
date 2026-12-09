@@ -150,7 +150,8 @@ SET ROLE poly_owner;--> statement-breakpoint
 
 -- (3) R5.2, R5.3: the begin evidence, and poly_govern's read of the head (RV4: exactly these columns).
 CREATE TABLE app.export_begun (
-  xid       xid8 PRIMARY KEY,
+  id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  xid       xid8 NOT NULL UNIQUE,
   user_id   uuid NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
   for_entity uuid NOT NULL REFERENCES public.entity(id),
   marker    bigint NOT NULL,
