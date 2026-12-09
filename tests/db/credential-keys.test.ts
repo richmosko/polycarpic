@@ -221,6 +221,24 @@ describe('flag and restore: a retired or replaced key flags the live connections
     expect(bad.sqlstate).toBe('23514');
     expect(bad.err).toContain('provider_connection_link_health_check');
   });
+  it('B2 (seceng): replace X to Y, retire, return Y leaves the connection whose grant was sealed to X flagged (restored 0); a grant minted after the replace is restored on return; insert, retire, return still restores [red if: step 6 restores by key_id alone, or a replace stamps published_at with now()]', async () => {
+    const X = fakePublic(); const Y = fakePublic();
+    await publishKeys(d, ['k4'], [X]);
+    const old = seedLinked(d, E1, U1, { keyId: 'k4' }).conn;
+    const replaced = await publishKeys(d, ['k4'], [Y]);
+    expect(replaced.replaced).toEqual(['k4']);
+    expect(health(d, old), 'the fault fired: the replace flagged it').toBe(KU);
+    const fresh = seedLinked(d, E2, U2, { keyId: 'k4' }).conn; // minted after the replace: sealed to Y
+    expect(health(d, fresh)).toBe('ok');
+    const gone = await publishKeys(d, [], []); // retire k4
+    expect(gone.retired).toBeGreaterThanOrEqual(1);
+    expect(health(d, fresh), 'the fault fired: the retire flagged the fresh one').toBe(KU);
+    const back = await publishKeys(d, ['k4'], [Y]); // return, the same bytes
+    expect(back.replaced).toEqual([]);
+    expect(health(d, old), 'sealed to X, never restored however the key returns').toBe(KU);
+    expect(health(d, fresh), 'sealed to Y after the replace: restored').toBe('ok');
+    expect(back.restored).toBe(1);
+  });
 });
 
 describe('KP9, KP11: the definer and the table, as the catalog says', () => {
