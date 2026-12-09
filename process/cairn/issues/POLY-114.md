@@ -11,7 +11,7 @@ labels: [db, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-06
+updated: 2026-12-08
 ---
 
 A sole owner's whole-entity purge through app.purge_entity (poly_purge) with its guards in order (ARCH §3.4; SECURITY §4.5, OQ-4, OQ-23), and the purge of an entity that holds units on other cap tables (ARCH §3.4b, A-19, OQ-33): the id-only tombstone, the former-holder notice and label, and the split read rule.
@@ -40,3 +40,7 @@ From POLY-90 (ruling `process/cairn/reviews/POLY-90/ruling.md` §F @ 80607cfa). 
 ### @team-lead — 2026-12-06
 
 From POLY-191 (seceng D7, architect inventory C3 and D11; 2026-12-06): the import and posting tables have no purge path, and this issue builds it. (1) `app.refuse_posted_raw` (migration 0038) refuses a DELETE of a posted raw row for every role and has no purge exception, although ARCH §3.2.2 lists posted raw rows under poly_purge's DELETE exception; POLY-191 makes posted raw rows exist. (2) POLY-191 adds `draft` and `rule`, born without poly_purge grants; a posted draft is frozen by its own trigger. The purge needs poly_purge grants and the tombstone exception on `raw_transaction`, `raw_transaction_payload`, `draft` and `rule`, in the ledger's form. POLY-191 adds no purge exception of its own.
+
+### @team-lead — 2026-12-08
+
+From POLY-110 (seceng Addendum J, 2026-12-09), a condition on purge guard 4. The per-entity write sequence `app.entity_write_seq` shipped by POLY-110 can only be raised by the code that exists, but nothing in the database stops it being lowered: its UPDATE policy for `poly_journal` is `WITH CHECK (true)`, so a `poly_journal` function could set `seq` back to an old marker. None does. Before the purge relies on "the marker has not changed since the export", add a forward-only guard (a trigger refusing an UPDATE where the new `seq` is not above the old), with its red test. POLY-110 only records the marker in the export receipt; nothing decides from it until this issue.
