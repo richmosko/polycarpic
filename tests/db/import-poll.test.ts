@@ -100,6 +100,27 @@ describe('a poll under the real marker', () => {
     expect(rb.inserted, 'different provider accounts hash differently').toBe(ra.inserted);
   });
 
+  it('a connection whose provider is fake-persona-1 lands persona 1\'s rows on a poll, and a second poll adds none [red if: ingest does not resolve the persona id, or its rows are not de-duplicated]', async () => {
+    const { persona1 } = await import('../../packages/import/src/personas/persona-1.ts');
+    const { personaAdapter } = await import('../../packages/import/src/personas/index.ts');
+    const adapter = personaAdapter(persona1, NEVER_OPEN);
+    const connectionId = seedConnection(db, f.S.entity, M, { provider: 'fake-persona-1' });
+    for (const a of persona1.accounts) seedAccount(db, f.S.entity, connectionId, a.ref, a.name);
+    const t = { entityId: f.S.entity, connectionId };
+    const grant = seedGrant(db, f.S.entity, connectionId);
+    let expected = 0;
+    for (const a of persona1.accounts) expected += (await adapter.fetchTransactions(null, a.ref, RANGE)).length;
+    expect(expected, 'positive: the persona yields rows in the range').toBeGreaterThan(0);
+    const first = await poll(t, grant);
+    expect(first.inserted).toBe(expected);
+    expect(first.duplicate).toBe(0);
+    expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${connectionId}'`)).toBe(expected);
+    const second = await poll(t, grant);
+    expect(second.inserted).toBe(0);
+    expect(second.duplicate).toBe(expected);
+    expect(count(`SELECT count(*) FROM public.raw_transaction WHERE connection_id = '${connectionId}'`)).toBe(expected);
+  });
+
   it('a revoked grant, a wrong grant: the poll writes nothing and the database refuses [red if: a run proceeds without a valid grant]', async () => {
     const a = target(f.S.entity);
     const before = count(`SELECT count(*) FROM public.raw_transaction`);
