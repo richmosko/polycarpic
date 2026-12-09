@@ -1,7 +1,7 @@
 ---
 id: POLY-194e
 title: Build: connections page and dialogs
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-194
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/**, pnpm-lock.yaml, package.json, apps/*/package.json, packages
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "9.9515"
+actual.tokens: 58654365
+actual.gate_cycles: 8
+actual.wall_clock: 113
+ratio: "0.33"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09

@@ -1,7 +1,7 @@
 ---
 id: POLY-194d
 title: Build: migrations, unlink job and routes
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-194
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [packages/db/**, packages/import/**, packages/tenancy/**, packages/ledger
 stage: execute
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "5.5062"
+actual.tokens: 35399444
+actual.gate_cycles: 8
+actual.wall_clock: 80
+ratio: "0.12"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09

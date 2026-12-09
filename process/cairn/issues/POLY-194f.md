@@ -1,7 +1,7 @@
 ---
 id: POLY-194f
 title: Validate: red tests and gate
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-194
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/**, apps/worker/**, apps/web/**, packages/**, infra/ci/**, infra/p
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "10.7797"
+actual.tokens: 65161993
+actual.gate_cycles: 8
+actual.wall_clock: 100
+ratio: "0.36"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
