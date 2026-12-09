@@ -191,13 +191,13 @@ IF NOT FOUND THEN RAISE ... -- §9 mint refusal
 The ops bundle must be on the box before the deploy that first names the web mount. The guard accepts the old compose under the new policy, but refuses the new compose under the old policy (`inventory-ops.md`, "Measured").
 
 1. **Principal:** install the reviewed ops bundle from this branch's checkout (`infra/ops/install.sh`).
-2. **Principal:** `provision --stage host` with the box's usual flags. It writes `web/credential_public_key` as `none`.
-3. **Principal:** `init-keyring --staging`. This replaces the legacy placeholder and writes both halves as `k1`.
+2. **New box only — Principal:** `provision --stage host`. It writes `web/credential_public_key` and the keyring as `none`. Skip this step on a box whose secrets directories already exist (staging). A rerun needs the first run's `--target` and `--domain` flags, and a rerun with fewer may change the mail and alert files.
+3. **Principal:** `init-keyring --staging`. It replaces the legacy placeholder and writes both halves as `k1`. If `web/credential_public_key` does not exist, it creates it.
 4. **Lead (read-only):** `list-secrets --staging` and `provision-check`.
 5. **Lead:** merge. Staging deploys `main`, and the migrations apply 0047 and 0048.
 6. The staging check (§10).
 
-Merging before step 2 is safe for the app: the deploy's config check fails on the missing web file and quarantines the digest. That is safe, but it costs a re-release, so the order above is required.
+Merging before web's file exists (step 2 on a new box, step 3 on staging) is safe for the app: the deploy's config check fails on the missing web file and quarantines the digest. That is safe, but it costs a re-release, so the order above is required.
 
 ## 9. Single source: names, states, texts
 
@@ -232,7 +232,7 @@ Each variable on the path, and where a staging deployment gets it:
 | web | `APP_ENV=staging`, `PLAID_ENV=sandbox`, `DATABASE_*` | `infra/compose/staging.yml` web `environment` (:45–52) |
 | web | `TLS_MODE`, `PUBLIC_ORIGIN` | `/etc/polycarpic/staging-host.env`, written by `provision.sh` `host_env` (:499–503, :621) |
 | web | `DATABASE_PASSWORD_FILE` | secret `db_password_app__web` (provision) |
-| web | `CREDENTIAL_PUBLIC_KEY_FILE` | new web `environment` line; file from step 2 (`none`), then step 3 |
+| web | `CREDENTIAL_PUBLIC_KEY_FILE` | new web `environment` line; file created by step 3's `init-keyring` (staging skips step 2) |
 | web | Persona 1 offered | `linkableProviders('staging')`: the fake family is offered outside production |
 | worker | `APP_ENV`, `DATABASE_*`, `RESEND_API_KEY_FILE` | `staging.yml` worker `environment` (:123–131) |
 | worker | `MAIL_FROM`, `OPERATOR_ALERT_EMAIL` | `staging-mail.env`, `staging-alert.env` (provision) |
