@@ -21,6 +21,11 @@ let running = 0;
 export const exportsRunning = (): number => running;
 
 const STATUS: Record<ExportRefused['code'], number> = { not_found: 404, step_up_required: 403, too_many: 429, export_too_large: 422 };
+/** The SQLSTATE (or the error's name) of a failure, for the operator's log line: never a message, which can carry row text (S30). */
+export function failureCode(e: unknown): string {
+  for (let x: any = e, i = 0; x && i < 4; x = x.cause, i++) if (typeof x.code === 'string') return x.code;
+  return e instanceof Error ? e.name : 'unknown';
+}
 /** The database's and the module's refusals as the HttpError a route answers with. */
 export function asHttpError(e: unknown): unknown {
   return e instanceof ExportRefused ? new HttpError(STATUS[e.code], e.code) : e;
@@ -38,13 +43,14 @@ export const exportHeaders = (fileName: string): Record<string, string> => ({
  * Starts an export for the session's handle. Resolves to the 200 response once the file is built, or rejects before any byte with an HttpError (or
  * whatever else went wrong, which is a 500). A third export in this process is refused with 429 before anything is begun.
  */
-export function startExport(handle: string, entityId: string, limits: ExportLimits = EXPORT_LIMITS, report?: (outcome: 'ok' | 'error', rows: number) => void): Promise<Response> {
+export function startExport(handle: string, entityId: string, limits: ExportLimits = EXPORT_LIMITS, report?: (outcome: 'ok' | 'error', rows: number, failure?: unknown) => void): Promise<Response> {
   if (running >= limits.concurrent) return Promise.reject(new HttpError(429, 'too_many'));
   running++;
   const deadline = Date.now() + limits.deadlineMs;
   return new Promise<Response>((resolve, reject) => {
     let responded = false;
     let failed = false;
+    let failure: unknown;
     let built: BuiltExport | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let finish!: { ok: () => void; fail: (e: unknown) => void };
@@ -105,10 +111,11 @@ export function startExport(handle: string, entityId: string, limits: ExportLimi
     work
       .catch((e: unknown) => {
         failed = true;
+        failure = e;
         if (!responded) reject(asHttpError(e));
       })
       .finally(() => {
-        report?.(failed ? 'error' : 'ok', built?.rows ?? 0);
+        report?.(failed ? 'error' : 'ok', built?.rows ?? 0, failure);
         running--;
         clearTimeout(timer);
         built?.dispose();

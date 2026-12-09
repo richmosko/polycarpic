@@ -3,7 +3,7 @@
 // chunked, with no Content-Length: its end comes only after the receipt is committed.
 import { HttpError } from '@poly/auth/web';
 import { createLogger } from '@poly/config/log';
-import { startExport } from '../../../../../../lib/api/export-stream.ts';
+import { failureCode, startExport } from '../../../../../../lib/api/export-stream.ts';
 import { withHandle } from '../../../../../../lib/api/respond.ts';
 import { entityParams } from '../../../../../../lib/api/schemas.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
@@ -19,8 +19,10 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
     limit('export', locals, request);
     const started = Date.now();
     try {
-      return await startExport(handle, entityId, undefined, (outcome, rows) =>
-        log.info('export.finished', { entity_id: entityId, outcome, count: rows, latency_ms: Date.now() - started }),
+      return await startExport(handle, entityId, undefined, (outcome, rows, failure) => {
+        log.info('export.finished', { entity_id: entityId, outcome, count: rows, latency_ms: Date.now() - started });
+        if (outcome === 'error') log.error('export.failed', { entity_id: entityId, outcome: 'error', code: failureCode(failure) });
+      },
       );
     } catch (e) {
       if (e instanceof HttpError) log.info('export.refused', { entity_id: entityId, outcome: 'refused', status: e.status, latency_ms: Date.now() - started });
