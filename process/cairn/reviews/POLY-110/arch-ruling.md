@@ -324,3 +324,37 @@ Design point 1, which codes carry an entry number: see R7's table. A mismatch wi
 
 ## Settled crossings
 - **A8 and O5.** The lead's O5 gives the re-check a matrix row. An active `recheck-books` row with a probe on `recheck_export` raises line 35's count by **two**, not A8's one. Settled: seceng's amendment makes the row active with a probe (R5.6).
+
+
+## Addendum 1: seceng's review (RV1–RV7)
+
+Answers `process/cairn/reviews/POLY-110/security-ruling-review.md` (36767670). Where this addendum and the body differ, this addendum holds. The body is unchanged.
+
+- **RV1. The re-check takes the lowest-numbered finding, which is what `verify-v1.sql` already returns.**
+  - `verify-v1.sql`'s `first_break` is `SELECT f.at, f.code FROM findings f ORDER BY f.at, f.rank LIMIT 1` over every finding in the whole chain, and `judged` reports a finding before any `head_mismatch`. Rank only breaks ties at the same number.
+  - So the single answer the embedded walk gives is the lowest-numbered break anywhere. A break at k ≤ n can never be masked by one above n, and `recheck_export` needs no bound of its own. The file stays embedded byte for byte.
+  - `recheck_export` answers `changed` at k when that number is ≤ `p_number`. Only when it is above `p_number`, or there is no finding, does it compare the stored hash at n.
+  - Red test (RV1): an edit to entry k ≤ n with triggers disabled (no recompute), plus a moved head above n, answers `changed` at k.
+- **RV2. No `Content-Length`; the receipt confirms `#done`** (the lead's pick).
+  - The file response is chunked, with no `Content-Length`. Its end is sent only after `complete_export` and COMMIT have returned (R6 step 5). A failed `complete_export` or COMMIT errors the stream, so the browser sees a failed download.
+  - Progress counts row lines against the header's `rows`, as drawn.
+  - After a clean end, the page calls `lastExport` and shows `#done` with the **receipt's** SHA-256 and head. A clean end with no receipt from this user whose `bytes` equals the byte count received renders `#dropped`.
+  - The R2 line "with `Content-Length`" and R11's `#done` row are read this way.
+  - Whether the edge proxy keeps a mid-body error as a failed download is **(unmeasured)**: the e2e check through the edge measures it.
+- **RV3. `entity.name` stays in the header, capped.**
+  1. The header's `entity.name` is the stored name, cut to its first **128 code points**, with `…` appended when cut. It is a label; the full name is not part of the record.
+     - Worst case under `JSON.stringify`: 128 control characters of 6 bytes each, about 770 bytes.
+     - A worst-case header today, with all 14 table names, 19-digit counts, the head, the marker and that name, is 2,169 bytes, measured with `JSON.stringify`. That is under the 4 KiB bound, with room for about 26 more tables at 72 bytes each.
+     - A test builds the header from the live catalog with a 10,000-character name of `\u`-escaped characters, asserts it is at most 4,096 bytes, and checks that the re-check accepts it. If a later table pushes past the bound, CI fails.
+  2. The re-check's zod schema takes `entity.name` as an optional string of at most 1,024 bytes and drops it. It is never passed to the definer, logged or echoed (RV3.2's canary test).
+- **RV4. Adopted as written.**
+  - `poly_govern` gets column grants of exactly `entity_journal_counter (entity_id, head_number)` and `journal_chain (entity_id, journal_number, entry_hash, alg_version)`, with the two role-targeted select policies. pgTAP pins both grants and both policies by name.
+  - A catalog test holds that, of the `poly_govern`-owned functions, only `begin_export`'s body names those two tables.
+- **RV5. Adopted as written.**
+  - `export_mail_actor` returns zero rows for an unknown outbox id, and for a row of any other kind.
+  - Its return type is pinned to `(is_exporter boolean, name text)`, and it never returns an email address.
+  - It strips C1's ranges and caps at 64 characters inside the definer; the worker also escapes. Both layers are tested with C1's planted name.
+  - EXECUTE goes to `poly_worker` alone, pinned by name in `definers.json` and `gate-check.sql`.
+- **RV6. Adopted as written.** A test added to R8's page check: `?entity=` naming an entity where the caller is a viewer, while the caller owns another entity, answers `404`. It is never the other entity's page.
+- **RV7. The page computes no hash.** R11's `#done` row reads "the receipt's SHA-256 and head, from `lastExport` after the stream ends" (RV2). Browser-side hashing stays out of scope (POLY-189).
+- **R9 includes, by reference, the 13 red tests of `security-ruling-review.md` § "What qa must show red, beyond R9 and the wrong-build list"**, each shown red on its fault first.
