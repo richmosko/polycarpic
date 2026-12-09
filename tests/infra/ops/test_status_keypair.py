@@ -85,6 +85,16 @@ class StatusKeypair(OpsTest):
         self.assertEqual(line.state, "RED")
         self.assertNotIn("SECRETISH", str(line))
 
+    def test_a_planted_scalar_is_in_no_status_output_and_nothing_is_derived_from_it(self):
+        self.put("worker", "credential_keyring", "k1 %s\n" % b64u(SCALAR))
+        self.put("web", "credential_public_key", "k1 %s\n" % b64u(PUBLIC))
+        r, lines = self.lines()
+        fp = hashlib.sha256(PUBLIC).hexdigest()[:16]
+        self.assertTrue(any(fp in l for l in lines), r.out)  # the positive control: the line is there and shows the fingerprint
+        for form in (b64u(SCALAR), SCALAR.hex(), base64.b64encode(SCALAR).decode(), b64u(PUBLIC)):
+            self.assertNotIn(form, r.out + r.err)
+        self.assertEqual([c["argv"] for c in r.runner.calls if "openssl" in " ".join(c["argv"])], [])  # status never derives and runs no child with it
+
     def test_status_shows_the_line_and_a_warn_does_not_make_it_red(self):
         for root in (STAGING, PROD):
             self.put("worker", "credential_keyring", "none\n", root)
