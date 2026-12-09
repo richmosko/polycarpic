@@ -85,6 +85,7 @@ export const PAGE_INTRO = (entity: string): string =>
   `A connection links ${entity} to a bank or other provider, so transactions import on their own. They arrive in For review as drafts until a manager or owner posts them.`;
 export const EMPTY_TITLE = 'No connections yet';
 export const EMPTY_BODY = (entity: string): string => `Connect ${entity} to its bank, card or brokerage provider and transactions import on their own, into For review.`;
+export const NO_PROVIDERS = 'No provider is set up on this server yet, so no connection can be made. The person who runs Polycarpic sets them up.';
 export const EMPTY_VIEWER = (entity: string): string => `An owner or manager of ${entity} makes connections.`;
 
 export const CONNECT_LEAD = (entity: string): string => `Choose where ${entity}’s transactions come from.`;

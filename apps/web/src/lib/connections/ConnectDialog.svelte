@@ -90,10 +90,9 @@
     saveError = '';
     let failed = false;
     for (const a of linked.accounts) {
-      if (choice[a.id]) {
-        const r = await mapProviderAccount(entity, a.id, choice[a.id]!);
-        if (r.status !== 200) failed = true;
-      }
+      // Every account is sent: Not tracked is a decision too, and the link's own default is tracked and unmapped (ruling §6).
+      const r = await mapProviderAccount(entity, a.id, choice[a.id] || null);
+      if (r.status !== 200) failed = true;
     }
     saving = false;
     onchanged();
@@ -107,9 +106,10 @@
     ondone(`${provider?.name ?? 'The connection'} connected: ${n} ${n === 1 ? 'account' : 'accounts'} tracked.`);
     onclose();
   };
+  // Skip for now sends nothing: the accounts keep the link's defaults.
   function skip() {
     onchanged();
-    finish(0);
+    finish(linked?.accounts.filter((a) => a.tracked).length ?? 0);
   }
   const first = (node: HTMLElement) => node.focus();
   const btnText = 'hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';

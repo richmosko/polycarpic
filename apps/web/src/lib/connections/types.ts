@@ -33,7 +33,7 @@ const connection = z.object({
   forReview: z.number(),
 });
 const provider = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), group: z.string().optional() });
-export const connectionsReply = z.object({ canLink: z.boolean(), providers: provider.array(), connections: connection.array() });
+export const connectionsReply = z.object({ canLink: z.boolean(), canMap: z.boolean(), providers: provider.array(), connections: connection.array() });
 
 export type MappedAccount = z.infer<typeof account>;
 export type Batch = z.infer<typeof batch>;

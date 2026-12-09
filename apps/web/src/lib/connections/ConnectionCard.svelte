@@ -10,6 +10,7 @@
     c,
     entityId,
     canLink,
+    canMap,
     targets,
     now,
     slow = false,
@@ -19,6 +20,7 @@
     c: Connection;
     entityId: string;
     canLink: boolean;
+    canMap: boolean;
     targets: Target[];
     now: Date;
     /** The page has stopped re-reading and the revoke is still not done. */
@@ -43,7 +45,7 @@
     outline: 'border-border text-foreground',
   } as const;
   const link = 'text-primary underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
-  const canChange = $derived(canLink && c.state !== 'unlinking' && c.accounts.length > 0);
+  const canChange = $derived(canMap && c.state === 'linked' && c.accounts.length > 0);
 </script>
 
 <section class="{card} mb-0" aria-labelledby="conn-{c.id}" aria-busy={badge.label === 'Syncing' || badge.label === 'Unlinking' ? 'true' : undefined} data-testid="connection-card" data-state={c.state}>

@@ -24,7 +24,7 @@
     let failed = false;
     for (const a of fixed.accounts) {
       const next = choice[a.id] || null;
-      if (next === (a.tracked ? a.custodialAccountId : null)) continue;
+      if (next === a.custodialAccountId && a.tracked === (next !== null)) continue;
       const r = await mapProviderAccount(entity, a.id, next);
       if (r.status !== 200) failed = true;
     }

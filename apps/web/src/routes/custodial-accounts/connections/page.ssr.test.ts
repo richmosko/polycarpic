@@ -27,7 +27,9 @@ const conn = (n: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const html = (view: Record<string, unknown>) =>
-  render(Page as never, { props: { data: { entity: { id: E, name: 'Family Trust' }, targets: [{ id: id(90), name: 'Primary Checking', mask: '··1234' }], secondStep: null, view: { providers: [], ...view } } } as never }).body;
+  render(Page as never, {
+    props: { data: { entity: { id: E, name: 'Family Trust' }, targets: [{ id: id(90), name: 'Primary Checking', mask: '··1234' }], secondStep: null, view: { providers: [{ id: 'fake', name: 'Fake source' }], canMap: view.canLink, ...view } } } as never,
+  }).body;
 
 describe('the Connections page', () => {
   it('a manager sees New connection, Change accounts and Unlink on a connection they linked [red if: a control is missing for who may use it]', () => {
@@ -62,7 +64,7 @@ describe('the Connections page', () => {
     expect(out).toContain('1 duplicate skipped');
     expect(out).toContain('8 waiting in For review');
   });
-  it('an unlinking connection shows no controls and says imports have stopped; an unlinked one lands under Unlinked with Change accounts only [red if: a revoke in flight can be unlinked again]', () => {
+  it('an unlinking connection shows no controls and says imports have stopped; an unlinked one lands under Unlinked, read-only [red if: a revoke in flight can be unlinked again, or a tombstone can be edited from the page]', () => {
     const during = html({ canLink: true, connections: [conn(10, { state: 'unlinking' })] });
     expect(during).toContain('Unlinking');
     expect(during).toContain('Imports have stopped.');
@@ -71,13 +73,24 @@ describe('the Connections page', () => {
     const after = html({ canLink: true, connections: [conn(10, { state: 'unlinked', unlinkedAt: new Date().toISOString(), forReview: 31 })] });
     expect(after).toMatch(/>Unlinked</);
     expect(after).toContain('31 still waiting in For review');
-    expect(after).toContain('Change accounts…');
+    expect(after).not.toContain('Change accounts');
     expect(after).not.toContain('Unlink…');
   });
   it('an expired sign-in says why and what to do [red if: Needs attention carries no explanation]', () => {
     const out = html({ canLink: true, connections: [conn(10, { linkHealth: 'token_expired' })] });
     expect(out).toContain('Needs attention');
     expect(out).toContain('Persona 1 sign-in expired');
+  });
+  it('a server that offers no provider shows that to every role, and no New connection [red if: New connection is drawn with nothing to choose]', () => {
+    for (const canLink of [true, false]) {
+      const out = html({ canLink, providers: [], connections: [] });
+      expect(out).toContain('No provider is set up on this server yet, so no connection can be made.');
+      expect(out).not.toContain('New connection');
+    }
+    expect(html({ canLink: true, providers: [], connections: [conn(10)] })).not.toContain('New connection');
+  });
+  it('Change accounts follows canMap, not canLink [red if: the control is drawn from the wrong flag]', () => {
+    expect(html({ canLink: true, canMap: false, connections: [conn(10)] })).not.toContain('Change accounts');
   });
   it('a mapped account names its custodial account and an untracked one says Not tracked [red if: the destination is dropped]', () => {
     const out = html({ canLink: false, connections: [conn(10, { canUnlink: false })] });

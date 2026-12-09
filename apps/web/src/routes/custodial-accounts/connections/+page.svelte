@@ -7,7 +7,7 @@
   import ChangeDialog from '../../../lib/connections/ChangeDialog.svelte';
   import ConnectDialog from '../../../lib/connections/ConnectDialog.svelte';
   import ConnectionCard from '../../../lib/connections/ConnectionCard.svelte';
-  import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, PAGE_INTRO } from '../../../lib/connections/copy';
+  import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, NO_PROVIDERS, PAGE_INTRO } from '../../../lib/connections/copy';
   import SectionNav from '../../../lib/connections/SectionNav.svelte';
   import type { Connection, ConnectionsView } from '../../../lib/connections/types';
   import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
@@ -86,6 +86,9 @@
   const target = (id: string): Connection | null => view?.connections.find((c) => c.id === id) ?? null;
   const now = $derived(new Date());
   const name = $derived(data.entity?.name ?? '');
+  // New connection needs a provider to choose from; a server that offers none shows #no-providers to every role.
+  const noProviders = $derived((view?.providers.length ?? 0) === 0);
+  const canNew = $derived((view?.canLink ?? false) && !noProviders);
 </script>
 
 <svelte:head><title>Connections · Custodial Accounts · Polycarpic</title></svelte:head>
@@ -95,7 +98,7 @@
 {#if data.entity && view}
   <div class="mb-4 flex items-center justify-between gap-4 max-[760px]:flex-col max-[760px]:items-stretch">
     <p class="text-muted-foreground m-0 max-w-[640px] text-[13px]">{PAGE_INTRO(name)}</p>
-    {#if view.canLink}
+    {#if canNew}
       <button type="button" class="{btnPrimary} {wide} flex-none" aria-haspopup="dialog" onclick={(e) => { open(e); dialog = { kind: 'connect' }; }}>
         <Icon name="plus" class="size-4" />New connection
       </button>
@@ -114,7 +117,9 @@
       <Icon name="link" class="text-muted-foreground size-6" />
       <h2 id="conn-empty" class="m-0 text-base font-semibold">{EMPTY_TITLE}</h2>
       <p class="text-muted-foreground m-0 max-w-[52ch] text-sm">{EMPTY_BODY(name)}</p>
-      {#if view.canLink}
+      {#if noProviders}
+        <p class="text-muted-foreground m-0 text-[13px]">{NO_PROVIDERS}</p>
+      {:else if view.canLink}
         <button type="button" class="{btnPrimary} mt-2" aria-haspopup="dialog" onclick={(e) => { open(e); dialog = { kind: 'connect' }; }}><Icon name="plus" class="size-4" />New connection</button>
       {:else}
         <p class="text-muted-foreground m-0 text-[13px]">{EMPTY_VIEWER(name)}</p>
@@ -123,20 +128,20 @@
   {:else}
     <div class="flex flex-col gap-3">
       {#each live as c (c.id)}
-        <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} targets={data.targets} {now} {slow} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={(e) => { open(e); dialog = { kind: 'unlink', id: c.id }; }} />
+        <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} {slow} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={(e) => { open(e); dialog = { kind: 'unlink', id: c.id }; }} />
       {/each}
     </div>
     {#if unlinked.length > 0}
       <h2 class="text-muted-foreground mt-6 mb-3 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">Unlinked</h2>
       <div class="flex flex-col gap-3">
         {#each unlinked as c (c.id)}
-          <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} targets={data.targets} {now} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={() => {}} />
+          <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={() => {}} />
         {/each}
       </div>
     {/if}
   {/if}
 
-  {#if dialog?.kind === 'connect' && view.canLink}
+  {#if dialog?.kind === 'connect' && canNew}
     <ConnectDialog
       entity={data.entity.id}
       entityName={name}
@@ -153,7 +158,7 @@
       }}
       onclose={() => (dialog = null)}
     />
-  {:else if dialog?.kind === 'change' && target(dialog.id) && view.canLink}
+  {:else if dialog?.kind === 'change' && target(dialog.id) && view.canMap}
     <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} returnFocus={focusBack} onsaved={refresh} onclose={() => (dialog = null)} />
   {:else if dialog?.kind === 'unlink' && target(dialog.id)}
     <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} secondStep={data.secondStep} returnFocus={focusBack} onrequested={refresh} onclose={() => (dialog = null)} />
