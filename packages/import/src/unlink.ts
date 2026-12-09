@@ -4,6 +4,7 @@ import type { JobTarget, Tx } from '@poly/db';
 import { sql } from '@poly/db';
 import type { Opener, Sealed } from '@poly/secrets';
 import { StepUpRequired } from './link.ts';
+import type { ImportAdapter } from './adapter.ts';
 import { adapterFor } from './ingest.ts';
 
 /** The caller may not unlink this connection, or there is none: the database answers one P0001 `not_found` for every such case. */
@@ -35,7 +36,8 @@ export async function unlinkConnection(tx: Tx, entityId: string, connectionId: s
 type Row = Record<string, unknown>;
 
 /** Worker side, inside a `connection_revoke` job's transaction: revoke at the provider, then finish. A throw leaves the connection `unlinking`. */
-export async function revokeConnection(tx: Tx, credentialOpener: Opener, _target: JobTarget): Promise<void> {
+/** `adapter` is a test seam: omitted, the provider's own adapter is used. */
+export async function revokeConnection(tx: Tx, credentialOpener: Opener, _target: JobTarget, adapter?: ImportAdapter): Promise<void> {
   const rows = (await tx.execute(sql`SELECT c.provider, c.enc, c.ciphertext, c.key_id, c.alg_version FROM public.provider_connection c`)).rows as Row[];
   if (rows.length !== 1) throw new Error('revokeConnection: the connection is not visible to this job');
   const r = rows[0]!;
@@ -43,6 +45,6 @@ export async function revokeConnection(tx: Tx, credentialOpener: Opener, _target
     r.enc === null || r.enc === undefined
       ? null
       : ({ enc: r.enc as Uint8Array, ciphertext: r.ciphertext as Uint8Array, key_id: r.key_id as string, alg_version: 1 } as Sealed);
-  await adapterFor(r.provider as string, credentialOpener).revoke(sealed);
+  await (adapter ?? adapterFor(r.provider as string, credentialOpener)).revoke(sealed);
   await tx.execute(sql`SELECT app.finish_unlink()`);
 }
