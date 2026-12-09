@@ -152,7 +152,7 @@ SET ROLE poly_owner;--> statement-breakpoint
 CREATE TABLE app.export_begun (
   xid       xid8 PRIMARY KEY,
   user_id   uuid NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
-  entity_id uuid NOT NULL REFERENCES public.entity(id),
+  for_entity uuid NOT NULL REFERENCES public.entity(id),
   marker    bigint NOT NULL,
   head      jsonb
 );--> statement-breakpoint
@@ -168,6 +168,9 @@ GRANT SELECT (entity_id, head_number) ON public.entity_journal_counter TO poly_g
 GRANT SELECT (entity_id, journal_number, entry_hash, alg_version) ON public.journal_chain TO poly_govern;--> statement-breakpoint
 CREATE POLICY counter_govern_select ON public.entity_journal_counter FOR SELECT TO poly_govern USING (true);--> statement-breakpoint
 CREATE POLICY journal_chain_govern_select ON public.journal_chain FOR SELECT TO poly_govern USING (true);--> statement-breakpoint
+
+-- complete_export mails every owner, so poly_govern reads the owner rows of membership (its other read is its own rows only).
+CREATE POLICY membership_govern_owner_read ON public.membership FOR SELECT TO poly_govern USING (role = 'owner');--> statement-breakpoint
 
 -- (4) R5.3, R5.4, R8a: poly_govern's three definers.
 SET ROLE poly_govern;--> statement-breakpoint
@@ -211,7 +214,7 @@ CREATE FUNCTION app.begin_export(p_entity uuid) RETURNS TABLE (marker text, jour
       FROM public.entity_journal_counter c
       JOIN public.journal_chain h ON h.entity_id = c.entity_id AND h.journal_number = c.head_number
      WHERE c.entity_id = p_entity;
-    INSERT INTO app.export_begun (xid, user_id, entity_id, marker, head)
+    INSERT INTO app.export_begun (xid, user_id, for_entity, marker, head)
     VALUES (pg_catalog.pg_current_xact_id(), v_uid, p_entity, v_seq,
             CASE WHEN v_number IS NULL THEN NULL
                  ELSE pg_catalog.jsonb_build_object('journal_number', v_number::text, 'entry_hash', pg_catalog.encode(v_hash, 'hex'), 'alg_version', v_alg) END);
@@ -236,7 +239,7 @@ CREATE FUNCTION app.complete_export(p_entity uuid, p_sha256 text, p_bytes bigint
     v_name text;
   BEGIN
     DELETE FROM app.export_begun b
-     WHERE b.xid = pg_catalog.pg_current_xact_id() AND b.user_id = v_uid AND b.entity_id = p_entity
+     WHERE b.xid = pg_catalog.pg_current_xact_id() AND b.user_id = v_uid AND b.for_entity = p_entity
     RETURNING b.marker, b.head INTO v_marker, v_head;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'export_not_begun' USING ERRCODE = '42501';
@@ -247,10 +250,11 @@ CREATE FUNCTION app.complete_export(p_entity uuid, p_sha256 text, p_bytes bigint
     IF p_bytes IS NULL OR p_bytes <= 0 THEN
       RAISE EXCEPTION 'export_bad_bytes' USING ERRCODE = '22023';
     END IF;
-    INSERT INTO public.audit_event (entity_id, actor_user_id, actor, kind, payload)
-    VALUES (p_entity, v_uid, 'user', 'export.completed',
-            pg_catalog.jsonb_build_object('sha256', p_sha256, 'bytes', p_bytes, 'format_version', 1, 'marker', v_marker::text, 'head', v_head))
-    RETURNING id, created_at INTO v_id, v_at;
+    v_id := pg_catalog.gen_random_uuid();
+    v_at := pg_catalog.now();
+    INSERT INTO public.audit_event (id, entity_id, actor_user_id, actor, kind, payload)
+    VALUES (v_id, p_entity, v_uid, 'user', 'export.completed',
+            pg_catalog.jsonb_build_object('sha256', p_sha256, 'bytes', p_bytes, 'format_version', 1, 'marker', v_marker::text, 'head', v_head));
     SELECT e.name INTO v_name FROM public.entity e WHERE e.id = p_entity;
     INSERT INTO app.mail_outbox (user_id, kind, to_address, payload)
     SELECT u.id, 'export_completed', u.email,
@@ -290,6 +294,10 @@ SET ROLE poly_authz;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.seat_locked(uuid, uuid), app.member_role(uuid, uuid) TO poly_verify;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.current_user_id() TO poly_verify;--> statement-breakpoint
+-- app.current_user_id() reads the identity marker as its caller.
+GRANT SELECT ON app.tx_identity TO poly_verify;--> statement-breakpoint
+ALTER POLICY tx_identity_own ON app.tx_identity
+  TO poly_app, poly_worker, poly_auth, poly_authz, poly_purge, poly_rollup, poly_graph, poly_stake, poly_govern, poly_journal, poly_verify;--> statement-breakpoint
 SET ROLE poly_verify;--> statement-breakpoint
 
 -- The re-check: lock, then role (no step-up, A9), then the verifier's query between the markers (the repository's file, byte for byte), then the

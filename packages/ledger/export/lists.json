@@ -1,12 +1,181 @@
 {
   "excludedTables": [
-    { "table": "public.audit_event", "reason": "survives the purge, names other members, and receipts are read in the app" },
-    { "table": "public.membership", "reason": "people, not books" },
-    { "table": "public.invitation", "reason": "third-party email addresses" },
-    { "table": "public.notification", "reason": "per-recipient rows: the file would hold a partial table" },
-    { "table": "app.job_grant", "reason": "a sealed grant" },
-    { "table": "app.entity_write_seq", "reason": "guard 4's own counter" }
+    {
+      "table": "public.audit_event",
+      "reason": "survives the purge, names other members, and receipts are read in the app"
+    },
+    {
+      "table": "public.membership",
+      "reason": "people, not books"
+    },
+    {
+      "table": "public.invitation",
+      "reason": "third-party email addresses"
+    },
+    {
+      "table": "public.notification",
+      "reason": "per-recipient rows: the file would hold a partial table"
+    },
+    {
+      "table": "app.job_grant",
+      "reason": "a sealed grant"
+    },
+    {
+      "table": "app.entity_write_seq",
+      "reason": "guard 4's own counter"
+    }
   ],
   "neverExport": [],
-  "exported": {}
+  "exported": {
+    "public.custodial_account": [
+      "id",
+      "entity_id",
+      "created_at",
+      "name",
+      "institution",
+      "account_type",
+      "number_mask",
+      "currency"
+    ],
+    "public.draft": [
+      "id",
+      "entity_id",
+      "raw_transaction_id",
+      "memo",
+      "entry_id",
+      "version",
+      "actor_kind",
+      "actor_id",
+      "created_at",
+      "updated_at",
+      "bumped_xact",
+      "bumped_at"
+    ],
+    "public.draft_line": [
+      "id",
+      "entity_id",
+      "draft_id",
+      "line_no",
+      "account_id",
+      "side",
+      "amount",
+      "memo"
+    ],
+    "public.entity_journal_counter": [
+      "entity_id",
+      "last_number",
+      "head_number",
+      "head_hash"
+    ],
+    "public.import_batch": [
+      "id",
+      "entity_id",
+      "connection_id",
+      "status",
+      "started_at",
+      "finished_at",
+      "range_from",
+      "range_to",
+      "inserted",
+      "duplicate",
+      "needs_category"
+    ],
+    "public.journal_chain": [
+      "entity_id",
+      "journal_number",
+      "entry_id",
+      "prev_hash",
+      "entry_hash",
+      "alg_version"
+    ],
+    "public.journal_entry": [
+      "id",
+      "entity_id",
+      "journal_number",
+      "posting_date",
+      "description",
+      "actor_kind",
+      "actor_id",
+      "reverses_entry_id",
+      "replaces_entry_id",
+      "source_ref",
+      "created_at"
+    ],
+    "public.journal_line": [
+      "id",
+      "entry_id",
+      "entity_id",
+      "line_no",
+      "account_id",
+      "currency",
+      "native_amount",
+      "base_amount",
+      "fx_rate",
+      "memo"
+    ],
+    "public.ledger_account": [
+      "id",
+      "entity_id",
+      "created_at",
+      "number",
+      "name",
+      "parent_id",
+      "class",
+      "normal_side",
+      "currency",
+      "nature_class",
+      "custodial_account_id",
+      "tax_tag"
+    ],
+    "public.provider_account": [
+      "id",
+      "entity_id",
+      "connection_id",
+      "provider_account_ref",
+      "name",
+      "number_mask",
+      "tracked",
+      "custodial_account_id"
+    ],
+    "public.provider_connection": [
+      "id",
+      "entity_id",
+      "created_at",
+      "provider",
+      "source_type",
+      "linked_by_user_id",
+      "link_health"
+    ],
+    "public.raw_transaction": [
+      "id",
+      "entity_id",
+      "connection_id",
+      "batch_id",
+      "provider_account_id",
+      "posted_date",
+      "amount",
+      "currency",
+      "payee",
+      "memo",
+      "provider_txn_id",
+      "dedup_hash",
+      "status"
+    ],
+    "public.raw_transaction_payload": [
+      "raw_transaction_id",
+      "entity_id",
+      "payload"
+    ],
+    "public.rule": [
+      "id",
+      "entity_id",
+      "match_kind",
+      "pattern",
+      "offset_account_id",
+      "source_raw_transaction_id",
+      "version",
+      "created_by",
+      "created_at"
+    ]
+  }
 }
