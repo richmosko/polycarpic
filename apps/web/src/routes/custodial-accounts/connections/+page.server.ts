@@ -23,8 +23,8 @@ export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   const asOf = new Date().toISOString().slice(0, 10);
   const items = await withSession(handle, (tx) => custodialSummary(tx, current, asOf));
   targets = items.map((i) => ({ id: i.id, name: i.name, mask: i.numberLast4 ? `··${i.numberLast4}` : null }));
-  // KP21: with linking off the page never asks for the step-up state (nothing on it can start one).
-  if (view.canLink && view.linkOn) {
+  // KP21: with linking off nothing on the page starts a link, so the state is read only when an Unlink can ask for a step-up (the unlink route still does).
+  if (view.canLink && (view.linkOn || view.connections.some((c) => c.canUnlink))) {
     const s = (await mySecondStep(handle)).secondStep;
     secondStep = { on: s.secondStepAt !== null, resume: s.step, hasPassword: s.hasPassword, hasApp: s.totpAddedAt !== null, hasPasskey: s.passkeys.length > 0 };
   }
