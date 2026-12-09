@@ -1,6 +1,6 @@
 // POLY-194: the Connections page's sentences, word for word from DESIGN 5.19 (styled-screens/connections.html). Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
-import { attention, badgeOf, dayOf, defaultTarget, lastSyncHead, linkErrorOf, metaLine, resultParts, timeOf, trackedLine, unlinkConsequences, unlinkedBanner, unlinkError } from './copy';
+import { unlinkingLine, unlinkingOffLine, unlinkingSlowLine, attention, badgeOf, dayOf, defaultTarget, lastSyncHead, linkErrorOf, metaLine, resultParts, timeOf, trackedLine, unlinkConsequences, unlinkedBanner, unlinkError } from './copy';
 
 const now = new Date(2026, 11, 9, 12, 0);
 const at = (m: number, d: number, h = 9, min = 41) => new Date(2026, m, d, h, min).toISOString();
@@ -91,6 +91,14 @@ describe('the other words', () => {
     expect(m).not.toContain('the last import was');
     // beside it: an unknown value still gets the generic words
     expect(attention({ ...c, linkHealth: 'whatever' }, 'Family Trust', at(11, 3), now).title).toBe('Coinbase needs attention');
+  });
+  // POLY-205, DESIGN 5.19 #link-off-unlinking (56578964): while linkOn is false an Unlinking card's line is exactly this, replacing both the normal and the slow line.
+  it('the Unlinking line while linking is off is the ruled sentence and differs from the normal and the slow line; those two are unchanged [red if: the off line is missing, reworded, or the others change]', () => {
+    expect(unlinkingOffLine('Persona 1')).toBe('Revoking access at Persona 1. Imports have stopped. This may wait until connecting is switched back on, then finishes on its own; nothing more is needed from you.');
+    expect(unlinkingOffLine('Persona 1')).not.toBe(unlinkingLine('Persona 1'));
+    expect(unlinkingOffLine('Persona 1')).not.toBe(unlinkingSlowLine('Persona 1'));
+    expect(unlinkingLine('Persona 1')).toBe('Revoking access at Persona 1. Imports have stopped. This usually takes under a minute; you can leave this page.');
+    expect(unlinkingSlowLine('Persona 1')).toContain('Still revoking access at Persona 1.');
   });
   it('the unlinked banner ends at the books when no account was tracked, and counts them otherwise [red if: a zero is printed]', () => {
     expect(unlinkedBanner('Persona 1', 3)).toBe('Persona 1 unlinked. Its access was revoked at the provider. What it imported stays in the books, and its 3 tracked accounts stay in Custodial Accounts.');
