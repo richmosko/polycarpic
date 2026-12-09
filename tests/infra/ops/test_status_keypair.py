@@ -92,7 +92,7 @@ class StatusKeypair(OpsTest):
         fp = hashlib.sha256(PUBLIC).hexdigest()[:16]
         self.assertTrue(any(fp in l for l in lines), r.out)  # the positive control: the line is there and shows the fingerprint
         for form in (b64u(SCALAR), SCALAR.hex(), base64.b64encode(SCALAR).decode(), b64u(PUBLIC)):
-            self.assertNotIn(form, r.out + r.err)
+            self.assertNotIn(form[:12], r.out + r.err)  # a 12-character prefix: the screen cuts a line at 80 characters, so a whole-value check could miss a leak that is cut
         self.assertEqual([c["argv"] for c in r.runner.calls if "openssl" in " ".join(c["argv"])], [])  # status never derives and runs no child with it
 
     def test_status_shows_the_line_and_a_warn_does_not_make_it_red(self):

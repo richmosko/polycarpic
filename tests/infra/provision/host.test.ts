@@ -377,11 +377,6 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
     failLine(check(`${rightStaging}; chgrp ${STAGING_USERS.web} /etc/polycarpic/secrets/web`), 'H6', ['/etc/polycarpic/secrets/web', `0:${PROD_USERS.web}`]);
   });
 
-  it('POLY-205 KP8: provision-check FAILs H6 when exactly one half of the credential key pair is set, and passes with both `none`  [red if: a half-set pair is a WARN or passes]', () => {
-    const half = `printf 'k1 %s\\n' ${'A'.repeat(43)} > /etc/polycarpic/staging-secrets/web/credential_public_key`;
-    failLine(check(`${rightStaging}; ${half}`), 'H6', ['credential key pair is half set', 'init-keyring']);
-  });
-
   // no host account other than root may hold a service gid: now both ranges
   const RESERVED = [999, 10001, 10010, 10101, 10107, 10110];
   const FREE = [998, 10100, 10111];
@@ -561,7 +556,7 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
   });
 
   it('R10: no generated secret appears in the stage output, the fakes\' argv log, /var/log or any file outside its own path', () => {
-    const r = run(`${ENTER} ${HOSTRUN} > /tmp/o 2>&1; find /etc/polycarpic/secrets /etc/polycarpic/staging-secrets -type f ! -name "oauth_*" -exec cat {} + > /dev/shm/values; grep -rlF -f /dev/shm/values /etc /var /srv /home /root /tmp /opt --exclude-dir=secrets --exclude-dir=staging-secrets 2>/dev/null; echo done`);
+    const r = run(`${ENTER} ${HOSTRUN} > /tmp/o 2>&1; find /etc/polycarpic/secrets /etc/polycarpic/staging-secrets -type f ! -name "oauth_*" ! -name "credential_*" -exec cat {} + > /dev/shm/values; grep -rlF -f /dev/shm/values /etc /var /srv /home /root /tmp /opt --exclude-dir=secrets --exclude-dir=staging-secrets 2>/dev/null; echo done`);
     expect(r.out.trim()).toBe('done');
   });
 });

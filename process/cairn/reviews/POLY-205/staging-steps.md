@@ -27,16 +27,28 @@ Every command is complete. `P` = the Principal runs it (it changes the box or ma
 
 4. **L**: merge (the lead's step). Staging deploys `main` by itself after the green build; the migrations 0047 and 0048 apply. Wait for `polycarpic-ops status` to show `deploy staging` OK on the merge commit (poll every few minutes; the timer runs on its own schedule).
 
-5. **L** (after step 4): the worker and web read the files at start, and a deploy recreates both, so no restart is needed. Check by log lines, which carry no key:
-   `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker logs --since 15m polycarpic-staging-worker-1 2>&1 | grep -E "credential_keyring|credential_keys.published"'`
-   Expect state ok with `["k1"]` and `published: 1`. Then `sudo docker logs --since 15m polycarpic-staging-web-1 2>&1 | grep "credential public key"` (same ssh prefix) expects `ok` and `k1`. (Container names are the project's usual ones; the lead reads them with `sudo docker ps` if they differ.)
+5. **L** (after step 4): the worker and web read the files at start and a deploy recreates both, so no restart is needed. Check by log lines, which carry no key. The container names are the project's usual ones; if a command prints nothing, run `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker ps --format "{{.Names}}"'` and use the names it shows.
+   Worker: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker logs --since 15m polycarpic-staging-worker-1 2>&1 | grep -E "credential_keyring|credential_keys"'`
+   Expect two lines: the keyring event with state `ok` and key ids `k1`, then `credential_keys.published` with `published` 1, `retired` 0, `replaced` empty, `flagged` 0. **The exact field spelling is backend-205's; I check it against the built code before the lead runs this** (not yet at the branch tip when written).
+   Web: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker logs --since 15m polycarpic-staging-web-1 2>&1 | grep "credential public key"'`
+   Expect `credential public key: ok (key_id k1)`.
 
-6. **L**: the table, as superuser: ruling §10 check 3 (`SELECT key_id, retired_at FROM app.credential_public_key` returns `k1`, `retired_at` empty), through the usual `gate-check`-style psql the lead already uses.
+6. **L**: the table, as superuser, through the box's own psql (the same route `gate-check` uses):
+   `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker compose -p polycarpic-staging exec -T postgres psql -U postgres -d polycarpic -XAtq -c "SELECT key_id, retired_at FROM app.credential_public_key"'`
+   Expect exactly one line, `k1|` (retired_at empty).
 
 7. **P**: the page check, ruling §10 check 4: Connections, New connection, Persona 1, MFA step-up, map two accounts, wait for the worker's poll, drafts in For review; unlink one and see Unlinked.
 
-8. **L**: ruling §10 check 5: grep both containers' logs for the public line's 43 characters (public, so safe to type) and find none.
+8. **L**: ruling §10 check 5. Take the public line's 43 characters (public, safe to type) from `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo cut -d" " -f2 /etc/polycarpic/staging-secrets/web/credential_public_key'`, then search both logs for it:
+   `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'k=$(sudo cut -d" " -f2 /etc/polycarpic/staging-secrets/web/credential_public_key); for c in worker web; do echo "$c: $(sudo docker logs polycarpic-staging-$c-1 2>&1 | grep -c -F "$k")"; done'`
+   Expect `worker: 0` and `web: 0`. (The private half is never searched for by value; the box never prints it.)
 
 **A box without the pair** (for the record): the deploy and the config check pass because the files hold `none`, web and worker log `unset`, the page shows the switched-off state, link answers 503 `link_unavailable`, and `status` shows `WARN keypair ... off: links switched off; run init-keyring`.
 
+**RB-4, the keyring lost while web's public line is still valid:** `init-keyring` refuses on the mismatch. Write `none` over web's file first, then run it again: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo sh -c "printf none\\n > /etc/polycarpic/staging-secrets/web/credential_public_key"'` (keeps owner and mode), then `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo polycarpic-ops init-keyring --staging'`. Every connection must then be linked again.
+
 **If step 4 happens before step 2**: the deploy's config check fails on the missing web file and the digest is quarantined for good; a re-release is needed. Hence the order.
+
+## What I have not run anywhere
+
+Every `ssh` command above, `install.sh` against the box, the merge and deploy, the two log greps, the psql query and the RB-4 commands. Run on this machine only: `init-keyring` and `status` against a fake root (unit tests), the real local `openssl pkey` derivation against the RFC 7748 oracle, and `tests/infra/provision/host.test.ts`.
