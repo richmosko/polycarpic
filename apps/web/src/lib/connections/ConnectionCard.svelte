@@ -2,7 +2,9 @@
   // One connection (DESIGN 5.19, styled-screens/connections.html `.conn-card`). Controls come from the GET's `canLink` and `canUnlink`; a control the
   // server would refuse is not drawn (absent, not disabled). Sync now and the schedule are POLY-204's and are not here.
   import Icon from '../shell/Icon.svelte';
-  import { btnGhost, btnOutline, card, result, resultBody, resultTitle, tone } from '../export/styles';
+  import { btnGhost, card, result, resultBody, resultTitle, tone } from '../export/styles';
+  // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
+  const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
   import { attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
   import type { Connection, Target } from './types';
 
@@ -121,7 +123,7 @@
     <div class="border-border mt-3 flex flex-wrap justify-end gap-2 border-t pt-3 max-[760px]:[&>button]:flex-1">
       {#if canChange}<button type="button" class="{btnGhost} text-[13px]" aria-haspopup="dialog" onclick={onchange}>Change accounts…</button>{/if}
       {#if c.state === 'linked' && c.canUnlink}
-        <button type="button" class="{btnGhost} text-destructive text-[13px]" aria-haspopup="dialog" onclick={onunlink}><Icon name="unlink" class="size-4" />Unlink…</button>
+        <button type="button" class="{btnGhostDestructive} text-[13px]" aria-haspopup="dialog" onclick={onunlink}><Icon name="unlink" class="size-4" />Unlink…</button>
       {/if}
     </div>
   {/if}

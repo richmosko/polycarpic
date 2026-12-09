@@ -162,4 +162,8 @@ export const unlinkConsequences = (tracked: number): { lead: string; rest: strin
   },
 ];
 
-export const groupOrder = (g: string | undefined): number => (g === 'Banks, cards and brokerages' ? 0 : g === 'Files' ? 1 : g === 'Test data' ? 3 : 2);
+/** The server's group keys, as the dialog's eyebrow labels, in the design's order (bank, file, test). An unknown key keeps its own text, last but one. */
+const GROUPS: Record<string, string> = { bank: 'Banks, cards and brokerages', file: 'Files', test: 'Test data' };
+export const groupLabel = (g: string | undefined): string => (g === undefined ? '' : (GROUPS[g] ?? g));
+export const groupOrder = (g: string | undefined): number => (g === 'bank' ? 0 : g === 'file' ? 1 : g === 'test' ? 3 : 2);
+export const markOf = (g: string | undefined): 'landmark' | 'file' | 'flask-conical' => (g === 'test' ? 'flask-conical' : g === 'file' ? 'file' : 'landmark');

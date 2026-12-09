@@ -6,7 +6,7 @@
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
   import { linkConnection, mapProviderAccount, needsStepUp, type Linked } from './api';
-  import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, defaultTarget, groupOrder, linkErrorOf, MAP_HELP_LEAD, MAP_HELP_TAIL, stepUpAction, type ConnectError } from './copy';
+  import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, defaultTarget, groupLabel, groupOrder, linkErrorOf, markOf, MAP_HELP_LEAD, MAP_HELP_TAIL, stepUpAction, type ConnectError } from './copy';
   import Frame from './Frame.svelte';
   import MapRows from './MapRows.svelte';
   import type { Provider, Target } from './types';
@@ -142,7 +142,7 @@
   />
 {:else if step === 'provider'}
   <Frame title="New connection" step="Step 1 of 2" {returnFocus} {onclose}>
-    <p class="text-muted-foreground mb-3 text-[13px]">{CONNECT_LEAD(entityName)}</p>
+    <p class="text-muted-foreground -mt-2 mb-3 text-[13px]">{CONNECT_LEAD(entityName)}</p>
     {#if error}
       <div role="alert" tabindex="-1" use:first class="border-border mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
         <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
@@ -158,17 +158,20 @@
     <div role="radiogroup" aria-label="Provider" class="flex max-h-[min(360px,50svh)] flex-col gap-3 overflow-y-auto">
       {#each groups as [group, list] (group)}
         <div class="flex flex-col gap-2">
-          {#if group}<span class="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.06em] uppercase">{group}</span>{/if}
+          {#if group}<span class="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.06em] uppercase">{groupLabel(group)}</span>{/if}
           {#each list as p (p.id)}
             <button
               type="button"
               role="radio"
               aria-checked={picked === p.id}
               onclick={() => (picked = p.id)}
-              class="focus-visible:ring-ring flex flex-col gap-0.5 rounded-md border px-3.5 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none {picked === p.id ? 'border-ring ring-ring ring-1' : 'border-border'}"
+              class="focus-visible:ring-ring flex items-start gap-3 rounded-md border px-3.5 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none {picked === p.id ? 'border-ring ring-ring ring-1' : 'border-border'}"
             >
-              <span class="text-[15px] font-semibold">{p.name}</span>
-              {#if p.description}<span class="text-muted-foreground text-[13px]">{p.description}</span>{/if}
+              <span class="bg-secondary text-secondary-foreground inline-flex size-8 flex-none items-center justify-center rounded-md"><Icon name={markOf(p.group)} class="size-4" /></span>
+              <span class="flex min-w-0 flex-col gap-0.5">
+                <span class="text-[15px] font-semibold">{p.name}</span>
+                {#if p.description}<span class="text-muted-foreground text-[13px]">{p.description}</span>{/if}
+              </span>
             </button>
           {/each}
         </div>

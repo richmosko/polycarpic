@@ -23,7 +23,7 @@
   const field = 'border-input bg-card text-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 </script>
 
-<div class="text-muted-foreground border-border grid grid-cols-[1fr_220px] gap-3 border-b pb-1.5 text-xs max-[760px]:hidden"><span>At {provider}</span><span>In {entity}</span></div>
+<div class="text-muted-foreground border-border grid grid-cols-[1fr_220px] gap-3 border-b pb-1.5 font-mono text-[11px] font-medium tracking-[0.06em] uppercase max-[760px]:hidden"><span>At {provider}</span><span>In {entity}</span></div>
 <div>
   {#each accounts as a (a.id)}
     <div class="border-border grid grid-cols-[1fr_220px] items-center gap-3 border-b py-2.5 last:border-b-0 max-[760px]:grid-cols-1 max-[760px]:gap-1.5">
