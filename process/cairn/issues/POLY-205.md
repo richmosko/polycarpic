@@ -22,13 +22,13 @@ Also decided 2026-12-09: discovered accounts not tracked until the user chooses 
 
 ## Acceptance criteria
 
-- [ ] The ops tool generates the credential key pair on the box, once per environment, without printing the private half; the keyring is mounted for the worker only and the public line for web only.
-- [ ] The worker loads the keyring at start and publishes its public keys; link refuses a public key the worker has not published, and the refusal is tested with a foreign key.
-- [ ] A deployment without the pair starts and stays healthy; the Connections page shows the switched-off state before any dialog or MFA step-up, for every role.
-- [ ] The link route answers the missing key before asking for a step-up.
-- [ ] The key pair is covered by backup and restore, or the runbook says how it is recreated and what that costs (every sealed grant re-made).
-- [ ] The staging check passes on the box: the pair provisioned, Persona 1 linked through the page, two accounts mapped, drafts in For review after the worker's poll; then one link unlinked and shown Unlinked. The check is written from what the box is provisioned with, each variable traced to where a deployment gets it.
-- [ ] INFRA, SECURITY and ARCH describe the pair, who holds which half, and rotation.
+- [x] The ops tool generates the credential key pair on the box, once per environment, without printing the private half; the keyring is mounted for the worker only and the public line for web only. — tests/infra/ops/test_init_keyring.py: test_the_private_half_is_in_no_output_argument_environment_or_log, test_owner_and_mode_are_set_before_the_first_key_byte_lands; tests/config/check-config.test.ts: the worker refuses CREDENTIAL_KEYRING_FILE (the keyring is the worker's only)
+- [x] The worker loads the keyring at start and publishes its public keys; link refuses a public key the worker has not published, and the refusal is tested with a foreign key. — tests/db/import-link-post.test.ts: FOREIGN KEY, MISMATCH and RETIRED (a key the worker has not published is 503, zero rows); tests/db/credential-keys.test.ts: publish; apps/worker/src/publish-keys.test.ts
+- [x] A deployment without the pair starts and stays healthy; the Connections page shows the switched-off state before any dialog or MFA step-up, for every role. — tests/config/check-config.test.ts: web starts with the public key file holding `none`; tests/db/connections-list-route.test.ts: linkOn for owner, manager and viewer; apps/web/tests/e2e/connections.spec.ts: switched off (the key is not published), owner and viewer, no step-up request
+- [x] The link route answers the missing key before asking for a step-up. — tests/db/import-link-post.test.ts: ORDER (ruling 6.1, M4), with a stale step-up the missing key answers 503 and a published key answers 403
+- [x] The key pair is covered by backup and restore, or the runbook says how it is recreated and what that costs (every sealed grant re-made). — docs/INFRA/index.html and docs/SECURITY/index.html §6.4 (the keyring is not backed up by design; losing it means relinking every connection), RB-1 and the replace runbook; tests/db/credential-keys.test.ts: B2 replace, retire, return (the cost is flagged connections, never silent)
+- [ ] The staging check passes on the box: the pair provisioned, Persona 1 linked through the page, two accounts mapped, drafts in For review after the worker's poll; then one link unlinked and shown Unlinked. The check is written from what the box is provisioned with, each variable traced to where a deployment gets it. — proven on staging after merge, ruling §10
+- [x] INFRA, SECURITY and ARCH describe the pair, who holds which half, and rotation. — docs/INFRA/index.html (init-keyring, who mounts which half, rotation), docs/SECURITY/index.html (C-93, C-94, RB-1/RB-4), docs/ARCH/index.html (published credential keys); read, not tested
 
 ## Comments
 
