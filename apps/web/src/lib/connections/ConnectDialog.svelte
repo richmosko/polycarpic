@@ -5,7 +5,8 @@
   import ConfirmItsYou from '../second-step/ConfirmItsYou.svelte';
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
-  import { linkConnection, mapProviderAccount, needsStepUp, type Linked } from './api';
+  import { linkConnection, needsStepUp, type Linked } from './api';
+  import { saveChoices, skipAll } from './map-requests';
   import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, defaultTarget, groupLabel, groupOrder, linkErrorOf, markOf, MAP_HELP_LEAD, MAP_HELP_TAIL, stepUpAction, type ConnectError } from './copy';
   import Frame from './Frame.svelte';
   import MapRows from './MapRows.svelte';
@@ -88,12 +89,8 @@
     if (saving || !linked) return;
     saving = true;
     saveError = false;
-    let failed = false;
-    for (const a of linked.accounts) {
-      // Every account is sent: Not tracked is a decision too, and the link's own default is tracked and unmapped (ruling §6).
-      const r = await mapProviderAccount(entity, a.id, choice[a.id] || null);
-      if (r.status !== 200) failed = true;
-    }
+    // Every account is sent: Not tracked is a decision too, and the link's own default is tracked and unmapped (ruling §6).
+    const failed = !(await saveChoices(entity, linked.accounts.map((a) => a.id), choice));
     saving = false;
     onchanged();
     if (failed) {
@@ -111,8 +108,7 @@
     if (saving || !linked) return;
     saving = true;
     saveError = false;
-    let failed = false;
-    for (const a of linked.accounts) if ((await mapProviderAccount(entity, a.id, null)).status !== 200) failed = true;
+    const failed = !(await skipAll(entity, linked.accounts.map((a) => a.id)));
     saving = false;
     onchanged();
     if (failed) {
