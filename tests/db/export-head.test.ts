@@ -7,7 +7,7 @@ import { must as sql } from './helpers/sql';
 import { api, connect, disconnect } from './helpers/web-api';
 import { asUser, legs, raw } from './helpers/posting';
 import { postEntry } from '../../packages/ledger/src/index.ts';
-import { exportBytes, exportWorld, headFromRows, rowsOfFile, storedHead, type ExportWorld } from './helpers/export';
+import { exportBytes, exportWorld, freshOwner, headFromRows, rowsOfFile, storedHead, type ExportWorld } from './helpers/export';
 
 let db: string;
 let x: ExportWorld;
@@ -22,7 +22,7 @@ const verifier = (e: string): { verdict: string; entries: number } => {
 
 describe('R9 the file\'s rows recompute the file\'s head  [red: no chained fields in the file, a head read in another snapshot, the head hand-copied]', () => {
   it('the journal rows of the file, through the reference encoder from the seed, give the header\'s journal_number and entry_hash; alg_version is 1', async () => {
-    const { file } = await exportBytes(x.w.e, x.w.owner.handle);
+    const { file } = await exportBytes(x.w.e, freshOwner(x.w));
     const h = file.header.head!;
     expect(h, 'the fixture has posted entries').not.toBeNull();
     const got = headFromRows(file)!;
@@ -32,13 +32,13 @@ describe('R9 the file\'s rows recompute the file\'s head  [red: no chained field
     expect(rowsOfFile(file, 'public.journal_entry').map((r) => Number(r.journal_number)).sort((a, b) => a - b)).toEqual(Array.from({ length: got.links }, (_, i) => i + 1));
   });
   it('criterion 6: the header\'s head equals the verifier\'s (verify_chain ok, entries = head number) and the stored head', async () => {
-    const { file } = await exportBytes(x.w.e, x.w.owner.handle);
+    const { file } = await exportBytes(x.w.e, freshOwner(x.w));
     const h = file.header.head!;
     expect(verifier(x.w.e)).toEqual({ verdict: 'ok', entries: Number(h.journal_number) });
     expect(h).toEqual(storedHead(db, x.w.e));
   });
   it('a file whose rows were edited does not recompute its head (the check is not vacuous)', async () => {
-    const { file } = await exportBytes(x.w.e, x.w.owner.handle);
+    const { file } = await exportBytes(x.w.e, freshOwner(x.w));
     const ix = file.tables.get('public.journal_entry')!.columns.indexOf('description');
     file.tables.get('public.journal_entry')!.rows[0]![ix] = 'edited after the fact';
     expect(headFromRows(file)!.entry_hash).not.toBe(file.header.head!.entry_hash);
@@ -68,7 +68,7 @@ describe('S12 one snapshot: postings committing while an export runs appear in n
     const seen: string[] = [];
     try {
       for (let i = 0; i < 20 && (!done || i < 3); i++) {
-        const { file } = await exportBytes(x.w.e, x.w.owner.handle);
+        const { file } = await exportBytes(x.w.e, freshOwner(x.w));
         const got = headFromRows(file)!;
         expect({ n: got.journal_number, h: got.entry_hash }, `export ${i}`).toEqual({ n: file.header.head!.journal_number, h: file.header.head!.entry_hash });
         seen.push(got.journal_number);
