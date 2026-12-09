@@ -1,12 +1,14 @@
 // POLY-166: the lock through the built web app (apps/web/build, spawned as main.ts). Tests T12, T13 (with AD4) and T17 of the ruling.
 // SERIAL: the app listens on the fixed port 3000. Titles end [red if: <the fault that turns the test red>].
-import { readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { HANDLE_COOKIE, sessionWithHandle } from './helpers/handle';
 import { company, enrolAgain, lockOnly, member, num, operatorReset, rowsAs, seatAs, seedBooks, val, type Books, type Member } from './helpers/locked';
+import { publishKey } from './helpers/credential-keys';
 import { ROOT } from './helpers/pg';
 import { must } from './helpers/sql';
 import { ORIGIN_HOST, ask, startWeb, type Reply, type Web } from './helpers/web-server';
@@ -37,7 +39,13 @@ const NAME = `Locked Holdings ${randomUUID().slice(0, 8)}`;
 
 beforeAll(async () => {
   db = cloneMigrated();
-  web = await startWeb({ db });
+  // POLY-205 §6.1: the link route answers the missing key before anything else, 503 for every signed-in caller, so this server gets a published key (made here, at run time)
+  // and the POST /connections comparison below reaches authorisation as before.
+  const pub = generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);
+  const keyFile = join(mkdtempSync(join(tmpdir(), 'poly166-key-')), 'credential_public_key');
+  writeFileSync(keyFile, `k1 ${pub.toString('base64url')}\n`);
+  await publishKey(db, 'k1', pub);
+  web = await startWeb({ db, env: { CREDENTIAL_PUBLIC_KEY_FILE: keyFile } });
   const b = await company(db);
   entity = b.entity;
   founder = b.owner;
