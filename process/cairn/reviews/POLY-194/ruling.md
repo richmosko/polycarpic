@@ -213,8 +213,8 @@ Both trigger functions are owned by `poly_govern`, take the actor as 0038 does, 
 ### `POST …/connections` (link)
 
 Manager or above, with step-up (N1). The route checks in this order:
-1. The body: 400 `invalid_body`.
-2. The production refusal (N11). When `loadConfig('web').APP_ENV === 'production'` (read as `recipient.ts` reads its config) and `isFakeProvider(body.provider)`, answer 400 `invalid_body`, with the same body as an unknown id. This comes before the limit is counted, and nothing is written.
+1. The body: 400 `invalid`.
+2. The production refusal (N11). When `loadConfig('web').APP_ENV === 'production'` (read as `recipient.ts` reads its config) and `isFakeProvider(body.provider)`, answer 400 `invalid`, with the same body as an unknown id. This comes before the limit is counted, and nothing is written.
 3. The limit: 429.
 4. The step-up: 403.
 5. The database: 404.
@@ -315,7 +315,7 @@ All three handlers go in `registry.ts`, with strict schemas.
 - `#revoke-failing`. An `unlinking` connection shows only Unlinking.
 
 **Controls.** Each control is absent, not disabled, when its flag is false; the database refuses regardless of what the page shows (N6).
-- New connection: when `canLink` and `providers` is not empty.
+- New connection: when `canLink` and `providers` is not empty. When `providers` is empty, the page shows the design's `#no-providers` state (ux-194 @ ed814089) for every role.
 - Unlink…: when `canUnlink`.
 - Change accounts…: when `canMap`, on linked cards only. Unlinking and unlinked cards are read-only for every role; the mapping API stays open on them (N28, S3), with no page control.
 
@@ -393,7 +393,7 @@ All three handlers go in `registry.ts`, with strict schemas.
 
   The two allowed moves succeed.
 - **T17 (N11)** With `APP_ENV=production`:
-  - a manager's POST of `fake` or `fake-persona-1` answers 400 `invalid_body` and writes no row;
+  - a manager's POST of `fake` or `fake-persona-1` answers 400 `invalid` and writes no row;
   - the GET's `providers` is `[]`, and the page shows no New connection control.
 
   Under `staging`, the same POST answers 201.
