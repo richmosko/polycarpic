@@ -1,0 +1,161 @@
+<script lang="ts">
+  // POLY-194: Custodial Accounts › Connections (DESIGN flow 5.19). The list is the GET's; a viewer sees it with no control drawn. Link and unlink
+  // ask for a fresh multi-factor check inside their own dialogs. Sync now and the import schedule are POLY-204's and are not on this page.
+  import { onDestroy, onMount } from 'svelte';
+  import { claimReturn } from '../../../lib/auth/reauth-return';
+  import { readConnections } from '../../../lib/connections/api';
+  import ChangeDialog from '../../../lib/connections/ChangeDialog.svelte';
+  import ConnectDialog from '../../../lib/connections/ConnectDialog.svelte';
+  import ConnectionCard from '../../../lib/connections/ConnectionCard.svelte';
+  import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, PAGE_INTRO } from '../../../lib/connections/copy';
+  import SectionNav from '../../../lib/connections/SectionNav.svelte';
+  import type { Connection, ConnectionsView } from '../../../lib/connections/types';
+  import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
+  import Icon from '../../../lib/shell/Icon.svelte';
+  import { btnPrimary, wide } from '../../../lib/export/styles';
+
+  let { data } = $props();
+
+  // The load chose the first render; a re-read after an action or while a revoke runs replaces it, and a new load (another entity) resets it.
+  let fresh = $state<ConnectionsView | null>(null);
+  const view = $derived(fresh ?? data.view);
+  let shown = $state('');
+  $effect(() => {
+    const id = data.entity?.id ?? '';
+    if (shown !== id) {
+      fresh = null;
+      status = '';
+      dialog = null;
+      shown = id;
+    }
+  });
+
+  let dialog = $state<null | { kind: 'connect' } | { kind: 'change' | 'unlink'; id: string }>(null);
+  let status = $state('');
+  let opener: HTMLElement | null = null;
+  const focusBack = () => opener;
+  const open = (e: MouseEvent) => (opener = e.currentTarget as HTMLElement);
+
+  async function refresh() {
+    if (!data.entity) return;
+    const next = await readConnections(data.entity.id);
+    if (next && data.entity) fresh = next;
+  }
+
+  // A return from "Sign in again" lands here holding the page-only item; nothing to reopen, so it is just cleared.
+  onMount(() => {
+    claimReturn('connect');
+    claimReturn('unlink');
+  });
+
+  // Unlinking is the worker's: the page re-reads every 5 seconds for 2 minutes, then stops and says the provider hasn't confirmed yet.
+  const POLL_MS = 5_000;
+  const POLL_FOR_MS = 120_000;
+  let slow = $state(false);
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let since = 0;
+  const unlinking = $derived(view?.connections.some((c) => c.state === 'unlinking') ?? false);
+  const stop = () => {
+    if (timer) clearInterval(timer);
+    timer = null;
+  };
+  $effect(() => {
+    if (!unlinking) {
+      stop();
+      slow = false;
+      return;
+    }
+    if (timer || slow) return;
+    since = Date.now();
+    timer = setInterval(() => {
+      if (Date.now() - since >= POLL_FOR_MS) {
+        stop();
+        slow = true;
+        return;
+      }
+      const before = new Set(view?.connections.filter((c) => c.state === 'unlinking').map((c) => c.id));
+      void refresh().then(() => {
+        for (const c of view?.connections ?? []) if (before.has(c.id) && c.state === 'unlinked') status = `${c.providerName} unlinked. Its access was revoked at the provider. What it imported stays in the books, and its ${c.accounts.filter((a) => a.tracked).length} tracked accounts stay in Custodial Accounts.`;
+      });
+    }, POLL_MS);
+  });
+  onDestroy(stop);
+
+  const live = $derived((view?.connections ?? []).filter((c) => c.state !== 'unlinked'));
+  const unlinked = $derived((view?.connections ?? []).filter((c) => c.state === 'unlinked'));
+  const target = (id: string): Connection | null => view?.connections.find((c) => c.id === id) ?? null;
+  const now = $derived(new Date());
+  const name = $derived(data.entity?.name ?? '');
+</script>
+
+<svelte:head><title>Connections · Custodial Accounts · Polycarpic</title></svelte:head>
+
+<SectionNav />
+
+{#if data.entity && view}
+  <div class="mb-4 flex items-center justify-between gap-4 max-[760px]:flex-col max-[760px]:items-stretch">
+    <p class="text-muted-foreground m-0 max-w-[640px] text-[13px]">{PAGE_INTRO(name)}</p>
+    {#if view.canLink}
+      <button type="button" class="{btnPrimary} {wide} flex-none" aria-haspopup="dialog" onclick={(e) => { open(e); dialog = { kind: 'connect' }; }}>
+        <Icon name="plus" class="size-4" />New connection
+      </button>
+    {/if}
+  </div>
+
+  {#if status}
+    <div role="status" class="border-border bg-muted text-muted-foreground mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
+      <Icon name="circle-check" class="text-positive mt-0.5 size-4 shrink-0" /><span class="min-w-0 flex-1">{status}</span>
+      <button type="button" aria-label="Dismiss" class="hover:bg-accent focus-visible:ring-ring -my-1 rounded-md p-1 focus-visible:ring-2 focus-visible:outline-none" onclick={() => (status = '')}><Icon name="x" class="size-4" /></button>
+    </div>
+  {/if}
+
+  {#if view.connections.length === 0}
+    <section class="border-border bg-card text-card-foreground flex flex-col items-center gap-2 rounded-xl border px-6 py-10 text-center" aria-labelledby="conn-empty">
+      <Icon name="link" class="text-muted-foreground size-6" />
+      <h2 id="conn-empty" class="m-0 text-base font-semibold">{EMPTY_TITLE}</h2>
+      <p class="text-muted-foreground m-0 max-w-[52ch] text-sm">{EMPTY_BODY(name)}</p>
+      {#if view.canLink}
+        <button type="button" class="{btnPrimary} mt-2" aria-haspopup="dialog" onclick={(e) => { open(e); dialog = { kind: 'connect' }; }}><Icon name="plus" class="size-4" />New connection</button>
+      {:else}
+        <p class="text-muted-foreground m-0 text-[13px]">{EMPTY_VIEWER(name)}</p>
+      {/if}
+    </section>
+  {:else}
+    <div class="flex flex-col gap-3">
+      {#each live as c (c.id)}
+        <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} targets={data.targets} {now} {slow} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={(e) => { open(e); dialog = { kind: 'unlink', id: c.id }; }} />
+      {/each}
+    </div>
+    {#if unlinked.length > 0}
+      <h2 class="text-muted-foreground mt-6 mb-3 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">Unlinked</h2>
+      <div class="flex flex-col gap-3">
+        {#each unlinked as c (c.id)}
+          <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} targets={data.targets} {now} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={() => {}} />
+        {/each}
+      </div>
+    {/if}
+  {/if}
+
+  {#if dialog?.kind === 'connect' && view.canLink}
+    <ConnectDialog
+      entity={data.entity.id}
+      entityName={name}
+      providers={view.providers}
+      targets={data.targets}
+      secondStep={data.secondStep}
+      returnFocus={focusBack}
+      onchanged={refresh}
+      ondone={(line) => (status = line)}
+      onunlink={(id) => {
+        void refresh().then(() => {
+          if (target(id)) dialog = { kind: 'unlink', id };
+        });
+      }}
+      onclose={() => (dialog = null)}
+    />
+  {:else if dialog?.kind === 'change' && target(dialog.id) && view.canLink}
+    <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} returnFocus={focusBack} onsaved={refresh} onclose={() => (dialog = null)} />
+  {:else if dialog?.kind === 'unlink' && target(dialog.id)}
+    <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} secondStep={data.secondStep} returnFocus={focusBack} onrequested={refresh} onclose={() => (dialog = null)} />
+  {/if}
+{/if}
