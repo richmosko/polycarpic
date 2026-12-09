@@ -108,7 +108,7 @@ function selectOf(t: ExportTable, columns: string[], entityId: string): ReturnTy
 
 const capName = (name: string): string => {
   const points = [...name];
-  return points.length > ENTITY_NAME_MAX ? points.slice(0, ENTITY_NAME_MAX - 1).join('') + '…' : name;
+  return points.length > ENTITY_NAME_MAX ? points.slice(0, ENTITY_NAME_MAX).join('') + '…' : name;
 };
 
 /** `polycarpic-<entity uuid>-<YYYYMMDDTHHMMSSZ>.jsonl` from the transaction's instant in its one text form (Addendum 1, item 9). */

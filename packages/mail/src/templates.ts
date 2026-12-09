@@ -172,11 +172,10 @@ export const ledgerChainBreakMail = (o: { entityName: string; code: string; jour
   };
 };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-/** `Dec 8, 2026 at 22:03 UTC` */
+/** `2026-12-08 22:03 UTC` */
 const exportedAt = (d: Date | string): string => {
   const x = typeof d === 'string' ? new Date(d) : d;
-  return `${MONTHS[x.getUTCMonth()]} ${x.getUTCDate()}, ${x.getUTCFullYear()} at ${x.toISOString().slice(11, 16)} UTC`;
+  return `${x.toISOString().slice(0, 10)} ${x.toISOString().slice(11, 16)} UTC`;
 };
 /** The exporter's display name, already stripped of control and bidi characters and cut at 64 characters by the database. Plain text: no escaping (addendum E). */
 const exporterLabel = (o: { isExporter: boolean; exporterName: string | null }): string => (o.isExporter ? 'You' : o.exporterName === null || o.exporterName === '' ? 'An owner' : o.exporterName);
