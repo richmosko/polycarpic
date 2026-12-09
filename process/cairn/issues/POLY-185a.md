@@ -1,7 +1,7 @@
 ---
 id: POLY-185a
 title: Tidy-ups tests and measurement
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-185
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/**, packages/tenancy/**, packages/auth/**, tests/**, pnpm-works
 stage: execute
 estimate.cost_usd: "6.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "1.8044"
+actual.tokens: 9412843
+actual.gate_cycles: 3
+actual.wall_clock: 13
+ratio: "0.30"
+labels: [bloat]
 priority: P3
 pr: null
 created: 2026-12-09

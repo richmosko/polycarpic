@@ -1,7 +1,7 @@
 ---
 id: POLY-185c
 title: Tidy-ups security review
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-185
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-185/**, process/cairn/issues/POLY-185.md, doc
 stage: review
 estimate.cost_usd: "4.00"
 estimate.gate_cycles: 1
-labels: []
+actual.cost_usd: "2.3815"
+actual.tokens: 4909123
+actual.gate_cycles: 2
+actual.wall_clock: 21
+ratio: "0.60"
+labels: [bloat]
 priority: P3
 pr: null
 created: 2026-12-09

@@ -1,7 +1,7 @@
 ---
 id: POLY-185b
 title: Tidy-ups build
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: POLY-185
 blocked_by: []
@@ -10,6 +10,11 @@ paths: [apps/web/**, packages/tenancy/**, packages/auth/**, tests/**, pnpm-works
 stage: execute
 estimate.cost_usd: "8.00"
 estimate.gate_cycles: 2
+actual.cost_usd: "1.6638"
+actual.tokens: 8916698
+actual.gate_cycles: 2
+actual.wall_clock: 12
+ratio: "0.21"
 labels: []
 priority: P3
 pr: null
