@@ -63,7 +63,8 @@ New `apps/worker/src/publish-keys.ts` is called from `main.ts` after `startupGua
   - `poly_authz`: SELECT and INSERT, plus UPDATE of `public_key`, `published_at` and `retired_at`. It holds no UPDATE of `key_id`, no DELETE and no TRUNCATE;
   - `poly_worker`: nothing on the table;
   - PUBLIC: revoked.
-  - No RLS. A FORCE RLS table would read empty to `poly_owner` in a migration, and it has no entity column.
+  - No RLS. A FORCE RLS table would read empty to `poly_owner` in a migration, and it has no entity column. The table has four catalog exemptions: RLS not enabled, RLS not forced, no policy, and a primary key that is not a uuid.
+  - Trigger `credential_public_key_91_no_truncate`: `BEFORE TRUNCATE ... FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate()`, then `ENABLE ALWAYS` (as 0046:27–28). A TRUNCATE would remove the retired rows, and publish would then never flag grants on those key_ids.
 - **`link_health`:** 0048 drops `provider_connection_link_health_check` (0037:66) and re-adds it with the §9 value added. `poly_authz` gains UPDATE (`link_health`) on `public.provider_connection`. Its UPDATE policy already exists (0046:16), and no trigger fires on that column (0046:50 fires on `state` only).
 - **`app.publish_credential_keys(p_key_ids text[], p_public_keys bytea[])`**, `RETURNS TABLE (published integer, retired integer, replaced text[], flagged integer, restored integer)`:
   - Owner `poly_authz`, `LANGUAGE plpgsql VOLATILE SECURITY DEFINER`, `SET search_path = ''`. EXECUTE for `poly_worker` only; PUBLIC is revoked.
@@ -288,6 +289,7 @@ Build order: ops and design first, then backend, then frontend. qa's red set com
   - the `link_health` CHECK accepts the new value and still refuses an unknown one;
   - the audit trigger is enabled ALWAYS (`pg_trigger.tgenabled = 'A'`), and a replace under `session_replication_role = replica` still writes the event;
   - `poly_authz` holds no UPDATE of `key_id`, no DELETE and no TRUNCATE on the table (pgtap);
+  - **no-truncate**: `credential_public_key_91_no_truncate` exists with `tgenabled = 'A'`. A TRUNCATE by the table owner is refused, and the rows are still there afterwards. Show the trigger exists before the call (the fault path is live);
   - `poly_app` INSERT and UPDATE fail with 42501, and `poly_worker` SELECT fails with 42501;
   - the grant pins;
   - `tests/db/pgtap/{01_roles,11_poly_app_grants}.sql`.
