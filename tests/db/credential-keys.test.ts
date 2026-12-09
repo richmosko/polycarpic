@@ -259,15 +259,20 @@ describe('KP9, KP11: the definer and the table, as the catalog says', () => {
     const held = /GRANT UPDATE \(([^)]*)\) ON public\.provider_connection TO poly_authz/.exec(m046)![1]!.split(',').map((c) => c.trim());
     expect(cols).toEqual([...held, 'link_health'].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0))); // a later extra grant fails here
   });
-  it('KP11, seceng-205: TRUNCATE on the table is refused 42501 "TRUNCATE on credential_public_key is not permitted" even for its owner, and the rows stay (a row is never deleted, so a grant always resolves) [red if: 0048 adds no BEFORE TRUNCATE trigger]', async () => {
+  it('KP11, seceng-205, ruling 7203c5e1: the guard trigger is present (tgenabled A) before the call; TRUNCATE by the owner, and again under session_replication_role = replica, is refused 42501 "TRUNCATE on credential_public_key is not permitted", and the rows stay; a normal publish still works beside it [red if: 0048 adds no BEFORE TRUNCATE trigger, or it is not ENABLE ALWAYS]', async () => {
     await publishKeys(d, ['k1'], [fakePublic()]);
+    expect(must(`SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'app.credential_public_key'::regclass AND NOT tgisinternal AND tgtype & 32 = 32`, d).rows, 'the fault can fire: the trigger exists first').toEqual([['credential_public_key_91_no_truncate', 'A']]);
     const before = JSON.stringify(keyRows(d));
-    const r = psql('TRUNCATE app.credential_public_key', d);
-    expect(r.ok).toBe(false);
-    expect(r.sqlstate).toBe('42501');
-    expect(r.err).toContain('TRUNCATE on credential_public_key is not permitted');
-    expect(JSON.stringify(keyRows(d))).toBe(before);
-    expect(must(`SELECT count(*) FROM pg_trigger WHERE tgrelid = 'app.credential_public_key'::regclass AND NOT tgisinternal AND tgtype & 32 = 32 AND tgenabled = 'A'`, d).rows).toEqual([['1']]);
+    expect(before).not.toBe('[]');
+    for (const sql of ['TRUNCATE app.credential_public_key', 'BEGIN; SET LOCAL session_replication_role = replica; TRUNCATE app.credential_public_key; COMMIT;']) {
+      const r = psql(sql, d);
+      expect(r.ok, sql).toBe(false);
+      expect(r.sqlstate, sql).toBe('42501');
+      expect(r.err, sql).toContain('TRUNCATE on credential_public_key is not permitted');
+      expect(JSON.stringify(keyRows(d)), sql).toBe(before);
+    }
+    const again = await publishKeys(d, ['k1'], [Buffer.from(keyRows(d)[0]!.hex, 'hex')]);
+    expect(again.published).toBe(1);
   });
   it('the table has no RLS (a FORCE RLS table would read empty to its owner) and no policy [red if: RLS was enabled]', () => {
     expect(must(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'app.credential_public_key'::regclass`, d).rows).toEqual([['f', 'f']]);
