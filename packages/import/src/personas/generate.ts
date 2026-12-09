@@ -63,11 +63,13 @@ function spendOn(profile: PersonaProfile, ref: string, date: string): { key: str
 function monthSpend(profile: PersonaProfile, ref: string, y: number, m: number): number {
   let total = 0;
   for (let d = 1; d <= daysInMonth(y, m); d++) {
-    for (const s of spendOn(profile, ref, `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`)) total += s.cents;
+    const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (date < profile.historyFrom || date > profile.historyTo) continue; // a day with no rows owes nothing
+    for (const s of spendOn(profile, ref, date)) total += s.cents;
     for (const r of profile.recurring) {
-      const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       if (r.accountRef === ref && r.amountCents < 0 && lands(profile, r.id, r.schedule, r.jitterDays, date)) total += jittered(profile, r.id, date, r.amountCents, r.amountJitterCents);
     }
+    for (const o of profile.oneOffs) if (o.accountRef === ref && o.date === date && o.amountCents < 0) total += o.amountCents;
   }
   return total;
 }
