@@ -34,7 +34,7 @@ export const providerConnection = pgTable(
     unique('provider_connection_entity_id_id_key').on(t.entityId, t.id),
     check('provider_connection_provider_check', sql`${t.provider} ~ '^[a-z][a-z0-9-]{0,31}$'`),
     check('provider_connection_source_type_check', sql`${t.sourceType} IN ('aggregator','broker_api','file','manual')`),
-    check('provider_connection_link_health_check', sql`${t.linkHealth} IN ('ok','token_expired','principal_invalid','stale')`),
+    check('provider_connection_link_health_check', sql`${t.linkHealth} IN ('ok','token_expired','principal_invalid','stale','key_unavailable')`),
     check(
       'provider_connection_credential_check',
       sql`(${t.enc} IS NULL) = (${t.ciphertext} IS NULL) AND (${t.enc} IS NULL) = (${t.keyId} IS NULL) AND (${t.enc} IS NULL) = (${t.algVersion} IS NULL)`,

@@ -24,6 +24,8 @@
   { "function": "app.enter_new_user(uuid)", "owner": "poly_authz", "execute": ["poly_auth"] },
   { "function": "app.enter_job(p_job text, p_entity uuid, p_connection uuid, p_grant bytea)", "owner": "poly_authz", "execute": ["poly_worker"] },
   { "function": "app.job_schedule(p_job text)", "owner": "poly_authz", "execute": ["poly_worker"] },
+  { "function": "app.publish_credential_keys(p_key_ids text[], p_public_keys bytea[])", "owner": "poly_authz", "execute": ["poly_worker"] },
+  { "function": "app.audit_credential_key_replaced()", "owner": "poly_govern", "execute": [] },
   { "function": "app.mint_job_grant(p_connection uuid, p_hash bytea, p_enc bytea, p_ciphertext bytea, p_key_id text, p_alg_version integer)", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.unlink_connection(p_entity uuid, p_connection uuid)", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.finish_unlink()", "owner": "poly_authz", "execute": ["poly_worker"] },

@@ -1,4 +1,4 @@
-// The eight named errors of the secrets seam (SECURITY §6.3, S8). Each has a
+// The nine named errors of the secrets seam (SECURITY §6.3, S8). Each has a
 // fixed text, no `cause`, and never echoes key material or file content.
 
 export class BindingInvalid extends Error {
@@ -33,6 +33,13 @@ export class KeyringMissing extends Error {
   override name = 'KeyringMissing';
   constructor() {
     super('the credential keyring file is missing');
+  }
+}
+
+export class KeyringUnreadable extends Error {
+  override name = 'KeyringUnreadable';
+  constructor() {
+    super('the credential keyring file cannot be read');
   }
 }
 

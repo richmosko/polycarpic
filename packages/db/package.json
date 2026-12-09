@@ -10,7 +10,8 @@
     "./startup": "./src/startup.ts",
     "./operator": "./src/operator.ts",
     "./jobs": "./src/jobs.ts",
-    "./schedule": "./src/schedule.ts"
+    "./schedule": "./src/schedule.ts",
+    "./credential-keys": "./src/credential-keys.ts"
   },
   "scripts": {
     "test": "vitest run",
