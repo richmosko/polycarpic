@@ -57,3 +57,7 @@ From POLY-194's ruling (2026-12-09, `process/cairn/reviews/POLY-194/ruling.md` �
 ### @team-lead — 2026-12-09
 
 Correction to the note above, and one more from POLY-194 (2026-12-09). (1) The lead picked seceng's form over the deferral: POLY-194 itself refuses a fake or persona link when APP_ENV=production and omits those providers from the list (conditions N11, SECURITY T-110), so nothing is left for this issue there. (2) Deferred here by condition N23a (`process/cairn/reviews/POLY-194/security-conditions.md`): showing the user that a revoke at the provider failed. With fake sources a revoke cannot fail; the first real provider makes it possible, so this issue builds the failed state and its notice.
+
+### @team-lead — 2026-12-09
+
+From POLY-194's build reviews (2026-12-09), for the first real provider: (1) seceng A4: `revokeConnection` builds the sealed credential with `alg_version: 1` hard-coded instead of the stored value; harmless while no credential exists, wrong once one does. (2) Architect: a slow provider revoke holds the job's transaction open; measure it and decide whether the provider call moves outside the transaction.

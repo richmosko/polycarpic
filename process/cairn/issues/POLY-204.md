@@ -26,3 +26,7 @@ Split from POLY-194 at its inventory (2026-12-09, `process/cairn/reviews/POLY-19
 ### @team-lead — 2026-12-09
 
 From POLY-194's design and ruling (2026-12-09), for this issue's ruling to settle: (1) the design puts the schedule control in Settings, one per entity (the Principal's earlier request for "all the option selections for batch scheduled imports" in Settings), with a one-line summary and link on the Connections page; (2) the option sets differ: the design draws Every 2 hours / Every 6 hours / Daily / Off, the architect proposed Every 6 hours (default) / Every 12 hours / Daily / Off, leaving out 2 hours so the provider limit keeps room for Sync now. ARCH's floor is 2 hours.
+
+### @team-lead — 2026-12-09
+
+From the architect's POLY-194 build review (2026-12-09, `process/cairn/reviews/POLY-194/arch-build-review.md` advisory 1): `canUnlink` is true on a linked connection only. If the user who asked for an unlink loses their role before the worker runs, the revoke stalls; an owner can restart it by asking again through the API (the repeat is audited), but the page shows Unlinking with no control. This issue adds the page path: an owner sees a way to ask again on a connection that has been unlinking longer than the re-read window, with ux-designer's wording.
