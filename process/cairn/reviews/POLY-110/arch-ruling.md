@@ -24,12 +24,17 @@ A claim tagged **(unmeasured)** names the test that measures it, and does not ga
 - the purge (POLY-114).
 
 ## R2 The file (format_version 1)
-- **Name:** `polycarpic-export-<entity uuid>-<YYYYMMDDTHHMMSSZ>.jsonl`, which matches S10's pattern. It uses the full UUID, not the designer's prefix: the name is the only label a file carries on the owner's disk, and a prefix can collide.
+- **Name:** `polycarpic-<entity uuid>-<YYYYMMDDTHHMMSSZ>.jsonl`, the design's form (e.g. `polycarpic-0c9d4a77-8e21-4b6c-a3f0-52d19e7c4b08-20261208T220311Z.jsonl`, 70 characters). It matches S10's pattern. It uses the full UUID: the name is the only label a file carries on the owner's disk, and a prefix can collide.
 - **Encoding:** `Content-Type: application/x-ndjson`, with `Content-Length`. UTF-8, LF line ends, no BOM. There is no CSV, so S9 does not apply (A10).
 - **Line 1, the header (at most 4 KiB):**
   `{"format":"polycarpic.export","format_version":1,"entity":{"id","type","name"},"exported_at","marker":"<seq as text>","head":{"journal_number","entry_hash","alg_version"}|null,"head_reason":null|"no_posted_entries","tables":[…emit order],"counts":{"<schema.table>":n,…},"rows":N}`.
   - The counts are known before the first byte, because the file is built before it is sent (R6).
   - So the page can show "records n of N" (design point 3).
+- **Why the header line carries `entity.name`** (for seceng's review; S8 lists the id only):
+  - The file is the owner's own record, kept off the box, and the name is what tells two exports apart when read later without the app.
+  - The name is data every member of the entity already reads, and A4/C1 already sends it to every owner in the email.
+  - S10 keeps it out of the **file name** because a file name is a header value and a filesystem path (CR/LF, quotes, bidi). Inside the file it is a JSON string, escaped by the encoder, and never rendered as HTML.
+  - If seceng rules it out, the header drops `entity.name` and nothing else changes: no chained field depends on it.
 - **Then, per table in `tables` order:**
   - one line `{"table":"<schema.table>","columns":[…]}`;
   - one line `{"t":"<schema.table>","r":[…]}` per row.
@@ -268,17 +273,12 @@ A claim tagged **(unmeasured)** names the test that measures it, and does not ga
 **Paths:** the lead widens POLY-110 to `infra/backup/**`, `apps/worker/**` and `packages/mail/**` when filing the build sub-issues.
 
 ## R11 Drawn states → route and data source (design 2ff3427d)
-This walk was made against design 2ff3427d.
-- `js/export.js` lists 24 states, and each has a row below. `#locked` and `#locked-all` share one row. The owners' email (`export-email.html`) has a row of its own.
-- 2ff3427d draws the lead's three picks:
-  - no `#check-too-large` state: its cases render `#check-unreadable`;
-  - a Drafts row and no Lots row on the card;
-  - full-UUID file names (R2).
+This walk was made against design 2ff3427d. `js/export.js` lists 24 states, and each has a row below. `#locked` and `#locked-all` share one row. The owners' email (`export-email.html`) has a row of its own.
 
 | State (`export.html#…`) | Route | Data source / trigger |
 |---|---|---|
 | `#reached-from` | `SettingsNav`; General Ledger More menu (`TopBar` `more` snippet) | Shown only if the caller's role on the current entity is `owner` (the shell's entity list) |
-| `#export` | `GET /settings/export?entity=` | R8: three counts and the total; `lastExport`; `ledger.head()` for "entries since" |
+| `#export` | `GET /settings/export?entity=` | R8: four counts and the total; `lastExport`; `ledger.head()` for "entries since" |
 | `#first` | same | `lastExport` returns null |
 | `#step-up` | `POST …/export` → `403 step_up_required` | `begin_export` step 2; the existing step-up dialog, then the same POST once more |
 | `#too-many` | `POST …/export` → `429 too_many` | `rate-limit.ts` `export`, the per-process limit of 2, or `55P03 export_in_progress` (A7, C3.3): one text |
