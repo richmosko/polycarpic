@@ -3065,3 +3065,8 @@ ol.backup-codes { margin-top: 0; }
 .conn-unlinked-summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 .conn-unlinked[open] > .conn-list { margin-top: 8px; }
 .conn-others + .conn-actions { margin-top: 8px; padding-top: 0; border-top: none; }
+.conn-unmapped { color: var(--foreground); }
+.conn-unmapped .icon { color: var(--warning); }
+.conn-unmapped-note { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; font-size: 13px; color: var(--muted-foreground); }
+.conn-unmapped-note .icon { margin-top: 2px; color: var(--warning); }
+.conn-unmapped-note strong { color: var(--foreground); font-weight: 600; }
