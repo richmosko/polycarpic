@@ -15,8 +15,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-201 (Persona profiles and persona 1) merged 2026-12-09 via PR [#209](https://github.com/richmosko/polycarpic/pull/209) — ARCH 1.50.3, no migration; follow-ups on POLY-194, POLY-202 and POLY-203._
-
+- **Feature:** Web tidy-ups from POLY-129, folded with POLY-200's measurement
+- **Issue:** POLY-185 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-185-web-tidy-ups`
+- **Started:** 2026-12-09
+- **Goal:** three web tidy-ups, the export page's re-auth return, and the journal post's cost under the MFA lock measured again. Standard tier, seceng reviews; the Principal granted the merge (2026-12-09).
+- **Status:** In Progress
+- **Previous:** POLY-201 (Persona profiles and persona 1) merged 2026-12-09 via PR [#209](https://github.com/richmosko/polycarpic/pull/209) — ARCH 1.50.3; follow-ups on POLY-194, POLY-202 and POLY-203.
 - **Next:** the next POLY-M2 loop on the Principal's word; each open issue's tier is in `process/cairn/milestones/POLY-M2.md` (loop tiers merged via PR [#208](https://github.com/richmosko/polycarpic/pull/208)).
 - **Before it:** POLY-110 (Export with ledger fingerprint) merged 2026-12-09 via PR [#206](https://github.com/richmosko/polycarpic/pull/206) — migration 0044; follow-ups on POLY-189, POLY-114, POLY-187 and POLY-195.
 - **Also open:** POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-07 (c005251, after the POLY-109 merge). Three findings of the Principal's staging run are on POLY-180.

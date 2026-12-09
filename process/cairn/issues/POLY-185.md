@@ -1,7 +1,7 @@
 ---
 id: POLY-185
 title: Web tidy-ups from POLY-129
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -10,7 +10,7 @@ labels: [web]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 Three tidy-ups from POLY-129's security review, carried on POLY-143's inventory (`process/cairn/reviews/POLY-143/inventory-devops.md`, rows D26, D28, D29) and moved here when POLY-143 closed.
@@ -24,3 +24,18 @@ Three tidy-ups from POLY-129's security review, carried on POLY-143's inventory 
 ### @team-lead — 2026-12-08
 
 From POLY-110 (architect, 2026-12-09). (1) An owner who signs in only through a provider and picks "Sign in again" on the export page lands on Settings sign-in, not back on the export page; no action is lost and `reauth-return.ts`'s closed key list is unchanged. Returning them to the export page is a tidy-up for here. (2) The General Ledger More menu's "Export this entity…" item was added in the shared `apps/web/src/routes/+layout.svelte`, shown only on the server's owner role. A mechanism for a page to supply its own More-menu items waits until a second page needs one.
+
+### @team-lead — 2026-12-09
+
+Feature started. Branch: `feature/poly-185-web-tidy-ups`. Tier: Standard, folded with POLY-200's measurement (Principal, 2026-12-09: drive on the lead's recommendations, merge when done). One reviewer: seceng, because D28 and the re-auth return are in the request hook and the sign-in flow. This plan stands in for a ruling.
+
+**In this loop**
+1. D26: drop the `cross-spawn` override in `pnpm-workspace.yaml` if eslint's own range now resolves to 7.1 or later; if it does not, leave it and say so here.
+2. D28: the `__data.json` branches in `apps/web/src/hooks.server.ts`. First establish by test which of them can match a real request (Kit's data requests); remove the ones that cannot, keep and test the ones that can. The hook stays fail-closed: no path becomes public that is not public today.
+3. D29: the members route queries by entity; same response, same 404 for a non-member.
+4. An owner who signs in only through a provider and picks "Sign in again" on the export page returns to the export page. `reauth-return.ts` keeps a closed list of return keys; this adds one key, never an open redirect.
+5. POLY-200, second criterion: the journal post's cost under the lock, measured again with the POLY-166 harness (`temp/poly-166-handoffs/qa-166/poly-166-bench/` in the main checkout), recorded in `process/cairn/reviews/POLY-200/hot-path.md`.
+
+**Not in this loop:** the More-menu mechanism (waits for a second page). POLY-200's other criteria stay open on POLY-200: the co-owner notice (needs POLY-193's list and a design), the audit-row measurement and the roll-up map (their screens do not exist), and the staging read (the Principal's box).
+
+**Stops the loop:** the measurement over 1.25 (a change to `app.has_role` or a policy is Full tier), a migration, any path made public, or any risk acceptance.
