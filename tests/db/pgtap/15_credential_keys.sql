@@ -23,6 +23,9 @@ SELECT is((SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['key_id','public_key
 SELECT is((SELECT count(*)::int FROM unnest(ARRAY['poly_worker','poly_govern','poly_auth','poly_operator','poly_purge','public']) r, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
     WHERE has_table_privilege(r, 'app.credential_public_key', p)), 0, 'KP11: poly_worker, poly_govern, poly_auth, poly_operator, poly_purge and PUBLIC hold nothing (poly_backup reads everything through pg_read_all_data, by design) on the table');
 
+-- poly_backup reads every table through pg_read_all_data (roles.sql, C-79), by design: SELECT only, and nothing that writes
+SELECT is((SELECT array_agg(p ORDER BY p) FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p WHERE has_table_privilege('poly_backup', 'app.credential_public_key', p)),
+  ARRAY['SELECT'], 'C-79: poly_backup holds SELECT on the table (pg_read_all_data) and no INSERT, UPDATE, DELETE or TRUNCATE');
 -- link_health: poly_authz writes exactly that column on provider_connection, beside what it already held
 SELECT ok(has_column_privilege('poly_authz', 'public.provider_connection', 'link_health', 'UPDATE'), 'poly_authz may UPDATE provider_connection.link_health');
 SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname COLLATE "C") FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped AND has_column_privilege('poly_authz', 'public.provider_connection', a.attname, 'UPDATE')),

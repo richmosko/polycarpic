@@ -2,6 +2,9 @@
 // security-conditions.md KP9, KP10, KP11. The rest of the red set (replace, flag, restore, audit, mint, races) lands in later commits of this file.
 // Every refusal asserts SQLSTATE and text, with a positive case beside it. The mint and its race with a retirement are in import-enter-job.test.ts (B1); the route in import-link-post.test.ts.
 // Red today: migrations 0047/0048 do not exist, so app.credential_public_key and app.publish_credential_keys are missing (42P01, 42883).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from './helpers/pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asWorker, seedLinked } from './helpers/job';
 import { importFixture, must, psql, type ImportFx } from './helpers/import';
@@ -252,7 +255,9 @@ describe('KP9, KP11: the definer and the table, as the catalog says', () => {
   it('poly_authz gains UPDATE (link_health) on provider_connection: its UPDATE columns are exactly the six of 0046 plus link_health, and no identity column [red if: the grant is table-wide, or another column is added]', () => {
     const cols = must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('poly_authz', 'public.provider_connection', a.attname, 'UPDATE') ORDER BY a.attname COLLATE "C"`, d).rows.map((r) => r[0]);
-    expect(cols).toEqual(['alg_version', 'ciphertext', 'enc', 'key_id', 'link_health', 'state', 'unlinked_at']);
+    const m046 = readFileSync(join(ROOT, 'packages', 'db', 'migrations', '0046_connection_unlink_rules.sql'), 'utf8');
+    const held = /GRANT UPDATE \(([^)]*)\) ON public\.provider_connection TO poly_authz/.exec(m046)![1]!.split(',').map((c) => c.trim());
+    expect(cols).toEqual([...held, 'link_health'].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0))); // a later extra grant fails here
   });
   it('the table has no RLS (a FORCE RLS table would read empty to its owner) and no policy [red if: RLS was enabled]', () => {
     expect(must(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'app.credential_public_key'::regclass`, d).rows).toEqual([['f', 'f']]);
