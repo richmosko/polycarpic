@@ -76,13 +76,15 @@ export const batchId: string = result.batchId;
 export const withGrant = ingest(tx, opener, target, range, new Uint8Array(32));
 
 // import/link (K7, K21, RC1): no actorUserId; the user is the marker's, taken by the database
-export const linked: Promise<LinkResult> = linkFake(tx, { entityId: 'e' }, recipient);
+export const linked: Promise<LinkResult> = linkFake(tx, { entityId: 'e' }, recipient, 'fake');
+// @ts-expect-error POLY-194: the provider is required
+export const linkedNoProvider = linkFake(tx, { entityId: 'e' }, recipient);
 declare const lr: LinkResult;
 export const connectionId: string = lr.connection.id;
 export const linkHealth: string = lr.connection.linkHealth;
 export const accounts: MappedAccount[] = lr.accounts;
 // @ts-expect-error RC1: a link cannot name its user
-export const named = linkFake(tx, { entityId: 'e', actorUserId: 'u' }, recipient);
+export const named = linkFake(tx, { entityId: 'e', actorUserId: 'u' }, recipient, 'fake');
 export const mapped: Promise<MappedAccount> = mapAccount(tx, 'pa', { custodialAccountId: null, tracked: true });
 export const mappedNoTracked: Promise<MappedAccount> = mapAccount(tx, 'pa', { custodialAccountId: 'ca' });
 declare const ma: MappedAccount;

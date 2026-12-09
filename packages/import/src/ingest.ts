@@ -17,7 +17,10 @@ export interface IngestResult {
 
 type Row = Record<string, unknown>;
 
-/** The adapter for a provider id. A provider with no adapter here is refused, not skipped. */
+/**
+ * The adapter for a provider id. A provider with no adapter here is refused, not skipped. The ids `fake` and `fake-*` resolve only to the
+ * in-process fake and persona adapters (POLY-194 N10): an unregistered `fake-*` throws, and never falls through to a network adapter.
+ */
 export function adapterFor(provider: string, opener: Opener): ImportAdapter {
   if (provider === 'fake') return fakeAdapter(opener);
   const persona = personaAdapterFor(provider, opener);

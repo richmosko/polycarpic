@@ -46,6 +46,6 @@ export interface ImportAdapter {
   listAccounts(cred: Sealed | null): Promise<ProviderAccountInfo[]>;
   fetchTransactions(cred: Sealed | null, accountRef: string, range: Range): Promise<RawTxn[]>;
   fetchBalances(cred: Sealed | null, accountRef: string): Promise<ReportedBalance[]>;
-  /** Provider-side revocation (PRD §5). */
+  /** Provider-side revocation (PRD §5). Idempotent: revoking an already revoked or unknown credential succeeds (the worker retries a revoke). */
   revoke(cred: Sealed | null): Promise<void>;
 }

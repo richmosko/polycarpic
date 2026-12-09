@@ -86,6 +86,9 @@ export interface CardPayment {
 export interface PersonaProfile {
   /** The provider id a connection names to be served by this persona. */
   id: string;
+  /** What the connect dialog calls this persona, and the one line under it. */
+  name: string;
+  description: string;
   seed: string;
   /** Rows exist only from this day through `historyTo`, inclusive. */
   historyFrom: string;

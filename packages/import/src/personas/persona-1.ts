@@ -10,6 +10,8 @@ const BRK = 'p1-brk';
 
 export const persona1: PersonaProfile = {
   id: 'fake-persona-1',
+  name: 'Persona 1',
+  description: 'Made-up test data: a single person with checking, savings, a credit card and a brokerage account.',
   seed: 'persona-1',
   historyFrom: '2020-01-01',
   historyTo: '2029-12-31',

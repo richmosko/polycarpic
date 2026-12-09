@@ -1,5 +1,6 @@
 // The /api/v1 request and response shapes (POLY-129 R3): the routes validate with them and openapi.ts publishes them. Server only:
 // it reads the creatable types from @poly/tenancy. Zod stays in apps/web. Imports carry .ts so scripts/openapi.ts runs under node.
+import { LINKABLE_PROVIDERS } from '@poly/import';
 import { ACCOUNT_TYPES } from '@poly/ledger';
 import { CHECK_CODES, GATES, MAX_GROUP_ROWS, MAX_MANAGER_LINES, MAX_SELECTED_ROWS, hasControls, lineAmountOk, MAX_MEMO } from '@poly/posting/checks';
 import {
@@ -84,7 +85,7 @@ export const removedMember = z.strictObject({ withdrawnOffer: role.nullable() })
 export const entityParams = z.strictObject({ id: z.uuid() });
 
 // Import (POLY-64 ruling §6). The link body names a source and nothing else: no user, entity, grant, hash or sealed field (K21).
-export const linkBody = z.strictObject({ provider: z.literal('fake') });
+export const linkBody = z.strictObject({ provider: z.enum(LINKABLE_PROVIDERS.map((p) => p.id) as [string, ...string[]]) });
 export const mapBody = z.strictObject({ custodialAccountId: z.uuid().nullable(), tracked: z.boolean().optional() });
 export const providerAccountParams = z.strictObject({ id: z.uuid(), pa: z.uuid() });
 export const providerAccount = z.strictObject({
@@ -98,6 +99,30 @@ export const linkedConnection = z.strictObject({
   connection: z.strictObject({ id: z.uuid(), provider: z.string(), sourceType: z.string(), linkHealth: z.string() }),
   accounts: providerAccount.array(),
 });
+// POLY-194 §4. One connection as the page reads it. Nothing sealed, no grant, no user id: `linkedByMe` and `canUnlink` are the caller's own.
+export const connectionView = z.strictObject({
+  id: z.uuid(),
+  provider: z.string(),
+  providerName: z.string(),
+  sourceType: z.string(),
+  linkHealth: z.string(),
+  state: z.enum(['linked', 'unlinking', 'unlinked']),
+  linkedAt: z.iso.datetime(),
+  unlinkedAt: z.iso.datetime().nullable(),
+  linkedByMe: z.boolean(),
+  canUnlink: z.boolean(),
+  accounts: providerAccount.array(),
+  running: z.boolean(),
+  lastBatch: z.strictObject({ status: z.string(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), inserted: z.number().int(), duplicate: z.number().int() }).nullable(),
+  forReview: z.number().int().min(0),
+});
+export const connectionsPageBody = z.strictObject({
+  canLink: z.boolean(),
+  providers: z.strictObject({ id: z.string(), name: z.string(), description: z.string(), group: z.enum(['test_data']) }).array(),
+  connections: connectionView.array(),
+});
+export const unlinkedAnswer = z.strictObject({ id: z.uuid(), state: z.literal('unlinking') });
+export const connectionParams = z.strictObject({ id: z.uuid(), cid: z.uuid() });
 export const memberParams = z.strictObject({ id: z.uuid(), userId: z.uuid() });
 export const health = z.strictObject({ ok: z.boolean() });
 
