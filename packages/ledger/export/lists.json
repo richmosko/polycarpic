@@ -1,0 +1,12 @@
+{
+  "excludedTables": [
+    { "table": "public.audit_event", "reason": "survives the purge, names other members, and receipts are read in the app" },
+    { "table": "public.membership", "reason": "people, not books" },
+    { "table": "public.invitation", "reason": "third-party email addresses" },
+    { "table": "public.notification", "reason": "per-recipient rows: the file would hold a partial table" },
+    { "table": "app.job_grant", "reason": "a sealed grant" },
+    { "table": "app.entity_write_seq", "reason": "guard 4's own counter" }
+  ],
+  "neverExport": [],
+  "exported": {}
+}
