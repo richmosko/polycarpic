@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql, type Tx } from '@poly/db';
 import { BindingInvalid, PublicKeyInvalid, seal, type Recipient } from '@poly/secrets';
-import { discoveredAccounts } from './adapters.ts';
+import { discoveredAccounts, type LinkableProviderId } from './adapters.ts';
 
 export interface MappedAccount {
   id: string;
@@ -75,7 +75,7 @@ const toAccount = (r: Row): MappedAccount => ({
   custodialAccountId: (r.custodial_account_id as string | null) ?? null,
 });
 
-export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient | null, provider: string): Promise<LinkResult> {
+export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient | null, provider: LinkableProviderId): Promise<LinkResult> {
   // RC13: the early 403, first in the transaction. The database enforces the same in the INSERT policy and in mint_job_grant.
   if ((await tx.execute(sql`SELECT app.recent_auth_ok() AS ok`)).rows[0]?.ok !== true) throw new StepUpRequired();
   // Only this statement's refusals are the caller's standing; any other error, here or later, propagates to a logged 500.

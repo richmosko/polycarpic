@@ -644,6 +644,9 @@
                     "canLink": {
                       "type": "boolean"
                     },
+                    "canMap": {
+                      "type": "boolean"
+                    },
                     "connections": {
                       "items": {
                         "additionalProperties": false,
@@ -834,7 +837,9 @@
                           },
                           "group": {
                             "enum": [
-                              "test_data"
+                              "bank",
+                              "file",
+                              "test"
                             ],
                             "type": "string"
                           },
@@ -858,6 +863,7 @@
                   },
                   "required": [
                     "canLink",
+                    "canMap",
                     "providers",
                     "connections"
                   ],

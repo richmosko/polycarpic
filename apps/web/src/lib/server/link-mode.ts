@@ -2,10 +2,12 @@
 // the running process's configuration; a configuration that cannot be read counts as production, so the refusal fails closed.
 import { loadConfig } from '@poly/config';
 
-export function isProduction(): boolean {
+export function appEnv(): string {
   try {
-    return loadConfig('web', process.env).appEnv === 'production';
+    return loadConfig('web', process.env).appEnv;
   } catch {
-    return true;
+    return 'production';
   }
 }
+
+export const isProduction = (): boolean => appEnv() === 'production';

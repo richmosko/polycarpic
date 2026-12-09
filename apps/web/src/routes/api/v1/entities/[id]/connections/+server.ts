@@ -8,7 +8,7 @@ import { withSession } from '@poly/db';
 import { connectionsPage, isFakeProvider, LinkRefused, LinkUnavailable, linkFake, StepUpRequired } from '@poly/import';
 import { readBody, reply, withHandle } from '../../../../../../lib/api/respond.ts';
 import { entityParams, linkBody } from '../../../../../../lib/api/schemas.ts';
-import { isProduction } from '../../../../../../lib/server/link-mode.ts';
+import { appEnv, isProduction } from '../../../../../../lib/server/link-mode.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
 import { recipientState } from '../../../../../../lib/server/recipient.ts';
 import type { RequestHandler } from './$types';
@@ -19,7 +19,7 @@ export const GET: RequestHandler = ({ locals, params }) =>
   withHandle(locals, async (handle) => {
     const parsed = entityParams.safeParse({ id: (params.id ?? '').toLowerCase() });
     if (!parsed.success) throw new HttpError(404, 'not_found');
-    const page = await withSession(handle, (tx) => connectionsPage(tx, parsed.data.id, isProduction()));
+    const page = await withSession(handle, (tx) => connectionsPage(tx, parsed.data.id, appEnv()));
     if (page === null) throw new HttpError(404, 'not_found');
     return reply(200, page);
   });

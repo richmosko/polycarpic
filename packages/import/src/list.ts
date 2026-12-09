@@ -2,7 +2,7 @@
 // their accounts, and each one's last batch with its review count. It never selects a sealed column, created_xid, a grant or a request row,
 // and the linker is only ever answered as "me or not" (computed in SQL; the user id is not returned).
 import { sql, type Tx } from '@poly/db';
-import { isFakeProvider, LINKABLE_PROVIDERS } from './adapters.ts';
+import { LINKABLE_PROVIDERS, linkableProviders } from './adapters.ts';
 import type { MappedAccount } from './link.ts';
 
 export interface ConnectionBatch {
@@ -36,14 +36,11 @@ const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : new D
 /** What a provider id is called on the page: the registry's name, or the id for one no longer registered. */
 const nameOf = (provider: string): string => LINKABLE_PROVIDERS.find((p) => p.id === provider)?.name ?? provider;
 
-/** The registry as the page may offer it: every provider, less the fake family where the mode refuses it (N11). */
-export const offeredProviders = (production: boolean) => LINKABLE_PROVIDERS.filter((p) => !(production && isFakeProvider(p.id)));
-
 export async function listConnections(tx: Tx, entityId: string): Promise<ConnectionView[]> {
   const conns = (
     await tx.execute(sql`SELECT c.id, c.provider, c.source_type, c.link_health, c.state, c.created_at, c.unlinked_at,
         (c.linked_by_user_id = app.current_user_id()) AS linked_by_me,
-        (c.state = 'linked' AND (app.has_role(c.entity_id, 'owner') OR (app.has_role(c.entity_id, 'manager') AND c.linked_by_user_id = app.current_user_id()))) AS can_unlink
+        (c.state <> 'unlinked' AND (app.has_role(c.entity_id, 'owner') OR (app.has_role(c.entity_id, 'manager') AND c.linked_by_user_id = app.current_user_id()))) AS can_unlink
       FROM public.provider_connection c WHERE c.entity_id = ${entityId} ORDER BY c.created_at DESC, c.id`)
   ).rows as Row[];
   if (conns.length === 0) return [];
@@ -107,14 +104,16 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
 
 export interface ConnectionsPage {
   canLink: boolean;
-  providers: ReturnType<typeof offeredProviders>;
+  canMap: boolean;
+  providers: ReturnType<typeof linkableProviders>;
   connections: ConnectionView[];
 }
 
 /** The page's whole answer, or null when the caller holds no standing on the entity (a non-member, a locked seat, an unknown id). */
-export async function connectionsPage(tx: Tx, entityId: string, production: boolean): Promise<ConnectionsPage | null> {
+export async function connectionsPage(tx: Tx, entityId: string, appEnv: string): Promise<ConnectionsPage | null> {
   const standing = (await tx.execute(sql`SELECT app.has_role(${entityId}, 'viewer') AS viewer, app.has_role(${entityId}, 'manager') AS manager`)).rows[0] as Row | undefined;
   if (standing?.viewer !== true) return null;
-  const providers = offeredProviders(production);
-  return { canLink: standing.manager === true && providers.length > 0, providers, connections: await listConnections(tx, entityId) };
+  const providers = linkableProviders(appEnv);
+  const canMap = standing.manager === true;
+  return { canLink: canMap && providers.length > 0, canMap, providers, connections: await listConnections(tx, entityId) };
 }
