@@ -267,6 +267,27 @@ describe('GET /api/v1/entities/{id}/members', () => {
     expect((await getMembers(t.viewer, t.entity)).status).toBe(200);
   });
 
+  it('POLY-185 D29: a caller of two entities gets each one\'s members and nothing of the other, in the same order; an upper-case id answers like the lower-case one [red if: the query is not scoped to the entity asked for, the order changes, or the id is not lower-cased]', async () => {
+    const t = await trio();
+    const second = await create(t.owner.handle, 'The Second Trust');
+    expect(second.status, second.text).toBe(201);
+    const other = second.body.id as string;
+    const guest = signedIn(db, { name: 'Gus Guest' });
+    await list(guest.handle);
+    seatRow(other, guest.id, 'manager');
+    seatRow(other, t.viewer.id, 'viewer'); // a member of both: only the asked-for entity's row may come back
+    const first = await getMembers(t.owner, t.entity);
+    const next = await getMembers(t.owner, other);
+    expect(first.body.map((x: any) => x.userId)).toEqual([t.owner.id, t.manager.id, t.viewer.id]);
+    expect(next.body).toEqual([m(t.owner, 'owner', { founder: true, me: true }), m(guest, 'manager'), m(t.viewer, 'viewer')]);
+    expect(first.text).not.toContain(guest.id);
+    expect((await getMembers(t.viewer, other)).body, 'a viewer of both sees their own row only').toEqual([m(t.viewer, 'viewer', { me: true })]);
+    const upper = await getMembers(t.owner, t.entity.toUpperCase());
+    expect(upper.status, upper.text).toBe(200);
+    expect(upper.text).toBe(first.text);
+    expect(refusal(await getMembers(guest, t.entity)), 'a member of one is not a member of the other').toEqual(refused(404, 'not_found'));
+  });
+
   it('404 for a purged entity, which has also left the list [red if: a purged entity still answers]', async () => {
     const t = await trio();
     expect((await getMembers(t.owner, t.entity)).status).toBe(200);
