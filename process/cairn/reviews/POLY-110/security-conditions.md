@@ -244,7 +244,7 @@ Not carried from my early read of the architect's draft: everything on the write
   - It goes in the body only, never in the Subject or From.
   - It is HTML-escaped, with control characters (U+0000 to U+001F, U+007F) and bidi characters (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F) stripped, and capped at 64 characters with `…`.
   - An empty or all-stripped name reads `An owner`. The exporter's own copy says `You` in place of the name.
-  - Test: a name of `Mallory\r\nBcc: x@example.com‮<b>x</b>` gives a body with the escaped, stripped text, and a Subject and headers identical to a plain name's. Red first: name unescaped, or put in the Subject.
+  - Test: a name of `Mallory\r\nBcc: x@example.com` + U+202E + `<b>x</b>` (CR and LF written here as \r\n) gives a body with the escaped, stripped text, and a Subject and headers identical to a plain name's. Red first: name unescaped, or put in the Subject.
 - **C2 (P1) No per-table counts in the event.** S14's counts are withdrawn. The payload is `sha256`, `bytes`, `format_version`, the marker and `head` (or null). The counts in the file's header line are computed by the server from the rows it wrote, and the SHA-256 covers them.
 - **C3 (P2) Build first, then send.** The whole file is built at database speed before the first byte, under four conditions:
   1. **One wall clock.** A 120 s cap `(unmeasured)` runs from `begin_export` to COMMIT, enforced by web, which cancels the backend and rolls back. `statement_timeout` and `idle_in_transaction_session_timeout` do not bound the total. Test: a slow read and a slow consumer each hit the cap, and neither leaves an event or a mail.
