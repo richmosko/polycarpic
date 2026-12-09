@@ -20,3 +20,9 @@ Split from POLY-194 at its inventory (2026-12-09, `process/cairn/reviews/POLY-19
 - [ ] Sync now runs one poll for one connection and shows its batch result.
 - [ ] The import schedule is set per entity and the worker follows it.
 - [ ] A viewer sees no sync or schedule control.
+
+## Comments
+
+### @team-lead — 2026-12-09
+
+From POLY-194's design and ruling (2026-12-09), for this issue's ruling to settle: (1) the design puts the schedule control in Settings, one per entity (the Principal's earlier request for "all the option selections for batch scheduled imports" in Settings), with a one-line summary and link on the Connections page; (2) the option sets differ: the design draws Every 2 hours / Every 6 hours / Daily / Off, the architect proposed Every 6 hours (default) / Every 12 hours / Daily / Off, leaving out 2 hours so the provider limit keeps room for Sync now. ARCH's floor is 2 hours.
