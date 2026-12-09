@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -49,3 +49,7 @@ From POLY-191 (Principal, 2026-12-06): a bank transaction of exactly 0.00 cannot
 ### @team-lead — 2026-12-06
 
 From POLY-191 (ruling addendum 13 and §6a): (1) nothing stores a row's position inside an import batch, so For review cannot show the bank's own order; a real adapter should set an import sequence column on raw_transaction at import (a migration on the import tables). (2) raw_transaction.memo is not sent to the review screens while the fake stores NULL; the designer places it in Bank details when a real feed fills it.
+
+### @team-lead — 2026-12-09
+
+From POLY-194's ruling (2026-12-09, `process/cairn/reviews/POLY-194/ruling.md` §10 S2): the fake source and the persona providers are linkable in every mode. Persona data in a production book is a product risk, not a security boundary. When this issue brings the first real provider, hide `fake*` providers outside development and staging (the registry is the one place to do it).
