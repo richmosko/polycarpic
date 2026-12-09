@@ -30,3 +30,18 @@ Every export of an entity's books carries the head of its hash chain, so the own
 ### @team-lead — 2026-12-08
 
 Feature started. Branch: `feature/poly-110-export-ledger-fingerprint`.
+
+### @team-lead — 2026-12-08
+
+Lead decisions before the ruling, under the Principal's delegation of 2026-12-07 (inputs: inventory 109380ca, security conditions f7a3aa99).
+
+- D1 (which tables): the list is derived from the catalog as every table with an `entity_id` column minus a named exclusion list with reasons, held two-way by a test (seceng S24, S25; the inventory's option b). Not the six tables that carry a `poly_purge` DELETE policy today: that reading leaves raw imports and drafts out, which PRD §5 requires. Criterion 4's "purgeable" is read this way.
+- Own-personal-data export (PRD §5, first half of the export requirement): out of this issue; a different code path.
+- O1, off-box verifier tool (a script the owner runs on two export files with no database): not built here; filed on POLY-189. This issue delivers S22 (1) to (3): the head in the file and on the page, every chained field in the file, and a test that the file's rows recompute its head. Reported to the Principal as reversible.
+- O3: S27's condition (the export covers attachment bytes wherever they are stored) is noted on POLY-195 now.
+- O4, operator alert on export (SECURITY §9): not built here; it stays with the other unbuilt §9 alerts.
+- O5: re-check is owner only, no step-up; it gets a matrix row.
+- O6: every other owner gets a notification row when an owner exports.
+- Receipt: no new table; the `export.completed` event is the receipt (S14, inventory point 7).
+
+NOT decided here, for the architect's ruling within the conditions: the file format, the snapshot marker's form (S13 binds it: deletes detected, no xmin comparison), the caps (file size, upload size, durations), the rate numbers if other than S28's, and who builds what.
