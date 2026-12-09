@@ -1,7 +1,7 @@
 ---
 id: POLY-110
 title: Export with ledger fingerprint
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-109, POLY-89, POLY-150, POLY-151, POLY-166]
@@ -9,7 +9,7 @@ assignee: null
 paths: [packages/ledger/**, packages/tenancy/**, packages/db/**, packages/auth/**, packages/mail/**, apps/web/**, apps/worker/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-110/**, .github/workflows/**, infra/ci/**, infra/backup/**, infra/postgres/gate-check.sql, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**]
 labels: [ledger, security]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/206
 created: 2026-11-08
 updated: 2026-12-08
 ---
@@ -61,3 +61,7 @@ NOT decided here: the file format (JSON Lines is admitted by A10), the caps, and
 ### @team-lead — 2026-12-08
 
 Lead decisions during the build (delegated loop), 2026-12-09. (1) Test seam for the export's caps (C3.1): the caps are an optional argument defaulting to exported constants (`EXPORT_LIMITS` in `apps/web/src/lib/api/export-stream.ts`; `buildExport`'s `{maxBytes, deadline}`), and the route passes none. Passed over: an environment variable, which would also be a way to raise the cap in production. (2) Routed, not decided by the lead: the drill list at 100 (ruling Addendum 3, which also found the `_91` trigger-order bug), no HTML-escaping in the plain-text mail (seceng Addendum E), the two new `app` tables as unlisted matrix entries (seceng Addendum F). (3) Filed from the Principal's question on fake data: POLY-201, POLY-202, POLY-203.
+
+### @team-lead — 2026-12-08
+
+PR opened: https://github.com/richmosko/polycarpic/pull/206. Awaiting Validate.
