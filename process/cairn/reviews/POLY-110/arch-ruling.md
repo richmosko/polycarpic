@@ -5,7 +5,7 @@
 - seceng's conditions S1–S31, with Addenda A (441777da) and B (5ea22d02), which hold where they differ;
 - seceng's Addendum C (4cc8e413), C1–C5, and its amendment to A8 (`recheck-books` active, relayed by the lead; seceng records it at its ruling review);
 - the lead's decisions at b2c4317b and 9eb6a881, and the lead's design picks;
-- the design at 5bd27f15: `docs/DESIGN/styled-screens/export.html` (its states by URL hash), `export-email.html`, DESIGN flow 5.18, and `design-notes.md`.
+- the design at **2ff3427d**: `docs/DESIGN/styled-screens/export.html`, whose 24 states are listed by URL hash in `js/export.js`; `export-email.html`; DESIGN flow 5.18; and `design-notes.md`.
 
 A claim tagged **(unmeasured)** names the test that measures it, and does not gate the build until it has been measured.
 
@@ -267,11 +267,13 @@ A claim tagged **(unmeasured)** names the test that measures it, and does not ga
 
 **Paths:** the lead widens POLY-110 to `infra/backup/**`, `apps/worker/**` and `packages/mail/**` when filing the build sub-issues.
 
-## R11 Drawn states → route and data source (design 5bd27f15)
-The base is 5bd27f15 plus three changes the lead picked and sent to the designer:
-1. `#check-too-large` comes out; its cases render `#check-unreadable`.
-2. The card gets a Drafts row and no Lots row.
-3. The file name carries the full entity UUID (R2).
+## R11 Drawn states → route and data source (design 2ff3427d)
+This walk was made against design 2ff3427d.
+- `js/export.js` lists 24 states, and each has a row below. `#locked` and `#locked-all` share one row. The owners' email (`export-email.html`) has a row of its own.
+- 2ff3427d draws the lead's three picks:
+  - no `#check-too-large` state: its cases render `#check-unreadable`;
+  - a Drafts row and no Lots row on the card;
+  - full-UUID file names (R2).
 
 | State (`export.html#…`) | Route | Data source / trigger |
 |---|---|---|
@@ -288,7 +290,7 @@ The base is 5bd27f15 plus three changes the lead picked and sent to the designer
 | `#failed` | `POST …/export` → `500`, or a stream error before any byte | rolled back; operator reference is the log line's request id (S30) |
 | `#too-big` | `POST …/export` → `422 export_too_large` | C3.2: the buffer passed 64 MiB while building; nothing sent |
 | `#dropped` | stream errored or cancelled after the first byte | rollback (S16, A5); no event, no mail |
-| `export-email.html#export`, `#empty` | worker mail kind `export_completed` | outbox payload (R5.4) plus `export_mail_actor` (R8a) |
+| `export-email.html` (an export, and no posted entries) | worker mail kind `export_completed` | outbox payload (R5.4) plus `export_mail_actor` (R8a) |
 | `#check-working` | `POST …/export/recheck` in flight | — |
 | `#check-ok` | `→ 200 {result:'unchanged', journal_number:n}` | `recheck_export`; "entries since" from `ledger.head()` |
 | `#check-changed` | `→ 200 {result:'changed', journal_number, code}` | a verifier code with the first breaking number, or `head_differs` with null (R7 table) |
