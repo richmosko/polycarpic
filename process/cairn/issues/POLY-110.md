@@ -57,3 +57,7 @@ Lead decisions after seceng's Addendum A (9fb689a0), under the Principal's deleg
 - Step-up is checked once, at the start, in the database (A5). Rate limits as A7. Matrix pins as A8.
 
 NOT decided here: the file format (JSON Lines is admitted by A10), the caps, and who builds what. Those are the ruling's.
+
+### @team-lead — 2026-12-08
+
+Lead decisions during the build (delegated loop), 2026-12-09. (1) Test seam for the export's caps (C3.1): the caps are an optional argument defaulting to exported constants (`EXPORT_LIMITS` in `apps/web/src/lib/api/export-stream.ts`; `buildExport`'s `{maxBytes, deadline}`), and the route passes none. Passed over: an environment variable, which would also be a way to raise the cap in production. (2) Routed, not decided by the lead: the drill list at 100 (ruling Addendum 3, which also found the `_91` trigger-order bug), no HTML-escaping in the plain-text mail (seceng Addendum E), the two new `app` tables as unlisted matrix entries (seceng Addendum F). (3) Filed from the Principal's question on fake data: POLY-201, POLY-202, POLY-203.

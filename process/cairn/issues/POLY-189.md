@@ -49,3 +49,7 @@ Follow-ups from POLY-109 (merged via PR #202), to batch here:
 ### @team-lead — 2026-12-08
 
 From POLY-110 (seceng O1): an off-box verifier. A script the owner runs on their own machine, with no database, that takes two export files and confirms the later file's entries 1 to n recompute the earlier file's chain head, from the public spec (`packages/ledger/chain/ENCODING.md`, `fields-v1.json`, `vectors.json`). Without it the check POLY-110 makes possible needs a programmer, and SECURITY R-1 is reduced only for an owner who can run the spec by hand. The in-app re-check is no evidence against the operator, who runs the box.
+
+### @team-lead — 2026-12-08
+
+From POLY-110 (seceng's optional idea, 2026-12-09), with the off-box verifier tool already noted here: the export page computes no hash, so it cannot tell the owner that a chosen file is the one a receipt describes. Hashing the file in the browser and comparing it with the receipt's SHA-256 would do that. Not built in POLY-110, where the re-check sends only the file's first line.
