@@ -18,19 +18,20 @@ afterAll(() => disconnect());
 const seq = (e: string): bigint => BigInt(writeSeq(db, e));
 const one = (s: string): string => sql(s, db).rows[0]![0]!;
 let n = 0;
-/** Run `statement` and assert A's sequence moved by exactly `by` and B's did not move. */
-function bumps(label: string, statement: string, by = 1n): void {
+/** Addendum 4 A4.1: run `statement`; A's sequence rose by at least 1 (or by exactly `exact` when given) and B's did not move. */
+function bumps(label: string, statement: string, exact?: bigint): void {
   const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
   sql(statement, db);
-  expect(seq(x.w.e) - a0, `${label}: A's sequence`).toBe(by);
+  if (exact === undefined) expect(seq(x.w.e) - a0, `${label}: A's sequence rose`).toBeGreaterThanOrEqual(1n);
+  else expect(seq(x.w.e) - a0, `${label}: A's sequence`).toBe(exact);
   expect(seq(x.b.e), `${label}: B's sequence is untouched`).toBe(b0);
 }
 
 /** The same for statements that need the owner's real session (draft, draft_line and rule stamp their actor). */
-async function bumpsAs(label: string, fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<unknown>, by = 1n): Promise<void> {
+async function bumpsAs(label: string, fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<unknown>): Promise<void> {
   const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
   await asUser(x.w.owner, (q) => fn(q));
-  expect(seq(x.w.e) - a0, `${label}: A's sequence`).toBe(by);
+  expect(seq(x.w.e) - a0, `${label}: A's sequence rose`).toBeGreaterThanOrEqual(1n);
   expect(seq(x.b.e), `${label}: B's sequence is untouched`).toBe(b0);
 }
 
@@ -127,10 +128,16 @@ describe('R4 each exported table: insert, update, delete bump once per statement
     bumps('update no rows', `UPDATE public.ledger_account SET name = name WHERE false`, 0n);
     bumps('delete no rows', `DELETE FROM public.rule WHERE id = '${crypto.randomUUID()}'`, 0n);
   });
-  it('a statement across two entities bumps both, once each', () => {
+  it('a statement across two entities bumps both (each at least once)', () => {
     const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
     sql(`UPDATE public.ledger_account SET name = name WHERE entity_id IN ('${x.w.e}', '${x.b.e}') AND number = '4'`, db);
-    expect([seq(x.w.e) - a0, seq(x.b.e) - b0]).toEqual([1n, 1n]);
+    expect([seq(x.w.e) - a0 >= 1n, seq(x.b.e) - b0 >= 1n]).toEqual([true, true]);
+  });
+  it('A4.1 one statement inserting three import_batch rows moves the sequence by exactly 1: statement-level, not row-level  [red: a row-level trigger moves it by 3]', () => {
+    bumps('three import_batch rows', `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to) VALUES
+      ('${w().e}', '${w().connection}', 'running', DATE '2027-01-01', DATE '2027-01-31'),
+      ('${w().e}', '${w().connection}', 'running', DATE '2027-02-01', DATE '2027-02-28'),
+      ('${w().e}', '${w().connection}', 'running', DATE '2027-03-01', DATE '2027-03-31')`, 1n);
   });
   it('the 14 tables are all covered above', () => {
     expect(EXPORT_TABLES).toHaveLength(14);

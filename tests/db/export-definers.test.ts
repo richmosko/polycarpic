@@ -216,12 +216,16 @@ describe('S17 / RV4 / pins: who may name what', () => {
     for (const t of ['entity_journal_counter', 'journal_chain']) expect(rows(`SELECT count(*) FROM pg_policies WHERE tablename = '${t}' AND cmd IN ('SELECT', 'ALL') AND 'poly_govern' = ANY (roles::text[])`)[0], t).not.toBe('0');
   });
   it('owners, definer mode and search_path: begin/complete poly_govern, recheck poly_verify, bump poly_journal, export_mail_actor poly_govern; all SECURITY DEFINER with search_path empty', () => {
-    const got = rows(`SELECT p.proname || ':' || pg_get_userbyid(p.proowner) || ':' || p.prosecdef::text || ':' || coalesce(array_to_string(p.proconfig, ','), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    const cfg = (f: string) => rows(`SELECT coalesce(array_to_string(ARRAY(SELECT c FROM unnest(p.proconfig) c ORDER BY 1), ','), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proname = '${f}'`)[0]!;
+    const verifyChainConfig = cfg('verify_chain'); // sorted, so the comparison is as a set
+    const got = rows(`SELECT p.proname || ':' || pg_get_userbyid(p.proowner) || ':' || p.prosecdef::text || ':' || coalesce(array_to_string(ARRAY(SELECT c FROM unnest(p.proconfig) c ORDER BY 1), ','), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'app' AND p.proname IN ('begin_export', 'complete_export', 'recheck_export', 'bump_write_seq', 'export_mail_actor') ORDER BY 1`);
     expect(got).toEqual([
       'begin_export:poly_govern:true:search_path=""', 'bump_write_seq:poly_journal:true:search_path=""', 'complete_export:poly_govern:true:search_path=""',
-      'export_mail_actor:poly_govern:true:search_path=""', 'recheck_export:poly_verify:true:search_path=""',
+      'export_mail_actor:poly_govern:true:search_path=""', 'recheck_export:poly_verify:true:' + verifyChainConfig,
     ]);
+    // Addendum 4 A4.2: recheck_export's settings equal verify_chain's, as a set, read live; all the others keep search_path alone
+    expect(verifyChainConfig.split(',').length, 'verify_chain carries more than search_path (the pin would be vacuous otherwise)').toBeGreaterThan(1);
   });
   it('EXECUTE: poly_app holds begin/complete/recheck; poly_worker alone holds export_mail_actor; no login role holds bump_write_seq; PUBLIC holds none', () => {
     const can = (role: string, f: string) => rows(`SELECT has_function_privilege('${role}', p.oid, 'EXECUTE')::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proname = '${f}'`)[0] === 'true';
