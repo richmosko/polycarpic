@@ -178,14 +178,8 @@ const exportedAt = (d: Date | string): string => {
   const x = typeof d === 'string' ? new Date(d) : d;
   return `${MONTHS[x.getUTCMonth()]} ${x.getUTCDate()}, ${x.getUTCFullYear()} at ${x.toISOString().slice(11, 16)} UTC`;
 };
-/** The exporter's display name, which the database has already stripped and cut (POLY-110 C1). The mail escapes it again and leaves out a name a client could link. */
-const escaped = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const exporterLabel = (o: { isExporter: boolean; exporterName: string | null }): string => {
-  if (o.isExporter) return 'You';
-  if (o.exporterName === null) return 'An owner';
-  const shown = mailedName(o.exporterName, 'Someone');
-  return shown.left || shown.name === '' ? 'An owner' : escaped(shown.name);
-};
+/** The exporter's display name, already stripped of control and bidi characters and cut at 64 characters by the database. Plain text: no escaping (addendum E). */
+const exporterLabel = (o: { isExporter: boolean; exporterName: string | null }): string => (o.isExporter ? 'You' : o.exporterName === null || o.exporterName === '' ? 'An owner' : o.exporterName);
 
 /**
  * POLY-110 (R8a, A4, C1): the owners' email when an export of the books is recorded, the exporter's own copy included. It is a copy of the ledger
