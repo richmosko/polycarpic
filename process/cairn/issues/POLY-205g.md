@@ -6,7 +6,7 @@ milestone: null
 parent: POLY-205
 blocked_by: []
 assignee: qa-engineer
-paths: [tests/**, apps/web/tests/**, apps/web/src/**/*.test.ts, packages/**/*.test.ts, packages/secrets/tests/**, apps/worker/src/**/*.test.ts, infra/ci/changes.mjs, process/cairn/reviews/POLY-205/**]
+paths: [tests/**, apps/web/tests/**, apps/web/src/**/*.test.ts, packages/**/*.test.ts, packages/secrets/tests/**, apps/worker/src/**/*.test.ts, infra/ci/changes.mjs, process/cairn/reviews/POLY-205/**, process/cairn/issues/POLY-205.md]
 stage: execute
 estimate.cost_usd: "50.00"
 estimate.gate_cycles: 4
