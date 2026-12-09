@@ -15,7 +15,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-194 (Connection management) merged 2026-12-09 via PR [#212](https://github.com/richmosko/polycarpic/pull/212) — ARCH 1.51.1, SECURITY 1.45.0, DESIGN 0.39.0, migrations 0045 and 0046; follow-ups on POLY-204, POLY-77, POLY-189, POLY-200 and POLY-188._
+- **Feature:** Provision the credential key pair
+- **Issue:** POLY-205 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-205-credential-key-pair`
+- **Started:** 2026-12-09
+- **Goal:** a deployment gets the credential key pair from the ops tool, the worker publishes its public keys and link refuses any other, and the page shows the switched-off state before MFA; then POLY-194's staging check passes on the box. Full tier.
+- **Status:** In Progress
+- **Just merged:** POLY-194 (Connection management) merged 2026-12-09 via PR [#212](https://github.com/richmosko/polycarpic/pull/212) — ARCH 1.51.1, SECURITY 1.45.0, DESIGN 0.39.0, migrations 0045 and 0046; follow-ups on POLY-204, POLY-77, POLY-189, POLY-200 and POLY-188.
 
 - **Previous:** POLY-185 (Web tidy-ups, with POLY-200's measurement) merged 2026-12-09 via PR [#211](https://github.com/richmosko/polycarpic/pull/211) — SECURITY 1.44.1; POLY-200 stays open (its measurement sits at the 1.25 limit; candidate fix noted on POLY-189).
 - **Next:** the next POLY-M2 loop on the Principal's word; each open issue's tier is in `process/cairn/milestones/POLY-M2.md` (loop tiers merged via PR [#208](https://github.com/richmosko/polycarpic/pull/208)).

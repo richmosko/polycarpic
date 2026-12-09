@@ -1,0 +1,36 @@
+---
+id: POLY-205
+title: Provision the credential key pair
+status: in-progress
+milestone: POLY-M2
+parent: null
+blocked_by: []
+assignee: devops-engineer
+labels: [security, infra]
+priority: P1
+pr: null
+created: 2026-12-09
+updated: 2026-12-09
+---
+
+Connecting a provider cannot work on any deployed box. The link route seals to the public key in `CREDENTIAL_PUBLIC_KEY_FILE` and answers 503 `link_unavailable` without it; no ops tooling provisions that file (`grep -rn CREDENTIAL_ infra` finds nothing), and the registry's `CREDENTIAL_KEYRING_FILE` is assigned to no service. Found on staging after POLY-194 merged (2026-12-09): the Principal completed the MFA step-up, the retry was refused, and the dialog returned to step 1. Read on the box: web's environment holds `APP_ENV`, `DATABASE_PASSWORD_FILE` and the two OAuth client-id files only; 47 migrations applied; no `provider_connection` row. Every test passes because the db harness and the e2e server give web a key.
+
+Decided by the Principal on 2026-12-09: build seceng's stronger check from POLY-64 (RC10d, RC10e in `process/cairn/reviews/POLY-64/security-review.md`; carried on POLY-77) in this issue. At start the worker publishes the public keys of its keyring through a worker-only definer into a table `poly_app` can read but not write, and link refuses a recipient not in that table. It closes the case where someone who can alter web's mounted file has credentials sealed to their own key and opens them later from a dump or backup.
+
+Also decided 2026-12-09: discovered accounts not tracked until the user chooses stays on POLY-204.
+
+## Acceptance criteria
+
+- [ ] The ops tool generates the credential key pair on the box, once per environment, without printing the private half; the keyring is mounted for the worker only and the public line for web only.
+- [ ] The worker loads the keyring at start and publishes its public keys; link refuses a public key the worker has not published, and the refusal is tested with a foreign key.
+- [ ] A deployment without the pair starts and stays healthy; the Connections page shows the switched-off state before any dialog or MFA step-up, for every role.
+- [ ] The link route answers the missing key before asking for a step-up.
+- [ ] The key pair is covered by backup and restore, or the runbook says how it is recreated and what that costs (every sealed grant re-made).
+- [ ] The staging check passes on the box: the pair provisioned, Persona 1 linked through the page, two accounts mapped, drafts in For review after the worker's poll; then one link unlinked and shown Unlinked. The check is written from what the box is provisioned with, each variable traced to where a deployment gets it.
+- [ ] INFRA, SECURITY and ARCH describe the pair, who holds which half, and rotation.
+
+## Comments
+
+### @team-lead — 2026-12-09
+
+Feature started. Branch: `feature/poly-205-credential-key-pair`. Full tier (security-heavy infra): plan by architect, seceng and devops-engineer; build by devops-engineer and backend-lead, with frontend-lead for the switched-off state; qa-engineer tests.
