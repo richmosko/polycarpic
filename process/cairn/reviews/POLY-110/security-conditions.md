@@ -256,3 +256,17 @@ Not carried from my early read of the architect's draft: everything on the write
 - **C5 Restore.** The sequence table is in the `pg_dump` (it is not excluded from the backup), so a dump restore keeps each entity's value, and a write after the restore bumps it and refuses guard 4. The test is one of these two:
   - dump, restore, write and check guard 4, in qa's container slot;
   - or the drill's restored copy shows the sequence rows equal to the source's.
+
+## Addendum D: the ruling's Addendum 1, items 8 to 10
+
+Items 8 to 10 of the ruling's Addendum 1 (319a21b4) are carried.
+
+- **D1 (item 10: three statement triggers per exported table, `_95_write_seq_ins`, `_upd` and `_del`).** The catalog test pins, for each trigger:
+  - its name;
+  - `tgenabled = 'A'`;
+  - its function;
+  - its `pg_trigger.tgtype`: AFTER, FOR EACH STATEMENT, and exactly the one event matching its suffix (INSERT for `_ins`, UPDATE for `_upd`, DELETE for `_del`).
+  The set of (table, suffix) pairs equals the export list × {ins, upd, del}, both ways.
+  Red first: a `_del` trigger created `AFTER UPDATE` fails the test.
+- **D2 (item 9) carries my RV2 condition.** The page shows `#done` only when the receipt's time equals the header's `exported_at`, and its `bytes` equals the byte count received. Both times are the export transaction's `now()`, in one UTC text form, compared as strings. Otherwise it shows `#dropped`.
+  Red test: export twice with no change between, fail the second export's commit, and the page shows `#dropped`, not the first export's receipt.
