@@ -25,8 +25,8 @@ CREATE POLICY entity_write_seq_journal_update ON app.entity_write_seq FOR UPDATE
 CREATE POLICY entity_write_seq_govern_select ON app.entity_write_seq FOR SELECT TO poly_govern USING (true);--> statement-breakpoint
 CREATE POLICY entity_write_seq_purge_select ON app.entity_write_seq FOR SELECT TO poly_purge USING (true);--> statement-breakpoint
 CREATE POLICY entity_write_seq_purge_delete ON app.entity_write_seq FOR DELETE TO poly_purge USING (true);--> statement-breakpoint
-CREATE TRIGGER entity_write_seq_no_truncate BEFORE TRUNCATE ON app.entity_write_seq FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
-ALTER TABLE app.entity_write_seq ENABLE ALWAYS TRIGGER entity_write_seq_no_truncate;--> statement-breakpoint
+CREATE TRIGGER entity_write_seq_91_no_truncate BEFORE TRUNCATE ON app.entity_write_seq FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+ALTER TABLE app.entity_write_seq ENABLE ALWAYS TRIGGER entity_write_seq_91_no_truncate;--> statement-breakpoint
 
 -- (2) poly_journal's two functions.
 SET ROLE poly_journal;--> statement-breakpoint
@@ -70,9 +70,9 @@ GRANT EXECUTE ON FUNCTION app.create_write_seq(), app.bump_write_seq() TO poly_o
 
 SET ROLE poly_owner;--> statement-breakpoint
 
-CREATE TRIGGER entity_91_write_seq AFTER INSERT ON public.entity
+CREATE TRIGGER entity_89_write_seq AFTER INSERT ON public.entity
   FOR EACH ROW EXECUTE FUNCTION app.create_write_seq();--> statement-breakpoint
-ALTER TABLE public.entity ENABLE ALWAYS TRIGGER entity_91_write_seq;--> statement-breakpoint
+ALTER TABLE public.entity ENABLE ALWAYS TRIGGER entity_89_write_seq;--> statement-breakpoint
 
 -- One trigger per exported table and event, ENABLE ALWAYS so a session in replica mode bumps too. The catalog test holds this list equal to
 -- the derived export list, both ways (B4).
