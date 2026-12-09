@@ -4,7 +4,7 @@
 import { sql, type JobTarget, type Tx } from '@poly/db';
 import type { Opener } from '@poly/secrets';
 import type { ImportAdapter, Range } from './adapter.ts';
-import { fakeAdapter } from './adapters.ts';
+import { fakeAdapter, personaAdapterFor } from './adapters.ts';
 import { canonicalAmount, dedupHash, normalizePayee } from './hash.ts';
 
 export type { Range } from './adapter.ts';
@@ -18,8 +18,10 @@ export interface IngestResult {
 type Row = Record<string, unknown>;
 
 /** The adapter for a provider id. A provider with no adapter here is refused, not skipped. */
-function adapterFor(provider: string, opener: Opener): ImportAdapter {
+export function adapterFor(provider: string, opener: Opener): ImportAdapter {
   if (provider === 'fake') return fakeAdapter(opener);
+  const persona = personaAdapterFor(provider, opener);
+  if (persona) return persona;
   throw new Error(`no import adapter for provider ${provider}`);
 }
 

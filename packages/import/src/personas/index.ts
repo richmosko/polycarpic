@@ -1,0 +1,36 @@
+// The persona adapters. Each persona is a full ImportAdapter keyed by its provider id; like `fake` it stores no credential.
+import type { Opener, Sealed } from '@poly/secrets';
+import type { ImportAdapter, ProviderAccountInfo, Range, RawTxn, ReportedBalance } from '../adapter.ts';
+import { balanceAt, generatePersonaRows } from './generate.ts';
+import { persona1 } from './persona-1.ts';
+import type { PersonaProfile } from './profile.ts';
+
+export type { PersonaProfile } from './profile.ts';
+export { generatePersonaRows, rowsOn } from './generate.ts';
+export { persona1 };
+
+/** Every registered persona, by provider id. */
+export const PERSONAS: Readonly<Record<string, PersonaProfile>> = { [persona1.id]: persona1 };
+
+export const personaAccounts = (profile: PersonaProfile): ProviderAccountInfo[] => profile.accounts.map((a) => ({ ref: a.ref, name: a.name, numberMask: a.numberMask }));
+
+export function personaAdapter(profile: PersonaProfile, _opener: Opener): ImportAdapter {
+  return {
+    id: profile.id,
+    capabilities: ['transactions', 'balances'],
+    connect: async () => null,
+    listAccounts: async () => personaAccounts(profile),
+    fetchTransactions: async (_cred: Sealed | null, accountRef: string, range: Range): Promise<RawTxn[]> => generatePersonaRows(profile, accountRef, range),
+    fetchBalances: async (_cred: Sealed | null, accountRef: string): Promise<ReportedBalance[]> => {
+      const b = balanceAt(profile, accountRef);
+      return [{ providerAccountRef: accountRef, asOf: b.asOf, amount: b.amount, currency: 'USD' }];
+    },
+    revoke: async () => {},
+  };
+}
+
+/** The adapter for a persona provider id, or null when none is registered. */
+export function personaAdapterFor(provider: string, opener: Opener): ImportAdapter | null {
+  const profile = Object.hasOwn(PERSONAS, provider) ? PERSONAS[provider] : undefined;
+  return profile ? personaAdapter(profile, opener) : null;
+}

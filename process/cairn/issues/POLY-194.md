@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 The screens and jobs for managing a provider connection: the connect dialog (discover the provider's accounts, map each to a custodial account), unlink (enqueues a revoke job: the worker revokes at the provider, then deletes the row, ARCH §3.1), Sync now, and the per-entity import schedule (`entity_import_settings`). POLY-64 builds the server-side link and mapping path for the fake source; this issue builds what the user sees and the rest. Found as unhomed scope by the architect's split review on 2026-12-06.
@@ -37,3 +37,11 @@ Carried from POLY-64 (seceng, `process/cairn/reviews/POLY-64/security-review.md`
 ### @team-lead — 2026-12-06
 
 Carried from POLY-64's architect build review (`process/cairn/reviews/POLY-64/arch-build-review.md` @ 3cd36de8, advisory 2). Deleting a connection is refused once it has raw rows: `raw_transaction_account_fk`, `raw_transaction_batch_fk` and `import_batch_connection_fk` are NO ACTION, while `provider_account` and `job_grant` cascade. Unlink must decide what happens to imported rows: keep them and stop the connection, or remove them.
+
+### @team-lead — 2026-12-09
+
+From POLY-201 (2026-12-09). (1) Criterion moved here: staging is populated by linking persona 1 (`fake-persona-1`) through the connect screen, and one poll lands a month of rows in For review. (2) The link route accepts `fake` only (`linkBody` in `apps/web/src/lib/api/schemas.ts`); this issue widens it to the registered persona ids. (3) `provider_connection_no_credential_check` names `fake` alone, so the database does not refuse a credential on a persona connection; widen it to every fake id in this issue's migration.
+
+### @team-lead — 2026-12-09
+
+From POLY-201 (2026-12-09), added: `linkFake` takes no provider argument yet; this issue adds it with the route change (insert the named adapter's accounts, carry the same id in the seal binding) and tests it through the route.
