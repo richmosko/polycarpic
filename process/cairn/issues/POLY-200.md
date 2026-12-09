@@ -10,7 +10,7 @@ labels: [auth, security]
 priority: P3
 pr: null
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 Follow-ups from POLY-166 (the per-entity MFA lock), grouped so that they cost one loop. Sources: `process/cairn/reviews/POLY-166/` (ruling.md with addenda 1 to 6, seceng-conditions.md A1 and L8, ruling-review.md, hot-path.md).
@@ -24,3 +24,9 @@ Follow-ups from POLY-166 (the per-entity MFA lock), grouped so that they cost on
 - [ ] Staging is read once for an account with a pending reset and no own Person (Addendum 4: accounts from before POLY-152 that never made a web request); the fix is in, this confirms none was stranded.
 
 Settled by the Principal on 2026-12-08, no work: a reset member sees a count and no names, and a pending reset keeps the full hold (`process/DECISIONS.md`, 2026-12-08).
+
+## Comments
+
+### @team-lead — 2026-12-09
+
+Second criterion, measured in POLY-185's loop (2026-12-09; `process/cairn/reviews/POLY-200/hot-path.md` @ 26109f3f, qa-engineer). The 200-line post under the lock against before it: 1.270 (three rounds) and 1.245 (five rounds); per round 1.216 to 1.282, four over 1.25 and four under; all eight rounds' middle 1.250. Verdict: at the limit within the spread, about 5 ms on a 20 ms post on the Mac Mini. POLY-110's triggers add nothing measurable (head against 0043: 0.991 and 1.006). No change was made to `app.has_role` or any policy. The criterion stays unticked: it is not over, and it has no headroom. The lead's recommendation, for the Principal at that loop's start: build the once-per-statement form (`app.role_entities`) for the per-row journal policies in the ledger follow-ups loop (POLY-189 with POLY-190, Full tier), with this record as the before-measurement.

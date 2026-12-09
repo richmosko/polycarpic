@@ -11,7 +11,7 @@ labels: [db, security]
 priority: null
 pr: null
 created: 2026-11-08
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 A sole owner's whole-entity purge through app.purge_entity (poly_purge) with its guards in order (ARCH §3.4; SECURITY §4.5, OQ-4, OQ-23), and the purge of an entity that holds units on other cap tables (ARCH §3.4b, A-19, OQ-33): the id-only tombstone, the former-holder notice and label, and the split read rule.
@@ -44,3 +44,7 @@ From POLY-191 (seceng D7, architect inventory C3 and D11; 2026-12-06): the impor
 ### @team-lead — 2026-12-08
 
 From POLY-110 (seceng Addendum J, 2026-12-09), a condition on purge guard 4. The per-entity write sequence `app.entity_write_seq` shipped by POLY-110 can only be raised by the code that exists, but nothing in the database stops it being lowered: its UPDATE policy for `poly_journal` is `WITH CHECK (true)`, so a `poly_journal` function could set `seq` back to an old marker. None does. Before the purge relies on "the marker has not changed since the export", add a forward-only guard (a trigger refusing an UPDATE where the new `seq` is not above the old), with its red test. POLY-110 only records the marker in the export receipt; nothing decides from it until this issue.
+
+### @team-lead — 2026-12-09
+
+From POLY-110's hand-offs (architect's snapshot-marker paper, constraint 4; placed at the 2026-12-09 temp sweep, unmeasured). Only some of the purge's listed tables have a foreign key to `entity` (raw_transaction, draft and rule do not). A concurrent write to one of those is not blocked by the entity row's `FOR UPDATE`; guard 8's zero-rows assertion is what catches it. POLY-110's ruling rests guard 4 on that lock (`process/cairn/reviews/POLY-110/arch-ruling.md`, "under the entity's `FOR UPDATE` lock"), so this issue's ruling checks the no-FK tables against the migrations and tests a concurrent write to each.

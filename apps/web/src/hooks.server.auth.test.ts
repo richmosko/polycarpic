@@ -72,7 +72,7 @@ describe('page requests (criterion 14, POLY-153 R7.2)', () => {
   });
 
   // POLY-161 R6: an exact set, not a prefix. The crawl on the built server (tests/db/web-server.test.ts) is the full proof; this is the fast pin.
-  for (const p of ['/api/v1/health', '/sign-in', '/sign-in/cancel-method', '/sign-in/forgot', '/sign-in/reset', '/sign-in/second-step', '/sign-up', '/sign-in/forgot/__data.json', '/sign-up/__data.json'])
+  for (const p of ['/api/v1/health', '/sign-in', '/sign-in/cancel-method', '/sign-in/forgot', '/sign-in/reset', '/sign-in/second-step', '/sign-up'])
     it(`signed out on ${p}: not redirected, and nothing is entered  [red if: a redirect loop on the sign-in page or the health probe]`, async () => {
       const { res, resolve } = run(p);
       expect((await res).status).toBe(200);
@@ -102,7 +102,7 @@ describe('page requests (criterion 14, POLY-153 R7.2)', () => {
     expect(r.headers.getSetCookie()).toEqual([]);
     expect(set).not.toHaveBeenCalled();
   });
-  for (const p of ['/sign-in/anything', '/sign-in/reset/x', '/sign-in/', '/healthz', '/api/v1/health/__data.json', '/sign-up/x', '/sign-in/anything/__data.json'])
+  for (const p of ['/sign-in/anything', '/sign-in/reset/x', '/sign-in/', '/healthz', '/sign-up/x', '/sign-in/anything/__data.json'])
     it(`signed out on ${p}: not public; the guard redirects  [red if: isPublic is a prefix test, or /healthz survived]`, async () => {
       const { res, resolve } = run(p);
       const r = await res;

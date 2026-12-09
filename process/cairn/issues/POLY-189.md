@@ -57,3 +57,11 @@ From POLY-110 (seceng's optional idea, 2026-12-09), with the off-box verifier to
 ### @team-lead — 2026-12-09
 
 From POLY-110 (merged 2026-12-09, PR #206), four export follow-ups. (1) Measure the peak memory of one cap-size (64 MiB) export in the real web image under staging's 384m limit, one 500-row FETCH batch included (seceng BR-1, BR-5; qa measured +119 MiB for a 54.9 MiB file on the Mac only); if under 64 MiB is left, lower the byte cap or raise the container limit. The harness has no step that runs the built image under a memory limit. (2) A connection wait before the export's callback runs is outside the 120 s timer, so the one export slot stays taken and later exports get 429 until it clears (seceng's BR-1 closing review; fails closed). (3) BR-2: widen the exporter-name strip in the owners' mail (\p{Cc}, U+2028/9, U+061C). (4) BR-3: a matrix definer deny cell should need an error, not zero rows. Also unmeasured (architect M2): a deadlock between two transactions writing two entities in opposite order; no such writer exists today.
+
+### @team-lead — 2026-12-09
+
+Pointer (2026-12-09 temp sweep): the POLY-110 measurement harness this issue's first follow-up repeats is experiment code, kept untracked in the main checkout at `temp/poly-110-measure/` (`measure.tmp.test.ts.txt`, `measure.txt`, `measure-run.txt`), held until this issue is built.
+
+### @team-lead — 2026-12-09
+
+From POLY-200's measurement (2026-12-09, `process/cairn/reviews/POLY-200/hot-path.md`): the 200-line journal post under the MFA lock sits at the 1.25 limit (1.245 to 1.270, no headroom). Candidate for this loop, on the Principal's word at its start: the per-row journal policies that call `app.has_role` take the once-per-statement form `audit_event_select` uses (`app.role_entities`), measured before and after with the same harness (`temp/poly-166-handoffs/qa-166/poly-166-bench/` in the main checkout; three arms).

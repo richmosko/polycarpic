@@ -105,8 +105,8 @@
           <div class={resultBody}>
             <p>Recomputed now, the ledger fingerprint at {n(a)} is the one in this file{when ? `, exported ${when}` : ''}.</p>
             {#if seen.hash}
-              <div class="grid grid-cols-[max-content_1fr_max-content] items-center gap-x-3 gap-y-1.5 text-[13px]">
-                <span class="{sub} text-xs">In the file</span><span class="font-mono text-[13px] [overflow-wrap:anywhere]" title={hashSpaced(seen.hash)}>{hashShort(seen.hash)}</span>
+              <div class="grid grid-cols-[max-content_1fr_max-content] items-center gap-x-3 gap-y-1.5 text-[13px] max-md:grid-cols-[1fr_max-content]">
+                <span class="{sub} text-xs max-md:col-span-full max-md:mt-1">In the file</span><span class="font-mono text-[13px] [overflow-wrap:anywhere]" title={hashSpaced(seen.hash)}>{hashShort(seen.hash)}</span>
                 <span class="bg-[color-mix(in_srgb,var(--positive)_14%,var(--card))] text-positive inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"><Icon name="check" class="size-3" />Match</span>
               </div>
             {/if}
@@ -123,8 +123,8 @@
               <p>Recomputed now, the ledger fingerprint at {seen.number ? jeId(seen.number) : n(a)} isn’t the one in this file. The ledger’s chain first breaks at <span class="font-mono">{jeId(a.journal_number)}</span>: an entry there or after it was changed or removed, or the fingerprint in this file was edited.</p>
             {/if}
             {#if seen.hash}
-              <div class="grid grid-cols-[max-content_1fr_max-content] items-center gap-x-3 gap-y-1.5 text-[13px]">
-                <span class="{sub} text-xs">In the file</span><span class="font-mono text-[13px] [overflow-wrap:anywhere]" title={hashSpaced(seen.hash)}>{hashShort(seen.hash)}</span>
+              <div class="grid grid-cols-[max-content_1fr_max-content] items-center gap-x-3 gap-y-1.5 text-[13px] max-md:grid-cols-[1fr_max-content]">
+                <span class="{sub} text-xs max-md:col-span-full max-md:mt-1">In the file</span><span class="font-mono text-[13px] [overflow-wrap:anywhere]" title={hashSpaced(seen.hash)}>{hashShort(seen.hash)}</span>
                 <span class="bg-[color-mix(in_srgb,var(--destructive)_14%,var(--card))] text-destructive inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"><Icon name="circle-x" class="size-3" />Differs</span>
               </div>
             {/if}

@@ -2,7 +2,8 @@
   // POLY-110: Settings › Export (DESIGN flow 5.18). The page drives the download: a fetch whose stream is read for the header and the record count, then
   // saved as a Blob only after the receipt read afterwards matches this download (same time, same byte count). The page computes no hash (RV7).
   import { invalidateAll } from '$app/navigation';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { claimReturn } from '../../../lib/auth/reauth-return';
   import { openSetUp } from '../../../lib/second-step/locked.svelte';
   import ConfirmItsYou from '../../../lib/second-step/ConfirmItsYou.svelte';
   import SecondStepSetup from '../../../lib/second-step/SecondStepSetup.svelte';
@@ -35,6 +36,9 @@
     controller?.abort();
     controller = null;
   };
+  // A return from "Sign in again" lands here holding the page-only item; nothing to reopen, so it is just cleared.
+  onMount(() => void claimReturn('export'));
+
   onDestroy(drop);
   // A different entity's page starts clean: nothing of one entity's export stays on screen for another.
   let shown = $state('');
@@ -250,6 +254,8 @@
     hasApp={data.secondStep.hasApp}
     hasPasskey={data.secondStep.hasPasskey}
     returnFocus={() => opener}
+    returnTo={{ key: 'export', entity: data.entity.id }}
+    comeBack="You come back to the export to finish"
     onconfirmed={afterCheck}
     onclose={closeDialog}
   />

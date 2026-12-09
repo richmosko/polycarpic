@@ -97,8 +97,8 @@ async function refusals<T>(work: Promise<T>): Promise<T> {
 
 /** The entities the signed-in user holds a role on, their own Person first (POLY-129 R2). */
 export const listMyEntities = (handle: string): Promise<EntitySummary[]> => withSession(handle, (tx) => entitiesOf(tx));
-/** Every member row the signed-in user may see, across their entities. */
-export const myEntityMembers = (handle: string): Promise<EntityMember[]> => withSession(handle, (tx) => membersOf(tx));
+/** Every member row the signed-in user may see, across their entities, or of one entity (a uuid) when given. */
+export const myEntityMembers = (handle: string, entityId?: string): Promise<EntityMember[]> => withSession(handle, (tx) => membersOf(tx, entityId));
 /** The switcher's list and the member rows behind the avatar cluster, in one session (POLY-133 R2). */
 export const myShell = (handle: string): Promise<{ entities: EntitySummary[]; members: EntityMember[] }> =>
   withSession(handle, async (tx) => ({ entities: await entitiesOf(tx), members: await membersOf(tx) }));
