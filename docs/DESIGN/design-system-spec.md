@@ -326,7 +326,8 @@ This is not a header in any surface sense (see § Layout & shell). "Top row" des
 | Dashboard | Refresh |
 | Transactions | Sync Transactions, New entry |
 | General Ledger (tree + register) | Export |
-| Custodial Accounts | Sync, New provider item |
+| Custodial Accounts | Sync |
+| Custodial Accounts › Connections | *(none: New connection is a button on the page, and each connection's actions are on its card)* |
 | Allocation | *(none specified yet — target editing opens from the gear on the Actual vs. target card)* |
 | Reports | *(none specified yet)* |
 | Entities | *(none specified yet — "+ Invite member" stays inline per-row)* |
@@ -477,7 +478,7 @@ The heading is the message, not a repeat of the top-row title; this is the one p
 | 1 | **Dashboard** | — | Cross-cutting summary — net worth, cash flow, tax, allocation snapshot. |
 | 2 | **Transactions** | transactions and import status | The time-ordered transaction feed: one `Tabs` row in urgency order — Exceptions, For review, Posted — one stage visible at a time, each tab carrying a **count badge** so every stage's load stays visible while another is open. It opens on For review, the bank-feed review/match inbox (see § Transactions workflow); a non-zero Exceptions count does not take the default, its badge turns `destructive-soft` instead. An **account filter** at the right end of the tab row scopes all three at once, badges included; the sidebar lands on **All Transactions** (every custodial account), and the popover lists the custodial accounts as Custodial Accounts names them. Every row carries a muted **source line** under the payee — `landmark` icon + `<account> · <institution> via <provider>`, or `pen-line` icon + "Manual entry" — omitted where it only repeats the filter; with one account selected, Posted shows only the rows whose own leg posts to it. Row Date is the transaction date, never the time an entry was logged. Posted is transaction-scoped: every posted transaction is a row and carries its entry's Journal ID; an entry built from several transactions appears as several rows with one ID; the GL Journal entries card is the entry-grained view (§ Transactions workflow). Posted rows lead with the **Journal ID** (§ General Ledger: tree & register), which opens the **journal entry popover**. Import stats/status and the Sync Transactions / New entry actions live here; there is no separate "Import" item. Not the chart of accounts; see General Ledger for that. |
 | 3 | **General Ledger** | the GL side of accounts | One `Tabs` row at the top of the content shows one section at a time: **Chart of accounts**, **Balance sheet map**, **Journal entries**. It opens to the chart-of-accounts **tree** (category → nature class → custodian sub-account, balances, a custodial marker naming the physical account behind a sub-account). Clicking an account opens that account's **register** — a separate page, breadcrumbed back to the tree — showing every line that hit it, in date order, with a running balance; each line expands to its full journal entry, and its Journal ID links to the GL card. The **Journal entries** tab lists every posted entry header for the entity by date, with page size, date range and sort. The register is account-scoped and running-balance-shaped; Transactions is transaction-scoped and time-ordered — genuinely different questions, not two views of one screen. |
-| 4 | **Custodial Accounts** | the physical side of accounts, and securities | The physical-account view — one card per account, grouped by Institution or Account type, each showing **market value (EOD prices), book value (GL cost basis) and cash balance side by side, left to right, with Unrealized**, plus reconciliation status against the GL; a totals card sums the three figures across accounts. Each account that holds securities has a **lots sub-card**: a pull-down per security showing its lots and short/long/total current gain or loss, summed per security and per account. New custodial accounts and provider links are created via a New provider item dialog on this screen (aggregator, manual, or file-import source type; a discovered-account mapping step; token refresh; unlink, with the ≤24h revocation-lag note on the Vercel target). Link health (expired token, lost access, stale) shows as a badge on the card and a banner on Transactions. Sync here pulls positions and balances. |
+| 4 | **Custodial Accounts** | the physical side of accounts, and securities | The physical-account view — one card per account, grouped by Institution or Account type, each showing **market value (EOD prices), book value (GL cost basis) and cash balance side by side, left to right, with Unrealized**, plus reconciliation status against the GL; a totals card sums the three figures across accounts. Each account that holds securities has a **lots sub-card**: a pull-down per security showing its lots and short/long/total current gain or loss, summed per security and per account. Provider connections are made, synced and unlinked on Connections, a section of this screen (§ Custodial Accounts: lots & provider setup). Link health (expired token, lost access, stale) shows as a badge on the card and a banner on Transactions. Sync here pulls positions and balances. |
 | 5 | **Allocation** | allocation vs. target | A dedicated actual-vs-target page. |
 | 6 | **Tax** | the tax liability view | Per entity and jurisdiction: pending liability, the safe-harbor gap and its status tier, next due date, the custodial prepaid-tax account, the year's installment timeline, and the "Post your payment" action (never "Pay"). The Dashboard's Pending tax liability card links here (§ Allocation, Reports & Settings → Tax; flow 5.4). |
 | 7 | **Reports** | — | Balance Sheet, Income Statement, Cash Flow — the Dashboard's empty-state pattern (§ Component inventory) until POLY-M5 ships statements. |
@@ -788,16 +789,16 @@ A cash-only account shows the same row with the three figures equal and a `$0.00
 - The security's own row shows its summed book/market/gain across all its lots.
 - The account's lots sub-card totals short, long, and total unrealized gain/loss across every security; the total equals the card's Unrealized figure. There is no separate book-vs-market chart.
 
-**The New provider item dialog:**
-- **Source type**, chosen first: aggregator (Plaid/SimpleFIN/fake), a manual account (no live link), or an imported file (CSV/OFX).
-- **Discovered-account mapping** (aggregator path only): a provider item can surface several accounts at once (e.g. a bank's checking + savings); each discovered account maps to an existing or new custodial account — a provider item is a first-class record that owns its discovered accounts (ARCH §3 data-model note), not folded directly into one custodial account.
-- **Token refresh** and **unlink** live in the same dialog. Unlink states the revocation lag explicitly on the Vercel deployment target: access may persist up to 24h after unlinking.
-- **Sync** (on Custodial Accounts, with a Sync Transactions counterpart on Transactions) pulls **both** balances and positions here — not transactions-only, which is what Sync means on Transactions.
-- **Import file** is the manual/file-source counterpart to Sync — same place, different action, for an account with no live aggregator link.
+**Connections** live on their own page, Custodial Accounts › Connections, reached by the section row **Accounts · Connections** under the top bar (`styled-screens/connections.html`; rules and words in `index.html` flow 5.19):
+- One card per connection: the provider, "Linked <date> by <who>", one state badge (Connected, Syncing, Needs attention, Last sync failed, Unlinking), the last sync and its result with a link to For review, and each provider account with the custodial account it imports into, or **Not tracked**. Sync now, Change accounts… and Unlink… close the card.
+- **New connection** is a two-step dialog: choose a provider (radio cards grouped Banks, cards and brokerages · Files · Test data; a search field past six), then choose where each account goes. Connecting and unlinking ask for Confirm it's you.
+- **Unlink** says what happens before it runs: access is revoked at the provider, what was imported stays in the books, future imports stop. The card shows Unlinking while the worker revokes, then goes.
+- The **import schedule** is one per-entity select in Settings (Every 2 hours, Every 6 hours, Daily, Off); Connections states it in one line under the cards and links there.
+- **Sync** on this page (the More menu) also pulls balances and positions, not only transactions; **Import file** is its counterpart for an account with no live connection.
 
 **Link health** (expired token, lost access, stale) is a badge on the custodial-account card here, and a banner at the top of Transactions — one state, shown in both places a user would reasonably look for it.
 
-**Permissions:** New provider item, token refresh, unlink, and Sync/Import file are Manager/Owner actions — a Viewer sees none of them (same posture as Transactions' posting actions, ARCH §2.4 permissions table).
+**Permissions:** New connection, Change accounts, Unlink, Sync now and the import schedule are Manager/Owner actions, and a manager acts only on connections they linked; a Viewer sees none of them (same posture as Transactions' posting actions, ARCH §2.4 permissions table).
 
 **The number mask.** On every card, the account's name is followed by its mask, `··` and the last 4 in `--font-mono`, regular weight, at `--muted-foreground` (`··4821`), whenever one is on file; an account with none (a wallet, a manual account entered without a number) shows none. The derived GL sub-account names carry the mask by a different rule, only when one institution holds two of a type (§ General Ledger: tree & register). The mask is the only part of an account number any page shows, to every role; no page has a field for the full number, and a form that takes the mask takes exactly 4 characters, labelled for the last 4.
 
@@ -806,11 +807,11 @@ A cash-only account shows the same row with the three figures equal and a `$0.00
 - **No prices** (no price feed or no lots for the account's holdings): all four figures stay, so the card keeps one shape when prices arrive. An account holding only cash shows market value = book value = cash and a `$0.00` Unrealized. An account holding anything but cash (any non-cash nature-class sub-account with a balance) shows a dash for market value and Unrealized, and so does any group header or total that includes one. The totals card then adds the line "Prices are not available yet, so market value and Unrealized show only for accounts that hold cash alone.", and its owed line ends "net book value". Book value and cash are ledger figures and always show. With no asset account at all (an entity holding only credit cards), the totals card's four figures are `$0.00`, since nothing is missing a price, and it carries no prices line; its owed line reads "Assets only. Owed on credit cards −$1,204.00, net −$1,204.00." With no market value anywhere, institutions sort by book value, largest first.
 - **A credit card** reads the same with or without badges: market and book value show what is owed as a negative, cash and Unrealized a dash.
 
-**An entity with no custodial accounts.** The totals card keeps its chrome and title, "All custodial accounts", with no count, no figures, no group-by toggle and no groups. One `.empty-state` paragraph: "No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash." For an owner or manager, while the page has no create control, it ends "Adding accounts from this page is not set up yet." (the empty-state convention: no milestone, no button). For a viewer it ends "An owner or manager of this entity adds them." When the New provider item dialog exists, the owner's and manager's sentence becomes the way to it.
+**An entity with no custodial accounts.** The totals card keeps its chrome and title, "All custodial accounts", with no count, no figures, no group-by toggle and no groups. One `.empty-state` paragraph: "No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash." For an owner or manager, while the page has no create control, it ends "Adding accounts from this page is not set up yet." (the empty-state convention: no milestone, no button). For a viewer it ends "An owner or manager of this entity adds them." When creating custodial accounts exists, the owner's and manager's sentence becomes the way to it.
 
 **The viewer's page** is the same page with no More menu: every action on Custodial Accounts lives there, and the More control renders only when the page has an action (§ Header). Card details and lots still open, read-only. A page with no action built shows every role the viewer's page.
 
-See `styled-screens/custodial-accounts.html`: two cards are open, Primary Checking for reconciliation and Brokerage for its lots sub-card with one security pulled down, and the provider-item dialog is shown open below the cards as the reference. The URL hash selects the other states: `#empty`, `#empty-viewer`, `#no-prices` and `#viewer`; `?dark` renders any of them dark.
+See `styled-screens/custodial-accounts.html`: two cards are open, Primary Checking for reconciliation and Brokerage for its lots sub-card with one security pulled down, and the section row leads to Connections. The URL hash selects the other states: `#empty`, `#empty-viewer`, `#no-prices` and `#viewer`; `?dark` renders any of them dark.
 
 ---
 
@@ -1018,7 +1019,7 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | **Segmented bar + legend** (custom, tokens-driven) | Allocation actual-vs-target, Assets/Liabilities summary — direct Monarch pattern |
 | **Badge** | Entity/account/transaction/role badges, safe-harbor status pill, link-health badge, Origin-style signed-% pill on ticker/delta rows |
 | **Tabs** | Entity switcher, nominal-vs-inflation-adjusted toggle on time-series views (Dashboard net-worth chart, Reports; never Allocation), Totals/Percent toggle (Monarch pattern), the Gross / Economic toggle on parent views (POLY-1.1), Reports' statement switcher, Tax's jurisdictions, General Ledger's three sections, Custodial Accounts' group-by toggle, Transactions' three stages with count badges (`.tab` + `badge-sm`: `secondary`, `destructive-soft` on Exceptions when non-zero). General Ledger and Custodial Accounts are two nav items, never a tab pair |
-| **Sheet / Dialog** | Transaction detail drawer; new-entity/membership dialog; provider-item dialog (Custodial Accounts) |
+| **Sheet / Dialog** | Transaction detail drawer; new-entity/membership dialog; the New connection dialog and the Unlink confirmation (Custodial Accounts › Connections) |
 | **Dialog, near-full-screen** | The journal-entry modal (header + legs) — manual "+ New entry", "Correct entry", Split, Group into 1 entry and the review of an imported draft all reuse this one modal |
 | **Select / Combobox** | Category, tax-treatment tag, jurisdiction pickers; the suggested-offset-leg search dropdown (review dialog); per-card "show N" limit selector; Journal entries sort selector |
 | **Popover + Range Calendar** | Journal entries date range: presets plus one month grid, opened from a select-like trigger |
@@ -1067,7 +1068,7 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | Avatar popover: Log out | `log-out` | Always last, `--destructive`-styled |
 | "More" menu: Refresh (Dashboard) | `refresh-cw` | |
 | "More" menu: Sync (Transactions, Custodial Accounts) | `refresh-cw` | Same icon as Refresh — both are "pull fresh data," same verb |
-| "More" menu: New entry / New provider item | `plus` | |
+| "More" menu: New entry; Connections: New connection | `plus` | |
 | "More" menu: Export (General Ledger) | `download` | |
 | Locked leg indicator (review dialog, Split grid) | `lock` | § Transactions workflow |
 | Correct entry / edit account (inline) | `pencil` | |
@@ -1079,8 +1080,11 @@ Map to shadcn-svelte's shipped components; install via `bunx shadcn-svelte@lates
 | Journal entries date range trigger | `calendar` | |
 | Custodial cross-reference badge (GL tree, register) | `landmark` | Same glyph as the Custodial Accounts nav item |
 | GL account badge (register) | `book-text` | Same glyph as the General Ledger nav item |
-| Provider dialog: Refresh token | `key` | |
-| Provider dialog: Unlink | `link-2-off` | `--destructive` text |
+| Connections: Sync now | `refresh-cw` | Also the Syncing badge |
+| Connections: Unlink | `link-2-off` | `--destructive` text; also the Unlinking badge |
+| Connections: aggregator, bank or broker provider | `landmark` | |
+| Connections: test-data provider | `flask-conical` | |
+| Connections: file provider | `file` | |
 | Entities: Invite member | `user-plus` | |
 | Entities: Create entity | `plus` | |
 | Entities: Edit cap table | `pencil` | |
@@ -1163,7 +1167,7 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Allocation current-allocation map | **LayerChart** `Treemap` | The balance sheet map's component with a class header strip; tiling and label options unverified, as there |
 | Allocation holdings popover | **Popover** + **Collapsible** + **Badge** | Read-only; reuses the lots sub-card. `Dialog` below `md` |
 | Allocation target editor | **Popover** + **Input** + **Badge** + **Button** | A form anchored to the gear; non-modal, so the bars stay readable. `Dialog` below `md` |
-| Provider-item dialog | **Dialog**, **Tabs** (source-type picker), **Select** (account mapping) | Composed from three existing primitives, no custom chrome |
+| New connection dialog | **Dialog**, **RadioGroup** (provider cards, the role-choice idiom), **Input** (provider search, past six providers), **Select** (account mapping) | Composed from existing primitives, no custom chrome |
 | Tabs (nominal/real toggle on time-series views, Totals/Percent, Reports statements, Tax jurisdictions, General Ledger sections, Transactions stages) | **Tabs** | Direct reuse |
 | Transaction detail drawer | **Sheet** | Direct reuse |
 | Select / Combobox (category, tax-treatment, jurisdiction) | **Select**, **Combobox** | Direct reuse |
@@ -1190,7 +1194,8 @@ Every icon in use is named above. Add a row whenever a new control lands, rather
 | Transactions: review and post imported drafts | `import-review.html` | sidebar; phone at 390px; `?dark` for dark | states `#for-review`, `#loading`, `#empty-new`, `#caught-up`, `#selected`, `#selected-mixed`, `#group-over-cap`, `#post-many`, `#post-many-stopped`, `#bulk-result`, `#review-pass`, `#bank-details`, `#rule-override`, `#rule-remove`, `#gate-fail`, `#create-rule`, `#split`, `#out-of-balance`, `#mixed-sides`, `#group`, `#posting`, `#posted`, `#refused`, `#viewer`, `#viewer-dialog`, `#posted-tab`, `#posted-tab-viewer` |
 | General Ledger | `general-ledger.html` | sidebar | three tabs, expanded Journal entries row, date range popover |
 | Account register | `account-register.html` | sidebar (multi-crumb) | expanded register line |
-| Custodial Accounts | `custodial-accounts.html` | sidebar | group-by toggle (Institution on, Account type headers as a reference), card details (Primary Checking and Brokerage open, the rest collapsed), lots sub-card (AAPL pulled down), provider-item dialog; by hash: `#empty`, `#empty-viewer`, `#no-prices`, `#viewer` |
+| Custodial Accounts | `custodial-accounts.html` | sidebar | group-by toggle (Institution on, Account type headers as a reference), card details (Primary Checking and Brokerage open, the rest collapsed), lots sub-card (AAPL pulled down), the section row to Connections; by hash: `#empty`, `#empty-viewer`, `#no-prices`, `#viewer` |
+| Custodial Accounts › Connections | `connections.html` | sidebar; phone at 390px; `?dark` for dark | states `#list`, `#viewer`, `#loading`, `#empty`, `#empty-viewer`, `#connect-provider`, `#connect-many`, `#step-up`, `#connect-discovering`, `#connect-map`, `#connect-saving`, `#connect-none-found`, `#connect-error`, `#connect-unavailable`, `#connect-too-many`, `#connected`, `#sync-running`, `#sync-result`, `#sync-nothing`, `#sync-rate-limited`, `#sync-failed`, `#unlink-confirm`, `#unlinking`, `#unlinked`, `#change-accounts` |
 | Allocation | `allocation.html` | sidebar | holdings popover and target editor popover (open, as references below the cards) |
 | Tax | `tax.html` | sidebar | Federal tab, danger tier (Q3 installment $200 short), close-due card, income allocated from pass-through entities |
 | Reports | `reports.html` | sidebar | dimmed statement previews, with the estimated-tax line on the Balance Sheet (review only, not shipped) |
@@ -1326,13 +1331,13 @@ This mirrors ARCH §2.4's screen→DTO table exactly — the DESIGN-owned half o
 | General Ledger — account register page | Lines on one account, date order, running balance, Journal ID, each line's full entry (every leg, correction trail, actor), link to entry | `AccountRegister` → ledger | M2 |
 | General Ledger — Journal entries tab | Posted entry headers by date: Journal ID, description, actor, status, sum of debits, legs; date range, sort, paging | `JournalEntries` → ledger | M2 |
 | Custodial Accounts | Balance, reconciliation status, link-health badge; lots sub-card per security (lots, short/long/total unrealized gain, per lot and summed) | `CustodialAccountList` → posting + import; `LotsCard` → securities | M3 (lots card at M4) |
-| Provider-item dialog (New provider item on Custodial Accounts) | Source type (aggregator / broker API / file / manual); discovered accounts mapped to custodial accounts; token refresh; unlink + revocation-lag note | `ProviderItem` → import | M2 (fake + file); real aggregators at 1.0 |
+| Custodial Accounts › Connections | Per connection: provider, linked by and when, link health, a running sync or revoke, the last batch (new, duplicates, waiting in For review), and each provider account with its custodial account or Not tracked; the providers offered; the entity's import schedule, read-only | `Connections` → import | M2 (fake source and personas); real providers at 1.0 |
 | Sync (Transactions, Custodial Accounts) / "Import file" | Job status; on Custodial Accounts also pulls balances and positions | `SyncRequest` → import | M2 |
 | Allocation | Current-allocation treemap; actual vs. target; holdings popover; target editor popover | `AllocationVsTarget`, target editor → portfolio; holdings by class: contract open, ARCH | M4 |
 | Reports | Balance Sheet, Income Statement, Cash Flow; NAV and NAV delta | `ReportTable` → reports | M5; empty state until then |
 | Entities | Entity list; memberships; invite action; cap table beside the membership list (units, total, outside owners, effective-dated history) | `EntityList`, `MembershipList`, invite command, `CapTable`, `HolderCandidates`, `CapTableChange` → tenancy | M1 |
 | Gross / Economic toggle (Dashboard, Reports, Entities on a parent) | The roll-up's figures, or the same rows weighted by the viewer's stake, with economic net worth | `RollupTotals`, `EconomicRollup` → reports | POLY-1.1 |
-| Settings | Per-entity batch-import schedule and options; app preferences | `ImportSchedule` → import; app preferences → tenancy | M2 |
+| Settings | Per-entity import schedule (one interval for every connection: every 2 hours, every 6 hours, daily or off) and options; app preferences | `ImportSchedule` → import; app preferences → tenancy | M2 |
 | Home | **No DTO** — public landing page, static marketing content, unauthenticated, no membership/ledger data at all | — | Not a package concern |
 | Login | Unauthenticated — email/password, OAuth provider list (Google/GitHub, PRD §8); no ledger data | → `packages/auth` | |
 
