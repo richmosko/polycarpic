@@ -13,6 +13,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated, dbEnv } from './helpers/api';
 import { hashHex, sessionWithHandle } from './helpers/handle';
 import { must } from './helpers/sql';
+import { keyRows, publishKeys } from './helpers/credential-keys';
+import { tx } from './helpers/auth-tx';
 import { refused, refusal } from './helpers/web-api';
 
 type WebApi = typeof import('./helpers/web-api');
@@ -29,6 +31,7 @@ async function genPair() {
   return { scalar: pkcs8.slice(pkcs8.length - 32), publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)) };
 }
 let PAIR: Awaited<ReturnType<typeof genPair>>;
+let OTHER: Awaited<ReturnType<typeof genPair>>; // a pair the worker never published
 
 /** Load a fresh web-api with CREDENTIAL_PUBLIC_KEY_FILE set to a file holding `line` (undefined: the variable is unset). */
 async function webWith(line: string | undefined): Promise<WebApi> {
@@ -48,7 +51,9 @@ async function webWith(line: string | undefined): Promise<WebApi> {
 const WEB_ENV = ['APP_ENV', 'TLS_MODE', 'PUBLIC_ORIGIN', 'DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USER', 'DATABASE_SSLMODE', 'DATABASE_PASSWORD_FILE'];
 const GOOD_LINE = () => `k1 ${b64(PAIR.publicKey)}\n`;
 
-beforeAll(async () => { db = cloneMigrated(); PAIR = await genPair(); });
+// POLY-205: the worker's published set is what link checks the file's key against. Every case that changes it puts it back (published()).
+const published = () => publishKeys(db, ['k1'], [Buffer.from(PAIR.publicKey)]);
+beforeAll(async () => { db = cloneMigrated(); PAIR = await genPair(); OTHER = await genPair(); await published(); });
 afterAll(async () => { await cur?.disconnect(); for (const k of ['CREDENTIAL_PUBLIC_KEY_FILE', ...WEB_ENV]) delete process.env[k]; });
 
 const one = (sql: string) => must(sql, db).rows[0]![0]!;
@@ -199,11 +204,20 @@ describe('RC12: who may link, and in what order', () => {
     for (const who of [t.viewer, t.manager]) expect(refusal(await link(w, unstamped(who.id), t.e)), who.id).toEqual(refused(403, 'step_up_required'));
     expect(rowsOf(t.e)).toBe(EMPTY);
   });
-  it('with the key unset a viewer is still 404, not 503; the 503 is last [red if: the key is checked before the role]', async () => {
+  it('with the key unset EVERY signed-in caller gets 503, ahead of 404 and 403: a viewer, a non-member, an unknown entity, a non-uuid id, a stale step-up; the same callers with the key on get their own answers (POLY-205 §6.1: RC10c and A1 are reversed) [red if: the key is checked after the role or the step-up]', async () => {
     const w = await webWith(undefined);
     const t = await world(w);
-    expect(refusal(await link(w, t.viewer.handle, t.e))).toEqual(NF);
-    expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(refused(503, 'link_unavailable'));
+    const outsider = w.signedIn(db);
+    const OFF = refused(503, 'link_unavailable');
+    for (const [who, handle, e] of [['viewer', t.viewer.handle, t.e], ['non-member', outsider.handle, t.e], ['unknown entity', t.manager.handle, '00000000-0000-4000-8000-0000000000ff'], ['non-uuid entity', t.manager.handle, 'not-a-uuid'], ['stale step-up', unstamped(t.manager.id), t.e], ['manager', t.manager.handle, t.e]] as const) {
+      const r = await link(w, handle, e);
+      expect(refusal(r), who).toEqual(OFF);
+      expect(r.text, who).toBe('{"code":"link_unavailable"}');
+    }
+    expect(rowsOf(t.e)).toBe(EMPTY);
+    const on = await webWith(GOOD_LINE());
+    expect(refusal(await link(on, t.viewer.handle, t.e)), 'key on: a viewer is 404 again').toEqual(NF);
+    expect(refusal(await link(on, unstamped(t.manager.id), t.e)), 'key on: a stale step-up is 403').toEqual(refused(403, 'step_up_required'));
   });
   it('the 429 comes before the 403: the eleventh request is 429 even from a session with no step-up [red if: step-up is checked before the limit]', async () => {
     const left = 60_000 - (Date.now() % 60_000);
@@ -231,12 +245,12 @@ describe('RC10c: the recipient key fails closed', () => {
     expect(r.text).toBe('{"code":"link_unavailable"}');
     expect(rowsOf(t.e)).toBe(EMPTY);
   });
-  // The order RC10c names: authentication, role, step-up and the limit come before the key check. An unset key must not hide a 403 or a 400.
-  it('with the key unset, a session with no step-up is still 403 step_up_required, not 503; a bad body is still 400 [red if: the key is checked first]', async () => {
+  // POLY-205 §6.1: body 400, fake-in-production 400, limit 429, then the key. A bad body is still 400 with the key off; a stale step-up is now 503.
+  it('with the key unset a bad body is still 400, and a session with no step-up is 503, not 403 [red if: the key is checked before the body, or after the step-up]', async () => {
     const w = await webWith(undefined);
     const t = await world(w);
-    expect(refusal(await link(w, unstamped(t.manager.id), t.e))).toEqual(refused(403, 'step_up_required'));
     expect(refusal(await link(w, t.manager.handle, t.e, { provider: 'plaid' }))).toEqual(refused(400, 'invalid'));
+    expect(refusal(await link(w, unstamped(t.manager.id), t.e))).toEqual(refused(503, 'link_unavailable'));
     expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(refused(503, 'link_unavailable'));
   });
   it('the map route does not read the key: with the key unset a mapping is 200  [red if: the map route needs the recipient]', async () => {
@@ -263,5 +277,112 @@ describe('K23: the limit', () => {
     const before = rowsOf(t.e);
     expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(refused(429, 'too_many'));
     expect(rowsOf(t.e), 'the eleventh wrote nothing').toBe(before);
+  });
+});
+
+// POLY-205 §5.2, §6.1, §6.2, §12; security-conditions.md KP14-KP18. The worker's published set decides what link accepts. Each 503 leaves zero rows in every table
+// the link writes (connection, account, grant, audit). The published state is put back by published() after each case that moves it.
+describe('POLY-205: link refuses a key the worker has not published', () => {
+  const OFF = refused(503, 'link_unavailable');
+  const noRows = (e: string) => {
+    expect(rowsOf(e)).toBe(EMPTY);
+    expect(count(`SELECT count(*) FROM app.job_grant WHERE entity_id = '${e}'`)).toBe(0);
+  };
+  it('FOREIGN KEY: a valid file key_id and bytes the worker never published ("k7", not in the table) is 503 {"code":"link_unavailable"}, zero rows; the published key links beside it [red if: web trusts the file alone]', async () => {
+    expect(keyRows(db).map((r) => r.keyId), 'the fault fired: k7 is not published').not.toContain('k7');
+    const w = await webWith(`k7 ${b64(OTHER.publicKey)}\n`);
+    const t = await world(w);
+    const r = await link(w, t.manager.handle, t.e);
+    expect(refusal(r)).toEqual(OFF);
+    expect(r.text).toBe('{"code":"link_unavailable"}');
+    noRows(t.e);
+    const ok = await webWith(GOOD_LINE());
+    expect((await link(ok, t.manager.handle, t.e)).status).toBe(201);
+  });
+  it('MISMATCH: the file names a published key_id with other bytes: 503, zero rows [red if: web compares key_id only]', async () => {
+    const w = await webWith(`k1 ${b64(OTHER.publicKey)}\n`);
+    const t = await world(w);
+    expect(keyRows(db).find((r) => r.keyId === 'k1')!.hex, 'the fault fired: the row holds the other bytes').not.toBe(Buffer.from(OTHER.publicKey).toString('hex'));
+    expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(OFF);
+    noRows(t.e);
+  });
+  it('RETIRED: the file names a key the worker retired: 503, zero rows; republished, the same file links [red if: retired_at is not read]', async () => {
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    await publishKeys(db, [], []);
+    try {
+      expect(keyRows(db).every((r) => r.retired), 'the fault fired').toBe(true);
+      expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(OFF);
+      noRows(t.e);
+    } finally { await published(); }
+    expect((await link(w, t.manager.handle, t.e)).status, 'KP18: the check is per request, no restart').toBe(201);
+  });
+  it('none in the file is 503 and zero rows [red if: none is read as a key]', async () => {
+    const w = await webWith('none\n');
+    const t = await world(w);
+    expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(OFF);
+    noRows(t.e);
+  });
+  it('KP18: a key published AFTER web started turns link on with no restart, and a retirement turns it off again [red if: the check is cached]', async () => {
+    const w = await webWith(`k5 ${b64(OTHER.publicKey)}\n`);
+    const t = await world(w);
+    expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(OFF);
+    await publishKeys(db, ['k1', 'k5'], [Buffer.from(PAIR.publicKey), Buffer.from(OTHER.publicKey)]);
+    try {
+      expect((await link(w, t.manager.handle, t.e)).status).toBe(201);
+      await publishKeys(db, ['k1'], [Buffer.from(PAIR.publicKey)]);
+      expect(refusal(await link(w, t.manager.handle, t.e))).toEqual(OFF);
+    } finally { await published(); }
+  });
+  it('a published key gives 201 and the grant is sealed under it [red if: the published check refuses the good key]', async () => {
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    const r = await link(w, t.manager.handle, t.e);
+    expect(r.status, r.text).toBe(201);
+    expect(one(`SELECT key_id FROM app.job_grant WHERE connection_id = '${r.body.connection.id}'`)).toBe('k1');
+  });
+  it('an invalid uuid with a valid key: 403 with no step-up, then 404 with one (the route passes the parsed key down the invalid-id branch) [red if: the branch answers 503 or skips the step-up]', async () => {
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    expect(refusal(await link(w, unstamped(t.manager.id), 'not-a-uuid'))).toEqual(refused(403, 'step_up_required'));
+    expect(refusal(await link(w, t.manager.handle, 'not-a-uuid'))).toEqual(refused(404, 'not_found'));
+  });
+  it('every 503 carries only the one body: no key state, key_id or byte, for each reason [red if: the reason leaks to the caller]', async () => {
+    const states: [string, string | undefined][] = [['unset', undefined], ['none', 'none\n'], ['unpublished', `k7 ${b64(OTHER.publicKey)}\n`], ['mismatch', `k1 ${b64(OTHER.publicKey)}\n`]];
+    for (const [n, line] of states) {
+      const w = await webWith(line);
+      const t = await world(w);
+      const r = await link(w, t.manager.handle, t.e);
+      expect(r.text, n).toBe('{"code":"link_unavailable"}');
+    }
+  });
+  // A3 (ruling @ 225a0794 §6.1): a replace that commits between web's first keyState read and the mint passes the mint (key_id only) and the flag (no grant yet). The second
+  // keyState, right after the mint in the same transaction, catches it. A superuser trigger on provider_connection parks the request at the INSERT on an advisory lock.
+  it('A3: a replace committed between the first key check and the mint gives 503 and rolls back every row; the same request without the pause links [red if: there is no second key check after the mint]', async () => {
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    must(`CREATE FUNCTION public.qa_pause() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN PERFORM pg_advisory_xact_lock(20570); RETURN NEW; END $f$;
+      GRANT EXECUTE ON FUNCTION public.qa_pause() TO PUBLIC;
+      CREATE TRIGGER qa_pause BEFORE INSERT ON public.provider_connection FOR EACH ROW EXECUTE FUNCTION public.qa_pause();`, db);
+    try {
+      expect((await link(w, t.manager.handle, t.e)).status, 'control: with no one holding the lock the link goes through').toBe(201);
+      const before = rowsOf(t.e);
+      let res!: Awaited<ReturnType<typeof link>>;
+      await tx(db, 'poly_app', async (q) => {
+        await q('SELECT pg_advisory_xact_lock(20570)');
+        const pending = link(w, t.manager.handle, t.e).then((r) => { res = r; });
+        for (let i = 0; i < 100 && count(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`) === 0; i++) await new Promise((r) => setTimeout(r, 50));
+        expect(count(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`), 'the fault fired: the request is parked at the connection INSERT, after its first key check').toBe(1);
+        await publishKeys(db, ['k1'], [Buffer.from(OTHER.publicKey)]); // the replace commits now
+        expect(keyRows(db)[0]!.hex).toBe(Buffer.from(OTHER.publicKey).toString('hex'));
+        await q('ROLLBACK'); // releases the lock
+        await pending;
+      });
+      expect(refusal(res)).toEqual(OFF);
+      expect(rowsOf(t.e), 'every row of the parked link is rolled back').toBe(before);
+    } finally {
+      must(`DROP TRIGGER qa_pause ON public.provider_connection; DROP FUNCTION public.qa_pause()`, db);
+      await published();
+    }
   });
 });

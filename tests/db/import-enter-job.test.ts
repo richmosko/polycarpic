@@ -10,6 +10,7 @@ import { codeOf, fails, msgOf } from './helpers/second-step';
 import { sessionWithHandle } from './helpers/handle';
 import { openSuper } from './helpers/ledger';
 import { enrolAgain } from './helpers/locked';
+import { fakePublic, keyRows, publishKeys } from './helpers/credential-keys';
 
 let f: ImportFx;
 let withSession: (handle: string, fn: (tx: any) => Promise<any>) => Promise<any>;
@@ -17,6 +18,7 @@ let db: string;
 let E: string;
 let C: string; // E's connection, linked by M
 let G: Buffer; // its grant
+const K1 = fakePublic(); // POLY-205: the published key every mint here names (mint_job_grant refuses a key_id that is not published)
 const M = ID.manager;
 const ALONE = 'an identity definer must be called on its own';
 
@@ -27,6 +29,7 @@ beforeAll(async () => {
   E = f.S.entity;
   C = seedConnection(db, E, M);
   G = seedGrant(db, E, C);
+  await publishKeys(db, ['k1'], [K1]);
 });
 afterAll(async () => { await f?.close(); });
 
@@ -282,6 +285,67 @@ describe('B1: mint_job_grant refusals, each alone, beside the positive mint (K33
     const c = await mintAs(linkerUser('manager'));
     expect(must(`SELECT jobs::text, encode(grant_hash, 'hex'), entity_id::text, revoked_at IS NULL FROM app.job_grant WHERE connection_id = '${c}'`, db).rows)
       .toEqual([['{import_poll}', GOOD.hash.toString('hex'), E, 't']]);
+  });
+  // POLY-205 §5.3, §9, KP14: after step_up_fresh() and before the INSERT, a key_id with no row or a retired row is refused 55000 "credential key not published".
+  const NOT_PUBLISHED = ['55000', 'credential key not published'] as const;
+  it('k. an unpublished key_id: 55000 "credential key not published", no job_grant row; the row is absent first (the fault fired); the published k1 mints beside it [red if: the published check is missing]', async () => {
+    expect(keyRows(db).map((r) => r.keyId)).not.toContain('k9');
+    const before = one(`SELECT count(*) FROM app.job_grant`);
+    expect(await refusal(mintAs(linkerUser('manager'), { key: 'k9' }))).toEqual(NOT_PUBLISHED);
+    expect(one(`SELECT count(*) FROM app.job_grant`)).toBe(before);
+    await expect(mintAs(linkerUser('manager'))).resolves.toBeDefined();
+  });
+  it('l. a retired key_id: the same refusal; un-retired by publishing it again, it mints [red if: retired_at is not checked]', async () => {
+    const kr = fakePublic();
+    await publishKeys(db, ['k1', 'kr'], [K1, kr]);
+    await publishKeys(db, ['k1'], [K1]); // kr is retired
+    expect(keyRows(db).find((r) => r.keyId === 'kr')?.retired, 'the fault fired: kr is retired').toBe(true);
+    expect(await refusal(mintAs(linkerUser('manager'), { key: 'kr' }))).toEqual(NOT_PUBLISHED);
+    await publishKeys(db, ['k1', 'kr'], [K1, kr]); // returns: un-retired
+    await expect(mintAs(linkerUser('manager'), { key: 'kr' })).resolves.toBeDefined();
+    await publishKeys(db, ['k1'], [K1]);
+  });
+  it('m. the order: with a stale step-up and an unpublished key_id the answer is step_up_required, not the published refusal (the check sits after step_up_fresh) [red if: the key check runs first]', async () => {
+    expect(keyRows(db).map((r) => r.keyId)).not.toContain('k9');
+    expect(await refusal(mintAs(linkerUser('manager'), { key: 'k9' }, { ageBeforeMint: true }))).toEqual(['42501', 'step_up_required']);
+  });
+  // KP15 (security-conditions.md): the mint takes FOR SHARE on the key row, so a retirement and a mint on the same key_id wait for each other. Two sessions; the wait is read from pg_stat_activity, never slept on.
+  const lockWaiters = () => Number(one(`SELECT count(*) FROM pg_stat_activity WHERE datname = '${db}' AND wait_event_type = 'Lock' AND state = 'active'`));
+  const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); };
+  it('n. (b) a retirement holding the key row makes a concurrent mint wait; after the retire commits the mint is refused 55000 and writes no job_grant row [red if: the mint takes no lock on the key row]', async () => {
+    const uid = linkerUser('manager');
+    const grants = one(`SELECT count(*) FROM app.job_grant`);
+    let result: unknown;
+    try {
+      await tx(db, 'poly_worker', async (q) => {
+        await q('SELECT * FROM app.publish_credential_keys($1, $2)', [[], []]); // retires k1; the transaction stays open
+        const minting = mintAs(uid).then(() => 'minted', (e: unknown) => [codeOf(e), msgOf(e)]);
+        await until(() => lockWaiters() > 0);
+        expect(lockWaiters(), 'the fault fired: the mint waits on the retire').toBeGreaterThan(0);
+        await q('COMMIT');
+        result = await minting;
+      });
+    } finally { await publishKeys(db, ['k1'], [K1]); }
+    expect(result).toEqual([...NOT_PUBLISHED]);
+    expect(one(`SELECT count(*) FROM app.job_grant`)).toBe(grants);
+  });
+  it('o. (a) a mint holding its transaction makes a retirement wait; after the mint commits the retire flags that connection key_unavailable (flagged >= 1) [red if: the retire does not wait, or flags before the grant exists]', async () => {
+    const uid = linkerUser('manager');
+    const s = sessionWithHandle(db, uid, { fresh: true });
+    let conn = ''; let retiring: Promise<{ flagged: number }> | undefined;
+    await withSession(s.handle, async (t: any) => {
+      conn = (await wq(t, NEWCONN, [E]))[0].id as string;
+      await wq(t, MINT, margs(conn));
+      retiring = publishKeys(db, [], []);
+      await until(() => lockWaiters() > 0);
+      expect(lockWaiters(), 'the fault fired: the retire waits on the open mint').toBeGreaterThan(0);
+      expect(keyRows(db).find((r) => r.keyId === 'k1')?.retired, 'not retired yet').toBe(false);
+    });
+    try {
+      const r = await retiring!;
+      expect(r.flagged).toBeGreaterThanOrEqual(1);
+      expect(one(`SELECT link_health FROM public.provider_connection WHERE id = '${conn}'`)).toBe('key_unavailable');
+    } finally { await publishKeys(db, ['k1'], [K1]); }
   });
   it('a. called inside a larger statement: 42501 "an identity definer must be called on its own", beside the exact call [red if: the exact-call check is missing]', async () => {
     const s = sessionWithHandle(db, linkerUser('manager'), { fresh: true });

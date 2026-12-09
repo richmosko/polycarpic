@@ -11,13 +11,13 @@ import type { Q } from './second-step';
 export const ENTER = 'SELECT app.enter_job($1, $2, $3, $4)';
 export const JOB = 'import_poll';
 
-export type GrantOpts = { grant?: Buffer; jobs?: string; revoked?: boolean };
+export type GrantOpts = { grant?: Buffer; jobs?: string; revoked?: boolean; keyId?: string };
 /** Superuser: a job_grant row for (entity, connection). Returns the plaintext grant, which the caller presents to enter_job. */
 export function seedGrant(db: string, entity: string, connection: string, o: GrantOpts = {}): Buffer {
   const grant = o.grant ?? randomBytes(32);
   const hash = createHash('sha256').update(grant).digest('hex');
   must(`INSERT INTO app.job_grant (connection_id, entity_id, jobs, grant_hash, enc, ciphertext, key_id, alg_version, revoked_at)
-    VALUES ('${connection}', '${entity}', '${o.jobs ?? '{import_poll}'}', decode('${hash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, 'k1', 1, ${o.revoked ? 'now()' : 'NULL'})`, db);
+    VALUES ('${connection}', '${entity}', '${o.jobs ?? '{import_poll}'}', decode('${hash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, '${o.keyId ?? 'k1'}', 1, ${o.revoked ? 'now()' : 'NULL'})`, db);
   return grant;
 }
 /** Run `fn` as poly_worker in one transaction (rolled back unless `commit`). */
@@ -46,7 +46,7 @@ export function seedJobTarget(db: string, entity: string, user: string, name = `
 }
 
 /** POLY-194f. Superuser: a linked connection with its grant (jobs {import_poll}), as the link transaction leaves one. */
-export function seedLinked(db: string, entity: string, linker: string, o: { provider?: string } = {}): { conn: string; grant: Buffer } {
+export function seedLinked(db: string, entity: string, linker: string, o: { provider?: string; keyId?: string; revoked?: boolean } = {}): { conn: string; grant: Buffer } {
   const conn = seedConnection(db, entity, linker, o);
-  return { conn, grant: seedGrant(db, entity, conn) };
+  return { conn, grant: seedGrant(db, entity, conn, { keyId: o.keyId, revoked: o.revoked }) };
 }

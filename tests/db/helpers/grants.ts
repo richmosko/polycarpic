@@ -50,6 +50,9 @@ export const IMPORT_GRANTS = [
   'poly_govern column public.provider_connection.entity_id [SELECT]',
   'poly_govern column public.provider_connection.id [SELECT]',
   'poly_govern column public.provider_connection.provider [SELECT]',
+  // POLY-205 (ruling 5.2, 5.4): the replace audit's trigger function (its owner's own EXECUTE) and the worker's publish definer.
+  'poly_govern routine app.audit_credential_key_replaced() [EXECUTE]',
+  'poly_worker routine app.publish_credential_keys(text[],bytea[]) [EXECUTE]',
   'poly_govern routine app.audit_connection_linked() [EXECUTE]',
   'poly_govern routine app.audit_connection_request() [EXECUTE]',
   'poly_govern routine app.audit_connection_state() [EXECUTE]',

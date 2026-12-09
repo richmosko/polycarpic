@@ -1,13 +1,14 @@
 // POLY-205 thin slice (qa): the publish seam the backend builds against. Sources: ruling.md @ beb45d0a §5.1, §5.2, §5.4, §9;
 // security-conditions.md KP9, KP10, KP11. The rest of the red set (replace, flag, restore, audit, mint, races) lands in later commits of this file.
-// Every refusal asserts SQLSTATE and text, with a positive case beside it.
+// Every refusal asserts SQLSTATE and text, with a positive case beside it. The mint and its race with a retirement are in import-enter-job.test.ts (B1); the route in import-link-post.test.ts.
 // Red today: migrations 0047/0048 do not exist, so app.credential_public_key and app.publish_credential_keys are missing (42P01, 42883).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asWorker } from './helpers/job';
-import { importFixture, type ImportFx } from './helpers/import';
+import { asWorker, seedLinked } from './helpers/job';
+import { importFixture, must, psql, type ImportFx } from './helpers/import';
+import { company } from './helpers/locked';
 import { tx } from './helpers/auth-tx';
 import { codeOf, fails, msgOf } from './helpers/second-step';
-import { fakePublic, keyRows, PUBLISH, publishKeys } from './helpers/credential-keys';
+import { fakePublic, fingerprint, keyRows, PUBLISH, publishKeys } from './helpers/credential-keys';
 
 let f: ImportFx;
 let db: string;
@@ -75,7 +76,7 @@ describe('publish: refusals, each with SQLSTATE and text, each changing nothing'
 });
 
 describe('grants: who may reach the table and the definer', () => {
-  it('poly_app: INSERT, UPDATE and DELETE are refused 42501, and it may not call the definer [red if: poly_app holds more than SELECT]', async () => {
+  it('poly_app reads the table and writes nothing: INSERT, UPDATE and DELETE are refused 42501, and it may not call the definer [red if: poly_app holds more than SELECT]', async () => {
     for (const sql of [
       `INSERT INTO app.credential_public_key (key_id, public_key) VALUES ('kx', '\\x${'11'.repeat(32)}')`,
       `UPDATE app.credential_public_key SET retired_at = now()`,
@@ -92,3 +93,182 @@ describe('grants: who may reach the table and the definer', () => {
     expect(codeOf(x)).toBe('42501');
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+// POLY-205 §5.2, §9; security-conditions.md KP9-KP15; ruling @ 225a0794. Each describe below owns its own fixture, so a flagged connection of one never reaches another.
+
+const KU = 'key_unavailable';
+const health = (d: string, c: string) => must(`SELECT link_health FROM public.provider_connection WHERE id = '${c}'`, d).rows[0]![0]!;
+const polled = (d: string) => must(`SELECT connection_id::text FROM app.job_targets('import_poll')`, d).rows.map((r) => r[0]!);
+const unlinkOf = (d: string, c: string) => { must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${c}'`, d); must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${c}'`, d); };
+
+describe('replace: the same key_id with other bytes updates the row, is reported, and is audited exactly once', () => {
+  let g: ImportFx; let d: string;
+  beforeAll(async () => { g = await importFixture(); d = g.db; });
+  afterAll(async () => { await g?.close(); });
+  const events = () => must(`SELECT actor, entity_id IS NULL, actor_user_id IS NULL, payload::text FROM public.audit_event WHERE kind = 'credential_key.replaced' ORDER BY created_at, id`, d).rows;
+
+  it('replace: the row holds the new bytes, published_at moves, retired_at clears, the key_id is in `replaced`; one event, actor worker, no entity or user, payload keys exactly key_id, old_fingerprint, new_fingerprint, each fingerprint the first 16 hex of sha256 of the raw key [red if: no event, two events, other keys, or a wrong fingerprint]', async () => {
+    const a = fakePublic(); const b = fakePublic();
+    await publishKeys(d, ['k1'], [a]);
+    const t0 = must(`SELECT published_at::text FROM app.credential_public_key WHERE key_id = 'k1'`, d).rows[0]![0]!;
+    expect(events(), 'the first publish is no replace').toEqual([]);
+    const r = await publishKeys(d, ['k1'], [b]);
+    expect(r.replaced).toEqual(['k1']);
+    expect(keyRows(d)).toEqual([{ keyId: 'k1', hex: b.toString('hex'), retired: false }]);
+    expect(must(`SELECT published_at::text FROM app.credential_public_key WHERE key_id = 'k1'`, d).rows[0]![0]).not.toBe(t0);
+    const ev = events();
+    expect(ev).toHaveLength(1);
+    const [actor, noEntity, noUser, payload] = ev[0]!;
+    expect([actor, noEntity, noUser]).toEqual(['worker', 't', 't']);
+    const p = JSON.parse(payload!) as Record<string, string>;
+    expect(Object.keys(p).sort()).toEqual(['key_id', 'new_fingerprint', 'old_fingerprint']);
+    expect(p).toEqual({ key_id: 'k1', old_fingerprint: fingerprint(a), new_fingerprint: fingerprint(b) });
+    expect(p.old_fingerprint).toMatch(/^[0-9a-f]{16}$/);
+  });
+  it('the payload never carries a key: a planted key\'s base64url and hex are absent from every event, and the same search finds them in a string that holds them (positive control) [red if: the event embeds the key]', async () => {
+    const a = fakePublic(); const b = fakePublic();
+    await publishKeys(d, ['k2'], [a]);
+    await publishKeys(d, ['k2'], [b]);
+    const all = events().map((e) => e[3]).join('\n');
+    for (const k of [a, b]) for (const form of [k.toString('base64url'), k.toString('hex'), k.toString('base64')]) {
+      expect(`planted ${form} here`, 'positive control').toContain(form);
+      expect(all).not.toContain(form);
+    }
+  });
+  it('republishing the same bytes writes no event and replaces nothing; the empty publish and a return are no replace either [red if: the trigger fires on a no-op update]', async () => {
+    const before = events().length;
+    const k = keyRows(d).find((x) => x.keyId === 'k2')!;
+    const r = await publishKeys(d, ['k2'], [Buffer.from(k.hex, 'hex')]);
+    expect(r.replaced).toEqual([]);
+    await publishKeys(d, [], []);
+    await publishKeys(d, ['k2'], [Buffer.from(k.hex, 'hex')]);
+    expect(events()).toHaveLength(before);
+  });
+  it('the trigger is ENABLE ALWAYS (tgenabled A) and the event is still written under session_replication_role = replica [red if: the trigger is ENABLE or ENABLE REPLICA only]', () => {
+    expect(must(`SELECT t.tgenabled FROM pg_trigger t WHERE t.tgrelid = 'app.credential_public_key'::regclass AND NOT t.tgisinternal`, d).rows).toEqual([['A']]);
+    const before = events().length;
+    const r = psql(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE app.credential_public_key SET public_key = decode(repeat('ab', 32), 'hex') WHERE key_id = 'k2'; COMMIT;`, d);
+    expect(r.ok, r.err).toBe(true);
+    expect(events()).toHaveLength(before + 1);
+  });
+});
+
+describe('flag and restore: a retired or replaced key flags the live connections of every entity; a returning key restores them', () => {
+  let g: ImportFx; let d: string;
+  let E1: string; let E2: string; let U1: string; let U2: string;
+  const A = fakePublic(); const B = fakePublic(); const C = fakePublic();
+  beforeAll(async () => {
+    g = await importFixture(); d = g.db;
+    ({ entity: E1, owner: U1 } = await company(d));
+    ({ entity: E2, owner: U2 } = await company(d));
+  });
+  afterAll(async () => { await g?.close(); });
+
+  it('KP12: retiring k1 flags a linked connection with a live k1 grant in EACH of two entities (flagged = 2, link_health key_unavailable) and touches a revoked grant, an unlinked connection and a k2 grant not at all; job_targets then omits the flagged two [red if: the flag is missing, runs under RLS and reads zero rows, or reaches too far]', async () => {
+    await publishKeys(d, ['k1', 'k2'], [A, B]);
+    const c1 = seedLinked(d, E1, U1).conn;
+    const c2 = seedLinked(d, E2, U2).conn;
+    const revoked = seedLinked(d, E1, U1, { revoked: true }).conn;
+    const unlinked = seedLinked(d, E1, U1).conn; unlinkOf(d, unlinked);
+    const other = seedLinked(d, E1, U1, { keyId: 'k2' }).conn;
+    const all = [c1, c2, revoked, unlinked, other];
+    expect(all.map((c) => health(d, c)), 'the fault fired: all five start ok').toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+    expect(polled(d)).toEqual(expect.arrayContaining([c1, c2]));
+    const r = await publishKeys(d, ['k2'], [B]);
+    expect(r.retired).toBe(1);
+    expect(r.flagged).toBe(2);
+    expect(all.map((c) => health(d, c))).toEqual([KU, KU, 'ok', 'ok', 'ok']);
+    expect(polled(d)).not.toContain(c1);
+    expect(polled(d)).not.toContain(c2);
+    expect(polled(d)).toContain(other);
+    // restore: the same bytes come back, so un-retiring k1 restores exactly the two
+    const back = await publishKeys(d, ['k1', 'k2'], [A, B]);
+    expect(back.restored).toBe(2);
+    expect(back.flagged).toBe(0);
+    expect(all.map((c) => health(d, c))).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+    expect(polled(d)).toEqual(expect.arrayContaining([c1, c2]));
+  });
+  it('a replace flags the connections on that key_id and never restores them: the old bytes coming back is another replace [red if: a replace restores, or does not flag]', async () => {
+    await publishKeys(d, ['k1', 'k2'], [A, B]);
+    const c = seedLinked(d, E1, U1).conn;
+    const r = await publishKeys(d, ['k1', 'k2'], [C, B]);
+    expect(r.replaced).toEqual(['k1']);
+    expect(r.flagged).toBe(1);
+    expect(health(d, c)).toBe(KU);
+    const again = await publishKeys(d, ['k1', 'k2'], [A, B]);
+    expect(again.replaced).toEqual(['k1']);
+    expect(again.restored).toBe(0);
+    expect(health(d, c), 'still flagged: its grant was sealed to bytes that are no longer published').toBe(KU);
+  });
+  it('a connection already flagged is not counted again, and the empty set flags every live grant [red if: flagged counts a connection twice]', async () => {
+    await publishKeys(d, ['k1'], [A]);
+    const live = seedLinked(d, E2, U2).conn;
+    const first = await publishKeys(d, [], []);
+    expect(first.flagged).toBeGreaterThanOrEqual(1);
+    expect(health(d, live)).toBe(KU);
+    const second = await publishKeys(d, [], []);
+    expect(second.flagged).toBe(0);
+  });
+  it('the link_health CHECK accepts key_unavailable and still refuses an unknown value, with its own constraint name [red if: the CHECK was not widened, or was dropped]', () => {
+    const c = seedLinked(d, E1, U1).conn;
+    expect(psql(`UPDATE public.provider_connection SET link_health = 'key_unavailable' WHERE id = '${c}'`, d).ok).toBe(true);
+    const bad = psql(`UPDATE public.provider_connection SET link_health = 'bogus' WHERE id = '${c}'`, d);
+    expect(bad.ok).toBe(false);
+    expect(bad.sqlstate).toBe('23514');
+    expect(bad.err).toContain('provider_connection_link_health_check');
+  });
+});
+
+describe('KP9, KP11: the definer and the table, as the catalog says', () => {
+  let g: ImportFx; let d: string;
+  beforeAll(async () => { g = await importFixture(); d = g.db; });
+  afterAll(async () => { await g?.close(); });
+  const PUB = 'app.publish_credential_keys(text[],bytea[])';
+  const holders = (fn: string) => must(`SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper AND has_function_privilege(r.oid, '${fn}'::regprocedure, 'EXECUTE') ORDER BY 1`, d).rows.map((x) => x[0]);
+
+  it('publish: owner poly_authz, SECURITY DEFINER, VOLATILE, search_path "", EXECUTE for poly_authz (owner) and poly_worker only, not PUBLIC [red if: any other holder, an invoker function, or a wrong path]', () => {
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, provolatile, proconfig::text FROM pg_proc WHERE oid = '${PUB}'::regprocedure`, d).rows).toEqual([['poly_authz', 't', 'v', '{search_path=""}']]);
+    expect(holders(PUB)).toEqual(['poly_authz', 'poly_worker']);
+    expect(must(`SELECT has_function_privilege('public', '${PUB}'::regprocedure, 'EXECUTE')`, d).rows).toEqual([['f']]);
+  });
+  it('the replace-audit trigger function: owner poly_govern, SECURITY DEFINER, search_path "", EXECUTE for its owner alone (poly_owner lost it after the migration) [red if: poly_owner or PUBLIC keep EXECUTE]', () => {
+    const fn = 'app.audit_credential_key_replaced()';
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig::text FROM pg_proc WHERE oid = '${fn}'::regprocedure`, d).rows).toEqual([['poly_govern', 't', '{search_path=""}']]);
+    expect(holders(fn)).toEqual(['poly_govern']);
+  });
+  it('the table, role by role: poly_app SELECT only; poly_authz SELECT, INSERT and UPDATE of public_key, published_at, retired_at only (not key_id), no DELETE or TRUNCATE; poly_worker, poly_govern, poly_auth, poly_operator and PUBLIC nothing [red if: any other privilege]', () => {
+    const t = 'app.credential_public_key';
+    const priv = (role: string, p: string) => must(`SELECT has_table_privilege('${role}', '${t}', '${p}')`, d).rows[0]![0] === 't';
+    const ALL = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
+    const have = (role: string) => ALL.filter((p) => priv(role, p));
+    expect(have('poly_app')).toEqual(['SELECT']);
+    for (const role of ['poly_worker', 'poly_govern', 'poly_auth', 'poly_operator', 'public']) expect(have(role), role).toEqual([]);
+    const col = (role: string, c: string, p: string) => must(`SELECT has_column_privilege('${role}', '${t}', '${c}', '${p}')`, d).rows[0]![0] === 't';
+    expect(have('poly_authz').filter((p) => p !== 'UPDATE')).toEqual(['SELECT', 'INSERT']);
+    expect(['key_id', 'public_key', 'published_at', 'retired_at'].filter((c) => col('poly_authz', c, 'UPDATE'))).toEqual(['public_key', 'published_at', 'retired_at']);
+    expect(['key_id', 'public_key', 'published_at', 'retired_at'].filter((c) => col('poly_app', c, 'SELECT'))).toEqual(['key_id', 'public_key', 'published_at', 'retired_at']);
+  });
+  it('poly_authz gains UPDATE (link_health) on provider_connection and nothing on the sealed or identity columns [red if: the grant is table-wide]', () => {
+    const col = (c: string) => must(`SELECT has_column_privilege('poly_authz', 'public.provider_connection', '${c}', 'UPDATE')`, d).rows[0]![0] === 't';
+    expect(col('link_health')).toBe(true);
+    for (const c of ['enc', 'ciphertext', 'key_id', 'alg_version', 'linked_by_user_id', 'entity_id', 'provider']) expect(col(c), c).toBe(false);
+  });
+  it('the table has no RLS (a FORCE RLS table would read empty to its owner) and no policy [red if: RLS was enabled]', () => {
+    expect(must(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'app.credential_public_key'::regclass`, d).rows).toEqual([['f', 'f']]);
+    expect(must(`SELECT count(*) FROM pg_policies WHERE schemaname = 'app' AND tablename = 'credential_public_key'`, d).rows).toEqual([['0']]);
+  });
+  it('the columns and CHECKs: four columns, key_id grammar, a 32-byte key, published_at defaulted [red if: a constraint is missing]', () => {
+    expect(must(`SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'credential_public_key' ORDER BY ordinal_position`, d).rows)
+      .toEqual([['key_id', 'text', 'NO'], ['public_key', 'bytea', 'NO'], ['published_at', 'timestamp with time zone', 'NO'], ['retired_at', 'timestamp with time zone', 'YES']]);
+    const ins = (id: string, hex: string) => psql(`INSERT INTO app.credential_public_key (key_id, public_key) VALUES ('${id}', decode('${hex}', 'hex'))`, d);
+    expect(ins('ok-1', '11'.repeat(32)).ok).toBe(true);
+    for (const [id, hex] of [['K1', '11'.repeat(32)], ['-x', '11'.repeat(32)], ['k'.repeat(33), '11'.repeat(32)], ['short', '11'.repeat(31)], ['long', '11'.repeat(33)]] as const) {
+      const r = ins(id, hex);
+      expect(r.ok, `${id}/${hex.length}`).toBe(false);
+      expect(r.sqlstate, id).toBe('23514');
+    }
+    expect(must(`SELECT published_at IS NOT NULL FROM app.credential_public_key WHERE key_id = 'ok-1'`, d).rows).toEqual([['t']]);
+  });
+});
+

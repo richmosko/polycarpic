@@ -1,6 +1,7 @@
 // POLY-194f seam slice: ruling.md §1.1-1.3 and §7 T1, T2, T15 (security-conditions N12-N14, N26). Titles end [red if: <wrong build>].
 // created_xid is the one mint witness: xmin moves on every UPDATE of the row, created_xid never does.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fakePublic, publishKey } from './helpers/credential-keys';
 import { ID, importFixture, must, seedConnection, type ImportFx } from './helpers/import';
 import { failOf, openSuper } from './helpers/ledger';
 import { enrolAgain } from './helpers/locked';
@@ -17,6 +18,7 @@ beforeAll(async () => {
   db = f.db;
   ({ withSession } = (await import('../../packages/db/src/index.ts')) as any);
   E = f.S.entity;
+  await publishKey(db, 'k1', fakePublic()); // POLY-205: mint_job_grant refuses an unpublished key_id
 });
 afterAll(async () => { await f?.close(); });
 
