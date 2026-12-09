@@ -667,6 +667,7 @@
     {
       "id": "export-books",
       "requires": ["app.begin_export"],
+      "definer": "app.begin_export",
       "action": "Export the entity's complete books",
       "tables": [],
       "cells": {
@@ -677,7 +678,7 @@
       "probe": [
         {
           "op": "insert",
-          "table": "app.export_begun",
+          "table": "app.begin_export",
           "fresh": true,
           "sql": "select * from app.begin_export(:entity)"
         }
@@ -687,8 +688,9 @@
     {
       "id": "recheck-books",
       "requires": ["app.recheck_export"],
+      "definer": "app.recheck_export",
       "action": "Re-check an export against the current ledger",
-      "tables": ["public.journal_chain"],
+      "tables": [],
       "cells": {
         "viewer": "deny",
         "manager": "deny",
@@ -697,7 +699,7 @@
       "probe": [
         {
           "op": "insert",
-          "table": "public.journal_chain",
+          "table": "app.recheck_export",
           "sql": "select * from app.recheck_export(:entity, null, null)"
         }
       ],
