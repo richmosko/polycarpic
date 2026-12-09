@@ -21,11 +21,14 @@ Screens: `docs/DESIGN/styled-screens/export.html` (Settings › Export, `/settin
 | Download dropped or cancelled (S16) | `#dropped` | not an export: none recorded, owners not emailed, part-file incomplete; Export again |
 | Owners' email (A4) | `export-email.html#export`, `#empty` | who and when (UTC), why to keep it, Journal ID, v1, 64 characters, file checksum; with no posted entries, says so |
 | Re-check running | `#check-working` | chosen file, recomputing line |
-| `unchanged` | `#check-ok` | both codes, Match, entries since not covered |
-| `changed` | `#check-changed` | first breaking Journal ID; ledger changed or the file's fingerprint edited; compare with the email; keep the file |
+| `unchanged` | `#check-ok` | the file's code with Match (no ledger hash: the answer carries none), the file's time with no person, entries since not covered |
+| `changed` | `#check-changed` | the file's code with Differs, no second hash; first breaking Journal ID; ledger changed or the file's fingerprint edited; compare with the email; keep the file |
 | `not_reached` | `#check-not-reached` | failure styling: the ledger ends before the export; entries taken away |
 | `no_head` | `#check-no-head` | nothing to compare |
 | `not_this_entity` | `#check-other` | never names the entity |
+| request failed (network, 5xx) | `#check-failed` | "The check didn’t run": nothing compared, file and books unchanged, Check again |
+| Receipt with no fingerprint | `#last-empty` | "None yet", "No entries were posted when it was exported", every entry since not in it |
+| Receipt by another owner | `#last-other` | "by another owner" (no display name on the page), "Every owner was emailed this fingerprint" |
 | not readable (`invalid`, or the first line over the header cap) | `#check-unreadable` | "This file doesn’t start like an export" |
 | Viewer, manager, non-member, locked owner (S1, S2) | `#not-found` | the shell's Page not found, identical for all |
 | No MFA (own unshared Person) | `#no-mfa` | Export opens Set up multi-factor authentication first; set-up counts as the fresh check |
