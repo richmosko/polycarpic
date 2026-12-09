@@ -207,3 +207,24 @@ export async function appTx(db: string, handle: string, iso: 'READ COMMITTED' | 
 export const BEGIN_SQL = 'SELECT * FROM app.begin_export($1)';
 export const COMPLETE_SQL = 'SELECT app.complete_export($1, $2, $3) AS id';
 export const RECHECK_SQL = 'SELECT * FROM app.recheck_export($1, $2, $3)';
+
+// ---------------------------------------------------------------------------- rate limits, size and faults
+/** A fresh owner of `w`'s entity (superuser seat) with a stepped-up session: the `export` action limits 2 a minute per account, so a loop of exports uses one each. */
+export function freshOwner(w: World, name = 'Fresh Owner'): string {
+  const u = signedIn(w.db, { name });
+  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'owner')`, w.db);
+  return u.handle;
+}
+/** One imported bank transaction whose payload is about `bytes` long (SQL-side repeat, so nothing large crosses the harness). The export carries it as stored. */
+export function bigRaw(w: World, bytes: number): string {
+  const id = must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)
+    VALUES ('${w.e}', '${w.connection}', '${w.batch}', '${w.providerAccount}', DATE '2026-01-20', -1, 'USD', 'big', NULL, NULL, sha256(convert_to(gen_random_uuid()::text, 'UTF8'))) RETURNING id`, w.db).rows[0]![0]!;
+  must(`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) VALUES ('${id}', '${w.e}', jsonb_build_object('pad', repeat('abcdefghij', ${Math.ceil(bytes / 10)})))`, w.db);
+  return id;
+}
+/** Wait until `cond` holds (polling, 20 s), for a fact that settles after a stream is cancelled. */
+export async function eventually(cond: () => boolean, label: string, ms = 20_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (cond()) return; await new Promise((r) => setTimeout(r, 100)); }
+  throw new Error(`timed out: ${label}`);
+}
