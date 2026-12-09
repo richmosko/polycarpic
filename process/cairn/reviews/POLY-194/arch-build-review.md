@@ -99,3 +99,10 @@ The ARCH pass is in this commit: §2.3 registry, §3.1 rows, §3.3 jobs, version
 3. Advisories 1, 4 and 7 from the first review are unchanged (POLY-77 and the gate's owner).
 
 **ARCH.** The 1.51.0 text did not describe the mapping step's outcomes. The `provider_account` row now states them: an account starts tracked and unmapped, Skip sets every account not tracked, and a tracked unmapped account is flagged on its card. The version is now 1.51.1.
+
+## Second delta 3f239c27..176124da
+
+**Verdict: approve**, with no new advisories. I read the diff and ran nothing.
+- `map-requests.ts` moves Save and Skip out of the component without changing their meaning. Skip is `saveChoices` with no choices, so it sends one PATCH per account with `tracked: false`. Closing the step still sends nothing. This matches §6 at b018af35.
+- An Unlinking or Unlinked card is read-only: it shows an account count and no caution. This is consistent with `canUnlink` being false off `linked`. The test-helper mask column is fixture-only.
+- ARCH 1.51.1 needs no edit: "a tracked account with no mapping is flagged on its connection card" still holds for the cards that can act.
