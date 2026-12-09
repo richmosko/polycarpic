@@ -81,7 +81,7 @@ describe('drill.sh on the real set (R8: DR1-DR12, the last line, --report): two 
     // R15: one DR9 line per instance, each PASS with its counts (2 entities, 7 entries, 16 lines: a correction and a tombstoned entity in the seed), every sub-check named in the PASS text, the newest entry's time
     const dr9 = lines(r.out, 'DR9');
     expect(dr9.map((l) => l.kind)).toEqual(['PASS', 'PASS']);
-    const COUNTS = '2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 56 ledger triggers armed; newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ';
+    const COUNTS = '2 entities, 7 entries, 16 lines; every entry balances, every trial balance is zero, numbers are gapless and counters in step, 100 ledger triggers armed; newest entry \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ';
     expect(dr9.find((l) => /^"?dump: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?dump: ${COUNTS}"?$`));
     expect(dr9.find((l) => /^"?base: /.test(l.text))?.text, JSON.stringify(dr9)).toMatch(new RegExp(`^"?base: ${COUNTS} \\(\\d+ min before ${before[1]}, --before\\)$`)); // L5 on the base only, T and its source named (R15 result texts, exact)
     // POLY-109 ruling §7: one DR12 line per instance, counts only (H27)

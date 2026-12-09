@@ -47,3 +47,10 @@ Each row adds objects from G3's list and nothing else. "Confirmed" means the tes
 | export-caps "the constants and the route" | EXPORT_LIMITS = {64 MiB, 120 s, 2} | {64 MiB, 120 s, 1}; the route still passes none |
 | export-route "concurrent exports in one web process" | a third concurrent export is 429; a new one passes after one ends | a second concurrent export is 429 with nothing begun; a new one passes after the first ends |
 | new (V1) ledger-chain-text | none | recheck_export's embedded copy equals verify-v1.sql byte for byte |
+
+## Addendum 3 trigger count in the backup suite (found by CI run 48247826661, `backup` job)
+| Pin | Was | Now |
+|---|---|---|
+| tests/infra/backup/drill.test.ts:84 COUNTS | "56 ledger triggers armed" | "100 ledger triggers armed" (LEDGER_TRIGGERS, Addendum 3) |
+| tests/infra/backup/ledger-check.test.ts:60, 64, 70 | 56 triggers armed (title, base line, dump line) | 100 |
+Swept: no other pin of 56 in tests/infra, tests/ci, infra/ or docs INFRA/ARCH/SECURITY. tests/db/drill-trigger-list.test.ts already pins 100 against the catalog.
