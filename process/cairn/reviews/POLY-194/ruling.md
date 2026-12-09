@@ -69,7 +69,7 @@ The split follows 0037/0038. Both run as `poly_migrator` under `SET ROLE poly_ow
   - function `app.check_connection_state()`, invoker, owner `poly_owner`;
   - trigger `provider_connection_40_state`: BEFORE UPDATE OF `state` ON `provider_connection`, FOR EACH ROW, ENABLE ALWAYS;
   - it allows `linked→unlinking`, `unlinking→unlinked`, and an unchanged state;
-  - anything else raises 42501 `connection state is one-way`.
+  - anything else raises 42501 `connection state change refused`.
 
 ### 1.2 Grants and policies (0046)
 
@@ -227,7 +227,7 @@ Success is 201, unchanged.
 Viewer or above. It answers 200 `{ canLink, canMap, providers, connections }`:
 - `providers` = `linkableProviders(APP_ENV)`;
 - `canMap` = `has_role(id,'manager')`;
-- `canLink` = `canMap AND providers.length > 0`.
+- `canLink` = `has_role(id,'manager')`. The page hides New connection when `providers` is empty.
 
 Each connection has exactly these keys: `{ id, provider, providerName, sourceType, linkHealth, state, linkedAt, unlinkedAt, linkedByMe, canUnlink, accounts, running, lastBatch, forReview }`.
 - `linkedByMe` is `linked_by_user_id = app.current_user_id()`, computed in SQL. No user id is returned.
@@ -315,9 +315,9 @@ All three handlers go in `registry.ts`, with strict schemas.
 - `#revoke-failing`. An `unlinking` connection shows only Unlinking.
 
 **Controls.** Each control is absent, not disabled, when its flag is false; the database refuses regardless of what the page shows (N6).
-- New connection: when `canLink`.
+- New connection: when `canLink` and `providers` is not empty.
 - Unlink…: when `canUnlink`.
-- Change accounts…: when `canMap`, on linked and unlinked cards alike (N28).
+- Change accounts…: when `canMap`, on linked cards only. Unlinking and unlinked cards are read-only for every role; the mapping API stays open on them (N28, S3), with no page control.
 
 **Provider dialog:** it lists `providers` grouped by `group`, in the order bank, file, test, with each entry's `description`. A search box appears past six providers.
 
@@ -385,7 +385,7 @@ All three handlers go in `registry.ts`, with strict schemas.
   - 404 for a viewer, an outsider and a non-uuid;
   - 429 past the limit.
 - **T15** The CHECKs refuse, with 23514, an `unlinked` row with `enc` set or with `unlinked_at` NULL.
-- **T16 (N25)** As `poly_owner`, each of these is refused 42501 `connection state is one-way`:
+- **T16 (N25)** As `poly_owner`, each of these is refused 42501 `connection state change refused`:
   - `unlinking→linked`;
   - `unlinked→linked`;
   - `unlinked→unlinking`;
@@ -394,7 +394,7 @@ All three handlers go in `registry.ts`, with strict schemas.
   The two allowed moves succeed.
 - **T17 (N11)** With `APP_ENV=production`:
   - a manager's POST of `fake` or `fake-persona-1` answers 400 `invalid_body` and writes no row;
-  - the GET's `providers` is `[]` and `canLink` is false.
+  - the GET's `providers` is `[]`, and the page shows no New connection control.
 
   Under `staging`, the same POST answers 201.
 - **T18 (N27)** On a tombstone, `job_schedule` returns nothing for either job, and `enter_job` and `mint_job_grant` are refused.
