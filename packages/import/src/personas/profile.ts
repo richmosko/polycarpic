@@ -17,34 +17,36 @@ export interface PersonaAccount {
 
 /** When a row falls. Dates are UTC calendar days. A day past a month's end lands on its last day. */
 export type Schedule =
-  | { every: 'month'; day: number; /** The day moves by up to this many days either way, fixed per month. */ dayJitter?: number }
+  | { every: 'month'; day: number }
   | { every: 'semimonthly'; days: readonly [number, number] }
   | { every: 'biweekly'; /** Any date the cadence lands on, ISO yyyy-mm-dd. */ anchor: string }
   | { every: 'week'; /** 0 = Sunday. */ weekday: number };
 
-/** A bill, a subscription or a small recurring credit. `amountCents` is signed; the row varies by up to `jitterCents` either way. */
+/** A bill, a subscription or a small recurring credit. `amountCents` is signed; the row varies by up to `amountJitterCents` either way. */
 export interface RecurringPayee {
   id: string;
-  account: string;
+  accountRef: string;
   payee: string;
   memo?: string;
   schedule: Schedule;
   amountCents: number;
-  jitterCents: number;
+  /** The posting day moves by up to this many days either way, fixed per month (monthly schedules). */
+  jitterDays: number;
+  amountJitterCents: number;
 }
 
 export interface Salary {
-  account: string;
-  payer: string;
+  accountRef: string;
+  payee: string;
   memo?: string;
-  schedule: Schedule;
+  cadence: Schedule;
   amountCents: number;
 }
 
 /** Day-to-day spending on one account: on each day a draw under `perDay` makes one purchase, its payee and size drawn from the category. */
 export interface SpendCategory {
   id: string;
-  account: string;
+  accountRef: string;
   payees: readonly string[];
   /** The chance of a purchase on a given day, 0 to 1. */
   perDay: number;
@@ -55,7 +57,7 @@ export interface SpendCategory {
 export interface OneOff {
   id: string;
   date: string;
-  account: string;
+  accountRef: string;
   payee: string;
   memo?: string;
   amountCents: number;
@@ -93,7 +95,7 @@ export interface PersonaProfile {
   accounts: readonly PersonaAccount[];
   salary: Salary;
   recurring: readonly RecurringPayee[];
-  spending: readonly SpendCategory[];
+  spend: readonly SpendCategory[];
   oneOffs: readonly OneOff[];
   transfers: readonly Transfer[];
   cardPayment: CardPayment;

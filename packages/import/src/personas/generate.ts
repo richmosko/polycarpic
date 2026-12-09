@@ -21,12 +21,12 @@ const pick = (n: number, u: number): number => Math.min(n - 1, Math.floor(u * n)
 /** An integer in [lo, hi], inclusive. */
 const between = (lo: number, hi: number, u: number): number => lo + pick(hi - lo + 1, u);
 
-function lands(profile: PersonaProfile, key: string, s: Schedule, date: string): boolean {
+function lands(profile: PersonaProfile, key: string, s: Schedule, jitterDays: number, date: string): boolean {
   const [y, m, d] = ymd(date);
   const dim = daysInMonth(y, m);
   switch (s.every) {
     case 'month': {
-      const jit = s.dayJitter ? between(-s.dayJitter, s.dayJitter, draw(profile.seed, 'day', key, date.slice(0, 7))) : 0;
+      const jit = jitterDays ? between(-jitterDays, jitterDays, draw(profile.seed, 'day', key, date.slice(0, 7))) : 0;
       return d === Math.min(dim, Math.max(1, s.day + jit));
     }
     case 'semimonthly':
@@ -49,8 +49,8 @@ function txnId(profile: PersonaProfile, ref: string, key: string, date: string):
 /** Purchases on one account on one day (no payments). */
 function spendOn(profile: PersonaProfile, ref: string, date: string): { key: string; payee: string; cents: number }[] {
   const out: { key: string; payee: string; cents: number }[] = [];
-  for (const c of profile.spending) {
-    if (c.account !== ref || draw(profile.seed, 'spend', c.id, date) >= c.perDay) continue;
+  for (const c of profile.spend) {
+    if (c.accountRef !== ref || draw(profile.seed, 'spend', c.id, date) >= c.perDay) continue;
     out.push({
       key: c.id,
       payee: c.payees[pick(c.payees.length, draw(profile.seed, 'payee', c.id, date))]!,
@@ -66,7 +66,7 @@ function monthSpend(profile: PersonaProfile, ref: string, y: number, m: number):
     for (const s of spendOn(profile, ref, `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`)) total += s.cents;
     for (const r of profile.recurring) {
       const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      if (r.account === ref && r.amountCents < 0 && lands(profile, r.id, r.schedule, date)) total += jittered(profile, r.id, date, r.amountCents, r.jitterCents);
+      if (r.accountRef === ref && r.amountCents < 0 && lands(profile, r.id, r.schedule, r.jitterDays, date)) total += jittered(profile, r.id, date, r.amountCents, r.amountJitterCents);
     }
   }
   return total;
@@ -91,14 +91,14 @@ export function rowsOn(profile: PersonaProfile, ref: string, date: string): RawT
     });
   };
   const s = profile.salary;
-  if (s.account === ref && lands(profile, 'salary', s.schedule, date)) add('salary', 'salary', s.payer, s.amountCents, s.memo);
+  if (s.accountRef === ref && lands(profile, 'salary', s.cadence, 0, date)) add('salary', 'salary', s.payee, s.amountCents, s.memo);
   for (const r of profile.recurring) {
-    if (r.account === ref && lands(profile, r.id, r.schedule, date)) add(r.id, 'recurring', r.payee, jittered(profile, r.id, date, r.amountCents, r.jitterCents), r.memo);
+    if (r.accountRef === ref && lands(profile, r.id, r.schedule, r.jitterDays, date)) add(r.id, 'recurring', r.payee, jittered(profile, r.id, date, r.amountCents, r.amountJitterCents), r.memo);
   }
   for (const sp of spendOn(profile, ref, date)) add(sp.key, 'purchase', sp.payee, sp.cents);
-  for (const o of profile.oneOffs) if (o.account === ref && o.date === date) add(o.id, 'one-off', o.payee, o.amountCents, o.memo);
+  for (const o of profile.oneOffs) if (o.accountRef === ref && o.date === date) add(o.id, 'one-off', o.payee, o.amountCents, o.memo);
   for (const t of profile.transfers) {
-    if (!lands(profile, t.id, t.schedule, date)) continue;
+    if (!lands(profile, t.id, t.schedule, 0, date)) continue;
     if (t.from === ref) add(t.id, 'transfer', t.payeeOut, -t.amountCents);
     if (t.to === ref) add(t.id, 'transfer', t.payeeIn, t.amountCents);
   }
@@ -114,7 +114,7 @@ export function rowsOn(profile: PersonaProfile, ref: string, date: string): RawT
   return out;
 }
 
-export function generate(profile: PersonaProfile, ref: string, range: Range): RawTxn[] {
+export function generatePersonaRows(profile: PersonaProfile, ref: string, range: Range): RawTxn[] {
   const out: RawTxn[] = [];
   // Clamp to the history so a wide range costs only the days that can hold rows.
   const from = Math.max(ms(range.from), ms(profile.historyFrom));
@@ -128,6 +128,6 @@ export function balanceAt(profile: PersonaProfile, ref: string): { asOf: string;
   const acct = profile.accounts.find((a) => a.ref === ref);
   if (!acct) throw new Error(`persona ${profile.id}: unknown account ${ref}`);
   let total = acct.openingCents;
-  for (const r of generate(profile, ref, { from: profile.historyFrom, to: profile.balanceAsOf })) total += Math.round(Number(r.amount) * 100);
+  for (const r of generatePersonaRows(profile, ref, { from: profile.historyFrom, to: profile.balanceAsOf })) total += Math.round(Number(r.amount) * 100);
   return { asOf: profile.balanceAsOf, amount: cents(total) };
 }

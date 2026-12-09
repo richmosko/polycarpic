@@ -18,7 +18,7 @@ export interface IngestResult {
 type Row = Record<string, unknown>;
 
 /** The adapter for a provider id. A provider with no adapter here is refused, not skipped. */
-function adapterFor(provider: string, opener: Opener): ImportAdapter {
+export function adapterFor(provider: string, opener: Opener): ImportAdapter {
   if (provider === 'fake') return fakeAdapter(opener);
   const persona = personaAdapterFor(provider, opener);
   if (persona) return persona;

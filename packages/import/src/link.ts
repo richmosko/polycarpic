@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql, type Tx } from '@poly/db';
 import { BindingInvalid, PublicKeyInvalid, seal, type Recipient } from '@poly/secrets';
-import { FAKE_ACCOUNTS, PERSONAS, personaAccounts } from './adapters.ts';
+import { FAKE_ACCOUNTS } from './adapters.ts';
 
 export interface MappedAccount {
   id: string;
@@ -75,11 +75,7 @@ const toAccount = (r: Row): MappedAccount => ({
   custodialAccountId: (r.custodial_account_id as string | null) ?? null,
 });
 
-/** Link a fake source: `fake` (the default) or a registered persona id. An unregistered id is refused before any write. */
-export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient | null, provider: string = 'fake'): Promise<LinkResult> {
-  const persona = PERSONAS.get(provider);
-  if (provider !== 'fake' && !persona) throw new Error(`no import adapter for provider ${provider}`);
-  const accountsToInsert = persona ? personaAccounts(persona) : FAKE_ACCOUNTS;
+export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient | null): Promise<LinkResult> {
   // RC13: the early 403, first in the transaction. The database enforces the same in the INSERT policy and in mint_job_grant.
   if ((await tx.execute(sql`SELECT app.recent_auth_ok() AS ok`)).rows[0]?.ok !== true) throw new StepUpRequired();
   // Only this statement's refusals are the caller's standing; any other error, here or later, propagates to a logged 500.
@@ -87,7 +83,7 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
   try {
     conn = (
       (await tx.execute(sql`INSERT INTO public.provider_connection (entity_id, provider, source_type)
-        VALUES (${scope.entityId}, ${provider}, 'aggregator') RETURNING id, provider, source_type, link_health`)).rows as Row[]
+        VALUES (${scope.entityId}, 'fake', 'aggregator') RETURNING id, provider, source_type, link_health`)).rows as Row[]
     )[0]!;
   } catch (e) {
     const f = pgFields(e);
@@ -97,7 +93,7 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
   const connectionId = conn.id as string;
 
   const accounts: MappedAccount[] = [];
-  for (const a of accountsToInsert) {
+  for (const a of FAKE_ACCOUNTS) {
     const r = (await tx.execute(sql`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask)
       VALUES (${scope.entityId}, ${connectionId}, ${a.ref}, ${a.name}, ${a.numberMask})
       RETURNING id, name, number_mask, tracked, custodial_account_id`)).rows as Row[];
@@ -112,7 +108,7 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
     if (recipient === null) throw new LinkUnavailable();
     let sealed;
     try {
-      sealed = await seal(grant, { purpose: 'job_grant', connection_id: connectionId, entity_id: scope.entityId, provider }, recipient);
+      sealed = await seal(grant, { purpose: 'job_grant', connection_id: connectionId, entity_id: scope.entityId, provider: 'fake' }, recipient);
     } catch (e) {
       if (e instanceof BindingInvalid || e instanceof PublicKeyInvalid) throw new LinkUnavailable();
       throw e;
