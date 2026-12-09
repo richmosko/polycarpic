@@ -41,3 +41,7 @@ Carried from POLY-64's architect build review (`process/cairn/reviews/POLY-64/ar
 ### @team-lead — 2026-12-09
 
 From POLY-201 (2026-12-09). (1) Criterion moved here: staging is populated by linking persona 1 (`fake-persona-1`) through the connect screen, and one poll lands a month of rows in For review. (2) The link route accepts `fake` only (`linkBody` in `apps/web/src/lib/api/schemas.ts`); this issue widens it to the registered persona ids. (3) `provider_connection_no_credential_check` names `fake` alone, so the database does not refuse a credential on a persona connection; widen it to every fake id in this issue's migration.
+
+### @team-lead — 2026-12-09
+
+From POLY-201 (2026-12-09), added: `linkFake` takes no provider argument yet; this issue adds it with the route change (insert the named adapter's accounts, carry the same id in the seal binding) and tests it through the route.

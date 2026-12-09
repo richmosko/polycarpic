@@ -44,3 +44,7 @@ Feature started. Branch: `feature/poly-201-persona-profiles`. Tier: Standard (Pr
 **Tests:** counts and lists are read from the profile, never typed in. Existing `fake.test.ts`, `tests/db/import-*.test.ts` and the worker's poll tests pass unchanged.
 
 **Stops the loop:** a needed migration, a change to a policy, grant or definer function, or any risk acceptance. The lead brings it to the Principal.
+
+### @team-lead — 2026-12-09
+
+Plan amended (2026-12-09), replacing seam item 6. `linkFake` is not changed in this loop: it is reached only through the web link route, which accepts `fake` alone, so a provider argument would ship untested. The argument moves to POLY-194 with the route. "A connection names its persona" is shown here through ingest: an added case in `tests/db/import-poll.test.ts` inserts a connection whose provider is `fake-persona-1`, polls it, and finds persona 1's rows, de-duplicated on a second poll. `link.ts` is untouched; `ingest.ts` changes only in `adapterFor` (exported, resolving the persona ids).
