@@ -15,9 +15,14 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-110 (Export with ledger fingerprint) merged 2026-12-09 via PR [#206](https://github.com/richmosko/polycarpic/pull/206) — migration 0044, ARCH 1.50.1; follow-ups on POLY-189, POLY-114, POLY-187 and POLY-195._
-
-- **Next:** the next POLY-M2 issue on the Principal's word. POLY-110's close-out docs (SECURITY 1.44, ARCH 1.50.2, INFRA 1.3.61) merged via PR [#207](https://github.com/richmosko/polycarpic/pull/207).
+- **Feature:** Persona profiles and persona 1
+- **Issue:** POLY-201 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-201-persona-profiles`
+- **Started:** 2026-12-09
+- **Goal:** the fake source generates rows from a seeded persona profile, and persona 1 (checking, savings, card, brokerage) reads like a household. Standard tier; stops at a green PR, no merge (Principal, 2026-12-09).
+- **Status:** In Progress
+- **Previous:** POLY-110 (Export with ledger fingerprint) merged 2026-12-09 via PR [#206](https://github.com/richmosko/polycarpic/pull/206); close-out docs via PR [#207](https://github.com/richmosko/polycarpic/pull/207); loop tiers via PR [#208](https://github.com/richmosko/polycarpic/pull/208).
 - **Before it:** POLY-166 (Per-entity MFA lock) merged 2026-12-08 via PR [#203](https://github.com/richmosko/polycarpic/pull/203) — migration 0043; follow-ups on POLY-200.
 - **Also open:** POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-07 (c005251, after the POLY-109 merge). Three findings of the Principal's staging run are on POLY-180.
 
