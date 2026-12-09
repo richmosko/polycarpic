@@ -68,6 +68,22 @@ describe('S-5 a declared key is kept only if its value passes that field\'s sche
     log.error('a.b', { err: e });
     assertNoCanary(out());
   });
+  // POLY-205 KP19: the key fields can carry key ids and counts and nothing else; a key's bytes in any encoding do not pass the filter.
+  it('the POLY-205 key fields drop a 43-character base64url value, a hex key and a free-text state, and keep ids and counts [red if: a pattern lets key material through]', () => {
+    const b64 = Buffer.alloc(32, 0x5a).toString('base64url');
+    const hex = Buffer.alloc(32, 0x5a).toString('hex');
+    const { log, json, out } = make();
+    log.info('a.b', { key_id: b64, key_ids: `k1,${b64}`, replaced: hex, state: `bad ${b64}`, published: 2 });
+    const o = json()[0]!;
+    for (const k of ['key_id', 'key_ids', 'replaced', 'state']) expect(o[k], k).toBeUndefined();
+    expect(o.published, 'positive: a count passes').toBe(2);
+    expect(o.dropped).toBeGreaterThanOrEqual(4);
+    expect(out()).not.toContain(b64);
+    expect(out()).not.toContain(hex);
+    const ok = make();
+    ok.log.info('a.b', { key_id: 'k1', key_ids: 'k1,k2', replaced: '', state: 'ok' });
+    expect(ok.json()[0]).toMatchObject({ key_id: 'k1', key_ids: 'k1,k2', replaced: '', state: 'ok' });
+  });
   it('the filter is compiled from the schema: a schema-valid value for every key passes, so the two cannot drift (parity)', () => {
     const s = schema();
     const sample: Record<string, unknown> = {
