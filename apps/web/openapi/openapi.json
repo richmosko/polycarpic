@@ -828,6 +828,9 @@
                       },
                       "type": "array"
                     },
+                    "linkOn": {
+                      "type": "boolean"
+                    },
                     "providers": {
                       "items": {
                         "additionalProperties": false,
@@ -864,6 +867,7 @@
                   "required": [
                     "canLink",
                     "canMap",
+                    "linkOn",
                     "providers",
                     "connections"
                   ],

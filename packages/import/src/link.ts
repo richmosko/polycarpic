@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { sql, type Tx } from '@poly/db';
 import { BindingInvalid, PublicKeyInvalid, seal, type Recipient } from '@poly/secrets';
 import { discoveredAccounts, type LinkableProviderId } from './adapters.ts';
+import { keyState, type KeyState } from './credential-key.ts';
 
 export interface MappedAccount {
   id: string;
@@ -34,11 +35,14 @@ export class StepUpRequired extends Error {
   }
 }
 
-/** The recipient key is unset, invalid, or refused by seal (RC10c): the route answers 503 and the transaction rolls back. */
+/** The recipient key is unset, invalid, unpublished, replaced, retired or refused by seal: the route answers 503 and the transaction rolls back.
+ *  `reason` is the published-key state when that is what refused, for web's log only; it never reaches an answer. */
 export class LinkUnavailable extends Error {
-  constructor() {
+  reason: Exclude<KeyState, 'ok'> | undefined;
+  constructor(reason?: Exclude<KeyState, 'ok'>) {
     super('link_unavailable');
     this.name = 'LinkUnavailable';
+    this.reason = reason;
   }
 }
 
@@ -64,6 +68,7 @@ const pgFields = (e: unknown): PgFields => {
   const o = e as (PgFields & { cause?: PgFields }) | null;
   return o?.cause?.code !== undefined ? o.cause : (o ?? {});
 };
+const MINT_KEY_REFUSED = 'credential key not published';
 const RLS_CONNECTION = 'new row violates row-level security policy for table "provider_connection"';
 
 type Row = Record<string, unknown>;
@@ -75,8 +80,11 @@ const toAccount = (r: Row): MappedAccount => ({
   custodialAccountId: (r.custodial_account_id as string | null) ?? null,
 });
 
-export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient | null, provider: LinkableProviderId): Promise<LinkResult> {
-  // RC13: the early 403, first in the transaction. The database enforces the same in the INSERT policy and in mint_job_grant.
+export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: Recipient, provider: LinkableProviderId): Promise<LinkResult> {
+  // §6.1: the key first, as the transaction's first statement and before the step-up: it names nothing of the entity.
+  const first = await keyState(tx, recipient);
+  if (first !== 'ok') throw new LinkUnavailable(first);
+  // RC13: the early 403. The database enforces the same in the INSERT policy and in mint_job_grant.
   if ((await tx.execute(sql`SELECT app.recent_auth_ok() AS ok`)).rows[0]?.ok !== true) throw new StepUpRequired();
   // Only this statement's refusals are the caller's standing; any other error, here or later, propagates to a logged 500.
   let conn: Row;
@@ -104,8 +112,6 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
   const grant = randomBytes(32);
   try {
     const hash = createHash('sha256').update(grant).digest();
-    // The key is checked after the connection insert, so a viewer or non-member is refused (404) before the box's configuration is told.
-    if (recipient === null) throw new LinkUnavailable();
     let sealed;
     try {
       sealed = await seal(grant, { purpose: 'job_grant', connection_id: connectionId, entity_id: scope.entityId, provider }, recipient);
@@ -113,7 +119,18 @@ export async function linkFake(tx: Tx, scope: { entityId: string }, recipient: R
       if (e instanceof BindingInvalid || e instanceof PublicKeyInvalid) throw new LinkUnavailable();
       throw e;
     }
-    await tx.execute(sql`SELECT app.mint_job_grant(${connectionId}, ${hash}, ${Buffer.from(sealed.enc)}, ${Buffer.from(sealed.ciphertext)}, ${sealed.key_id}, ${sealed.alg_version})`);
+    try {
+      await tx.execute(sql`SELECT app.mint_job_grant(${connectionId}, ${hash}, ${Buffer.from(sealed.enc)}, ${Buffer.from(sealed.ciphertext)}, ${sealed.key_id}, ${sealed.alg_version})`);
+    } catch (e) {
+      // Only this statement's key refusal (a key unpublished or retired between the first check and here); any other error propagates.
+      const f = pgFields(e);
+      if (f.code === '55000' && f.message === MINT_KEY_REFUSED) throw new LinkUnavailable();
+      throw e;
+    }
+    // A3: the mint's FOR SHARE now holds the row, so a replace cannot commit under this transaction. A replace that committed between the
+    // first check and the mint is seen here, and the grant sealed to the old bytes is rolled back with everything else.
+    const again = await keyState(tx, recipient);
+    if (again !== 'ok') throw new LinkUnavailable(again);
   } finally {
     grant.fill(0);
   }

@@ -2,7 +2,9 @@
 // their accounts, and each one's last batch with its review count. It never selects a sealed column, created_xid, a grant or a request row,
 // and the linker is only ever answered as "me or not" (computed in SQL; the user id is not returned).
 import { sql, type Tx } from '@poly/db';
+import type { Recipient } from '@poly/secrets';
 import { LINKABLE_PROVIDERS, linkableProviders } from './adapters.ts';
+import { keyState, type KeyState } from './credential-key.ts';
 import type { MappedAccount } from './link.ts';
 
 export interface ConnectionBatch {
@@ -105,15 +107,25 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
 export interface ConnectionsPage {
   canLink: boolean;
   canMap: boolean;
+  /** Whether linking is on for this box: the web key is set and is the worker's published, unretired key. One bit; never why. */
+  linkOn: boolean;
   providers: ReturnType<typeof linkableProviders>;
   connections: ConnectionView[];
 }
 
 /** The page's whole answer, or null when the caller holds no standing on the entity (a non-member, a locked seat, an unknown id). */
-export async function connectionsPage(tx: Tx, entityId: string, appEnv: string): Promise<ConnectionsPage | null> {
+export async function connectionsPage(
+  tx: Tx,
+  entityId: string,
+  appEnv: string,
+  recipient: Recipient | null,
+  onKeyState?: (state: KeyState) => void,
+): Promise<ConnectionsPage | null> {
   const standing = (await tx.execute(sql`SELECT app.has_role(${entityId}, 'viewer') AS viewer, app.has_role(${entityId}, 'manager') AS manager`)).rows[0] as Row | undefined;
   if (standing?.viewer !== true) return null;
   const providers = linkableProviders(appEnv);
   const canMap = standing.manager === true;
-  return { canLink: canMap, canMap, providers, connections: await listConnections(tx, entityId) };
+  const state = recipient === null ? null : await keyState(tx, recipient);
+  if (state !== null) onKeyState?.(state);
+  return { canLink: canMap, canMap, linkOn: state === 'ok', providers, connections: await listConnections(tx, entityId) };
 }

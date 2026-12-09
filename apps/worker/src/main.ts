@@ -6,6 +6,7 @@ import { createLogger } from '@poly/config/log';
 import { onConnectionLost } from '@poly/db/startup';
 import { resendMailer } from '@poly/mail';
 import { buildJobs, startSchedule } from './jobs/index.ts';
+import { publishKeys } from './publish-keys.ts';
 import { startupGuard } from './startup.ts';
 
 const log = createLogger({ service: 'worker' });
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
   }
   await startupGuard();
   log.info('worker.started', { outcome: 'ok', ...(config.imageRevision ? { commit: config.imageRevision } : {}) });
+  await publishKeys(log);
   // POLY-137 R1.3: a staging or production worker has the key and the sender (check-config refused otherwise); development may have neither.
   const key = config.secrets.RESEND_API_KEY_FILE;
   const mailer = key && config.mailFrom ? resendMailer({ apiKey: key.reveal(), from: config.mailFrom }) : undefined;
