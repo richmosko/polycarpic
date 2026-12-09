@@ -3,302 +3,430 @@ kind: ruling
 issue: POLY-194
 sub-issue: POLY-194a
 author: architect
-base: e41f815f
+base: 7da6284d
 ---
 # POLY-194 ruling (architect): link from the UI, unlink through a worker job
 
-Scope after the cut (POLY-194 @ e41f815f): criteria 1, 2, 5 and 6, the staging check, and the carried items. Sync now and the schedule are POLY-204; the page shows neither control. Inputs: `inventory.md` @ d8f366c4; the lead's decisions in the dispatch and on the cut (Q1 form (a), Q2 tombstone, Q3 per entity). seceng-194's conditions and ux-194's design fold in as addenda; nothing here waits on them except §6's page paths. Every claim is read from the tree at e41f815f; nothing was run. Claims no run backs are tagged (unmeasured).
+This is the whole ruling, re-issued. It replaces e4b0cf99 and its addenda A1 and A2. It folds in:
+- seceng's conditions @ 7cd4732c (`security-conditions.md`, reconciled to this ruling's names);
+- the lead's picks;
+- ux-194's design @ 7da6284d (`docs/DESIGN/styled-screens/connections.html`).
+
+Names and refusal texts are this ruling's.
+
+Scope after the cut (POLY-194 @ e41f815f): criteria 1, 2, 5 and 6, the staging check, and the carried items. Sync now and the schedule are POLY-204's. Showing a failed revoke, and backing off between retries, are POLY-77's (N23a). Revoking on account deletion and on purge is POLY-115's; this loop's job and `finish_unlink` are the seam it calls.
+
+Claims are read from the tree; nothing was run. A claim no run backs is tagged (unmeasured).
 
 ## 0. Decisions in force
 
-| # | Decision | Form ruled here |
+| # | Decision | Form |
 |---|---|---|
-| D1 | Unlink keeps every imported row | Tombstone in place: `provider_connection.state` `linked` → `unlinking` → `unlinked`; sealed columns cleared; `job_grant` row deleted; no row of `provider_account`, `import_batch`, `raw_transaction`, payload, `draft` or `rule` is touched. No FK changes |
-| D1 order | grant first, provider revoke by a worker job, then the end state | `app.unlink_connection` narrows the grant's `jobs` to `{connection_revoke}` in the request transaction, so polling stops at that commit. The worker's `connection_revoke` job enters through `enter_job` on that grant, revokes at the provider, then calls `app.finish_unlink()`, which clears the credential, deletes the grant and sets `unlinked`, in one transaction |
-| D2 | `created_xid` | §1.1. Hand-written column, not in the drizzle schema |
-| D3 | Matrix | `unlink-connection` goes active: `app.unlink_connection` is created under exactly that name. `relink-token` stays inactive (`requires: app.relink_connection` unchanged): relink is not in these criteria; a token refresh is POLY-193's |
-| D4 | `job_grant` key | Stays `connection_id`. Revoked rows are not kept: `finish_unlink` deletes the row. A link always inserts a new connection, and a tombstone is never re-linked, so a new grant can never sit beside a revoked one. `revoked_at` stays (unused, always NULL); every reader already requires it NULL |
+| D1 | Unlink keeps every imported row | A tombstone in place: `provider_connection.state` moves one way, `linked` → `unlinking` → `unlinked`. The sealed columns are cleared and the `job_grant` row is deleted. No row of `provider_account`, `import_batch`, `raw_transaction`, the payload, `draft` or `rule` is touched, and no FK changes. Mapping stays editable on an unlinked connection's accounts (N28) |
+| D1 order | Grant first, then the provider revoke by a worker job, then the end state | `app.unlink_connection` narrows the grant's `jobs` to `{connection_revoke}` in the request transaction, so no poll can enter after that commit (N17). A poll that entered before the commit may finish after it, and its rows are kept (N18). The worker's `connection_revoke` job enters through `enter_job` on that grant and revokes at the provider. `app.finish_unlink()` then clears the credential, deletes the grant and sets `unlinked`, all in that one transaction |
+| D2 | `created_xid` | §1.1. The mint also checks `created_at = now()` and `state = 'linked'` (N13). Restores are `pg_restore` of a logical dump, so a restored xid can recur |
+| D3 | Matrix | `unlink-connection` goes active under exactly `app.unlink_connection`. `relink-token` stays inactive: relink is not in these criteria, and token refresh is POLY-193's |
+| D4 | `job_grant` key | The key stays `connection_id`. Revoked rows are not kept: `finish_unlink` deletes the row. A link always inserts a new connection and a tombstone is never re-linked, so a new grant never sits beside a revoked one. `revoked_at` stays, unused |
 | D6 | Persona linking | §3 |
-| channel | Request channel shaped for POLY-204 | `app.connection_request`, `kind` CHECK `('revoke','sync')` now; only `revoke` has a writer in this loop |
+| N11 | Fake links in production | Refused at the link route, and filtered out of the provider list, both from the one registry (§3, §4) |
+| channel | Request channel shaped for POLY-204 | `app.connection_request`, with `kind` CHECK `('revoke','sync')`. Only `revoke` has a writer in this loop |
 
-## 1. Database: migrations 0045 (drizzle, generated) and 0046 (custom)
+## 1. Database: 0045 (drizzle, generated) and 0046 (custom)
 
-Same split as 0037/0038. 0045 holds what the drizzle schema (`packages/db/src/schema/import.ts`) describes; 0046 holds everything hand-written. Both run as `poly_migrator` with `SET ROLE poly_owner`.
+The split follows 0037/0038. Both run as `poly_migrator` under `SET ROLE poly_owner`.
 
-### 1.1 Tables and columns (0045, except `created_xid`)
+### 1.1 Tables, columns, CHECKs and the state trigger
 
-- `provider_connection` gains:
-  - `state text NOT NULL DEFAULT 'linked'`, CHECK `provider_connection_state_check`: `state IN ('linked','unlinking','unlinked')`;
-  - `unlinked_at timestamptz`;
-  - CHECK `provider_connection_unlinked_check`: `(state = 'unlinked') = (unlinked_at IS NOT NULL) AND (state <> 'unlinked' OR enc IS NULL)`.
-- `provider_connection_no_credential_check` is replaced by: `(source_type NOT IN ('file','manual') AND provider <> 'fake' AND provider !~ '^fake-') OR enc IS NULL`. Every fake id is `fake` or starts `fake-`. The registry test in §3 pins that each persona id starts `fake-`, so a new persona needs no migration.
-- `app.connection_request`:
-  - columns: `id uuid PK DEFAULT gen_random_uuid()`, `entity_id uuid NOT NULL`, `connection_id uuid NOT NULL`, `kind text NOT NULL`, `requested_by_user_id uuid NOT NULL`, `requested_at timestamptz NOT NULL DEFAULT now()`, `done_at timestamptz`;
-  - CHECK `connection_request_kind_check`: `kind IN ('revoke','sync')`;
-  - FK `connection_request_connection_fk`: `(entity_id, connection_id)` → `provider_connection (entity_id, id)`, NO ACTION;
-  - FK `connection_request_requested_by_fkey` → `user(id)`, NO ACTION;
-  - unique partial index `connection_request_open_key` on `(connection_id, kind) WHERE done_at IS NULL`.
-- **`created_xid` (0046, hand-written, first statement after the grants header):** `ALTER TABLE public.provider_connection ADD COLUMN created_xid xid8 NOT NULL DEFAULT pg_catalog.pg_current_xact_id();`. It is in no INSERT or UPDATE grant of any role, and stays out of the drizzle schema, so no code can name it. Existing rows take the migration's xid, which can never match a later transaction.
-- 0046 also: `ALTER TABLE app.connection_request ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`; `REVOKE ALL … FROM PUBLIC`; `connection_request_91_no_truncate` (`app.refuse_truncate()`, ENABLE ALWAYS); `tx_identity_connection_revoke_check`: `kind <> 'system:connection_revoke' OR job_connection_id IS NOT NULL`.
+**`provider_connection` (0045):**
+- New columns:
+  - `state text NOT NULL DEFAULT 'linked'`;
+  - `unlinked_at timestamptz`.
+- New CHECKs:
+  - `provider_connection_state_check`: `state IN ('linked','unlinking','unlinked')`;
+  - `provider_connection_unlinked_check`: `(state = 'unlinked') = (unlinked_at IS NOT NULL) AND (state <> 'unlinked' OR enc IS NULL)`.
+- `provider_connection_no_credential_check` is replaced by: `(source_type NOT IN ('file','manual') AND provider <> 'fake' AND provider NOT LIKE 'fake-%') OR enc IS NULL` (N9).
+
+**`app.connection_request` (0045):**
+- Columns:
+  - `id uuid PK DEFAULT gen_random_uuid()`;
+  - `entity_id uuid NOT NULL`;
+  - `connection_id uuid NOT NULL`;
+  - `kind text NOT NULL`;
+  - `requested_by_user_id uuid NOT NULL`;
+  - `requested_at timestamptz NOT NULL DEFAULT now()`;
+  - `done_at timestamptz`.
+- CHECK `connection_request_kind_check`: `kind IN ('revoke','sync')`.
+- FKs:
+  - `connection_request_connection_fk`: `(entity_id, connection_id)` → `provider_connection (entity_id, id)`, NO ACTION;
+  - `connection_request_requested_by_fkey` → `user(id)`, NO ACTION.
+- Unique partial index `connection_request_open_key` on `(connection_id, kind) WHERE done_at IS NULL`.
+
+**Hand-written in 0046, kept out of the drizzle schema:**
+- `ALTER TABLE public.provider_connection ADD COLUMN created_xid xid8 NOT NULL DEFAULT pg_catalog.pg_current_xact_id();`. The column is in no role's INSERT or UPDATE grant.
+- On `app.connection_request`: ENABLE and FORCE ROW LEVEL SECURITY; `REVOKE ALL … FROM PUBLIC`; trigger `connection_request_91_no_truncate` (`app.refuse_truncate()`, ENABLE ALWAYS).
+- `tx_identity_connection_revoke_check`: `kind <> 'system:connection_revoke' OR job_connection_id IS NOT NULL`.
+- The one-way state guard (N25):
+  - function `app.check_connection_state()`, invoker, owner `poly_owner`;
+  - trigger `provider_connection_40_state`: BEFORE UPDATE OF `state` ON `provider_connection`, FOR EACH ROW, ENABLE ALWAYS;
+  - it allows `linked→unlinking`, `unlinking→unlinked`, and an unchanged state;
+  - anything else raises 42501 `connection state is one-way`.
 
 ### 1.2 Grants and policies (0046)
 
 - **`poly_authz` on `provider_connection`:**
-  - `REVOKE SELECT ON public.provider_connection FROM poly_authz`;
-  - `GRANT SELECT (id, entity_id, created_at, provider, source_type, linked_by_user_id, link_health, state, unlinked_at, created_xid)`;
+  - `REVOKE SELECT … FROM poly_authz`;
+  - `GRANT SELECT (id, entity_id, created_at, provider, source_type, linked_by_user_id, link_health, state, unlinked_at, created_xid)`. That is every column except `enc`, `ciphertext`, `key_id` and `alg_version` (N14);
   - `GRANT UPDATE (state, unlinked_at, enc, ciphertext, key_id, alg_version)`;
-  - policy `provider_connection_authz_update FOR UPDATE TO poly_authz USING (true) WITH CHECK (true)`.
-  - `provider_connection_authz_read` stays as it is.
-- **`poly_authz` on `app.job_grant`:** `GRANT UPDATE (jobs), DELETE`; policies `job_grant_authz_update` (FOR UPDATE, USING and WITH CHECK `true`) and `job_grant_authz_delete` (USING `true`).
-- **`poly_authz` on `app.connection_request`:** `GRANT SELECT, INSERT, UPDATE (requested_by_user_id, requested_at, done_at)`; policies for SELECT, INSERT and UPDATE `TO poly_authz`, each `true`. No login role holds any privilege on it.
-- **`poly_app`:** `GRANT SELECT (state, unlinked_at) ON public.provider_connection`. The INSERT grant is unchanged: `state` takes its default, and `created_xid` is in no grant.
-- **`poly_worker`:** unchanged. Its SELECT policy on the connection, which needs the marker's scope plus `has_role(…,'manager')`, is how the revoke job reads the sealed columns.
+  - policy `provider_connection_authz_update`: FOR UPDATE TO `poly_authz`, USING and WITH CHECK `true`.
+  - No role gets DELETE.
+- **`poly_authz` on `app.job_grant`:**
+  - `GRANT UPDATE (jobs), DELETE`;
+  - policies `job_grant_authz_update` and `job_grant_authz_delete`, each `true`.
+- **`poly_authz` on `app.connection_request`:**
+  - `GRANT SELECT, INSERT, UPDATE (requested_by_user_id, requested_at, done_at)`;
+  - one policy for each of SELECT, INSERT and UPDATE, `TO poly_authz`, each `true`.
+  - No login role holds any privilege on the table.
+- **`poly_govern`:**
+  - `GRANT SELECT (id, entity_id, provider) ON public.provider_connection`;
+  - policy `provider_connection_govern_read`: FOR SELECT TO `poly_govern` USING `true`.
+  - The audit triggers in §1.4 need it.
+- **`poly_app`:**
+  - `GRANT SELECT (state, unlinked_at) ON public.provider_connection`;
+  - the INSERT grant is unchanged;
+  - no UPDATE and no DELETE (N4).
+- **`poly_worker`:** unchanged. It reads the sealed columns under the job marker through its existing SELECT policy.
 
-### 1.3 Definers (0046), owner `poly_authz`, `SET search_path = ''`
+### 1.3 Definers (0046)
 
-**`app.mint_job_grant`, replaced:** the body is 0038's with one change. `c.xmin = pg_current_xact_id()::xid` becomes `c.created_xid = pg_catalog.pg_current_xact_id()`. The text stays `job grant mint refused` (42501).
+Each definer here is owned by `poly_authz` and sets `search_path = ''`.
 
-**`app.job_targets(text)`, replaced.** It returns the same columns, as a UNION of two branches.
+**`app.mint_job_grant`, replaced.** 0038's body, with one change: the lookup becomes `WHERE c.id = p_connection AND c.created_xid = pg_catalog.pg_current_xact_id() AND c.created_at = pg_catalog.now() AND c.state = 'linked'` (N13). The refusal stays 42501 `job grant mint refused`.
+
+**`app.job_targets(text)`, replaced.** It returns the same columns, as a UNION of two branches:
 - **`import_poll`:** 0043's body plus `AND c.state = 'linked'`.
 - **`connection_revoke`:**
-  - Returns `(c.entity_id, r.requested_by_user_id, c.id)` from `provider_connection c` joined to `app.connection_request r`. The join is on `r.connection_id = c.id AND r.entity_id = c.entity_id AND r.kind = 'revoke' AND r.done_at IS NULL`.
-  - Rows qualify only where `c.state = 'unlinking'`, the requester's user row exists, the requester holds a `manager` or `owner` membership on the entity, and `NOT app.seat_locked(c.entity_id, r.requested_by_user_id)`.
-  - The principal is the user who asked for the unlink, not the linker. A linker who has lost standing cannot strand the revoke.
-- **Any other job name:** 0 rows.
+  - Returns `(c.entity_id, r.requested_by_user_id, c.id)`.
+  - Joins `app.connection_request r` on `r.connection_id = c.id AND r.entity_id = c.entity_id AND r.kind = 'revoke' AND r.done_at IS NULL`.
+  - Keeps a row only when `c.state = 'unlinking'`, the requester's user row exists, the requester holds a `manager` or `owner` membership on the entity, and `NOT app.seat_locked(c.entity_id, r.requested_by_user_id)`.
+  - The principal is the user who asked for the unlink, never the linker (N20).
 
-**`app.enter_job`, replaced.** The body is 0038's with one change: K2 becomes `p_job NOT IN ('import_poll', 'connection_revoke')`. Every text and the order of checks stay the same.
+**`app.enter_job`, replaced.** 0038's body, with K2 as `p_job NOT IN ('import_poll', 'connection_revoke')`. It takes no row lock.
 
-**`app.job_schedule(text)`, replaced.** The body is 0038's with one change: `WHERE p_job IN ('import_poll', 'connection_revoke') AND …`. It keeps its seven columns.
+**`app.job_schedule(text)`, replaced.** 0038's body, with `p_job IN ('import_poll', 'connection_revoke')`. It keeps its seven columns.
 
-**`app.unlink_connection(p_entity uuid, p_connection uuid) RETURNS void`** (plpgsql, VOLATILE). EXECUTE `poly_app` only. It has no exact-call guard: it is a user action like `begin_export`, not an identity definer, and the matrix probe composes it. Checks run in this order, each refusing as shown:
+**`app.unlink_connection(p_entity uuid, p_connection uuid) RETURNS void`.** VOLATILE; EXECUTE `poly_app` only. It has no exact-call guard: it is a user action that the matrix probe composes, as with `begin_export`. Checks run in this order:
 
 | Step | Check | Refusal |
 |---|---|---|
-| 1 | `app.current_user_id()` is NULL, or the marker's kind is not `session` | `no user in context`, 42501 |
-| 2 | `NOT app.step_up_fresh()` | `step_up_required`, 42501 |
-| 3 | `SELECT … FROM provider_connection WHERE id = p_connection AND entity_id = p_entity FOR UPDATE` finds no row | `not_found`, P0001 |
-| 4 | `app.seat_locked(p_entity, caller)` | `not_found`, P0001 |
-| 5 | The caller is not an owner, and is not a manager with `linked_by_user_id = caller`: `NOT (app.has_role(p_entity,'owner') OR (app.has_role(p_entity,'manager') AND linked_by_user_id = caller))` | `not_found`, P0001 |
-| 6 | `state = 'unlinked'` | `not_found`, P0001 |
+| 1 | `app.current_user_id()` is NULL, or the marker's kind is not `session` | 42501 `no user in context` |
+| 2 | `NOT app.step_up_fresh()` (nothing of the target has been read yet) | 42501 `step_up_required` |
+| 3 | No row `WHERE id = p_connection AND entity_id = p_entity`, taken `FOR UPDATE` | P0001 `not_found` |
+| 4 | `app.seat_locked(p_entity, caller)` | P0001 `not_found` |
+| 5 | `NOT (app.has_role(p_entity,'owner') OR (app.has_role(p_entity,'manager') AND linked_by_user_id = caller))` | P0001 `not_found` |
+| 6 | `state = 'unlinked'` | P0001 `not_found` |
 
-After the checks, in this order:
-- (a) `UPDATE app.job_grant SET jobs = ARRAY['connection_revoke'] WHERE connection_id = p_connection AND entity_id = p_entity`. If no row is updated: `job grant missing`, XX000. This cannot happen, because the grant is minted in the link transaction.
-- (b) `UPDATE provider_connection SET state = 'unlinking' WHERE id = p_connection AND state = 'linked'`.
+Then it makes three writes, in this order:
+- (a) `UPDATE app.job_grant SET jobs = ARRAY['connection_revoke']` for the connection. If no row matches: XX000 `job grant missing`. This cannot happen, because the grant is minted in the link transaction.
+- (b) `UPDATE … SET state = 'unlinking' WHERE … AND state = 'linked'`.
 - (c) Upsert the open `revoke` request: `INSERT … ON CONFLICT (connection_id, kind) WHERE done_at IS NULL DO UPDATE SET requested_by_user_id = EXCLUDED.requested_by_user_id, requested_at = now()`.
 
-Calling it again on an `unlinking` connection re-stamps the requester. An owner can use this to restart a revoke whose earlier requester has lost standing.
+A re-request on an `unlinking` connection re-stamps the requester. An owner can use this to restart a revoke whose earlier requester lost standing (N20, N24).
 
-**`app.finish_unlink() RETURNS void`** (plpgsql). EXECUTE `poly_worker` only, with an exact-call guard. Checks run in this order:
+**`app.finish_unlink() RETURNS void`.** EXECUTE `poly_worker` only.
 
 | Step | Check | Refusal |
 |---|---|---|
-| 1 | The call text is not `SELECT app.finish_unlink()` | `an identity definer must be called on its own`, 42501 |
-| 2 | The marker's kind is not `system:connection_revoke` | `finish_unlink needs a connection_revoke job`, 42501 |
-| 3 | The connection `app.job_connection_id()` (with `app.job_entity_id()`), locked `FOR UPDATE`, is not in state `unlinking` | `connection is not unlinking`, 42501 |
+| 1 | The call text is not `SELECT app.finish_unlink()` | 42501 `an identity definer must be called on its own` |
+| 2 | The marker's kind is not `system:connection_revoke` | 42501 `finish_unlink needs a connection_revoke job` |
+| 3 | The marker's connection (`job_connection_id()`, `job_entity_id()`), taken `FOR UPDATE`, is not `unlinking` | 42501 `connection is not unlinking` |
 
-After the checks, in one transaction:
-- set `state = 'unlinked'` and `unlinked_at = now()`, and set `enc`, `ciphertext`, `key_id` and `alg_version` to NULL;
-- `DELETE FROM app.job_grant WHERE connection_id = … AND entity_id = …`;
-- `UPDATE app.connection_request SET done_at = now() WHERE connection_id = … AND kind = 'revoke' AND done_at IS NULL`.
+Then it:
+- sets `state = 'unlinked'`, `unlinked_at = now()`, and the four sealed columns to NULL;
+- deletes the `job_grant` row;
+- sets `done_at = now()` on the open `revoke` request.
 
-The function takes no argument: the connection comes from the marker alone.
+### 1.4 Audit (0046)
 
-### 1.4 Audit (0046), owner `poly_govern`
+Both trigger functions are owned by `poly_govern`, take the actor as 0038 does, and are ENABLE ALWAYS. No payload carries a sealed column, a grant, a hash, a key id or provider text.
 
-`app.audit_connection_state()` is built like `audit_connection_linked`, with the same `v_actor` expression. It fires from trigger `provider_connection_51_audit_state`: AFTER UPDATE OF `state` ON `provider_connection`, FOR EACH ROW, WHEN `OLD.state IS DISTINCT FROM NEW.state`, ENABLE ALWAYS.
-
-| Transition | Kind | Payload |
+| Trigger → function | Fires | Writes |
 |---|---|---|
-| `NEW.state = 'unlinking'` | `connection.unlink_requested` | `{connection_id, provider}` |
-| `NEW.state = 'unlinked'` | `connection.unlinked` | `{connection_id, provider}` |
+| `provider_connection_51_audit_state` → `app.audit_connection_state()` | AFTER UPDATE OF `state` ON `provider_connection`, FOR EACH ROW, WHEN `OLD.state IS DISTINCT FROM NEW.state` | `NEW.state = 'unlinking'`: `connection.unlink_requested` `{connection_id, provider}`. `NEW.state = 'unlinked'`: `connection.unlinked` `{connection_id, provider}` |
+| `connection_request_50_audit` → `app.audit_connection_request()` | AFTER UPDATE OF `requested_by_user_id` ON `app.connection_request`, FOR EACH ROW, WHEN `NEW.kind = 'revoke'` | `connection.unlink_requested` `{connection_id, provider, repeat: true}` (N20) |
 
-Neither payload carries a grant, a hash or a sealed column. A re-stamp writes nothing: the state does not change.
+## 2. Worker and `packages/import`
 
-## 2. Worker
+**`packages/db/src/schedule.ts`:** `readSchedule(job: 'import_poll' | 'connection_revoke')`, with the job passed as `$1`. In `layers.json`, `confined` becomes `["apps/worker/src/jobs/import-poll.ts", "apps/worker/src/jobs/connection-revoke.ts"]`.
 
-- `packages/db/src/schedule.ts`: `readSchedule(job: 'import_poll' | 'connection_revoke')`, the job passed as `$1`. `layers.json` `confined` for `schedule.ts` becomes `["apps/worker/src/jobs/import-poll.ts", "apps/worker/src/jobs/connection-revoke.ts"]`.
-- **`packages/import/src/unlink.ts`:**
-  - `unlinkConnection(tx, entityId, connectionId)`: the web side. It runs `SELECT app.unlink_connection($1, $2)` and maps 42501 `step_up_required` to `StepUpRequired`, and P0001 `not_found` to a new `ConnectionNotFound`. Anything else propagates.
-  - `revokeConnection(tx, credentialOpener, target)`: the worker side. It reads `provider, enc, ciphertext, key_id, alg_version` of the marker's connection (0 rows throws). It then calls `adapterFor(provider, credentialOpener).revoke(sealed | null)`; the credential is `null` when `enc` is NULL. Last it runs `SELECT app.finish_unlink()`.
-  - An adapter's `revoke` must be idempotent: revoking a revoked credential succeeds. This is stated on `ImportAdapter.revoke` in `adapter.ts`.
-- Reserved literals in `layers.json`: `unlink_connection` → `packages/import/src/unlink.ts`; `finish_unlink` → `packages/import/src/unlink.ts`. Fixtures go under `tests/layers/fixtures/36-reserved-literal/`, one pass and one fail each.
-- **`apps/worker/src/jobs/connection-revoke.ts`**, shaped like `pollOne`:
-  - two openers: the grant opener stays in the module, the credential opener goes to `revokeConnection`;
-  - `withSystem('connection_revoke', target, grant, (tx) => revokeConnection(…))` runs inside `grantOpener.use`;
-  - a failing target logs `connection_revoke.target` at error with `entity_id`, `connection_id` and `err`, and stays `unlinking`; the next tick retries it;
-  - it returns `{ targets, revoked, failed }`.
-- `jobs/index.ts`: `{ name: 'connection_revoke', everyMs: 60_000, run: … }`.
-- A poll that entered before the unlink committed may finish after it. Its rows are kept like every other row; this is accepted.
+**`packages/import/src/unlink.ts`:**
+- `unlinkConnection(tx, entityId, connectionId)` maps 42501 `step_up_required` to `StepUpRequired`, and P0001 `not_found` to `ConnectionNotFound`. Anything else propagates.
+- `revokeConnection(tx, credentialOpener, target)`:
+  - reads the marker connection's `provider, enc, ciphertext, key_id, alg_version` (0 rows throws);
+  - calls `adapterFor(provider, credentialOpener).revoke(sealed | null)`;
+  - then runs `SELECT app.finish_unlink()`.
+- Reserved literals: `unlink_connection` and `finish_unlink` map to `packages/import/src/unlink.ts`. Each gets one pass and one fail fixture under `tests/layers/fixtures/36-reserved-literal/`.
 
-## 3. Persona linking (the adapter registry)
+**The adapter contract** on `ImportAdapter.revoke` (`adapter.ts`): idempotent, so revoking an already-revoked or unknown token succeeds (N22).
 
-- **`packages/import/src/adapters.ts` is the one registry.** It exports:
-  - `LINKABLE_PROVIDERS: readonly { id: string; name: string }[]`: `fake` plus one entry per `PERSONAS` key, in that order, built from `PERSONAS` and never typed out as a list;
-  - `discoveredAccounts(provider): ProviderAccountInfo[]`: `FAKE_ACCOUNTS` for `fake`, `personaAccounts(profile)` for a persona; an unknown id throws `TypeError`;
-  - `isLinkableProvider(id): boolean`.
-- Display names are ux-194's texts. Add a `name` to `PersonaProfile` if the design wants one per persona.
-- `adapterFor` in `ingest.ts` keeps its dispatch, and reads the same registry.
-- **`linkFake(tx, scope, recipient, provider)`:** the fourth argument is required. The connection insert uses `provider`; the accounts come from `discoveredAccounts(provider)`; the seal binding carries `provider`. Everything else is unchanged. `packages/import/tests/types/seam.ts` is updated.
-- **`linkBody` (`schemas.ts`):** `z.strictObject({ provider: z.enum(LINKABLE_PROVIDERS.map((p) => p.id) as [string, ...string[]]) })`. Any other value answers 400. The route passes `body.provider` to `linkFake`.
+**`apps/worker/src/jobs/connection-revoke.ts`**, built like `pollOne`:
+- The grant opener stays in the module, and `withSystem('connection_revoke', …, revokeConnection)` runs inside `grantOpener.use`.
+- A failing target:
+  - logs `connection_revoke.target` at error with `entity_id`, `connection_id` and `err`, through the declared-field filter;
+  - stays `unlinking`, with its sealed columns and grant kept;
+  - is retried on the next tick (N23).
+- It returns `{ targets, revoked, failed }`.
+- In `jobs/index.ts`: `{ name: 'connection_revoke', everyMs: 60_000 }`.
+
+## 3. The adapter registry and persona linking
+
+**`packages/import/src/adapters.ts` is the one registry.** It exports:
+- `LINKABLE_PROVIDERS: readonly { id, name, description, group }[]`:
+  - built from `fake` plus every `PERSONAS` key, never typed out;
+  - `group` is `'bank' | 'file' | 'test'`, and every fake-family entry is `'test'`;
+  - the texts are below. The persona's text sits in the registry; `PersonaProfile` is unchanged.
+
+  | id | name | description |
+  |---|---|---|
+  | `fake` | Fake source | Three accounts and a fixed set of sample transactions. No bank is contacted. |
+  | `fake-persona-1` | Persona 1 | A household's month of everyday activity: checking, savings, a credit card and brokerage cash. No bank is contacted. |
+
+- `isFakeProvider(id)`: `id === 'fake' || id.startsWith('fake-')`.
+- `linkableProviders(appEnv)`: `LINKABLE_PROVIDERS`, with every fake-family id removed when `appEnv === 'production'` (N11).
+- `discoveredAccounts(id)` and `isLinkableProvider(id)`.
+
+**Registry pins (N10).** A unit test pins:
+- every `PERSONAS` key to `^fake-`;
+- each key to its profile's `id`;
+- every fake-family entry to group `test`.
+
+`adapterFor` in `ingest.ts` reads the same registry. A comment there states that `fake` and `fake-*` resolve only to in-process adapters, and that an unregistered `fake-*` throws.
+
+**`linkFake(tx, scope, recipient, provider)`:**
+- `provider` is required, typed as the registry's id union: `'fake' | keyof typeof PERSONAS`, with `PERSONAS` typed by literal key.
+- The connection insert, `discoveredAccounts(provider)` and the seal binding all carry it (N8).
+- `seam.ts` is updated.
+
+**`linkBody`:** `z.strictObject({ provider: z.enum(LINKABLE_PROVIDERS.map((p) => p.id)) })`.
 
 ## 4. Web API
 
-| Route | Who | Answers |
-|---|---|---|
-| `GET /api/v1/entities/{id}/connections` (new handler in the existing file) | viewer+ | 200 `{ canLink, providers: LINKABLE_PROVIDERS, connections: [...] }`. Each connection: `{ id, provider, providerName, sourceType, linkHealth, state, linkedAt, unlinkedAt, linkedByMe, canUnlink, accounts: MappedAccount[], running, lastBatch: { status, startedAt, finishedAt, inserted, duplicate } \| null, forReview }`. Non-member or non-uuid: 404 `not_found` |
-| `POST …/connections` | manager+ | unchanged, except the body (§3) |
-| `DELETE /api/v1/entities/{id}/connections/{cid}` | owner; manager on own links | 202 `{ id, state: 'unlinking' }`; 403 `step_up_required`; 404 `not_found`; 429 |
+### `POST …/connections` (link)
 
-How the GET fills its fields:
-- `canLink` is `has_role(id,'manager')`.
-- `linkedByMe` is `linked_by_user_id = app.current_user_id()`, computed in SQL. The user id is never returned.
-- `canUnlink` is `state = 'linked' AND (has_role(id,'owner') OR (has_role(id,'manager') AND linkedByMe))`.
+Manager or above, with step-up (N1). The route checks in this order:
+1. The body: 400 `invalid_body`.
+2. The production refusal (N11). When `loadConfig('web').APP_ENV === 'production'` (read as `recipient.ts` reads its config) and `isFakeProvider(body.provider)`, answer 400 `invalid_body`, with the same body as an unknown id. This comes before the limit is counted, and nothing is written.
+3. The limit: 429.
+4. The step-up: 403.
+5. The database: 404.
+6. The key: 503.
+
+Success is 201, unchanged.
+
+### `GET …/connections` (new handler)
+
+Viewer or above. It answers 200 `{ canLink, canMap, providers, connections }`:
+- `providers` = `linkableProviders(APP_ENV)`;
+- `canMap` = `has_role(id,'manager')`;
+- `canLink` = `canMap AND providers.length > 0`.
+
+Each connection has exactly these keys: `{ id, provider, providerName, sourceType, linkHealth, state, linkedAt, unlinkedAt, linkedByMe, canUnlink, accounts, running, lastBatch, forReview }`.
+- `linkedByMe` is `linked_by_user_id = app.current_user_id()`, computed in SQL. No user id is returned.
+- `canUnlink` is `state <> 'unlinked' AND (owner OR (manager AND linkedByMe))`.
+- `accounts` items are `MappedAccount`.
+- `lastBatch` is `{ status, startedAt, finishedAt, inserted, duplicate } | null`.
 - `running` is true when any batch of the connection is `running`.
 - `forReview` is the count of the connection's `unposted` raw rows.
-- It is built in `packages/import/src/list.ts` as `listConnections(tx, entityId)`, under `withSession`. It never selects a sealed column, `created_xid`, `linked_by_user_id` or a request row.
+- There is no revoke-failure field (N23a, POLY-77).
 
-How the DELETE runs:
-- The order is the limit (`'unlink'`, added to `LimitedAction`), then the definer.
-- A non-uuid `id` or `cid` calls `unlinkConnection` with the zero uuid for both. A stale step-up therefore answers 403 the same way, and a fresh one answers 404.
-- Logs: `connection.unlink_requested` at info, with `entity_id` only.
+It is built in `packages/import/src/list.ts` as `listConnections(tx, entityId)`, under `withSession`. It never selects a sealed column, `created_xid`, `linked_by_user_id`, a grant column or a request row. A non-member, or an id that is not a uuid, gets 404 `not_found`.
 
-Every handler goes in `registry.ts`, with strict response schemas.
+### `DELETE …/connections/{cid}` (unlink)
+
+An owner on any link, or a manager on their own link; step-up for both.
+- Order: the limit (`'unlink'` in `LimitedAction`, at the defaults), then the definer.
+- If `id` or `cid` is not a uuid, the route calls the definer with the zero uuid for both. A stale step-up therefore answers 403 for any id, and anything else 404.
+- Answers:
+  - 202 `{ id, state: 'unlinking' }`;
+  - 403 `step_up_required`;
+  - 404 `not_found`, with one body for every "not yours" case and for a tombstone;
+  - 429.
+- It logs `connection.unlink_requested` with `entity_id` only.
+
+All three handlers go in `registry.ts`, with strict schemas.
 
 ## 5. Matrix, lists and pins
 
-- **`unlink-connection`:**
-  - `definer: "app.unlink_connection"`, `requires` unchanged, `tables` unchanged.
-  - One write probe, `"op": "update", "table": "public.provider_connection", "fresh": true`:
-    - `sql`: `select app.unlink_connection(:entity, (select id from public.provider_connection where entity_id = :entity and linked_by_user_id = :owner and state = 'linked' limit 1))`;
-    - `ownSql`: the same, with `:actor` in place of `:owner`.
-  - The fixture seeds one linked connection, with its grant, for each of `:owner` and `:manager` (qa: `tests/db/helpers/import.ts`).
-  - The cells stay as they are. The note gains: "enforced by: app.unlink_connection (step-up, then lock, then owner or own-linker manager; every refusal not_found)".
-- **`tests/db/matrix.test.ts`:**
-  - `unlink-connection` joins `ACTIVE_AFTER_POLY_107`, and the title count goes to eighteen;
-  - the `unresolved['unlink-connection']` pin is removed; the `relink-token` pin stays;
-  - the `fresh` set becomes `[export-books, link-connection, unlink-connection]`;
-  - `app.connection_request` joins `unlisted`, with a reason and a COVER entry naming its catalog test (§7 T12).
-- **`packages/ledger/export/lists.json`:** `state` and `unlinked_at` join `public.provider_connection`'s exported columns. `created_xid` is in no `poly_app` grant, so it is outside the list by the test's own rule. `app.connection_request` joins `excludedTables` with the reason "the revoke queue; its outcome is the connection's state and the audit trail". The "exactly the six" test becomes seven.
-- **`packages/db/sql/definers.json`:**
-  - `app.unlink_connection(p_entity uuid, p_connection uuid)`: owner `poly_authz`, EXECUTE `["poly_app"]`;
-  - `app.finish_unlink()`: owner `poly_authz`, EXECUTE `["poly_worker"]`;
-  - `app.audit_connection_state()`: owner `poly_govern`, EXECUTE `[]`.
-- **`infra/postgres/gate-check.sql`:** both definers join the owner/grantee list; `app.unlink_connection(uuid,uuid)` joins `app_execute`; `app.connection_request` joins `tbls_read` (no runtime login role reads it); the triggers `provider_connection_51_audit_state` and `connection_request_91_no_truncate` join `trig`.
-- **Drill:** the same two triggers join the list in `infra/backup/restore-lib.sh` and `tests/db/drill-trigger-list.test.ts`. That is a list edit only, so devops is not needed.
-- **pgTAP:**
-  - `14_import.sql`: the new table, columns, CHECKs and triggers;
-  - `02_rls_catalog.sql`: forced RLS on `app.connection_request`;
-  - `11_poly_app_grants.sql`: poly_app's two new SELECT columns;
-  - `07_identity_marker.sql`: the new CHECK.
-- **`infra/ci/changes.mjs` `DB_AREAS` (tenancy) and `tests/ci/db-areas.test.ts`:** every new `tests/db` file.
+**`unlink-connection`:**
+- `"definer": "app.unlink_connection"`; `requires` unchanged.
+- One probe, `"op": "update", "table": "public.provider_connection", "fresh": true`:
+  - `sql`: `select app.unlink_connection(:entity, (select id from public.provider_connection where entity_id = :entity and linked_by_user_id = :owner and state = 'linked' limit 1))`;
+  - `ownSql`: the same, with `:actor` in place of `:owner`.
+- The fixture seeds one linked connection, with its grant, for each of `:owner` and `:manager` (`tests/db/helpers/import.ts`).
+- The note reads: "manager: own links only, step-up; owner: any, step-up; enforced by: app.unlink_connection (step-up, then lock, then owner or own-linker manager; every refusal not_found)".
 
-## 6. Pages (frontend, after ux-194's design)
+**`tests/db/matrix.test.ts`:**
+- the active set and the count move by derivation;
+- the `unresolved['unlink-connection']` pin is removed, and `relink-token`'s stays;
+- the `fresh` set gains `unlink-connection`;
+- `app.connection_request` joins `unlisted`, with a reason and a COVER entry (T12).
 
-- The page path, dialogs and texts are ux-194's. The data comes from §4's GET only.
-- Controls come from `canLink` and `canUnlink`; the database refuses regardless.
-- Link and unlink use the existing step-up dialog on a 403 `step_up_required`, then retry once.
-- The connect dialog has three steps:
-  - choose the provider from `providers`;
-  - POST;
-  - map each returned account with the existing PATCH, or leave it untracked.
-- The page shows no Sync now and no schedule control.
-- `unlinking` is shown as pending; the page re-reads the GET until the state leaves `unlinking`, at most every 5 s for 2 minutes.
+**`packages/ledger/export/lists.json`:**
+- `state` and `unlinked_at` join `provider_connection`'s exported columns;
+- `created_xid` is in no `poly_app` grant, so the test's own rule keeps it outside the list;
+- `app.connection_request` joins `excludedTables`, with the reason "the revoke queue; its outcome is the connection's state and the audit trail".
+
+**`packages/db/sql/definers.json`:**
+- `app.unlink_connection(p_entity uuid, p_connection uuid)`: owner `poly_authz`, EXECUTE `["poly_app"]`;
+- `app.finish_unlink()`: owner `poly_authz`, EXECUTE `["poly_worker"]`;
+- `app.audit_connection_state()` and `app.audit_connection_request()`: owner `poly_govern`, EXECUTE `[]`.
+
+**`infra/postgres/gate-check.sql`:**
+- both `poly_authz` definers join the owner and grantee list;
+- `app.unlink_connection(uuid,uuid)` joins `app_execute`;
+- `app.connection_request` joins `tbls_read`;
+- `trig` gains `provider_connection_40_state`, `provider_connection_51_audit_state`, `connection_request_50_audit` and `connection_request_91_no_truncate`.
+
+**Drill:** the same four triggers join `infra/backup/restore-lib.sh` and `tests/db/drill-trigger-list.test.ts`. This is a list edit only.
+
+**pgTAP:**
+- `14_import.sql`;
+- `02_rls_catalog.sql`;
+- `11_poly_app_grants.sql` (two new SELECT columns for `poly_app`);
+- `07_identity_marker.sql`.
+
+**`tests/db/helpers/grants.ts`:** the full column pins for `poly_authz`, `poly_govern` and `poly_app` on `provider_connection`.
+
+**`DB_AREAS` (tenancy):** every new `tests/db` file goes into `infra/ci/changes.mjs` and `tests/ci/db-areas.test.ts`.
+
+## 6. Pages (frontend, from ux-194's design @ 7da6284d)
+
+**Route and files:**
+- route `/custodial-accounts/connections`, in `apps/web/src/routes/custodial-accounts/connections/{+page.server.ts,+page.svelte}`;
+- components under `apps/web/src/lib/components/connections/`;
+- `custodial-accounts/+page.svelte` gains the "Accounts · Connections" section row;
+- no new sidebar item.
+
+**What to build:** every state in `connections.html` except those listed under Omitted, with the design's texts. The data comes from §4's GET only.
+
+**Omitted** (POLY-204 or POLY-77):
+- Sync now, and its running, result, limit and failed states;
+- the "Import schedule" line;
+- the Settings schedule card;
+- `#revoke-failing`. An `unlinking` connection shows only Unlinking.
+
+**Controls.** Each control is absent, not disabled, when its flag is false; the database refuses regardless of what the page shows (N6).
+- New connection: when `canLink`.
+- Unlink…: when `canUnlink`.
+- Change accounts…: when `canMap`, on linked and unlinked cards alike (N28).
+
+**Provider dialog:** it lists `providers` grouped by `group`, in the order bank, file, test, with each entry's `description`. A search box appears past six providers.
+
+**Mapping step:**
+- After the POST, each account's select defaults to Not tracked, unless a custodial account has the same last four.
+- If the entity has no custodial accounts, every select offers only Not tracked.
+- Save sends the existing PATCH per account: a mapped account sends `{ custodialAccountId, tracked: true }`, and Not tracked sends `{ custodialAccountId: null, tracked: false }`.
+- Skip for now sends nothing: the accounts keep the link's defaults (tracked, unmapped) and are imported.
+
+**Step-up:** on 403 `step_up_required`, link and unlink open the existing step-up dialog, then retry once.
+
+**While unlinking:** while any connection is `unlinking`, the page re-reads the GET every 5 s for at most 2 minutes.
 
 ## 7. Tests qa can lift (each with what turns it red)
 
-- **T1** `mint_job_grant` refuses a connection inserted in an earlier transaction (42501 `job grant mint refused`). Red if: the check reads anything but `created_xid`.
-- **T2** No login role can write `created_xid`: an INSERT naming it as `poly_app` fails with 42501. `poly_authz`'s privileges on `provider_connection` are exactly the ten SELECT columns plus the six UPDATE columns (`has_column_privilege` over every column). Red if: a table-level SELECT returns.
-- **T3** The link route accepts every `LINKABLE_PROVIDERS` id and answers 400 for `fake-persona-999` and `Fake`. A persona link inserts that persona's accounts, and the sealed grant opens under the binding that carries its provider. Red if: the body is a typed literal list.
-- **T4** Every `PERSONAS` key matches `^fake-`, and `provider_connection_no_credential_check` refuses a credential on `fake-persona-1` (23514). Red if: the CHECK names `fake` alone.
-- **T5** Unlink as an owner on a manager-linked connection: in that one commit, `jobs = {connection_revoke}`, state `unlinking`, one open `revoke` request, one `connection.unlink_requested` event. Then `enter_job('import_poll', …)` on that grant gives 42501 `job grant refused`.
-- **T6** Refusals, each asserting SQLSTATE and message:
-  - viewer gets `not_found`;
-  - a manager on another's link gets `not_found`;
-  - an outsider gets `not_found`;
-  - a locked owner gets `not_found`;
-  - a stale step-up gets `step_up_required` before any of the above, even for a missing connection id;
-  - an already `unlinked` connection gets `not_found`.
+- **T1 (N13)** The mint refuses, with 42501 `job grant mint refused`:
+  - a mint in a later transaction;
+  - a row with a forced `created_xid` but a past `created_at`;
+  - a row whose state is not `linked`.
 
-  Positive case: a manager on their own link succeeds.
-- **T7** A second unlink on an `unlinking` connection re-stamps the requester and writes no audit event.
-- **T8** The revoke job, run through `connection-revoke.ts` against a fake and against `fake-persona-1`:
-  - state `unlinked`, `unlinked_at` set, all four sealed columns NULL;
-  - no `job_grant` row; the request `done_at` set; one `connection.unlinked` event;
-  - every raw row, batch, payload and draft of the connection is still present, counted before and after.
-- **T9** `finish_unlink` refusals:
-  - under an `import_poll` marker it gives 42501 `finish_unlink needs a connection_revoke job`;
-  - on a `linked` connection it gives 42501 `connection is not unlinking`;
-  - a composed call gives 42501 `an identity definer must be called on its own`.
-- **T10** If the requester loses manager before the job runs, `job_targets('connection_revoke')` gives 0 rows and the state stays `unlinking`. An owner's re-unlink then lets the job finish.
-- **T11** The worker: a throwing `revoke` leaves the connection `unlinking`, logs `connection_revoke.target`, and the next run succeeds. Unit test, with a mocked schedule as in `import-poll.test.ts`.
+  Positive: link and mint in one transaction succeed. Red if: the lookup drops any of the three terms.
+- **T2 (N12, N14, N15)** `has_column_privilege` over every column, for `poly_app`, `poly_worker`, `poly_authz` and `poly_govern`, equals §1.2. An INSERT naming `created_xid` is refused 42501.
+- **T3 (N7, N8)**
+  - Every `LINKABLE_PROVIDERS` id is accepted under `staging`.
+  - `fake-persona-999`, `FAKE`, `plaid`, `fake ` and `''` each answer 400 and write nothing.
+  - A persona link carries its provider in three places, and the grant does not open under binding provider `fake`.
+- **T4 (N9, N10)** The registry pins of §3 hold. A credential on `fake-persona-1` or on `fake-unregistered` is refused 23514.
+- **T5 (N16, N17)** An owner unlinks a manager's link. In one commit:
+  - `jobs = {connection_revoke}`;
+  - state `unlinking`;
+  - one open request;
+  - one `connection.unlink_requested`.
+
+  Afterwards, `enter_job('import_poll')` on that grant is refused 42501 `job grant refused`.
+- **T6 (N2, N3)** Seven "not yours" cases answer 404 with byte-identical bodies, and no row or event changes:
+  - a viewer;
+  - a non-member;
+  - a seat-locked caller;
+  - a manager on another's link;
+  - an unknown id;
+  - another entity's connection;
+  - a tombstone.
+
+  A stale step-up answers 403 before any of them. Positive: a manager on their own link.
+- **T7 (N20, N24)**
+  - A re-request replaces the requester and writes one `connection.unlink_requested` with `repeat: true`.
+  - Two concurrent unlinks give one transition, one open request, and one plain event plus one `repeat` event.
+- **T8 (N21, N28)** The revoke job, run on `fake` and on `fake-persona-1`, leaves:
+  - state `unlinked`, `unlinked_at` set, the sealed columns NULL;
+  - no grant row, the request done, one `connection.unlinked`;
+  - raw rows, batches, payloads and drafts, counted equal before and after;
+  - a manager still able to post one raw row of the connection.
+- **T9** Each of `finish_unlink`'s three refusals, asserting code and text.
+- **T10 (N20)** The requester is demoted to viewer: `job_targets('connection_revoke')` returns 0 rows, and `enter_job` gives P0002. An owner re-requests, and the job finishes.
+- **T11 (N22, N23)**
+  - A fault-injecting adapter whose revoke throws: the fault fired once, the state stays `unlinking`, and the sealed columns, the grant row and the raw rows are unchanged.
+  - A fault after `revoke()` and before the commit, then a re-run: `unlinked`, one `connection.unlinked`, `revoke()` called twice.
 - **T12** `app.connection_request`: forced RLS, no PUBLIC grant, no privilege for any login role, TRUNCATE refused.
-- **T13** The GET as a viewer: every field is present; `canLink` and `canUnlink` are false; no key named `linkedByUserId`, `enc`, `ciphertext`, `keyId` or `createdXid` at any depth. As a manager, `canUnlink` is true only on their own link.
-- **T14** The DELETE route: 403 then 202 after step-up; 404 for a viewer, an outsider and a non-uuid; 429 past the limit.
-- **T15** The CHECKs: `state = 'unlinked'` with `enc` set, or with `unlinked_at` NULL, gives 23514.
-- **e2e** As a manager: connect persona 1, map one account, leave one untracked, see the accounts listed; unlink, see Unlinking then Unlinked, with the For review rows still there. As a viewer: the list with no controls.
+- **T13 (N5)** The GET's keys equal §4's sets at every depth, as a viewer and as an owner.
+  - A viewer gets `canLink`, `canMap` and every `canUnlink` false.
+  - A manager gets `canUnlink` true only on their own link.
+- **T14** The DELETE route:
+  - 403 before the step-up;
+  - 202 after it;
+  - 404 for a viewer, an outsider and a non-uuid;
+  - 429 past the limit.
+- **T15** The CHECKs refuse, with 23514, an `unlinked` row with `enc` set or with `unlinked_at` NULL.
+- **T16 (N25)** As `poly_owner`, each of these is refused 42501 `connection state is one-way`:
+  - `unlinking→linked`;
+  - `unlinked→linked`;
+  - `unlinked→unlinking`;
+  - `linked→unlinked`.
+
+  The two allowed moves succeed.
+- **T17 (N11)** With `APP_ENV=production`:
+  - a manager's POST of `fake` or `fake-persona-1` answers 400 `invalid_body` and writes no row;
+  - the GET's `providers` is `[]` and `canLink` is false.
+
+  Under `staging`, the same POST answers 201.
+- **T18 (N27)** On a tombstone, `job_schedule` returns nothing for either job, and `enter_job` and `mint_job_grant` are refused.
+- **e2e:**
+  - a manager creates a custodial account, connects persona 1, maps one account, leaves one Not tracked, and sees them listed;
+  - the manager unlinks and sees Unlinking, then Unlinked, with the For review rows kept;
+  - a viewer sees the list with no controls.
 
 ## 8. Build split (one PR)
 
-It must be one PR. The migration, the matrix row, `gate-check.sql`, the drill list and the routes are pinned against each other, and any subset fails CI.
+It must be one PR: the migration, the matrix row, `gate-check.sql`, the drill list and the routes are pinned against each other.
 
 | Sub-issue | Owner | Paths |
 |---|---|---|
-| backend | backend-lead | `packages/db/migrations/0045_*.sql`, `0046_*.sql`, `meta/`, `packages/db/src/schema/import.ts`, `packages/db/src/schedule.ts`, `packages/db/sql/definers.json`, `packages/import/src/{adapter,adapters,link,unlink,list,ingest,index}.ts`, `packages/import/src/personas/{index,profile}.ts`, `packages/import/tests/types/seam.ts`, `apps/worker/src/jobs/{connection-revoke,index}.ts`, `apps/web/src/routes/api/v1/entities/[id]/connections/**`, `apps/web/src/lib/api/{schemas,registry}.ts`, `apps/web/src/lib/server/rate-limit.ts`, `layers.json`, `packages/tenancy/permission-matrix.json`, `packages/ledger/export/lists.json`, `infra/postgres/gate-check.sql`, `infra/backup/restore-lib.sh` |
-| frontend | frontend-lead | the page and component paths from ux-194's design (under `apps/web/src/routes/` and `apps/web/src/lib/components/`) and their unit tests |
-| qa | qa-engineer | `tests/db/*` (new files plus the pins in §5), `tests/db/helpers/*`, `tests/db/pgtap/*`, `tests/layers/fixtures/36-reserved-literal/*`, `infra/ci/changes.mjs`, `tests/ci/db-areas.test.ts`, `apps/worker/src/jobs/connection-revoke.test.ts`, `apps/web/tests/e2e/connections*.ts` |
-
-Order:
-1. qa publishes the seam (the T-list file names) and greens T1 and T2 against a thin 0045/0046 first (created_xid alone).
-2. Backend builds the rest.
-3. Frontend starts on the GET's shape, which this ruling fixes.
+| backend | backend-lead | `packages/db/migrations/0045_*.sql`, `0046_*.sql`, `meta/`, `packages/db/src/schema/import.ts`, `packages/db/src/schedule.ts`, `packages/db/sql/definers.json`, `packages/import/src/{adapter,adapters,link,unlink,list,ingest,index}.ts`, `packages/import/src/personas/index.ts`, `packages/import/tests/types/seam.ts`, `apps/worker/src/jobs/{connection-revoke,index}.ts`, `apps/web/src/routes/api/v1/entities/[id]/connections/**`, `apps/web/src/lib/api/{schemas,registry}.ts`, `apps/web/src/lib/server/rate-limit.ts`, `layers.json`, `packages/tenancy/permission-matrix.json`, `packages/ledger/export/lists.json`, `infra/postgres/gate-check.sql`, `infra/backup/restore-lib.sh` |
+| frontend | frontend-lead | `apps/web/src/routes/custodial-accounts/connections/**`, `apps/web/src/routes/custodial-accounts/+page.svelte`, `apps/web/src/lib/components/connections/**`, and their unit tests |
+| qa | qa-engineer | `tests/db/*`, `tests/db/helpers/*`, `tests/db/pgtap/*`, `tests/layers/fixtures/36-reserved-literal/*`, `infra/ci/changes.mjs`, `tests/ci/db-areas.test.ts`, `apps/worker/src/jobs/connection-revoke.test.ts`, `packages/import/src/*.test.ts` (registry), `apps/web/tests/e2e/connections*.ts` |
 
 ## 9. Staging check (the lead, after merge and deploy)
 
-1. Confirm the box runs the merge sha, then open the connect screen on a Person entity where you are manager or owner.
-2. Choose Persona 1, complete the step-up, and map Everyday Checking to a custodial account. Leave the others tracked.
-3. The poll runs at worker start and then hourly. To avoid the wait, restart the worker container; its jobs run once at start.
-4. Pass:
-   - the connection shows a last batch `done` with `inserted > 0`;
-   - For review lists rows dated within the last 30 days (the poll's window) for the four persona accounts;
-   - in SQL, `SELECT provider_account_id, count(*), min(posted_date), max(posted_date) FROM raw_transaction WHERE connection_id = '<id>' GROUP BY 1` gives four rows spanning about 30 days.
+1. Confirm the box runs the merge sha. On a Person entity where you are a manager or owner, make sure at least one custodial account exists; create one if not.
+2. Go to Custodial Accounts → Connections → New connection, and choose Persona 1 (in the Test data group). Complete the step-up. Map Everyday Checking. For the other accounts, take Skip for now or map them, so they stay tracked.
+3. The poll runs when the worker starts, then hourly. Restart the worker container to avoid the wait.
+4. It passes when all of these hold:
+   - the card shows a last batch `done` with `inserted > 0`;
+   - For review lists rows from the last 30 days for every tracked account;
+   - `SELECT provider_account_id, count(*), min(posted_date), max(posted_date) FROM raw_transaction WHERE connection_id = '<id>' GROUP BY 1` gives one row per tracked account, spanning about 30 days.
 5. Optional: unlink a second persona link. It shows Unlinked within about a minute, and its rows stay.
-
-## 10. Open points for seceng-194 and the lead
-
-- **S1** The worker's import-table policies check the scope, not the job kind. So under a `connection_revoke` marker the worker could write import rows for the connection being unlinked: the same scope `import_poll` had, for a connection that is about to stop. A term `app.job_kind() = 'system:import_poll'` on the INSERT and UPDATE policies would close it, at about 10 policies. seceng rules whether it is needed.
-- **S2** Fake providers are linkable in every mode today (`fake` was, before this loop). Persona data in a production book is a product risk, not a boundary. My recommendation is a follow-up: hide `fake*` outside development and staging when POLY-77 brings the first real provider.
-- **S3** Mapping stays open on an unlinked connection's accounts. It changes which custodial account historical rows resolve to, which can be legitimate. The page shows no control.
 
 ## After green (architect)
 
-ARCH pass:
-- §3.1: the `provider_connection` row (state, tombstone, `created_xid`, the unlink flow, replacing "then deletes the row"), the `app.job_grant` row (narrowed at unlink, deleted at finish), and a new `app.connection_request` row;
-- §3.3: the `connection_revoke` job and the three definers;
+The ARCH pass covers:
+- §3.1: the `provider_connection` row (state, the tombstone, `created_xid`, and the unlink flow, which replaces "then deletes the row"), the `app.job_grant` row, and a new `app.connection_request` row;
+- §3.3: the `connection_revoke` job and the two definers;
 - §2.3: the registry, with POLY-201's wording.
-
-## Addendum A1: seceng-194's form conditions (1) to (5)
-
-- **(1)** Already ruled. The state name stays `linked`; seceng's `active` is the same state. `job_schedule` joins `job_targets`, so the state terms of §1.3 bind it too.
-- **(2) and (3)** Already ruled: `connection_request.requested_by_user_id` comes from `current_user_id()`, a re-request re-stamps it, and `finish_unlink` takes no argument.
-- **(3), one-way states, added.** The invoker trigger `provider_connection_40_state` runs BEFORE UPDATE OF `state` ON `provider_connection`, ENABLE ALWAYS, owner `poly_owner`. It refuses any change other than `linked` → `unlinking` or `unlinking` → `unlinked`, with 42501 `connection state is one-way`. It joins `gate-check.sql` `trig`, the drill list and pgTAP 14.
-  - T16: `unlinking` → `linked`, `unlinked` → `unlinking` and `linked` → `unlinked` are each refused with that code and text, even as `poly_owner`.
-- **(4) No import row commits after the unlink commits, added.** `enter_job` takes `PERFORM 1 FROM public.provider_connection WHERE id = p_connection AND entity_id = p_entity FOR SHARE` right after the K2 check and before the grant check. A poll that has entered therefore holds the row until it commits, and `unlink_connection`'s `FOR UPDATE` (step 3) waits for it. A poll that enters after the unlink commits reads the narrowed grant and is refused.
-  - `poly_authz` holds UPDATE on columns of the table and the `authz_update` policy, which the lock needs.
-  - Cost: an unlink waits out a running poll, a matter of seconds for the fakes (unmeasured).
-  - T17: open a poll transaction past `enter_job` and start the unlink in a second session; the unlink blocks. Commit the poll; the unlink completes. The poll's batch commit time is earlier than the unlink's. Then `enter_job('import_poll')` gives 42501 `job grant refused`.
-- **(5)** Already ruled: step 2 asks every caller for a fresh step-up. The matrix note for `unlink-connection` reads "manager: own links only, step-up; owner: any, step-up".
-
-## Addendum A2: reconciled with seceng's conditions @ 975d26d4, and the lead's N11 pick
-
-- **A1(3) text.** The one-way trigger raises 42501 `connection state change refused` (N25's text), and A1's `connection state is one-way` is withdrawn. The pairs are as A1 lists them, and the trigger is still named `provider_connection_40_state`. T16 asserts N25's text.
-- **A1(4) withdrawn.** Seceng adopted the base ruling's form for a poll in flight (N18): `enter_job` takes no `FOR SHARE`, and T17 is dropped. N17 is the guard.
-- **N20 re-stamp audit, replacing T7's "writes no audit event".** A re-stamp writes `connection.unlink_requested` with payload `{connection_id, provider, repeat: true}`.
-  - It comes from the `poly_govern` trigger `connection_request_50_audit`: AFTER UPDATE OF `requested_by_user_id` ON `app.connection_request`, FOR EACH ROW, `kind = 'revoke'`, ENABLE ALWAYS.
-  - It reads `provider` through a `poly_govern` column grant `SELECT (id, entity_id, provider)` on `provider_connection`, with a FOR SELECT policy `TO poly_govern`.
-  - The trigger joins `definers.json`, `gate-check.sql` `trig` and the drill list.
-- **N11, picked by the lead.** A fake-family id is `fake`, or starts with `fake-`.
-  - With `APP_ENV=production`, the POST link route answers 400 `invalid_body` for a fake-family id, after the body parse and before the limit (the same answer as an unknown id).
-  - The GET's `providers` omits fake-family ids. It is then empty in production, and `canLink` is unchanged.
-  - The mode is read through `loadConfig('web')`, as `recipient.ts` reads it.
-  - Test: the route as manager with `APP_ENV=production` answers 400 for `fake` and `fake-persona-1` and writes nothing. The same request under `staging` answers 201.
-- **Unchanged:** names (`linked`, `finish_unlink`, `connection.unlinked`), no exact-call guard on `unlink_connection`, an unlinked connection answers 404, N23 retry-only (N23a is POLY-77's), and S1 is not needed.
