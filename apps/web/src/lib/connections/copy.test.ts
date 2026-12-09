@@ -74,6 +74,24 @@ describe('the other words', () => {
       body: 'Imports from Coinbase have stopped; the last import was Dec 3. Unlink it and connect again; what is already imported stays.',
     });
   });
+  // POLY-205 §9: the key_unavailable text is DESIGN 5.19 (#attention-key), not the ruling's draft. Apostrophes are compared straight.
+  it('key_unavailable says the key is gone, when it clears, and why an unlink stays Unlinking; the action follows who may unlink [red if: it falls to the generic words]', () => {
+    const c = { providerName: 'Coinbase', linkHealth: 'key_unavailable', canUnlink: true };
+    const straight = (t: string) => t.replaceAll('’', "'");
+    const r = attention(c, 'Family Trust', at(11, 3), now);
+    expect(straight(r.title)).toBe("Coinbase can't import right now");
+    const body = straight(r.body);
+    expect(body).toContain("The encryption key that protects this connection's sign-in is no longer on the server, so Polycarpic can't use the sign-in.");
+    expect(body).toContain('Nothing new is imported; the last import was Dec 3.');
+    expect(body).toContain('If the person who runs Polycarpic puts the same key back, this clears on its own.');
+    expect(body).toContain('Otherwise, unlink it and connect again; what is already imported stays.');
+    expect(body).toContain("Until the key is back, Polycarpic can't revoke its own access at Coinbase, so an unlink stays at Unlinking. To end that access now, remove Polycarpic in the Coinbase account's own settings.");
+    const m = straight(attention({ ...c, canUnlink: false }, 'Family Trust', null, now).body);
+    expect(m).toContain('Otherwise, an owner or manager of Family Trust can unlink it and connect again; what is already imported stays.');
+    expect(m).not.toContain('the last import was');
+    // beside it: an unknown value still gets the generic words
+    expect(attention({ ...c, linkHealth: 'whatever' }, 'Family Trust', at(11, 3), now).title).toBe('Coinbase needs attention');
+  });
   it('the unlinked banner ends at the books when no account was tracked, and counts them otherwise [red if: a zero is printed]', () => {
     expect(unlinkedBanner('Persona 1', 3)).toBe('Persona 1 unlinked. Its access was revoked at the provider. What it imported stays in the books, and its 3 tracked accounts stay in Custodial Accounts.');
     expect(unlinkedBanner('Persona 1', 0)).toBe('Persona 1 unlinked. Its access was revoked at the provider. What it imported stays in the books.');

@@ -52,6 +52,14 @@ describe('parseRecipient (RC10b)', () => {
     expect(() => parseRecipient(42 as never)).not.toThrow();
     expect(() => parseRecipient(null as never)).not.toThrow();
   });
+  // POLY-205 §2, KP8: `none` is the off placeholder provision writes (as `none\n`; the loader strips one newline). Red today: `none` is invalid.
+  it('none is unset, and a good line beside it is still ok [red if: none is invalid]', () => {
+    expect(parseRecipient('none')).toEqual({ state: 'unset' });
+    expect(parseRecipient(GOOD)).toMatchObject({ state: 'ok' });
+  });
+  it.each(['None', 'NONE', 'none ', ' none', 'none\n', 'none none', 'nones', 'k1 none'])('%j is invalid, not unset [red if: the none match is loose]', (raw) => {
+    expect(parseRecipient(raw)).toEqual({ state: 'invalid' });
+  });
   it('the result never carries the raw line (it is not echoed into a reason)', () => {
     expect(JSON.stringify(parseRecipient(`k1 ${'A'.repeat(43)}`))).not.toContain('AAAA');
     expect(JSON.stringify(parseRecipient(`K1 ${b64(KEY)}`))).not.toContain(b64(KEY));
