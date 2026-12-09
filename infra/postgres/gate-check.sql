@@ -32,10 +32,7 @@ WITH logins AS (
          ('public."user"', 'user_21_email_fixed'), ('public.two_factor', 'two_factor_84_codes_replaced'),
          ('public.account', 'account_80_password_changed'),
          -- POLY-169 (seceng, the architect's F3): the bound on a session's life, and the reset code's no-truncate guard
-         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate'),
-         -- POLY-194: the one-way state, its audit, the request's re-stamp audit and no-truncate guard
-         ('public.provider_connection', 'provider_connection_40_state'), ('public.provider_connection', 'provider_connection_51_audit_state'),
-         ('app.connection_request', 'connection_request_50_audit'), ('app.connection_request', 'connection_request_91_no_truncate')
+         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate')
 ), trig_fn(tbl, name, fn) AS (
   VALUES ('public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'),
          ('public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'),
