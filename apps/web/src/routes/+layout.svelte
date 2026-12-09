@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
+  import ExportMoreMenu from '../lib/export/ExportMoreMenu.svelte';
   import { onNavigation } from '../lib/notifications/offer';
   import '../app.css';
   import { readSidebar, writeSidebar } from '../lib/shell/sidebar-state';
@@ -55,12 +56,14 @@
   }
 </script>
 
+{#snippet more()}<ExportMoreMenu />{/snippet}
+
 {#if data.session && !bare}
   <div class="bg-background text-foreground flex min-h-screen">
     <Sidebar session={data.session} {collapsed} ontoggle={toggleCollapsed} />
     <MenuSheet bind:open={menuOpen} session={data.session} />
     <main id="main" class="flex min-w-0 flex-1 flex-col">
-      <TopBar onmenu={() => (menuOpen = true)} {menuOpen} />
+      <TopBar onmenu={() => (menuOpen = true)} {menuOpen} more={page.url.pathname === '/general-ledger' && page.status < 400 ? more : undefined} />
       <div class="flex-1 p-6 max-md:px-4 max-md:pt-3 max-md:pb-[calc(env(safe-area-inset-bottom,0px)+24px)]">
         {#if lockedSetUp.unlocked > 0 && !data.locked}
           <UnlockedLine count={lockedSetUp.unlocked} ondismiss={() => (lockedSetUp.unlocked = 0)} />
