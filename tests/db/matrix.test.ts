@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, migrateCli } from './helpers/api';
-import { activeRows, coverageGaps, exemptions, loadMatrix, missingProbes, validate, type MatrixRow } from './helpers/matrix';
+import { activeRows, checkProbe, coverageGaps, exemptions, loadMatrix, missingProbes, validate, type MatrixRow } from './helpers/matrix';
 import { ROOT, must } from './helpers/pg';
 
 let db: string;
@@ -143,5 +143,26 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
     expect(validate([row({ probe: [p] })])).toEqual(['canary: table public.qa_canary_rls is named by no probe entry']);
     expect(validate([row({ cells: { viewer: 'own', manager: 'allow', owner: 'allow' }, probe: [{ ...p, table: 'public.qa_canary_rls' }] })])).toEqual(['canary: probe 0 needs ownSql, the row has an own cell']);
     expect(validate([row({ requires: ['nofunction'] })])).toEqual(['canary: requires must list schema.function names']);
+  });
+
+  it('canary (Addendum G1): db true with no tables and no definer is refused; a definer row needs db true, a probe, and every probe calling that function; a good definer row passes', () => {
+    const fn = { op: 'select' as const, table: 'app.begin_export', sql: 'SELECT * FROM app.begin_export(:entity)' };
+    const good = row({ tables: [], definer: 'app.begin_export', probe: [fn] });
+    expect(validate([good])).toEqual([]);
+    expect(validate([row({ tables: [] })])).toEqual(['canary: tables is empty exactly when db is false']);
+    expect(validate([row({ ...good, probe: [{ ...fn, sql: 'SELECT * FROM app.recheck_export(:entity)' }] })])).toEqual(['canary: probe 0 must call app.begin_export and name it as its table']);
+    expect(validate([row({ ...good, db: false, note: 'n' })])).toEqual(['canary: a definer row must have db true']);
+    expect(validate([row({ ...good, probe: null })])).toEqual(['canary: a definer row needs a probe']);
+  });
+
+  it('canary (Addendum G2): P0001 not_found is a denial; P0001 boom is not, nor is any other code; the not-denial is reported', async () => {
+    const fx = { users: { viewer: 'v', manager: 'm', owner: 'o', outsider: 'x' }, entity: 'e', otherEntity: 'f' } as any;
+    const r = row({ tables: [], definer: 'app.begin_export', cells: { viewer: 'deny', manager: 'deny', owner: 'deny' } });
+    const p = { op: 'update' as const, table: 'app.begin_export', sql: 'SELECT 1', actors: ['viewer' as const] };
+    const out = (error: string, message: string) => async () => ({ error, message, rows: 0 });
+    expect(await checkProbe('unused', r, p, fx, out('P0001', 'not_found'))).toEqual([]);
+    expect(await checkProbe('unused', r, p, fx, out('42501', 'step_up_required'))).toEqual([]);
+    expect(await checkProbe('unused', r, p, fx, out('P0001', 'boom'))).toEqual(['canary update app.begin_export as viewer: wanted a denial, got P0001']);
+    expect(await checkProbe('unused', r, p, fx, out('22023', 'x'))).toHaveLength(1);
   });
 });

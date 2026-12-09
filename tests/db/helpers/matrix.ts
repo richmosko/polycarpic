@@ -22,7 +22,7 @@ export type Actor = 'viewer' | 'manager' | 'owner' | 'outsider';
 export type ProbeEntry = { op: 'select' | 'insert' | 'update' | 'delete'; table: string; sql: string; ownSql?: string; actors?: Actor[]; requires?: string[]; fresh?: boolean };
 export type MatrixRow = {
   id: string; action: string; tables: string[]; cells: { viewer: Cell; manager: Cell; owner: Cell };
-  probe: ProbeEntry[] | null; note?: string; db?: boolean; requires?: string[];
+  probe: ProbeEntry[] | null; note?: string; db?: boolean; requires?: string[]; definer?: string;
 };
 export type Matrix = { cellValues: Cell[]; rows: MatrixRow[]; unlisted?: { table: string; reason: string }[] };
 
@@ -42,7 +42,14 @@ export function validate(rows: MatrixRow[]): string[] {
       if (!['allow', 'deny', 'own'].includes(r.cells?.[role] as string)) errs.push(`${r.id}: cell ${role} is missing or illegal`);
     }
     if (!Array.isArray(r.tables) || r.tables.some((t) => !/^[a-z_]+\.[a-z_]+$/.test(t))) errs.push(`${r.id}: tables must be schema.table names`);
-    else if ((r.tables.length === 0) !== (r.db === false)) errs.push(`${r.id}: tables is empty exactly when db is false`);
+    else if ((r.tables.length === 0) !== (r.db === false || r.definer !== undefined)) errs.push(`${r.id}: tables is empty exactly when db is false`);
+    if (r.definer !== undefined) {
+      // Addendum G1: a definer row probes one function, not table DML; it is live (db true) and carries a probe whose every sql calls it.
+      if (!/^[a-z_]+\.[a-z_0-9]+$/.test(r.definer)) errs.push(`${r.id}: definer must be one schema.function name`);
+      if (r.db === false) errs.push(`${r.id}: a definer row must have db true`);
+      if (!Array.isArray(r.probe) || r.probe.length === 0) errs.push(`${r.id}: a definer row needs a probe`);
+      else for (const [i, p] of r.probe.entries()) if (!new RegExp(`\\b${r.definer.replace('.', '\\.')}\\s*\\(`).test(p?.sql ?? '') || p?.table !== r.definer) errs.push(`${r.id}: probe ${i} must call ${r.definer} and name it as its table`);
+    }
     if (r.db === false && !r.note) errs.push(`${r.id}: a db:false row needs a note saying why`);
     if (r.probe === undefined) errs.push(`${r.id}: probe must be null or an array`);
     if (r.requires !== undefined && (!Array.isArray(r.requires) || r.requires.some((f) => !/^[a-z_]+\.[a-z_0-9]+$/.test(f)))) errs.push(`${r.id}: requires must list schema.function names`);
@@ -153,7 +160,7 @@ export function literal(sql: string, fx: Fixture, actor: string): string {
 export const superCount = (db: string, sql: string, fx: Fixture, actor: string): number =>
   Number(must(`SELECT count(*) FROM (${literal(sql, fx, actor)}) s`, db).rows[0][0]);
 
-export type Outcome = { error: string | null; rows: number };
+export type Outcome = { error: string | null; message: string | null; rows: number };
 const ROLLBACK = Symbol('rollback');
 
 /** Run one statement as `actor` through withSession in a transaction that is always rolled back. */
@@ -163,20 +170,22 @@ export async function runAs(
   fx: Fixture, actor: Actor, sql: string,
 ): Promise<Outcome> {
   const { text, params } = bind(sql, fx, fx.users[actor]);
-  let out: Outcome = { error: null, rows: 0 };
+  let out: Outcome = { error: null, message: null, rows: 0 };
   try {
     await tenant(fx.users[actor], async (tx) => {
       const r = await rawQuery(tx, text, params);
-      out = { error: null, rows: r.rowCount ?? r.rows.length };
+      out = { error: null, message: null, rows: r.rowCount ?? r.rows.length };
       throw ROLLBACK;
     });
   } catch (e: any) {
-    if (e !== ROLLBACK) out = { error: e?.code ?? e?.cause?.code ?? String(e), rows: 0 };
+    if (e !== ROLLBACK) out = { error: e?.code ?? e?.cause?.code ?? String(e), message: e?.message ?? e?.cause?.message ?? null, rows: 0 };
   }
   return out;
 }
 
 const DENY_ERRORS = ['42501', '23514'];
+/** Addendum G2: a denial is 42501, 23514, or P0001 whose message is exactly not_found (a definer's refusal); any other P0001 is an unexpected error. */
+export const isDenialError = (o: Outcome): boolean => o.error !== null && (DENY_ERRORS.includes(o.error) || (o.error === 'P0001' && o.message === 'not_found'));
 /** Problems for one probe entry across the four actors; empty when every actor gets the cell the row promises. */
 export async function checkProbe(
   db: string, row: MatrixRow, p: ProbeEntry, fx: Fixture,
@@ -184,7 +193,7 @@ export async function checkProbe(
 ): Promise<string[]> {
   const bad: string[] = [];
   const tag = (a: Actor) => `${row.id} ${p.op} ${p.table} as ${a}`;
-  const denied = (o: Outcome, select: boolean) => (select ? o.error === null && o.rows === 0 : (o.error !== null && DENY_ERRORS.includes(o.error)) || (o.error === null && o.rows === 0));
+  const denied = (o: Outcome, select: boolean) => (select ? (o.error === null && o.rows === 0) || (row.definer !== undefined && isDenialError(o)) : isDenialError(o) || (o.error === null && o.rows === 0));
   const isSelect = p.op === 'select';
   for (const a of (p.actors ?? ['viewer', 'manager', 'owner', 'outsider']) as Actor[]) {
     const cell: Cell = a === 'outsider' ? 'deny' : row.cells[a];
