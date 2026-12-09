@@ -6,8 +6,12 @@ import * as open from './open.ts';
 describe('export surface (R2)', () => {
   it('the index exports exactly BindingInvalid, PlaintextInvalid, PublicKeyInvalid, seal', () =>
     expect(Object.keys(index).sort()).toEqual(['BindingInvalid', 'PlaintextInvalid', 'PublicKeyInvalid', 'seal']));
-  it('./open exports exactly KEYRING_PATH, KeyringInvalid, KeyringMissing, OpenFailed, SealedInvalid, UnknownKeyId, createOpener, open', () =>
-    expect(Object.keys(open).sort()).toEqual(['KEYRING_PATH', 'KeyringInvalid', 'KeyringMissing', 'OpenFailed', 'SealedInvalid', 'UnknownKeyId', 'createOpener', 'open']));
+  it('./open exports exactly KEYRING_PATH, KeyringInvalid, KeyringMissing, KeyringUnreadable, OpenFailed, SealedInvalid, UnknownKeyId, createOpener, loadPublicKeys, open (POLY-205 §3)', () =>
+    expect(Object.keys(open).sort()).toEqual(['KEYRING_PATH', 'KeyringInvalid', 'KeyringMissing', 'KeyringUnreadable', 'OpenFailed', 'SealedInvalid', 'UnknownKeyId', 'createOpener', 'loadPublicKeys', 'open']));
+  it('loadPublicKeys is a function and the index does not export it or KeyringUnreadable', () => {
+    expect(typeof (open as Record<string, unknown>).loadPublicKeys).toBe('function');
+    for (const k of ['loadPublicKeys', 'KeyringUnreadable']) expect(k in index, k).toBe(false);
+  });
   it('the index does not export open, createOpener, Opener, KEYRING_PATH or the stub name', () => {
     for (const k of ['open', 'createOpener', 'Opener', 'name', 'KEYRING_PATH']) expect(k in index, k).toBe(false);
   });
