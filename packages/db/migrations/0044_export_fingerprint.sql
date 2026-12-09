@@ -179,9 +179,14 @@ CREATE FUNCTION app.refuse_open_export() RETURNS trigger
   END
   $fn$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION app.refuse_open_export() FROM PUBLIC;--> statement-breakpoint
+-- CREATE TRIGGER needs EXECUTE for its creator; poly_owner holds it only until the trigger exists.
+GRANT EXECUTE ON FUNCTION app.refuse_open_export() TO poly_owner;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER export_begun_90_completed_by_commit AFTER INSERT ON app.export_begun
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.refuse_open_export();--> statement-breakpoint
+SET ROLE poly_govern;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.refuse_open_export() FROM poly_owner;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
 GRANT SELECT (entity_id, head_number) ON public.entity_journal_counter TO poly_govern;--> statement-breakpoint
 GRANT SELECT (entity_id, journal_number, entry_hash, alg_version) ON public.journal_chain TO poly_govern;--> statement-breakpoint
 CREATE POLICY counter_govern_select ON public.entity_journal_counter FOR SELECT TO poly_govern USING (true);--> statement-breakpoint
