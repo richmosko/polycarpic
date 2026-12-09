@@ -163,7 +163,7 @@ describe('R4 who may write the sequence (B4)', () => {
       const r = as(role, s);
       expect(r.ok, `${role} ${op}`).toBe(false);
       expect(r.sqlstate, `${role} ${op}: ${r.err}`).toBe('42501');
-      expect(r.err, `${role} ${op}`).toMatch(/permission denied/);
+      expect(r.err, `${role} ${op}`).toMatch(/^.*permission denied for /);
     }
     expect(seq(x.w.e)).toBeGreaterThan(0n);
   });
@@ -188,7 +188,8 @@ describe('C4 TRUNCATE (red first: grant TRUNCATE on one exported table to poly_a
     for (const role of ['poly_owner', 'postgres']) {
       const r = psql(`${role === 'postgres' ? '' : `SET ROLE ${role};\n`}TRUNCATE public.rule`, db);
       expect(r.ok, role).toBe(false);
-      expect(r.sqlstate, `${role}: ${r.err}`).toBeTruthy();
+      expect(r.sqlstate, `${role}: ${r.err}`).toBe('42501');
+      expect(r.err, role).toMatch(/TRUNCATE on rule is not permitted/);
     }
     expect(Number(one(`SELECT count(*) FROM public.rule`))).toBeGreaterThan(0);
   });

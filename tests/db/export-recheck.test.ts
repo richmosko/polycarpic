@@ -107,6 +107,20 @@ describe('S21 / RV1 it recomputes: edits made behind the triggers are found  [re
   });
 });
 
+describe('A2.1 malformed arguments: recheck_bad_head / 22023, after the lock and owner checks', () => {
+  it('p_number <= 0, or a number with a null or malformed hash, is refused; a stranger gets not_found first', async () => {
+    const { e, chain } = await chained(2);
+    const good = chain[1]!.entryHash;
+    const c = await appTx(db, O(), 'READ COMMITTED');
+    try {
+      for (const [n, h] of [[0, good], [-3, good], [2, null], [2, 'A'.repeat(64)], [2, 'a'.repeat(63)], [2, '']] as const)
+        expect(await c.fail(RECHECK_SQL, [e, n, h]), `${n} ${h?.slice(0, 4)}`).toEqual({ code: '22023', message: 'recheck_bad_head' });
+    } finally { await c.end(); }
+    const s = await appTx(db, sessionWithHandle(db, x.w.outsider.id, { fresh: true }).handle, 'READ COMMITTED');
+    try { expect(await s.fail(RECHECK_SQL, [e, 0, null])).toEqual({ code: 'P0001', message: 'not_found' }); } finally { await s.end(); }
+  });
+});
+
 describe('A9 / O5 who may re-check, and what it writes', () => {
   const t = async () => (await chained(2));
   it('a viewer, manager, non-member and unknown entity id get not_found / P0001 (the same as a missing entity)', async () => {

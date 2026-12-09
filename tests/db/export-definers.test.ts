@@ -127,12 +127,14 @@ describe('R5.4 complete_export: bound to a begun export (S15), the event (S14, C
       refused(await complete(a, x.b.e), REFUSE.notBegun, 'another entity');
     } finally { await a.end(); await other.end(); }
   });
-  it('a bad SHA-256 (not 64 lowercase hex) or bytes <= 0 is refused and the begun row stays usable', async () => {
+  it('a bad SHA-256 is refused export_bad_sha256 / 22023 and bytes null or <= 0 export_bad_bytes / 22023; the begun row stays usable; with no begun export export_not_begun comes first (A2.1)', async () => {
+    const nb = await appTx(db, x.w.owner.handle);
+    try { refused(await complete(nb, x.w.e, 'A'.repeat(64), 0), REFUSE.notBegun, 'not_begun is checked before the arguments'); } finally { await nb.end(); }
     const t = await appTx(db, x.w.owner.handle);
     try {
       expect(await t.fail(BEGIN_SQL, [x.w.e])).toBeNull();
-      for (const sha of ['A'.repeat(64), 'a'.repeat(63), 'g'.repeat(64), '']) expect(await complete(t, x.w.e, sha), `sha ${sha.slice(0, 8)}`).not.toBeNull();
-      for (const bytes of [0, -1]) expect(await complete(t, x.w.e, SHA, bytes), `bytes ${bytes}`).not.toBeNull();
+      for (const sha of ['A'.repeat(64), 'a'.repeat(63), 'a'.repeat(65), 'g'.repeat(64), '', null]) refused(await t.fail(COMPLETE_SQL, [x.w.e, sha, 5]), ['22023', 'export_bad_sha256'], `sha ${String(sha).slice(0, 8)}`);
+      for (const bytes of [0, -1, null]) refused(await t.fail(COMPLETE_SQL, [x.w.e, SHA, bytes]), ['22023', 'export_bad_bytes'], `bytes ${bytes}`);
       expect(await complete(t, x.w.e), 'then a good call passes').toBeNull();
     } finally { await t.end(); }
   });
