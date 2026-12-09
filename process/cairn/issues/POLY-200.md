@@ -30,3 +30,7 @@ Settled by the Principal on 2026-12-08, no work: a reset member sees a count and
 ### @team-lead — 2026-12-09
 
 Second criterion, measured in POLY-185's loop (2026-12-09; `process/cairn/reviews/POLY-200/hot-path.md` @ 26109f3f, qa-engineer). The 200-line post under the lock against before it: 1.270 (three rounds) and 1.245 (five rounds); per round 1.216 to 1.282, four over 1.25 and four under; all eight rounds' middle 1.250. Verdict: at the limit within the spread, about 5 ms on a 20 ms post on the Mac Mini. POLY-110's triggers add nothing measurable (head against 0043: 0.991 and 1.006). No change was made to `app.has_role` or any policy. The criterion stays unticked: it is not over, and it has no headroom. The lead's recommendation, for the Principal at that loop's start: build the once-per-statement form (`app.role_entities`) for the per-row journal policies in the ledger follow-ups loop (POLY-189 with POLY-190, Full tier), with this record as the before-measurement.
+
+### @team-lead — 2026-12-09
+
+From the architect's POLY-194 delta review (2026-12-09): the connections page now runs `custodialSummary`, which computes balances, on every load only to get custodial account names. A names-only read would be cheaper; the cost is unmeasured. Measure it with this issue's harness.
