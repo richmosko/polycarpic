@@ -1,5 +1,5 @@
 // POLY-110 R8a (arch-ruling.md; Addendum 1 RV5; security-conditions A4, C1): the owners' email. The exporter's name is read at SEND time by
-// app.export_mail_actor (poly_worker only), stripped and capped there, and escaped again by the worker. Planted name, red first: unescaped, or in the Subject.
+// app.export_mail_actor (poly_worker only), stripped and capped there, and plain text (Addendum E withdrew the HTML escaping). Planted name, red first: unescaped, or in the Subject.
 // This file imports no ledger or web code (it lives in the auth area, tests/ci/db-filter-imports): the entity is a Business made through poly_app
 // with no entries, so the head is null here; the head's text in the mail is pinned by export-definers (payload) and the template's own unit test.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -31,7 +31,7 @@ afterAll(() => {});
 
 const SHA = 'c'.repeat(64);
 // C1's planted name: CR LF header injection, a right-to-left override, markup. Bidi written as an escape (no raw bidi character in this file).
-const PLANTED = 'Mallory\r\nBcc: x@example.com‮<b>x</b>';
+const PLANTED = 'Mallory\r\nBcc: x@example.com\u202E<b>x</b>';
 const ORIGIN = 'https://app.qa.test';
 
 /** A real export at the database level (begin, complete, commit) as the owner; returns the event id. */
@@ -82,7 +82,7 @@ describe('RV5 export_mail_actor: zero rows for anything but an export_completed 
     expect([...long!].length).toBeLessThanOrEqual(64);
     expect(long!.endsWith('…')).toBe(true);
     expect(long!.startsWith('N'.repeat(10))).toBe(true);
-    for (const empty of ['‮‭\r\n', '']) expect([null, '']).toContain(await run(empty));
+    for (const empty of ['\u202E\u202D\r\n', '']) expect([null, '']).toContain(await run(empty));
     setName(owner.id, owner.name);
   });
 });
@@ -109,14 +109,17 @@ describe('R8a the mail the worker sends  [red: name unescaped, the name in the S
     expect(own.text).not.toContain('Mallory');
     expect(other.text).toContain('Mallory');
   });
-  it('the planted name arrives stripped and escaped: no CR/LF, no Bcc line, no bidi character, no raw <b>; the Subject never holds the name', async () => {
+  it('Addendum E: a single text/plain part; the planted name arrives as exactly MalloryBcc: x@example.com<b>x</b> (stripped in the definer, plain text, no HTML escaping), with no CR, no Bcc line, no bidi character; Subject and recipients byte-identical to a plain "Mallory"\'s  [red: no stripping in the definer, or the name in the Subject]', async () => {
+    const plain = await sendFor('Mallory');
     const sent = await sendFor(PLANTED);
+    for (const m of sent) expect(Object.keys(m).sort(), 'one text part: no html, no attachments').toEqual(['subject', 'text', 'to']);
     const other = sent.find((m) => m.text.includes('Mallory'))!;
     expect(other).toBeDefined();
+    expect(other.text).toContain('MalloryBcc: x@example.com<b>x</b>');
     expect(other.text).not.toMatch(/\r/);
     expect(other.text).not.toMatch(/^Bcc:/m);
-    expect(other.text).not.toMatch(/[‪-‮⁦-⁩‎‏]/);
-    expect(other.text).not.toContain('<b>');
+    expect(other.text).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200E\u200F]/);
+    expect(sent.map((m) => m.subject).sort(), 'Subject byte-identical to a plain name\'s').toEqual(plain.map((m) => m.subject).sort());
     for (const m of sent) expect(m.subject).not.toContain('Mallory');
   });
   it('an entity with no posted entries says so in the mail (no JE number), and the body carries the file\'s SHA-256, the entity name and a time', async () => {

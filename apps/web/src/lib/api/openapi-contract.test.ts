@@ -26,7 +26,7 @@ const onDisk = (): string[] =>
     return exportedMethods(readFileSync(f, 'utf8')).map((m) => `${m} ${path}`);
   }).sort();
 
-// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6), and POLY-191's four (ruling §5, addendum 7).
+// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6), and POLY-191's four (ruling §5, addendum 7), and POLY-110's two (export and re-check, ruling R6, R7).
 const WANT = [
   'DELETE /api/v1/entities/{id}/members/{userId}',
   'DELETE /api/v1/entities/{id}/rules/{ruleId}',
@@ -45,6 +45,8 @@ const WANT = [
   'POST /api/v1/entities/{id}/custodial-accounts',
   'POST /api/v1/entities/{id}/drafts/post',
   'POST /api/v1/entities/{id}/drafts/post-selected',
+  'POST /api/v1/entities/{id}/export',
+  'POST /api/v1/entities/{id}/export/recheck',
   'POST /api/v1/entities/{id}/invitations',
   'POST /api/v1/entities/{id}/offers',
   'POST /api/v1/me/notices/read',
@@ -60,7 +62,7 @@ describe('the /api/v1 routes', () => {
     expect(exportedMethods(src).sort()).toEqual(['GET', 'OPTIONS', 'PATCH', 'POST']);
   });
 
-  it('are exactly these twenty-four, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
+  it('are exactly these twenty-six, on disk and in the registry, each once [red if: a route is missing or added, or exported in a way registry.test.ts does not read]', () => {
     expect(onDisk()).toEqual(WANT);
     expect(ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(WANT);
   });

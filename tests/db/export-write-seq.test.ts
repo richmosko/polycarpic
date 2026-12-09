@@ -45,6 +45,20 @@ describe('R4 the table and its rows', () => {
   });
 });
 
+describe('Addendum 3 the sequence row exists before any exported row of a new entity is written  [red: the row-creating trigger named _91, firing after entity_90_journal_counter and entity_91_seed_chart]', () => {
+  it('a newly created entity\'s seq is above 0: it equals the statements that wrote exported rows in its creation (the counter row, the seeded chart)', async () => {
+    const { api } = await import('./helpers/web-api');
+    const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: 'fresh seq', type: 'trust', taxClassification: 'trust_grantor' } });
+    expect(made.status, made.text).toBe(201);
+    expect(seq(made.body.id), 'the counter insert and the chart seed each bumped it').toBeGreaterThan(0n);
+  });
+  it('the two triggers: public.entity entity_89_write_seq and app.entity_write_seq entity_write_seq_91_no_truncate, both ENABLE ALWAYS', () => {
+    const got = sql(`SELECT n.nspname || '.' || c.relname || ':' || t.tgname || ':' || t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE NOT t.tgisinternal AND t.tgname IN ('entity_89_write_seq', 'entity_write_seq_91_no_truncate') ORDER BY 1`, db).rows.map((r) => r[0]);
+    expect(got).toEqual(['app.entity_write_seq:entity_write_seq_91_no_truncate:A', 'public.entity:entity_89_write_seq:A']);
+  });
+});
+
 describe('R4 each exported table: insert, update, delete bump once per statement  [red if: a table has no trigger, or a row trigger bumps per row]', () => {
   const w = () => x.w;
   const id = () => `'${crypto.randomUUID()}'`;
@@ -140,8 +154,12 @@ describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per 
       expect(fn, name).toBe('app.bump_write_seq');
     }
   });
-  it('each table also keeps its refusing BEFORE TRUNCATE trigger (C4)', () => {
-    for (const t of EXPORT_TABLES) expect(Number(one(`SELECT count(*) FROM pg_trigger WHERE tgrelid = '${t}'::regclass AND NOT tgisinternal AND tgfoid = 'app.refuse_truncate'::regproc`)), t).toBeGreaterThan(0);
+  it('A3.4 each of the 14 tables and app.entity_write_seq has a BEFORE TRUNCATE trigger named <table>_91_no_truncate running app.refuse_truncate(), ENABLE ALWAYS  [red: dropped, or set to mode O]', () => {
+    for (const t of [...EXPORT_TABLES, 'app.entity_write_seq']) {
+      const rel = t.split('.')[1]!;
+      expect(sql(`SELECT t.tgname || ':' || t.tgenabled || ':' || t.tgfoid::regproc::text || ':' || t.tgtype::int FROM pg_trigger t WHERE t.tgrelid = '${t}'::regclass AND NOT t.tgisinternal AND t.tgname = '${rel}_91_no_truncate'`, db).rows.map((r) => r[0]), t)
+        .toEqual([`${rel}_91_no_truncate:A:app.refuse_truncate:34`]); // tgtype 34 = BEFORE (2) + TRUNCATE (32), statement level
+    }
   });
 });
 
