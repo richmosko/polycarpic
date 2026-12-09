@@ -100,3 +100,21 @@ None.
 - **A5.** N34's "GET only" is the page's `read` closure, not something the module enforces. A page test that the closure calls only `readConnections` would pin it.
 - **A6.** M9 is an equivalent mutant: `has_role` already refuses a seat-locked caller, so the explicit `seat_locked` term is redundant. Keep it as a second guard; the locked-owner test pins the outcome.
 - **A7.** qa's three guards not yet mutated are open in qa's next slot. This verdict assumes each goes red on its fault; report any that does not.
+
+## Delta 17eac05f..3f239c27
+
+**Verdict: approve.** No blocking item. Read only; this relies on qa's reported runs.
+
+| Advisory | Status | What closes it |
+|---|---|---|
+| A2 (N22 test) | closed | `import-unlink-finish.test.ts` T11, three tests: revoke runs before finish; a throwing revoke leaves `unlinking`, grant and request; a fault after the revoke and before commit rolls back, and the re-run revokes twice and finishes once. Mutation M17 red. N22 is now met. |
+| A3 (POST accounts unchecked) | closed | `parseAccounts` in `types.ts`; `linkConnection` treats a misshapen 201 as no link; `api.test.ts` |
+| A5 ("GET only" by convention) | closed | `unlink-read.ts` is the one closure the re-read gets: it calls `readConnections` and nothing else. `unlink-read.test.ts` drives it against a recording fetch and checks its imports. The e2e keepalive N34 case pins the 120 s budget against the real page (M18 red). |
+| A7 (guards not yet mutated) | closed | M14 (requester standing in `job_targets`), M15 (K2 list), M16c (both revoke-target terms; M16 and M16b alone are equivalent, by the analysis in `mutation-check.md`) and M17 are red with the assertion named. |
+| A1, A4 | open | still a project follow-up (A1) and POLY-77 (A4: `alg_version: 1` is still hard-coded in `revokeConnection`) |
+
+The other changes in the delta:
+- **`revokeConnection` (2320e31b).** The test-only adapter argument is gone, so no caller can swap the adapter. The SELECT is now keyed on the target's connection and entity, on top of the worker policy's marker scope; that adds a guard and removes none.
+- **Skip sends `tracked: false` per account (b018af35).** It is the existing PATCH, manager and above, each call audited as `provider_account.mapped`. A partial failure shows the save error and leaves the rest as they were, and nothing imports to an untracked account. Closing the dialog sends nothing and keeps the link's defaults (tracked, no custodial account), so nothing posts until an account is mapped. No new reach.
+- **Custodial account names read for every member (0a31253e).** A viewer already reads the same `custodialSummary` under RLS on the Custodial Accounts page (`custodial-accounts/+page.server.ts:19`, for every role). The connections load passes only `id`, `name` and the masked last four to the client, never a balance. No widening.
+- **The rest** (nav, icons, copy, e2e fixtures, ARCH and DESIGN text) touches no control.
