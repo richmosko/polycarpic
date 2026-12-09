@@ -28,8 +28,8 @@ Every command is complete. `P` = the Principal runs it (it changes the box or ma
 4. **L**: merge (the lead's step). Staging deploys `main` by itself after the green build; the migrations 0047 and 0048 apply. Wait for `polycarpic-ops status` to show `deploy staging` OK on the merge commit (poll every few minutes; the timer runs on its own schedule).
 
 5. **L** (after step 4): the worker and web read the files at start and a deploy recreates both, so no restart is needed. Check by log lines, which carry no key. The container names are the project's usual ones; if a command prints nothing, run `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker ps --format "{{.Names}}"'` and use the names it shows.
-   Worker: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker logs --since 15m polycarpic-staging-worker-1 2>&1 | grep -E "credential_keyring|credential_keys"'`
-   Expect two lines: the keyring event with state `ok` and key ids `k1`, then `credential_keys.published` with `published` 1, `retired` 0, `replaced` empty, `flagged` 0. **The exact field spelling is backend-205's; I check it against the built code before the lead runs this** (not yet at the branch tip when written).
+   Worker: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker logs --since 15m polycarpic-staging-worker-1 2>&1 | grep -E "credential_keyring.state|credential_keys.published|credential_keys.publish_failed"'`
+   Expect two log lines. First `credential_keyring.state` with `state` `ok` and `key_ids` `k1` (a comma string). Then `credential_keys.published` at info level with `published` 1, `retired` 0, `replaced` empty, `flagged` 0, `restored` 0. A `warn` level or a non-empty `replaced` or `flagged` is a finding: stop and tell the lead. Field names are read from `apps/worker/src/publish-keys.ts` at the branch tip.
    Web: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo docker logs --since 15m polycarpic-staging-web-1 2>&1 | grep "credential public key"'`
    Expect `credential public key: ok (key_id k1)`.
 
