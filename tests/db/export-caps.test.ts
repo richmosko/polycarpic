@@ -27,8 +27,8 @@ async function drain(res: Response): Promise<{ ok: boolean; bytes: Buffer }> {
 }
 
 describe('the constants and the route', () => {
-  it('EXPORT_LIMITS is {64 MiB, 120 s, 2} and the route passes none (no knob a deployment could raise)  [red: a different number, an environment read, the route passing limits]', () => {
-    expect(EXPORT_LIMITS).toEqual({ maxBytes: 64 * MiB, deadlineMs: 120_000, concurrent: 2 });
+  it('EXPORT_LIMITS is {64 MiB, 120 s, 1} and the route passes none (no knob a deployment could raise)  [red: a different number, an environment read, the route passing limits]', () => {
+    expect(EXPORT_LIMITS).toEqual({ maxBytes: 64 * MiB, deadlineMs: 120_000, concurrent: 1 });
     const route = readFileSync(join(ROOT, 'apps/web/src/routes/api/v1/entities/[id]/export/+server.ts'), 'utf8');
     expect(route).not.toMatch(/maxBytes|deadlineMs|concurrent|EXPORT_LIMITS/);
     for (const f of ['apps/web/src/lib/api/export-stream.ts', 'packages/ledger/src/export.ts']) expect(readFileSync(join(ROOT, f), 'utf8'), f).not.toMatch(/process\.env|import\.meta\.env/);

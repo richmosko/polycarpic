@@ -238,24 +238,22 @@ describe('C3 caps and the per-process limit', () => {
     sql(`DELETE FROM public.raw_transaction_payload WHERE entity_id = '${w.e}' AND raw_transaction_id IN (SELECT id FROM public.raw_transaction WHERE payee = 'big' AND entity_id = '${w.e}')`, db);
     expect((await postExport(w.e, freshOwner(w))).status, 'after the cap the lock is free').toBe(200);
   }, 120_000);
-  it('a third concurrent export in one web process is 429 too_many with nothing begun; after one ends a new one passes  [limit 2, unmeasured]', async () => {
+  it('a second concurrent export in one web process (the running app has the default limit, 1) is 429 too_many with nothing begun; after the first ends a new one passes  [red: limit 2]', async () => {
     const ws: World[] = [];
-    for (let i = 0; i < 3; i++) { const w = await world(db); bigRaw(w, 3 * 1024 * 1024); ws.push(w); }
+    for (let i = 0; i < 2; i++) { const w = await world(db); bigRaw(w, 3 * 1024 * 1024); ws.push(w); }
     const a = await start(ws[0]!.e, ws[0]!.owner.handle);
-    const b = await start(ws[1]!.e, ws[1]!.owner.handle);
     const ra = a.response!.body!.getReader();
-    const rb = b.response!.body!.getReader();
-    await ra.read(); await rb.read();
-    const c = await start(ws[2]!.e, ws[2]!.owner.handle);
+    await ra.read();
+    const c = await start(ws[1]!.e, ws[1]!.owner.handle);
     expect(c.status).toBe(429);
     expect(await new Response(c.response!.body).json()).toEqual({ code: 'too_many' });
-    expect(exportEvents(db, ws[2]!.e).length, 'nothing begun for the refused one').toBe(0);
-    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
+    expect(exportEvents(db, ws[1]!.e).length, 'nothing begun for the refused one').toBe(0);
+    expect(begunRows(db), 'I3: the open export row is uncommitted, so none is visible').toBe(0);
     await ra.cancel();
     await new Promise((r) => setTimeout(r, 1000));
-    const d = await postExport(ws[2]!.e, freshOwner(ws[2]!));
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
+    const d = await postExport(ws[1]!.e, freshOwner(ws[1]!));
     expect(d.status, 'a slot is free again').toBe(200);
-    await rb.cancel();
   }, 120_000);
   it('a second export of the same entity while one streams is 429 too_many (A7, 55P03 mapped), with nothing written by it', async () => {
     const w = await world(db);
