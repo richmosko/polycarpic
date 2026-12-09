@@ -45,3 +45,15 @@ Lead decisions before the ruling, under the Principal's delegation of 2026-12-07
 - Receipt: no new table; the `export.completed` event is the receipt (S14, inventory point 7).
 
 NOT decided here, for the architect's ruling within the conditions: the file format, the snapshot marker's form (S13 binds it: deletes detected, no xmin comparison), the caps (file size, upload size, durations), the rate numbers if other than S28's, and who builds what.
+
+### @team-lead — 2026-12-08
+
+Lead decisions after seceng's Addendum A (9fb689a0), under the Principal's delegation. Where these differ from my earlier comment, these hold.
+
+- Snapshot marker: a per-entity write sequence bumped by statement-level triggers on every exported table, with a catalog test that every exported table carries the trigger (A3). Not the `xmin` / `pg_current_snapshot()` form: it rests on an unmeasured 32-bit comparison, and the wrong reading there lets a purge through. The architect's paper on that form stays a record in its temp/, not built.
+- Other owners: every owner, the exporter included, gets a mail through the existing outbox in the export's transaction, carrying the time, the chain head and the file's SHA-256 (A4). This replaces the in-app notification row of my earlier comment (O6). It is also a second copy of the head leaving the box without the owner acting (R-1).
+- The file holds none of `audit_event`, `membership`, `invitation`, `notification`, `app.job_grant` (A1, A2). Members do not appear in the file; actor ids in entries stay as bare ids.
+- Export and purge share one derivation and keep separate exclusion lists, the difference pinned by a test (A1).
+- Step-up is checked once, at the start, in the database (A5). Rate limits as A7. Matrix pins as A8.
+
+NOT decided here: the file format (JSON Lines is admitted by A10), the caps, and who builds what. Those are the ruling's.
