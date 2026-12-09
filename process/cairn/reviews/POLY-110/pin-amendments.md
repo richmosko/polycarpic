@@ -40,3 +40,10 @@ Each row adds objects from G3's list and nothing else. "Confirmed" means the tes
 | pgTAP 15_ledger_chain | five triggers | + `journal_chain_95_write_seq_{ins,upd,del}` (J4) |
 | second-step-reset R9 snapshot | RULED grants | + EXPORT_GRANTS (helpers/grants.ts): 18 entries exactly as J4 lists them |
 | new (J5) | none | export-write-seq: `create_write_seq`, `bump_write_seq`, `refuse_open_export` hold EXECUTE for their owner only (no poly_owner, no PUBLIC); to be shown red by granting EXECUTE to poly_owner in the gate pass |
+
+## BR-1 (seceng 47c29def): concurrency limit 2 -> 1
+| Pin | Was | Now |
+|---|---|---|
+| export-caps "the constants and the route" | EXPORT_LIMITS = {64 MiB, 120 s, 2} | {64 MiB, 120 s, 1}; the route still passes none |
+| export-route "concurrent exports in one web process" | a third concurrent export is 429; a new one passes after one ends | a second concurrent export is 429 with nothing begun; a new one passes after the first ends |
+| new (V1) ledger-chain-text | none | recheck_export's embedded copy equals verify-v1.sql byte for byte |

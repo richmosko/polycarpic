@@ -57,3 +57,10 @@ Not re-planted in this pass: S7, S16, S21, S24, S26 (their tests were shown red 
 |---|---|
 | Fingerprint.svelte aria-label printed reversed | owner test red at export.spec.ts:60 (expected 8e9c0c4e…, received cc1df17c…) |
 | `entry.role !== 'owner'` dropped in settings/export/+page.server.ts | manager and viewer tests red at :119 (expected 404, received 200) |
+
+## Delta after the architect's verdict and seceng's BR-1 (backend 910a99e9: EXPORT_LIMITS.concurrent 1)
+| Fault | Result |
+|---|---|
+| EXPORT_LIMITS.concurrent 1 -> 2 | 5 red: export-caps constant pin, the route's second-concurrent-is-429 test, and the others that start with a limit of one (24 pass of 29) |
+| an `process.env` read added to export-stream.ts (a knob a deployment could set) | export-caps "no knob" test red (1 of 7) |
+| one space added in 0044's copy of verify-v1.sql (V1) | ledger-chain-text "recheck_export embeds the same file" red (1 of 30) |
