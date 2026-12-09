@@ -1,0 +1,149 @@
+# POLY-110 security conditions (seceng, before the ruling)
+
+Read against the branch at 9d169d6e (migrations through 0043; SECURITY 1.43). The architect rules within these. "Must" is a gate condition; "Recommend" is a position the architect may rule against with a reason. Counts are mine from the migrations and are replaced by the architect's inventory where they differ.
+
+## A. Who may export
+
+- **S1 Owner only, by the database.** Export is the `export-books` row of `packages/tenancy/permission-matrix.json` (SECURITY §4.2.1): viewer deny, manager deny, owner allow with step-up. Any owner may export, a co-owner included; sole ownership is a purge condition (guard 2), not an export one. The check runs in the database in a `SECURITY DEFINER` function with `search_path = ''` (called "the export definer" below), never only in web. Its order follows `app.issue_invitation` (0043 lines 175 to 192):
+  1. `app.seat_locked(p_entity, app.current_user_id())` true: `RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001'`;
+  2. `NOT app.recent_auth_ok()`: `RAISE EXCEPTION 'step_up_required' USING ERRCODE = '42501'`;
+  3. `app.member_role(p_entity, uid) IS DISTINCT FROM 'owner'`: `'not_found'`, `P0001`.
+  Nothing of the target is read before step 2. A viewer, a manager, a non-member and an unknown entity id get the same answer: web `404 not_found` (when stepped up) or `403 step_up_required` (when not). A test asserts the four give byte-identical bodies.
+- **S2 The per-entity MFA lock (0043).** A locked owner gets `not_found`, as if never seated: no `step_up_required`, no file, no event. A user with a pending operator reset meets web's gate first (`403 second_step_required` on the API). An owner of their own unshared Person with no second step is not locked but cannot step up, so export answers `403 step_up_required` and the page sends them to MFA set-up (SECURITY R-7, PRD line 128: "their first export ... " forces set-up). Tests: one per case, asserting SQLSTATE and message, plus the positive case (an enrolled, stepped-up owner exports).
+- **S3 Matrix probe.** The `export-books` row gets a `probe` that calls the export definer, so `tests/db/matrix.test.ts` exercises viewer, manager and owner on it. Its `note` loses the history clause ("Revised: 8963efb allowed manager+."). A new grant of EXECUTE to `poly_app` is added to any pinned function list by name; no pin is widened by pattern.
+
+## B. Step-up
+
+- **S4 What "recent" means.** `app.recent_auth_ok()` (0015 line 135): `session.recent_auth_at` within the last 300 s by the database's clock, on the marker's own session. It is checked once, in the export definer, at the start of the export, before the first row is read. A long export does not re-check mid-stream; the stamp is not consumed.
+- **S5 No weaker proof.** `requireRecentOrFreshSignIn` (`packages/auth/src/recent-auth.ts`), the provider-link fallback, is never used for export: a fresh sign-in is not a step-up here. A web-only `requireRecentAuth` call does not replace the database check (S1 step 2). Test: a session 2 minutes after sign-in with no step-up stamp is refused `step_up_required`; a stamp 301 s old is refused; a stamp of another session of the same user is refused.
+
+## C. The file: what it may and may not contain
+
+- **S6 Read as poly_app under RLS, one entity, filtered twice.** Every row of the file is read on the web request's `withSession` transaction, as `poly_app`, under FORCE RLS. No definer, no `poly_owner`, `poly_purge`, `poly_verify` or `poly_worker` path reads tenant rows for the file. Every table read carries `WHERE entity_id = $target` as well, because RLS bounds a read to every visible entity, not to the one asked for. Journal reads go through `@poly/ledger` (journal-SQL lint).
+  Test: a user who owns entities A and B, both with rows in every exported table, exports A; the file holds zero rows whose `entity_id` is B and zero ids that exist only under B.
+- **S7 Never in the file.** By grant, `poly_app` cannot read these, and the test asserts their absence from the bytes, not only from the column list:
+  - another entity's rows (S6);
+  - any row or column of `user`, `session`, `account`, `verification`, `two_factor`, `passkey`, `app.session_handle`, `app.sign_in_record`, `app.step_up_*`, `app.tx_identity`;
+  - sealed credentials: `provider_connection.enc`, `.ciphertext`, `.key_id`, and every column of `app.job_grant` (0037 lines 19 to 33);
+  - another user's email, name, IP address or user agent;
+  - `audit_event` rows (they survive purge and are not purgeable; they name other members);
+  - `notification` rows (per recipient; RLS would export only the caller's);
+  - `invitation` emails.
+  A canary test plants a known string in each forbidden column it can reach as the superuser fixture (a ciphertext, a session token, an invitee email, an audit payload) and greps the full file bytes for each.
+- **S8 What it must contain.** Every exported table (S24) with its rows for the entity; the entity id; the chain head `{journal_number, entry_hash, alg_version}` or an explicit null with a reason `no_posted_entries`; the snapshot marker (S12); the format version; per-table row counts. Every column the chain encodes (`packages/ledger/chain/fields-v1.json`) is present in the file in a form from which the encoding in `ENCODING.md` can be recomputed exactly (S17).
+  Members appear by user id and role only. Raw imports (`raw_transaction`, `raw_transaction_payload`) are in: PRD line 159 names "raw imports", and the owner's row is `allow` on `read-raw-payload`. The payload goes out as stored.
+- **S9 CSV.** If any part of the file is CSV, every cell beginning with `=`, `+`, `-`, `@`, tab or CR is neutralized (C-41, T-55). A test plants `=HYPERLINK("x")` in a payee, a memo and an account name and asserts the neutralized form. JSON needs no neutralization.
+- **S10 Response.** Method `POST` only; `GET` answers `405`. (A `GET` would let a cross-site link, sent with the Lax cookie, start an export and write the `export.completed` event the purge trusts.) SvelteKit's origin check stays on for the route. Headers on the file response, each asserted by a test:
+  - `Content-Disposition: attachment; filename="<name>"`, where `<name>` is built by the server from the entity id and a UTC timestamp only and matches `^[A-Za-z0-9._-]{1,128}$`. No entity name, no user text, no bidi character, no CR or LF;
+  - an exact `Content-Type` for the chosen format, and `X-Content-Type-Options: nosniff`;
+  - `Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
+  The route is outside `/api/auth/` and carries no secret in its path.
+- **S11 Nothing on disk (C-51, T-53).** The file is streamed or built in memory and never written to disk, a temp directory, a Postgres temp file under our control (no `COPY ... TO` a server file), or object storage. If the architect rules an async export, C-51's encrypted-temp, 24-hour-expiry form applies and comes back to me first. Test: the route's process writes nothing under `os.tmpdir()`, the app's working directory or any volume during an export (checked by listing before and after), and C-51's "no file remains after download" integration test exists.
+
+## D. Snapshot marker, receipt and `export.completed`
+
+- **S12 One snapshot.** The rows, the counts, the chain head and the snapshot marker are read in one `REPEATABLE READ` (or `SERIALIZABLE READ ONLY DEFERRABLE`) transaction, so the head in the file is the head of exactly the rows in the file. `head()` in `packages/ledger/src/chain.ts` already runs on the caller's transaction; it must be called on the export's. Test: a posting committed from a second connection between the first and last table read appears in neither the rows nor the head.
+- **S13 What the marker must let guard 4 decide.** Guard 4 (ARCH §3.4, SECURITY §4.5) asks: "no tenant write to the entity since the export". The marker is the architect's ruling; whatever it is, it must:
+  1. be taken by the database in the export's transaction, never supplied by web;
+  2. let `app.purge_entity` decide, inside the database, whether any insert, update **or delete** on any exported table for that entity committed after it;
+  3. not depend on 32-bit `xmin` comparisons across wraparound or freezing (a deleted row leaves no `xmin` to compare);
+  4. be unwritable by every login role.
+  Recommend: a per-entity write sequence bumped by a statement-level trigger on every exported table, with a catalog test that every table in S24's list carries that trigger. If the ruling uses `pg_current_snapshot()` instead, it states how a delete after the export is detected.
+- **S14 One record, written by the database.** The receipt is the `audit_event` row of kind `export.completed`; any ExportReceipt DTO is read from it, and no second mutable table holds a receipt. The row is inserted by a `poly_govern`-owned definer (only `poly_govern` and `poly_verify` hold INSERT on `audit_event`; `poly_verify`'s policy admits only `ledger.chain_break` and `ledger.chain_verified`, 0042 line 94). Fields:
+  - `entity_id`, `actor_user_id = app.current_user_id()`, `actor = 'user'` (or the existing user value), `kind = 'export.completed'`, `created_at` = the database's `now()`;
+  - `payload`: `sha256` (64 lowercase hex), `bytes`, `format_version`, the snapshot marker, `head` as `{journal_number, entry_hash, alg_version}` or `null`, and per-table row counts. Nothing else: no file name with user text, no entity name, no row content.
+  The definer reads the head and the marker itself in the same transaction; web supplies only `sha256` and `bytes`.
+- **S15 The SHA-256 is bound to a begun export.** The definer accepts `sha256` only for an export begun by the same session in the same transaction (the S1 definer call), once. A second call, a call with no begun export, or a call from another session is refused `42501`. So a web bug cannot mint an `export.completed` without having read the books under the step-up. (A compromised web can still write a hash of bytes it did not send: that stays within R-2.)
+- **S16 "Completed" means every byte was sent.** The event commits only after the last byte was written to the response without error. A client disconnect, a stream error or a timeout rolls the transaction back: no event, and the purge's guard 3 finds nothing. The test aborts the client mid-stream and asserts zero `export.completed` rows.
+- **S17 What POLY-114 needs to trust it** (recorded here; POLY-114 builds it):
+  - guard 3 reads `kind = 'export.completed' AND entity_id = $e AND actor_user_id = app.current_user_id() AND created_at > now() - interval '24 hours' AND payload->>'sha256' ~ '^[0-9a-f]{64}$'`;
+  - a catalog test holds that the only function body in `pg_proc` writing the literal `export.completed` is the S14 definer, so no other `poly_govern` definer can forge one;
+  - guard 4 uses S13's marker from that same row;
+  - `entity.purged` records that event's id and its head.
+  The purge requires an `export_id` (§4.5); it must be this event's `id`.
+- **S18 Who reads receipts.** Owners of the entity, and the exporting user, through the existing `audit_event_select` policy (0043 line 401), which already hides a locked entity's rows. No new read path.
+
+## E. The re-check
+
+- **S19 Bounds and answers.** It parses a file the user uploads:
+  - Size: refused `413 too_large` above a cap the ruling states, before parsing, from `Content-Length` and from a counting reader both;
+  - Depth and shape: schema-validated against the export's own format (zod or equivalent); refused `400 invalid` on depth above the format's own (a fixed small number), an unknown `format_version`, or a head field out of shape (`journal_number` not a positive integer string, `entry_hash` not 64 lowercase hex, `alg_version` not a known version);
+  - Time: the database read under the 60 s statement timeout the verifier uses, and the parse bounded too;
+  - Rate: S28.
+  Only the entity id, the head and the format version are read from the file. Rows in the file are never written anywhere.
+- **S20 Who, and against what.** The entity comes from the route, authorized by S1's order (lock, then role), never from the file; recommend owner, no step-up, because the page is the owner's. The matrix gets a row for it. If the file's entity id differs from the route's: one answer, `not_this_entity`, with nothing read from the chain and nothing echoed from the file. So the re-check cannot read another entity's chain: the only chain it reads is one the caller already owns.
+- **S21 What the re-check checks.** It must recompute, not compare stored hashes: run the verifier (`verify-v1.sql` logic, the same function the weekly job uses) over journal numbers 1 to n, and then compare the recomputed hash at n with the file's `entry_hash`. Comparing `journal_chain.entry_hash` at n alone would pass an edit made under disabled triggers that left `journal_chain` untouched. Results, each with a fixed code: `unchanged`; `changed` (with the first breaking journal number and the verifier's code); `not_reached` when the file's n is beyond the current head (a wound-back tail: a tampering sign, shown as a failure, never as "not found"); `no_head` when the file says the entity had no posted entries.
+
+## F. R-1 and C-24
+
+- **S22 What reduces R-1, and what does not.** R-1's adversary runs the box, so they also run the in-app re-check, and can make it say `unchanged`. The in-app re-check is a convenience; it is no evidence against the operator. R-1 is reduced only by what leaves the box and can be checked off it:
+  1. the head is in the downloaded file and shown on the page with a full-hash copy (an owner can write it down);
+  2. the file carries every chained field (S8), so a later export's rows 1 to n can be recomputed off the box with the public spec (`ENCODING.md`, `fields-v1.json`, `vectors.json`) and compared with an earlier export's head. Rows that rewrite any entry up to n cannot reproduce that head;
+  3. a test proves (2): the file's rows, fed to the test-only TypeScript encoder written from the spec, recompute the file's head. This is also the issue's "the export's head equals the verifier's".
+  An off-box verifier tool (a script that runs on the owner's machine against two export files, with no database) is not in this issue's scope as filed. Without it the check in (2) is possible but needs a programmer. Open point O1.
+- **S23 What stays open in R-1 after this issue**, for the SECURITY edit I make after the build:
+  - detection depends on the owner keeping an export and later checking it off the box; nothing leaves on its own (scheduled off-box export is out of scope);
+  - entries posted after the owner's last kept export are unprotected against a full rewrite;
+  - a compromised box can serve a doctored file at download time: the owner's copy is only as good as the box when it was made;
+  - the chain still vouches for nothing posted before migration 0042.
+  R-1's text and C-24's "No head leaves the box until POLY-110" sentence change to say the head now leaves in the export, and say the four points above.
+
+## G. The table list
+
+- **S24 Derived, two-way, fail-closed.** The list of exported tables is derived from the catalog, not typed by hand: every table (`pg_class` kinds `r` and `p`) in schemas `public` and `app` that has an `entity_id` column, minus a named exclusion list in which each entry carries its reason (S7 gives `audit_event`, `notification`, `invitation`, `app.job_grant`; the membership table's columns are limited to user id and role). A test holds the catalog set equal to exported ∪ excluded, both directions, so a table added later fails CI until it is placed. An inversion canary: the test creates a table with an `entity_id` column in a transaction and asserts the derivation picks it up.
+  At 0043, by my reading, 18 tables in `public` and `app.job_grant` carry `entity_id`.
+  The purge (POLY-114) uses the same derivation; the export and the purge differ only by the exclusion list, and that difference is itself pinned by a test.
+- **S25 Columns too.** For each exported table, every column is either exported or on a named never-export column list (the sealed columns of S7). A test holds the catalog's columns equal to exported ∪ never-exported, so a new secret column fails closed.
+- **S26 A table RLS hides is a silent gap.** Under FORCE RLS an exported table whose policy does not admit the owner exports zero rows with no error. The coverage test seeds at least one row for the entity in every exported table and asserts each table's count in the file is at least 1. An export test on an entity with empty tables is the wrong build's pass.
+- **S27 Attachments.** No attachment table exists (POLY-195). If attachments are stored as files outside Postgres, the catalog derivation cannot see them: POLY-195 must carry the condition that the export covers its stored bytes. Open point O3.
+
+## H. Resource use, rate and logs
+
+- **S28 Rate.** A new `export` action in `apps/web/src/lib/server/rate-limit.ts` at 2 per account per minute (address at the same ratio), and `export_recheck` at the default 10. One export in flight per user per web process; a second gets `429 too_many`. These limits are unmeasured; the ruling may set others with a reason.
+- **S29 Bounded transaction.** The export's transaction has a statement timeout and a total-duration cap the ruling states. It never waits on a slow client while holding the snapshot: either the file is built from the database at database speed into a bounded buffer, or the stream applies backpressure under the duration cap, and on the cap the transaction rolls back (S16). A size cap on the whole file is stated; above it the export refuses with a fixed code before writing the event.
+- **S30 Logs.** One line per export through the closed log schema: route, action `export`, outcome, entity id, latency, and byte and row counts if the schema admits them. Never the file, a row, an amount, a payee, a memo, the entity name or the file name. The C-33 canary test is extended: canary text in a description, memo, payee and account name reaches no log line during an export or a re-check.
+- **S31 Operator alert.** SECURITY §9 lists "an export" among the operator alerts. Whether that alert ships here is open point O4.
+
+## I. Tests shown red on the fault first
+
+Each one is shown failing on a planted fault before it is shown passing:
+
+| Test | Fault that must turn it red |
+|---|---|
+| S1 roles | export definer's role check removed, or `owner` changed to `manager` |
+| S1 identical bodies | a viewer answered `403` instead of `404` |
+| S2 lock | `seat_locked` check removed |
+| S5 step-up | `recent_auth_ok()` replaced by `true`; window widened to 301 s |
+| S6 two entities | the `entity_id = $target` filter removed from one table's read |
+| S7 canaries | a sealed column added to a `SELECT *` |
+| S10 method | a `GET` handler added |
+| S10 headers | `no-store` dropped; entity name put in the file name |
+| S12 snapshot | export run in `READ COMMITTED` |
+| S15 binding | definer accepts a SHA-256 with no begun export |
+| S16 abort | event written before the stream ends |
+| S21 recompute | re-check compares stored `journal_chain.entry_hash` only |
+| S21 tail | `not_reached` answered as `not_found` or `unchanged` |
+| S24 catalog | a table with `entity_id` added and not placed |
+| S26 coverage | an exported table's fixture left empty |
+
+**Assertions that would pass a wrong build:**
+- "the export returns 200 and a file" with a single entity: passes with no entity filter (S6).
+- "the head in the file equals `head()`": passes when both are read in different snapshots on a quiet database, and passes when the file lacks the chained fields; the test is S22 (3), recompute from the rows.
+- "the re-check says unchanged on an untouched ledger": passes the stored-hash comparison; S21 needs the edit-under-disabled-triggers case.
+- "an export.completed row exists": passes when the event is written before the stream ends (S16) or with a SHA-256 of nothing; assert the SHA-256 equals the hash of the bytes the client received.
+- "403 for a viewer": the step-up answer, not the role answer; assert the stepped-up viewer gets `404 not_found`.
+
+## Open points (to the lead)
+
+- **O1 (architect / lead).** An off-box verifier tool for two export files: in scope here, or filed? Without it, R-1 is reduced only for an owner who can run the spec by hand. Recommend: file it as its own issue; this issue delivers S22 (1) to (3).
+- **O2 (architect).** The snapshot marker's form (S13): a per-entity write sequence (recommended) or `pg_current_snapshot()` with a stated delete rule.
+- **O3 (lead).** Put S27's condition on POLY-195 now, so the attachment issue cannot land without export coverage.
+- **O4 (lead).** The operator alert on export (§9): in this issue, or stays unbuilt with the other §9 alerts?
+- **O5 (architect / designer).** Re-check permission (S20): owner, no step-up, recommended; the matrix row and the page must agree.
+- **O6 (designer).** A co-owner's export: should the other owners be notified? Not required by SECURITY today. Recommend a notification row to every other owner (cheap; an exfiltration-shaped action seen by the people it affects). If declined, nothing to accept: SECURITY does not ask for it.
+
+## Risk acceptances
+
+None needed if S1 to S31 hold. Two would become acceptances for the Principal if ruled against:
+- dropping S16 (an aborted download counts as an export): it weakens purge guard 3 (SECURITY §4.5, docs/SECURITY/index.html line 767), because the owner may purge holding no copy;
+- dropping S21's recompute: the re-check would then report `unchanged` over an edit the weekly verifier catches (C-24, docs/SECURITY/index.html line 1275).
