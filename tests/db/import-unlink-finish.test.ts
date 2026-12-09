@@ -109,7 +109,7 @@ describe('T11: the order is revoke at the provider, then finish, in one transact
     const target = { entityId: E, connectionId: t.conn };
     const seen: string[] = [];
     await dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), async (tx: any) => {
-      H.revoke = async () => { seen.push(String((await tx.execute((await import('drizzle-orm')).sql`SELECT state FROM public.provider_connection`)).rows[0].state)); };
+      H.revoke = async () => { seen.push(String((await tx.execute(dbm.sql`SELECT state FROM public.provider_connection`)).rows[0].state)); };
       await revokeConnection(tx, NEVER_OPEN, target);
     });
     expect(seen).toEqual(['unlinking']);
