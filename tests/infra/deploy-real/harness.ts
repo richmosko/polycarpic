@@ -103,7 +103,7 @@ const SECRETS: Record<string, { gid: number; files: string[] }> = {
 // POLY-88 R9: the provider files compose mounts, each holding the literal `none` (the provider off), as provision.sh writes them. Not made by
 // secret(): a random value is no valid client id, and `none` must not join the values the log sweep looks for.
 const PROVIDER_OFF: Record<string, string[]> = {
-  web: ['oauth_google_client_id', 'oauth_github_client_id'],
+  web: ['oauth_google_client_id', 'oauth_github_client_id', 'credential_public_key'], // POLY-205: the public half of the key pair, `none` until init-keyring
   auth: ['oauth_google_client_id', 'oauth_google_secret', 'oauth_github_client_id', 'oauth_github_secret'],
 };
 

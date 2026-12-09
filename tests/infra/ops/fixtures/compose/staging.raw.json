@@ -23,6 +23,9 @@
     "credential_keyring__worker": {
       "file": "/etc/polycarpic/staging-secrets/worker/credential_keyring"
     },
+    "credential_public_key__web": {
+      "file": "/etc/polycarpic/staging-secrets/web/credential_public_key"
+    },
     "db_password_app__web": {
       "file": "/etc/polycarpic/staging-secrets/web/db_password_app"
     },
@@ -381,6 +384,7 @@
       ],
       "environment": {
         "APP_ENV": "staging",
+        "CREDENTIAL_PUBLIC_KEY_FILE": "/run/secrets/credential_public_key",
         "DATABASE_HOST": "postgres",
         "DATABASE_NAME": "polycarpic",
         "DATABASE_PASSWORD_FILE": "/run/secrets/db_password_app",
@@ -429,6 +433,10 @@
         {
           "source": "oauth_github_client_id__web",
           "target": "oauth_github_client_id"
+        },
+        {
+          "source": "credential_public_key__web",
+          "target": "credential_public_key"
         }
       ],
       "security_opt": [

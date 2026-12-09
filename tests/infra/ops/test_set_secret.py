@@ -8,11 +8,11 @@ from unittest import mock
 
 from base import OpsTest, REFUSED_PROVISION, Runner, mounts
 
-OWNER = {"db_superuser_password": "provision", "auth_secret": "provision", "credential_keyring": "init-keyring", "staging_basic_auth": "staging-auth"}
+OWNER = {"db_superuser_password": "provision", "auth_secret": "provision", "credential_keyring": "init-keyring", "credential_public_key": "init-keyring", "staging_basic_auth": "staging-auth"}
 
 
 def settable(project="prod"):
-    refused = REFUSED_PROVISION | {"credential_keyring", "staging_basic_auth"}
+    refused = REFUSED_PROVISION | {"credential_keyring", "credential_public_key", "staging_basic_auth"}
     names = set(n for _, n, _ in mounts(project) if n not in refused)
     if project == "prod":
         names |= {"heartbeat_url", "github_read_token"}  # POLY-99 H-1: host-only, written by set-secret under secrets/host/, mounted by no service

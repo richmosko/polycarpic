@@ -208,6 +208,8 @@ const ROWS: Row[] = [
   ['backup_store_credential in backup', (s) => { giveSecret(s.prod, true, 'backup', 'backup_store_credential'); }, 'secret-matrix', 'second consumer of the bucket pair accepted'],
   ['backup also holds the superuser secret', (s) => { giveSecret(s.prod, true, 'backup', 'db_superuser_password'); }, 'secret-matrix', 'per-service allowlist not enforced, only per-secret'],
   ['credential_keyring in web', (s) => { giveSecret(s.prod, true, 'web', 'credential_keyring'); }, 'secret-matrix', 'web may open credentials'],
+  ['credential_public_key in worker', (s) => { giveSecret(s.prod, true, 'worker', 'credential_public_key'); }, 'secret-matrix', 'the sealing key may be mounted outside web'],
+  ['credential_public_key in staging worker', (s) => { giveSecret(s.staging, false, 'worker', 'credential_public_key'); }, 'secret-matrix', 'the staging matrix lets the sealing key out of web'],
   ['unknown secret not in the matrix', (s) => { giveSecret(s.prod, true, 'web', 'extra'); }, 'secret-matrix', 'unlisted secrets pass'],
   ['staging secret not in the staging matrix', (s) => { giveSecret(s.staging, false, 'web', 'db_password_backup'); }, 'secret-matrix', 'staging matrix not applied'],
   ['web secret sourced from worker\'s directory', (s) => { s.prod.secrets.db_password_app__web.file = secretFile(true, 'worker', 'db_password_app'); }, 'secret-path', 'service-own directory not enforced'],

@@ -554,6 +554,7 @@
      },
      "read_only": true,
      "secrets": {
+      "credential_public_key__web": "/etc/polycarpic/secrets/web/credential_public_key",
       "db_password_app__web": "/etc/polycarpic/secrets/web/db_password_app",
       "oauth_github_client_id__web": "/etc/polycarpic/secrets/web/oauth_github_client_id",
       "oauth_google_client_id__web": "/etc/polycarpic/secrets/web/oauth_google_client_id",
@@ -917,6 +918,7 @@
      },
      "read_only": true,
      "secrets": {
+      "credential_public_key__web": "/etc/polycarpic/staging-secrets/web/credential_public_key",
       "db_password_app__web": "/etc/polycarpic/staging-secrets/web/db_password_app",
       "oauth_github_client_id__web": "/etc/polycarpic/staging-secrets/web/oauth_github_client_id",
       "oauth_google_client_id__web": "/etc/polycarpic/staging-secrets/web/oauth_google_client_id",
