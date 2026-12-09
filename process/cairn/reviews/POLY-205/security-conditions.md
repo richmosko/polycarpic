@@ -67,8 +67,8 @@ Written against the ruling @ beb45d0a (`ruling.md`). Every code, SQLSTATE, text,
 
 ### The page (§6.5)
 
-- **KP21.** With `linkOn` false the page renders no New connection for any role and never reads the second-step state, so no MFA prompt and no step-up request is made. The note names no file, setting or key_id (DESIGN §5.19).
-  *Red when:* the e2e with web's key unset shows New connection, or a request to the step-up endpoints is seen.
+- **KP21.** With `linkOn` false the page renders no New connection for any role, and nothing that starts a link can prompt for MFA. The second-step state is read only when `canLink && (linkOn || some connection canUnlink)`, so Unlink can still pass its own step-up. The note names no file, setting or key_id (DESIGN §5.19).
+  *Red when:* the e2e with web's key unset shows New connection or makes a step-up request on page load; with `linkOn` false and no unlinkable connection the state is read; with `linkOn` false, one unlinkable connection and a stale step-up, Unlink does not show Confirm it's you.
 
 ## 2. The three open points
 
