@@ -16,7 +16,7 @@
   import type { ExportHeader } from '../../../lib/export/header';
   import Progress from '../../../lib/export/Progress.svelte';
   import Receipt from '../../../lib/export/Receipt.svelte';
-  import { action, btnPrimary, card, cardHead, cardTitle, intro, result, resultBody, resultTitle, sub, tone } from '../../../lib/export/styles';
+  import { action, btnPrimary, wide, card, cardHead, cardTitle, intro, result, resultBody, resultTitle, sub, tone } from '../../../lib/export/styles';
 
   let { data } = $props();
 
@@ -206,7 +206,7 @@
     {#if phase !== 'too-big'}
       <div class="{action} mt-4">
         <span class={sub}>Within 5 minutes of your last check, exporting again doesn’t ask for multi-factor authentication again.</span>
-        <button type="button" class={btnPrimary} onclick={exportAgain}><Icon name="download" class="size-4" />Export again</button>
+        <button type="button" class="{btnPrimary} {wide}" onclick={exportAgain}><Icon name="download" class="size-4" />Export again</button>
       </div>
     {/if}
   </section>
@@ -214,7 +214,7 @@
   <section class={card} aria-labelledby="ex-title">
     <div class={cardHead}><h2 class={cardTitle} id="ex-title">Export {label}</h2><span class={sub}>This entity only · owners</span></div>
     <p class={intro}>One file with the entity’s complete books, in an open format. It carries the ledger fingerprint, so you can later show these are the books Polycarpic held.</p>
-    <dl class="border-border bg-border m-0 mb-4 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-px overflow-hidden rounded-md border p-0" aria-label="What the export holds">
+    <dl class="border-border bg-border m-0 mb-4 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-px overflow-hidden rounded-md border p-0 max-[760px]:[&>div:last-child:nth-child(odd)]:col-span-full" aria-label="What the export holds">
       {#each contents as [name, n] (name)}
         <div class="bg-card flex flex-col gap-0.5 px-3 py-2.5"><dt class="text-muted-foreground text-xs">{name}</dt><dd class="m-0 font-mono text-[15px] font-semibold tabular-nums">{count(n)}</dd></div>
       {/each}
@@ -231,7 +231,7 @@
       {:else}
         <span class={sub}>One JSON Lines file: a first line with the ledger fingerprint, then one line per record. A database or a short script reads it; a spreadsheet won’t open it directly. Members and the activity log aren’t in it. Asks for multi-factor authentication (MFA) first.</span>
       {/if}
-      <button type="button" class={btnPrimary} aria-haspopup="dialog" onclick={press}><Icon name="download" class="size-4" />Export {label}…</button>
+      <button type="button" class="{btnPrimary} {wide}" aria-haspopup="dialog" onclick={press}><Icon name="download" class="size-4" />Export {label}…</button>
     </div>
   </section>
 {/if}

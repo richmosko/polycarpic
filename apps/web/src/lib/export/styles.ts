@@ -1,6 +1,11 @@
 // The export page's surfaces, from DESIGN's screen.css (.card, .check-result, .fp-panel, .file-picked, .receipt). Tokens only.
 export const card = 'border-border bg-card text-card-foreground mb-4 rounded-xl border p-5 max-md:p-4';
-export const cardHead = 'mb-4 flex flex-wrap items-center justify-between gap-3';
+export const cardHead = 'mb-4 flex flex-wrap items-center justify-between gap-3 max-[760px]:flex-col max-[760px]:items-start max-[760px]:gap-1';
+/** A card head that carries a badge: the badge stays on the title's row. */
+export const cardHeadBadge = 'mb-4 flex flex-wrap items-center justify-between gap-3';
+/** The card's main button: full width at 760px and below, a thumb-sized target. */
+export const wide = 'max-[760px]:w-full';
+export const btnSm = 'border-input text-foreground hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none';
 export const cardTitle = 'font-heading text-base font-semibold';
 export const sub = 'text-muted-foreground text-[13px]';
 export const intro = 'text-muted-foreground mb-4 max-w-[64ch] text-sm';

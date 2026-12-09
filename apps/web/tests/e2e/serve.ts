@@ -233,7 +233,7 @@ for (const key of ['owner', 'viewer', 'lone', 'nobody'] as const) {
 // POLY-110 (export-fixtures.ts): the export page's owner, manager and viewer, enrolled and signed in here; the owner's TOTP secret goes to .auth/ for the step-up.
 const { seedExportUsers, seedExport } = await import('./export-fixtures.ts');
 const exportUsers = seedExportUsers({ db, hash, must });
-for (const key of ['owner', 'manager', 'viewer'] as const) {
+for (const key of ['owner', 'coowner', 'manager', 'viewer'] as const) {
   const f = await enrolTotp(`exp-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `exp-${key}.json`), JSON.stringify(state(f.verified)));
   if (key === 'owner') writeSecret('exp-owner-secrets.json', { email: 'exp-owner@e2e.test', password: PASSWORD, secret: f.secret });

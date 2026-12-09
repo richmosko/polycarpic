@@ -1,9 +1,9 @@
 // POLY-110 (export.spec.ts and the screenshot walk): its own owner, manager and viewer, enrolled and signed in by serve.ts, and two entities nobody else lists:
-// Harbor Co (Business, shared with the manager and the viewer, with three posted entries so the ledger fingerprint exists) and Harbor Empty (Trust,
+// Harbor Co (Business, shared with a second owner, a manager and a viewer, with three posted entries so the ledger fingerprint exists) and Harbor Empty (Trust,
 // nothing posted or imported). Entries go through @poly/ledger in the owner's session, as the app writes them; no journal SQL is written here (the U5 lint rule).
 type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
-export type ExportUsers = Record<'owner' | 'manager' | 'viewer', string>;
-const PEOPLE: [key: keyof ExportUsers, name: string][] = [['owner', 'Xena Owner'], ['manager', 'Xavi Manager'], ['viewer', 'Xia Viewer']];
+export type ExportUsers = Record<'owner' | 'coowner' | 'manager' | 'viewer', string>;
+const PEOPLE: [key: keyof ExportUsers, name: string][] = [['owner', 'Xena Owner'], ['coowner', 'Xan Coowner'], ['manager', 'Xavi Manager'], ['viewer', 'Xia Viewer']];
 
 export function seedExportUsers(o: { db: string; hash: string; must: Must }): ExportUsers {
   return Object.fromEntries(PEOPLE.map(([key, name]) => {
@@ -24,7 +24,7 @@ export async function seedExport(o: { db: string; must: Must; asUserSql: (uid: s
   asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Harbor Co', 'business_pass_through');`);
   asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Harbor Empty', 'trust_grantor');`);
   const [co, empty] = ['Harbor Co', 'Harbor Empty'].map(idOf) as [string, string];
-  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${co}', '${u.manager}', 'manager'), ('${co}', '${u.viewer}', 'viewer')`, db);
+  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${co}', '${u.coowner}', 'owner'), ('${co}', '${u.manager}', 'manager'), ('${co}', '${u.viewer}', 'viewer')`, db);
   const checking = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: co, name: 'Harbor Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: '4242' })).id);
   const cash = must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${checking}' AND nature_class = 'cash'`, db).rows[0]![0]!;
   const obe = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${co}' AND number = '31'`, db).rows[0]![0]!;

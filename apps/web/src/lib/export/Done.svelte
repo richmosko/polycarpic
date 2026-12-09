@@ -5,7 +5,7 @@
   import Icon from '../shell/Icon.svelte';
   import Fingerprint from './Fingerprint.svelte';
   import { bytesLabel, count, hashSpaced, whenLabel } from './format';
-  import { btnOutline, card, cardHead, cardTitle, fileRow, mono, sub } from './styles';
+  import { btnOutline, card, cardHeadBadge, cardTitle, fileRow, mono, sub, wide } from './styles';
 
   let {
     kind,
@@ -40,7 +40,7 @@
 </script>
 
 <section bind:this={el} tabindex="-1" aria-labelledby="dn-title" class="{card} outline-none">
-  <div class={cardHead}>
+  <div class={cardHeadBadge}>
     <h2 class={cardTitle} id="dn-title">Export saved</h2>
     <span class="bg-[color-mix(in_srgb,var(--positive)_14%,var(--card))] text-positive inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"><Icon name="check" class="size-3" />Recorded</span>
   </div>
@@ -88,6 +88,6 @@
   </details>
   <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
     <span class={sub}>The file isn’t kept on the server. To get another copy, export again.</span>
-    <button type="button" class={btnOutline} onclick={ondone}>Done</button>
+    <button type="button" class="{btnOutline} {wide}" onclick={ondone}>Done</button>
   </div>
 </section>

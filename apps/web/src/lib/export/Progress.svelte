@@ -2,7 +2,7 @@
   // #working-start (no header yet, no number) and #working (the header arrived: time and Journal ID, then "records n of N" against its `rows`).
   import Icon from '../shell/Icon.svelte';
   import { clock, count, jeId } from './format';
-  import { btnOutline, card, cardHead, cardTitle, sub } from './styles';
+  import { btnOutline, card, cardHead, cardTitle, sub, wide } from './styles';
 
   let {
     label,
@@ -58,6 +58,6 @@
   </ol>
   <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
     <span class="{sub} max-w-[56ch]">Keep this page open. An export counts only once the whole file is saved; leaving the page or Cancel stops it, and nothing is kept.</span>
-    <button type="button" class={btnOutline} onclick={oncancel}>Cancel export</button>
+    <button type="button" class="{btnOutline} {wide}" onclick={oncancel}>Cancel export</button>
   </div>
 </section>

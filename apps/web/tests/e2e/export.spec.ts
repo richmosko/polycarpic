@@ -5,11 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { totp } from '../../../../tests/db/helpers/totp.ts';
-import { base, PASSWORD, seed, slot, test } from './support.ts';
+import { base, PASSWORD, seed, slot, stampStepUp, test } from './support.ts';
 import type { SeededExport } from './export-fixtures.ts';
 
 const ids = () => seed<SeededExport>('export.json');
-const state = (who: 'owner' | 'manager' | 'viewer') => ({ storageState: `tests/e2e/.auth/exp-${who}.json` });
+const state = (who: 'owner' | 'coowner' | 'manager' | 'viewer') => ({ storageState: `tests/e2e/.auth/exp-${who}.json` });
 const FILE = /^polycarpic-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d{8}T\d{6}Z\.jsonl$/;
 
 /** The owner's last check is put an hour back, so Export must pass Confirm it's you (S5). */
@@ -21,6 +21,7 @@ async function expireStepUp(email: string): Promise<void> {
 }
 
 test.describe('an owner', () => {
+  test.describe.configure({ mode: 'serial' });
   test.use(state('owner'));
   test('reaches the page from General Ledger, exports after Confirm it\'s you, and the file, the fingerprint, the receipt and the re-check agree  [red if: the item or step-up is missing, the name or fingerprint differs from the file, no receipt, or an untouched ledger does not read Unchanged]', async ({ page }) => {
     const { co } = ids();
@@ -71,6 +72,41 @@ test.describe('an owner', () => {
     const ok = page.getByRole('status').filter({ hasText: 'Unchanged through JE-000003' });
     await expect(ok).toBeVisible();
     await expect(ok).toContainText('Match');
+  });
+
+  test('a changed answer reads Doesn’t match, never Unchanged  [red if: the page words a changed answer as unchanged]', async ({ page }) => {
+    const { co } = ids();
+    await page.goto(`${base}/settings/export?entity=${co}`);
+    const hash = 'a'.repeat(64);
+    const first = JSON.stringify({ format: 'polycarpic.export', format_version: 1, entity: { id: co }, exported_at: '2026-01-01T00:00:00.000000Z', head: { journal_number: '3', entry_hash: hash, alg_version: 1 }, rows: 0 });
+    for (const [answer, text] of [
+      [{ result: 'changed', journal_number: '2', code: 'hash_mismatch' }, /first breaks at\s+JE-000002/],
+      [{ result: 'changed', journal_number: null, code: 'head_differs' }, /Either the ledger was rewritten up to there/],
+    ] as const) {
+      await page.route('**/export/recheck', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }));
+      await page.locator('input[type=file]').setInputFiles({ name: 'changed.jsonl', mimeType: 'application/x-ndjson', buffer: Buffer.from(`${first}\n`) });
+      const bad = page.getByRole('alert').filter({ hasText: 'Doesn’t match the ledger' });
+      await expect(bad).toBeVisible();
+      await expect(bad).toContainText(text);
+      await expect(bad).toContainText('Differs');
+      await expect(page.getByText('Unchanged through')).toHaveCount(0);
+      await page.unroute('**/export/recheck');
+    }
+  });
+
+  test('another owner\'s export shows on this owner\'s page as "by another owner", with the emailed line  [red if: the receipt says "by you" or drops the line]', async ({ page, browser }) => {
+    const { co } = ids();
+    const ctx = await browser.newContext({ storageState: 'tests/e2e/.auth/exp-coowner.json', acceptDownloads: true });
+    const other = await ctx.newPage();
+    await stampStepUp('exp-coowner@e2e.test'); // a check in the last 5 minutes: no Confirm it's you
+    await other.goto(`${base}/settings/export?entity=${co}`);
+    await other.getByRole('button', { name: 'Export Harbor Co…' }).click();
+    await expect(other.getByRole('heading', { name: 'Export saved' })).toBeVisible({ timeout: 30_000 });
+    await ctx.close();
+    await page.goto(`${base}/settings/export?entity=${co}`);
+    const receipt = page.getByRole('region', { name: 'Last export' });
+    await expect(receipt).toContainText('by another owner');
+    await expect(receipt).toContainText('Every owner was emailed this fingerprint.');
   });
 });
 
