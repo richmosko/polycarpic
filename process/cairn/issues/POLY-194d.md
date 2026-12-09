@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: POLY-194
 blocked_by: []
 assignee: backend-lead
-paths: [packages/db/**, packages/import/**, packages/tenancy/**, packages/ledger/**, apps/worker/**, apps/web/src/routes/api/**, apps/web/src/lib/api/**, apps/web/src/lib/server/**, infra/postgres/**, infra/backup/**, pnpm-lock.yaml, package.json, apps/*/package.json, packages/*/package.json, layers.json, eslint.config.js, infra/ci/**, scripts/layers/**, tests/**, process/cairn/reviews/POLY-194/**, process/cairn/issues/POLY-194.md]
+paths: [packages/db/**, packages/import/**, packages/tenancy/**, packages/ledger/**, apps/worker/**, apps/web/src/routes/api/**, apps/web/src/lib/api/**, apps/web/src/lib/server/**, infra/postgres/**, infra/backup/**, pnpm-lock.yaml, package.json, apps/*/package.json, packages/*/package.json, layers.json, eslint.config.js, infra/ci/**, scripts/layers/**, tests/**, process/cairn/reviews/POLY-194/**, process/cairn/issues/POLY-194.md, apps/web/openapi/**]
 stage: execute
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 4
