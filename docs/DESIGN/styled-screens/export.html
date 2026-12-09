@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Styled screen — Settings › Export</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../screen.css">
+<!-- Settings › Export (/settings/export?entity=…): an entity owner exports the entity's complete books as one file carrying the ledger fingerprint, and checks an old export against the ledger as it is now. Rules and words: ../index.html flow 5.18; ../design-system-spec.md, Export. The top bar title "Settings" is the page h1; Export joins Settings' section row after Sessions, shown only to an owner of the selected entity.
+Open at any width; at 760px and below the same markup is the phone layout. Dark: add ?dark to the URL.
+States by URL hash:
+#export (default): an owner with multi-factor authentication; what the file holds, Export, the last export's receipt, Check an export.
+#first: no export yet.
+#step-up: Export pressed outside the 5 minutes after a fresh check: Confirm it's you (settings.html#step-up-states holds its other states).
+#working: the export running: books held at one moment, writing the file with a determinate bar, saved by the browser.
+#done: export ready: the file, the ledger fingerprint panel, the emailed copy, how to keep it, the file checksum. Focus moves to its heading.
+#done-empty: an entity with no posted entries: no fingerprint, said so.
+#failed: the export didn't finish.
+#check-working, #check-ok, #check-bad (the ledger changed), #check-file-changed (the file changed), #check-unreadable, #check-other (another entity's export). A result takes focus.
+#viewer: a manager or viewer of Family Trust who types the address: who the owners are, nothing to press.
+#no-mfa: an owner of their own unshared Person with no multi-factor authentication: Export opens Set up multi-factor authentication first (second-step-dialog.html#password), which counts as the fresh check, then the export runs.
+#locked: the same, while shared entities are locked: the locked banner (entities-locked.html). A locked entity's export address answers as an entity never held: it opens on an entity the user can use.
+#locked-all: every entity locked: the status block every entity page shows.
+#reached-from: where Export is reached from. -->
+<script src="js/export.js"></script>
+</head>
+<body>
+<div class="shell">
+<div class="shell">
+  <!-- The sidebar. Above 760px: the docked floating card (dashboard.html).
+       At 760px and below: hidden until the menu button opens it, then a
+       modal sheet (role="dialog", aria-modal="true", aria-label="Menu"),
+       always expanded, with a Close menu button in the brand row in place
+       of the collapse control. -->
+  <aside class="sidebar" id="app-sidebar" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="sidebar-top">
+      <div class="brand-lockup"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span class="sidebar-brand-label">Polycarpic</span></div>
+      <button class="sidebar-collapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true" aria-controls="app-sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+      <button class="sidebar-expand" type="button" aria-label="Expand sidebar" aria-expanded="false" aria-controls="app-sidebar"><span class="brand-icon"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.61 12.23 C11.88 9.39 12.74 6.15 15.45 4.12 C17.07 2.91 18.69 2.23 20.04 1.55 C19.55 5.12 18.20 9.53 13.42 12.23"/><path d="M10.50 13.66 C10.74 11.07 8.47 8.36 3.88 6.96 C5.12 10.26 7.07 13.18 10.50 13.66 Z"/><path d="M10.50 13.66 C11.39 14.74 11.66 15.88 11.58 17.09 L11.61 21.23"/><path d="M12.61 12.23 C12.07 13.99 11.61 15.61 11.58 17.09"/><path d="M8.74 22.36 C10.04 21.28 13.28 21.01 14.77 22.42"/></svg></span><span class="sidebar-expand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg></span><span class="sidebar-tooltip" role="tooltip">Expand sidebar</span></button>
+      <!-- Phone only: closes the sheet; focus returns to Open menu. -->
+      <button class="sheet-close" type="button" aria-label="Close menu" aria-controls="app-sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span class="nav-label">Dashboard</span></a>
+      <a class="nav-item" href="transactions.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></span><span class="nav-label">Transactions</span></a>
+      <a class="nav-item" href="general-ledger.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h6"/><path d="M8 11h8"/></svg></span><span class="nav-label">General Ledger</span></a>
+      <a class="nav-item" href="custodial-accounts.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></span><span class="nav-label">Custodial Accounts</span></a>
+      <a class="nav-item" href="allocation.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span><span class="nav-label">Allocation</span></a>
+      <a class="nav-item" href="tax.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><span class="nav-label">Tax</span></a>
+      <a class="nav-item" href="reports.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="nav-label">Reports</span></a>
+      <a class="nav-item" href="entities.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="nav-label">Entities</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <!-- The avatar menu. In the sheet it opens upward, the sheet's
+           width; Profile (disabled), Settings, Notifications, Preferences (disabled), Theme
+           (a Light / Dark / Auto control in the row), Log out. Keyboard
+           shortcuts is not offered at phone width. -->
+      <div class="avatar-popover" role="menu" aria-label="Account" data-in="menu-avatar">
+        <button class="popover-item" role="menuitem" aria-disabled="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Profile</button>
+        <button class="popover-item" role="menuitem" aria-current="page"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span>Settings</button>
+        <button class="popover-item" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>Notifications</button>
+        <button class="popover-item" role="menuitem" aria-disabled="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>Preferences</button>
+        <div class="popover-row" role="group" aria-label="Theme"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>Theme
+          <div class="tabs" role="radiogroup" aria-label="Theme"><button class="tab" role="radio" aria-checked="false">Light</button><button class="tab" role="radio" aria-checked="false">Dark</button><button class="tab active" role="radio" aria-checked="true">Auto</button></div>
+        </div>
+        <button class="popover-item hide-on-phone" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/></svg></span>Keyboard shortcuts</button>
+        <div class="popover-divider"></div>
+        <button class="popover-item destructive" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span>Log out</button>
+      </div>
+      <button class="sidebar-avatar-trigger" id="avatar-trigger" aria-haspopup="menu" aria-expanded="false">
+        <span class="avatar" aria-hidden="true">M</span>
+        <span class="sidebar-user-name">Mosko</span>
+        <span class="sidebar-user-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+      </button>
+    </div>
+  </aside>
+  <!-- Scrim: tapping it closes the sheet. Not focusable; Esc and Close menu are the keyboard routes. -->
+  <div class="menu-scrim" aria-hidden="true"></div>
+
+  <div class="shell-main" id="shell-main">
+
+  <div class="shell-main" id="shell-main">
+    <div class="topbar">
+      <button class="icon-btn menu-trigger" id="menu-trigger" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="app-sidebar"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></svg></span></button>
+      <div class="topbar-left">
+        <nav class="breadcrumbs" aria-label="Breadcrumb"><span class="crumb" aria-current="page">Settings</span></nav>
+      </div>
+      <div class="topbar-right">
+        <div class="more-menu-wrap">
+          <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: Mosko (Person). Switch entity" data-in="export first step-up working done failed check-working check-ok check-bad check-file-changed check-unreadable check-other no-mfa locked reached-from"><span class="entity-selector-name">Mosko (Person)</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">M</span></span></button>
+          <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: Mosko Holdings (Business). Switch entity" data-in="done-empty"><span class="entity-selector-name">Mosko Holdings (Business)</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">M</span></span></button>
+          <button class="entity-selector" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Entity: Family Trust (Trust). Switch entity" data-in="viewer"><span class="entity-selector-name">Family Trust (Trust)</span><span class="avatar-cluster" aria-hidden="true"><span class="avatar">R</span><span class="avatar">S</span></span></button>
+          <button class="entity-selector is-empty" type="button" disabled aria-label="No entity" data-in="locked-all"><span class="entity-selector-name">No entity</span></button>
+        </div>
+      </div>
+    </div>
+    <main class="content" style="padding-top:8px;">
+      <nav class="subnav" id="sections" aria-label="Settings" data-in="export first step-up working done done-empty failed check-working check-ok check-bad check-file-changed check-unreadable check-other no-mfa locked reached-from"><a href="settings.html#second-step">Sign-in</a><a href="settings.html#sessions">Sessions</a><a href="#export" aria-current="page">Export</a></nav>
+      <nav class="subnav" aria-label="Settings" data-in="viewer"><a href="settings.html#second-step">Sign-in</a><a href="settings.html#sessions">Sessions</a></nav>
+      <div class="link-health-banner second-step-banner" role="note" data-in="locked"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span><span><strong>4 of your entities are locked.</strong> Set up multi-factor authentication (MFA) to open them: a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. Your own Person works as usual. It takes about two minutes.</span><button class="btn btn-default btn-sm" type="button" aria-haspopup="dialog">Set up multi-factor authentication</button></div>
+      <section class="card" aria-labelledby="ex-title" data-in="export first step-up no-mfa locked check-working check-ok check-bad check-file-changed check-unreadable check-other">
+        <div class="card-head"><h2 class="card-title" id="ex-title">Export Mosko (Person)</h2><span class="card-sub">This entity only · owners</span></div>
+        <p class="export-intro">One file with the entity’s complete books, in an open format any spreadsheet or database can read. It carries the ledger fingerprint, so you can later prove these are the books Polycarpic held.</p>
+        <dl class="export-contents" aria-label="What the export holds">
+          <div><dt>Accounts</dt><dd>42</dd></div>
+          <div><dt>Journal entries</dt><dd>214</dd></div>
+          <div><dt>Lots</dt><dd>18</dd></div>
+          <div><dt>Raw imports</dt><dd>1,032</dd></div>
+          <div><dt>Attachments</dt><dd>0</dd></div>
+        </dl>
+        <div class="export-action">
+          <span class="card-sub" data-in="export first step-up check-working check-ok check-bad check-file-changed check-unreadable check-other">A .zip file: one CSV file per kind of record, and a manifest that lists them and holds the fingerprint. Asks for multi-factor authentication (MFA) first.</span>
+          <span class="card-sub" data-in="no-mfa locked">Export asks for multi-factor authentication (MFA), a quick check that it’s really you. You haven’t set it up, so Export sets it up first, which takes about two minutes, then exports.</span>
+          <button class="btn btn-default" type="button" aria-haspopup="dialog"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></span>Export Mosko (Person)…</button>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="wk-title" data-in="working">
+        <div class="card-head"><h2 class="card-title" id="wk-title">Exporting Mosko (Person)</h2><span class="card-sub">Started 14:02</span></div>
+        <ol class="export-steps" role="status" aria-live="polite" aria-label="Export progress">
+          <li class="is-done"><span class="step-mark"><span class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span><span class="step-body"><strong>Books held at one moment</strong><span class="card-sub">At 14:02:11, at JE-000214. Entries posted after that go in the next export.</span></span></li>
+          <li class="is-current"><span class="step-mark"><span class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span></span><span class="step-body"><strong>Writing the file</strong><span class="progress-track" role="progressbar" aria-label="Writing the file" aria-valuemin="0" aria-valuemax="1306" aria-valuenow="802" aria-valuetext="802 of 1,306 records"><span class="progress-fill" style="display:block;width:61%;"></span></span><span class="card-sub">802 of 1,306 records · journal entries</span></span></li>
+          <li class="is-pending"><span class="step-mark"><span class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></span></span><span class="step-body"><strong>Saved by your browser</strong></span></li>
+        </ol>
+        <div class="export-action" style="margin-top:16px;"><span class="card-sub">Keep this page open. Leaving it, or Cancel, stops the export, and nothing is kept.</span><button class="btn btn-outline" type="button">Cancel export</button></div>
+      </section>
+      <section class="card" aria-labelledby="dn-title" tabindex="-1" data-in="done">
+        <div class="card-head"><h2 class="card-title" id="dn-title">Export ready</h2><span class="badge badge-positive-soft badge-sm"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Saved</span></div>
+        <div class="file-picked"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12v-1"/><path d="M10 18v-2"/><path d="M10 7V6"/><circle cx="10" cy="15" r="1"/></svg></span><span class="mono">mosko-person-2026-12-08.zip</span><span class="file-size">4.2 MB · Dec 8, 2026, 14:03 · saved by your browser to Downloads</span></div>
+        <div style="margin-top:16px;"><div class="fp-panel" role="group" aria-labelledby="dn-fp">
+          <div class="fp-head"><span class="eyebrow" id="dn-fp">Ledger fingerprint</span><span class="fp-jid">JE-000214</span><span class="badge badge-outline badge-sm" title="Fingerprint version 1: a SHA-256 hash chain">v1</span><button class="btn btn-outline btn-sm fp-copy" type="button" aria-label="Copy the ledger fingerprint: Journal ID, version and the 64 characters"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span>Copy</button></div>
+          <p class="fp-groups" aria-label="Fingerprint 9f3a1c2e 44b07d91 c2e8a6f0 13d5b7e2 0a9c4f68 e1b3d702 5c8f9a4e 26d17b04"><span>9f3a1c2e</span><span>44b07d91</span><span>c2e8a6f0</span><span>13d5b7e2</span><span>0a9c4f68</span><span>e1b3d702</span><span>5c8f9a4e</span><span>26d17b04</span></p>
+          <p class="fp-gloss">A code computed from every posted entry up to JE-000214, in order (a SHA-256 hash chain). Change any of those entries and the code changes. Copy puts the Journal ID, the version and the code on one line.</p>
+        </div></div>
+        <div class="auth-note" role="note" style="margin:12px 0 0;"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span><span>We emailed this fingerprint to <span class="mono">m•••@example.com</span>, so a copy is off this box even before you move the file.</span></div>
+        <ol class="keep-list" aria-label="How to keep it">
+          <li><span><strong>Move the file off this box.</strong><span>To another drive or a cloud folder you control. It holds your complete books, so keep it as safely as a bank statement.</span></span></li>
+          <li><span><strong>Keep the ledger fingerprint apart from the file.</strong><span>Copy it into a note, or keep the email. If the file and this box were both changed, the fingerprint you kept still shows it.</span></span></li>
+          <li><span><strong>Check it later, here.</strong><span>Choose the file under Check an export. Polycarpic compares it with the ledger as it is then.</span></span></li>
+        </ol>
+        <details style="margin-top:16px;"><summary class="card-sub">File checksum (SHA-256)</summary><p class="fp-gloss" style="margin-top:6px;">A code computed from the file itself. It tells this exact file apart from any copy that was changed: <span class="fp-short">e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855</span></p></details>
+        <div class="export-action" style="margin-top:16px;"><span class="card-sub">The file isn’t kept on the server. To get another copy, export again.</span><button class="btn btn-outline" type="button">Done</button></div>
+      </section>
+      <section class="card" aria-labelledby="de-title" tabindex="-1" data-in="done-empty">
+        <div class="card-head"><h2 class="card-title" id="de-title">Export ready</h2><span class="badge badge-positive-soft badge-sm"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Saved</span></div>
+        <div class="file-picked"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12v-1"/><path d="M10 18v-2"/><path d="M10 7V6"/><circle cx="10" cy="15" r="1"/></svg></span><span class="mono">mosko-holdings-2026-12-08.zip</span><span class="file-size">38 KB · Dec 8, 2026, 14:03 · saved by your browser to Downloads</span></div>
+        <div class="fp-panel" role="group" aria-labelledby="de-fp" style="margin-top:16px;">
+          <div class="fp-head"><span class="eyebrow" id="de-fp">Ledger fingerprint</span><span class="badge badge-outline badge-sm">None yet</span></div>
+          <p class="fp-gloss" style="font-size:14px;color:var(--foreground);">Mosko Holdings has no posted entries, so there is nothing to fingerprint. The file holds its accounts and settings.</p>
+          <p class="fp-gloss">The fingerprint is a code computed from every posted entry (a SHA-256 hash chain). The first export after an entry is posted carries one.</p>
+        </div>
+        <div class="export-action" style="margin-top:16px;"><span class="card-sub">The file isn’t kept on the server. To get another copy, export again.</span><button class="btn btn-outline" type="button">Done</button></div>
+      </section>
+      <section class="card" aria-labelledby="fl-title" data-in="failed">
+        <div class="card-head"><h2 class="card-title" id="fl-title">Export Mosko (Person)</h2><span class="card-sub">This entity only · owners</span></div>
+        <div class="check-result check-result--bad" role="alert" style="margin-top:0;"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span><p class="check-result-title">The export didn’t finish</p>
+          <div class="check-result-body"><p>No file was saved and nothing was kept on the server. Your books are unchanged.</p><p class="card-sub">If it fails again, give the operator this reference: <span class="mono">exp-7f3a2c</span></p></div></div>
+        <div class="export-action" style="margin-top:16px;"><span class="card-sub">Within 5 minutes of your last check, trying again doesn’t ask for multi-factor authentication again.</span><button class="btn btn-default" type="button"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></span>Try again</button></div>
+      </section>
+      <section class="card" aria-labelledby="vw-title" data-in="viewer">
+        <div class="card-head"><h2 class="card-title" id="vw-title">Export Family Trust</h2><span class="card-sub">This entity only · owners</span></div>
+        <div class="export-owner-note"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><p style="margin:0;">Only an owner can export Family Trust’s books or check an export of them. Its owners are Rich Mosko and Sam Mosko; ask one of them for a copy.</p></div>
+      </section>
+      <section class="card" aria-labelledby="rc-title" data-in="export step-up working failed check-working check-ok check-bad check-file-changed check-unreadable check-other">
+        <div class="card-head"><h2 class="card-title" id="rc-title">Last export</h2></div>
+        <div class="receipt" aria-label="Last export">
+          <div class="receipt-line"><span class="badge badge-positive-soft badge-sm"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Exported</span><span>Nov 7, 2026, 14:02 by you · <span class="mono">mosko-person-2026-11-07.zip</span></span></div>
+          <div class="receipt-line"><span class="card-sub">Ledger fingerprint</span><span class="fp-jid" style="font-size:12px;">JE-000214</span><span class="fp-short" title="9f3a1c2e 44b07d91 c2e8a6f0 13d5b7e2 0a9c4f68 e1b3d702 5c8f9a4e 26d17b04">9f3a1c2e…26d17b04</span><button class="btn btn-ghost btn-sm" type="button" aria-label="Copy the ledger fingerprint of the last export"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span>Copy</button></div>
+          <span class="card-sub">37 entries posted since (JE-000215 to JE-000251) aren’t in it.</span>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="rc0-title" data-in="first no-mfa locked">
+        <div class="card-head"><h2 class="card-title" id="rc0-title">Last export</h2></div>
+        <p class="card-sub" style="margin:0;">None yet. Each export is listed here with its ledger fingerprint; the file itself stays with you.</p>
+      </section>
+      <section class="card" aria-labelledby="ck-title" data-in="export first step-up check-working check-ok check-bad check-file-changed check-unreadable check-other">
+        <div class="card-head"><h2 class="card-title" id="ck-title">Check an export</h2><span class="card-sub">Against the ledger as it is now</span></div>
+        <p class="export-intro">Choose an export of Mosko (Person). Polycarpic recomputes the ledger fingerprint at the Journal ID the export reaches and compares the two. If they match, no entry the export covers has changed since.</p>
+        <div class="file-drop" data-in="export first step-up"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg></span><span>Drop an export file here, or <button class="btn btn-outline btn-sm" type="button">Choose file…</button></span><span class="card-sub">The .zip as it was downloaded. It is read to check it and not kept.</span></div>
+        <div data-in="check-working check-ok check-bad check-file-changed check-unreadable check-other"><div class="file-picked"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12v-1"/><path d="M10 18v-2"/><path d="M10 7V6"/><circle cx="10" cy="15" r="1"/></svg></span><span class="mono">mosko-person-2026-11-07.zip</span><span class="file-size">3.9 MB</span><button class="btn btn-ghost btn-sm" type="button">Choose another file</button></div></div>
+        <div class="check-result" role="status" data-in="check-working"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><p class="check-result-title">Checking…</p><div class="check-result-body"><p class="card-sub">Reading the file’s 214 entries and the ledger up to JE-000214.</p></div></div>
+        <div class="check-result check-result--ok" role="status" tabindex="-1" data-in="check-ok"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><p class="check-result-title">Unchanged through JE-000214</p>
+          <div class="check-result-body"><p>Every entry this export covers, JE-000001 to JE-000214, is the same in the ledger now. Exported Nov 7, 2026, 14:02 by you.</p>
+            <div class="fp-compare"><span class="fp-compare-label card-sub">In the file</span><span class="fp-short" title="9f3a1c2e 44b07d91 c2e8a6f0 13d5b7e2 0a9c4f68 e1b3d702 5c8f9a4e 26d17b04">9f3a1c2e…26d17b04</span><span class="badge badge-positive-soft badge-sm"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Match</span><span class="fp-compare-label card-sub">Ledger now, at JE-000214</span><span class="fp-short" title="9f3a1c2e 44b07d91 c2e8a6f0 13d5b7e2 0a9c4f68 e1b3d702 5c8f9a4e 26d17b04">9f3a1c2e…26d17b04</span><span></span></div>
+            <p class="card-sub">37 entries posted since (JE-000215 to JE-000251) aren’t covered by this file. Export again to cover them.</p></div></div>
+        <div class="check-result check-result--bad" role="alert" tabindex="-1" data-in="check-bad"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span><p class="check-result-title">Doesn’t match the ledger</p>
+          <div class="check-result-body"><p>The file is intact, but the ledger now has a different fingerprint at JE-000214: at least one entry the export covers has been changed or removed since Nov 7, 2026. The first that differs is <span class="mono">JE-000188</span>.</p>
+            <div class="fp-compare"><span class="fp-compare-label card-sub">In the file</span><span class="fp-short" title="9f3a1c2e 44b07d91 c2e8a6f0 13d5b7e2 0a9c4f68 e1b3d702 5c8f9a4e 26d17b04">9f3a1c2e…26d17b04</span><span></span><span class="fp-compare-label card-sub">Ledger now, at JE-000214</span><span class="fp-short" title="4c71e0b9 (example)">4c71e0b9…a02d5e17</span><span class="badge badge-destructive-soft badge-sm"><span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span>Differs</span></div>
+            <p><strong>Keep this file as it is.</strong> It is your record of the books as they were. Tell the entity’s other owners; the weekly ledger check emails them too.</p></div></div>
+        <div class="check-result check-result--bad" role="alert" tabindex="-1" data-in="check-file-changed"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span><p class="check-result-title">This file was changed after it was exported</p>
+          <div class="check-result-body"><p>Its entries don’t add up to the fingerprint written in it, so it can’t vouch for the books. The ledger itself wasn’t compared.</p><p class="card-sub">Check another copy of the export, or compare the ledger fingerprint you kept with the one under Last export.</p></div></div>
+        <div class="check-result check-result--caution" role="alert" tabindex="-1" data-in="check-unreadable"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><p class="check-result-title">This file can’t be checked</p>
+          <div class="check-result-body"><p>It isn’t a Polycarpic export, or it’s damaged or incomplete. Choose the .zip as it was downloaded, not a folder unzipped from it.</p><p class="card-sub">An export whose fingerprint version this server doesn’t know reads instead: “This export uses fingerprint version 2, which this Polycarpic doesn’t read yet. Update Polycarpic, then check again.”</p></div></div>
+        <div class="check-result check-result--caution" role="alert" tabindex="-1" data-in="check-other"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><p class="check-result-title">This is an export of another entity</p>
+          <div class="check-result-body"><p>It can only be checked against its own entity’s ledger. Switch to that entity with the selector at the top, then check it there.</p></div></div>
+      </section>
+      <section class="card" aria-labelledby="rf-title" data-in="reached-from">
+        <div class="card-head"><h2 class="card-title" id="rf-title">Where Export is reached from (reference)</h2></div>
+        <div class="kv-row"><span class="kv-label">Settings › Export<span class="kv-help">The section row’s Export link, shown to owners of the selected entity. Settings’ “Export this entity” card links here too.</span></span></div>
+        <div class="kv-row"><span class="kv-label">General Ledger › More actions<span class="kv-help">The top row’s More menu, owners only: “Export this entity…” opens this page. A manager or viewer doesn’t see the item.</span></span></div>
+        <div class="more-menu export-ref-menu" role="menu" aria-label="More actions (reference)"><button class="popover-item" role="menuitem"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span>New entry</button><a class="popover-item" role="menuitem" href="#export"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></span>Export this entity…</a></div>
+      </section>
+      <section class="page-status" aria-labelledby="lk-nothing" data-in="locked-all"><span class="page-status-mark" aria-hidden="true"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></span><h1 class="page-status-title" id="lk-nothing">Your entities are locked</h1><p class="page-status-body">All 3 of your entities are locked. Set up multi-factor authentication (MFA) to open them: a quick check that it’s really you each time you sign in, usually Face ID or your fingerprint. It takes about two minutes, and they open as soon as it’s done.</p><div class="page-status-actions"><button class="btn btn-default" type="button" aria-haspopup="dialog">Set up multi-factor authentication</button></div></section>
+    </main>
+  </div>
+</div>
+<div class="modal-layer" data-in="step-up">
+  <div class="je-modal" role="dialog" aria-modal="true" aria-labelledby="su-title" style="max-width:440px;">
+    <div class="je-modal-title" id="su-title">Confirm it's you</div>
+    <div class="je-modal-subtitle">Exporting Mosko (Person) needs a fresh check. You won't be asked again for 5 minutes.</div>
+    <div class="auth-field"><label for="su-pw">Password</label><input id="su-pw" class="input" type="password" autocomplete="current-password" value="••••••••••••"></div>
+    <div class="auth-field"><label for="su-code">Code from your authenticator app</label><input id="su-code" class="input code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div>
+    <div class="alt-methods"><button class="btn btn-ghost btn-sm" type="button">Use a passkey instead</button><button class="btn btn-ghost btn-sm" type="button">Use a backup code</button></div>
+    <div class="je-modal-footer"><button class="btn btn-ghost btn-sm" type="button">Cancel</button><button class="btn btn-default btn-sm" type="button">Confirm</button></div>
+  </div>
+</div>
+<script src="js/sidebar.js"></script>
+</body>
+</html>
