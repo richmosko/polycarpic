@@ -115,11 +115,13 @@ async function fill(w: World, tag: string): Promise<void> {
       await qq(`UPDATE public.draft SET entry_id = $1 WHERE id = $2`, [made.id, d]);
     }
   });
-  // a draft that is not posted has lines (draft_line) and a rule (rule); both are superuser seeds (the tables themselves are under test)
+  // a draft that is not posted has lines (draft_line) and a rule (rule): written as the owner through the real session (the tables stamp the actor)
   const r3 = raw(w, { amount: '-5.00', payee: `Unposted ${tag}` });
-  const d = one(w.db, `INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ('${w.e}', '${r3.id}') RETURNING id`);
-  must(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ('${d}', '${w.e}', 1, '${w.expenses}', 'debit', 5)`, w.db);
-  must(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${w.e}', 'equals', ${q(`Rule ${tag}`)}, '${w.expenses}', '${r3.id}')`, w.db);
+  await asUser(w.owner, async (qq) => {
+    const d = await handDraft(qq, w, r3);
+    await qq(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 5)`, [d, w.e, w.expenses]);
+    await qq(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', $2, $3, $4)`, [w.e, `Rule ${tag}`, w.expenses, r3.id]);
+  });
 }
 
 export async function exportWorld(db: string): Promise<ExportWorld> {
@@ -155,7 +157,7 @@ export const sessionAged = (db: string, user: User, ageSeconds: number | null): 
 // ---------------------------------------------------------------------------- the routes (R6, R7)
 export const exportPath = (e: string): string => `/api/v1/entities/${e}/export`;
 export const recheckPath = (e: string): string => `${exportPath(e)}/recheck`;
-export const postExport = (e: string, handle: string, headers: Record<string, string | null> = {}): Promise<Answer> => api('POST', exportPath(e), { handle, headers });
+export const postExport = (e: string, handle: string, headers: Record<string, string | null> = {}): Promise<Answer> => api('POST', exportPath(e), { handle, body: {}, headers }) // the hooks refuse a POST without a JSON content type (415); the page sends {} too;
 export const postRecheck = (e: string, handle: string, header: unknown): Promise<Answer> => api('POST', recheckPath(e), { handle, body: header });
 /** A successful export's bytes. `api()` returns text; the bytes are rebuilt as UTF-8 (the file is UTF-8). */
 export async function exportBytes(e: string, handle: string): Promise<{ answer: Answer; file: ParsedFile }> {

@@ -7,7 +7,7 @@ import { cloneMigrated } from './helpers/api';
 import { must as sql } from './helpers/sql';
 import { psql, server, sh } from './helpers/pg';
 import { exportWorld, EXPORT_TABLES, writeSeq, type ExportWorld } from './helpers/export';
-import { raw } from './helpers/posting';
+import { asUser, raw } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
 
 let db: string;
@@ -22,6 +22,14 @@ let n = 0;
 function bumps(label: string, statement: string, by = 1n): void {
   const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
   sql(statement, db);
+  expect(seq(x.w.e) - a0, `${label}: A's sequence`).toBe(by);
+  expect(seq(x.b.e), `${label}: B's sequence is untouched`).toBe(b0);
+}
+
+/** The same for statements that need the owner's real session (draft, draft_line and rule stamp their actor). */
+async function bumpsAs(label: string, fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<unknown>, by = 1n): Promise<void> {
+  const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
+  await asUser(x.w.owner, (q) => fn(q));
   expect(seq(x.w.e) - a0, `${label}: A's sequence`).toBe(by);
   expect(seq(x.b.e), `${label}: B's sequence is untouched`).toBe(b0);
 }
@@ -72,22 +80,23 @@ describe('R4 each exported table: insert, update, delete bump once per statement
   });
   it('public.provider_connection: insert, update, delete', () => {
     bumps('provider_connection insert', `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${w().e}', 'fake', 'aggregator', '${w().owner.id}')`);
-    bumps('provider_connection update', `UPDATE public.provider_connection SET link_health = 'degraded' WHERE entity_id = '${w().e}' AND id <> '${w().connection}'`);
+    bumps('provider_connection update', `UPDATE public.provider_connection SET link_health = 'stale' WHERE entity_id = '${w().e}' AND id <> '${w().connection}'`);
     bumps('provider_connection delete', `DELETE FROM public.provider_connection WHERE entity_id = '${w().e}' AND id <> '${w().connection}'`);
   });
-  it('public.draft, draft_line, rule: insert, update, delete', () => {
+  it('public.draft, draft_line, rule: insert, update, delete', async () => {
     const r = rawIn();
-    const d = one(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ('${w().e}', '${r.id}') RETURNING id`);
-    bumps('draft_line insert x2', `INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES
-      ('${d}', '${w().e}', 1, '${w().expenses}', 'debit', 1), ('${d}', '${w().e}', 2, '${w().expenses}', 'credit', 1)`);
-    bumps('draft_line update', `UPDATE public.draft_line SET amount = 2 WHERE draft_id = '${d}'`);
-    bumps('draft_line delete', `DELETE FROM public.draft_line WHERE draft_id = '${d}'`);
-    bumps('draft update', `UPDATE public.draft SET memo = 'bump' WHERE id = '${d}'`);
-    bumps('draft delete', `DELETE FROM public.draft WHERE id = '${d}'`);
-    const q = rawIn();
-    const rule = one(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${w().e}', 'equals', 'bump ${t()}', '${w().expenses}', '${q.id}') RETURNING id`);
-    bumps('rule update', `UPDATE public.rule SET pattern = 'bumped ${t()}' WHERE id = '${rule}'`);
-    bumps('rule delete', `DELETE FROM public.rule WHERE id = '${rule}'`);
+    let d = '';
+    await bumpsAs('draft insert', async (q) => { d = (await q(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [w().e, r.id]))[0].id; });
+    await bumpsAs('draft_line insert x2', (q) => q(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 1), ($1, $2, 2, $3, 'credit', 1)`, [d, w().e, w().expenses]));
+    await bumpsAs('draft_line update', (q) => q(`UPDATE public.draft_line SET amount = 2 WHERE draft_id = $1`, [d]));
+    await bumpsAs('draft_line delete', (q) => q(`DELETE FROM public.draft_line WHERE draft_id = $1`, [d]));
+    await bumpsAs('draft update', (q) => q(`UPDATE public.draft SET memo = 'bump' WHERE id = $1`, [d]));
+    await bumpsAs('draft delete', (q) => q(`DELETE FROM public.draft WHERE id = $1`, [d]));
+    const q2 = rawIn();
+    let rule = '';
+    await bumpsAs('rule insert', async (q) => { rule = (await q(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', $2, $3, $4) RETURNING id`, [w().e, `bump ${t()}`, w().expenses, q2.id]))[0].id; });
+    await bumpsAs('rule update', (q) => q(`UPDATE public.rule SET pattern = $2 WHERE id = $1`, [rule, `bumped ${t()}`]));
+    await bumpsAs('rule delete', (q) => q(`DELETE FROM public.rule WHERE id = $1`, [rule]));
   });
   it('the four ledger tables (append-only): a posting through @poly/ledger bumps the sequence; the entity-numbering counter moves with it', async () => {
     const a0 = seq(w().e);
@@ -111,6 +120,28 @@ describe('R4 each exported table: insert, update, delete bump once per statement
   });
   it('the 14 tables are all covered above', () => {
     expect(EXPORT_TABLES).toHaveLength(14);
+  });
+});
+
+describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per exported table, pinned by name and by tgtype', () => {
+  const EVENT = { ins: 4, upd: 16, del: 8 } as const; // pg_trigger.tgtype bits: INSERT 4, DELETE 8, UPDATE 16; ROW 1, BEFORE 2, TRUNCATE 32, INSTEAD 64
+  const found = () => sql(`SELECT n.nspname || '.' || c.relname, t.tgname, t.tgtype::int, t.tgenabled, t.tgfoid::regproc::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT t.tgisinternal AND t.tgname ~ '_95_write_seq_(ins|upd|del)$' AND n.nspname IN ('public', 'app') ORDER BY 1, 2`, db).rows;
+  it('the (table, trigger) pairs equal the export list x {ins, upd, del}, both ways: 42 pairs  [red: a table without its triggers, a trigger on a table off the list]', () => {
+    const want = EXPORT_TABLES.flatMap((t) => (['ins', 'upd', 'del'] as const).map((k) => `${t}:${t.split('.')[1]}_95_write_seq_${k}`)).sort();
+    expect(want).toHaveLength(42);
+    expect(found().map((r) => `${r[0]}:${r[1]}`).sort()).toEqual(want);
+  });
+  it('each is AFTER, STATEMENT, exactly the one event of its suffix, ENABLE ALWAYS, running app.bump_write_seq  [red: a _del trigger created on UPDATE]', () => {
+    for (const [table, name, tgtype, enabled, fn] of found()) {
+      const kind = /_(ins|upd|del)$/.exec(name!)![1] as keyof typeof EVENT;
+      expect(Number(tgtype), `${table}.${name}: AFTER (no bit 2), STATEMENT (no bit 1), one event`).toBe(EVENT[kind]);
+      expect(enabled, `${name} is ENABLE ALWAYS`).toBe('A');
+      expect(fn, name).toBe('app.bump_write_seq');
+    }
+  });
+  it('each table also keeps its refusing BEFORE TRUNCATE trigger (C4)', () => {
+    for (const t of EXPORT_TABLES) expect(Number(one(`SELECT count(*) FROM pg_trigger WHERE tgrelid = '${t}'::regclass AND NOT tgisinternal AND tgfoid = 'app.refuse_truncate'::regproc`)), t).toBeGreaterThan(0);
   });
 });
 
@@ -175,7 +206,7 @@ describe('B4 a write after the export moves the sequence, so guard 4 refuses (an
     raw(x.w, { payee: 'after the export' }); // an import write
     expect(seq(x.w.e) > marker, 'a post-export import moves the sequence').toBe(true);
     const m2 = seq(x.w.e);
-    sql(`UPDATE public.provider_connection SET link_health = 'ok' WHERE id = '${x.w.connection}'`, db); // a worker-style link_health write
+    sql(`UPDATE public.provider_connection SET link_health = 'stale' WHERE id = '${x.w.connection}'`, db); // a worker-style link_health write
     expect(seq(x.w.e) > m2).toBe(true);
   });
 });

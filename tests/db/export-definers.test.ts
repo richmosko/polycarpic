@@ -76,7 +76,7 @@ describe('R5.3 / S1 / S2 the check order: lock, step-up, role  [red: role check 
   it('a user with no second-step method cannot step up: step_up_required (the page sends them to MFA set-up, S2)', async () => {
     const u = signedIn(db, { enrolled: false, name: 'No MFA' });
     sql(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${x.w.e}', '${u.id}', 'owner')`, db);
-    expect(one(`SELECT second_step_at IS NULL FROM public."user" WHERE id = '${u.id}'`)).toBe('true');
+    expect(one(`SELECT second_step_at IS NULL FROM public."user" WHERE id = '${u.id}'`)).toBe('t');
     refused(await begin(sessionWithHandle(db, u.id).handle, x.w.e), REFUSE.stepUp);
   });
 });
