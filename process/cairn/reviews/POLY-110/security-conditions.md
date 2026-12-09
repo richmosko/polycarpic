@@ -270,3 +270,19 @@ Items 8 to 10 of the ruling's Addendum 1 (319a21b4) are carried.
   Red first: a `_del` trigger created `AFTER UPDATE` fails the test.
 - **D2 (item 9) carries my RV2 condition.** The page shows `#done` only when the receipt's time equals the header's `exported_at`, and its `bytes` equals the byte count received. Both times are the export transaction's `now()`, in one UTC text form, compared as strings. Otherwise it shows `#dropped`.
   Red test: export twice with no change between, fail the second export's commit, and the page shows `#dropped`, not the first export's receipt.
+
+## Addendum E: the exporter's name in a plain-text mail (C1 amended)
+
+The owners' mail is plain text only. For a plain-text body, C1's HTML-escaping is withdrawn: it would show `&amp;` and `&lt;` to the reader and protect nothing. The protection comes from four things:
+- the definer strips control characters (U+0000 to U+001F, U+007F) and bidi characters (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F);
+- the 64-character cap with `…`;
+- the name goes in the body only, never in the Subject, From or any other header;
+- `An owner` replaces an empty or all-stripped name, and `You` the exporter's own.
+
+Conditions:
+- **E1.** The mail has a single `text/plain; charset=utf-8` part. A test asserts the Content-Type and that no `text/html` part exists. If an HTML part is ever added, HTML-escaping of the name in that part is required again (C1 as first written), with its own test.
+- **E2, the expected text for C1's planted name.**
+  - The name is `Mallory` + CR + LF + `Bcc: x@example.com` + U+202E + `<b>x</b>`.
+  - The name in the body is exactly `MalloryBcc: x@example.com<b>x</b>` (33 characters): CR, LF and U+202E removed, nothing escaped.
+  - The Subject and every header are byte-identical to those of a mail for the plain name `Mallory`.
+  - Red first: the stripping removed from the definer, or the name placed in the Subject.
