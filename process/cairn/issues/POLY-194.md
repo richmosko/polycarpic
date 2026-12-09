@@ -17,12 +17,12 @@ The screens and jobs for managing a provider connection: the connect dialog (dis
 
 ## Acceptance criteria
 
-- [ ] A manager or above links a connection from the UI and maps each discovered provider account to a custodial account, or leaves it untracked.
-- [ ] Unlink revokes at the provider through a worker job, then deletes the connection; the job grant is revoked first.
-- [ ] Sync now runs one poll for one connection and shows its batch result.
-- [ ] The import schedule is set per entity and the worker follows it.
-- [ ] A viewer sees connections and their state but no link, unlink or sync control.
-- [ ] The dialog and controls are designed first (ux-designer).
+- [x] A manager or above links a connection from the UI and maps each discovered provider account to a custodial account, or leaves it untracked. — tests/db/import-persona-link.test.ts: "each registered id links" and "Skip for now"; tests/db/import-link-post.test.ts; apps/web/src/routes/custodial-accounts/connections/page.ssr.test.ts
+- [x] Unlink revokes at the provider through a worker job, then deletes the connection; the job grant is revoked first. — tests/db/import-unlink.test.ts: "T5"; tests/db/import-unlink-finish.test.ts: "T8" and "T11"; tests/db/connections-unlink-route.test.ts: "T14"; apps/web/tests/e2e/keepalive.spec.ts: "N34"
+- [ ] Sync now runs one poll for one connection and shows its batch result. — deferred to POLY-204
+- [ ] The import schedule is set per entity and the worker follows it. — deferred to POLY-204
+- [x] A viewer sees connections and their state but no link, unlink or sync control. — tests/db/connections-list-route.test.ts: "a viewer"; apps/web/tests/e2e/connections.spec.ts: "the viewer"; tests/db/import-unlink.test.ts: "T6"
+- [x] The dialog and controls are designed first (ux-designer). — docs/DESIGN/styled-screens/connections.html; apps/web/src/routes/custodial-accounts/connections/page.ssr.test.ts
 
 ## Comments
 
