@@ -325,7 +325,7 @@ All three handlers go in `registry.ts`, with strict schemas.
 - After the POST, each account's select defaults to Not tracked, unless a custodial account has the same last four.
 - If the entity has no custodial accounts, every select offers only Not tracked.
 - Save sends the existing PATCH per account: a mapped account sends `{ custodialAccountId, tracked: true }`, and Not tracked sends `{ custodialAccountId: null, tracked: false }`.
-- Skip for now sends nothing: the accounts keep the link's defaults (tracked, unmapped) and are imported.
+- Skip for now sends `{ custodialAccountId: null, tracked: false }` for every account, so nothing imports until the user chooses. A dialog closed without Save or Skip leaves the link's defaults (tracked, unmapped), drawn as `#unmapped` (ux-194 @ 93383971).
 
 **Step-up:** on 403 `step_up_required`, link and unlink open the existing step-up dialog, then retry once.
 
@@ -416,7 +416,7 @@ It must be one PR: the migration, the matrix row, `gate-check.sql`, the drill li
 ## 9. Staging check (the lead, after merge and deploy)
 
 1. Confirm the box runs the merge sha. On a Person entity where you are a manager or owner, make sure at least one custodial account exists; create one if not.
-2. Go to Custodial Accounts → Connections → New connection, and choose Persona 1 (in the Test data group). Complete the step-up. Map Everyday Checking. For the other accounts, take Skip for now or map them, so they stay tracked.
+2. Go to Custodial Accounts → Connections → New connection, and choose Persona 1 (in the Test data group). Complete the step-up. Map Everyday Checking and at least one other account, then Save. An account left Not tracked imports nothing.
 3. The poll runs when the worker starts, then hourly. Restart the worker container to avoid the wait.
 4. It passes when all of these hold:
    - the card shows a last batch `done` with `inserted > 0`;
