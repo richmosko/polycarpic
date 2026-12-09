@@ -10,7 +10,7 @@ import { codeOf, fails, msgOf } from './helpers/second-step';
 import { sessionWithHandle } from './helpers/handle';
 import { openSuper } from './helpers/ledger';
 import { enrolAgain } from './helpers/locked';
-import { fakePublic, keyRows, publishKeys } from './helpers/credential-keys';
+import { fakePublic, keyRows, lockWaiters as waiters, publishKeys } from './helpers/credential-keys';
 
 let f: ImportFx;
 let withSession: (handle: string, fn: (tx: any) => Promise<any>) => Promise<any>;
@@ -309,8 +309,8 @@ describe('B1: mint_job_grant refusals, each alone, beside the positive mint (K33
     expect(keyRows(db).map((r) => r.keyId)).not.toContain('k9');
     expect(await refusal(mintAs(linkerUser('manager'), { key: 'k9' }, { ageBeforeMint: true }))).toEqual(['42501', 'step_up_required']);
   });
-  // KP15 (security-conditions.md): the mint takes FOR SHARE on the key row, so a retirement and a mint on the same key_id wait for each other. Two sessions; the wait is read from pg_stat_activity, never slept on.
-  const lockWaiters = () => Number(one(`SELECT count(*) FROM pg_stat_activity WHERE datname = '${db}' AND wait_event_type = 'Lock' AND state = 'active'`));
+  // KP15 (security-conditions.md): the mint takes FOR SHARE on the key row, so a retirement and a mint on the same key_id wait for each other. Two sessions; the wait is read from pg_stat_activity, never slept on (the probe is in helpers/credential-keys.ts, out of C5's reach).
+  const lockWaiters = () => waiters(db);
   const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); };
   it('n. (b) a retirement holding the key row makes a concurrent mint wait; after the retire commits the mint is refused 55000 and writes no job_grant row [red if: the mint takes no lock on the key row]', async () => {
     const uid = linkerUser('manager');

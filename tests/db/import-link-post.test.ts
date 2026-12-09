@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated, dbEnv } from './helpers/api';
 import { hashHex, sessionWithHandle } from './helpers/handle';
 import { must } from './helpers/sql';
-import { keyRows, publishKeys } from './helpers/credential-keys';
+import { advisoryWaiters, keyRows, publishKeys } from './helpers/credential-keys';
 import { tx } from './helpers/auth-tx';
 import { refused, refusal } from './helpers/web-api';
 
@@ -317,6 +317,21 @@ describe('POLY-205: link refuses a key the worker has not published', () => {
     } finally { await published(); }
     expect((await link(w, t.manager.handle, t.e)).status, 'KP18: the check is per request, no restart').toBe(201);
   });
+  it('ORDER (ruling 6.1, M4): with a key the worker has not published, a STALE step-up is 503 not 403, for an unpublished, a mismatched and a retired key; with the key published the same stale step-up is 403 [red if: the step-up is asked before the key]', async () => {
+    const w = await webWith(GOOD_LINE());
+    const t = await world(w);
+    expect(refusal(await link(w, unstamped(t.manager.id), t.e)), 'positive: key published, stale step-up is 403').toEqual(refused(403, 'step_up_required'));
+    const mismatch = await webWith(`k1 ${b64(OTHER.publicKey)}\n`);
+    expect(refusal(await link(mismatch, unstamped(t.manager.id), t.e)), 'mismatch').toEqual(OFF);
+    const unpub = await webWith(`k7 ${b64(OTHER.publicKey)}\n`);
+    expect(refusal(await link(unpub, unstamped(t.manager.id), t.e)), 'unpublished').toEqual(OFF);
+    await publishKeys(db, [], []);
+    try {
+      expect(keyRows(db).every((r) => r.retired), 'the fault fired').toBe(true);
+      expect(refusal(await link(w, unstamped(t.manager.id), t.e)), 'retired').toEqual(OFF);
+    } finally { await published(); }
+    noRows(t.e);
+  });
   it('none in the file is 503 and zero rows [red if: none is read as a key]', async () => {
     const w = await webWith('none\n');
     const t = await world(w);
@@ -371,8 +386,8 @@ describe('POLY-205: link refuses a key the worker has not published', () => {
       await tx(db, 'poly_app', async (q) => {
         await q('SELECT pg_advisory_xact_lock(20570)');
         const pending = link(w, t.manager.handle, t.e).then((r) => { res = r; });
-        for (let i = 0; i < 100 && count(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`) === 0; i++) await new Promise((r) => setTimeout(r, 50));
-        expect(count(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`), 'the fault fired: the request is parked at the connection INSERT, after its first key check').toBe(1);
+        for (let i = 0; i < 100 && advisoryWaiters(db) === 0; i++) await new Promise((r) => setTimeout(r, 50));
+        expect(advisoryWaiters(db), 'the fault fired: the request is parked at the connection INSERT, after its first key check').toBe(1);
         await publishKeys(db, ['k1'], [Buffer.from(OTHER.publicKey)]); // the replace commits now
         expect(keyRows(db)[0]!.hex).toBe(Buffer.from(OTHER.publicKey).toString('hex'));
         await q('ROLLBACK'); // releases the lock

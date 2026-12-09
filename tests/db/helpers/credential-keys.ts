@@ -26,3 +26,10 @@ export const publishKey = (db: string, keyId: string, publicKey: Uint8Array): Pr
 /** Superuser read of the table: key_id, hex of public_key, retired?, in key_id order. */
 export const keyRows = (db: string): { keyId: string; hex: string; retired: boolean }[] =>
   must(`SELECT key_id, encode(public_key, 'hex'), retired_at IS NOT NULL FROM app.credential_public_key ORDER BY key_id`, db).rows.map((r) => ({ keyId: r[0]!, hex: r[1]!, retired: r[2] === 't' }));
+
+// The wait probes live here, not in a test file: tests/ci db-harness C5 keeps cluster views (pg_stat_activity, pg_locks) out of parallel test files.
+// Both are scoped to the one database, so another file's clone never counts.
+export const lockWaiters = (db: string): number =>
+  Number(must(`SELECT count(*) FROM pg_stat_activity WHERE datname = '${db}' AND wait_event_type = 'Lock' AND state = 'active'`, db).rows[0]![0]);
+export const advisoryWaiters = (db: string): number =>
+  Number(must(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = '${db}')`, db).rows[0]![0]);
