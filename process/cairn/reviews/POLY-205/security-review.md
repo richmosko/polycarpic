@@ -64,3 +64,7 @@ The code is right; nothing would catch a regression.
 - **N2.** `init-keyring` holds the scalar as Python `bytes`, which cannot be zeroed; the process is short-lived and root-only. Accepted; I'll note it in SECURITY.
 - **N3.** `status` compares key_ids, not bytes, between the two halves; a hand-edited public line reads OK while link fails closed (`mismatch`, logged). Already ruled acceptable.
 - **N4.** For INFRA RB-4 (devops): a lost keyring with web's line still valid makes `init-keyring` refuse until web's file is moved aside. The runbook must say so.
+
+## Deltas
+
+- **c1cb266f: B1 met.** `test_init_keyring.py` asserts mode 0440 and a recorded chown at the first key byte of both files (KP2), the scalar in four encodings in no file under the root but the keyring, with no temp file left (KP1), and openssl's stdout and stderr not echoed on failure, with the fixed text present (KP1). devops reports each shown red by a scratch fault.
