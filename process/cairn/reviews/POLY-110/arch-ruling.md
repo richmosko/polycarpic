@@ -376,3 +376,31 @@ Answers `process/cairn/reviews/POLY-110/security-ruling-review.md` (36767670). W
   - **Catalog test (B4, restated).** Across schemas `public` and `app`, the set of `(table, trigger name)` pairs whose name matches `_95_write_seq_(ins|upd|del)$` equals the cross product of the derived export list with `{ins, upd, del}`, both directions. So every exported table carries all three, with the right event and transition tables, `tgenabled = 'A'` and `tgfoid` = `app.bump_write_seq()`, and no other table carries any. That is 14 × 3 = **42 triggers** today.
   - **Drill list.** `LEDGER_TRIGGERS` in `infra/backup/restore-lib.sh` holds 56 names at 9269a2d3 and gains the 42, for **98**. `tests/db/drill-trigger-list.test.ts` holds it equal to the catalog.
   - **Tests.** R9's bump tests stay: an insert, an update and a delete on each of the 14 tables each move `seq`, which shows each of the 42 fires.
+
+
+## Addendum 2: exact refusals and the re-check's transaction (qa's red tests)
+
+- **A2.1 Every refusal R4 and R5 name, exactly.** Each is a `RAISE EXCEPTION '<message>' USING ERRCODE = '<code>'`, with the message the bare text shown. A malformed argument uses `22023`, as `0009`, `0011` and `0015` already do. The new texts are marked *new*.
+
+| Function | Case | Message | SQLSTATE |
+|---|---|---|---|
+| `begin_export` | the entity is locked, or the caller is not its owner (S1 steps 1 and 3) | `not_found` | `P0001` |
+| `begin_export` | no step-up within 5 minutes | `step_up_required` | `42501` |
+| `begin_export` | the transaction is not REPEATABLE READ or SERIALIZABLE | `export_needs_snapshot` | `42501` |
+| `begin_export` | the per-entity advisory lock is taken | `export_in_progress` | `55P03` |
+| `begin_export` | a second begin in the same transaction | `export_begun` | `42501` |
+| `complete_export` | no `export_begun` row for this xid, user and entity | `export_not_begun` | `42501` |
+| `complete_export` | `p_sha256` is null or does not match `^[0-9a-f]{64}$` | `export_bad_sha256` *(new)* | `22023` |
+| `complete_export` | `p_bytes` is null or ≤ 0 | `export_bad_bytes` *(new)* | `22023` |
+| `recheck_export` | the entity is locked, or the caller is not its owner | `not_found` | `P0001` |
+| `recheck_export` | `p_number` ≤ 0; or `p_number` is not null and `p_hash` is null or does not match `^[0-9a-f]{64}$` | `recheck_bad_head` *(new)* | `22023` |
+| the 14 tables' existing TRUNCATE triggers | TRUNCATE (C4) | `TRUNCATE on <table> is not permitted` (`app.refuse_truncate()`, 0003) | `42501` |
+
+- **Check order.** `complete_export` checks `export_not_begun` first, then the two `22023` cases. `recheck_export` checks lock and owner first, then `recheck_bad_head`, so a stranger never learns which argument was wrong.
+- **Refused by PostgreSQL itself, not by our code:** `poly_app`, `poly_worker` and `poly_govern` writing `app.entity_write_seq` (B4), and a direct call of a definer a role cannot execute. These answer `42501` with PostgreSQL's own `permission denied for …` text, so qa asserts the SQLSTATE and the `permission denied for` prefix only.
+- **Not a refusal:** `export_mail_actor` answers zero rows for an unknown id or another kind (RV5).
+
+- **A2.2 The re-check's transaction.**
+  - The route runs `recheck_export` in `withSession`'s default, READ COMMITTED, under `SET LOCAL statement_timeout = '60s'`.
+  - `recheck_export` refuses no isolation level. It reads the verifier's answer and the stored hash at `p_number` in **one** SELECT: the embedded `verify-v1.sql`, byte for byte, as a subquery joined to the `journal_chain` row at `p_number`. That one statement has one snapshot at any level, so a posting committed mid-call cannot split the two reads.
+  - qa's assumption holds.
