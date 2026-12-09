@@ -42,7 +42,7 @@ Read at branch tip 92b1fad3, against `inventory.md` (architect) and `inventory-o
 
 New `apps/worker/src/publish-keys.ts` is called from `main.ts` after `startupGuard()` and before `startSchedule`. It never exits the process and never throws to `main`. In order:
 
-1. **Load.** `loadPublicKeys()`, then one `credential_keyring` line whose state is the §9 state for the outcome. Any throw other than the three named errors counts as invalid.
+1. **Load.** `loadPublicKeys()`, then one `credential_keyring.state` line whose state is the §9 state for the outcome. Any throw other than the three named errors counts as invalid.
 2. **Publish.** The set (empty unless the state is ok) goes to `publishCredentialKeys` (§5.4). Then one `credential_keys.published` line.
    - A throw, including the definer's refusal, gives one `credential_keys.publish_failed` line, and the worker carries on. The table then stays as it was.
 3. Publishing happens **at start only**. The openers keep re-reading the keyring for each target (`open.ts:76–82`).
@@ -239,7 +239,7 @@ Each variable on the path, and where a staging deployment gets it:
 | worker | keyring | `/run/secrets/credential_keyring`, from secret `credential_keyring__worker`; file from step 3 |
 
 Checks, in order:
-1. The worker log has one `credential_keyring` line with state ok and `key_ids` `["k1"]`, then `credential_keys.published` with `published: 1`.
+1. The worker log has one `credential_keyring.state` line with state ok and `key_ids` `"k1"`, then `credential_keys.published` with `published: 1`.
 2. The web start-up line reads ok, `k1`.
 3. As superuser, `SELECT key_id, retired_at FROM app.credential_public_key` returns one row, `k1`, with `retired_at` NULL.
 4. The Principal, on the page: Connections shows New connection. Persona 1 links after the MFA step-up, two accounts are mapped, and drafts reach For review after the worker's poll. One link is then unlinked and shows Unlinked.
