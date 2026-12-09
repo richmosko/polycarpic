@@ -178,3 +178,30 @@ export const storedHead = (db: string, e: string): Head | null => {
   return r ? { journal_number: r[0]!, entry_hash: r[1]!, alg_version: Number(r[2]) } : null;
 };
 export { entry, withSession, clientOf };
+
+// ---------------------------------------------------------------------------- a raw poly_app transaction (the definers' own tests)
+import { ENTER_SESSION } from './handle';
+import { pgmod } from './second-step';
+import { url } from './pg';
+export type AppTx = { q: (text: string, values?: unknown[]) => Promise<any[]>; fail: (text: string, values?: unknown[]) => Promise<{ code: string; message: string } | null>; commit: () => Promise<void>; end: () => Promise<void> };
+/** poly_app on its own connection in an open transaction at `iso` (default REPEATABLE READ, as begin_export needs), entered by `handle`. */
+export async function appTx(db: string, handle: string, iso: 'READ COMMITTED' | 'REPEATABLE READ' | 'SERIALIZABLE' = 'REPEATABLE READ'): Promise<AppTx> {
+  const c = new pgmod.Client({ connectionString: url('poly_app', db) });
+  await c.connect();
+  const q = async (text: string, values?: unknown[]) => (await c.query({ text, values, queryMode: 'extended' })).rows as any[];
+  await c.query(`BEGIN ISOLATION LEVEL ${iso}`);
+  await q(ENTER_SESSION, [handle]);
+  return {
+    q,
+    // a refused statement aborts the transaction in Postgres: use a savepoint so a test can read the SQLSTATE and carry on
+    fail: async (text, values) => {
+      await c.query('SAVEPOINT qa_fail');
+      try { await q(text, values); await c.query('RELEASE SAVEPOINT qa_fail'); return null; } catch (e: any) { await c.query('ROLLBACK TO SAVEPOINT qa_fail'); return { code: String(e.code), message: String(e.message) }; }
+    },
+    commit: async () => { await c.query('COMMIT'); },
+    end: async () => { await c.query('ROLLBACK').catch(() => {}); await c.end(); },
+  };
+}
+export const BEGIN_SQL = 'SELECT * FROM app.begin_export($1)';
+export const COMPLETE_SQL = 'SELECT app.complete_export($1, $2, $3) AS id';
+export const RECHECK_SQL = 'SELECT * FROM app.recheck_export($1, $2, $3)';
