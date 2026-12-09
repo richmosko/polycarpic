@@ -207,10 +207,11 @@ Merging before step 2 is safe for the app: the deploy's config check fails on th
 | GET field | connections GET | `linkOn` (boolean) |
 | key state | `keyState` | `ok`, `unpublished`, `mismatch`, `retired` |
 | recipient state | `recipientState` | `ok`, `unset`, `invalid` (existing) |
-| keyring state | `credential_keyring` log | `ok`, `unset`, `unreadable`, `invalid` |
+| keyring state | `credential_keyring.state` log | `ok`, `unset`, `unreadable`, `invalid` |
 | error | `KeyringUnreadable` | `the credential keyring file cannot be read` |
-| log | worker, `credential_keyring` | info for `ok` (field `key_ids`) and `unset`; error for `unreadable` and `invalid` (field `err`); field `state` |
-| log | worker, `credential_keys.published` | info; fields `published`, `retired`, `replaced` (key_ids), `flagged`, `restored`. Level warn when `replaced` is non-empty or `flagged` > 0 |
+| log | worker, `credential_keyring.state` | info for `ok` (field `key_ids`: the key_ids comma-joined in one string) and `unset`; error for `unreadable` and `invalid` (field `err`); field `state` |
+| log | worker, `credential_keys.published` | info; fields `published` (the number of keys sent), `retired`, `replaced` (key_ids comma-joined in one string; empty when none), `flagged`, `restored`. Level warn when `replaced` is not empty or `flagged` > 0 |
+| log schema | `packages/config/log.schema.json` | fields `key_id`, `key_ids`, `replaced` (strings); `state` (enum of every keyring and key state in this table); `published`, `retired`, `flagged`, `restored` (integers). An event name needs a dot: the logger rewrites any other name to `log.invalid_event`. Arrays fail the log filter. |
 | `link_health` value | `public.provider_connection` | `key_unavailable` |
 | attention text | page, `key_unavailable` | Owned by ux-designer; DESIGN §5.19 is the source. It must say that a missing key clears itself if the person who runs Polycarpic restores it, and that otherwise the connection is unlinked and made again. |
 | audit | `public.audit_event` | kind `credential_key.replaced`; actor `worker`; payload keys `key_id`, `old_fingerprint`, `new_fingerprint` |
