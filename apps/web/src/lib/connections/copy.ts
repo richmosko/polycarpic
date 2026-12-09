@@ -106,6 +106,9 @@ export const OTHERS_UNLINK = 'Only the member who linked it, or an owner, can un
 
 /** A tracked account with no custodial account yet (DESIGN `#unmapped`): the row's words and the line under the rows. */
 export const NO_CUSTODIAL = 'No custodial account yet';
+/** The same row on a read-only card (Unlinking, Unlinked): nothing is waiting to be chosen. */
+export const NO_CUSTODIAL_RECORD = 'No custodial account';
+export const countLine = (n: number): string => `${n} ${n === 1 ? 'account' : 'accounts'}`;
 export const unmappedHead = (n: number): string => `${n} tracked ${n === 1 ? 'account has' : 'accounts have'} no custodial account yet.`;
 export const UNMAPPED_REST = ' Tracked means an account’s transactions import; a custodial account is where they go.';
 export const UNMAPPED_ACT = ' Choose one for each with Change accounts…';

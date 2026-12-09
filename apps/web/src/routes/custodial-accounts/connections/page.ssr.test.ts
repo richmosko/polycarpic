@@ -91,6 +91,21 @@ describe('the Connections page', () => {
     }
     expect(html({ canLink: true, providers: [], connections: [conn(10)] })).not.toContain('New connection');
   });
+  it('an unlinking or unlinked card counts accounts, draws no caution and no note, keeps a mapped destination [red if: a record reads as something to act on]', () => {
+    const open = { ...acct(3, 'High-Yield Savings', true), custodialAccountId: null };
+    const accounts = [acct(1, 'Everyday Checking', true), open, acct(2, 'Brokerage Cash', false)];
+    for (const state of ['unlinking', 'unlinked']) {
+      const out = html({ canLink: true, connections: [conn(10, { state, unlinkedAt: state === 'unlinked' ? new Date().toISOString() : null, accounts })] });
+      expect(out, state).toContain('3 accounts');
+      expect(out, state).not.toMatch(/\d+ of \d+ tracked/);
+      expect(out, state).not.toContain('unmapped-note');
+      expect(out, state).not.toContain('No custodial account yet');
+      expect(out, state).toContain('No custodial account<');
+      expect(out, state).toContain('Primary Checking');
+      expect(out, state).toContain('Not tracked');
+    }
+    expect(html({ canLink: true, connections: [conn(10, { accounts: [open] })] }), 'a live card keeps the caution').toContain('No custodial account yet');
+  });
   it('Change accounts follows canMap, not canLink [red if: the control is drawn from the wrong flag]', () => {
     expect(html({ canLink: true, canMap: false, connections: [conn(10)] })).not.toContain('Change accounts');
   });

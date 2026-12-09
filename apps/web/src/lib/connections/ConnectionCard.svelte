@@ -5,7 +5,7 @@
   import { btnGhost, card, result, resultBody, resultTitle, tone } from '../export/styles';
   // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
   const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
-  import { NO_CUSTODIAL, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
+  import { countLine, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
   import type { Connection, Target } from './types';
 
   let {
@@ -51,6 +51,8 @@
   } as const;
   const link = 'text-foreground underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
   const unmappedCount = $derived(c.accounts.filter((a) => a.tracked && a.custodialAccountId === null).length);
+  // An Unlinking or Unlinked card is a record, not something to act on (DESIGN `#unlinked`): no tracked count, no caution, no note.
+  const readOnly = $derived(c.state !== 'linked');
   const canChange = $derived(canMap && c.state === 'linked' && c.accounts.length > 0);
 </script>
 
@@ -101,7 +103,7 @@
 
   <div class="border-border mt-4 flex items-baseline justify-between gap-3 border-b pb-1.5">
     <span class="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.06em] uppercase">Accounts</span>
-    <span class="text-muted-foreground text-[13px]">{trackedLine(c.accounts)}</span>
+    <span class="text-muted-foreground text-[13px]">{readOnly ? countLine(c.accounts.length) : trackedLine(c.accounts)}</span>
   </div>
   <ul class="m-0 list-none p-0" aria-label="{c.providerName} accounts">
     {#each c.accounts as a (a.id)}
@@ -109,7 +111,9 @@
       {@const unmapped = a.tracked && a.custodialAccountId === null}
       <li class="border-border grid grid-cols-2 items-center gap-3 border-b py-2 text-[13px] last:border-b-0 max-[760px]:grid-cols-1 max-[760px]:gap-0.5">
         <span class="min-w-0">{a.name}{#if a.numberMask}{' '}<span class="text-muted-foreground font-mono text-[13px]" title="Account number ending {a.numberMask}">{maskOf(a.numberMask)}</span>{/if}</span>
-        {#if unmapped}
+        {#if unmapped && readOnly}
+          <span class="text-muted-foreground inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5">{NO_CUSTODIAL_RECORD}</span>
+        {:else if unmapped}
           <span class="inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5"><Icon name="alert" class="text-warning size-3.5" />{NO_CUSTODIAL}</span>
         {:else if a.tracked}
           <span class="inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5"><Icon name="arrow-right" class="text-muted-foreground size-3.5" />{dest ?? ''}</span>
