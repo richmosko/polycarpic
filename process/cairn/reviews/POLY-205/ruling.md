@@ -60,20 +60,20 @@ New `apps/worker/src/publish-keys.ts` is called from `main.ts` after `startupGua
 
 - **Grants (OQ5):**
   - `poly_app`: SELECT only;
-  - `poly_authz`: SELECT and INSERT, plus UPDATE of `public_key`, `published_at` and `retired_at`;
+  - `poly_authz`: SELECT and INSERT, plus UPDATE of `public_key`, `published_at` and `retired_at`. It holds no UPDATE of `key_id`, no DELETE and no TRUNCATE;
   - `poly_worker`: nothing on the table;
   - PUBLIC: revoked.
   - No RLS. A FORCE RLS table would read empty to `poly_owner` in a migration, and it has no entity column.
 - **`link_health`:** 0048 drops `provider_connection_link_health_check` (0037:66) and re-adds it with the §9 value added. `poly_authz` gains UPDATE (`link_health`) on `public.provider_connection`. Its UPDATE policy already exists (0046:16), and no trigger fires on that column (0046:50 fires on `state` only).
 - **`app.publish_credential_keys(p_key_ids text[], p_public_keys bytea[])`**, `RETURNS TABLE (published integer, retired integer, replaced text[], flagged integer, restored integer)`:
-  - Owner `poly_authz`, `SECURITY DEFINER`, `SET search_path = ''`. EXECUTE for `poly_worker` only; PUBLIC is revoked.
+  - Owner `poly_authz`, `LANGUAGE plpgsql VOLATILE SECURITY DEFINER`, `SET search_path = ''`. EXECUTE for `poly_worker` only; PUBLIC is revoked.
   - It answers only the exact call text `SELECT * FROM app.publish_credential_keys($1, $2)`. The check is `job_schedule`'s `current_query()` check, with the §9 call-text refusal.
   - It refuses the whole call with the §9 shape refusal when:
     - an array is NULL;
     - the lengths differ, or there are more than 64 entries;
     - an id fails the grammar, or repeats;
     - a key is not 32 bytes, or is all zero.
-  - Then, in one transaction (the caller's):
+  - Then, in one transaction (the caller's), each step its own SQL statement, so that step 5 reads a fresh snapshot that includes steps 1–4:
     1. **Replace.** For each key_id whose row holds other bytes: set `public_key`, set `published_at = now()` and `retired_at = NULL`, and add the key_id to `replaced`. The audit trigger below writes the event.
     2. **Insert** each key_id that has no row.
     3. **Un-retire** each key_id whose row holds the same bytes and is retired: set `retired_at = NULL`.
@@ -91,10 +91,10 @@ New `apps/worker/src/publish-keys.ts` is called from `main.ts` after `startupGua
     7. Return the counts and `replaced`.
   - Empty arrays are valid. They retire every key and flag every connection with a live grant.
 - **The audit event.** `app.audit_credential_key_replaced()` is owned by `poly_govern`, `SECURITY DEFINER`, `search_path ''`, following `app.audit_connection_linked` (0038:284).
-  - Trigger: `AFTER UPDATE OF public_key ON app.credential_public_key FOR EACH ROW WHEN (OLD.public_key IS DISTINCT FROM NEW.public_key)`.
+  - Trigger: `AFTER UPDATE OF public_key ON app.credential_public_key FOR EACH ROW WHEN (OLD.public_key IS DISTINCT FROM NEW.public_key)`, then `ENABLE ALWAYS TRIGGER` on it (as 0038:323).
   - It inserts one `public.audit_event` with `entity_id` NULL, `actor_user_id` NULL, and the §9 actor, kind and payload keys.
   - A fingerprint is the first 16 lowercase hex characters of `sha256` over the 32 raw public-key bytes. It never carries the key itself. `init-keyring` and the `status` line print the same fingerprint (§7).
-  - `poly_govern` already holds INSERT on `audit_event`, with its policy (0003:15, :289). EXECUTE on the trigger function goes to `poly_owner` only, as at 0038:317.
+  - `poly_govern` already holds INSERT on `audit_event`, with its policy (0003:15, :289). EXECUTE on the trigger function is granted to `poly_owner` to create the trigger, then revoked, as at 0038:317 and :326.
 - **What happens to grants sealed to old or retired bytes.** The connection is flagged in step 5. The page shows it as Needs attention (`copy.ts:32`, any `link_health` other than ok), with the §9 attention text. `job_targets('import_poll')` schedules only `link_health = 'ok'` (0046:101), so the poll stops trying it.
   - The signal is loud and has three parts: the flag on the page, the `replaced` and `flagged` fields of the worker's `credential_keys.published` line, and the audit event.
   - A grant the flag misses (a keyring edited by hand without a restart) still fails each poll with `UnknownKeyId` or `OpenFailed`, logged per target (`import-poll.ts:43`).
@@ -136,6 +136,7 @@ IF NOT FOUND THEN RAISE ... -- §9 mint refusal
 - `linkFake` takes `recipient: Recipient` (no longer nullable). The `recipient === null` check at `link.ts:108` goes away.
 - The route's invalid-uuid branch (`+server.ts:39–41`) also passes the parsed recipient, so a valid key still gives 403 and then 404 there.
 - `seal()` refusing an accepted key stays at its current place. It answers 503 with no rows written.
+- **The re-check after the mint.** Directly after `mint_job_grant`, in the same transaction, `linkFake` runs `keyState(tx, recipient)` again. The mint's `FOR SHARE` now holds the row, so a replace can no longer commit under it. Anything but ok throws `LinkUnavailable`, and the transaction rolls back. This closes the race where a replace commits between the first `keyState` and the mint: the mint would pass on key_id alone, and the new grant would be sealed to the old bytes and never flagged.
 - The mint's §9 refusal is mapped to `LinkUnavailable`. The mapping matches SQLSTATE and exact text and is scoped to the mint statement, like `pgFields` (`link.ts:63`). Any other error still propagates.
 
 ### 6.2 The published check
@@ -181,7 +182,7 @@ IF NOT FOUND THEN RAISE ... -- §9 mint refusal
 | Keyring line | `<key_id> <43-char base64url scalar>`, the grammar of `keyring.ts:8`, one per key. |
 | Public line | `<key_id> <43-char base64url public key>`, the newest key in the keyring. |
 | key_id | `k1`. Appending `k2` and retiring `k1` belong to the rotation follow-up, which starts from devops's append form. |
-| Generation | `init-keyring [--staging]`: `os.urandom` scalar, public half from `openssl pkey` on stdin, never printed (`inventory-ops.md` §2). It writes `k1` only when the keyring is absent, `none` or the legacy placeholder. On a valid keyring it changes nothing and exits 0, saying so. It has no `--replace`. |
+| Generation | `init-keyring [--staging]`: `os.urandom` scalar, public half from `openssl pkey` on stdin, never printed (`inventory-ops.md` §2). It writes `k1` (both halves) only when the keyring is absent, `none` or the legacy placeholder. With a valid keyring, it leaves the keyring unchanged. If web's file is `none` or absent, it writes the public line derived from the keyring's newest key; otherwise it changes nothing, and it exits 0 either way, saying which. It refuses, with a non-zero exit and changing nothing, a keyring that is none of these. It has no `--replace`. |
 | Fingerprint | the §5.2 fingerprint, printed by `init-keyring` and the `status` line; it is the value the audit event carries |
 | Backup | Not backed up (INFRA §6.1). Losing the keyring means every connection is re-linked. |
 
@@ -211,7 +212,7 @@ Merging before step 2 is safe for the app: the deploy's config check fails on th
 | log | worker, `credential_keyring` | info for `ok` (field `key_ids`) and `unset`; error for `unreadable` and `invalid` (field `err`); field `state` |
 | log | worker, `credential_keys.published` | info; fields `published`, `retired`, `replaced` (key_ids), `flagged`, `restored`. Level warn when `replaced` is non-empty or `flagged` > 0 |
 | `link_health` value | `public.provider_connection` | `key_unavailable` |
-| attention text | page, `key_unavailable` | `{provider} can’t import right now. The key that protects this connection on the server has changed or gone, so this connection must be made again. Unlink it, then connect again.` (ux-designer may reword; DESIGN is then the source) |
+| attention text | page, `key_unavailable` | Owned by ux-designer; DESIGN §5.19 is the source. It must say that a missing key clears itself if the person who runs Polycarpic restores it, and that otherwise the connection is unlinked and made again. |
 | audit | `public.audit_event` | kind `credential_key.replaced`; actor `worker`; payload keys `key_id`, `old_fingerprint`, `new_fingerprint` |
 | log | worker, `credential_keys.publish_failed` | error; field `err` |
 | log | web, `link.key_state` | warn; fields `state`, `key_id` |
@@ -284,6 +285,8 @@ Build order: ops and design first, then backend, then frontend. qa's red set com
   - **flag**: a linked connection with a live grant on a replaced or retired key_id gets the §9 `link_health`, and `flagged` counts it. A revoked grant, an unlinked connection, and a grant on another key_id are untouched. `job_targets('import_poll')` then omits the connection;
   - **restore**: un-retiring the same bytes sets those connections back to `ok`. A replace never restores;
   - the `link_health` CHECK accepts the new value and still refuses an unknown one;
+  - the audit trigger is enabled ALWAYS (`pg_trigger.tgenabled = 'A'`), and a replace under `session_replication_role = replica` still writes the event;
+  - `poly_authz` holds no UPDATE of `key_id`, no DELETE and no TRUNCATE on the table (pgtap);
   - `poly_app` INSERT and UPDATE fail with 42501, and `poly_worker` SELECT fails with 42501;
   - the grant pins;
   - `tests/db/pgtap/{01_roles,11_poly_app_grants}.sql`.
@@ -295,7 +298,8 @@ Build order: ops and design first, then backend, then frontend. qa's red set com
   - `none` gives 503;
   - every 503 leaves zero rows in `provider_connection`, `provider_account` and `app.job_grant`;
   - a published key gives 201, and the grant opens with the matching keyring;
-  - an invalid uuid with a valid key gives 403, then 404.
+  - an invalid uuid with a valid key gives 403, then 404;
+  - **re-check (A3)**: a replace of the key's bytes committed after the first `keyState` and before the mint gives 503 and zero rows. Drive it from a second connection, e.g. a hook between the two statements, and assert the replace committed before the mint ran (the fault fired).
 - **GET:** `tests/db/connections-list-route.test.ts`: `linkOn` for owner, manager and viewer when ok, unset, `none`, unpublished and retired. A flagged connection answers `linkHealth` with the §9 value.
 - **Page:** a unit test of `attention()` for the §9 value (`apps/web/src/lib/connections/copy.test.ts`).
 - **Harnesses:**
