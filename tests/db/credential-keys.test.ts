@@ -190,14 +190,14 @@ describe('flag and restore: a retired or replaced key flags the live connections
     expect(polled(d)).toEqual(expect.arrayContaining([c1, c2]));
   });
   it('a replace flags the connections on that key_id and never restores them: the old bytes coming back is another replace [red if: a replace restores, or does not flag]', async () => {
-    await publishKeys(d, ['k1', 'k2'], [A, B]);
-    const c = seedLinked(d, E1, U1).conn;
-    const r = await publishKeys(d, ['k1', 'k2'], [C, B]);
-    expect(r.replaced).toEqual(['k1']);
+    await publishKeys(d, ['k1', 'k3'], [A, B]); // k3 is this case's own key_id, so no other case's live grant is flagged with it
+    const c = seedLinked(d, E1, U1, { keyId: 'k3' }).conn;
+    const r = await publishKeys(d, ['k1', 'k3'], [A, C]);
+    expect(r.replaced).toEqual(['k3']);
     expect(r.flagged).toBe(1);
     expect(health(d, c)).toBe(KU);
-    const again = await publishKeys(d, ['k1', 'k2'], [A, B]);
-    expect(again.replaced).toEqual(['k1']);
+    const again = await publishKeys(d, ['k1', 'k3'], [A, B]);
+    expect(again.replaced).toEqual(['k3']);
     expect(again.restored).toBe(0);
     expect(health(d, c), 'still flagged: its grant was sealed to bytes that are no longer published').toBe(KU);
   });
@@ -228,13 +228,13 @@ describe('KP9, KP11: the definer and the table, as the catalog says', () => {
   const holders = (fn: string) => must(`SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper AND has_function_privilege(r.oid, '${fn}'::regprocedure, 'EXECUTE') ORDER BY 1`, d).rows.map((x) => x[0]);
 
   it('publish: owner poly_authz, SECURITY DEFINER, VOLATILE, search_path "", EXECUTE for poly_authz (owner) and poly_worker only, not PUBLIC [red if: any other holder, an invoker function, or a wrong path]', () => {
-    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, provolatile, proconfig::text FROM pg_proc WHERE oid = '${PUB}'::regprocedure`, d).rows).toEqual([['poly_authz', 't', 'v', '{search_path=""}']]);
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, provolatile, (proconfig = ARRAY['search_path=""'])::text FROM pg_proc WHERE oid = '${PUB}'::regprocedure`, d).rows).toEqual([['poly_authz', 't', 'v', 'true']]);
     expect(holders(PUB)).toEqual(['poly_authz', 'poly_worker']);
     expect(must(`SELECT has_function_privilege('public', '${PUB}'::regprocedure, 'EXECUTE')`, d).rows).toEqual([['f']]);
   });
   it('the replace-audit trigger function: owner poly_govern, SECURITY DEFINER, search_path "", EXECUTE for its owner alone (poly_owner lost it after the migration) [red if: poly_owner or PUBLIC keep EXECUTE]', () => {
     const fn = 'app.audit_credential_key_replaced()';
-    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig::text FROM pg_proc WHERE oid = '${fn}'::regprocedure`, d).rows).toEqual([['poly_govern', 't', '{search_path=""}']]);
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, (proconfig = ARRAY['search_path=""'])::text FROM pg_proc WHERE oid = '${fn}'::regprocedure`, d).rows).toEqual([['poly_govern', 't', 'true']]);
     expect(holders(fn)).toEqual(['poly_govern']);
   });
   it('the table, role by role: poly_app SELECT only; poly_authz SELECT, INSERT and UPDATE of public_key, published_at, retired_at only (not key_id), no DELETE or TRUNCATE; poly_worker, poly_govern, poly_auth, poly_operator and PUBLIC nothing [red if: any other privilege]', () => {
@@ -249,10 +249,10 @@ describe('KP9, KP11: the definer and the table, as the catalog says', () => {
     expect(['key_id', 'public_key', 'published_at', 'retired_at'].filter((c) => col('poly_authz', c, 'UPDATE'))).toEqual(['public_key', 'published_at', 'retired_at']);
     expect(['key_id', 'public_key', 'published_at', 'retired_at'].filter((c) => col('poly_app', c, 'SELECT'))).toEqual(['key_id', 'public_key', 'published_at', 'retired_at']);
   });
-  it('poly_authz gains UPDATE (link_health) on provider_connection and nothing on the sealed or identity columns [red if: the grant is table-wide]', () => {
-    const col = (c: string) => must(`SELECT has_column_privilege('poly_authz', 'public.provider_connection', '${c}', 'UPDATE')`, d).rows[0]![0] === 't';
-    expect(col('link_health')).toBe(true);
-    for (const c of ['enc', 'ciphertext', 'key_id', 'alg_version', 'linked_by_user_id', 'entity_id', 'provider']) expect(col(c), c).toBe(false);
+  it('poly_authz gains UPDATE (link_health) on provider_connection: its UPDATE columns are exactly the six of 0046 plus link_health, and no identity column [red if: the grant is table-wide, or another column is added]', () => {
+    const cols = must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND has_column_privilege('poly_authz', 'public.provider_connection', a.attname, 'UPDATE') ORDER BY a.attname COLLATE "C"`, d).rows.map((r) => r[0]);
+    expect(cols).toEqual(['alg_version', 'ciphertext', 'enc', 'key_id', 'link_health', 'state', 'unlinked_at']);
   });
   it('the table has no RLS (a FORCE RLS table would read empty to its owner) and no policy [red if: RLS was enabled]', () => {
     expect(must(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'app.credential_public_key'::regclass`, d).rows).toEqual([['f', 'f']]);

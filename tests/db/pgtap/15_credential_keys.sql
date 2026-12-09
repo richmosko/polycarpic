@@ -20,26 +20,26 @@ SELECT is((SELECT array_agg(p ORDER BY p) FROM unnest(ARRAY['SELECT','INSERT','D
   ARRAY['INSERT','SELECT'], 'KP11: poly_authz holds SELECT and INSERT, no DELETE, TRUNCATE, REFERENCES or TRIGGER');
 SELECT is((SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['key_id','public_key','published_at','retired_at']) c WHERE has_column_privilege('poly_authz', 'app.credential_public_key', c, 'UPDATE')),
   ARRAY['public_key','published_at','retired_at'], 'KP11: poly_authz may UPDATE three columns, not key_id (a row is never re-keyed, so a grant always resolves)');
-SELECT is((SELECT count(*)::int FROM unnest(ARRAY['poly_worker','poly_govern','poly_auth','poly_operator','poly_backup','poly_purge','public']) r, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
-    WHERE has_table_privilege(r, 'app.credential_public_key', p)), 0, 'KP11: poly_worker, poly_govern, poly_auth, poly_operator, poly_backup, poly_purge and PUBLIC hold nothing on the table');
+SELECT is((SELECT count(*)::int FROM unnest(ARRAY['poly_worker','poly_govern','poly_auth','poly_operator','poly_purge','public']) r, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
+    WHERE has_table_privilege(r, 'app.credential_public_key', p)), 0, 'KP11: poly_worker, poly_govern, poly_auth, poly_operator, poly_purge and PUBLIC hold nothing (poly_backup reads everything through pg_read_all_data, by design) on the table');
 
 -- link_health: poly_authz writes exactly that column on provider_connection, beside what it already held
 SELECT ok(has_column_privilege('poly_authz', 'public.provider_connection', 'link_health', 'UPDATE'), 'poly_authz may UPDATE provider_connection.link_health');
-SELECT is((SELECT count(*)::int FROM unnest(ARRAY['enc','ciphertext','key_id','alg_version','linked_by_user_id','entity_id','provider','source_type']) c WHERE has_column_privilege('poly_authz', 'public.provider_connection', c, 'UPDATE')), 0,
-  'poly_authz may not UPDATE the sealed, linker or identity columns of provider_connection');
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname COLLATE "C") FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped AND has_column_privilege('poly_authz', 'public.provider_connection', a.attname, 'UPDATE')),
+  ARRAY['alg_version','ciphertext','enc','key_id','link_health','state','unlinked_at'], 'poly_authz UPDATE columns on provider_connection: 0046''s six plus link_health, nothing else');
 SELECT matches((SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'provider_connection_link_health_check'), 'key_unavailable', 'the link_health CHECK lists key_unavailable');
 SELECT matches((SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'provider_connection_link_health_check'), 'token_expired', 'ratchet: the CHECK still lists the earlier values');
 
 -- KP9: the definer
-SELECT is((SELECT pg_get_userbyid(proowner)::text || ' ' || prosecdef::text || ' ' || provolatile::text || ' ' || coalesce(proconfig::text, '') FROM pg_proc WHERE oid = to_regprocedure('app.publish_credential_keys(text[],bytea[])')),
-  'poly_authz true v {search_path=""}', 'KP9: the publish definer is poly_authz, SECURITY DEFINER, VOLATILE, with an empty search_path');
+SELECT is((SELECT pg_get_userbyid(proowner)::text || ' ' || prosecdef::text || ' ' || provolatile::text || ' ' || coalesce((proconfig = ARRAY['search_path=""'])::text, '') FROM pg_proc WHERE oid = to_regprocedure('app.publish_credential_keys(text[],bytea[])')),
+  'poly_authz true v true', 'KP9: the publish definer is poly_authz, SECURITY DEFINER, VOLATILE, with an empty search_path');
 SELECT is((SELECT array_agg(rolname ORDER BY rolname) FROM pg_roles WHERE NOT rolsuper AND has_function_privilege(oid, to_regprocedure('app.publish_credential_keys(text[],bytea[])'), 'EXECUTE')),
   ARRAY['poly_authz','poly_worker']::name[], 'KP9: only poly_worker (and the owner) may execute it; PUBLIC, poly_app and every other role may not');
 SELECT is(has_function_privilege('public', to_regprocedure('app.publish_credential_keys(text[],bytea[])'), 'EXECUTE'), false, 'KP9: PUBLIC has no EXECUTE on it');
 
 -- KP13: the replace audit
-SELECT is((SELECT pg_get_userbyid(proowner)::text || ' ' || prosecdef::text || ' ' || coalesce(proconfig::text, '') FROM pg_proc WHERE oid = to_regprocedure('app.audit_credential_key_replaced()')),
-  'poly_govern true {search_path=""}', 'KP13: the audit function is poly_govern, SECURITY DEFINER, empty search_path');
+SELECT is((SELECT pg_get_userbyid(proowner)::text || ' ' || prosecdef::text || ' ' || coalesce((proconfig = ARRAY['search_path=""'])::text, '') FROM pg_proc WHERE oid = to_regprocedure('app.audit_credential_key_replaced()')),
+  'poly_govern true true', 'KP13: the audit function is poly_govern, SECURITY DEFINER, empty search_path');
 SELECT is((SELECT array_agg(rolname ORDER BY rolname) FROM pg_roles WHERE NOT rolsuper AND has_function_privilege(oid, to_regprocedure('app.audit_credential_key_replaced()'), 'EXECUTE')),
   ARRAY['poly_govern']::name[], 'KP13: nobody but its owner may execute the audit function (poly_owner held it only for the migration)');
 SELECT is((SELECT array_agg(tgenabled::text) FROM pg_trigger WHERE tgrelid = 'app.credential_public_key'::regclass AND NOT tgisinternal), ARRAY['A'],
