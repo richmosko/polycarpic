@@ -19,6 +19,20 @@ Read: the statements of migration 0044, `packages/ledger/src/export.ts` and `exp
   - Whichever is picked, test 17 keeps pinning the constants.
   - **Shipping as built is a risk acceptance for the Principal** (see below), not mine to grant.
 
+### BR-1 resolution: `concurrent: 1` closes it
+
+The lead chose `EXPORT_LIMITS.concurrent` 1 (arch-verdict M1). That closes BR-1 for me once the backend commit lands with all three of these:
+
+1. `EXPORT_LIMITS` is `{64 MiB, 120 s, 1}`, and the caps test pins exactly that.
+2. The per-process test refuses the second concurrent export (429 `too_many`, nothing begun), and a new export passes after the first ends.
+3. No environment knob or route argument can raise the limit.
+
+I do not require a memory-based limit or a lower byte cap now. The worst case becomes about 160 + ~140 + one FETCH batch ≈ 300 MiB in 384m.
+
+The container measurement on POLY-189 is acceptable as follow-up, not gating, because the failure is availability only. It must:
+- measure the peak rss of one export at the cap on the real image, including BR-5's FETCH batch;
+- trigger a change if the margin under staging's `mem_limit` is below 64 MiB. In that case `maxBytes` comes down, or the limit goes up, in the next loop.
+
 ## Conditions checked against the statements
 
 | Condition | Result | Where it stands |
