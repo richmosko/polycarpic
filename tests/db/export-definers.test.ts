@@ -74,6 +74,12 @@ describe('R5.3 / S1 / S2 the check order: lock, step-up, role  [red: role check 
     // positive control: the enrolled twin owner, stepped up, may begin
     expect(await begin(sessionWithHandle(db, sh.twin.owner.id, { fresh: true }).handle, sh.entity)).toBeNull();
   });
+  it('a no-MFA owner of a trust is seat-locked first: not_found, not step_up_required (the lock is checked first, 0043)', async () => {
+    const u = signedIn(db, { enrolled: false, name: 'No MFA trust' });
+    sql(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${x.w.e}', '${u.id}', 'owner')`, db);
+    refused(await begin(sessionWithHandle(db, u.id).handle, x.w.e), REFUSE.notFound);
+    sql(`DELETE FROM public.membership WHERE entity_id = '${x.w.e}' AND user_id = '${u.id}'`, db);
+  });
   it('a user with no second-step method cannot step up: step_up_required (the page sends them to MFA set-up, S2)', async () => {
     const u = signedIn(db, { enrolled: false, name: 'No MFA' });
     // an own-person entity: the seat lock answers not_found first on a trust (0043 seat_locked), so the step-up refusal is reached only here.
@@ -169,6 +175,13 @@ describe('R5.4 complete_export: bound to a begun export (S15), the event (S14, C
       expect(m.payload).toMatchObject({ event_id: id, exporter_user_id: x.w.owner.id, sha256: SHA, head });
       expect(JSON.stringify(m.payload), 'C1: no exporter name in the outbox payload').not.toContain(x.w.owner.name);
     }
+  });
+  it('a seat-locked owner of the entity is among the recipients: every owner gets the mail, locked or not (seceng, item 7)', async () => {
+    const w = await exportWorld(db);
+    lockOnly(db, w.coOwner.id);
+    const t = await appTx(db, w.w.owner.handle);
+    try { expect(await t.fail(BEGIN_SQL, [w.w.e])).toBeNull(); await t.q(COMPLETE_SQL, [w.w.e, SHA, 1]); await t.commit(); } finally { await t.end(); }
+    expect(exportMails(db, w.w.e).map((m) => m.user_id).sort()).toEqual([w.w.owner.id, w.coOwner.id].sort());
   });
   it('a transaction rolled back after complete leaves no event and no mail (S16, A5)', async () => {
     const e = x.b.e;
