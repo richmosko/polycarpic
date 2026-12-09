@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 from base import OPS, OpsTest, Runner
 
@@ -160,6 +161,63 @@ class InitKeyring(OpsTest):
             self.assertEqual(c["argv"], ["/usr/bin/openssl", "pkey", "-pubout"])  # no key in an argument
             self.assertNotIn(scalar, repr(c["env"]))
         self.assertEqual(len(r.runner.calls), 1)
+
+    def test_owner_and_mode_are_set_before_the_first_key_byte_lands(self):  # KP2
+        events = []
+        real_write, real_fchmod = os.write, os.fchmod
+
+        def spy_write(fd, data):
+            if b"k1 " in bytes(data):
+                events.append(("write", stat.S_IMODE(os.fstat(fd).st_mode), len(seen_chowns)))
+            return real_write(fd, data)
+
+        def spy_fchmod(fd, mode):
+            events.append(("fchmod", mode, len(seen_chowns)))
+            return real_fchmod(fd, mode)
+
+        seen_chowns = []
+
+        class Chowns(list):
+            def append(self, item):
+                seen_chowns.append(item)
+                super().append(item)
+
+        with mock.patch.object(os, "write", spy_write), mock.patch.object(os, "fchmod", spy_fchmod):
+            r = self.go("--staging", on_ready=lambda res: setattr(res, "chowns", Chowns()))
+        self.assertEqual(r.rc, 0, r.err)
+        writes = [e for e in events if e[0] == "write"]
+        self.assertEqual(len(writes), 2)  # a control that the spy sees both halves
+        for _, mode, chowns_done in writes:
+            self.assertEqual(mode, 0o440)  # the file is 0440 when its first byte lands, not 0600 or whatever the umask gave
+            self.assertGreaterEqual(chowns_done, 1)  # and the chown to root:<gid> has already been called
+        first = [i for i, e in enumerate(events) if e[0] == "write"][0]
+        self.assertTrue(any(e[0] == "fchmod" and e[1] == 0o440 for e in events[:first]))
+
+    def test_the_scalar_is_in_no_other_file_under_the_root(self):  # KP1
+        r = self.make_pair()
+        scalar = self.ring().read_text().split()[1]
+        forms = [scalar.encode(), base64.urlsafe_b64decode(scalar + "=").hex().encode(), base64.b64encode(base64.urlsafe_b64decode(scalar + "=")),
+                 base64.urlsafe_b64decode(scalar + "=")]
+        holders = []
+        for dirpath, _, files in os.walk(str(self.host.root)):
+            for n in files:
+                f = os.path.join(dirpath, n)
+                if os.path.islink(f):
+                    continue
+                data = open(f, "rb").read()
+                if any(form in data for form in forms):
+                    holders.append(os.path.relpath(f, str(self.host.root)))
+        self.assertEqual(holders, ["etc/polycarpic/staging-secrets/worker/credential_keyring"])  # the keyring itself is the positive control; no temp, log or copy
+        self.assertEqual([n for n in os.listdir(str(self.ring().parent)) if n.startswith(".")], [])
+
+    def test_openssl_failing_echoes_none_of_its_stderr_or_stdout(self):  # KP1
+        r = Runner(None)
+        r.on(["openssl", "pkey", "-pubout"], code=1, out="OUT-LEAK-7f3a", err="ERR-LEAK-9c1d: bad key")
+        res = self.go("--staging", runner=r)
+        self.assertEqual(res.rc, 1)
+        for text in (res.out, res.err):
+            self.assertNotIn("LEAK", text)
+        self.assertIn("openssl could not derive the public key", res.err)  # the fixed text
 
     def test_no_terminal_is_needed_and_nothing_is_asked(self):
         r = self.make_pair(tty=False)
