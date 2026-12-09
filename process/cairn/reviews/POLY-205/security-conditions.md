@@ -23,8 +23,8 @@ Written against the ruling @ beb45d0a (`ruling.md`). Every code, SQLSTATE, text,
 
 ### `none` placeholders (§2)
 
-- **KP8.** Web: the exact value `none` (provision writes `none\n`; the loader strips one `\n`) is `unset`; `None` and `none ` are `invalid`. Worker: a keyring of exactly `none` or `none\n` is `KeyringMissing`, **after** the file checks, so a group-writable `none` is `KeyringInvalid`. `provision-check` treats `none` in both as "off", and FAILs (not WARN) when exactly one half is `none` or absent.
-  *Red when:* the bytes `provision.sh` writes, read through `loadConfig('web')` and `parseRecipient`, give anything but `unset`; a 0o666 `none` keyring gives `KeyringMissing`; H6 passes a box with a real keyring and a `none` public line.
+- **KP8.** Web: the exact value `none` (provision writes `none\n`; the loader strips one `\n`) is `unset`; `None` and `none ` are `invalid`. Worker: a keyring of exactly `none` or `none\n` is `KeyringMissing`, **after** the file checks, so a group-writable `none` is `KeyringInvalid`. `provision-check` treats `none` in both as "off". The `status` item `keypair` answers WARN when both halves are off, and RED (not WARN) when exactly one half is `none` or absent, when either half is malformed or the legacy placeholder, or when the public line names another key_id than the keyring's newest. `status` may read the keyring's content in-process for its key_ids alone: it never derives from it, never runs a child with it, and prints only key_ids and the public line's fingerprint.
+  *Red when:* the bytes `provision.sh` writes, read through `loadConfig('web')` and `parseRecipient`, give anything but `unset`; a 0o666 `none` keyring gives `KeyringMissing`; `status` gives anything but RED for a real keyring with a `none` public line; a planted scalar (positive control beside it) appears in any `status` output.
 
 ### The publish definer and the table (§5.1, §5.2, §5.4)
 
