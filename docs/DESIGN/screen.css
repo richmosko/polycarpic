@@ -3055,6 +3055,13 @@ ol.backup-codes { margin-top: 0; }
 .conn-sched-line { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: 13px; color: var(--muted-foreground); }
 .conn-sched-line strong { color: var(--foreground); font-weight: 600; }
 .conn-sched-line .icon { margin-top: 1px; }
-.conn-group-label { margin: 12px 0 0; }
 .conn-card--unlinked { background: transparent; box-shadow: none; border: 1px dashed var(--border); }
 .conn-card--unlinked .conn-mark { background: var(--muted); color: var(--muted-foreground); }
+.conn-unlinked { margin: 4px 0 12px; }
+.conn-unlinked-summary { display: inline-flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; list-style: none; color: var(--muted-foreground); }
+.conn-unlinked-summary::-webkit-details-marker { display: none; }
+.conn-unlinked-summary::before { content: ""; width: 6px; height: 6px; margin: 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 120ms; }
+.conn-unlinked[open] > .conn-unlinked-summary::before { transform: rotate(45deg); }
+.conn-unlinked-summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.conn-unlinked[open] > .conn-list { margin-top: 8px; }
+.conn-others + .conn-actions { margin-top: 8px; padding-top: 0; border-top: none; }
