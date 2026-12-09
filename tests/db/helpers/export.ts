@@ -1,0 +1,180 @@
+// POLY-110 test seam for the export files. Sources: process/cairn/reviews/POLY-110/arch-ruling.md (R2-R8a), security-conditions.md and
+// security-ruling-review.md. Expected texts below come from those files, never from a build's output.
+//
+// Fixture identities (each `exportWorld()` makes its own Trust with fresh users, so no two specs share state):
+//   owner "Olive Owner-<tag>" (stepped up), co-owner "Cleo CoOwner-<tag>", manager, viewer, outsider; a second entity B owned by the
+//   same owner, with a row in every exported table, so a missing `entity_id` filter shows (S6).
+// Every one of the 14 exported tables holds at least one row for entity A and for entity B (S26). Journal rows go through @poly/ledger.
+import { createHash } from 'node:crypto';
+import { expect } from 'vitest';
+import { clientOf } from '../../../packages/db/src/auth.ts';
+import { withSession } from '../../../packages/db/src/index.ts';
+import { postEntry } from '../../../packages/ledger/src/index.ts';
+import { link, seed, type Row } from './chain-encoder';
+import { sessionWithHandle } from './handle';
+import { asUser, entry, handDraft, legs, raw, world, type Raw, type User, type World } from './posting';
+import { must } from './sql';
+import { api, signedIn, type Answer } from './web-api';
+
+// ---------------------------------------------------------------------------- what the ruling fixes
+/** R3: the 14 exported tables at 0044, and the six exclusions (the catalog's 20 `entity_id` tables = 14 + 6). */
+export const EXPORT_TABLES = [
+  'public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account',
+  'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account',
+  'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule',
+] as const;
+export const EXCLUDED_TABLES = ['public.audit_event', 'public.membership', 'public.invitation', 'public.notification', 'app.job_grant', 'app.entity_write_seq'] as const;
+/** The file's order of `tables` is the builder's; what is pinned is the set. */
+export const FORMAT = { name: 'polycarpic.export', version: 1, mime: 'application/x-ndjson', headerMax: 4096 } as const;
+/** R2 / S10: the name is built from the entity id and a UTC time only. */
+export const fileNameRe = (entity: string): RegExp => new RegExp(`^polycarpic-${entity}-\\d{8}T\\d{6}Z\\.jsonl$`);
+export const SAFE_NAME = /^[A-Za-z0-9._-]{1,128}$/;
+/** Database refusals: [SQLSTATE, message]. R5.3 and S1/S12/S15/A7. */
+export const REFUSE = {
+  notFound: ['P0001', 'not_found'], stepUp: ['42501', 'step_up_required'], needsSnapshot: ['42501', 'export_needs_snapshot'],
+  inProgress: ['55P03', 'export_in_progress'], begun: ['42501', 'export_begun'], notBegun: ['42501', 'export_not_begun'],
+} as const;
+/** Web answers (R6, R7). Bodies are `{code}`; a viewer, manager, non-member and unknown id get byte-identical 404 bodies (S1). */
+export const WEB = {
+  notFound: { status: 404, code: 'not_found' }, stepUp: { status: 403, code: 'step_up_required' }, tooMany: { status: 429, code: 'too_many' },
+  tooBig: { status: 422, code: 'export_too_large' }, tooLarge: { status: 413, code: 'too_large' }, invalid: { status: 400, code: 'invalid' },
+} as const;
+export const CAPS = { bufferBytes: 64 * 1024 * 1024, wallSeconds: 120, perProcess: 2, headerBytes: 4096 } as const;
+
+// ---------------------------------------------------------------------------- the file
+export type Head = { journal_number: string; entry_hash: string; alg_version: number };
+export type Header = {
+  format: string; format_version: number; entity: { id: string; type: string; name: string }; exported_at: string; marker: string;
+  head: Head | null; head_reason: string | null; tables: string[]; counts: Record<string, number>; rows: number;
+};
+export type ParsedFile = { header: Header; headerLine: string; tables: Map<string, { columns: string[]; rows: (string | null)[][] }>; lines: string[]; bytes: Buffer };
+/** Parse an export's bytes by R2: header line, then per table a `{"table","columns"}` line and its `{"t","r"}` lines; LF only, no BOM, no trailer. */
+export function parseExport(bytes: Buffer): ParsedFile {
+  const text = bytes.toString('utf8');
+  expect(text.charCodeAt(0), 'no BOM').not.toBe(0xfeff);
+  expect(text.includes('\r'), 'LF line ends only').toBe(false);
+  expect(text.endsWith('\n'), 'the last line ends in LF').toBe(true);
+  const lines = text.slice(0, -1).split('\n');
+  const header = JSON.parse(lines[0]!) as Header;
+  const tables = new Map<string, { columns: string[]; rows: (string | null)[][] }>();
+  let cur: { columns: string[]; rows: (string | null)[][] } | null = null;
+  for (const l of lines.slice(1)) {
+    const o = JSON.parse(l) as { table?: string; columns?: string[]; t?: string; r?: (string | null)[] };
+    if (o.table !== undefined) { cur = { columns: o.columns!, rows: [] }; tables.set(o.table, cur); }
+    else { expect(o.t && tables.get(o.t), `row line before its table line: ${l.slice(0, 60)}`).toBe(cur); cur!.rows.push(o.r!); }
+  }
+  return { header, headerLine: lines[0]!, tables, lines, bytes };
+}
+/** A file's rows of one table as column-name → text objects. */
+export const rowsOfFile = (f: ParsedFile, table: string): Row[] => {
+  const t = f.tables.get(table);
+  return (t?.rows ?? []).map((r) => Object.fromEntries(t!.columns.map((c, i) => [c, r[i] ?? null])));
+};
+/**
+ * S22(3): recompute the chain from the file's own rows with the test-only encoder (chain-encoder.ts, written from ENCODING.md): entries
+ * in journal_number order from the entity's seed, lines by entry_id. Returns the head the rows give, or null for no entries.
+ */
+export function headFromRows(f: ParsedFile): { journal_number: string; entry_hash: string; links: number } | null {
+  const entries = rowsOfFile(f, 'public.journal_entry').sort((a, b) => Number(a.journal_number) - Number(b.journal_number));
+  const lines = rowsOfFile(f, 'public.journal_line');
+  let prev = seed(f.header.entity.id);
+  let last: string | null = null;
+  for (const e of entries) {
+    prev = link(prev, e, lines.filter((l) => l.entry_id === e.id));
+    last = e.journal_number!;
+  }
+  return last === null ? null : { journal_number: last, entry_hash: prev.toString('hex'), links: entries.length };
+}
+export const sha256hex = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
+
+// ---------------------------------------------------------------------------- the world
+export type ExportWorld = {
+  w: World;
+  /** A second owner of entity A (seated as superuser: the owner gate is not under test here). */
+  coOwner: User;
+  /** Entity B: owned by `w.owner`, a row in every exported table. */
+  b: World;
+  /** Planted forbidden-column strings (S7 canaries); none may appear in any export's bytes. */
+  canaries: string[];
+  /** Strings that must appear (A's own data), so a "nothing found" check has a positive control. */
+  present: string[];
+};
+const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
+const one = (db: string, sql: string): string => must(sql, db).rows[0]![0]!;
+
+/** Seed one entity with a row in each of the 14 tables: accounts and custodial through the routes, two posted entries, a draft with lines, a rule, raw imports with payloads. */
+async function fill(w: World, tag: string): Promise<void> {
+  const r1: Raw = raw(w, { payee: `Payee ${tag} 1`, memo: `memo ${tag} 1`, payload: { source: 'qa', tag } });
+  const r2: Raw = raw(w, { amount: '-20.00', payee: `Payee ${tag} 2`, memo: null });
+  // two postings through @poly/ledger (bank transaction r1 and r2), drafts made by hand then linked
+  await asUser(w.owner, async (qq, tx) => {
+    for (const r of [r1, r2]) {
+      const d = await handDraft(qq, w, r);
+      const made = await postEntry(tx, { entityId: w.e, postingDate: r.date, description: `Entry ${tag} ${r.payee}`, sourceRef: 'import',
+        lines: legs(w, r).map((l) => ({ accountId: l.account, currency: 'USD', nativeAmount: l.amount, baseAmount: l.amount, memo: `line ${tag}` })) });
+      await qq(`UPDATE public.draft SET entry_id = $1 WHERE id = $2`, [made.id, d]);
+    }
+  });
+  // a draft that is not posted has lines (draft_line) and a rule (rule); both are superuser seeds (the tables themselves are under test)
+  const r3 = raw(w, { amount: '-5.00', payee: `Unposted ${tag}` });
+  const d = one(w.db, `INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ('${w.e}', '${r3.id}') RETURNING id`);
+  must(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ('${d}', '${w.e}', 1, '${w.expenses}', 'debit', 5)`, w.db);
+  must(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${w.e}', 'equals', ${q(`Rule ${tag}`)}, '${w.expenses}', '${r3.id}')`, w.db);
+}
+
+export async function exportWorld(db: string): Promise<ExportWorld> {
+  const w = await world(db);
+  const tag = w.e.slice(0, 8);
+  await fill(w, `A${tag}`);
+  const coOwner = signedIn(db, { name: `Cleo CoOwner-${tag}` });
+  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${coOwner.id}', 'owner')`, db);
+  // entity B: same owner, own custodial account / connection / account / batch
+  const made = await api('POST', '/api/v1/entities', { handle: w.owner.handle, body: { name: `Trust B ${tag}`, type: 'trust', taxClassification: 'trust_grantor' } });
+  expect(made.status, made.text).toBe(201);
+  const e2: string = made.body.id;
+  const chk = await api('POST', `/api/v1/entities/${e2}/custodial-accounts`, { handle: w.owner.handle, body: { name: 'checking B', institution: 'Bank B', accountType: 'checking' } });
+  expect(chk.status, chk.text).toBe(201);
+  const acct = (n: string) => one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e2}' AND number = '${n}'`);
+  const connection = one(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${e2}', 'fake', 'aggregator', '${w.owner.id}') RETURNING id`);
+  const providerAccount = one(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${e2}', '${connection}', 'fake-b-001', 'Acct B', '${chk.body.id}') RETURNING id`);
+  const batch = one(db, `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${e2}', '${connection}', 'done', DATE '2026-01-01', DATE '2026-01-31', now()) RETURNING id`);
+  const cash = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e2}' AND custodial_account_id = '${chk.body.id}'`);
+  const b: World = { ...w, e: e2, custodial: chk.body.id, cash, income: acct('4'), expenses: acct('5'), suspense: acct('19'), connection, providerAccount, batch };
+  await fill(b, `B${tag}`);
+  // S7 canaries: strings in every forbidden column the superuser can reach. NOT a secret form: plain marker words.
+  const canaries = [`canary-invitee-${tag}@canary.test`, `canary-audit-${tag}`, `canary-notice-${tag}`, `canary-session-${tag}`];
+  must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('${w.e}', '${canaries[0]}', 'viewer', '${w.owner.id}', decode(repeat('cc', 32), 'hex'), now() + interval '1 day')`, db);
+  must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${w.e}', '${w.owner.id}', 'qa.canary', jsonb_build_object('c', '${canaries[2]}'))`, db);
+  return { w, coOwner, b, canaries, present: [`Payee A${tag} 1`, `memo A${tag} 1`, `Entry A${tag}`, `Rule A${tag}`] };
+}
+
+/** A second session for `user` whose step-up stamp is `ageSeconds` old (null: no stamp). Returns the handle. */
+export const sessionAged = (db: string, user: User, ageSeconds: number | null): string =>
+  sessionWithHandle(db, user.id, ageSeconds === null ? {} : { recentSecondsAgo: ageSeconds }).handle;
+
+// ---------------------------------------------------------------------------- the routes (R6, R7)
+export const exportPath = (e: string): string => `/api/v1/entities/${e}/export`;
+export const recheckPath = (e: string): string => `${exportPath(e)}/recheck`;
+export const postExport = (e: string, handle: string, headers: Record<string, string | null> = {}): Promise<Answer> => api('POST', exportPath(e), { handle, headers });
+export const postRecheck = (e: string, handle: string, header: unknown): Promise<Answer> => api('POST', recheckPath(e), { handle, body: header });
+/** A successful export's bytes. `api()` returns text; the bytes are rebuilt as UTF-8 (the file is UTF-8). */
+export async function exportBytes(e: string, handle: string): Promise<{ answer: Answer; file: ParsedFile }> {
+  const answer = await postExport(e, handle);
+  expect(answer.status, answer.text.slice(0, 300)).toBe(200);
+  return { answer, file: parseExport(Buffer.from(answer.text, 'utf8')) };
+}
+
+// ---------------------------------------------------------------------------- reads (superuser)
+export type ExportEvent = { id: string; actor_user_id: string; payload: any; created_at: string };
+export const exportEvents = (db: string, e: string): ExportEvent[] =>
+  must(`SELECT row_to_json(q)::text FROM (SELECT id, actor_user_id, payload, created_at FROM public.audit_event WHERE entity_id = '${e}' AND kind = 'export.completed' ORDER BY created_at, id) q`, db).rows.map((r) => JSON.parse(r[0]!));
+export const exportMails = (db: string, e: string): { user_id: string; kind: string; payload: any }[] =>
+  must(`SELECT row_to_json(q)::text FROM (SELECT user_id, kind, payload FROM app.mail_outbox WHERE kind = 'export_completed' AND payload ->> 'entity_name' = (SELECT name FROM public.entity WHERE id = '${e}') ORDER BY user_id) q`, db).rows.map((r) => JSON.parse(r[0]!));
+/** The entity's write sequence (R4). */
+export const writeSeq = (db: string, e: string): string => one(db, `SELECT seq::text FROM app.entity_write_seq WHERE entity_id = '${e}'`);
+/** The chain head the verifier's own counter holds, as the three fields (compare with a file's header). */
+export const storedHead = (db: string, e: string): Head | null => {
+  const r = must(`SELECT c.head_number::text, encode(l.entry_hash, 'hex'), l.alg_version FROM public.entity_journal_counter c JOIN public.journal_chain l ON l.entity_id = c.entity_id AND l.journal_number = c.head_number WHERE c.entity_id = '${e}'`, db).rows[0];
+  return r ? { journal_number: r[0]!, entry_hash: r[1]!, alg_version: Number(r[2]) } : null;
+};
+export { entry, withSession, clientOf };
