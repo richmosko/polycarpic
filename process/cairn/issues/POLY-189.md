@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -53,3 +53,7 @@ From POLY-110 (seceng O1): an off-box verifier. A script the owner runs on their
 ### @team-lead — 2026-12-08
 
 From POLY-110 (seceng's optional idea, 2026-12-09), with the off-box verifier tool already noted here: the export page computes no hash, so it cannot tell the owner that a chosen file is the one a receipt describes. Hashing the file in the browser and comparing it with the receipt's SHA-256 would do that. Not built in POLY-110, where the re-check sends only the file's first line.
+
+### @team-lead — 2026-12-09
+
+From POLY-110 (merged 2026-12-09, PR #206), four export follow-ups. (1) Measure the peak memory of one cap-size (64 MiB) export in the real web image under staging's 384m limit, one 500-row FETCH batch included (seceng BR-1, BR-5; qa measured +119 MiB for a 54.9 MiB file on the Mac only); if under 64 MiB is left, lower the byte cap or raise the container limit. The harness has no step that runs the built image under a memory limit. (2) A connection wait before the export's callback runs is outside the 120 s timer, so the one export slot stays taken and later exports get 429 until it clears (seceng's BR-1 closing review; fails closed). (3) BR-2: widen the exporter-name strip in the owners' mail (\p{Cc}, U+2028/9, U+061C). (4) BR-3: a matrix definer deny cell should need an error, not zero rows. Also unmeasured (architect M2): a deadlock between two transactions writing two entities in opposite order; no such writer exists today.
