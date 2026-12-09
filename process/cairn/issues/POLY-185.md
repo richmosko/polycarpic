@@ -15,9 +15,9 @@ updated: 2026-12-09
 
 Three tidy-ups from POLY-129's security review, carried on POLY-143's inventory (`process/cairn/reviews/POLY-143/inventory-devops.md`, rows D26, D28, D29) and moved here when POLY-143 closed.
 
-- [ ] D26: remove the `cross-spawn` override in `pnpm-workspace.yaml` once eslint's range allows it.
-- [ ] D28: `apps/web/src/hooks.server.ts` has `__data.json` branches that never match; remove or fix them.
-- [ ] D29: the members route reads every entity's members and then filters (`apps/web/src/routes/api/v1/entities/[id]/members/+server.ts`); query by entity.
+- [x] D26: remove the `cross-spawn` override in `pnpm-workspace.yaml` once eslint's range allows it. — `pnpm-lock.yaml`: no `cross-spawn` below 7.1 resolves after the override's removal (frozen-lockfile install), and CI's `pnpm audit --audit-level high` job (ci.yml, "Dependency audit") passes
+- [x] D28: `apps/web/src/hooks.server.ts` has `__data.json` branches that never match; remove or fix them. — `apps/web/src/hooks.server.datarequest.test.ts`: the 34 data-request pins (Kit's stripped pathname + `isDataRequest`), red on prefix-public, prefix-set-up and no-store faults
+- [x] D29: the members route reads every entity's members and then filters (`apps/web/src/routes/api/v1/entities/[id]/members/+server.ts`); query by entity. — `tests/db/entities-api.test.ts`: "POLY-185 D29: a caller of two entities gets each one's members and nothing of the other…" (8 red with the WHERE dropped)
 
 ## Comments
 
