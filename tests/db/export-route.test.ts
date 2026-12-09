@@ -245,7 +245,7 @@ describe('C3 caps and the per-process limit', () => {
     expect([(await postExport(w.e, w.owner.handle)).status, (await postExport(w.e, w.owner.handle)).status]).toEqual([200, 200]);
     expect(refusal(await postExport(w.e, w.owner.handle))).toEqual(refused(WEB.tooMany.status, WEB.tooMany.code));
   }, 120_000);
-  it.todo('C3.1: a slow read (pg_sleep fixture) and a slow consumer each hit the 120 s wall-clock cap and leave no event or mail. Needs a test seam for the cap (an env value or option): a test that waits 120 s is not run; asked of the lead.');
+  // C3.1's 120 s cap (slow read, slow consumer) and the buffer cap with small limits are in export-caps.test.ts (startExport's optional limits).
 });
 
 describe('S11 / S30 nothing on disk, nothing in the logs', () => {
