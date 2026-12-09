@@ -17,6 +17,7 @@ Screens: `docs/DESIGN/styled-screens/export.html` (Settings › Export, `/settin
 | Nothing posted or imported | `#done-empty` | fingerprint "None yet"; the file holds the accounts |
 | Imports or drafts, nothing posted (D8) | `#done-unposted` | fingerprint "None yet"; names the raw imports and drafts the file holds and that no fingerprint covers them |
 | Failed | `#failed` | nothing recorded or kept, operator reference, Export again |
+| Too large to export (C3, `422 export_too_large`) | `#too-big` | over the size one export holds (64 MB drawn); nothing sent, recorded or emailed; ask the operator |
 | Download dropped or cancelled (S16) | `#dropped` | not an export: none recorded, owners not emailed, part-file incomplete; Export again |
 | Owners' email (A4) | `export-email.html#export`, `#empty` | who and when (UTC), why to keep it, Journal ID, v1, 64 characters, file checksum; with no posted entries, says so |
 | Re-check running | `#check-working` | chosen file, recomputing line |
@@ -50,7 +51,7 @@ The lead's picks (`temp/poly-110-design-picks.md`) and the architect's answers o
 ## Open points (for the lead to route)
 
 1. **First breaking entry** (architect, S21). `#check-changed` shows the first breaking Journal ID. If the verifier finds no break inside 1..n but the hash at n differs from the file's, the text reads: "Recomputed now, the ledger fingerprint at JE-000214 isn’t the one in this file. Either the ledger was rewritten up to there, or the fingerprint in this file was edited." The ruling should say which codes carry a Journal ID.
-2. **Exporter's name in the email** (seceng, A4). Drawn: the email names who exported. Confirm, or drop it.
+2. **Exporter's name in the email.** Settled by seceng C1: display name in the body only, "You" in the exporter's own copy, "An owner" when empty; drawn so.
 3. **Not-found for a typed address.** Confirm web renders the shell's 404 at `/settings/export?entity=` for a non-owner, not a redirect to another entity.
 
 Out of scope, not drawn: a user's export of their own personal data (PRD §5 first half), the purge's use of the receipt (POLY-114), the off-box verifier tool (POLY-189).
