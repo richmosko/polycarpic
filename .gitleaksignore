@@ -31,3 +31,9 @@ c9dc4296deebf1ea0bb11165a6bbd1dea5169c5b:packages/auth/src/common-password.ts:ge
 # AUTH_SECRET_FILE: the same fixture as the POLY-150 entry above, protecting nothing. A quotation of a fixture, not a secret; a later
 # commit rewords the row without the value. The commit stays in history.
 eb953958130c2c61600ba6b9bd0021a40fa64e2f:process/cairn/reviews/POLY-143/inventory-qa.md:generic-api-key:36
+
+# POLY-205 (seceng-205, security-review.md): two lines that hold only the PEM header and footer literals around a value built at run time.
+# keypair.py:79 wraps the fresh scalar init-keyring hands to openssl on stdin; test_init_keyring.py:275 wraps bytes(range(1, 33)) after the
+# public X25519 PKCS#8 prefix, a fixed test value. No key is in either line. Later commits changed both literals; the commit stays in history.
+b6027a05ef62664408ce65b3676d530740ee523a:infra/ops/lib/keypair.py:private-key:79
+b6027a05ef62664408ce65b3676d530740ee523a:tests/infra/ops/test_init_keyring.py:private-key:275
