@@ -311,3 +311,59 @@ Precedent: `app.step_up_pending`, the begin/complete binding table of step-up, i
   - For each runtime login role, taken as the same set the existing no-privilege tests use (for example the six of `sign-in-record.test.ts`), and each of SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES and TRIGGER on both tables: `has_table_privilege` is false, and an attempted SELECT, INSERT, UPDATE and DELETE as `poly_app` and `poly_worker` is refused with `42501`.
   - Red first: grant SELECT on `app.export_begun` to `poly_app`.
   - B4's refusal tests may be this same test.
+
+## Addendum G: matrix harness, and the pins 0044 turns red
+
+Read against backend's baseline list (`backend-110` worktree `temp/baseline-db-run.md`, tip ddff8805). Every existing active matrix row probes table DML. `export-books` and `recheck-books` are the first rows whose probe calls a definer.
+
+- **G1. `validate()` (tests/db/helpers/matrix.ts line 45): an explicit field, not a looser rule.**
+  - A row may carry `"definer": "<schema.function>"`.
+  - The rule becomes: `tables` is empty exactly when `db` is false **or** `definer` is set.
+  - A row with `definer` must have `db: true`, a non-null `probe`, and every probe entry's `sql` must call that function. Each probe entry's `table` field names the function (for example `app.begin_export`).
+  - `export-books` gets `"definer": "app.begin_export"`, and `recheck-books` gets `"definer": "app.recheck_export"`. Both keep `tables: []` (F1).
+  - Rows without `definer` keep today's rule unchanged.
+  - Canaries, red first in the validate test: `db: true` with `tables: []` and no `definer` is refused; a `definer` row whose probe calls another function is refused; a `definer` on a `db: false` row is refused.
+- **G2. Denials by a definer's `not_found`: SQLSTATE and message, never a bare code.**
+  - `Outcome` gains `message: string | null`.
+  - A denial is any of:
+    - `42501` (any message, as today);
+    - `23514` (as today);
+    - `P0001` **with the message exactly `not_found`**.
+  - `P0001` with any other message is not a denial; it is reported as an unexpected error.
+  - For `export-books`, the not-stepped-up owner's `42501` must carry the message `step_up_required`. That is asserted in the row's own fresh-probe test, not by `DENY_ERRORS`.
+  - Canary, red first: a probe whose function raises `P0001 'boom'` for the viewer is reported as "not a denial".
+- **G3. The exact-set pins 0044 turns red.**
+  - qa may amend a pin only where its was → now **adds** objects from the list below and nothing else.
+  - A removal, a changed owner, a changed `search_path`, a grant to a login role not listed, or any object not on the list comes to me with its was → now before the edit.
+
+  The list, from R4, R5, Addendum 1 and Addendum F:
+  - **Functions:**
+    - `app.bump_write_seq` (owner `poly_journal`);
+    - the entity-row trigger function that creates the sequence row;
+    - `app.begin_export`, `app.complete_export` and `app.export_mail_actor` (owner `poly_govern`);
+    - `app.recheck_export` (owner `poly_verify`).
+    - Each has `search_path = ''`.
+  - **EXECUTE:**
+    - `poly_app` on `begin_export`, `complete_export` and `recheck_export`;
+    - `poly_worker` on `export_mail_actor`;
+    - `poly_verify` on `app.member_role` and `app.seat_locked(uuid, uuid)`. This one is called for by R5.5, which I accepted at the review, so the definer can run S1's order. No other new EXECUTE for `poly_verify`.
+  - **Tables:** `app.entity_write_seq` and `app.export_begun`, each with RLS **enabled and forced** (C-13's catalog pin, `02_rls_catalog`, must show both).
+  - **Grants, all to NOLOGIN roles:**
+    - `entity_write_seq`: `poly_journal` SELECT and UPDATE(seq); `poly_govern` SELECT; `poly_purge` SELECT and DELETE (B4).
+    - `export_begun`: `poly_govern` only.
+    - `poly_govern`: column SELECT on `entity_journal_counter (entity_id, head_number)` and `journal_chain (entity_id, journal_number, entry_hash, alg_version)` (RV4).
+    - Any grant `export_mail_actor` needs on `user` or `app.mail_outbox`, named column by column. It must not include `user.email`.
+  - **Policies:** role-targeted only, to the roles above. None `TO poly_app` or any other login role.
+  - **Triggers:**
+    - the 42 `_95_write_seq_{ins,upd,del}` (D1);
+    - the entity-row trigger;
+    - a refusing `BEFORE TRUNCATE` on `app.entity_write_seq` (C4).
+    - The count in the drill list (98 or 100) is the architect's to rule. It is set equal to the catalog, as `drill-trigger-list.test.ts` already holds.
+
+  Of backend's list, the items consistent with this:
+  - second-step-gates N1;
+  - offers (the `poly_verify` EXECUTE);
+  - the trigger and grant pins in ledger-chain-grants, posting-schema, ledger-append-only, custodial-tables and ledger-numbering;
+  - drill-trigger-list;
+  - matrix.test under A8 and F3.
+  Approval for second-step-reset, sign-in-controls-pins and the five pgTAP snapshots waits for their exact was → now: an object from a migration of the auth path changing there would not be on the list.
