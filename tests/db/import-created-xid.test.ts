@@ -91,11 +91,11 @@ describe('T2: no login role writes created_xid; poly_authz holds exactly the rul
     expect(cols('SELECT')).toEqual(['created_at', 'created_xid', 'entity_id', 'id', 'link_health', 'linked_by_user_id', 'provider', 'source_type', 'state', 'unlinked_at']);
     expect(cols('UPDATE')).toEqual(['alg_version', 'ciphertext', 'enc', 'key_id', 'state', 'unlinked_at']);
   });
-  it('poly_govern reads exactly id, entity_id and provider; poly_app and poly_worker never read created_xid; no login role holds DELETE [red if: the audit trigger reads more, or a grant is wider]', () => {
+  it('poly_govern reads exactly id, entity_id and provider; poly_app never reads created_xid (poly_worker's table-wide read is unchanged); no login role holds DELETE [red if: the audit trigger reads more, or a grant is wider]', () => {
     const cols = (r: string, p: string) => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('${r}', 'public.provider_connection', a.attname, '${p}') ORDER BY a.attname COLLATE "C"`).map((x) => x[0]!);
     expect(cols('poly_govern', 'SELECT')).toEqual(['entity_id', 'id', 'provider']);
-    for (const r of ['poly_app', 'poly_worker']) expect(cols(r, 'SELECT'), r).not.toContain('created_xid');
+    expect(cols('poly_app', 'SELECT'), 'poly_app').not.toContain('created_xid');
     for (const r of ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator', 'poly_authz', 'poly_govern'])
       expect(q(`SELECT has_table_privilege('${r}', 'public.provider_connection', 'DELETE')`)[0]![0], `${r} DELETE`).toBe('f');
   });
@@ -109,23 +109,34 @@ describe('T2: no login role writes created_xid; poly_authz holds exactly the rul
   });
 });
 
-describe('T15: the tombstone CHECKs (ruling 1.1, N26)', () => {
+describe('T15: the tombstone CHECKs (ruling 1.1, N26); the one-way trigger runs first, so each case walks the allowed moves', () => {
   const sealed = `enc = '\\x01', ciphertext = '\\x02', key_id = 'k1', alg_version = 1`;
-  const plaid = (): string => seedConnection(db, E, ID.manager, { provider: 'plaid' });
+  /** A plaid connection (credentials allowed), optionally holding a credential and already unlinking. */
+  const plaid = (o: { credential?: boolean; unlinking?: boolean } = {}): string => {
+    const c = seedConnection(db, E, ID.manager, { provider: 'plaid' });
+    if (o.credential) must(`UPDATE public.provider_connection SET ${sealed} WHERE id = '${c}'`, db);
+    if (o.unlinking) must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${c}'`, db);
+    return c;
+  };
   async function upd(c: string, set: string) {
     const t = await openSuper(db, null, null);
     try { return await failOf(t.q(`UPDATE public.provider_connection SET ${set} WHERE id = $1`, [c])); } finally { await t.end(); }
   }
+  const CHECK = { code: '23514', constraint: 'provider_connection_unlinked_check' };
   it('unlinked with a credential: 23514 provider_connection_unlinked_check; unlinked with none and unlinked_at set succeeds [red if: the enc term is missing]', async () => {
-    const c = plaid();
-    expect(await upd(c, `${sealed}, state = 'unlinked', unlinked_at = now()`)).toMatchObject({ code: '23514', constraint: 'provider_connection_unlinked_check' });
-    expect(await upd(c, `state = 'unlinked', unlinked_at = now()`)).toBeNull();
+    const c = plaid({ credential: true, unlinking: true });
+    expect(await upd(c, `state = 'unlinked', unlinked_at = now()`)).toMatchObject(CHECK);
+    expect(await upd(c, `state = 'unlinked', unlinked_at = now(), enc = NULL, ciphertext = NULL, key_id = NULL, alg_version = NULL`)).toBeNull();
   });
   it('unlinked with unlinked_at NULL: 23514; unlinking with unlinked_at set: 23514 [red if: the (state = unlinked) = (unlinked_at IS NOT NULL) term is missing]', async () => {
-    expect(await upd(plaid(), `state = 'unlinked'`)).toMatchObject({ code: '23514', constraint: 'provider_connection_unlinked_check' });
-    expect(await upd(plaid(), `state = 'unlinking', unlinked_at = now()`)).toMatchObject({ code: '23514', constraint: 'provider_connection_unlinked_check' });
+    expect(await upd(plaid({ unlinking: true }), `state = 'unlinked'`)).toMatchObject(CHECK);
+    expect(await upd(plaid(), `state = 'unlinking', unlinked_at = now()`)).toMatchObject(CHECK);
   });
-  it('a state outside the three: 23514 provider_connection_state_check [red if: no state CHECK]', async () => {
-    expect(await upd(plaid(), `state = 'gone'`)).toMatchObject({ code: '23514', constraint: 'provider_connection_state_check' });
+  it('a state outside the three: 23514 provider_connection_state_check on insert (an UPDATE meets the one-way trigger first) [red if: no state CHECK]', async () => {
+    const t = await openSuper(db, null, null);
+    try {
+      expect(await failOf(t.q(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id, state) VALUES ($1, 'plaid', 'aggregator', $2, 'gone')`, [E, ID.manager])))
+        .toMatchObject({ code: '23514', constraint: 'provider_connection_state_check' });
+    } finally { await t.end(); }
   });
 });

@@ -73,11 +73,13 @@ describe('poly_backup (C-79) reads the import tables and the grant table, and wr
 describe('poly_app on the import tables (K15, RC2)', () => {
   it('provider_connection: SELECT on every column but the four sealed ones; INSERT on (entity_id, provider, source_type) and the four sealed columns only; no UPDATE [red if: the sealed columns are readable, linked_by_user_id is writable (RC1), or UPDATE is granted (RC2)]', () => {
     const all = ALL('public.provider_connection');
-    expect(cols('poly_app', 'public.provider_connection', 'SELECT')).toEqual(all.filter((c) => !SEALED.includes(c)));
+    // POLY-194: the four sealed columns and created_xid (the mint's witness, in no poly_app grant) stay unread; state and unlinked_at are read.
+    expect(cols('poly_app', 'public.provider_connection', 'SELECT')).toEqual(all.filter((c) => !SEALED.includes(c) && c !== 'created_xid'));
+    expect(cols('poly_app', 'public.provider_connection', 'SELECT')).toEqual(expect.arrayContaining(['state', 'unlinked_at']));
     expect(cols('poly_app', 'public.provider_connection', 'INSERT').filter((c) => c !== 'id')).toEqual(['alg_version', 'ciphertext', 'enc', 'entity_id', 'key_id', 'provider', 'source_type']);
     expect(cols('poly_app', 'public.provider_connection', 'UPDATE')).toEqual([]);
     // positive controls: the grants above are real columns of the table
-    for (const c of ['linked_by_user_id', 'link_health']) expect(all).toContain(c);
+    for (const c of ['linked_by_user_id', 'link_health', 'state', 'unlinked_at', 'created_xid']) expect(all).toContain(c);
   });
   it('provider_account: SELECT; UPDATE of custodial_account_id and tracked only [red if: the name or the connection is updatable]', () => {
     expect(cols('poly_app', 'public.provider_account', 'SELECT')).toEqual(ALL('public.provider_account'));

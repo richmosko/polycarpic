@@ -38,8 +38,8 @@ describe('the tables (0037)', () => {
   // Mutant: a column dropped, renamed, retyped or left nullable.
   it('provider_connection carries exactly the ruled columns', () => {
     expect(cols('public', 'provider_connection')).toEqual([
-      'alg_version:integer:YES', 'ciphertext:bytea:YES', 'created_at:timestamp with time zone:NO', 'enc:bytea:YES', 'entity_id:uuid:NO', 'id:uuid:NO',
-      'key_id:text:YES', 'link_health:text:NO', 'linked_by_user_id:uuid:NO', 'provider:text:NO', 'source_type:text:NO']);
+      'alg_version:integer:YES', 'ciphertext:bytea:YES', 'created_at:timestamp with time zone:NO', 'created_xid:xid8:NO', 'enc:bytea:YES', 'entity_id:uuid:NO', 'id:uuid:NO',
+      'key_id:text:YES', 'link_health:text:NO', 'linked_by_user_id:uuid:NO', 'provider:text:NO', 'source_type:text:NO', 'state:text:NO', 'unlinked_at:timestamp with time zone:YES']);
   });
   it('provider_account, import_batch and raw_transaction carry exactly the ruled columns', () => {
     expect(cols('public', 'provider_account')).toEqual([

@@ -12,6 +12,7 @@ import { pgmod } from './helpers/second-step';
 import { ID, seedTenancy, type Seed } from './helpers/tenancy';
 import { sessionWithHandle, tenantBy } from './helpers/handle';
 import { seedAccount, seedBatch, seedConnection, seedRaw } from './helpers/import';
+import { seedGrant } from './helpers/job';
 import { postEntry, seedAccounts, type LedgerFx } from './helpers/ledger';
 import { tryIssue, tryOffer, tryWithdraw, uncapInstanceMail } from './helpers/offers';
 
@@ -86,6 +87,9 @@ beforeAll(async () => {
   // POLY-64: the import matrix rows (read-raw-payload, upload-csv-ofx, link-connection) probe E, so E holds a connection (linked by the manager), an
   // account, a batch, a raw row and its payload. Without them an `allow` select would read 0 rows and the probe could not tell allow from deny.
   const conn = seedConnection(db, E, ID.manager);
+  // POLY-194: the unlink-connection probe unlinks a linked connection of the owner (sql) and of the manager (ownSql); each carries its grant, which the definer narrows.
+  seedGrant(db, E, conn);
+  seedGrant(db, E, seedConnection(db, E, ID.owner));
   const acct = seedAccount(db, E, conn, 'tenancy-1');
   const batch = seedBatch(db, E, conn);
   const rawId = seedRaw(db, E, conn, batch, acct, 1);

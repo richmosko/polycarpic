@@ -46,7 +46,13 @@ export const grantSnapshot = (db: string, roles: string[] = THREE): string[] => 
  * scope readers and job_schedule. No poly_operator entry; poly_app is not snapshotted here (its list is tests/db/pgtap/11_poly_app_grants.sql).
  */
 export const IMPORT_GRANTS = [
+  // POLY-194 (ruling 1.2, 1.4): poly_govern reads three connection columns for the audit triggers, owns the two new audit functions; poly_worker runs finish_unlink.
+  'poly_govern column public.provider_connection.entity_id [SELECT]',
+  'poly_govern column public.provider_connection.id [SELECT]',
+  'poly_govern column public.provider_connection.provider [SELECT]',
   'poly_govern routine app.audit_connection_linked() [EXECUTE]',
+  'poly_govern routine app.audit_connection_request() [EXECUTE]',
+  'poly_govern routine app.audit_connection_state() [EXECUTE]',
   'poly_govern routine app.audit_provider_account_mapped() [EXECUTE]',
   'poly_worker column public.import_batch.connection_id [INSERT]',
   'poly_worker column public.import_batch.duplicate [UPDATE]',
@@ -76,6 +82,7 @@ export const IMPORT_GRANTS = [
   'poly_worker column public.raw_transaction_payload.entity_id [INSERT]',
   'poly_worker column public.raw_transaction_payload.payload [INSERT]',
   'poly_worker column public.raw_transaction_payload.raw_transaction_id [INSERT]',
+  'poly_worker routine app.finish_unlink() [EXECUTE]',
   'poly_worker routine app.job_connection_id() [EXECUTE]',
   'poly_worker routine app.job_entity_id() [EXECUTE]',
   'poly_worker routine app.job_schedule(text) [EXECUTE]',

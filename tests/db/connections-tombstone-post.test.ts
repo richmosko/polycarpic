@@ -32,7 +32,7 @@ describe('N28: the rows of an unlinked connection stay postable', () => {
   it('S3: the mapping API stays open on an unlinked connection\'s accounts [red if: mapping is refused after an unlink]', async () => {
     const w = await world(db);
     tombstone(w.connection);
-    const a = await api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${w.providerAccount}`, { handle: w.manager.handle, body: { tracked: false } });
+    const a = await api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${w.providerAccount}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial } });
     expect(a.status, a.text).toBe(200);
   });
 });
