@@ -1,7 +1,7 @@
 ---
 id: POLY-194
 title: Connection management
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
@@ -57,3 +57,7 @@ Scope cut at the inventory (d8f366c4, about 2× a POLY-110 build), decided by th
 ### @team-lead — 2026-12-09
 
 PR opened: https://github.com/richmosko/polycarpic/pull/212. Awaiting Validate.
+
+### @team-lead — 2026-12-09
+
+Validate passed; merging via PR #212. Closing. Criteria 3 and 4 (Sync now, import schedule) are deferred to POLY-204.

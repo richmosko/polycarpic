@@ -26,3 +26,7 @@ Lint items left open by the POLY-131 security review (`process/cairn/reviews/POL
 ### @team-lead — 2026-12-09
 
 From POLY-194's pre-pr on the Mac Mini (2026-12-09): two steps fail there for machine reasons, on a branch that touches nothing under `.github/`. (1) "The running Compose is the pinned one": Colima's install gave Compose 5.8.1 against the pin 5.7.1 in `infra/deploy/compose-version`. (2) actionlint: Homebrew's shellcheck 0.12.0 reports SC2337 (grep -q in a pipe under pipefail) at `ci.yml` :136 and :187 and `release.yml` :42 and :114, which CI's pinned shellcheck does not. Every other pre-pr step was green. To do: have `scripts/setup-dev-machine.sh` install the pinned Compose and the shellcheck version CI uses, and decide whether the four `grep -q` pipes should be rewritten anyway (the race the warning names is real under pipefail).
+
+### @team-lead — 2026-12-09
+
+Also from POLY-194 on the Mac Mini (2026-12-09): the `tests/infra/backup` container tests cannot start there, because Colima refuses the compose bind mount under `/var/folders`. CI's `backup` job is the only run of them, which is how a typed trigger count (100, now derived) reached the PR red. To do with the other dev-machine items: a mount Colima accepts (a temp dir under the home directory, or a Colima mount entry in `scripts/setup-dev-machine.sh`).
