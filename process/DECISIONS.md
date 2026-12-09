@@ -1433,3 +1433,10 @@ Add new decisions ABOVE this comment, newest first.
 **Why:** The Principal's intent on 2026-11-19 was that a user with no MFA is not locked out of their own entity by being invited to someone else's, and that the acceptance can wait ("the invited entity should be pending with no lock out on the person entity"). The offer flow already does this: an Accept from a user with no MFA records consent and seats nobody until their first enrolment (`0031_offers.sql`, `app.seat_claimed_invitations`; `0028_role_raise_refusal.sql` for the older invitation path), so they hold no shared seat and their own Person is untouched. The Principal's words: "This might have been made irrelevant now that we ensured that there was an Accept/Decline process", and on names, "keep the count".
 **Alternatives considered:** opening the own Person during a pending reset; names of locked entities. Each would have needed an accepted-risk entry; neither is taken.
 **Approved by:** the Principal, 2026-12-08.
+
+### 2026-12-09 — Loops are sized to risk, and CI is the gate
+**Decision:** Each Implement→Validate loop runs at one of three tiers (Full, Standard, Light; `process/WORKFLOW.md` → Loop tiers), the whole suite runs in CI and the PR's last run on the head sha is the only run that must be green, a count or list in a test is read from its source, and builder and qa message each other directly in a Standard loop.
+**Why:** POLY-110 took 4 h 25 min, $159, 112 commits and six teammates, most of it serial local container runs, six-way relays and hand-typed counts, while CI ran every suite in parallel in about 15 minutes. Eleven POLY-M2 issues and eight milestones remained.
+**Alternatives considered:** keep the full treatment for every loop (the cost above); drop reviews on ordinary features altogether (a Standard loop keeps one reviewer, and seceng's review still follows the diff, not the tier).
+**Approved by:** the Principal, 2026-12-09 (direction and the tier of each open POLY-M2 issue, recorded in `process/cairn/milestones/POLY-M2.md`).
+**Supersedes:** the `gate=full` local gate of POLY-143 (the gate class now decides only whether one dispatched run precedes the PR).

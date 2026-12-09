@@ -86,7 +86,7 @@ How far a `/drive`-aimed [goal-driven loop](#goal-driven-loop-drive) runs before
 
 - **Driver:** the active implementation lead(s) for this project (see **Project configuration** above)
 - **Active team:** the project's implementation leads + `qa-engineer` (TDD pair)
-- **Inner loop (per feature):**
+- **Inner loop (per feature).** The steps below are the full form; the loop's tier decides which of them run (see [Loop tiers](#loop-tiers-sized-to-risk)):
   1. `/start-feature <issue-id>` — creates branch, claims the cairn issue, posts plan
   2. QA writes failing tests against acceptance criteria
   3. Lead writes the implementation; tests go green
@@ -106,12 +106,32 @@ How far a `/drive`-aimed [goal-driven loop](#goal-driven-loop-drive) runs before
   A doc-only edit needs no run at all. The JS suite has one canonical invocation,
   `node --test "scripts/cairn/tests/js/**/*.test.js"` from the repo root, where node
   expands the pattern itself; a bare directory path is not a discovery root for it.
-- **Pre-PR gate.** Before the PR, the lead runs `node infra/ci/changes.mjs --gate` on the branch diff (`git diff --no-renames -z --name-only $(git merge-base origin/main HEAD) HEAD`).
-  - `gate=light`: `pnpm pre-pr` green on the build-green sha, then one `gh workflow run ci.yml --ref <branch>` run green on the same sha (a second dispatch on the same branch cancels the first; a push does not cancel a dispatched run, but once the PR is open each push cancels its in-flight PR run), then the PR. No local container suites beyond the touched module's.
-  - `gate=full` (a migration, auth, a deploy path, configuration, database code, web's security gate, secrets scanning, dependencies, the CI workflow, or the process workflow; the full list is `gateClass` in `infra/ci/changes.mjs`): the full local gate as before, `pnpm pre-pr`, the dispatch run, then the PR.
-  - Either way, the PR's own run is the merge check, and a push after the PR opens follows the one-pusher rule.
+- **Pre-PR gate: CI is the gate.** The whole suite runs in CI, never on a teammate's machine. A teammate runs the test files its change touches, plus the one container suite for the area it changed. Before the PR, the lead runs `node infra/ci/changes.mjs --gate` on the branch diff (`git diff --no-renames -z --name-only $(git merge-base origin/main HEAD) HEAD`).
+  - `gate=light`: `pnpm pre-pr` green on the head, then the PR.
+  - `gate=full` (a migration, auth, a deploy path, configuration, database code, web's security gate, secrets scanning, dependencies, the CI workflow, or the process workflow; the full list is `gateClass` in `infra/ci/changes.mjs`): `pnpm pre-pr`, then one `gh workflow run ci.yml --ref <branch>` run read to its end, then the PR.
+  - A branch may be dispatched at any point in the loop, and a red run on a feature branch is information, never a fault. Every failing step of a red run is read before a cause is named.
+  - The merge check is the PR's own last run, green on the head sha. No other run has to be green.
+  - CI runs on a pull request to `main` and on a dispatch, never on a plain branch push. A second dispatch on a branch cancels the first, and each push to an open PR cancels its in-flight run, so pushes are batched and follow the one-pusher rule.
   - The gate class does not decide the security review: a diff touching auth, data flow, secrets or a third-party integration gets seceng's review whatever its class.
 - **Gate (per feature):** PR mergeable, tests green, peer review approved.
+
+#### Loop tiers (sized to risk)
+
+A loop costs what its ceremony costs, so the ceremony follows the risk of the change and never the habit of the last loop. The lead names the tier in the plan at `/start-feature`, with the reason, and the Principal confirms it with the plan.
+
+| Tier | The change | Roster | What runs |
+|---|---|---|---|
+| **Full** | Touches the ledger or posting, money amounts, authentication, tenancy or row-level security, secrets, or permissions and grants; or reverses a rule SECURITY states | architect, seceng, qa-engineer, the builder(s); ux-designer first when a page is new | All four gates: architect's ruling, seceng's conditions before the build, each security test shown red on its planted fault, architect's and seceng's reviews of the build sha |
+| **Standard** | An ordinary feature: screens, read paths and jobs that sit behind guards already built and tested | one builder per side the change needs, qa-engineer, one reviewer; ux-designer first when a page is new | The lead's plan on the issue stands in for the ruling; qa's red tests; the build; one review of one sha |
+| **Light** | A tidy-up: wording, lint and CI follow-ups, a refactor with no change in behaviour on a guarded path | one builder | The builder changes the tests with the code; CI is the check; the lead reads the diff |
+
+- **The one reviewer of a Standard loop** is the architect, or seceng when the diff touches auth, data flow, secrets or a third-party integration.
+- **A mixed issue takes the highest tier of its parts**, or is split so that the Full part is its own sub-issue and the rest runs lighter.
+- **A tier rises mid-loop and never falls.** A teammate who finds the work reaching a Full path stops and tells the lead, and the lead brings the new tier to the Principal.
+- **Risk acceptances are the Principal's in every tier.** A tier decides who reviews; it never decides that a finding is accepted.
+- **Builder and qa-engineer message each other directly** in a Standard loop: seam names, fixtures, a failing test and its fix. Rulings, security conditions and changes of scope pass through the lead in every tier.
+- **The spawn brief names the tier** and the gates that run. Where an agent definition describes four gates, the brief's tier decides which of them the loop has.
+- **Follow-up issues are folded**: small follow-ups from finished loops are grouped by area into one loop at the highest tier among them, and are never run one issue per loop.
 
 ### Validate
 
@@ -244,7 +264,7 @@ Async messaging guarantees crossings: idle notifications, acks, and status repor
 
 ### Loop discipline (learned in the PT-0.12 loops, 2026-09-04/05)
 
-Eight rules, each paid for once. They apply to every Implement→Validate loop.
+Rules, each paid for once. They apply to every Implement→Validate loop.
 
 - **Rulings live in the file before they are messaged.** A gating ruling, and any ruling that changes an earlier one, is committed to the issue file first; the message that follows says "read the file", never restates the ruling. Restated rulings and their reversals race through mailboxes and get acted on out of order (four crossings in one loop).
 - **A ruling is an issue comment within budget, or `process/cairn/reviews/<ID>/ruling.md`**; never a file under `scripts/cairn/docs/`.
@@ -254,11 +274,12 @@ Eight rules, each paid for once. They apply to every Implement→Validate loop.
 - **A green suite after a fixture change is a prompt, not a result.** Ask what stopped being exercised: a test whose subject can no longer vary is indistinguishable from a passing test. Three instances in one milestone. A reviewer pre-registers a mutation matrix — one named mutation per test that must turn it red — and runs it on a scratch copy with a control, including tests that were never seen red.
 - **Constructions carry controls at both ends of the run**, and rule out the benign explanation of their own observation before a finding is real. A harness whose subject never started, a check that deregistered the only session, and grep patterns that could never match each produced a confident false finding against a teammate's work.
 - **Runtime state beside the data file is untouched by tests and by measurements.** Registries, pidfiles, and capability markers belong to the running system; a cost measurement that registers a synthetic session drains the real registry. `--ensure-running` with no session id exercises the same fast path.
+- **A count or a list in a test is read from its one source, never typed in.** A test that pins a number by hand ("100 guard triggers") goes red in every loop that adds a member, and the repair is a relay between three people. The test reads the members from what defines them (the catalog, the workflow file, the permission matrix), asserts the property over all of them, and carries one control showing that a missing member turns it red.
 - **Commit by pathspec bounds which file goes in, not whose hunks.** Before committing a file two people append to (an issue file, TRACKER), read `git diff -- <path>` and confirm every hunk is yours.
 
 #### Four gates and the loop caps (PT-94, 2026-09-05)
 
-Measured on PT-85 and PT-84 (`process/cairn/reviews/PT-94/README.md`): a third of gate traffic was confirmations and records, the verdict fragmented in proportion to the builder's commit count, 13 of 16 full-suite runs were a module run's job, and 33 of the lead's 64 inbound messages were idle notifications. The loop is therefore **four gates, each one issue-file commit and one message**:
+Measured on PT-85 and PT-84 (`process/cairn/reviews/PT-94/README.md`): a third of gate traffic was confirmations and records, the verdict fragmented in proportion to the builder's commit count, 13 of 16 full-suite runs were a module run's job, and 33 of the lead's 64 inbound messages were idle notifications. The loop is therefore **four gates, each one issue-file commit and one message** (a Full loop has all four; a Standard loop has gates 2 and 3 and one review; a Light loop has the build commit alone, see [Loop tiers](#loop-tiers-sized-to-risk)):
 
 | Gate | Owner | The commit contains | The one message says |
 |---|---|---|---|
