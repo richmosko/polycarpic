@@ -102,7 +102,7 @@ describe('T2: no login role writes created_xid; poly_authz holds exactly the rul
     for (const r of ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator', 'poly_authz'])
       for (const p of ['INSERT', 'UPDATE']) expect(q(`SELECT has_column_privilege('${r}', 'public.provider_connection', 'created_xid', '${p}')`)[0]![0], `${r} ${p}`).toBe('f');
   });
-  it('poly_authz SELECT is exactly the ten ruled columns and UPDATE exactly 0046's grant plus link_health (POLY-205), over every column of the table [red if: a table-level SELECT returns, or a column falls outside the list]', () => {
+  it('poly_authz SELECT is exactly the ten ruled columns and UPDATE exactly the grant of 0046 plus link_health (POLY-205), over every column of the table [red if: a table-level SELECT returns, or a column falls outside the list]', () => {
     const cols = (p: string) => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('poly_authz', 'public.provider_connection', a.attname, '${p}') ORDER BY a.attname COLLATE "C"`).map((r) => r[0]!);
     expect(cols('SELECT')).toEqual(['created_at', 'created_xid', 'entity_id', 'id', 'link_health', 'linked_by_user_id', 'provider', 'source_type', 'state', 'unlinked_at']);
