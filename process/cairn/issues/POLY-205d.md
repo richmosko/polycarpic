@@ -6,7 +6,7 @@ milestone: null
 parent: POLY-205
 blocked_by: []
 assignee: devops-engineer
-paths: [infra/**, tests/infra/**, tests/ci/**, docs/INFRA/**]
+paths: [infra/**, tests/infra/**, tests/ci/**, docs/INFRA/**, process/cairn/reviews/POLY-205/**]
 stage: execute
 estimate.cost_usd: "40.00"
 estimate.gate_cycles: 3

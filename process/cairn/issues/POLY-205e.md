@@ -6,7 +6,7 @@ milestone: null
 parent: POLY-205
 blocked_by: []
 assignee: backend-lead
-paths: [packages/**, apps/worker/**, apps/web/src/routes/api/**, apps/web/src/lib/server/**, apps/web/src/lib/api/**, apps/web/openapi/**, infra/postgres/**, tests/layers/**, tests/config/**]
+paths: [packages/**, apps/worker/**, apps/web/src/routes/api/**, apps/web/src/lib/server/**, apps/web/src/lib/api/**, apps/web/openapi/**, infra/postgres/**, tests/layers/**, tests/config/**, process/cairn/reviews/POLY-205/**]
 stage: execute
 estimate.cost_usd: "60.00"
 estimate.gate_cycles: 4

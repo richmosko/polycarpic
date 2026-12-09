@@ -6,7 +6,7 @@ milestone: null
 parent: POLY-205
 blocked_by: []
 assignee: frontend-lead
-paths: [apps/web/src/lib/connections/**, apps/web/src/routes/custodial-accounts/**]
+paths: [apps/web/src/lib/connections/**, apps/web/src/routes/custodial-accounts/**, process/cairn/reviews/POLY-205/**]
 stage: execute
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 2
