@@ -40,7 +40,7 @@ export async function listConnections(tx: Tx, entityId: string): Promise<Connect
   const conns = (
     await tx.execute(sql`SELECT c.id, c.provider, c.source_type, c.link_health, c.state, c.created_at, c.unlinked_at,
         (c.linked_by_user_id = app.current_user_id()) AS linked_by_me,
-        (c.state <> 'unlinked' AND (app.has_role(c.entity_id, 'owner') OR (app.has_role(c.entity_id, 'manager') AND c.linked_by_user_id = app.current_user_id()))) AS can_unlink
+        (c.state = 'linked' AND (app.has_role(c.entity_id, 'owner') OR (app.has_role(c.entity_id, 'manager') AND c.linked_by_user_id = app.current_user_id()))) AS can_unlink
       FROM public.provider_connection c WHERE c.entity_id = ${entityId} ORDER BY c.created_at DESC, c.id`)
   ).rows as Row[];
   if (conns.length === 0) return [];
@@ -115,5 +115,5 @@ export async function connectionsPage(tx: Tx, entityId: string, appEnv: string):
   if (standing?.viewer !== true) return null;
   const providers = linkableProviders(appEnv);
   const canMap = standing.manager === true;
-  return { canLink: canMap && providers.length > 0, canMap, providers, connections: await listConnections(tx, entityId) };
+  return { canLink: canMap, canMap, providers, connections: await listConnections(tx, entityId) };
 }
