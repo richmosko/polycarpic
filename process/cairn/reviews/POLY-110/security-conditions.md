@@ -437,3 +437,35 @@ Renaming `app.export_begun`'s entity column to `for_entity` takes the table out 
   - Condition 2, the commit guard: every transaction that plants an `export_begun` row must end in ROLLBACK. With I1 in place, a fixture that commits one is refused with `export_not_completed`. No fixture disables or drops the trigger, or uses replica mode, to get round that.
   - H2.3 ("another transaction's begun row") is therefore planted in the same rolled-back transaction, with an `xid` value that is not `pg_current_xact_id()`, for example `pg_current_xact_id()::text::bigint + 1000` cast back to `xid8`. That checks the policy's xid binding without a committed row.
   - qa's fourth case, a row begun by another user that widens nothing, is accepted.
+
+## Addendum J: the held items and the remaining pins (qa's pin-amendments.md @ d81a2805, read against 0044 on origin)
+
+- **J1. `poly_verify` SELECT on `app.tx_identity`, and EXECUTE on `app.current_user_id()`: approved.**
+  - 0044 line 328 changes only the `TO` list of `tx_identity_own`. Its predicate is still 0011's own-transaction `USING (xid = pg_catalog.pg_current_xact_id_if_assigned())`, so `poly_verify` reads only its own transaction's marker.
+  - It needs this because `recheck_export` calls `app.current_user_id()` as its owner.
+  - The amended 07_identity_marker ACL (ten roles to eleven, `+ poly_verify:SELECT`) and the ledger-chain-grants `poly_verify` snapshot are approved.
+  - Condition: the pgTAP case that pins `tx_identity_own` also pins its qual, unchanged, so a later edit cannot widen it.
+- **J2. `poly_journal` INSERT on `app.entity_write_seq`, with `entity_write_seq_journal_insert … WITH CHECK (seq = 0)`: approved.**
+  - The entity-row trigger (`create_write_seq`) and the backfill need it.
+  - An insert can only create a row at 0. The primary key stops a second row for an entity, so the INSERT cannot reset an existing sequence.
+  - G3's list gains it. The posting-schema line is approved as received.
+  - Red test, if not already present: as `poly_journal`, inserting `seq = 5` is refused by the policy, and inserting a second row for an existing entity fails on the primary key.
+  - **Recommendation for POLY-114, not gating here.** `entity_write_seq_journal_update … WITH CHECK (true)` lets any `poly_journal` definer set `seq` to any value, including back down to an old marker. None does. When guard 4 is built, add a forward-only check (a BEFORE UPDATE trigger refusing `NEW.seq <= OLD.seq`). I note it there, through the lead.
+- **J3. `begin_export` reading `transaction_isolation`: approved.**
+  - It is a built-in, server-set read that S12 and R5.3 require (`export_needs_snapshot`).
+  - The pgTAP 12 pin exists to stop a function trusting a setting the session controls, as a custom GUC would be. `transaction_isolation` is set by `BEGIN ISOLATION LEVEL` and cannot carry an identity or a grant.
+  - The pin gains exactly `app.begin_export → transaction_isolation` and nothing else.
+- **J4. The pgTAP snapshots and pins: approved exactly as qa received them**, each adding only objects on G3 (as extended by H, I, J1 and J2):
+  - 04_tenancy: BEFORE TRUNCATE count 36 → 38 (`entity_write_seq_91_no_truncate` and `export_begun`'s no-truncate), and `seat_locked` EXECUTE `+ poly_verify`;
+  - 07_identity_marker: J1;
+  - 11_poly_app_grants and `sign-in-controls-pins`: `poly_app` EXECUTE `+ begin_export(uuid)`, `complete_export(uuid,text,bigint)`, `recheck_export(uuid,bigint,text)`;
+  - 12_sign_in_controls: J3, plus the same `poly_app`/`poly_govern` routine and column additions as 11 and second-step-reset;
+  - 15_ledger_chain: `+ journal_chain_95_write_seq_{ins,upd,del}`;
+  - `second-step-reset` R9 snapshot, privileges added:
+    - `poly_govern`: SELECT `entity_journal_counter.{entity_id,head_number}` and `journal_chain.{alg_version,entity_id,entry_hash,journal_number}`; EXECUTE `begin_export`, `complete_export`, `export_mail_actor` and `refuse_open_export` (all owned by it); SELECT `app.entity_write_seq`; DELETE, INSERT and SELECT on `app.export_begun`;
+    - `poly_worker`: EXECUTE `export_mail_actor`.
+  - Anything else in a received value that is not in this list comes back to me before the commit.
+  - The 02_rls_catalog fix, where `export_begun` takes a uuid primary key with `xid` UNIQUE so that it needs no exemption, is better than an exemption and is approved. The I1 function still keys on `xid`.
+- **J5. The temporary EXECUTE for `poly_owner` (0044 lines 69 and 148, and 183 and 188): approved.**
+  - CREATE TRIGGER needs EXECUTE for its creator. Each grant is revoked by the function's owner in the same migration, and `poly_owner` is NOLOGIN.
+  - Condition: a catalog test that, after migrating, the ACLs of `app.create_write_seq`, `app.bump_write_seq` and `app.refuse_open_export` hold exactly their owner, with no `poly_owner`, no PUBLIC and no login role. Red first: drop one REVOKE.
