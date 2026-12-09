@@ -116,8 +116,8 @@ describe('who reaches the tables', () => {
       'draft:draft_journal_select',
       'draft_line:draft_line_journal_delete', 'draft_line:draft_line_journal_select',
       'entity_journal_counter:counter_journal_insert', 'entity_journal_counter:counter_journal_select', 'entity_journal_counter:counter_journal_update',
-      // POLY-110 G3 (B4): poly_journal's select and update on the sequence table. HELD for seceng: the built INSERT policy (entity_write_seq_journal_insert) is not on G3's list
-      'entity_write_seq:entity_write_seq_journal_select', 'entity_write_seq:entity_write_seq_journal_update',
+      // POLY-110 G3 (B4) and J2: poly_journal's insert (WITH CHECK seq = 0), select and update on the sequence table
+      'entity_write_seq:entity_write_seq_journal_insert', 'entity_write_seq:entity_write_seq_journal_select', 'entity_write_seq:entity_write_seq_journal_update',
       'journal_chain:journal_chain_journal_insert', 'journal_chain:journal_chain_journal_select', // POLY-109: chain_entry writes the link
       'journal_entry:journal_entry_journal_select','journal_line:journal_line_journal_select',
       'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert',
@@ -138,7 +138,7 @@ describe('who reaches the tables', () => {
           WHERE a.grantee = 'poly_journal'::regrole GROUP BY n.nspname, c.relname, a.privilege_type
       ) q ORDER BY x COLLATE "C"`);
     expect(got).toEqual([
-      'app.entity_write_seq SELECT', 'app.entity_write_seq UPDATE(seq)', // POLY-110 G3 (B4); HELD for seceng: the built INSERT grant is not on G3's list
+      'app.entity_write_seq INSERT', 'app.entity_write_seq SELECT', 'app.entity_write_seq UPDATE(seq)', // POLY-110 G3 (B4) and J2
       'app.tx_identity SELECT',
       'public.custodial_account SELECT(account_type,entity_id,id)',
       'public.draft SELECT(entity_id,entry_id,id,raw_transaction_id)',

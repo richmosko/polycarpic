@@ -27,3 +27,16 @@ Each row adds objects from G3's list and nothing else. "Confirmed" means the tes
 2. `app.entity_write_seq`: `poly_journal` INSERT (grant) and `entity_write_seq_journal_insert` (policy): the create_write_seq trigger function inserts the row. G3 lists SELECT and UPDATE(seq) only. posting-schema stays red on exactly this line.
 3. `app.begin_export` reads `transaction_isolation` (pgTAP 12 no-function-reads-another-setting pin, "reads transaction_isolation").
 4. pgTAP waiting for was -> now approval, each shown with the received value: 04_tenancy (BEFORE TRUNCATE count 36 -> 38; `seat_locked` EXECUTE adds poly_verify), 11_poly_app_grants and sign-in-controls-pins (poly_app EXECUTE adds begin_export, complete_export, recheck_export), 15_ledger_chain (triggers adds `journal_chain_95_write_seq_{ins,upd,del}`), second-step-reset snapshot (poly_govern: six RV4 columns, begin_export, complete_export, export_mail_actor, refuse_open_export EXECUTE, SELECT on entity_write_seq, DELETE INSERT SELECT on export_begun; poly_worker: export_mail_actor EXECUTE), all object types on G3's list.
+
+## Addendum J (b00db5c5): the held items approved and amended
+| Pin | Was | Now (J ref) |
+|---|---|---|
+| ledger-chain-grants: poly_verify snapshot | no app table | + `app.tx_identity [SELECT]` (J1; the policy's own-xid qual is already pinned in 07_identity_marker) |
+| pgTAP 07_identity_marker R1 ACL | ten roles | eleven: + `poly_verify:SELECT` (J1) |
+| posting-schema: poly_journal grants and policies | SELECT, UPDATE(seq); select and update policies | + INSERT and `entity_write_seq_journal_insert` (J2); new red tests in export-write-seq: seq = 5 refused 42501 by the policy, a second row 23505, positive control at seq 0 |
+| pgTAP 12_sign_in_controls: no function reads another setting | none | exactly `app.begin_export(uuid)` reads `transaction_isolation` (J3) |
+| pgTAP 04_tenancy | 36 BEFORE TRUNCATE triggers; `seat_locked` EXECUTE: poly_govern | 38; + poly_verify (J4) |
+| pgTAP 11_poly_app_grants and sign-in-controls-pins | poly_app EXECUTE: thirteen groups | + `begin_export(uuid)`, `complete_export(uuid,text,bigint)`, `recheck_export(uuid,bigint,text)` (J4) |
+| pgTAP 15_ledger_chain | five triggers | + `journal_chain_95_write_seq_{ins,upd,del}` (J4) |
+| second-step-reset R9 snapshot | RULED grants | + EXPORT_GRANTS (helpers/grants.ts): 18 entries exactly as J4 lists them |
+| new (J5) | none | export-write-seq: `create_write_seq`, `bump_write_seq`, `refuse_open_export` hold EXECUTE for their owner only (no poly_owner, no PUBLIC); to be shown red by granting EXECUTE to poly_owner in the gate pass |

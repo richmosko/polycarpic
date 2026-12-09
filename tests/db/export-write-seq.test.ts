@@ -258,3 +258,29 @@ describe('C5 restore: the sequence is data, so a dump carries it (the drill-copy
     for (const row of rows) expect(r.out, row).toContain(row);
   });
 });
+
+describe('Addendum J2 poly_journal may insert a sequence row only at 0', () => {
+  const entityRow = () => sql(`SELECT entity_id FROM app.entity_write_seq LIMIT 1`, db).rows[0]![0]!;
+  it('inserting seq = 5 is refused by the policy (42501); a second row for an existing entity fails on the primary key (23505)  [red: WITH CHECK (true), or no primary key]', () => {
+    const e = entityRow();
+    const five = psql(`SET ROLE poly_journal;\nINSERT INTO app.entity_write_seq (entity_id, seq) VALUES ('${crypto.randomUUID()}', 5)`, db);
+    expect([five.ok, five.sqlstate], five.err).toEqual([false, '42501']);
+    expect(five.err).toContain('row-level security');
+    const dup = psql(`SET ROLE poly_journal;\nINSERT INTO app.entity_write_seq (entity_id, seq) VALUES ('${e}', 0)`, db);
+    expect([dup.ok, dup.sqlstate], dup.err).toEqual([false, '23505']);
+  });
+  it('positive control: the same role inserts seq = 0 for an entity that has no row (inside a rolled-back transaction)', () => {
+    const e = entityRow();
+    const ok = psql(`BEGIN;\nDELETE FROM app.entity_write_seq WHERE entity_id = '${e}';\nSET LOCAL ROLE poly_journal;\nINSERT INTO app.entity_write_seq (entity_id, seq) VALUES ('${e}', 0);\nROLLBACK;`, db);
+    expect([ok.ok, ok.err]).toEqual([true, '']);
+  });
+});
+
+describe('Addendum J5 the temporary poly_owner EXECUTE is gone', () => {
+  it('after migrating, app.create_write_seq, app.bump_write_seq and app.refuse_open_export are executable by their owner and nobody else (no poly_owner, no PUBLIC, no login role)  [red: one REVOKE dropped from 0044]', () => {
+    const got = sql(`SELECT p.proname || ':' || coalesce((SELECT string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END, ',' ORDER BY 1)
+        FROM aclexplode(p.proacl) a WHERE a.privilege_type = 'EXECUTE'), 'NO-ACL') || ':' || pg_get_userbyid(p.proowner)
+      FROM pg_proc p WHERE p.oid IN ('app.create_write_seq()'::regprocedure, 'app.bump_write_seq()'::regprocedure, 'app.refuse_open_export()'::regprocedure) ORDER BY 1`, db).rows.map((r) => r[0]);
+    expect(got).toEqual(['bump_write_seq:poly_journal:poly_journal', 'create_write_seq:poly_journal:poly_journal', 'refuse_open_export:poly_govern:poly_govern']);
+  });
+});

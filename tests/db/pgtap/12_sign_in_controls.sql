@@ -95,7 +95,7 @@ CREATE VIEW pg_temp.scope_fn AS
     AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e');
 -- 1. every current_setting call names one of four settings; the name is a literal
 SELECT is((SELECT coalesce(array_agg(DISTINCT sig || ' reads ' || m[1] ORDER BY sig || ' reads ' || m[1]), '{}') FROM pg_temp.scope_fn f, LATERAL regexp_matches(f.prosrc, 'current_setting\s*\(\s*''([^'']+)''', 'g') m
-  WHERE m[1] NOT IN ('app.actor','poly.client_ip','poly.user_agent','role')), '{}'::text[], 'no function reads a setting other than app.actor, poly.client_ip, poly.user_agent and role (a clock override would be one)');
+  WHERE m[1] NOT IN ('app.actor','poly.client_ip','poly.user_agent','role') AND NOT (sig = 'app.begin_export(uuid)' AND m[1] = 'transaction_isolation')), -- POLY-110 J3: begin_export's one read of the built-in isolation level '{}'::text[], 'no function reads a setting other than app.actor, poly.client_ip, poly.user_agent and role (a clock override would be one)');
 SELECT is((SELECT array_agg(sig ORDER BY sig) FROM pg_temp.scope_fn f WHERE prosrc ~* 'current_setting' AND (SELECT count(*) FROM regexp_matches(prosrc, 'current_setting', 'gi')) <> (SELECT count(*) FROM regexp_matches(prosrc, 'current_setting\s*\(\s*''[^'']+''', 'gi'))), NULL::text[],
   'every current_setting call has a literal name (no dynamic setting name)');
 -- 2. `role` is read by exactly the three POLY-89 commit-time trigger functions and the three POLY-137 trigger definers (each passes a superuser session that has not SET ROLE: fixtures, restores)

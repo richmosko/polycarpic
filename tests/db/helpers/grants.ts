@@ -93,6 +93,14 @@ export const POSTING_GRANTS = ['poly_govern routine app.audit_rule_change() [EXE
 export const CHAIN_GRANTS = ['poly_worker routine app.verify_chain(uuid) [EXECUTE]', 'poly_worker routine app.verify_targets() [EXECUTE]'];
 
 /** POLY-166 (ruling R1, R1b): poly_govern executes the lock predicate (its definers call it) and owns the one-user reset_pending. */
+// POLY-110 Addendum J4: the export definers' reach (RV4 columns, the sequence read, the begin evidence) and the mail actor's one EXECUTE.
+export const EXPORT_GRANTS = [
+  ...['entity_id', 'head_number'].map((c) => `poly_govern column public.entity_journal_counter.${c} [SELECT]`),
+  ...['alg_version', 'entity_id', 'entry_hash', 'journal_number'].map((c) => `poly_govern column public.journal_chain.${c} [SELECT]`),
+  ...['begin_export(uuid)', 'complete_export(uuid,text,bigint)', 'export_mail_actor(uuid)', 'refuse_open_export()'].map((f) => `poly_govern routine app.${f} [EXECUTE]`),
+  'poly_govern table app.entity_write_seq [SELECT]', 'poly_govern table app.export_begun [DELETE INSERT SELECT]',
+  'poly_worker routine app.export_mail_actor(uuid) [EXECUTE]',
+];
 export const LOCK_GRANTS = ['poly_govern routine app.reset_pending(uuid) [EXECUTE]', 'poly_govern routine app.seat_locked(uuid,uuid) [EXECUTE]'];
 
 export const RESET_CODE_GRANTS = [

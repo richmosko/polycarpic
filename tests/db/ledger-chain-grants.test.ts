@@ -203,6 +203,7 @@ describe('poly_verify holds exactly its ruled grants', () => {
   const ins = (o: string) => `poly_verify column ${o} [INSERT]`;
   const WANT = [
     ...['journal_entry', 'journal_line', 'journal_chain', 'entity_journal_counter'].map((t) => `poly_verify table public.${t} [SELECT]`),
+    'poly_verify table app.tx_identity [SELECT]', // POLY-110 J1: recheck_export reads its own transaction's marker (the policy's own-xid predicate is pinned in 07_identity_marker)
     ...['id', 'name', 'purged_at'].map((c) => sel(`public.entity.${c}`)),
     ...['entity_id', 'user_id', 'role'].map((c) => sel(`public.membership.${c}`)),
     ...['id', 'email'].map((c) => sel(`public.user.${c}`)),
