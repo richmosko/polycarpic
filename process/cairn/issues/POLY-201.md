@@ -1,7 +1,7 @@
 ---
 id: POLY-201
 title: Persona profiles and persona 1
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
@@ -52,3 +52,7 @@ Plan amended (2026-12-09), replacing seam item 6. `linkFake` is not changed in t
 ### @team-lead — 2026-12-09
 
 PR opened: https://github.com/richmosko/polycarpic/pull/209. Architect approved at 3314452b and the delta at 49999644 (`process/cairn/reviews/POLY-201/arch-review.md`). Advisories A1 to A4 were worked in this loop; A5 is on POLY-202 and POLY-203, A6 on POLY-194. The database half of criterion 4 runs in CI only (the Mac Mini has no Docker). No merge without the Principal's word.
+
+### @team-lead — 2026-12-09
+
+Validate passed; merging via PR #209 on the Principal's word (2026-12-09). Closing.
