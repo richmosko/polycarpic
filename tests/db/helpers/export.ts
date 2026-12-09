@@ -215,12 +215,17 @@ export function freshOwner(w: World, name = 'Fresh Owner'): string {
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'owner')`, w.db);
   return u.handle;
 }
-/** One imported bank transaction whose payload is about `bytes` long (SQL-side repeat, so nothing large crosses the harness). The export carries it as stored. */
-export function bigRaw(w: World, bytes: number): string {
-  const id = must(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)
-    VALUES ('${w.e}', '${w.connection}', '${w.batch}', '${w.providerAccount}', DATE '2026-01-20', -1, 'USD', 'big', NULL, NULL, sha256(convert_to(gen_random_uuid()::text, 'UTF8'))) RETURNING id`, w.db).rows[0]![0]!;
-  must(`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) VALUES ('${id}', '${w.e}', jsonb_build_object('pad', repeat('abcdefghij', ${Math.ceil(bytes / 10)})))`, w.db);
-  return id;
+/**
+ * Imported bank transactions whose payloads total about `bytes` (a payload is capped at 64 KiB by raw_transaction_payload_size_check, measured
+ * uncompressed, so it is many rows of incompressible text built SQL-side; nothing large crosses the harness). The export carries them as stored.
+ */
+export function bigRaw(w: World, bytes: number): number {
+  const n = Math.ceil(bytes / 58_000);
+  must(`WITH r AS (INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)
+      SELECT '${w.e}', '${w.connection}', '${w.batch}', '${w.providerAccount}', DATE '2026-01-20', -1, 'USD', 'big', NULL, NULL, sha256(convert_to(gen_random_uuid()::text, 'UTF8')) FROM generate_series(1, ${n}) RETURNING id)
+    INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload)
+      SELECT r.id, '${w.e}', jsonb_build_object('pad', (SELECT string_agg(md5(random()::text || r.id::text || k::text), '') FROM generate_series(1, 1700) k)) FROM r`, w.db);
+  return n;
 }
 /** Wait until `cond` holds (polling, 20 s), for a fact that settles after a stream is cancelled. */
 export async function eventually(cond: () => boolean, label: string, ms = 20_000): Promise<void> {
