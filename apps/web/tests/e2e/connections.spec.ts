@@ -102,7 +102,8 @@ test.describe('switched off (the key is not published)', () => {
         try {
           await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
           await expect(page.locator('.conn-linkoff').first()).toBeVisible();
-          await expect(page.getByText('Connecting is switched off on this server.')).toBeVisible();
+          await expect(page.locator('.conn-linkoff').getByText(/Connecting is switched off on this server/)).toBeVisible();
+          if (who === 'owner') await expect(page.locator('section#link-off')).toBeVisible(); // DESIGN 5.19: #link-off is the owner/manager-with-connections form
           await expect(page.getByRole('button', { name: /New connection/ })).toHaveCount(0);
           expect(await page.locator('body').innerText()).not.toMatch(/k1|credential_public_key|CREDENTIAL_|keyring/);
           expect(stepUp, 'no step-up request was made').toEqual([]);
