@@ -1,7 +1,7 @@
 ---
 id: POLY-110
 title: Export with ledger fingerprint
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-109, POLY-89, POLY-150, POLY-151, POLY-166]
@@ -11,7 +11,7 @@ labels: [ledger, security]
 priority: P1
 pr: https://github.com/richmosko/polycarpic/pull/206
 created: 2026-11-08
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 Every export of an entity's books carries the head of its hash chain, so the owner can later prove the books are the ones the system held (PRD §4; SECURITY C-24). The export is also what the purge guard requires: a SHA-256, the snapshot marker and an export.completed audit event (ARCH §3.4 guards 3–4, §2.4 ExportReceipt). Placed in M2 (PM placement, adopted).
@@ -65,3 +65,7 @@ Lead decisions during the build (delegated loop), 2026-12-09. (1) Test seam for 
 ### @team-lead — 2026-12-08
 
 PR opened: https://github.com/richmosko/polycarpic/pull/206. Awaiting Validate.
+
+### @team-lead — 2026-12-09
+
+Validate passed; merging via PR #206. Closing. CI on b262ff17: 14 of 14 jobs green on the third attempt of the image job (two attempts hit a 240 s timeout building the provision test box, an apt download stall; noted for POLY-187). Follow-ups for POLY-189: peak memory of one cap-size export in the real image under staging's 384m (seceng BR-1, BR-5); a connection wait before the export begins is outside the 120 s timer and holds the one slot (seceng's closing review); BR-2 wider name strip; BR-3 matrix definer deny cell needs an error. BR-4 forward-only seq is on POLY-114. INFRA line 553 still says 56 guard triggers; now 100 (docs PR after merge, with seceng's SECURITY edit). Attachments in the export are deferred to POLY-195.
