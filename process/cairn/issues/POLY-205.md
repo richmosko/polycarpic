@@ -39,3 +39,7 @@ Feature started. Branch: `feature/poly-205-credential-key-pair`. Full tier (secu
 ### @team-lead — 2026-12-09
 
 The Principal chose on 2026-12-09 to build everything in this loop (estimate $155 to $230 from the two inventories), published-key check included, over a split. Lead's picks on the inventories' questions: OQ1 (b), OQ2 yes, OQ3 (a), OQ4 as stated, OQ5 grants only, OQ6 `linkOn` and a reason log, OQ7 ux-designer, OQ8 fold N1 and N3; devops Q2 to Q7 accepted. OQ9 (no proof of possession at publish) and Q1 (no offline copy of the private half in this loop) are open for seceng's ruling and the Principal.
+
+### @team-lead — 2026-12-09
+
+Two risk acceptances by the Principal on 2026-12-09, from `process/cairn/reviews/POLY-205/security-conditions.md` §2 (seceng, b5b62a49). P1 (OQ9), accepted: the publish definer cannot prove the worker holds the private half, so someone holding only `poly_worker`'s database password could retire or replace published keys: connecting off box-wide and every connection flagged, no confidentiality reach; detection is the `credential_key.replaced` audit event and the worker's warn line. P2 (the replace rule), accepted: after a malicious replace a worker restart does not clear the `key_unavailable` flags; recovery is the runbook's statement or re-linking. The stronger form of P2 (record on each grant the fingerprint it was sealed to, about $20 to $30) goes with the key-rotation follow-up. P3 (an offline copy of the private half) is not asked now: seceng ruled it is decided before POLY-77 seals a real credential.
