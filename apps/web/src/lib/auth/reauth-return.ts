@@ -37,7 +37,7 @@ function pendingOf(v: Record<string, unknown>): PendingReturn | null {
 export function returnPath(p: PendingReturn): string {
   if (p.key === 'entities') return '/entities';
   if (p.key === 'invitation') return `/invitation/${p.invitation}`;
-  if (p.key === 'export') return `/settings/export?entity=${p.entity}`;
+  if (p.key === 'export') return `/settings/export?entity=${p.entity.toLowerCase()}`;
   return '/settings/second-step?setup=1';
 }
 

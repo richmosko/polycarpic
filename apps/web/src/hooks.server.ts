@@ -53,18 +53,13 @@ async function enter(handle: string) {
 
 const notFound = () => new Response(JSON.stringify({ message: 'Not found' }), { status: 404, headers: { 'content-type': 'application/json' } });
 const isAuthTree = (p: string) => p === '/api/auth' || p.startsWith('/api/auth/');
-// An exact set (POLY-161 R6), never a prefix. A page's data request (`<route>/__data.json`) is as public as the page.
-const DATA = '/__data.json';
-const isPublic = (p: string) => PUBLIC_ROUTES.has(p) || (p.endsWith(DATA) && p !== '/api/v1/health' + DATA && PUBLIC_ROUTES.has(p.slice(0, -DATA.length)));
+// An exact set (POLY-161 R6), never a prefix. Kit strips `/__data.json` before the handle runs, so a page's data request arrives here as the page's own path and is as public as the page.
+const isPublic = (p: string) => PUBLIC_ROUTES.has(p);
 
-/** The optional-session route a path names, its data request included; null for any other. */
-const optionalRoute = (p: string): string | null => {
-  const route = p.endsWith(DATA) ? p.slice(0, -DATA.length) : p;
-  return OPTIONAL_SESSION_ROUTES.has(route) ? route : null;
-};
+/** The optional-session route a path names, its data request included (Kit has stripped the suffix); null for any other. */
+const optionalRoute = (p: string): string | null => (OPTIONAL_SESSION_ROUTES.has(p) ? p : null);
 
 const SETUP_PATH = '/settings/second-step';
-const SETUP_PATHS = new Set([SETUP_PATH, `${SETUP_PATH}/__data.json`]);
 
 // POLY-129 R3, seceng S7: every /api/v1 route but health answers in JSON, and a changing request comes from this origin as JSON.
 // The route id counts as well as the path: Kit routes on the decoded path, so an encoded spelling reaches a route too.
@@ -95,7 +90,7 @@ export const handle: Handle = async ({ event, resolve }) => {
       transformPageChunk: ({ html }) => html.replace('%poly.theme%', look).replace('%poly.sidebar%', sidebar),
     });
   const page = () => render();
-  // R10: a signed-in page or its __data.json is never storable, so a page that mounts the set-up dialog cannot come back from a cache.
+  // R10: a signed-in page or its data request is never storable, so a page that mounts the set-up dialog cannot come back from a cache.
   const signedInPage = async () => {
     const res = await render();
     res.headers.set('cache-control', 'no-store');
@@ -113,8 +108,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   };
   if (!optional && isPublic(pathname)) return page();
 
-  // A __data.json path is a page's data request, never an API call: Kit runs no endpoint for one.
-  const api = !pathname.endsWith(DATA) && (isApi(pathname) || isApi(event.route?.id ?? ''));
+  const api = isApi(pathname) || isApi(event.route?.id ?? '');
   if (api) {
     const refused = refuseChange(event.request, event.url.origin);
     if (refused) return refused;
@@ -146,9 +140,9 @@ export const handle: Handle = async ({ event, resolve }) => {
     throw e;
   }
   // The sign-in gate (POLY-89 R5, POLY-150 R1.3): while the database says a second step is required, every page redirects to the Settings panel
-  // (where the set-up dialog opens, and returns to `next` after Finish, P2) except exactly two paths: that page and its __data.json. Never a prefix: the rest of /settings stays gated.
+  // (where the set-up dialog opens, and returns to `next` after Finish, P2) except exactly that page (its data request arrives as the same path). Never a prefix: the rest of /settings stays gated.
   if (entered.secondStepRequired && api) return refuse(403, 'second_step_required');
-  if (entered.secondStepRequired && !SETUP_PATHS.has(pathname)) {
+  if (entered.secondStepRequired && pathname !== SETUP_PATH) {
     const next = optional ?? safeNext(pathname + search);
     const res = new Response(null, { status: 303, headers: { location: `${SETUP_PATH}?${new URLSearchParams({ setup: '1', next })}` } });
     return optional ? guarded(res) : res;
