@@ -17,6 +17,7 @@ const row = (over: Partial<MatrixRow>): MatrixRow => ({
 // POLY-64 adds read-raw-payload, upload-csv-ofx, link-connection and map-linked-account (provider_account); unlink-connection and relink-token wait on functions POLY-194 builds (K16).
 const ACTIVE_AFTER_POLY_107 = ['audit-event-read', 'co-owner-remove-demote', 'entity-metadata', 'journal-chain-read', 'journal-counter-read','link-connection', 'map-linked-account', 'member-remove-demote-self', 'membership-invite-raise', 'post-split-group-correct', 'read-membership-list', 'read-raw-payload', 'upload-csv-ofx',
   'read-drafts-rules', 'draft-write', 'chart-rules-edit', // POLY-191 addendum 12
+  'export-books', 'recheck-books', // POLY-110 (seceng A8 as amended): active with a probe
 ].sort();
 
 beforeAll(() => {
@@ -32,7 +33,7 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
   });
 
   // Mutation: any of the five rows' probe set back to null, or a typo in one of its table names, turns this red.
-  it('exactly the fifteen rows of POLY-62, POLY-107, POLY-64 and POLY-191 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
+  it('exactly the seventeen rows of POLY-62, POLY-107, POLY-64, POLY-191 and POLY-110 are active, and none lacks a probe; founder-transfer waits for its function (its column does not exist yet)', () => {
     const { rows } = loadMatrix();
     const { active, inactive, unresolved } = activeRows(db, rows);
     console.info(`permission matrix: ${active.length} active, ${inactive.length} inactive of ${rows.length}`);
@@ -96,13 +97,13 @@ describe('the §4.2.1 matrix data (criterion 10)', () => {
 
   // POLY-64 (seceng, security-review.md "The fresh probe flag"): `fresh` holds step-up constant for a probe, so it may only appear on a row whose note
   // names step-up. Otherwise it would quietly make a probe pass on a row that should not need one, or mask a missing step-up requirement.
-  it('the active rows carrying a fresh probe are exactly [link-connection], all naming step-up  [red if: fresh is put on another row, or a step-up row loses it]', () => {
+  it('the active rows carrying a fresh probe are exactly [link-connection, export-books], all naming step-up  [red if: fresh is put on another row, or a step-up row loses it]', () => {
     const { rows } = loadMatrix();
     const { active } = activeRows(db, rows);
     const withFresh = active.filter((r) => (r.probe ?? []).some((p) => p.fresh === true)).map((r) => r.id).sort();
     const stepUp = active.filter((r) => /step-up/.test(r.note ?? '')).map((r) => r.id).sort();
     expect(stepUp, 'every fresh row names step-up in its note').toEqual(expect.arrayContaining(withFresh));
-    expect(withFresh).toEqual(['link-connection']);
+    expect(withFresh).toEqual(['export-books', 'link-connection']);
   });
 
   it('canary: a row whose table exists but has no probe fails activation; with a probe it passes; a missing table, a missing function or db:false stays inactive', () => {
