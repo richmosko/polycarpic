@@ -187,8 +187,9 @@ A claim tagged **(unmeasured)** names the test that measures it, and does not ga
 ## R7 The re-check request
 - **Route:** `POST /api/v1/entities/[id]/export/recheck`.
 - **Browser:** reads the file's first line (`File.slice`, at most 4 KiB, up to the first LF) and posts that object alone. No other byte of the file leaves the machine.
-  - A file with no LF in its first 4 KiB shows `#check-too-large` ("doesn't start like an export"), with no request sent. A first line that is not JSON shows `#check-unreadable`, also with no request.
-  - The file's own size is never limited, because only its first line is read. The server's `413` maps to `#check-too-large` too.
+  - A file with no LF in its first 4 KiB, or a first line that is not JSON, shows `#check-unreadable` with no request sent.
+  - The file's own size is never limited, because only its first line is read.
+  - The server still answers `413 too_large` and `400 invalid` as S19 and A9 require. The page maps both to `#check-unreadable`.
 - **Server, in order:**
   1. Body cap of 4 KiB, from `Content-Length` and a counting reader both → `413 too_large`.
   2. The zod schema of R2's header, at depth ≤ 3. An unknown `format_version`, a `journal_number` that is not a positive integer string, an `entry_hash` that is not 64 lowercase hex, or an unknown `alg_version` → `400 invalid`.
@@ -209,7 +210,7 @@ A claim tagged **(unmeasured)** names the test that measures it, and does not ga
 ## R8 Page reads (design points 8, 9, 12)
 - **Receipt:** `@poly/ledger` `lastExport(tx, entityId)` reads the latest visible `export.completed` row (S18). It returns `{at, actorUserId, fileName, sha256, bytes, head|null}`, with the file name rebuilt from the entity id and `at` (A6).
 - **Card:**
-  - three named rows, as drawn, each tied to its table: Accounts (`ledger_account`), Journal entries (`journal_entry`), Raw imports (`raw_transaction`);
+  - four named rows, each tied to its table: Accounts (`ledger_account`), Journal entries (`journal_entry`), Raw imports (`raw_transaction`), Drafts (`draft`);
   - "N records in all", over the derived list;
   - Lots and Attachments rows appear only when their tables join the list.
   - These are current counts, read at page load under RLS.
@@ -264,9 +265,14 @@ A claim tagged **(unmeasured)** names the test that measures it, and does not ga
 | qa-engineer | The seam and the red tests (R9, S's red-first table, the list below). `matrix.test.ts` (A8 as amended). `drill-trigger-list.test.ts` only if its fixture needs it. `DB_AREAS` entries for each new `tests/db` file. The suite-time delta, R4's concurrency measurement, and C3's time and peak memory at the largest fixture. | `tests/**`, `apps/web/src/**/*.test.ts`, `packages/*/src/**/*.test.ts` |
 | devops-engineer | Not needed. The `restore-lib.sh` change is a list edit held by its test. The db job ran 660 s of its 900 s cap (run 48109229417); devops joins if it passes 720 s. | — |
 
-**Paths to widen on POLY-110** before the sub-issues are filed: `infra/backup/restore-lib.sh`, `apps/worker/src/jobs/mail.ts` (plus its test), and `packages/mail/**`.
+**Paths:** the lead widens POLY-110 to `infra/backup/**`, `apps/worker/**` and `packages/mail/**` when filing the build sub-issues.
 
 ## R11 Drawn states → route and data source (design 5bd27f15)
+The base is 5bd27f15 plus three changes the lead picked and sent to the designer:
+1. `#check-too-large` comes out; its cases render `#check-unreadable`.
+2. The card gets a Drafts row and no Lots row.
+3. The file name carries the full entity UUID (R2).
+
 | State (`export.html#…`) | Route | Data source / trigger |
 |---|---|---|
 | `#reached-from` | `SettingsNav`; General Ledger More menu (`TopBar` `more` snippet) | Shown only if the caller's role on the current entity is `owner` (the shell's entity list) |
@@ -289,8 +295,7 @@ A claim tagged **(unmeasured)** names the test that measures it, and does not ga
 | `#check-not-reached` | `→ 200 {result:'not_reached', journal_number: current link count}` | `recheck_export` |
 | `#check-no-head` | `→ 200 {result:'no_head'}` | the header's `head: null` |
 | `#check-other` | `→ 200 {result:'not_this_entity'}` | the route id ≠ `header.entity.id`, decided before the definer |
-| `#check-too-large` | no request (no LF in 4 KiB), or `413 too_large` | browser read; server body cap |
-| `#check-unreadable` | no request (not JSON), or `400 invalid` | browser parse; server zod schema |
+| `#check-unreadable` | no request (no LF in 4 KiB, or not JSON), or `413 too_large`, or `400 invalid` | browser read and parse; server body cap and zod schema |
 | `#not-found` | `GET /settings/export?entity=` → `error(404)` | R8 owner check; the API answers `404 not_found` via `begin_export`'s S1 order |
 | `#no-mfa` | `POST …/export` → `403 step_up_required` for a user with no method | The page knows the user has no method from the shell's session data, and opens set-up (S2) |
 | `#locked`, `#locked-all` | page load | the shell's locked state (POLY-166). A locked entity is absent from the list, so it gets `#not-found` |
