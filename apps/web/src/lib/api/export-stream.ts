@@ -11,10 +11,10 @@ export interface ExportLimits {
   maxBytes: number;
   /** One wall clock from begin to COMMIT, milliseconds (C3.1, unmeasured). */
   deadlineMs: number;
-  /** Exports at once in this process (C3.3, unmeasured). */
+  /** Exports at once in this process (C3.3). One: an export holds about twice its file in memory (measured, arch-verdict M1), so two at the 64 MiB cap are about 280 MiB more than staging's 384m web container has; the on-box measurement is POLY-189. */
   concurrent: number;
 }
-export const EXPORT_LIMITS: ExportLimits = { maxBytes: 64 * 1024 * 1024, deadlineMs: 120_000, concurrent: 2 };
+export const EXPORT_LIMITS: ExportLimits = { maxBytes: 64 * 1024 * 1024, deadlineMs: 120_000, concurrent: 1 };
 
 let running = 0;
 /** In flight in this process, for the tests. */
