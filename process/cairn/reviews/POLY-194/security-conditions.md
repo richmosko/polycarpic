@@ -12,7 +12,7 @@ Each condition is testable. "Refused 42501 'x'" means SQLSTATE and message text,
 Mechanisms named here are what I expect; where a line says **predicate**, the architect may choose the mechanism, and the test pins the predicate.
 
 Agreed forms: Q1 (a), a `connection_revoke` job with the grant narrowed to it; Q2 tombstone in place, imported rows kept.
-Reconciled with the architect's ruling `ruling.md` @ e4b0cf99: names follow the ruling (`linked`, `app.finish_unlink`, `connection.unlinked`, `app.connection_request`). Where the ruling is silent a condition here is an addendum; the one crossing is N11 (§7).
+Reconciled with the architect's ruling `ruling.md` @ e4b0cf99: names follow the ruling (`linked`, `app.finish_unlink`, `connection.unlinked`, `app.connection_request`). Where the ruling is silent a condition here is an addendum. N11 was the one crossing; the lead picked refuse-now.
 
 ## 1. Who may do what (routes and database)
 
@@ -29,7 +29,7 @@ Reconciled with the architect's ruling `ruling.md` @ e4b0cf99: names follow the 
 - **N8 One id, three places.** `linkFake(tx, scope, recipient, provider)` inserts `provider_connection.provider = provider`, inserts that adapter's accounts (`personaAccounts(PERSONAS[id])` for a persona, `FAKE_ACCOUNTS` for `fake`), and seals the grant with `provider: provider` in the binding. Tests through the route, for persona 1: the row's provider is `fake-persona-1`; the account refs equal the persona's refs exactly; opening the sealed grant with binding provider `fake` throws `BindingInvalid`; one `import_poll` run on the new connection lands rows. The function's `provider` parameter type is the registry's id union, not `string` (seam type in `packages/import/tests/types/seam.ts`).
 - **N9 No credential on any fake-family connection.** The `provider_connection_no_credential_check` constraint is widened by prefix, not by list: `(source_type NOT IN ('file','manual') AND provider <> 'fake' AND provider NOT LIKE 'fake-%') OR enc IS NULL`. Test as poly_app (step-up fresh): INSERT with provider `fake-persona-1` and the four sealed columns non-null is refused 23514 on `provider_connection_no_credential_check`. The same insert with provider `fake-unregistered` is refused the same way. Positive case: `fake-persona-1` with the four sealed columns NULL inserts.
 - **N10 The `fake` prefix is reserved for in-process adapters.** `adapterFor` resolves `fake` and `fake-*` only to the fake or persona adapters, and an unregistered `fake-*` id throws; it never falls through to a network adapter. The rule goes in a comment at `adapterFor`. A future real adapter whose id matches `^fake(-|$)` fails a unit test that walks the registry.
-- **N11 No fake-family link in production (crossed with the ruling's S2, see §7).** With `APP_ENV=production`, the link route refuses `fake` and every persona id with 400 `invalid_body`, the same answer as an unknown id. Reason: a persona link writes made-up transactions into books other members rely on (new threat T-110). Staging and development accept them. Test: route test with the config's `APP_ENV` set to production. The poll path is unchanged, so connections already linked keep their behaviour.
+- **N11 No fake-family link in production (the lead's pick).** With `APP_ENV=production` (values `development`, `staging`, `production`; `packages/config/src/check.ts:86`), the link route refuses `fake` and every persona id with 400 `invalid_body`, the same answer and body as an unknown id, before the limit is counted and with nothing written. The enforcing check is on the server; the page's list is not the control. The GET's `providers` list omits every fake-family id in production, so the page draws no control for a refused link, and `canLink` is false when that list is empty. Reason: a persona link writes made-up transactions into books other members rely on (T-110), and unlink keeps them. Staging (`APP_ENV=staging`, `infra/compose/staging.yml`) and development accept them. Tests: with `APP_ENV=production`, POST `{provider:'fake'}` and `{provider:'fake-persona-1'}` each give 400 `invalid_body` and no row; the GET's `providers` is `[]`. Positive case: with `APP_ENV=staging` the same POST gives 201. The poll path is unchanged, so connections already linked keep their behaviour.
 
 ## 3. `created_xid` and the column grants (part A, carried from POLY-64)
 
@@ -71,7 +71,7 @@ States are `linked → unlinking → unlinked`, one-way.
 ## 7. Against the ruling's open points
 
 - **S1 (job kind on the worker's import policies): not needed.** Under a `connection_revoke` marker the worker has the same scope `import_poll` had on the same connection minutes earlier, so the term would close no new reach. The guard that matters is N17: no poll enters after the unlink.
-- **S2 / N11 (fake-family links in production): crossed.** Architect: defer to POLY-77. seceng: refuse now, because a persona link on a production box writes made-up transactions into books other members rely on, unlink keeps them, and there is no delete path. The cost is one `APP_ENV` check in the link route and one route test. Brought to the lead to pick once.
+- **S2 / N11 (fake-family links in production): refused now, the lead's pick.** Form in N11.
 - **S3 (mapping on a tombstone's accounts): agreed**, as N28.
 
 ## Not here
