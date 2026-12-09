@@ -26,6 +26,38 @@ export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promi
 }
 
 /**
+ * A JSON body of at most `maxBytes`, checked twice: from Content-Length, and by counting the bytes as they are read (POLY-110 S19). Over the cap
+ * is 413 `too_large`, before the rest is read; a body that is not JSON or not that shape is 400 `invalid`.
+ */
+export async function readCappedBody<T>(request: Request, schema: z.ZodType<T>, maxBytes: number): Promise<T> {
+  const declared = request.headers.get('content-length');
+  if (declared !== null && Number(declared) > maxBytes) throw new HttpError(413, 'too_large');
+  const reader = request.body?.getReader();
+  if (!reader) throw new HttpError(400, 'invalid');
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new HttpError(413, 'too_large');
+    }
+    parts.push(value);
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(Buffer.concat(parts).toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'invalid');
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) throw new HttpError(400, 'invalid');
+  return parsed.data;
+}
+
+/**
  * Runs a route with the request's handle. hooks.server.ts has already refused a request with none; this answers the same if a route
  * is reached without it, or the session dies before the route's own transaction. A refusal is answered; anything else is thrown (500).
  */

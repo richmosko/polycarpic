@@ -179,10 +179,34 @@ export const ERROR_CODES = [
   'rule_not_possible',
   'rule_limit_reached',
   'rule_exists',
+  'export_too_large',
+  'too_large',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
 export const errorBody = z.strictObject({ code: z.enum(ERROR_CODES) });
+
+// The export (POLY-110 R2, R7). The re-check's body is the file's header line and nothing else of the file. Every field is bounded; `entity.name`
+// is accepted and dropped (RV3.2): it is never passed to the database, logged or echoed.
+const exportHash = z.string().regex(/^[0-9a-f]{64}$/);
+const exportTableName = z.string().regex(/^[a-z_]{1,30}\.[a-z_]{1,50}$/);
+export const recheckBody = z.strictObject({
+  format: z.literal('polycarpic.export'),
+  format_version: z.literal(1),
+  entity: z.strictObject({ id: z.uuid(), type: z.string().max(40), name: z.string().max(1024).optional() }),
+  exported_at: z.string().max(40),
+  marker: z.string().regex(/^[0-9]{1,19}$/),
+  head: z.strictObject({ journal_number: z.string().regex(/^[1-9][0-9]{0,18}$/), entry_hash: exportHash, alg_version: z.literal(1) }).nullable(),
+  head_reason: z.literal('no_posted_entries').nullable(),
+  tables: z.array(exportTableName).max(64),
+  counts: z.record(exportTableName, z.int().min(0)),
+  rows: z.int().min(0),
+});
+export const recheckResult = z.strictObject({
+  result: z.enum(['unchanged', 'changed', 'not_reached', 'no_head', 'not_this_entity']),
+  journal_number: z.string().nullable(),
+  code: z.enum(['entry_unchained', 'chain_orphan', 'number_gap', 'unknown_alg', 'downgrade', 'prev_mismatch', 'hash_mismatch', 'head_differs']).nullable(),
+});
 
 // Import review and posting (POLY-191 ruling §5, Addendum 5). Every body is strict: a rule is asked for by a flag alone (D48), a bank line is
 // never sent, and the server checks the account, the version and the row again.

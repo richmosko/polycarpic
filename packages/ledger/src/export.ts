@@ -7,7 +7,7 @@ import fields from '../chain/fields-v1.json' with { type: 'json' };
 import { exportTables, type ExportTable } from './export-tables.ts';
 import type { ChainHead } from './chain.ts';
 import { head } from './chain.ts';
-import type { ExportCard, ExportHeader, ExportPageData, LastExport, RecheckBody, RecheckResult } from './export-types.ts';
+import type { ExportCard, ExportHeader, ExportPageData, LastExport, RecheckResult } from './export-types.ts';
 
 /** The refusals the route maps to a status: not_found 404, step_up_required 403, too_many 429, export_too_large 422. */
 export type ExportRefusalCode = 'not_found' | 'step_up_required' | 'too_many' | 'export_too_large';
@@ -281,8 +281,9 @@ export async function exportPage(tx: Tx, entityId: string): Promise<ExportPageDa
 }
 
 /** The re-check (R7): the header's entity must be the route's, before the database is asked; the answer holds nothing from the file. */
-export async function recheckExport(tx: Tx, entityId: string, header: RecheckBody): Promise<RecheckResult> {
+export async function recheckExport(tx: Tx, entityId: string, header: { entity: { id: string }; head: { journal_number: string; entry_hash: string } | null }): Promise<RecheckResult> {
   if (header.entity.id.toLowerCase() !== entityId.toLowerCase()) return { result: 'not_this_entity', journal_number: null, code: null };
+  await tx.execute(sql`SELECT pg_catalog.set_config('statement_timeout', '60s', true)`);
   const number = header.head?.journal_number ?? null;
   const hash = header.head?.entry_hash ?? null;
   try {
