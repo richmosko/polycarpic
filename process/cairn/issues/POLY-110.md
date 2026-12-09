@@ -6,7 +6,7 @@ milestone: POLY-M2
 parent: null
 blocked_by: [POLY-109, POLY-89, POLY-150, POLY-151, POLY-166]
 assignee: null
-paths: [packages/ledger/**, packages/tenancy/**, packages/db/**, packages/auth/**, apps/web/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-110/**, .github/workflows/**, infra/ci/**, infra/postgres/gate-check.sql, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**]
+paths: [packages/ledger/**, packages/tenancy/**, packages/db/**, packages/auth/**, packages/mail/**, apps/web/**, apps/worker/**, tests/**, layers.json, eslint.config.js, apps/*/package.json, packages/*/package.json, pnpm-lock.yaml, package.json, pnpm-workspace.yaml, .gitignore, process/cairn/reviews/POLY-110/**, .github/workflows/**, infra/ci/**, infra/backup/**, infra/postgres/gate-check.sql, scripts/layers/**, docs/ARCH/**, docs/SECURITY/**, docs/DESIGN/**]
 labels: [ledger, security]
 priority: P1
 pr: null
