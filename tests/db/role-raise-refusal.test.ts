@@ -419,11 +419,53 @@ describe('AD(a) poly_govern reads only the marker user\'s own membership rows', 
   });
 });
 
+describe('AD(a) Addendum H2: the owners of an entity poly_govern began exporting in this transaction', () => {
+  const READ = 'SELECT entity_id, user_id, role FROM public.membership WHERE entity_id = $1';
+  const BEGUN = 'INSERT INTO app.export_begun (xid, user_id, for_entity, marker) VALUES (pg_current_xact_id(), $1, $2, 0)';
+  const byUser = (r: { user_id: string }[]) => [...r].sort((x, y) => (x.user_id < y.user_id ? -1 : 1));
+  const entityWithSeats = () => {
+    const b = business(db); // b.owner is U, who owns E
+    const co = newUser(db).id, viewer = newUser(db).id, manager = newUser(db).id;
+    seat(db, b.entity, co, 'owner'); seat(db, b.entity, viewer, 'viewer'); seat(db, b.entity, manager, 'manager');
+    return { ...b, co, viewer, manager };
+  };
+  it('H2.1: marker U (an owner of E) with an export of E begun in this transaction reads U\'s own rows plus E\'s owner rows, and no viewer or manager row [red on the as-built USING (role = owner) with no export bound is case 2 and 3; red on a policy without the owner bound: the viewer and manager rows appear]', async () => {
+    const e = entityWithSeats();
+    const got = await govern(e.owner, async (q) => { await q(BEGUN, [e.owner, e.entity]); return (await q(READ, [e.entity])).rows; });
+    expect(byUser(got)).toEqual(byUser([{ entity_id: e.entity, user_id: e.owner, role: 'owner' }, { entity_id: e.entity, user_id: e.co, role: 'owner' }]));
+  });
+  it('H2.2: in that same transaction a read for another entity F, where U is no member, returns no row [red if: the policy is not bound to the entity begun]', async () => {
+    const e = entityWithSeats();
+    const f = business(db);
+    const got = await govern(e.owner, async (q) => { await q(BEGUN, [e.owner, e.entity]); return (await q(READ, [f.entity])).rows; });
+    expect(got).toEqual([]);
+  });
+  it('H2.3: an export_begun row for E under another xid does not widen the read: marker U reads U\'s own rows only (the row is planted in this rolled-back transaction, I6) [red if: the policy is not bound to this transaction\'s xid]', async () => {
+    const e = entityWithSeats();
+    const got = await govern(e.owner, async (q) => {
+      await q(`INSERT INTO app.export_begun (xid, user_id, for_entity, marker) VALUES (((pg_current_xact_id()::text::bigint) + 1000)::text::xid8, $1, $2, 0)`, [e.owner, e.entity]);
+      expect(Number((await q('SELECT count(*) AS n FROM app.export_begun WHERE for_entity = $1', [e.entity])).rows[0].n), 'the planted row is there').toBe(1);
+      return (await q(READ, [e.entity])).rows;
+    });
+    expect(got).toEqual([{ entity_id: e.entity, user_id: e.owner, role: 'owner' }]);
+  });
+  it('H2.4: a row begun by another user for E does not admit the marker user\'s read of the owners [red if: the policy omits b.user_id = app.current_user_id()]', async () => {
+    const e = entityWithSeats();
+    const got = await govern(e.viewer, async (q) => { await q(BEGUN, [e.owner, e.entity]); return (await q(READ, [e.entity])).rows; });
+    expect(got).toEqual([{ entity_id: e.entity, user_id: e.viewer, role: 'viewer' }]);
+  });
+});
+
 describe('AD(c) the catalog of poly_govern\'s reach on membership', () => {
-  it('AD(c): exactly one policy lets poly_govern read membership, bound to the marker user [red if: a second read policy exists, or its predicate is wider]', () => {
-    expect(must(`SELECT cmd, permissive, roles::text, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'membership'
-      AND cmd IN ('SELECT', 'ALL') AND ('poly_govern' = ANY (roles) OR 'public' = ANY (roles))`, db).rows)
-      .toEqual([['SELECT', 'PERMISSIVE', '{poly_govern}', '(user_id = app.current_user_id())']]);
+  it('AD(c): exactly two policies let poly_govern read membership: its own rows, and the owners of an entity it began exporting in this transaction [red if: a third read policy exists, or either predicate is wider]', () => {
+    const rows = must(`SELECT policyname, cmd, permissive, roles::text, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'membership'
+      AND cmd IN ('SELECT', 'ALL') AND ('poly_govern' = ANY (roles) OR 'public' = ANY (roles)) ORDER BY policyname`, db).rows;
+    expect(rows.map((r) => r.slice(0, 4))).toEqual([
+      ['membership_govern_export_owners', 'SELECT', 'PERMISSIVE', '{poly_govern}'],
+      ['membership_govern_own_read', 'SELECT', 'PERMISSIVE', '{poly_govern}'],
+    ]);
+    for (const part of ["(role = 'owner'::text)", 'app.export_begun', 'pg_current_xact_id_if_assigned()', 'membership.entity_id', 'app.current_user_id()']) expect(rows[0]![4], `qual contains ${part}`).toContain(part);
+    expect(rows[1]![4]).toBe('(user_id = app.current_user_id())');
   });
   it('AD(c): the column privileges are exactly SELECT (entity_id, user_id, role), UPDATE (role) and INSERT [red if: a grant is wider, table-wide or missing]', () => {
     const held = (priv: string) => must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.membership'::regclass AND attnum > 0 AND NOT attisdropped

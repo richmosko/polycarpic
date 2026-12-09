@@ -30,6 +30,9 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/drafts/post-selected', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/drafts/post-selected/+server.ts')),
   route('/api/v1/entities/[id]/drafts/[rawTransactionId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/drafts/[rawTransactionId]/+server.ts')),
   route('/api/v1/entities/[id]/rules/[ruleId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/rules/[ruleId]/+server.ts')),
+  // POLY-110: export and re-check (arch-ruling R6, R7).
+  route('/api/v1/entities/[id]/export', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/export/+server.ts')),
+  route('/api/v1/entities/[id]/export/recheck', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/export/recheck/+server.ts')),
   route('/api/v1/invitations/[id]', () =>import('../../../apps/web/src/routes/api/v1/invitations/[id]/+server.ts')),
   route('/api/v1/me/notices', () => import('../../../apps/web/src/routes/api/v1/me/notices/+server.ts')),
   route('/api/v1/me/notices/read', () => import('../../../apps/web/src/routes/api/v1/me/notices/read/+server.ts')),
@@ -54,8 +57,10 @@ export type Opts = {
   raw?: string;
   /** Overrides; a null value removes the header. Changing methods default to a same-origin Origin, a body to application/json. */
   headers?: Record<string, string | null>;
+  /** POLY-110: return the Response with its body unread (`response`), for a test that reads part of a stream or cancels it. */
+  stream?: boolean;
 };
-export type Answer = { status: number; body: any; text: string; headers: Headers };
+export type Answer = { status: number; body: any; text: string; headers: Headers; response?: Response };
 
 const addresses = new Map<string, string>();
 const addressOf = (handle: string): string => {
@@ -106,6 +111,7 @@ export async function api(method: Method, path: string, o: Opts = {}): Promise<A
     const out = await (handleError as unknown as (i: unknown) => unknown)({ error, event, status: 500, message: 'Internal Error', kind: 'unknown' });
     return new Response(JSON.stringify(out), { status: 500, headers: { 'content-type': 'application/json' } });
   });
+  if (o.stream) return { status: res.status, body: undefined, text: '', headers: res.headers, response: res };
   const text = await res.text();
   let body: unknown;
   try { body = text === '' ? null : JSON.parse(text); } catch { body = undefined; }

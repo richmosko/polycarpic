@@ -8,6 +8,8 @@ export const name = '@poly/ledger';
 
 export { journalRefusalGate, LedgerInputError, LedgerRefused, type JournalRefusal, type LedgerInputCode } from './errors.ts';
 export { head, type ChainHead } from './chain.ts';
+export type { ExportHeader, RecheckBody, RecheckCode, RecheckResult, LastExport, ExportCard, ExportCounts, ExportPageData } from './export-types.ts';
+export { EXPORT_CONTENT_TYPE } from './export-types.ts';
 export * from './custodial.ts';
 export * from './reads.ts';
 
@@ -206,3 +208,5 @@ export async function balances(tx: Tx, entityId: string, asOf: string): Promise<
     GROUP BY l.account_id ORDER BY l.account_id`);
   return res.rows.map((r) => ({ accountId: r.account_id, balance: r.balance }));
 }
+export { exportTables, type ExportTable } from './export-tables.ts';
+export { buildExport, completeExport, lastExport, exportPage, recheckExport, ExportRefused, ExportDeadline, type BuiltExport, type BuildOptions, type ExportRefusalCode } from './export.ts';

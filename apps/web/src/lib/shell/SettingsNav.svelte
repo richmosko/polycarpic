@@ -4,10 +4,13 @@
 
   // The Settings section row (DESIGN § Settings landing): two plain links to fixed in-app paths; the current one is marked.
   // On the held set-up page (a pending reset) Sessions would only send the user back, so DESIGN draws Sign-in alone.
+  const owns = $derived(page.data.switcher?.find((e: { id: string }) => e.id === page.data.current)?.role === 'owner');
   const sections = $derived(
     [
       ['Sign-in', '/settings/second-step'],
-      ...(page.data.held ? [] : [['Sessions', '/settings/sessions']])
+      ...(page.data.held ? [] : [['Sessions', '/settings/sessions']]),
+      // POLY-110: Export is for owners of the selected entity only (SECURITY §4.2); the page itself checks again and answers anyone else with Page not found.
+      ...(!page.data.held && owns ? [['Export', '/settings/export']] : [])
     ] as [string, string][]
   );
   const link = 'border-b-2 border-transparent px-0.5 pt-2 pb-2.5 -mb-px text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground';

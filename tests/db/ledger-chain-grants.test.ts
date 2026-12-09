@@ -49,11 +49,14 @@ describe('journal_chain: the exact privileges and policies (H1)', () => {
       ['poly_purge', 'DELETE SELECT'],
       ['poly_verify', 'SELECT'],
     ]);
-    expect(one(`SELECT count(*) FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid = 'public.journal_chain'::regclass`)).toBe('0');
+    // POLY-110 Addendum G3 (RV4): column-level privileges on journal_chain are exactly poly_govern's SELECT on four columns
+    expect(must(`SELECT x.grantee::regrole::text || ' ' || a.attname || ' ' || x.privilege_type FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid = 'public.journal_chain'::regclass ORDER BY 1`, f.db).rows.map((r) => r[0]))
+      .toEqual(['poly_govern alg_version SELECT', 'poly_govern entity_id SELECT', 'poly_govern entry_hash SELECT', 'poly_govern journal_number SELECT']);
   });
-  it('the policies are exactly the six ruled', () => {
+  it('the policies are exactly the seven ruled (the six, and poly_govern\'s select for begin_export, POLY-110 RV4)', () => {
     const got = must(`SELECT policyname, cmd, array_to_string(roles, ',') FROM pg_policies WHERE schemaname = 'public' AND tablename = 'journal_chain' ORDER BY 1`, f.db).rows;
     expect(got).toEqual([
+      ['journal_chain_govern_select', 'SELECT', 'poly_govern'],
       ['journal_chain_journal_insert', 'INSERT', 'poly_journal'],
       ['journal_chain_journal_select', 'SELECT', 'poly_journal'],
       ['journal_chain_purge_delete', 'DELETE', 'poly_purge'],
@@ -124,6 +127,10 @@ describe('append-only for every role (H3)', () => {
       ['journal_chain_05_refuse', 'app.refuse_journal_statement', 'A'],
       ['journal_chain_90_append_only', 'app.refuse_journal_row', 'A'],
       ['journal_chain_91_no_truncate', 'app.refuse_truncate', 'A'],
+      // POLY-110 Addendum G3 (D1): the three write-sequence triggers
+      ['journal_chain_95_write_seq_del', 'app.bump_write_seq', 'A'],
+      ['journal_chain_95_write_seq_ins', 'app.bump_write_seq', 'A'],
+      ['journal_chain_95_write_seq_upd', 'app.bump_write_seq', 'A'],
     ]);
   });
 });
@@ -196,6 +203,7 @@ describe('poly_verify holds exactly its ruled grants', () => {
   const ins = (o: string) => `poly_verify column ${o} [INSERT]`;
   const WANT = [
     ...['journal_entry', 'journal_line', 'journal_chain', 'entity_journal_counter'].map((t) => `poly_verify table public.${t} [SELECT]`),
+    'poly_verify table app.tx_identity [SELECT]', // POLY-110 J1: recheck_export reads its own transaction's marker (the policy's own-xid predicate is pinned in 07_identity_marker)
     ...['id', 'name', 'purged_at'].map((c) => sel(`public.entity.${c}`)),
     ...['entity_id', 'user_id', 'role'].map((c) => sel(`public.membership.${c}`)),
     ...['id', 'email'].map((c) => sel(`public.user.${c}`)),
@@ -214,7 +222,7 @@ describe('poly_verify holds exactly its ruled grants', () => {
     expect(must(`SELECT rolcanlogin::text, rolbypassrls::text, rolsuper::text, rolcreaterole::text, rolcreatedb::text FROM pg_roles WHERE rolname = 'poly_verify'`, f.db).rows).toEqual([['false', 'false', 'false', 'false', 'false']]);
     expect(one(`SELECT count(*) FROM pg_auth_members WHERE member = 'poly_verify'::regrole`)).toBe('0');
     expect(one(`SELECT count(*) FROM pg_class WHERE relowner = 'poly_verify'::regrole`)).toBe('0');
-    expect(must(`SELECT oid::regprocedure::text FROM pg_proc WHERE proowner = 'poly_verify'::regrole ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['app.verify_chain(uuid)', 'app.verify_targets()']);
+    expect(must(`SELECT oid::regprocedure::text FROM pg_proc WHERE proowner = 'poly_verify'::regrole ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['app.recheck_export(uuid,bigint,text)', 'app.verify_chain(uuid)', 'app.verify_targets()']); // POLY-110 G3: + recheck_export
   });
 });
 

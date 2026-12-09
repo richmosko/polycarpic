@@ -171,6 +171,15 @@ describe('verify-v1.sql', () => {
     const file = FILE();
     expect([file, `${file}\n`]).toContain(embedded);
   });
+  it('app.recheck_export embeds the same file byte for byte between its two markers (V1)  [red: one space added in the 0044 copy]', () => {
+    const def = must(`SELECT replace(encode(convert_to(pg_get_functiondef('app.recheck_export(uuid,bigint,text)'::regprocedure), 'UTF8'), 'base64'), E'\\n', '')`, db).rows[0]![0]!;
+    const body = Buffer.from(def, 'base64').toString('utf8');
+    expect(body.split(BEGIN)).toHaveLength(2);
+    expect(body.split(END)).toHaveLength(2);
+    const embedded = body.slice(body.indexOf(BEGIN) + BEGIN.length, body.indexOf(END));
+    const file = FILE();
+    expect([file, `${file}\n`]).toContain(embedded);
+  });
   it('it is one SELECT with one parameter, no semicolon, no app. function, and reads the five ruled tables only', () => {
     const code = FILE().replace(/--[^\n]*/g, '').trim();
     expect(code).not.toContain(';');

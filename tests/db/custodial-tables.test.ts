@@ -76,7 +76,9 @@ describe('the table (0035)', () => {
   // Mutant: a trigger left ordinary (O) instead of ENABLE ALWAYS, or a missing one.
   it('has the three ENABLE ALWAYS guards (statement refuse, row refuse, truncate refuse)', () => {
     expect(sup(`SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = '${T}'::regclass AND NOT tgisinternal ORDER BY 1`).rows)
-      .toEqual([['custodial_account_05_refuse', 'A'], ['custodial_account_90_append_only', 'A'], ['custodial_account_91_no_truncate', 'A']]);
+      // POLY-110 Addendum G3: + the three write-sequence triggers (D1), each ENABLE ALWAYS
+      .toEqual([['custodial_account_05_refuse', 'A'], ['custodial_account_90_append_only', 'A'], ['custodial_account_91_no_truncate', 'A'],
+        ['custodial_account_95_write_seq_del', 'A'], ['custodial_account_95_write_seq_ins', 'A'], ['custodial_account_95_write_seq_upd', 'A']]);
   });
 });
 

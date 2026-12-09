@@ -39,7 +39,7 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
   });
   it('the list and the ENABLE ALWAYS triggers of public and app are the same set', () => {
     expect(gaps()).toEqual({ notInList: [], notInCatalog: [] });
-    expect(listed()).toHaveLength(56);
+    expect(listed()).toHaveLength(100);
   });
   it('it holds the five chain triggers, the import and posting guards, and the one app trigger', () => {
     expect(listed()).toEqual(expect.arrayContaining([

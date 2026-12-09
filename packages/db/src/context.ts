@@ -133,7 +133,7 @@ export function clientOf(tx: Tx): pg.PoolClient {
   return c;
 }
 
-async function inTransaction<T>(kind: Kind, getPool: () => pg.Pool, setup: (client: pg.PoolClient, store: Store) => Promise<void>, fn: (tx: Tx) => Promise<T>): Promise<T> {
+async function inTransaction<T>(kind: Kind, getPool: () => pg.Pool, setup: (client: pg.PoolClient, store: Store) => Promise<void>, fn: (tx: Tx) => Promise<T>, begin = 'BEGIN'): Promise<T> {
   const outer = active.getStore();
   if (outer?.live) throw new NestedContextError(kind, outer.kind);
   const client = await getPool().connect();
@@ -151,7 +151,7 @@ async function inTransaction<T>(kind: Kind, getPool: () => pg.Pool, setup: (clie
   const broken = { failed: false, error: undefined as unknown };
   try {
     return await active.run(store, async () => {
-      await client.query('BEGIN');
+      await client.query(begin);
       try {
         // A NodePgTransaction, not drizzle(client): the database object's transaction() issues its own BEGIN and, on a throw, a
         // ROLLBACK of the whole real transaction, which would end the marked transaction. The transaction object's is a savepoint.
@@ -202,8 +202,9 @@ async function inTransaction<T>(kind: Kind, getPool: () => pg.Pool, setup: (clie
  * A signed-in web request (POLY-153 R7.1): the cookie's plain handle goes to app.enter_session, which hashes it and writes the marker.
  * The setup is that one statement; the row is the shell fn receives. A refusal is NoLiveSession.
  */
-export async function withSession<T>(handle: string, fn: (tx: Tx, shell: SessionShell) => Promise<T>): Promise<T> {
+export async function withSession<T>(handle: string, fn: (tx: Tx, shell: SessionShell) => Promise<T>, options?: SessionOptions): Promise<T> {
   if (typeof handle !== 'string') throw new TypeError('withSession: handle is required');
+  if (options !== undefined && options.isolation !== 'repeatable read') throw new TypeError('withSession: isolation must be "repeatable read"');
   let shell: SessionShell | undefined;
   return inTransaction('withSession', appPool, async (c, store) => {
     let res: pg.QueryResult;
@@ -217,7 +218,11 @@ export async function withSession<T>(handle: string, fn: (tx: Tx, shell: Session
     const row = res.rows[0] as { xid?: unknown; user_id: string; session_id: string; name: string | null; image: string | null; expires_at: Date | string } | undefined;
     store.marked = markedOf(row?.xid);
     shell = { userId: row!.user_id, sessionId: row!.session_id, name: row!.name, image: row!.image, expiresAt: new Date(row!.expires_at) };
-  }, (tx) => fn(tx, shell!));
+  }, (tx) => fn(tx, shell!), options ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN');
+}
+/** The one option (POLY-110 R6): the transaction's isolation, set in the BEGIN text, because Postgres refuses SET TRANSACTION after the first query. */
+export interface SessionOptions {
+  isolation: 'repeatable read';
 }
 
 /**

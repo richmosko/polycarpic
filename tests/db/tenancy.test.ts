@@ -28,6 +28,8 @@ const raw = (tx: any, text: string, p?: unknown[]) => auth.clientOf(tx).query(te
 const tenant = (uid: string, fn: (tx: any) => Promise<any>) => tenantBy(m, db, SID)(uid, fn);
 const free = (fn: (tx: any) => Promise<any>) => auth.withContextFreeTx(fn);
 // POLY-64 RC13: a matrix probe flagged `fresh` runs in a session that has passed a step-up, as the link route's own caller has.
+// POLY-110 Addendum G: a definer row (begin_export) refuses anything but a snapshot, so its probe starts REPEATABLE READ, stepped up.
+const tenantSnapshot = (uid: string, fn: (tx: any) => Promise<any>) => m.withSession(sessionWithHandle(db, uid, { fresh: true }).handle, fn, { isolation: 'repeatable read' });
 const tenantFresh = (uid: string, fn: (tx: any) => Promise<any>) => m.withSession(sessionWithHandle(db, uid, { fresh: true }).handle, fn);
 // POLY-152: the context-free kind runs as poly_auth, which holds no has_role / visible_entities / owner_count (R2). The no-identity read of those
 // definers is asked of poly_app itself: a plain connection, in a transaction, with no marker.
@@ -463,7 +465,7 @@ describe('the §4.2.1 matrix rows for these tables (criterion 6), probed as four
     for (const r of active) {
       const entries = runnableEntries(db, r);
       if (entries.length === 0) bad.push(`${r.id}: active and empty`);
-      for (const p of entries) bad.push(...(await checkProbe(db, r, p, fx(), (a: Actor, sql: string) => runAs(p.fresh ? tenantFresh : tenant, raw, fx(), a, sql))));
+      for (const p of entries) bad.push(...(await checkProbe(db, r, p, fx(), (a: Actor, sql: string) => runAs(r.definer ? tenantSnapshot : p.fresh ? tenantFresh : tenant, raw, fx(), a, sql))));
     }
     return { active, bad };
   };

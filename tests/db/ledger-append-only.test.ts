@@ -130,7 +130,8 @@ describe('catalog pins on the append-only triggers (security-conditions section 
       WHERE t.tgrelid = 'public.${t}'::regclass AND NOT t.tgisinternal AND (t.tgtype & (8 | 16 | 32)) <> 0
       ORDER BY t.tgtype`, f.db).rows;
     // statement UPDATE|DELETE (26), row UPDATE|DELETE (27), statement TRUNCATE (34)
-    expect(r.map((x) => x.join(','))).toEqual(['0,2,8,16,0,A,f', '1,2,8,16,0,A,f', '0,2,0,0,32,A,f']);
+    // POLY-110 Addendum G3: + the two write-sequence triggers this filter now sees (AFTER, STATEMENT, DELETE 8 / UPDATE 16, ENABLE ALWAYS, bump_write_seq is SECURITY DEFINER); the INSERT one has none of the filtered bits
+    expect(r.map((x) => x.join(','))).toEqual(['0,0,8,0,0,A,t', '0,0,0,16,0,A,t', '0,2,8,16,0,A,f', '1,2,8,16,0,A,f', '0,2,0,0,32,A,f']);
   });
   it('the counter holds a BEFORE TRUNCATE and a BEFORE DELETE refusal, both ENABLE ALWAYS', () => {
     const r = must(`SELECT (t.tgtype & 8), (t.tgtype & 32), t.tgenabled FROM pg_trigger t WHERE t.tgrelid = 'public.entity_journal_counter'::regclass

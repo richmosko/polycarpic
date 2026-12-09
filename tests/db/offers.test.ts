@@ -810,7 +810,7 @@ describe('grants: every invitation write goes through a definer', () => {
     expect(got).toEqual([
       row('accept_offer', 'poly_govern', 'poly_app'), row('arm_invitation', 'poly_govern', 'poly_worker'), row('decline_offer', 'poly_govern', 'poly_app'),
       row('entity_invitations', 'poly_govern', 'poly_app'), row('issue_invitation', 'poly_govern', 'poly_app'), row('issue_offer', 'poly_govern', 'poly_app'),
-      row('member_role', 'poly_authz', 'poly_govern'), row('my_notices', 'poly_govern', 'poly_app'), row('my_offer_by_token', 'poly_govern', 'poly_app'), row('my_offers', 'poly_govern', 'poly_app'),
+      row('member_role', 'poly_authz', 'poly_govern,poly_verify'), row('my_notices', 'poly_govern', 'poly_app'), row('my_offer_by_token', 'poly_govern', 'poly_app'), row('my_offers', 'poly_govern', 'poly_app'),
       row('note_new_account_cap', 'poly_govern', 'poly_auth'), row('withdraw_invitation', 'poly_govern', 'poly_app'),
     ]);
   });

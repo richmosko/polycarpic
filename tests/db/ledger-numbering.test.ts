@@ -250,6 +250,12 @@ describe('the poly_journal functions (security-conditions 0.2 and 0.3, section 5
     const posting: Record<string, string[]> = { check_import_entry: ['draft', 'journal_entry', 'raw_transaction'], draft_link_own_entry: ['draft'], drop_posted_lines: ['draft'], flip_raw_posted: ['draft'] };
     for (const [fn, tables] of Object.entries(posting)) expect(r.filter((x) => x.startsWith(`${fn}>`)).map((x) => x.split('>')[1]!.replace(/^public\./, '')).sort(), fn).toEqual(tables);
     Object.assign(allowed, posting);
+    // POLY-110 Addendum G3 (R4, D1, A3): bump_write_seq sits on the 14 exported tables (three triggers each) and nowhere else; create_write_seq on entity only
+    const exported = ['custodial_account', 'draft', 'draft_line', 'entity_journal_counter', 'import_batch', 'journal_chain', 'journal_entry', 'journal_line', 'ledger_account', 'provider_account', 'provider_connection', 'raw_transaction', 'raw_transaction_payload', 'rule'];
+    expect([...new Set(r.filter((x) => x.startsWith('bump_write_seq>')).map((x) => x.split('>')[1]!.replace(/^public\./, '')))].sort(), 'bump_write_seq').toEqual(exported);
+    expect(r.filter((x) => x.startsWith('bump_write_seq>')), 'three triggers per table').toHaveLength(42);
+    expect(r.filter((x) => x.startsWith('create_write_seq>')).map((x) => x.split('>')[1]!.replace(/^public\./, '')), 'create_write_seq').toEqual(['entity']);
+    Object.assign(allowed, { bump_write_seq: exported, create_write_seq: ['entity'] });
     expect(r.length).toBeGreaterThanOrEqual(5);
     for (const x of r) { const [fn, tbl] = x.split('>'); expect(allowed[fn!] ?? ['journal_line'], `${fn} on ${tbl}`).toContain(tbl); } // the open-entry function is unnamed in the rulings: it may sit on journal_line only
   });

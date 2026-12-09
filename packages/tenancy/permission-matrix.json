@@ -666,6 +666,8 @@
     },
     {
       "id": "export-books",
+      "requires": ["app.begin_export"],
+      "definer": "app.begin_export",
       "action": "Export the entity's complete books",
       "tables": [],
       "cells": {
@@ -673,9 +675,35 @@
         "manager": "deny",
         "owner": "allow"
       },
-      "probe": null,
-      "db": false,
-      "note": "owner: ✓ step-up; enforced by: PRD §5 grants this to the owner. It is exfiltration-shaped, so it is audited (C-51). Revised: 8963efb allowed manager+."
+      "probe": [
+        {
+          "op": "insert",
+          "table": "app.begin_export",
+          "fresh": true,
+          "sql": "select * from app.begin_export(:entity)"
+        }
+      ],
+      "note": "owner: ✓ step-up; enforced by: app.begin_export (lock, step-up, owner role, in that order; a viewer, a manager, a non-member and a locked owner all get not_found). PRD §5 grants this to the owner. It is exfiltration-shaped, so it is audited: app.complete_export writes the export.completed event (C-51)."
+    },
+    {
+      "id": "recheck-books",
+      "requires": ["app.recheck_export"],
+      "definer": "app.recheck_export",
+      "action": "Re-check an export against the current ledger",
+      "tables": [],
+      "cells": {
+        "viewer": "deny",
+        "manager": "deny",
+        "owner": "allow"
+      },
+      "probe": [
+        {
+          "op": "insert",
+          "table": "app.recheck_export",
+          "sql": "select * from app.recheck_export(:entity, null, null)"
+        }
+      ],
+      "note": "owner: no step-up (it reads only hashes and writes nothing); enforced by: app.recheck_export (lock, then owner role; a viewer, a manager, a non-member and a locked owner all get not_found)."
     },
     {
       "id": "purge-books",
@@ -726,6 +754,14 @@
     }
   ],
   "unlisted": [
+    {
+      "table": "app.entity_write_seq",
+      "reason": "not role-scoped: no login role holds any privilege on it; written only by app.bump_write_seq (poly_journal) and the entity-row trigger, read by begin_export (poly_govern), deleted only by the purge (poly_purge); covered by tests/db/export-definers.test.ts (POLY-110 B4)"
+    },
+    {
+      "table": "app.export_begun",
+      "reason": "not role-scoped: no login role holds any privilege on it; written and consumed only by begin_export and complete_export (poly_govern); covered by tests/db/export-definers.test.ts (POLY-110 R5.2)"
+    },
     {
       "table": "app.tx_identity",
       "reason": "not role-scoped: a row is visible only to its own transaction and written only by the enter_* definers (POLY-147 ruling R1)"

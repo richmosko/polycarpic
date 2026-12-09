@@ -40,6 +40,8 @@ import {
   providerAccount,
   providerAccountParams,
   removedMember,
+  recheckBody,
+  recheckResult,
 } from './schemas.ts';
 
 export interface ApiResponse {
@@ -301,5 +303,37 @@ export const ROUTES: readonly ApiRoute[] = [
     summary: "Mark the caller's own notices read",
     request: { body: noticesReadBody },
     responses: { 204: ok('Marked'), 400: refusal('invalid'), ...changing, 415: notJson },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/export',
+    summary: "Export the entity's complete books as one JSON Lines file (owners, with a fresh confirmation); no body",
+    request: { params: entityParams },
+    responses: {
+      200: ok(
+        'The file, application/x-ndjson, sent chunked with no Content-Length: its first line is the header with the ledger head, and the stream ends only after the receipt is committed. An error or a cancel after the first byte means no receipt',
+      ),
+      401: unauthenticated,
+      403: refusal('cross_origin (a missing or foreign Origin), second_step_required, or step_up_required (no fresh confirmation)'),
+      404: refusal('not_found: the caller does not own it, the entity is locked for the caller, or there is no such entity (one answer for all)'),
+      405: refusal('GET is not allowed'),
+      422: refusal('export_too_large: the file would pass the cap; nothing was sent'),
+      429: refusal('too_many: the rate limit, the per-process limit, or an export already running on the entity'),
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/export/recheck',
+    summary: "Re-check an export's ledger head against the current ledger (owners; the body is the file's first line)",
+    request: { params: entityParams, body: recheckBody },
+    responses: {
+      200: ok('The answer; nothing from the file is echoed', recheckResult),
+      400: refusal('invalid: not the header of a version 1 export'),
+      ...changing,
+      404: refusal('not_found: the caller does not own it, the entity is locked for the caller, or there is no such entity (one answer for all)'),
+      413: refusal('too_large: the body is over 4 KiB'),
+      415: notJson,
+      429: refusal('too_many'),
+    },
   },
 ];

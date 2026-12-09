@@ -58,3 +58,7 @@ From POLY-191's validate (qa, 2026-12-07): (1) apps/web/src/routes/error-page.te
 ### @team-lead — 2026-12-08
 
 Add to this issue (seen during POLY-166, 2026-12-08): the weekly `renovate-check` run on `main` has failed three weeks running, last on 2026-12-07 (run 47880488339), with "report.json carries 1 problem entries: the lookup is not trustworthy". Find the problem entry and either fix the lookup or make the failure say which package it is.
+
+### @team-lead — 2026-12-08
+
+From POLY-110 (qa, 2026-12-09). The db test `sql` helper keeps one session per database, so a `SET ROLE` with no reset leaks into every later statement of the file. POLY-110's own file was fixed (`RESET ROLE` in a `finally`). Two older files use the same pattern and were not checked for relying on it: `tests/db/ledger-chain-verify.test.ts` lines 40 and 84, and `tests/db/ledger-mirror.test.ts` line 91. Check both; consider making the helper reset the role itself. The same helper blocks the event loop, which deadlocked two POLY-110 tests against an open transaction for 60 s; worth a note in the helper's header.

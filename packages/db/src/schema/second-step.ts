@@ -134,7 +134,7 @@ export const mailOutbox = appSchema.table(
     lastStatus: integer('last_status'),
   },
   (t) => [
-    check('mail_outbox_kind_check', sql`${t.kind} IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked','second_step_reset','invitation','role_offer','ledger_chain_break')`),
+    check('mail_outbox_kind_check', sql`${t.kind} IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked','second_step_reset','invitation','role_offer','ledger_chain_break','export_completed')`),
     unique('mail_outbox_user_kind_tx_unique').on(t.userId, t.kind, t.tx),
     index('mail_outbox_unsent_idx').on(t.createdAt).where(sql`${t.sentAt} IS NULL`),
   ],
