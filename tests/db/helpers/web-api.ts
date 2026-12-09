@@ -23,6 +23,7 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/invitations', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/invitations/+server.ts')),
   route('/api/v1/entities/[id]/custodial-accounts', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/custodial-accounts/+server.ts')),
   route('/api/v1/entities/[id]/connections', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/connections/+server.ts')),
+  route('/api/v1/entities/[id]/connections/[cid]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/connections/[cid]/+server.ts')),
   route('/api/v1/entities/[id]/provider-accounts/[pa]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/provider-accounts/[pa]/+server.ts')),
   route('/api/v1/entities/[id]/offers', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/offers/+server.ts')),
   // POLY-191: the literal drafts paths come before the [rawTransactionId] one, as SvelteKit matches them.

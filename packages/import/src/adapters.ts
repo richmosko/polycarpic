@@ -1,4 +1,46 @@
-// The adapters this package knows. Everything else imports the fake source through here. The path is written with `../src/` on purpose:
-// the mail package's guard (R1.6) greps every non-test source for one relative-path spelling of its own fake, to keep that fake out of services.
+// The adapters this package knows, and the one registry of the providers a user may link (POLY-194 ruling §3). Everything else imports the
+// fake source through here. The path is written with `../src/` on purpose: the mail package's guard (R1.6) greps every non-test source for
+// one relative-path spelling of its own fake, to keep that fake out of services.
+import type { ProviderAccountInfo } from '../src/adapter.ts';
+import { FAKE_ACCOUNTS } from '../src/fake.ts';
+import { PERSONAS, personaAccounts } from '../src/personas/index.ts';
+
 export { fakeAdapter, FAKE_ACCOUNTS } from '../src/fake.ts';
 export { PERSONAS, persona1, personaAdapterFor, personaAccounts } from '../src/personas/index.ts';
+
+/** Every id a user may link: `fake` and each persona's. */
+export type LinkableProviderId = 'fake' | keyof typeof PERSONAS;
+
+export interface LinkableProvider {
+  id: LinkableProviderId;
+  name: string;
+  description: string;
+  /** The connect dialog's eyebrow group: banks, cards and brokerages; files; test data. Every fake-family entry is `test`. */
+  group: 'bank' | 'file' | 'test';
+}
+
+/** `fake`, or an id that starts `fake-`: served in process, never a network adapter, never a credential. */
+export const isFakeProvider = (id: string): boolean => id === 'fake' || id.startsWith('fake-');
+
+// Display texts are the design's. A persona's sits here, not on its profile (the profile is the generator's data).
+const PERSONA_TEXT: Readonly<Record<keyof typeof PERSONAS, { name: string; description: string }>> = {
+  'fake-persona-1': { name: 'Persona 1', description: "A household's month of everyday activity: checking, savings, a credit card and brokerage cash. No bank is contacted." },
+};
+
+/** `fake` first, then one entry per persona, built from PERSONAS and never typed out as a list. */
+export const LINKABLE_PROVIDERS: readonly LinkableProvider[] = [
+  { id: 'fake', name: 'Fake source', description: 'Three accounts and a fixed set of sample transactions. No bank is contacted.', group: 'test' },
+  ...(Object.keys(PERSONAS) as (keyof typeof PERSONAS)[]).map((id): LinkableProvider => ({ id, ...PERSONA_TEXT[id], group: 'test' })),
+];
+
+/** The providers a caller may link in this mode: every fake-family id is removed in production (N11). */
+export const linkableProviders = (appEnv: string): readonly LinkableProvider[] => LINKABLE_PROVIDERS.filter((p) => !(appEnv === 'production' && isFakeProvider(p.id)));
+
+export const isLinkableProvider = (id: string): id is LinkableProviderId => LINKABLE_PROVIDERS.some((p) => p.id === id);
+
+/** The accounts a provider shares when it is linked. An id outside the registry is a programming error. */
+export function discoveredAccounts(provider: LinkableProviderId): ProviderAccountInfo[] {
+  if (provider === 'fake') return FAKE_ACCOUNTS.map((a) => ({ ...a }));
+  if (Object.hasOwn(PERSONAS, provider)) return personaAccounts(PERSONAS[provider]);
+  throw new TypeError(`not a linkable provider: ${String(provider)}`);
+}

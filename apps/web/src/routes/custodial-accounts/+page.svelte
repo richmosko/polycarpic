@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionNav from '../../lib/connections/SectionNav.svelte';
   import AccountCard from '../../lib/custodial/AccountCard.svelte';
   import { countOf, figure, owedLine } from '../../lib/custodial/display';
   import Fig from '../../lib/custodial/Fig.svelte';
@@ -18,6 +19,8 @@
 </script>
 
 <svelte:head><title>Custodial Accounts · Polycarpic</title></svelte:head>
+
+<SectionNav />
 
 <div class="flex flex-col gap-0">
   <section class="bg-card text-card-foreground border-border rounded-lg border p-6 shadow-xs" aria-labelledby="custodial-totals">

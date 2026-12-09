@@ -83,11 +83,11 @@ describe('R5.2 the schedule: each job runs at start, then every interval, and ne
 });
 
 describe('R5.2 the job table', () => {
-  it('purge.tx_identity every 15 min, purge.sign_in_record and purge.mail_outbox daily, mail.drain every 30 s, import_poll hourly, ledger.verify weekly  [red if: an interval is wrong or a job is missing]', async () => {
+  it('purge.tx_identity every 15 min, purge.sign_in_record and purge.mail_outbox daily, mail.drain every 30 s, import_poll hourly, connection_revoke every minute, ledger.verify weekly  [red if: an interval is wrong or a job is missing]', async () => {
     const { buildJobs } = await index();
     const jobs = buildJobs({ mailer: sink(), origin: 'https://app.qa.test', log: logger() });
     expect(Object.fromEntries(jobs.map((j: any) => [j.name, j.everyMs]))).toEqual({
-      'purge.tx_identity': 15 * 60_000, 'purge.sign_in_record': 86_400_000, 'purge.mail_outbox': 86_400_000, 'import_poll': 3_600_000, 'mail.drain': 30_000,
+      'purge.tx_identity': 15 * 60_000, 'purge.sign_in_record': 86_400_000, 'purge.mail_outbox': 86_400_000, 'import_poll': 3_600_000, 'connection_revoke': 60_000, 'mail.drain': 30_000,
       'ledger.verify': 7 * 86_400_000,
     });
   });

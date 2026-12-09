@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import AvatarMenu from './AvatarMenu.svelte';
   import Icon from './Icon.svelte';
-  import { NAV } from './nav';
+  import { inSection, NAV } from './nav';
   import type { ShellSession } from './session';
   import { withEntity } from './shell-data';
 
@@ -78,7 +78,7 @@
   <nav aria-label="Main" class="flex-1 overflow-y-auto {sheet ? 'pt-1' : 'p-2'}">
     <ul class="flex flex-col {sheet ? 'gap-0.5' : 'gap-1'}">
       {#each NAV as item (item.href)}
-        {@const current = page.url.pathname === item.href && page.status < 400}
+        {@const current = inSection(item.href, page.url.pathname) && page.status < 400}
         <li>
           <a
             href={withEntity(item.href, page.data.current ?? null)}

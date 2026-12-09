@@ -65,3 +65,7 @@ Pointer (2026-12-09 temp sweep): the POLY-110 measurement harness this issue's f
 ### @team-lead — 2026-12-09
 
 From POLY-200's measurement (2026-12-09, `process/cairn/reviews/POLY-200/hot-path.md`): the 200-line journal post under the MFA lock sits at the 1.25 limit (1.245 to 1.270, no headroom). Candidate for this loop, on the Principal's word at its start: the per-row journal policies that call `app.has_role` take the once-per-statement form `audit_event_select` uses (`app.role_entities`), measured before and after with the same harness (`temp/poly-166-handoffs/qa-166/poly-166-bench/` in the main checkout; three arms).
+
+### @team-lead — 2026-12-09
+
+From seceng's POLY-194 build review (2026-12-09, `process/cairn/reviews/POLY-194/security-review.md` A1; the architect's review, advisory 7, says the same). Project-wide and older than POLY-194: `infra/postgres/gate-check.sql`'s `trig` list accepts only `tgenabled = 'O'`, so no deploy-gate step looks at any ENABLE ALWAYS trigger. A dropped one fails the catalog tests and drill DR9, but a live `DISABLE TRIGGER` on an ALWAYS guard shows only at the next drill. Candidate for this loop: a gate-check step asserting `tgenabled = 'A'` for every entry of the drill's `LEDGER_TRIGGERS`, read from one shared list.

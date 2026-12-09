@@ -1,7 +1,9 @@
 // POLY-108e (architect F1): each group section keeps its accessible name. aria-labelledby is a list of ids split on whitespace, so an id built
 // from an institution key ("bank y") names nothing. Rendered through svelte/server. Titles end [red if: <mutation>].
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// The section row (POLY-194) reads the current path and entity from the page state.
+vi.mock('$app/state', () => ({ page: { url: new URL('http://x/custodial-accounts'), data: {} } }));
 import Page from './+page.svelte';
 
 const acct = (id: string, name: string, institution: string) => ({

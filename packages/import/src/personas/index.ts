@@ -10,7 +10,7 @@ export { generatePersonaRows, rowsOn } from './generate.ts';
 export { persona1 };
 
 /** Every registered persona, by provider id. */
-export const PERSONAS: Readonly<Record<string, PersonaProfile>> = { [persona1.id]: persona1 };
+export const PERSONAS = { 'fake-persona-1': persona1 } as const satisfies Readonly<Record<string, PersonaProfile>>;
 
 export const personaAccounts = (profile: PersonaProfile): ProviderAccountInfo[] => profile.accounts.map((a) => ({ ref: a.ref, name: a.name, numberMask: a.numberMask }));
 
@@ -31,6 +31,6 @@ export function personaAdapter(profile: PersonaProfile, _opener: Opener): Import
 
 /** The adapter for a persona provider id, or null when none is registered. */
 export function personaAdapterFor(provider: string, opener: Opener): ImportAdapter | null {
-  const profile = Object.hasOwn(PERSONAS, provider) ? PERSONAS[provider] : undefined;
+  const profile = Object.hasOwn(PERSONAS, provider) ? (PERSONAS as Readonly<Record<string, PersonaProfile>>)[provider] : undefined;
   return profile ? personaAdapter(profile, opener) : null;
 }

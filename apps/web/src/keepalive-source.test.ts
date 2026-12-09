@@ -50,6 +50,13 @@ function faults(text: string): string[] {
   return out;
 }
 
+/** POLY-194 N34: one browser file may request from a setTimeout callback, named by exact path. Nothing else about it is exempt. */
+const REREAD = 'lib/connections/unlink-reread.ts';
+const REREAD_FAULT = 'a request from a setTimeout callback';
+/** The two faults the module's timer shape can raise: it requests from a timer, and its clock hands setTimeout a parameter rather than a function in this file. */
+const exemptFault = (x: string): boolean => x === REREAD_FAULT || /^setTimeout\(\w+\): the callback is not in this file$/.test(x);
+const faultsAt = (path: string, text: string): string[] => faults(text).filter((x) => !(path === REREAD && exemptFault(x)));
+
 describe('POLY-169 I6: nothing in a page issues a request by itself', () => {
   it('the scan reads the pages and the set-up components  [red if: the file walk reads nothing, so the next case is vacuous]', () => {
     const files = browserFiles();
@@ -57,7 +64,7 @@ describe('POLY-169 I6: nothing in a page issues a request by itself', () => {
     expect(files.filter((f) => SERVER_ONLY.test(f))).toEqual([]);
   });
   it('no browser file has a setInterval, a socket, a stream, a beacon, a meta refresh or a request from a timer callback  [red if: a page keeps a session alive by itself]', () => {
-    expect(browserFiles().flatMap((f) => faults(readFileSync(join(SRC, f), 'utf8')).map((x) => `${f}: ${x}`))).toEqual([]);
+    expect(browserFiles().flatMap((f) => faultsAt(f, readFileSync(join(SRC, f), 'utf8')).map((x) => `${f}: ${x}`))).toEqual([]);
   });
   it.each([
     ["setInterval(() => fetch('/'), 60000);", 'setInterval'],
@@ -70,6 +77,16 @@ describe('POLY-169 I6: nothing in a page issues a request by itself', () => {
     ['<meta http-equiv="refresh" content="60">', 'a meta refresh'],
   ])('planted: %s is a fault  [red if: the scan cannot see it]', (planted, fault) => {
     expect(faults(planted)).toContain(fault);
+  });
+  it('N34: the re-read module is the one exemption, by exact path: it exists and uses setTimeout; the same text at any other path, or with a setInterval in it, is a fault [red if: the exemption is a pattern, a directory, or covers more than the timer request]', () => {
+    expect(browserFiles()).toContain(REREAD);
+    const text = readFileSync(join(SRC, REREAD), 'utf8');
+    expect(text).toMatch(/\bsetTimeout\s*\(/);
+    expect(faults(text).some(exemptFault), 'positive control: the scan does see the module\'s timer, so the exemption is what keeps it green').toBe(true);
+    expect(faultsAt(REREAD, text)).toEqual([]);
+    expect(faultsAt('lib/connections/copy-of-unlink-reread.ts', text).some(exemptFault), 'a planted copy at another path').toBe(true);
+    expect(faultsAt('routes/custodial-accounts/connections/+page.svelte', text).some(exemptFault), 'the same text in the page').toBe(true);
+    expect(faultsAt(REREAD, `${text}\nsetInterval(() => fetch('/'), 5000);`)).toContain('setInterval');
   });
   it('control: the busy hold the pages use, a timer that only changes state, is no fault', () => {
     expect(faults('if (hold) setTimeout(() => (busy = false), hold);')).toEqual([]);

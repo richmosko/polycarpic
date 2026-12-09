@@ -243,8 +243,16 @@
         "manager": "own",
         "owner": "allow"
       },
-      "probe": null,
-      "note": "manager: own links only; owner: any, step-up; enforced by: Policy compares linked_by_user_id. Revocation runs as a worker job (C-32)."
+      "probe": [
+        {
+          "op": "update",
+          "table": "public.provider_connection",
+          "fresh": true,
+          "sql": "select app.unlink_connection(:entity, (select id from public.provider_connection where entity_id = :entity and linked_by_user_id = :owner and state = 'linked' limit 1))",
+          "ownSql": "select app.unlink_connection(:entity, (select id from public.provider_connection where entity_id = :entity and linked_by_user_id = :actor and state = 'linked' limit 1))"
+        }
+      ],
+      "note": "manager: own links only, step-up; owner: any, step-up; enforced by: app.unlink_connection (step-up, then lock, then owner or own-linker manager; every refusal not_found). Revocation runs as a worker job (C-32)."
     },
     {
       "id": "relink-token",
@@ -754,6 +762,10 @@
     }
   ],
   "unlisted": [
+    {
+      "table": "app.connection_request",
+      "reason": "not role-scoped: no login role holds any privilege on it; written only by app.unlink_connection and app.finish_unlink (poly_authz), read by app.job_targets; covered by tests/db/import-connection-request.test.ts (POLY-194 T12)"
+    },
     {
       "table": "app.entity_write_seq",
       "reason": "not role-scoped: no login role holds any privilege on it; written only by app.bump_write_seq (poly_journal) and the entity-row trigger, read by begin_export (poly_govern), deleted only by the purge (poly_purge); covered by tests/db/export-definers.test.ts (POLY-110 B4)"

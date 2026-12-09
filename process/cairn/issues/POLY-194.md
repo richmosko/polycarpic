@@ -1,14 +1,14 @@
 ---
 id: POLY-194
 title: Connection management
-status: backlog
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/212
 created: 2026-12-06
 updated: 2026-12-09
 ---
@@ -17,12 +17,12 @@ The screens and jobs for managing a provider connection: the connect dialog (dis
 
 ## Acceptance criteria
 
-- [ ] A manager or above links a connection from the UI and maps each discovered provider account to a custodial account, or leaves it untracked.
-- [ ] Unlink revokes at the provider through a worker job, then deletes the connection; the job grant is revoked first.
-- [ ] Sync now runs one poll for one connection and shows its batch result.
-- [ ] The import schedule is set per entity and the worker follows it.
-- [ ] A viewer sees connections and their state but no link, unlink or sync control.
-- [ ] The dialog and controls are designed first (ux-designer).
+- [x] A manager or above links a connection from the UI and maps each discovered provider account to a custodial account, or leaves it untracked. — tests/db/import-persona-link.test.ts: "each registered id links" and "Skip for now"; tests/db/import-link-post.test.ts; apps/web/src/routes/custodial-accounts/connections/page.ssr.test.ts
+- [x] Unlink revokes at the provider through a worker job, then deletes the connection; the job grant is revoked first. — tests/db/import-unlink.test.ts: "T5"; tests/db/import-unlink-finish.test.ts: "T8" and "T11"; tests/db/connections-unlink-route.test.ts: "T14"; apps/web/tests/e2e/keepalive.spec.ts: "N34"
+- [ ] Sync now runs one poll for one connection and shows its batch result. — deferred to POLY-204
+- [ ] The import schedule is set per entity and the worker follows it. — deferred to POLY-204
+- [x] A viewer sees connections and their state but no link, unlink or sync control. — tests/db/connections-list-route.test.ts: "a viewer"; apps/web/tests/e2e/connections.spec.ts: "the viewer"; tests/db/import-unlink.test.ts: "T6"
+- [x] The dialog and controls are designed first (ux-designer). — docs/DESIGN/styled-screens/connections.html; apps/web/src/routes/custodial-accounts/connections/page.ssr.test.ts
 
 ## Comments
 
@@ -45,3 +45,19 @@ From POLY-201 (2026-12-09). (1) Criterion moved here: staging is populated by li
 ### @team-lead — 2026-12-09
 
 From POLY-201 (2026-12-09), added: `linkFake` takes no provider argument yet; this issue adds it with the route change (insert the named adapter's accounts, carry the same id in the seal binding) and tests it through the route.
+
+### @team-lead — 2026-12-09
+
+Feature started. Branch: `feature/poly-194-connection-management`. Full tier (architect and seceng), design first (ux-designer). The Principal granted the drive on 2026-12-09 with the lead deciding in-loop questions on its recommendations; risk acceptances stay the Principal's.
+
+### @team-lead — 2026-12-09
+
+Scope cut at the inventory (d8f366c4, about 2× a POLY-110 build), decided by the lead on the Principal's grant: this loop ships parts A and B (criteria 1, 2, 5, 6, the staging check and the carried items). Criteria 3 and 4 (Sync now, the schedule) move to POLY-204 and stay unticked here as deferred. Also decided for the ruling: Q1 form (a), a `connection_revoke` job with the grant narrowed to it, subject to seceng; Q2 tombstone in place; Q3 the schedule is per entity with ARCH's floor, and DESIGN follows ARCH.
+
+### @team-lead — 2026-12-09
+
+PR opened: https://github.com/richmosko/polycarpic/pull/212. Awaiting Validate.
+
+### @team-lead — 2026-12-09
+
+Validate passed; merging via PR #212. Closing. Criteria 3 and 4 (Sync now, import schedule) are deferred to POLY-204.

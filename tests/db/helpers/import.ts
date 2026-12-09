@@ -23,9 +23,9 @@ export function seedConnection(db: string, entity: string, linker: string, o: Co
     VALUES ('${entity}', '${o.provider ?? 'fake'}', '${o.sourceType ?? 'aggregator'}', '${linker}', '${o.health ?? 'ok'}') RETURNING id`);
 }
 /** Superuser: a provider_account under a connection. Returns its id. */
-export function seedAccount(db: string, entity: string, connection: string, ref: string, name = `Acct ${ref}`): string {
-  return q1(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name)
-    VALUES ('${entity}', '${connection}', '${ref}', '${name}') RETURNING id`);
+export function seedAccount(db: string, entity: string, connection: string, ref: string, name = `Acct ${ref}`, mask: string | null = null): string {
+  return q1(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, number_mask)
+    VALUES ('${entity}', '${connection}', '${ref}', '${name}', ${mask === null ? 'NULL' : `'${mask}'`}) RETURNING id`);
 }
 /** Superuser: an import_batch. Returns its id. */
 export function seedBatch(db: string, entity: string, connection: string, status = 'running'): string {

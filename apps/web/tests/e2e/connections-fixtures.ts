@@ -1,0 +1,35 @@
+// POLY-194f (connections.spec.ts, keepalive.spec.ts N34): its own owner and viewer, enrolled and signed in by serve.ts, and one entity nobody else lists, Conn Co,
+// with persona 1 linked (the owner's link, Unlink offered) and persona 1 stuck unlinking (the worker never runs in the e2e app, so it stays so). Superuser seeding.
+import { createHash, randomBytes } from 'node:crypto';
+type Must = (sql: string, db?: string, as?: { role: string }) => { rows: string[][] };
+export type ConnUsers = Record<'owner' | 'viewer', string>;
+const PEOPLE: [key: keyof ConnUsers, name: string][] = [['owner', 'Con Owner'], ['viewer', 'Cy Viewer']];
+
+export function seedConnUsers(o: { db: string; hash: string; must: Must }): ConnUsers {
+  return Object.fromEntries(PEOPLE.map(([key, name]) => {
+    const id = o.must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${name}', 'conn-${key}@e2e.test', true) RETURNING id`, o.db).rows[0]![0]!;
+    o.must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${id}', 'credential', '${id}', '${o.hash}')`, o.db);
+    return [key, id];
+  })) as ConnUsers;
+}
+
+export type SeededConn = { entity: string; linked: string; stuck: string };
+
+export function seedConn(o: { db: string; must: Must; asUserSql: (uid: string, db: string) => string; users: ConnUsers }): SeededConn {
+  const { db, must, users: u } = o;
+  must(`BEGIN; ${o.asUserSql(u.owner, db)}\nINSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Conn Co', 'business_pass_through');\nCOMMIT;`, db, { role: 'poly_app' });
+  const entity = must(`SELECT id FROM public.entity WHERE name = 'Conn Co'`, db).rows[0]![0]!;
+  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${entity}', '${u.viewer}', 'viewer')`, db);
+  const make = (ref: string) => {
+    const c = must(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake-persona-1', 'aggregator', '${u.owner}') RETURNING id`, db).rows[0]![0]!;
+    const hash = createHash('sha256').update(randomBytes(32)).digest('hex');
+    must(`INSERT INTO app.job_grant (connection_id, entity_id, jobs, grant_hash, enc, ciphertext, key_id, alg_version) VALUES ('${c}', '${entity}', '{import_poll}', decode('${hash}', 'hex'), '\\x01'::bytea, '\\x02'::bytea, 'k1', 1)`, db);
+    must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name) VALUES ('${entity}', '${c}', '${ref}', 'Account ${ref}')`, db);
+    return c;
+  };
+  const linked = make('conn-a');
+  const stuck = make('conn-b');
+  must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${stuck}'`, db);
+  must(`INSERT INTO app.connection_request (entity_id, connection_id, kind, requested_by_user_id) VALUES ('${entity}', '${stuck}', 'revoke', '${u.owner}')`, db);
+  return { entity, linked, stuck };
+}

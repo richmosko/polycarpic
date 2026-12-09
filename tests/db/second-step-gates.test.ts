@@ -847,7 +847,9 @@ describe('R1.5 the exact call (seceng early ruling: strict, no alias; architect:
     const lockReads = ['app.my_locked_count()', 'app.own_person_present()', 'app.seat_locked_self(uuid)', 'app.role_entities(text)'];
     // POLY-110 Addendum G3: exactly three more, the export definers poly_app calls (begin_export, complete_export, recheck_export).
     const exportThree = ['app.begin_export(uuid)', 'app.complete_export(uuid,text,bigint)', 'app.recheck_export(uuid,bigint,text)'];
-    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockReads, ...exportThree].filter((f) => !twelve.includes(f)).sort());
+    // POLY-194 (ruling 1.3): one more, the user's unlink (no exact-call guard: a user action, like begin_export).
+    const unlink = 'app.unlink_connection(uuid,uuid)';
+    expect([...got].sort()).toEqual([...before89, ...readOnly, ...handleFour, members, ...offerNine, mint, ...lockReads, ...exportThree, unlink].filter((f) => !twelve.includes(f)).sort());
     expect(must(`SELECT has_function_privilege('poly_auth', 'app.reset_second_step(text)', 'EXECUTE')`, db).rows[0]![0]).toBe('f');
     // R1.5 (d88aa7ae): the group a function is in is part of the pin. The three (and reset_second_step) carry the exact-call check, which
     // reads current_query(); the seven helpers do not, so a function that moves between groups fails here.

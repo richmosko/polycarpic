@@ -3,7 +3,7 @@
 // request whose address does not resolve counts per account only: unresolved requests never share a bucket.
 import { clientAddressKey, HttpError, UNRESOLVED } from '@poly/auth/web';
 
-export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'map' | 'post' | 'post_selected' | 'save' | 'rule_remove' | 'export' | 'export_recheck';
+export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'unlink' | 'map' | 'post' | 'post_selected' | 'save' | 'rule_remove' | 'export' | 'export_recheck';
 
 export const WINDOW_MS = 60_000;
 export const PER_ACCOUNT = 10;

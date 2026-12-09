@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -49,3 +49,15 @@ From POLY-191 (Principal, 2026-12-06): a bank transaction of exactly 0.00 cannot
 ### @team-lead — 2026-12-06
 
 From POLY-191 (ruling addendum 13 and §6a): (1) nothing stores a row's position inside an import batch, so For review cannot show the bank's own order; a real adapter should set an import sequence column on raw_transaction at import (a migration on the import tables). (2) raw_transaction.memo is not sent to the review screens while the fake stores NULL; the designer places it in Bank details when a real feed fills it.
+
+### @team-lead — 2026-12-09
+
+From POLY-194's ruling (2026-12-09, `process/cairn/reviews/POLY-194/ruling.md` §10 S2): the fake source and the persona providers are linkable in every mode. Persona data in a production book is a product risk, not a security boundary. When this issue brings the first real provider, hide `fake*` providers outside development and staging (the registry is the one place to do it).
+
+### @team-lead — 2026-12-09
+
+Correction to the note above, and one more from POLY-194 (2026-12-09). (1) The lead picked seceng's form over the deferral: POLY-194 itself refuses a fake or persona link when APP_ENV=production and omits those providers from the list (conditions N11, SECURITY T-110), so nothing is left for this issue there. (2) Deferred here by condition N23a (`process/cairn/reviews/POLY-194/security-conditions.md`): showing the user that a revoke at the provider failed. With fake sources a revoke cannot fail; the first real provider makes it possible, so this issue builds the failed state and its notice.
+
+### @team-lead — 2026-12-09
+
+From POLY-194's build reviews (2026-12-09), for the first real provider: (1) seceng A4: `revokeConnection` builds the sealed credential with `alg_version: 1` hard-coded instead of the stored value; harmless while no credential exists, wrong once one does. (2) Architect: a slow provider revoke holds the job's transaction open; measure it and decide whether the provider call moves outside the transaction.

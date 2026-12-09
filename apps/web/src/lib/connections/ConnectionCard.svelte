@@ -1,0 +1,143 @@
+<script lang="ts">
+  // One connection (DESIGN 5.19, styled-screens/connections.html `.conn-card`). Controls come from the GET's `canLink` and `canUnlink`; a control the
+  // server would refuse is not drawn (absent, not disabled). Sync now and the schedule are POLY-204's and are not here.
+  import Icon from '../shell/Icon.svelte';
+  import { btnGhost, card, result, resultBody, resultTitle, tone } from '../export/styles';
+  // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
+  const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
+  import { countLine, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
+  import type { Connection, Target } from './types';
+
+  let {
+    c,
+    entityId,
+    entityName,
+    canLink,
+    canMap,
+    targets,
+    now,
+    slow = false,
+    onchange,
+    onunlink,
+  }: {
+    c: Connection;
+    entityId: string;
+    entityName: string;
+    canLink: boolean;
+    canMap: boolean;
+    targets: Target[];
+    now: Date;
+    /** The page has stopped re-reading and the revoke is still not done. */
+    slow?: boolean;
+    onchange: (e: MouseEvent) => void;
+    onunlink: (e: MouseEvent) => void;
+  } = $props();
+
+  const lastFinished = $derived(c.lastBatch?.status === 'done' ? c.lastBatch.finishedAt : null);
+  const badge = $derived(badgeOf(c));
+  const kind = $derived(kindOf(c));
+  const head = $derived(lastSyncHead(c.lastBatch, now));
+  const parts = $derived(c.lastBatch && c.lastBatch.status === 'done' ? resultParts(c.lastBatch) : null);
+  const warn = $derived(c.state === 'linked' && c.linkHealth !== 'ok' ? attention(c, entityName, lastFinished, now) : null);
+  const failed = $derived(c.state === 'linked' && c.linkHealth === 'ok' && !c.running && c.lastBatch?.status === 'failed' ? c.lastBatch : null);
+  const reviewHref = $derived(`/transactions?entity=${entityId}`);
+  const destOf = (id: string | null) => (id === null ? null : (targets.find((t) => t.id === id)?.name ?? null));
+  const badgeClass = {
+    positive: 'text-positive border-[color-mix(in_srgb,var(--positive)_35%,var(--card))] bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]',
+    muted: 'border-border bg-muted text-muted-foreground',
+    caution: 'text-warning-foreground dark:text-warning border-transparent bg-[color-mix(in_srgb,var(--warning)_14%,var(--card))]',
+    bad: 'text-destructive border-[color-mix(in_srgb,var(--destructive)_40%,var(--card))] bg-[color-mix(in_srgb,var(--destructive)_6%,var(--card))]',
+    outline: 'border-border text-foreground',
+  } as const;
+  const link = 'text-foreground underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none';
+  const unmappedCount = $derived(c.accounts.filter((a) => a.tracked && a.custodialAccountId === null).length);
+  // An Unlinking or Unlinked card is a record, not something to act on (DESIGN `#unlinked`): no tracked count, no caution, no note.
+  const readOnly = $derived(c.state !== 'linked');
+  const canChange = $derived(canMap && c.state === 'linked' && c.accounts.length > 0);
+</script>
+
+<section class="{card} mb-0 {c.state === 'unlinked' ? 'border-dashed bg-transparent shadow-none' : ''}" aria-labelledby="conn-{c.id}" aria-busy={badge.label === 'Syncing' || badge.label === 'Unlinking' ? 'true' : undefined} data-testid="connection-card" data-state={c.state}>
+  <div class="flex items-start justify-between gap-3 max-[760px]:flex-col max-[760px]:gap-2">
+    <span class="flex min-w-0 items-center gap-3">
+      <span class="{c.state === 'unlinked' ? 'bg-muted text-muted-foreground' : 'bg-secondary text-secondary-foreground'} inline-flex size-8 flex-none items-center justify-center rounded-md"><Icon name={kind ? 'flask-conical' : 'landmark'} class="size-4" /></span>
+      <span>
+        <h2 id="conn-{c.id}" class="m-0 text-[15px] leading-snug font-semibold">{c.providerName}{#if kind}{' '}<span class="text-muted-foreground text-[13px] font-normal">{kind}</span>{/if}</h2>
+        <span class="text-muted-foreground block text-xs">{metaLine(c, now)}</span>
+      </span>
+    </span>
+    <span class="flex flex-none flex-wrap justify-end gap-1.5 max-[760px]:justify-start">
+      <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs {badgeClass[badge.tone]}">
+        {#if badge.label === 'Unlinking'}<Icon name="unlink" class="size-3" />{:else}<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{/if}{badge.label}
+      </span>
+    </span>
+  </div>
+
+  {#if warn}
+    <div role="note" class="{result} {tone.caution} mt-3">
+      <Icon name="alert" class="icon size-5" /><p class={resultTitle}>{warn.title}</p>
+      <div class={resultBody}><p>{warn.body}</p></div>
+    </div>
+  {:else if failed}
+    <div role="note" class="{result} {tone.bad} mt-3">
+      <Icon name="circle-x" class="icon size-5" /><p class={resultTitle}>{failedSync(failed.startedAt).title}</p>
+      <div class={resultBody}><p>{failedSync(failed.startedAt).body}</p></div>
+    </div>
+  {/if}
+
+  {#if c.state === 'unlinking'}
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{slow ? unlinkingSlowLine(c.providerName) : unlinkingLine(c.providerName)}</p>
+  {:else if c.state === 'unlinked'}
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal">
+      <Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{unlinkedHead}{#if c.forReview > 0}: <a class={link} href={reviewHref}>{stillWaitingLine(c.forReview)}</a>{:else}.{/if}
+    </p>
+  {:else if c.running}
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="rotate-cw" class="mr-1 inline size-3.5 align-[-3px]" />{syncingLine(c.lastBatch)}</p>
+  {:else if head && parts}
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal">
+      <Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{head}: {#if parts.strong}<strong class="text-foreground font-semibold">{parts.strong}</strong>{/if}{parts.rest}.
+      {#if c.forReview > 0}<a class="{link} ml-1" href={reviewHref}>{waitingLine(c.forReview)}</a>{/if}
+    </p>
+  {:else if !failed && !warn}
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{NOT_SYNCED}</p>
+  {/if}
+
+  <div class="border-border mt-4 flex items-baseline justify-between gap-3 border-b pb-1.5">
+    <span class="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.06em] uppercase">Accounts</span>
+    <span class="text-muted-foreground text-[13px]">{readOnly ? countLine(c.accounts.length) : trackedLine(c.accounts)}</span>
+  </div>
+  <ul class="m-0 list-none p-0" aria-label="{c.providerName} accounts">
+    {#each c.accounts as a (a.id)}
+      {@const dest = a.tracked ? destOf(a.custodialAccountId) : null}
+      {@const unmapped = a.tracked && a.custodialAccountId === null}
+      <li class="border-border grid grid-cols-2 items-center gap-3 border-b py-2 text-[13px] last:border-b-0 max-[760px]:grid-cols-1 max-[760px]:gap-0.5">
+        <span class="min-w-0">{a.name}{#if a.numberMask}{' '}<span class="text-muted-foreground font-mono text-[13px]" title="Account number ending {a.numberMask}">{maskOf(a.numberMask)}</span>{/if}</span>
+        {#if unmapped && readOnly}
+          <span class="text-muted-foreground inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5">{NO_CUSTODIAL_RECORD}</span>
+        {:else if unmapped}
+          <span class="inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5"><Icon name="alert" class="text-warning size-3.5" />{NO_CUSTODIAL}</span>
+        {:else if a.tracked}
+          <span class="inline-flex min-w-0 items-center gap-1.5 max-[760px]:pl-0.5"><Icon name="arrow-right" class="text-muted-foreground size-3.5" />{dest ?? ''}</span>
+        {:else}
+          <span class="text-muted-foreground inline-flex items-center gap-1.5 max-[760px]:pl-0.5">Not tracked</span>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+  {#if unmappedCount > 0 && c.state === 'linked'}
+    <p class="text-muted-foreground m-0 mt-2.5 flex items-start gap-1.5 text-[13px]" data-testid="unmapped-note">
+      <Icon name="alert" class="text-warning mt-0.5 size-3.5 shrink-0" /><span><strong class="text-foreground font-semibold">{unmappedHead(unmappedCount)}</strong>{UNMAPPED_REST}{#if canChange}{UNMAPPED_ACT}{/if}</span>
+    </p>
+  {/if}
+
+  {#if c.state === 'linked' && c.canUnlink === false && canLink}
+    <p class="text-muted-foreground m-0 mt-3 text-[13px]">{OTHERS_UNLINK}</p>
+  {/if}
+  {#if canChange || (c.state === 'linked' && c.canUnlink)}
+    <div class="border-border mt-3 flex flex-wrap justify-end gap-2 border-t pt-3 max-[760px]:[&>button]:flex-1">
+      {#if canChange}<button type="button" class="{btnGhost} text-[13px]" aria-haspopup="dialog" onclick={onchange}>Change accounts…</button>{/if}
+      {#if c.state === 'linked' && c.canUnlink}
+        <button type="button" class="{btnGhostDestructive} text-[13px]" aria-haspopup="dialog" onclick={onunlink}><Icon name="unlink" class="size-4" />Unlink…</button>
+      {/if}
+    </div>
+  {/if}
+</section>

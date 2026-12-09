@@ -4,6 +4,7 @@
 // The source half is src/keepalive-source.test.ts. Titles end [red if: <mutation>].
 import { expect, test, type Page } from '@playwright/test';
 import { base, seed } from './support.ts';
+import type { SeededConn } from './connections-fixtures.ts';
 
 const HOURS = 25;
 
@@ -54,4 +55,26 @@ test('planted: a setInterval that fetches / is seen over the same hours  [red if
   await page.evaluate(() => { setInterval(() => { void fetch('/'); }, 60 * 60_000); });
   await idleADay(page);
   expect(asked.filter((a) => a === 'GET /').length).toBeGreaterThan(0);
+});
+
+// POLY-194 N34 (seceng): the Connections page with a connection stuck unlinking re-reads for 120 s from its arrival (at most 24 reads, one every 5 s) and then
+// asks for nothing; the rest of the 25 hours passes with no request and the session, idle for a day, is refused.
+test.describe('the Connections page with a stuck unlink', () => {
+  test.use({ storageState: 'tests/e2e/.auth/conn-owner.json' });
+  test(`N34: the re-read stops at 120 s, no request after that for ${HOURS} hours, and the next navigation lands on /sign-in  [red if: the re-read has no deadline, runs at another pace, or a timer outlives it]`, async ({ page }) => {
+    const { entity } = seed<SeededConn>('connections.json');
+    const list = `GET /api/v1/entities/${entity}/connections`;
+    const asked = await leftOpen(page, `/custodial-accounts/connections?entity=${entity}`);
+    for (let s = 0; s < 130; s += 5) { await page.clock.runFor(5_000); await page.waitForTimeout(60); }
+    const during = asked.filter((a) => a === list).length;
+    expect(during, 'a read every 5 s, and no more than 24').toBeGreaterThanOrEqual(10);
+    expect(during).toBeLessThanOrEqual(24);
+    expect(asked.filter((a) => a !== list)).toEqual([]);
+    const settled = asked.length;
+    await idleADay(page);
+    expect(asked.length, 'nothing is asked after the window').toBe(settled);
+    await pass('conn-owner@e2e.test');
+    await page.goto(`${base}/entities`);
+    expect(new URL(page.url()).pathname).toBe('/sign-in');
+  });
 });

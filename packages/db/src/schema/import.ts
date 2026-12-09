@@ -1,7 +1,7 @@
 // The import tables (ARCH §3.1; POLY-64 ruling §1.1). Tables, columns, constraints and keys only: FORCE ROW LEVEL SECURITY, policies, grants,
 // functions and triggers are hand-written in 0038_import_rules.sql. app.job_grant lives in the app schema and no login role holds a privilege on it.
 import { sql } from 'drizzle-orm';
-import { boolean, check, customType, date, foreignKey, index, integer, jsonb, numeric, pgSchema, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, customType, date, foreignKey, index, integer, jsonb, numeric, pgSchema, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { custodialAccount } from './ledger.ts';
 import { entity } from './tenancy.ts';
@@ -25,6 +25,9 @@ export const providerConnection = pgTable(
     ciphertext: bytea('ciphertext'),
     keyId: text('key_id'),
     algVersion: integer('alg_version'),
+    // POLY-194 D1: the tombstone. linked -> unlinking -> unlinked, one way (trigger in 0046); created_xid is hand-written in 0046.
+    state: text('state').notNull().default('linked'),
+    unlinkedAt: tstz('unlinked_at'),
   },
   (t) => [
     foreignKey({ name: 'provider_connection_linked_by_user_id_fkey', columns: [t.linkedByUserId], foreignColumns: [user.id] }),
@@ -36,7 +39,9 @@ export const providerConnection = pgTable(
       'provider_connection_credential_check',
       sql`(${t.enc} IS NULL) = (${t.ciphertext} IS NULL) AND (${t.enc} IS NULL) = (${t.keyId} IS NULL) AND (${t.enc} IS NULL) = (${t.algVersion} IS NULL)`,
     ),
-    check('provider_connection_no_credential_check', sql`(${t.sourceType} NOT IN ('file','manual') AND ${t.provider} <> 'fake') OR ${t.enc} IS NULL`),
+    check('provider_connection_no_credential_check', sql`(${t.sourceType} NOT IN ('file','manual') AND ${t.provider} <> 'fake' AND ${t.provider} !~ '^fake-') OR ${t.enc} IS NULL`),
+    check('provider_connection_state_check', sql`${t.state} IN ('linked','unlinking','unlinked')`),
+    check('provider_connection_unlinked_check', sql`(${t.state} = 'unlinked') = (${t.unlinkedAt} IS NOT NULL) AND (${t.state} <> 'unlinked' OR ${t.enc} IS NULL)`),
   ],
 ).enableRLS();
 
@@ -151,5 +156,26 @@ export const jobGrant = appSchema.table(
   (t) => [
     foreignKey({ name: 'job_grant_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }).onDelete('cascade'),
     check('job_grant_hash_check', sql`octet_length(${t.grantHash}) = 32`),
+  ],
+).enableRLS();
+
+// POLY-194 §1.1: the request channel a worker job answers. Only `revoke` has a writer in POLY-194; `sync` is POLY-204's. Forced RLS, grants and the
+// no-truncate trigger are hand-written in 0046; no login role holds a privilege.
+export const connectionRequest = appSchema.table(
+  'connection_request',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    kind: text('kind').notNull(),
+    requestedByUserId: uuid('requested_by_user_id').notNull(),
+    requestedAt: tstz('requested_at').defaultNow().notNull(),
+    doneAt: tstz('done_at'),
+  },
+  (t) => [
+    foreignKey({ name: 'connection_request_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }),
+    foreignKey({ name: 'connection_request_requested_by_fkey', columns: [t.requestedByUserId], foreignColumns: [user.id] }),
+    check('connection_request_kind_check', sql`${t.kind} IN ('revoke','sync')`),
+    uniqueIndex('connection_request_open_key').on(t.connectionId, t.kind).where(sql`${t.doneAt} IS NULL`),
   ],
 ).enableRLS();

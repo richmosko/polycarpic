@@ -67,10 +67,8 @@
   <main class="content" style="padding-top:8px;">
     <nav class="subnav" id="sections" aria-label="Settings"><a href="#second-step" aria-current="page">Sign-in</a><a href="#sessions">Sessions</a><a href="export.html">Export</a></nav>
     <div class="card">
-      <div class="card-head"><span class="card-title">Batch import schedule</span><span class="card-sub">This entity only</span></div>
-      <div class="kv-row"><span class="kv-label">Primary Checking<span class="kv-help">Bank Y</span></span><select class="select select-inline" aria-label="Primary Checking schedule"><option>Daily, 6am</option><option>Hourly</option><option>Manual only</option></select></div>
-      <div class="kv-row"><span class="kv-label">Brokerage<span class="kv-help">Custodian X</span></span><select class="select select-inline" aria-label="Brokerage schedule"><option>Daily, 6am</option><option>Hourly</option><option>Manual only</option></select></div>
-      <div class="kv-row"><span class="kv-label">Crypto Wallet<span class="kv-help">Coinbase</span></span><select class="select select-inline" aria-label="Crypto Wallet schedule"><option>Manual only</option><option>Daily, 6am</option><option>Hourly</option></select></div>
+      <div class="card-head"><span class="card-title" id="import">Import schedule</span><span class="card-sub">This entity only</span></div>
+      <div class="kv-row"><span class="kv-label"><label for="import-schedule">Import new transactions</label><span class="kv-help" id="import-schedule-help">Every connection of this entity imports on this schedule. Off stops scheduled imports; Sync now on <a class="je-link" href="connections.html">Connections</a> still works. Saved on change.</span></span><select class="select select-inline" id="import-schedule" aria-describedby="import-schedule-help"><option selected>Every 6 hours</option><option>Every 12 hours</option><option>Daily</option><option>Off</option></select></div>
       <div class="kv-row"><span class="kv-label">Auto-post matched recurring transactions<span class="kv-help">Shown on Transactions as "posted by rule".</span></span><button class="switch" role="switch" aria-checked="true" aria-label="Auto-post matched recurring transactions"></button></div>
     </div>
     <div class="card">
