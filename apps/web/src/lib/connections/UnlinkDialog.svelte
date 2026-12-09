@@ -40,7 +40,7 @@
   let error = $state(0);
   const tracked = fixed.accounts.filter((a) => a.tracked).length;
   const icons = ['unlink', 'list-checks', 'calendar-clock'] as const;
-  const consequences = $derived(unlinkConsequences(tracked));
+  const consequences = $derived(unlinkConsequences(tracked, fixed.linkHealth === 'key_unavailable', fixed.providerName));
   const lead = (i: number, lead: string) => (i === 0 ? lead.replace('the provider', fixed.providerName) : lead);
 
   async function send(checked: boolean) {

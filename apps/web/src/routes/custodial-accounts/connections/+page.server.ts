@@ -23,7 +23,8 @@ export const load: PageServerLoad = async ({ locals, parent, fetch }) => {
   const asOf = new Date().toISOString().slice(0, 10);
   const items = await withSession(handle, (tx) => custodialSummary(tx, current, asOf));
   targets = items.map((i) => ({ id: i.id, name: i.name, mask: i.numberLast4 ? `··${i.numberLast4}` : null }));
-  if (view.canLink) {
+  // KP21: with linking off the page never asks for the step-up state (nothing on it can start one).
+  if (view.canLink && view.linkOn) {
     const s = (await mySecondStep(handle)).secondStep;
     secondStep = { on: s.secondStepAt !== null, resume: s.step, hasPassword: s.hasPassword, hasApp: s.totpAddedAt !== null, hasPasskey: s.passkeys.length > 0 };
   }

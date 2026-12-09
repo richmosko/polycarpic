@@ -76,6 +76,11 @@ export function attention(
       title: `The member who linked ${p} can no longer import`,
       body: `Imports run as the member who linked it, and that member is no longer a manager or owner of ${entity}. ${ended('Nothing new is imported')} ${action}`,
     };
+  if (c.linkHealth === 'key_unavailable')
+    return {
+      title: `${p} can’t import right now`,
+      body: `The encryption key that protects this connection’s sign-in is no longer on the server, so Polycarpic can’t use the sign-in. ${ended('Nothing new is imported')} If the person who runs Polycarpic puts the same key back, this clears on its own. Otherwise, ${action.charAt(0).toLowerCase()}${action.slice(1)}\n\nUntil the key is back, Polycarpic can’t revoke its own access at ${p}, so an unlink stays at Unlinking. To end that access now, remove Polycarpic in the ${p} account’s own settings.`,
+    };
   if (c.linkHealth === 'stale')
     return {
       title: `No new data from ${p}`,
@@ -141,11 +146,17 @@ export const CHANGE_LEAD = 'Changes apply to the next import. What was already i
 export const stepUpAction = (provider: string, entity: string): string => `Connecting ${provider} to ${entity}`;
 export const unlinkStepUpAction = (provider: string): string => `Unlinking ${provider}`;
 
+export const LINK_OFF_TITLE = 'Connecting is switched off on this server';
+export const linkOffBody = (entity: string): string =>
+  `No new connection can be made until the person who runs Polycarpic sets up the encryption key that protects provider sign-ins. Nothing is wrong with your account or with ${entity}.`;
+export const LINK_OFF_EXISTING =
+  'Connections already made stay as they are, and Change accounts… works as usual. Unlink… stops that connection’s imports at once; it may show Unlinking until connecting is switched back on, then finishes on its own.';
+
 export const CONNECT_ERRORS = {
   failed: { title: (p: string) => `Couldn’t connect to ${p}`, body: 'Nothing was saved. Try again.' },
   unavailable: {
     title: () => 'Connecting is switched off on this server',
-    body: 'The person who runs Polycarpic hasn’t set up the key that protects provider sign-ins, so no connection can be made yet. Nothing was saved.',
+    body: 'The person who runs Polycarpic hasn’t set up the encryption key that protects provider sign-ins, so no connection can be made yet. Nothing was saved.',
   },
   too_many: { title: () => 'Too many tries', body: 'You’ve started several connections in a short time. Wait a minute, then continue.' },
 } as const;
@@ -158,11 +169,16 @@ export function linkErrorOf(status: number): ConnectError {
   return 'failed';
 }
 
-export const unlinkConsequences = (tracked: number): { lead: string; rest: string }[] => [
-  {
-    lead: 'Access is revoked at the provider.',
-    rest: ' Polycarpic asks the provider to cancel the access it was given, the same as removing an app at your bank, and deletes its copy of the connection’s sign-in.',
-  },
+export const unlinkConsequences = (tracked: number, keyUnavailable = false, provider = 'the provider'): { lead: string; rest: string }[] => [
+  keyUnavailable
+    ? {
+        lead: 'Access may not be revoked at the provider.',
+        rest: ` Polycarpic can’t use the sign-in until the key is back; to end its access now, remove Polycarpic in the ${provider} account’s own settings.`,
+      }
+    : {
+        lead: 'Access is revoked at the provider.',
+        rest: ' Polycarpic asks the provider to cancel the access it was given, the same as removing an app at your bank, and deletes its copy of the connection’s sign-in.',
+      },
   { lead: 'What was imported stays in the books.', rest: ' Posted entries keep their Journal IDs, and drafts stay in For review for you to post or leave.' },
   {
     lead: 'Future imports stop.',

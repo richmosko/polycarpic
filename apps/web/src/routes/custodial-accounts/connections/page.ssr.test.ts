@@ -28,7 +28,7 @@ const conn = (n: number, over: Record<string, unknown> = {}) => ({
 });
 const html = (view: Record<string, unknown>) =>
   render(Page as never, {
-    props: { data: { entity: { id: E, name: 'Family Trust' }, targets: [{ id: id(90), name: 'Primary Checking', mask: '··1234' }], secondStep: null, view: { providers: [{ id: 'fake', name: 'Fake source' }], canMap: view.canLink, ...view } } } as never,
+    props: { data: { entity: { id: E, name: 'Family Trust' }, targets: [{ id: id(90), name: 'Primary Checking', mask: '··1234' }], secondStep: null, view: { linkOn: true, providers: [{ id: 'fake', name: 'Fake source' }], canMap: view.canLink, ...view } } } as never,
   }).body;
 
 describe('the Connections page', () => {

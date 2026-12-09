@@ -75,7 +75,7 @@
   {#if warn}
     <div role="note" class="{result} {tone.caution} mt-3">
       <Icon name="alert" class="icon size-5" /><p class={resultTitle}>{warn.title}</p>
-      <div class={resultBody}><p>{warn.body}</p></div>
+      <div class={resultBody}>{#each warn.body.split('\n\n') as para (para)}<p>{para}</p>{/each}</div>
     </div>
   {:else if failed}
     <div role="note" class="{result} {tone.bad} mt-3">

@@ -7,14 +7,14 @@
   import ChangeDialog from '../../../lib/connections/ChangeDialog.svelte';
   import ConnectDialog from '../../../lib/connections/ConnectDialog.svelte';
   import ConnectionCard from '../../../lib/connections/ConnectionCard.svelte';
-  import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, NO_PROVIDERS, PAGE_INTRO, unlinkedBanner } from '../../../lib/connections/copy';
+  import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, LINK_OFF_EXISTING, LINK_OFF_TITLE, linkOffBody, NO_PROVIDERS, PAGE_INTRO, unlinkedBanner } from '../../../lib/connections/copy';
   import { createReread } from '../../../lib/connections/unlink-reread';
   import { unlinkRead } from '../../../lib/connections/unlink-read';
   import SectionNav from '../../../lib/connections/SectionNav.svelte';
   import type { Connection, ConnectionsView } from '../../../lib/connections/types';
   import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
   import Icon from '../../../lib/shell/Icon.svelte';
-  import { btnPrimary, wide } from '../../../lib/export/styles';
+  import { btnPrimary, result, resultBody, resultTitle, tone, wide } from '../../../lib/export/styles';
 
   let { data } = $props();
 
@@ -86,7 +86,7 @@
   const name = $derived(data.entity?.name ?? '');
   // New connection needs a provider to choose from; a server that offers none shows #no-providers to every role.
   const noProviders = $derived((view?.providers.length ?? 0) === 0);
-  const canNew = $derived((view?.canLink ?? false) && !noProviders);
+  const canNew = $derived((view?.canLink ?? false) && (view?.linkOn ?? false) && !noProviders);
 </script>
 
 <svelte:head><title>Connections · Custodial Accounts · Polycarpic</title></svelte:head>
@@ -103,6 +103,16 @@
     {/if}
   </div>
 
+  {#if !view.linkOn}
+    <section id="link-off" class="{result} {tone.plain} conn-linkoff mt-0 mb-3" aria-labelledby="conn-linkoff-t">
+      <Icon name="info" class="icon text-muted-foreground size-5" /><h2 id="conn-linkoff-t" class="{resultTitle} m-0">{LINK_OFF_TITLE}</h2>
+      <div class="{resultBody} max-w-[72ch]">
+        <p>{linkOffBody(name)}</p>
+        {#if view.canLink && view.connections.length > 0}<p>{LINK_OFF_EXISTING}</p>{/if}
+      </div>
+    </section>
+  {/if}
+
   {#if status}
     <div role="status" class="border-border bg-muted text-muted-foreground mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
       <Icon name="circle-check" class="text-positive mt-0.5 size-4 shrink-0" /><span class="min-w-0 flex-1">{status}</span>
@@ -115,7 +125,9 @@
       <span class="bg-secondary text-secondary-foreground mb-1 inline-flex size-12 items-center justify-center rounded-full"><Icon name="link" class="size-[22px]" /></span>
       <h2 id="conn-empty" class="m-0 text-base font-semibold">{EMPTY_TITLE}</h2>
       <p class="text-muted-foreground m-0 max-w-[52ch] text-sm">{EMPTY_BODY(name)}</p>
-      {#if noProviders}
+      {#if !view.linkOn}
+        {#if !view.canLink}<p class="text-muted-foreground m-0 text-[13px]">{EMPTY_VIEWER(name)}</p>{/if}
+      {:else if noProviders}
         <p class="text-muted-foreground m-0 text-[13px]">{NO_PROVIDERS}</p>
       {:else if view.canLink}
         <button type="button" class="{btnPrimary} mt-2" aria-haspopup="dialog" onclick={(e) => { open(e); dialog = { kind: 'connect' }; }}><Icon name="plus" class="size-4" />New connection</button>

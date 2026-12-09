@@ -10,7 +10,7 @@ const conn = (state: string) => ({
   id: ID, provider: 'fake', providerName: 'Fake source', sourceType: 'aggregator', linkHealth: 'ok', state, linkedAt: '2026-12-01T10:00:00Z', unlinkedAt: null,
   linkedByMe: true, canUnlink: true, accounts: [], running: false, lastBatch: null, forReview: 0,
 });
-const view = (state: string) => ({ canLink: true, canMap: true, providers: [], connections: [conn(state)] });
+const view = (state: string) => ({ canLink: true, canMap: true, linkOn: true, providers: [], connections: [conn(state)] });
 const answer = (state: string) => new Response(JSON.stringify(view(state)), { status: 200, headers: { 'content-type': 'application/json' } });
 
 function run(before: string, after: string) {
