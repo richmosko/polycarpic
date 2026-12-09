@@ -20,6 +20,7 @@ Run on the combined tip, one container suite alone. Each mutant was an edit to o
 | M10 log filter lets key bytes through | `log.schema.json` | killed | log-seceng S-5, S-6 (2) |
 | M11 GET `linkOn` true when the key is unset | `list.ts` | killed | connections-list-route (2) |
 | M12a restore ignores `published_at` (B2) | 0048 step 6 | killed | credential-keys "B2 replace, retire, return" |
+| M12b replace stamps `published_at` with `now()` (B2, seceng condition) | 0048 step 1 | killed by a static pin on the definer's source: every `published_at =` in it is `pg_catalog.clock_timestamp()`, none `now()` or `transaction_timestamp()` | credential-keys (1 test) |
 | M13 page reads the second-step state only when linking is on (B1) | `+page.server.ts` | killed | e2e connections.spec B1 (dialog never opens) |
 
-Not mutated: a replace stamping `published_at` with `now()` instead of `clock_timestamp()`. Each publish in the test is its own transaction, so the two clocks agree there and no test can tell them apart; the predicate in M12a is what the B2 test pins.
+M12b cannot be told from a behaviour test (each publish in the tests is its own transaction, so the two clocks agree), so it is pinned on the function source.

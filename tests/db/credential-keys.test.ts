@@ -248,6 +248,15 @@ describe('KP9, KP11: the definer and the table, as the catalog says', () => {
   const PUB = 'app.publish_credential_keys(text[],bytea[])';
   const holders = (fn: string) => must(`SELECT r.rolname FROM pg_roles r WHERE NOT r.rolsuper AND has_function_privilege(r.oid, '${fn}'::regprocedure, 'EXECUTE') ORDER BY 1`, d).rows.map((x) => x[0]);
 
+  it('B2 (seceng condition, M12b): the replace sets published_at from pg_catalog.clock_timestamp(), and no statement in the definer sets it from now() or transaction_timestamp() [red if: the replace stamps the transaction start, so a grant minted while the replace waited counts as newer]', () => {
+    // psql returns one row per line, so the source is read as lines and the comment lines dropped here
+    const src = must(`SELECT prosrc FROM pg_proc WHERE oid = '${PUB}'::regprocedure`, d).rows.map((r) => String(r[0])).filter((l) => !/^\s*--/.test(l)).join('\n');
+    expect(src, 'the fault can fire: the statement exists').toMatch(/SET public_key = i\.pk, published_at = pg_catalog\.clock_timestamp\(\)/);
+    const sets = [...src.matchAll(/published_at\s*=\s*([^,\n]+)/g)].map((m) => m[1]!.trim());
+    expect(sets.length).toBeGreaterThan(0);
+    for (const v of sets) expect(v, `published_at = ${v}`).toMatch(/^pg_catalog\.clock_timestamp\(\)/);
+    expect(src).not.toMatch(/published_at\s*=\s*(pg_catalog\.)?(now|transaction_timestamp)\(\)/);
+  });
   it('publish: owner poly_authz, SECURITY DEFINER, VOLATILE, search_path "", EXECUTE for poly_authz (owner) and poly_worker only, not PUBLIC [red if: any other holder, an invoker function, or a wrong path]', () => {
     expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, provolatile, (proconfig = ARRAY['search_path=""'])::text FROM pg_proc WHERE oid = '${PUB}'::regprocedure`, d).rows).toEqual([['poly_authz', 't', 'v', 'true']]);
     expect(holders(PUB)).toEqual(['poly_authz', 'poly_worker']);
