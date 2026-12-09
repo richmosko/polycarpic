@@ -94,6 +94,9 @@ class StatusKeypair(OpsTest):
         for form in (b64u(SCALAR), SCALAR.hex(), base64.b64encode(SCALAR).decode(), b64u(PUBLIC)):
             self.assertNotIn(form[:12], r.out + r.err)  # a 12-character prefix: the screen cuts a line at 80 characters, so a whole-value check could miss a leak that is cut
         self.assertEqual([c["argv"] for c in r.runner.calls if "openssl" in " ".join(c["argv"])], [])  # status never derives and runs no child with it
+        for line in self.item():  # the unrendered text too: the screen cuts a line at 80 characters, a leak past it would not show above
+            for form in (b64u(SCALAR), SCALAR.hex(), base64.b64encode(SCALAR).decode(), b64u(PUBLIC)):
+                self.assertNotIn(form, str(line))
 
     def test_status_shows_the_line_and_a_warn_does_not_make_it_red(self):
         for root in (STAGING, PROD):
