@@ -51,6 +51,18 @@ describe('T1: mint_job_grant reads created_xid, not xmin (ruling 1.3, N13)', () 
       expect(await failOf(t.q(MINT, margs(id)))).toMatchObject({ code: '42501', message: 'step_up_required' });
     } finally { await t.end(); }
   });
+  it('N13 state: a connection created in this transaction but already unlinking: 42501 "job grant mint refused"; as linked it stops at step_up_required [red if: the state = linked term is missing]', async () => {
+    const uid = manager();
+    const run = async (state: string) => {
+      const t = await openSuper(db, uid, 'session');
+      try {
+        const id = (await t.q(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id, state) VALUES ($1, 'fake', 'aggregator', $2, '${state}') RETURNING id`, [E, uid]))[0].id as string;
+        return await failOf(t.q(MINT, margs(id)));
+      } finally { await t.end(); }
+    };
+    expect(await run('unlinking')).toMatchObject({ code: '42501', message: 'job grant mint refused' });
+    expect(await run('linked')).toMatchObject({ code: '42501', message: 'step_up_required' });
+  });
   it('N13 the restore case: created_xid equals this transaction but created_at is in the past: 42501 "job grant mint refused"; with created_at = now() the call stops at step_up_required [red if: the created_at term is missing]', async () => {
     const uid = manager();
     const run = async (createdAt: string) => {
@@ -91,7 +103,7 @@ describe('T2: no login role writes created_xid; poly_authz holds exactly the rul
     expect(cols('SELECT')).toEqual(['created_at', 'created_xid', 'entity_id', 'id', 'link_health', 'linked_by_user_id', 'provider', 'source_type', 'state', 'unlinked_at']);
     expect(cols('UPDATE')).toEqual(['alg_version', 'ciphertext', 'enc', 'key_id', 'state', 'unlinked_at']);
   });
-  it('poly_govern reads exactly id, entity_id and provider; poly_app never reads created_xid (poly_worker's table-wide read is unchanged); no login role holds DELETE [red if: the audit trigger reads more, or a grant is wider]', () => {
+  it('poly_govern reads exactly id, entity_id and provider; poly_app never reads created_xid (the worker table-wide read is unchanged); no login role holds DELETE [red if: the audit trigger reads more, or a grant is wider]', () => {
     const cols = (r: string, p: string) => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('${r}', 'public.provider_connection', a.attname, '${p}') ORDER BY a.attname COLLATE "C"`).map((x) => x[0]!);
     expect(cols('poly_govern', 'SELECT')).toEqual(['entity_id', 'id', 'provider']);

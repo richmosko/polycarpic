@@ -182,11 +182,13 @@ describe('T16 and N25: the state moves one way (provider_connection_40_state)', 
   const WALK = ['linked', 'unlinking', 'unlinked'] as const;
   const allowed = WALK.slice(0, -1).map((from, i) => [from, WALK[i + 1]!] as const);
   const refusedPairs = WALK.flatMap((a) => WALK.filter((b) => b !== a).map((b) => [a, b] as const)).filter(([a, b]) => !allowed.some(([x, y]) => x === a && y === b));
-  async function move(c: string, to: string, extra = '') {
+  /** The UPDATE as the superuser with session_replication_role = replica (an ENABLE ALWAYS trigger still fires; a plain one would not): the failure or the number of rows it changed. */
+  async function move(c: string, to: string, extra = ''): Promise<{ fail: unknown; rows: number }> {
     const t = await openSuper(db, null, null);
     try {
-      await t.q('SET LOCAL ROLE poly_owner');
-      return await failOf(t.q(`UPDATE public.provider_connection SET state = '${to}'${extra} WHERE id = $1`, [c]));
+      await t.q('SET LOCAL session_replication_role = replica');
+      try { return { fail: null, rows: (await t.q(`UPDATE public.provider_connection SET state = '${to}'${extra} WHERE id = $1 RETURNING id`, [c])).length }; }
+      catch (e: any) { return { fail: { code: String(e.code ?? ''), message: String(e.message) }, rows: 0 }; }
     } finally { await t.end(); }
   }
   const walkTo = (c: string, to: string) => {
@@ -201,16 +203,16 @@ describe('T16 and N25: the state moves one way (provider_connection_40_state)', 
   it.each(allowed)('allowed: %s to %s succeeds [red if: the trigger refuses a ruled move]', async (from, to) => {
     const t = seedLinked(db, E, manager);
     walkTo(t.conn, from);
-    expect(await move(t.conn, to, extraFor(to))).toBeNull();
+    expect(await move(t.conn, to, extraFor(to))).toEqual({ fail: null, rows: 1 });
   });
   it('an unchanged state is not a move: a plain UPDATE of other columns and a same-state write succeed [red if: the trigger refuses a no-op]', async () => {
     const t = seedLinked(db, E, manager);
-    expect(await move(t.conn, 'linked')).toBeNull();
+    expect(await move(t.conn, 'linked')).toEqual({ fail: null, rows: 1 });
   });
-  it.each(refusedPairs)('refused: %s to %s: 42501 "connection state change refused", even as poly_owner [red if: the trigger is missing, not ENABLE ALWAYS, or misses the pair]', async (from, to) => {
+  it.each(refusedPairs)('refused: %s to %s: 42501 "connection state change refused", even with session_replication_role = replica [red if: the trigger is missing, not ENABLE ALWAYS, or misses the pair]', async (from, to) => {
     const t = seedLinked(db, E, manager);
     walkTo(t.conn, from);
-    expect(await move(t.conn, to, extraFor(to))).toMatchObject(MSG);
+    expect((await move(t.conn, to, extraFor(to))).fail).toMatchObject(MSG);
     expect(val(`SELECT state FROM public.provider_connection WHERE id = '${t.conn}'`), 'the row did not move').toBe(from);
   });
 });
