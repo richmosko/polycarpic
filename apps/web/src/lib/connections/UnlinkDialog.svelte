@@ -17,6 +17,7 @@
     secondStep,
     returnFocus,
     onrequested,
+    onstale,
     onclose,
   }: {
     c: Connection;
@@ -24,8 +25,10 @@
     entityName: string;
     secondStep: SecondStep | null;
     returnFocus: () => HTMLElement | null;
-    /** The request was accepted: the list is read again and shows Unlinking. */
+    /** The request was accepted (202): the list is read again and the re-read is armed. */
     onrequested: () => void;
+    /** The server said the connection is gone or no longer yours to unlink: the list is read again, nothing is re-armed. */
+    onstale: () => void;
     onclose: () => void;
   } = $props();
 
@@ -52,7 +55,7 @@
     } else if (needsStepUp(r) && !checked) {
       step = secondStep && !secondStep.on ? 'setup' : 'check';
     } else {
-      if (r.status === 404) onrequested();
+      if (r.status === 404) onstale();
       step = 'confirm';
       error = r.status === 429 || r.status === 404 ? r.status : 500;
     }

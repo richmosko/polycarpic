@@ -8,6 +8,7 @@
   import ConnectDialog from '../../../lib/connections/ConnectDialog.svelte';
   import ConnectionCard from '../../../lib/connections/ConnectionCard.svelte';
   import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, NO_PROVIDERS, PAGE_INTRO, unlinkedBanner } from '../../../lib/connections/copy';
+  import { createReread } from '../../../lib/connections/unlink-reread';
   import SectionNav from '../../../lib/connections/SectionNav.svelte';
   import type { Connection, ConnectionsView } from '../../../lib/connections/types';
   import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
@@ -38,10 +39,11 @@
   const focusBack = () => opener;
   const open = (e: MouseEvent) => (opener = e.currentTarget as HTMLElement);
 
-  async function refresh() {
-    if (!data.entity) return;
+  async function refresh(): Promise<ConnectionsView | null> {
+    if (!data.entity) return null;
     const next = await readConnections(data.entity.id);
     if (next && data.entity) fresh = next;
+    return next;
   }
 
   // A return from "Sign in again" lands here holding the page-only item; nothing to reopen, so it is just cleared.
@@ -50,41 +52,32 @@
     claimReturn('unlink');
   });
 
-  // Unlinking is the worker's: the page re-reads every 5 seconds for 2 minutes, then stops and says the provider hasn't confirmed yet.
-  const POLL_MS = 5_000;
-  const POLL_FOR_MS = 120_000;
+  // Unlinking is the worker's: a short re-read tail behind the user's action (N34), armed on arrival and on an accepted unlink, and nowhere else.
   let slow = $state(false);
-  let timer: ReturnType<typeof setInterval> | null = null;
-  let since = 0;
-  const unlinking = $derived(view?.connections.some((c) => c.state === 'unlinking') ?? false);
-  const stop = () => {
-    if (timer) clearInterval(timer);
-    timer = null;
-  };
-  $effect(() => {
-    if (!unlinking) {
-      stop();
-      slow = false;
-      return;
-    }
-    if (timer || slow) return;
-    since = Date.now();
-    timer = setInterval(() => {
-      if (Date.now() - since >= POLL_FOR_MS) {
-        stop();
-        slow = true;
-        return;
+  const unlinking = (v: ConnectionsView | null) => v?.connections.some((c) => c.state === 'unlinking') ?? false;
+  const reread = createReread(
+    async () => {
+      const before = new Set((view?.connections ?? []).filter((c) => c.state === 'unlinking').map((c) => c.id));
+      const next = await refresh();
+      for (const c of next?.connections ?? []) {
+        if (before.has(c.id) && c.state === 'unlinked') {
+          status = unlinkedBanner(c.providerName, c.accounts.filter((x) => x.tracked).length);
+          openUnlinked = true;
+        }
       }
-      const before = new Set(view?.connections.filter((c) => c.state === 'unlinking').map((c) => c.id));
-      void refresh().then(() => {
-        for (const c of view?.connections ?? []) if (before.has(c.id) && c.state === 'unlinked') {
-            status = unlinkedBanner(c.providerName, c.accounts.filter((x) => x.tracked).length);
-            openUnlinked = true;
-          }
-      });
-    }, POLL_MS);
+      return unlinking(next);
+    },
+    () => (slow = true),
+  );
+  onMount(() => {
+    if (unlinking(view)) reread.arm();
   });
-  onDestroy(stop);
+  onDestroy(() => reread.stop());
+  async function requested() {
+    slow = false;
+    await refresh();
+    reread.arm();
+  }
 
   const live = $derived((view?.connections ?? []).filter((c) => c.state !== 'unlinked'));
   const unlinked = $derived((view?.connections ?? []).filter((c) => c.state === 'unlinked'));
@@ -172,6 +165,6 @@
   {:else if dialog?.kind === 'change' && target(dialog.id) && view.canMap}
     <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} returnFocus={focusBack} onsaved={refresh} onclose={() => (dialog = null)} />
   {:else if dialog?.kind === 'unlink' && target(dialog.id)}
-    <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} secondStep={data.secondStep} returnFocus={focusBack} onrequested={refresh} onclose={() => (dialog = null)} />
+    <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} secondStep={data.secondStep} returnFocus={focusBack} onrequested={requested} onstale={() => void refresh()} onclose={() => (dialog = null)} />
   {/if}
 {/if}
