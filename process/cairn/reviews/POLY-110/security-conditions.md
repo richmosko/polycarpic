@@ -367,3 +367,32 @@ Read against backend's baseline list (`backend-110` worktree `temp/baseline-db-r
   - drill-trigger-list;
   - matrix.test under A8 and F3.
   Approval for second-step-reset, sign-in-controls-pins and the five pgTAP snapshots waits for their exact was → now: an object from a migration of the auth path changing there would not be on the list.
+
+## Addendum H: how complete_export reads the entity's owners (replaces my one-line acceptance)
+
+The policy as built, `membership_govern_owner_read … FOR SELECT TO poly_govern USING (role = 'owner')`, is refused. It gives every `poly_govern` definer every owner row of every entity, with no marker and no entity binding. That is the widening AD(a) and AD(c) in `tests/db/role-raise-refusal.test.ts` exist to stop. My earlier line accepted a description, not this text.
+
+- **H1. The form.** One added permissive policy, bound to an export the marker user began, in this transaction, on that entity:
+  ```sql
+  CREATE POLICY membership_govern_export_owners ON public.membership FOR SELECT TO poly_govern
+    USING (role = 'owner' AND EXISTS (
+      SELECT 1 FROM app.export_begun b
+       WHERE b.xid = pg_catalog.pg_current_xact_id_if_assigned()
+         AND b.entity_id = membership.entity_id
+         AND b.user_id = app.current_user_id()));
+  ```
+  What it means:
+  - The policy admits rows only while an `export_begun` row exists, and that row exists only after `begin_export` has passed S1's lock, step-up and owner checks.
+  - It admits only owner rows of that one entity, in the transaction that began the export.
+  - `pg_current_xact_id_if_assigned()` assigns no xid in a read-only transaction.
+  - `complete_export` reads the owners **before** it consumes its `export_begun` row. The existing `membership_govern_own_read` is unchanged.
+  - The column grant stays exactly SELECT (entity_id, user_id, role).
+- **H2. AD(a) as amended.** The two existing cases stay as written and must still pass: with marker U and no export begun, only U's row; with no marker, no row. Add three cases, each red first on the as-built policy:
+  1. Marker U, who owns entity E, has begun an export of E in this transaction (through `app.begin_export` with a step-up stamp). The read for E returns U's own rows plus E's owner rows, and none of E's viewer or manager rows.
+  2. In that same transaction, the read for another entity F, where U is not a member, returns no row.
+  3. An `export_begun` row for E from another transaction (committed by a test fixture as superuser), with marker U in a new transaction, gives U's own rows only.
+- **H3. AD(c) as amended.** The catalog query returns exactly two rows, ordered by `policyname`:
+  - `membership_govern_export_owners`: `SELECT`, `PERMISSIVE`, `{poly_govern}`, and a qual that contains each of `(role = 'owner'::text)`, `app.export_begun`, `pg_current_xact_id_if_assigned()`, `membership.entity_id` and `app.current_user_id()`, asserted as substrings of `pg_policies.qual`;
+  - `membership_govern_own_read`: `SELECT`, `PERMISSIVE`, `{poly_govern}`, `(user_id = app.current_user_id())`, exactly as today.
+  The test title becomes "exactly two policies let poly_govern read membership: its own rows, and the owners of an entity it began exporting in this transaction [red if: a third read policy exists, or either predicate is wider]". AD(c)'s column-privilege case and the AD6 case stay unchanged.
+- **H4. G3's list.** H1's policy replaces the "poly_govern may read owner membership" item. Nothing else on `membership` changes.
