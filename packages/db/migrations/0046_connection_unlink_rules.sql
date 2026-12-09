@@ -33,7 +33,8 @@ CREATE OR REPLACE FUNCTION app.mint_job_grant(p_connection uuid, p_hash bytea, p
     END IF;
     SELECT t.kind INTO v_kind FROM app.tx_identity t WHERE t.xid = pg_catalog.pg_current_xact_id_if_assigned();
     SELECT c.entity_id, c.linked_by_user_id INTO v_entity, v_linker FROM public.provider_connection c
-      WHERE c.id = p_connection AND c.created_xid = pg_catalog.pg_current_xact_id();
+      WHERE c.id = p_connection AND c.created_xid = pg_catalog.pg_current_xact_id()
+        AND c.created_at = pg_catalog.now() AND c.state = 'linked';
     IF v_kind IS DISTINCT FROM 'session' OR v_entity IS NULL
        OR v_linker IS DISTINCT FROM app.current_user_id()
        OR NOT app.has_role(v_entity, 'manager')
