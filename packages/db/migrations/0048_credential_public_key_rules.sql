@@ -66,18 +66,18 @@ CREATE FUNCTION app.publish_credential_keys(p_key_ids text[], p_public_keys byte
     -- 1. Replace: the same key_id with other bytes. The audit trigger writes the event; the row comes back unretired and is never restored.
     WITH u AS (
       UPDATE app.credential_public_key k SET public_key = i.pk, published_at = pg_catalog.now(), retired_at = NULL
-        FROM pg_catalog.unnest(p_key_ids, p_public_keys) AS i(id, pk)
+        FROM ROWS FROM (pg_catalog.unnest(p_key_ids), pg_catalog.unnest(p_public_keys)) AS i(id, pk)
        WHERE k.key_id = i.id AND k.public_key IS DISTINCT FROM i.pk
       RETURNING k.key_id)
     SELECT coalesce(pg_catalog.array_agg(u.key_id ORDER BY u.key_id), '{}'::text[]) INTO v_replaced FROM u;
     -- 2. Insert what has no row.
     INSERT INTO app.credential_public_key (key_id, public_key)
-      SELECT i.id, i.pk FROM pg_catalog.unnest(p_key_ids, p_public_keys) AS i(id, pk)
+      SELECT i.id, i.pk FROM ROWS FROM (pg_catalog.unnest(p_key_ids), pg_catalog.unnest(p_public_keys)) AS i(id, pk)
        WHERE NOT EXISTS (SELECT 1 FROM app.credential_public_key k WHERE k.key_id = i.id);
     -- 3. Un-retire a key that came back with the same bytes.
     WITH u AS (
       UPDATE app.credential_public_key k SET retired_at = NULL
-        FROM pg_catalog.unnest(p_key_ids, p_public_keys) AS i(id, pk)
+        FROM ROWS FROM (pg_catalog.unnest(p_key_ids), pg_catalog.unnest(p_public_keys)) AS i(id, pk)
        WHERE k.key_id = i.id AND k.public_key = i.pk AND k.retired_at IS NOT NULL
       RETURNING k.key_id)
     SELECT coalesce(pg_catalog.array_agg(u.key_id ORDER BY u.key_id), '{}'::text[]) INTO v_unretired FROM u;
