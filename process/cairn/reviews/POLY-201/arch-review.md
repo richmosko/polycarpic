@@ -37,3 +37,18 @@ Scope: `git diff origin/main...3314452b` (d02b693f, 3314452b; qa bfbbd054, ed0f6
 Integrations table, row "Fake source", second cell: replace "Deterministic transactions for three personas; fake EOD walk" with:
 
 > Deterministic transactions: the three-account `fake` stub, and seeded persona profiles (persona 1; the couple and the investor are POLY-202 and POLY-203); fake EOD walk
+
+## Delta @ 49999644
+
+Scope: `git diff 3314452b..49999644 -- packages/import` (44b21dc3 `monthSpend`; 49999644 tests). **Verdict: approve.**
+
+| Item | Result | Evidence |
+|---|---|---|
+| A1 card one-offs paid | fixed | `monthSpend` adds the card's negative one-offs. Probe: card balance at each year end 2020–2029 is −$1,766 to −$2,543, about one month's spend, with no drift (was −$1,231 to −$1,718 and growing in debt) |
+| A2 no phantom first payment | fixed | `monthSpend` skips days outside `historyFrom..historyTo`. Probe: no payment in 2020-01 (was $2,725.01) |
+| Determinism after the fix | held | Probe re-run: 5 edge ranges × 4 accounts, 0 mismatches against a 2019-06..2030-06 run; 0 same-day de-dup collisions. The new test adds five boundary ranges (payment day, two month ends incl. leap, year end, `historyFrom`) |
+| A3 payment amount tested | fixed | New test "each card payment equals minus the previous calendar month's card outflows…". M3 (payment totals the current month) re-run: that test red, 1 failed / 18 passed; reverted |
+| A4 thresholds from the schedule | fixed | Salary and payment dates equal `scheduled(cadence, YEAR)` exactly; recurring counts are `due ± 1` from the schedule (jitter can cross the year edge). No typed count remains in those three tests |
+| Suite | green | `vitest run src` in `packages/import`: 6 files, 41 passed (plus `tests/types/seam.test.ts`, the lead's 7th file) |
+
+No new advisory. The test's `scheduled` helper re-implements the schedule rule instead of importing `lands`; that is deliberate (an independent oracle), not a defect.
