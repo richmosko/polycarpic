@@ -29,7 +29,7 @@ export class ExportDeadline extends Error {
 
 export const HEADER_MAX_BYTES = 4096;
 export const CHUNK_BYTES = 64 * 1024;
-const ENTITY_NAME_MAX = 200;
+const ENTITY_NAME_MAX = 128;
 const FETCH_ROWS = 500;
 
 type PgError = { code?: unknown; message?: unknown; cause?: unknown };
@@ -111,6 +111,9 @@ const capName = (name: string): string => {
   return points.length > ENTITY_NAME_MAX ? points.slice(0, ENTITY_NAME_MAX - 1).join('') + '…' : name;
 };
 
+/** `polycarpic-<entity uuid>-<YYYYMMDDTHHMMSSZ>.jsonl` from the transaction's instant in its one text form (Addendum 1, item 9). */
+export const exportFileName = (entityId: string, at: string): string => `polycarpic-${entityId.toLowerCase()}-${at.slice(0, 19).replace(/[-:]/g, '')}Z.jsonl`;
+
 /** Sets the statement timeout to the time that remains (at least 1 s), before each statement (C3.1). */
 async function timeLeft(tx: Tx, deadline: number): Promise<void> {
   const left = deadline - Date.now();
@@ -128,7 +131,7 @@ export async function buildExport(tx: Tx, entityId: string, opts: BuildOptions):
   await tx.execute(sql`SELECT pg_catalog.set_config('TimeZone', 'UTC', true), pg_catalog.set_config('DateStyle', 'ISO, YMD', true),
     pg_catalog.set_config('IntervalStyle', 'postgres', true), pg_catalog.set_config('bytea_output', 'hex', true)`);
 
-  let begun: { marker: string; journal_number: string | null; entry_hash: string | null; alg_version: number | null } | undefined;
+  let begun: { marker: string; journal_number: string | null; entry_hash: string | null; alg_version: number | null; exported_at: string } | undefined;
   try {
     begun = (await tx.execute<NonNullable<typeof begun>>(sql`SELECT * FROM app.begin_export(${entityId}::uuid)`)).rows[0];
   } catch (e) {
@@ -137,10 +140,8 @@ export async function buildExport(tx: Tx, entityId: string, opts: BuildOptions):
   if (!begun) throw new ExportRefused('not_found');
 
   await timeLeft(tx, opts.deadline);
-  const meta = (await tx.execute<{ id: string; name: string | null; type: string; at: string; stamp: string }>(sql`
-    SELECT e.id::text AS id, e.name, coalesce(y.system_key, y.name) AS type,
-           pg_catalog.to_char(pg_catalog.now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at,
-           pg_catalog.to_char(pg_catalog.now() AT TIME ZONE 'UTC', 'YYYYMMDD"T"HH24MISS"Z"') AS stamp
+  const meta = (await tx.execute<{ id: string; name: string | null; type: string }>(sql`
+    SELECT e.id::text AS id, e.name, coalesce(y.system_key, y.name) AS type
       FROM public.entity e JOIN public.entity_type y ON y.id = e.type_id
      WHERE e.id = ${entityId}::uuid`)).rows[0];
   if (!meta) throw new ExportRefused('not_found');
@@ -195,7 +196,7 @@ export async function buildExport(tx: Tx, entityId: string, opts: BuildOptions):
     format: 'polycarpic.export',
     format_version: 1,
     entity: { id: meta.id, type: meta.type, name: capName(meta.name ?? '') },
-    exported_at: meta.at,
+    exported_at: begun.exported_at,
     marker: begun.marker,
     head: headValue,
     head_reason: headValue ? null : 'no_posted_entries',
@@ -214,7 +215,7 @@ export async function buildExport(tx: Tx, entityId: string, opts: BuildOptions):
   for (const c of chunks) hash.update(c);
   const parts = [headerBytes, ...chunks];
   return {
-    fileName: `polycarpic-${meta.id}-${meta.stamp}.jsonl`,
+    fileName: exportFileName(meta.id, begun.exported_at),
     header,
     parts,
     bytes,
@@ -235,19 +236,17 @@ export async function completeExport(tx: Tx, entityId: string, built: Pick<Built
 
 /** The latest visible receipt (R8, S18); the file name is rebuilt from the entity id and the event's time. */
 export async function lastExport(tx: Tx, entityId: string): Promise<LastExport | null> {
-  const r = (await tx.execute<{ at: Date | string; actor: string; payload: { sha256: string; bytes: number | string; head: { journal_number: string; entry_hash: string; alg_version: number } | null } }>(sql`
-    SELECT a.created_at AS at, a.actor_user_id::text AS actor, a.payload
+  const r = (await tx.execute<{ at: string; actor: string; payload: { sha256: string; bytes: number | string; head: { journal_number: string; entry_hash: string; alg_version: number } | null } }>(sql`
+    SELECT pg_catalog.to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at, a.actor_user_id::text AS actor, a.payload
       FROM public.audit_event a
      WHERE a.entity_id = ${entityId}::uuid AND a.kind = 'export.completed'
      ORDER BY a.created_at DESC, a.id DESC LIMIT 1`)).rows[0];
   if (!r) return null;
-  const at = new Date(r.at);
-  const stamp = at.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const h = r.payload.head;
   return {
-    at: at.toISOString(),
+    at: r.at,
     actorUserId: r.actor,
-    fileName: `polycarpic-${entityId.toLowerCase()}-${stamp}.jsonl`,
+    fileName: exportFileName(entityId, r.at),
     sha256: r.payload.sha256,
     bytes: Number(r.payload.bytes),
     head: h ? { journalNumber: h.journal_number, entryHash: h.entry_hash, algVersion: h.alg_version } : null,

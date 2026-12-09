@@ -173,7 +173,7 @@ CREATE POLICY journal_chain_govern_select ON public.journal_chain FOR SELECT TO 
 SET ROLE poly_govern;--> statement-breakpoint
 
 -- S1's order, as issue_invitation's: the lock, the step-up, the role. Nothing of the entity is read before the third check.
-CREATE FUNCTION app.begin_export(p_entity uuid) RETURNS TABLE (marker text, journal_number text, entry_hash text, alg_version smallint)
+CREATE FUNCTION app.begin_export(p_entity uuid) RETURNS TABLE (marker text, journal_number text, entry_hash text, alg_version smallint, exported_at text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = ''
   AS $fn$
@@ -215,7 +215,9 @@ CREATE FUNCTION app.begin_export(p_entity uuid) RETURNS TABLE (marker text, jour
     VALUES (pg_catalog.pg_current_xact_id(), v_uid, p_entity, v_seq,
             CASE WHEN v_number IS NULL THEN NULL
                  ELSE pg_catalog.jsonb_build_object('journal_number', v_number::text, 'entry_hash', pg_catalog.encode(v_hash, 'hex'), 'alg_version', v_alg) END);
-    RETURN QUERY SELECT v_seq::text, v_number::text, pg_catalog.encode(v_hash, 'hex'), v_alg;
+    -- now() is fixed for the transaction, so this is the instant complete_export's event row carries as created_at (Addendum 1, item 9).
+    RETURN QUERY SELECT v_seq::text, v_number::text, pg_catalog.encode(v_hash, 'hex'), v_alg,
+      pg_catalog.to_char(pg_catalog.now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
   END
   $fn$;--> statement-breakpoint
 
@@ -239,8 +241,11 @@ CREATE FUNCTION app.complete_export(p_entity uuid, p_sha256 text, p_bytes bigint
     IF NOT FOUND THEN
       RAISE EXCEPTION 'export_not_begun' USING ERRCODE = '42501';
     END IF;
-    IF p_sha256 IS NULL OR p_sha256 !~ '^[0-9a-f]{64}$' OR p_bytes IS NULL OR p_bytes <= 0 THEN
-      RAISE EXCEPTION 'not an export' USING ERRCODE = '22023';
+    IF p_sha256 IS NULL OR p_sha256 !~ '^[0-9a-f]{64}$' THEN
+      RAISE EXCEPTION 'export_bad_sha256' USING ERRCODE = '22023';
+    END IF;
+    IF p_bytes IS NULL OR p_bytes <= 0 THEN
+      RAISE EXCEPTION 'export_bad_bytes' USING ERRCODE = '22023';
     END IF;
     INSERT INTO public.audit_event (entity_id, actor_user_id, actor, kind, payload)
     VALUES (p_entity, v_uid, 'user', 'export.completed',
@@ -275,6 +280,11 @@ REVOKE EXECUTE ON FUNCTION app.begin_export(uuid), app.complete_export(uuid, tex
 GRANT EXECUTE ON FUNCTION app.begin_export(uuid), app.complete_export(uuid, text, bigint) TO poly_app;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.export_mail_actor(uuid) TO poly_worker;--> statement-breakpoint
 
+-- The owners' export mail is a new outbox kind.
+SET ROLE poly_owner;--> statement-breakpoint
+ALTER TABLE app.mail_outbox DROP CONSTRAINT mail_outbox_kind_check;--> statement-breakpoint
+ALTER TABLE app.mail_outbox ADD CONSTRAINT mail_outbox_kind_check CHECK (kind IN ('method_added','method_removed','backup_codes_replaced','backup_code_used','password_changed','provider_linked','provider_unlinked','second_step_reset','invitation','role_offer','ledger_chain_break','export_completed'));--> statement-breakpoint
+
 -- (5) R5.5: the caller checks poly_verify needs for the re-check, granted by name by their owners.
 SET ROLE poly_authz;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.seat_locked(uuid, uuid), app.member_role(uuid, uuid) TO poly_verify;--> statement-breakpoint
@@ -283,7 +293,7 @@ GRANT EXECUTE ON FUNCTION app.current_user_id() TO poly_verify;--> statement-bre
 SET ROLE poly_verify;--> statement-breakpoint
 
 -- The re-check: lock, then role (no step-up, A9), then the verifier's query between the markers (the repository's file, byte for byte), then the
--- answer of S21. The verifier reports the lowest-numbered finding, ordered by journal number, so a break above n cannot mask one at or below n (RV1).
+-- answer of S21. The verifier reports the lowest-numbered finding anywhere, so a break above n cannot mask one at or below n (Addendum 1, RV1).
 CREATE FUNCTION app.recheck_export(p_entity uuid, p_number bigint, p_hash text) RETURNS TABLE (result text, journal_number bigint, code text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = ''
@@ -307,10 +317,13 @@ CREATE FUNCTION app.recheck_export(p_entity uuid, p_number bigint, p_hash text) 
       RETURN QUERY SELECT 'no_head'::text, NULL::bigint, NULL::text;
       RETURN;
     END IF;
-    IF p_number < 1 OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN
-      RAISE EXCEPTION 'not a head' USING ERRCODE = '22023';
+    IF p_number <= 0 OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN
+      RAISE EXCEPTION 'recheck_bad_head' USING ERRCODE = '22023';
     END IF;
-    SELECT v.verdict, v.journal_number INTO v_verdict, v_number FROM (
+    -- One statement, one snapshot at any isolation level: the verifier's answer, the stored hash at p_number and the link count (Addendum 2, A2.2).
+    SELECT v.verdict, v.journal_number, c.entry_hash, (SELECT pg_catalog.count(*) FROM public.journal_chain h WHERE h.entity_id = p_entity)
+      INTO v_verdict, v_number, v_stored, v_links
+      FROM (
 -- BEGIN packages/ledger/chain/verify-v1.sql
 -- Ledger chain verifier, alg_version 1 (POLY-109; ENCODING.md in this folder). One SELECT, one parameter ($1: an entity id), no trailing
 -- semicolon. app.verify_chain() embeds this file byte for byte, and the restore drill prepares it from the checkout. It is written from the
@@ -437,7 +450,8 @@ SELECT d.entity_id,
        (SELECT pg_catalog.count(*) FROM posted)::bigint AS entries
   FROM judged d
 -- END packages/ledger/chain/verify-v1.sql
-    ) v;
+    ) v
+      LEFT JOIN public.journal_chain c ON c.entity_id = p_entity AND c.journal_number = p_number;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0001';
     END IF;
@@ -445,12 +459,10 @@ SELECT d.entity_id,
       RETURN QUERY SELECT 'changed'::text, v_number, v_verdict;
       RETURN;
     END IF;
-    SELECT pg_catalog.count(*) INTO v_links FROM public.journal_chain h WHERE h.entity_id = p_entity;
     IF p_number > v_links THEN
       RETURN QUERY SELECT 'not_reached'::text, v_links, NULL::text;
       RETURN;
     END IF;
-    SELECT h.entry_hash INTO v_stored FROM public.journal_chain h WHERE h.entity_id = p_entity AND h.journal_number = p_number;
     IF v_stored = pg_catalog.decode(p_hash, 'hex') THEN
       RETURN QUERY SELECT 'unchanged'::text, p_number, NULL::text;
     ELSE
