@@ -76,9 +76,11 @@ describe('R5.3 / S1 / S2 the check order: lock, step-up, role  [red: role check 
   });
   it('a user with no second-step method cannot step up: step_up_required (the page sends them to MFA set-up, S2)', async () => {
     const u = signedIn(db, { enrolled: false, name: 'No MFA' });
-    sql(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${x.w.e}', '${u.id}', 'owner')`, db);
+    // an own-person entity: the seat lock answers not_found first on a trust (0043 seat_locked), so the step-up refusal is reached only here.
+    const own = sql(`INSERT INTO public.entity (type_id, name, tax_classification, self_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'person'), 'P-nomfa', 'individual', '${u.id}') RETURNING id`, db).rows[0]![0]!;
+    sql(`INSERT INTO public.membership (entity_id, user_id, role) SELECT '${own}', '${u.id}', 'owner' WHERE NOT EXISTS (SELECT 1 FROM public.membership WHERE entity_id = '${own}' AND user_id = '${u.id}')`, db);
     expect(one(`SELECT second_step_at IS NULL FROM public."user" WHERE id = '${u.id}'`)).toBe('t');
-    refused(await begin(sessionWithHandle(db, u.id).handle, x.w.e), REFUSE.stepUp);
+    refused(await begin(sessionWithHandle(db, u.id).handle, own), REFUSE.stepUp);
   });
 });
 
@@ -229,8 +231,8 @@ describe('Addendum F4 no login role touches the two tables', () => {
   it('no login role holds any privilege on app.entity_write_seq or app.export_begun  [red: SELECT granted on app.export_begun to poly_app]', () => {
     for (const t of ['app.entity_write_seq', 'app.export_begun']) {
       for (const r of LOGINS) for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
-        expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, '${p}')::text`, db).rows[0]![0], `${r} ${p} on ${t}`).toBe('f');
-      for (const r of RUNTIME) expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, 'SELECT')::text`, db).rows[0]![0], `${r} SELECT on ${t}`).toBe('f');
+        expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, '${p}')::text`, db).rows[0]![0], `${r} ${p} on ${t}`).toBe('false');
+      for (const r of RUNTIME) expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, 'SELECT')::text`, db).rows[0]![0], `${r} SELECT on ${t}`).toBe('false');
     }
     // and the statements themselves are refused 42501 for poly_app and poly_worker
     for (const role of ['poly_app', 'poly_worker']) for (const t of ['app.entity_write_seq', 'app.export_begun']) {

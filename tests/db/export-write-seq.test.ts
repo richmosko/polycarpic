@@ -53,7 +53,7 @@ describe('Addendum 3 the sequence row exists before any exported row of a new en
     expect(seq(made.body.id), 'the counter insert and the chart seed each bumped it').toBeGreaterThan(0n);
   });
   it('the two triggers: public.entity entity_89_write_seq and app.entity_write_seq entity_write_seq_91_no_truncate, both ENABLE ALWAYS', () => {
-    const got = sql(`SELECT n.nspname || '.' || c.relname || ':' || t.tgname || ':' || t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+    const got = sql(`SELECT n.nspname || '.' || c.relname || ':' || t.tgname || ':' || t.tgenabled::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE NOT t.tgisinternal AND t.tgname IN ('entity_89_write_seq', 'entity_write_seq_91_no_truncate') ORDER BY 1`, db).rows.map((r) => r[0]);
     expect(got).toEqual(['app.entity_write_seq:entity_write_seq_91_no_truncate:A', 'public.entity:entity_89_write_seq:A']);
   });
@@ -157,7 +157,7 @@ describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per 
   it('A3.4 each of the 14 tables and app.entity_write_seq has a BEFORE TRUNCATE trigger named <table>_91_no_truncate running app.refuse_truncate(), ENABLE ALWAYS  [red: dropped, or set to mode O]', () => {
     for (const t of [...EXPORT_TABLES, 'app.entity_write_seq']) {
       const rel = t.split('.')[1]!;
-      expect(sql(`SELECT t.tgname || ':' || t.tgenabled || ':' || t.tgfoid::regproc::text || ':' || t.tgtype::int FROM pg_trigger t WHERE t.tgrelid = '${t}'::regclass AND NOT t.tgisinternal AND t.tgname = '${rel}_91_no_truncate'`, db).rows.map((r) => r[0]), t)
+      expect(sql(`SELECT t.tgname || ':' || t.tgenabled::text || ':' || t.tgfoid::regproc::text || ':' || t.tgtype::int FROM pg_trigger t WHERE t.tgrelid = '${t}'::regclass AND NOT t.tgisinternal AND t.tgname = '${rel}_91_no_truncate'`, db).rows.map((r) => r[0]), t)
         .toEqual([`${rel}_91_no_truncate:A:app.refuse_truncate:34`]); // tgtype 34 = BEFORE (2) + TRUNCATE (32), statement level
     }
   });

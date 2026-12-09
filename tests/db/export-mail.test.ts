@@ -3,7 +3,7 @@
 // This file imports no ledger or web code (it lives in the auth area, tests/ci/db-filter-imports): the entity is a Business made through poly_app
 // with no entries, so the head is null here; the head's text in the mail is pinned by export-definers (payload) and the template's own unit test.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cloneMigrated } from './helpers/api';
+import { cloneMigrated, dbEnv } from './helpers/api';
 import { must as sql } from './helpers/sql';
 import { ENTER_SESSION, sessionWithHandle } from './helpers/handle';
 import { company, member, seatAs } from './helpers/locked';
@@ -27,7 +27,7 @@ beforeAll(async () => {
   seatAs(db, e, m.id, 'owner');
   co = { id: m.id, email: m.email };
 });
-afterAll(() => {});
+afterAll(async () => { await (await import('../../packages/db/src/startup.ts')).close(); });
 
 const SHA = 'c'.repeat(64);
 // C1's planted name: CR LF header injection, a right-to-left override, markup. Bidi written as an escape (no raw bidi character in this file).
@@ -54,7 +54,11 @@ const actor = async (outbox: string): Promise<{ is_exporter: boolean; name: stri
   try { await c.query('BEGIN'); return (await c.query({ text: 'SELECT * FROM app.export_mail_actor($1)', values: [outbox], queryMode: 'extended' })).rows; } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
 };
 const outboxOf = (event: string, user: string): string => sql(`SELECT id FROM app.mail_outbox WHERE kind = 'export_completed' AND payload ->> 'event_id' = '${event}' AND user_id = '${user}'`, db).rows[0]![0]!;
-const drain = async (mailer: ReturnType<typeof memMailer>) => ((await import('../../apps/worker/src/jobs/mail.ts')) as any).drainMail({ mailer, origin: ORIGIN, limit: 500 });
+const drain = async (mailer: ReturnType<typeof memMailer>) => {
+  const st = await import('../../packages/db/src/startup.ts');
+  st.configure({ app: dbEnv('poly_app', db), worker: dbEnv('poly_worker', db), max: 2 });
+  return ((await import('../../apps/worker/src/jobs/mail.ts')) as any).drainMail({ mailer, origin: ORIGIN, limit: 500 });
+};
 const setName = (id: string, name: string) => sql(`UPDATE public."user" SET name = $q$${name}$q$ WHERE id = '${id}'`, db);
 const clearOutbox = () => sql(`DELETE FROM app.mail_outbox`, db);
 
