@@ -30,10 +30,25 @@ None.
 
 ## Advisories
 
-- **A1 — remote functions (pre-existing, not from this diff).** For a request under `/_app/remote/`, Kit sets `event.url.pathname` from the client's `x-sveltekit-pathname` header, so a caller can make the hook see any public path. No remote function exists today, so nothing runs. If one is ever added, the hook must decide on `event.isRemoteRequest` before `isPublic`. Worth a one-line pin (a remote-shaped event naming `/sign-in` is not let through) when the first remote function lands.
+- **A1 — remote functions (pre-existing, not from this diff). Closed in this loop at 4ee93ead; see the delta below.** For a request under `/_app/remote/`, Kit sets `event.url.pathname` from the client's `x-sveltekit-pathname` header, so a caller can make the hook see any public path. No remote function exists today, so nothing runs. If one is ever added, the hook must decide on `event.isRemoteRequest` before `isPublic`. Worth a one-line pin (a remote-shaped event naming `/sign-in` is not let through) when the first remote function lands.
 - **A2 — cross-spawn without the override.** eslint's `^7.0.6` still admits the affected 7.0.x; only pnpm's highest-version resolution and the high-level audit keep 7.1.2. Both hold today. No action unless a resolution setting (`resolution-mode`, a release-age floor) changes.
 - **A3 — member order.** Neither the old nor the new query has an outer `ORDER BY`; the order is the function's output order through a filter. The D29 test pins it. If the plan ever changes, an explicit `ORDER BY` in `app.my_entity_members()`'s caller is the fix.
 
 ## Doc fix made with this review
 
 SECURITY C-13 named the BetterAuth exemptions `twoFactor` and `passkey` "when they land". Migration `0004_auth_second_step.sql` creates `passkey` and `two_factor`, and `tests/db/pgtap/02_rls_catalog.sql` lists `public.two_factor` and `public.passkey`. The wording now names them as present. SECURITY 1.44.1; PDF not regenerated.
+
+## Delta @ 4ee93ead
+
+Scope: `git diff 3bceb36a..4ee93ead -- apps/web`, the `isRemoteRequest` refusal in `hooks.server.ts` and `hooks.server.remote.test.ts` (7 cases). **Verdict: approve.** **A1 is closed in this loop.**
+
+| Axis | Result | Evidence |
+|---|---|---|
+| Placement | First decision in `handle` | Before `isAuthTree`, `optionalRoute`, `isPublic`, the API checks and the cookie read. The only code before it reads the theme and sidebar cookies and builds closures, and none of that acts |
+| No session read, never resolved | Holds | The refusal returns before `event.cookies.get(HANDLE_COOKIE)` and `enter()`. Pinned: `resolve` and `withSession` not called |
+| Signal | Right one | `event.isRemoteRequest` (Kit 3.1.1 `respond.js`: `!!remote_id`). A path test would miss it, because Kit has already put the header's path into `event.url` |
+| 401 form | Acceptable | `refuse(401, 'unauthenticated')`: JSON `{ code }`, no `location`, no cookie set or cleared, the same answer signed in or out, so it tells the caller nothing. A 404 would have done as well. Today no remote function exists, so no real client ever gets this answer |
+| Unit run | Green | `vitest run` of the remote, datarequest, auth and gate hook tests at 4ee93ead: 4 files, 126 passed |
+| Red for the right reason | Yes | Mutant 1, refusal deleted: 7/7 red. Public paths answer 200 and gated ones 303 where 401 is expected. Mutant 2, refusal moved after the session read: 7/7 red |
+
+**Advisory (non-blocking).** The signed-in case names `/sign-in`, a public path. In mutant 2 it goes red because the public-path check returns 200, before any session read, so its `withSession` assertion is never the one that fails. Any placement after the session read is also after `isPublic` (the session read comes later in `handle`), so the public-path cases catch every such placement and nothing goes unpinned. A signed-in case naming a gated path (`/dashboard`) would make the title's own assertion carry the weight. That is optional.
