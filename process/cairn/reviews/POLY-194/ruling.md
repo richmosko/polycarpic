@@ -287,3 +287,18 @@ ARCH pass:
   - Cost: an unlink waits out a running poll, a matter of seconds for the fakes (unmeasured).
   - T17: open a poll transaction past `enter_job` and start the unlink in a second session; the unlink blocks. Commit the poll; the unlink completes. The poll's batch commit time is earlier than the unlink's. Then `enter_job('import_poll')` gives 42501 `job grant refused`.
 - **(5)** Already ruled: step 2 asks every caller for a fresh step-up. The matrix note for `unlink-connection` reads "manager: own links only, step-up; owner: any, step-up".
+
+## Addendum A2: reconciled with seceng's conditions @ 975d26d4, and the lead's N11 pick
+
+- **A1(3) text.** The one-way trigger raises 42501 `connection state change refused` (N25's text), and A1's `connection state is one-way` is withdrawn. The pairs are as A1 lists them, and the trigger is still named `provider_connection_40_state`. T16 asserts N25's text.
+- **A1(4) withdrawn.** Seceng adopted the base ruling's form for a poll in flight (N18): `enter_job` takes no `FOR SHARE`, and T17 is dropped. N17 is the guard.
+- **N20 re-stamp audit, replacing T7's "writes no audit event".** A re-stamp writes `connection.unlink_requested` with payload `{connection_id, provider, repeat: true}`.
+  - It comes from the `poly_govern` trigger `connection_request_50_audit`: AFTER UPDATE OF `requested_by_user_id` ON `app.connection_request`, FOR EACH ROW, `kind = 'revoke'`, ENABLE ALWAYS.
+  - It reads `provider` through a `poly_govern` column grant `SELECT (id, entity_id, provider)` on `provider_connection`, with a FOR SELECT policy `TO poly_govern`.
+  - The trigger joins `definers.json`, `gate-check.sql` `trig` and the drill list.
+- **N11, picked by the lead.** A fake-family id is `fake`, or starts with `fake-`.
+  - With `APP_ENV=production`, the POST link route answers 400 `invalid_body` for a fake-family id, after the body parse and before the limit (the same answer as an unknown id).
+  - The GET's `providers` omits fake-family ids. It is then empty in production, and `canLink` is unchanged.
+  - The mode is read through `loadConfig('web')`, as `recipient.ts` reads it.
+  - Test: the route as manager with `APP_ENV=production` answers 400 for `fake` and `fake-persona-1` and writes nothing. The same request under `staging` answers 201.
+- **Unchanged:** names (`linked`, `finish_unlink`, `connection.unlinked`), no exact-call guard on `unlink_connection`, an unlinked connection answers 404, N23 retry-only (N23a is POLY-77's), and S1 is not needed.
