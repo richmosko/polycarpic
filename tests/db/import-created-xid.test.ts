@@ -95,8 +95,8 @@ describe('T2: no login role writes created_xid; poly_authz holds exactly the rul
     const t = await openSuper(db, null, null);
     try {
       await t.q('SET LOCAL ROLE poly_authz');
-      expect(await failOf(t.q('SELECT enc FROM public.provider_connection'))).toMatchObject({ code: '42501', message: 'permission denied for table provider_connection' });
       await expect(t.q('SELECT id, state FROM public.provider_connection LIMIT 1')).resolves.toBeDefined();
+      expect(await failOf(t.q('SELECT enc FROM public.provider_connection'))).toMatchObject({ code: '42501', message: 'permission denied for table provider_connection' });
     } finally { await t.end(); }
   });
 });
