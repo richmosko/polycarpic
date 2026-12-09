@@ -97,6 +97,11 @@ export const handle: Handle = async ({ event, resolve }) => {
     return res;
   };
 
+  // Kit sets event.url.pathname of a request under /_app/remote/ from the caller's x-sveltekit-pathname header, so the path below could be any
+  // public one. No remote function exists, so every such request is refused before the path is read. The first remote function must replace
+  // this refusal with a real decision (POLY-185, seceng A1).
+  if (event.isRemoteRequest) return refuse(401, 'unauthenticated');
+
   // The /api/auth tree belongs to the sign-in service; Caddy routes it there and web refuses it, listed or not (POLY-152 R1.6).
   if (isAuthTree(pathname)) return notFound();
   const optional = optionalRoute(pathname);
