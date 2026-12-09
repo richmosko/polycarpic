@@ -156,6 +156,10 @@ report H5 "swap" "$h5" "sudo swapoff -a and delete the swap line from /etc/fstab
 h6=''
 tmp_h=$(mktemp -d /dev/shm/pcheck.XXXXXX)
 trap 'rm -rf "$tmp_h"' EXIT
+key_off() { # file: an absent file, or one holding exactly `none` and one newline at most, is off (POLY-205 KP8); no other content is read further
+  [ -e "$1" ] || return 0
+  [ "$(wc -c < "$1")" -le 5 ] && [ "$(tr -d '\n' < "$1")" = none ]
+}
 secret_root() { # root services
   local root=$1 services=$2 svc d f gid mode dmode fmode
   [ -d "$root" ] || { h6="$h6 $root is missing;"; return; }
@@ -180,9 +184,17 @@ secret_root() { # root services
     # quarantined for good, so its absence fails here, before the deploy timer is started again (INFRA 8.14).
     # shellcheck disable=SC2046
     for f in $(files_for "$svc"); do
-      case "$f" in oauth_*) [ -f "$d$f" ] || h6="$h6 $d$f is missing;" ;; esac
+      case "$f" in oauth_* | credential_public_key | credential_keyring) [ -f "$d$f" ] || h6="$h6 $d$f is missing;" ;; esac
     done
   done
+  # POLY-205 KP8: the credential key pair is on or off as a whole. `none` (exactly, with one newline) or an absent file is off; one half on and the other
+  # off leaves web sealing to a key the worker does not hold, or a worker publishing keys web never uses. Only the first bytes are compared, never printed.
+  if [ -d "$root/worker" ] && [ -d "$root/web" ]; then
+    local ring=on pub=on
+    if key_off "$root/worker/credential_keyring"; then ring=off; fi
+    if key_off "$root/web/credential_public_key"; then pub=off; fi
+    [ "$ring" = "$pub" ] || h6="$h6 $root: the credential key pair is half set (keyring $ring, public line $pub): run polycarpic-ops init-keyring;"
+  fi
 }
 secret_root "$ETC/secrets" "$PROD_SERVICES host"
 secret_root "$ETC/staging-secrets" "$STAGING_SERVICES"
