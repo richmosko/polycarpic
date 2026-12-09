@@ -419,7 +419,7 @@ Renaming `app.export_begun`'s entity column to `for_entity` takes the table out 
     FOR EACH ROW EXECUTE FUNCTION app.refuse_open_export();
   ```
   - The function is owned by `poly_govern`, the only role holding privileges on `export_begun`. No login role may EXECUTE it.
-  - The trigger is enabled ALWAYS, by the lead's rule for guard triggers. Whether it joins the drill's trigger list is the architect's, with A8/G3's "by name" rule.
+  - The trigger is enabled `O` (origin) and stays off the drill list. Only a superuser can set `session_replication_role`, and a superuser could drop the trigger anyway. No restore carries `export_begun` rows or runs `begin_export`. `LEDGER_TRIGGERS` stays at 100.
   - SQLSTATE `55000` (object_not_in_prerequisite_state), message exactly `export_not_completed`.
   - `SET CONSTRAINTS ALL IMMEDIATE` makes it fire at the insert, while the row exists, so `begin_export` fails. That fails closed, and is accepted.
 - **I2. Red test**, in qa's export-definer file. As a stepped-up owner: `begin_export(E)`, then COMMIT with no `complete_export`. The COMMIT is refused with `55000` / `export_not_completed`, and `SELECT count(*) FROM app.export_begun` as superuser is 0.
@@ -430,7 +430,7 @@ Renaming `app.export_begun`'s entity column to `for_entity` takes the table out 
   - No path needs its own new test. Each existing test for those paths (C3, S16, A7) adds one assertion: zero `export_begun` rows and zero `export.completed` events afterwards.
   - The trigger's real value is the path nobody intended: a handler that catches a refusal inside `withSession` and returns normally, so the wrapper COMMITs. That now fails with `export_not_completed` instead of leaving a begun row. I2 covers it.
 - **I4. G3's list** gains `app.refuse_open_export` (owner `poly_govern`, `search_path = ''`) and `export_begun_90_completed_by_commit`.
-- **I5. Mode.** On the architect's concurrence, the trigger is enabled `O` and stays off the drill list. A table that holds no committed row gives the drill nothing to check. This replaces I1's "ALWAYS".
+- **I5. Mode.** As I1 states, with the architect's concurrence: `O`, off the drill list.
 - **I6. AD(a)'s direct-insert fixture (qa, 3a22a964): accepted, with two conditions.**
   - AD(a) tests the policy's predicate, not how a row gets into `export_begun`. So a row planted by direct insert (`xid`, `user_id`, `for_entity`, `marker`) is the right fixture there, H2.1 included.
   - Condition 1: the real path keeps its own check in `export-definers.test.ts`. After `begin_export` and `complete_export` at REPEATABLE READ, the mail rows go to exactly E's owners: none of its viewers or managers, and no owner of another entity. If that test exists, it carries H2.1 through `begin_export`. If not, qa adds it.
