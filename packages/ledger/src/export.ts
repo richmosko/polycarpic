@@ -7,7 +7,7 @@ import fields from '../chain/fields-v1.json' with { type: 'json' };
 import { exportTables, type ExportTable } from './export-tables.ts';
 import type { ChainHead } from './chain.ts';
 import { head } from './chain.ts';
-import type { ExportCard, ExportHeader, ExportPageData, LastExport, RecheckResult } from './export-types.ts';
+import type { ExportCard, ExportCounts, ExportHeader, ExportPageData, LastExport, RecheckResult } from './export-types.ts';
 
 /** The refusals the route maps to a status: not_found 404, step_up_required 403, too_many 429, export_too_large 422. */
 export type ExportRefusalCode = 'not_found' | 'step_up_required' | 'too_many' | 'export_too_large';
@@ -253,19 +253,25 @@ export async function lastExport(tx: Tx, entityId: string): Promise<LastExport |
   };
 }
 
-/** The page's four named counts and the total over the derived list (R8), current, under the caller's row-level security. */
-export async function exportCard(tx: Tx, entityId: string): Promise<ExportCard> {
-  const counts: Record<string, number> = {};
+/** Every exported table's current row count for the entity, under the caller's row-level security (R8). */
+export async function exportCounts(tx: Tx, entityId: string): Promise<ExportCounts> {
+  const byTable: Record<string, number> = {};
   for (const t of await exportTables(tx)) {
     const r = await tx.execute<{ n: string }>(sql`SELECT pg_catalog.count(*)::text AS n FROM ${sql.identifier(t.schema)}.${sql.identifier(t.table)} WHERE entity_id = ${entityId}::uuid`);
-    counts[t.name] = Number(r.rows[0]!.n);
+    byTable[t.name] = Number(r.rows[0]!.n);
   }
+  return { byTable, total: Object.values(byTable).reduce((x, y) => x + y, 0) };
+}
+
+/** The page's four named counts and the total over the derived list (R8). */
+export async function exportCard(tx: Tx, entityId: string): Promise<ExportCard> {
+  const { byTable, total } = await exportCounts(tx, entityId);
   return {
-    accounts: counts['public.ledger_account'] ?? 0,
-    journalEntries: counts['public.journal_entry'] ?? 0,
-    rawImports: counts['public.raw_transaction'] ?? 0,
-    drafts: counts['public.draft'] ?? 0,
-    total: Object.values(counts).reduce((a, b) => a + b, 0),
+    accounts: byTable['public.ledger_account'] ?? 0,
+    journalEntries: byTable['public.journal_entry'] ?? 0,
+    rawImports: byTable['public.raw_transaction'] ?? 0,
+    drafts: byTable['public.draft'] ?? 0,
+    total,
   };
 }
 

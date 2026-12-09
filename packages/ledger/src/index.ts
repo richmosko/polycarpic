@@ -209,4 +209,4 @@ export async function balances(tx: Tx, entityId: string, asOf: string): Promise<
   return res.rows.map((r) => ({ accountId: r.account_id, balance: r.balance }));
 }
 export { exportTables, entityTables, EXCLUDED_TABLES, NEVER_EXPORT, type ExportTable } from './export-tables.ts';
-export { buildExport, completeExport, lastExport, exportCard, exportPage, recheckExport, ExportRefused, ExportDeadline, HEADER_MAX_BYTES, CHUNK_BYTES, type BuiltExport, type BuildOptions, type ExportRefusalCode } from './export.ts';
+export { buildExport, completeExport, lastExport, exportCounts, exportCard, exportPage, recheckExport, ExportRefused, ExportDeadline, HEADER_MAX_BYTES, CHUNK_BYTES, type BuiltExport, type BuildOptions, type ExportRefusalCode } from './export.ts';
