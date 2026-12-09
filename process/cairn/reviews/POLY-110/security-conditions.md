@@ -206,3 +206,30 @@ Where this addendum and S1 to S31 differ, the addendum holds. S13 and S24 are re
   - a header whose `entity_id` differs from the route's answers `not_this_entity` before the definer runs.
   "Never parsed beyond the header" still needs S19's size cap. Over-cap is refused before any read: the header line is capped at 4 KiB, and the upload is refused above the export size cap the ruling states.
 - **A10 (§6.2): format.** JSON Lines is fine by me, and S9 then does not apply. Per S8 and S22, every row of the chained tables must carry the exact fields `fields-v1.json` encodes.
+
+## Addendum B: S13 against the architect's `xmin` paper
+
+I read the paper at `.claude/worktrees/architect-110/temp/2026-12-08-architect-snapshot-marker.md`, and the lead's decision at 9eb6a881 (the write sequence).
+
+- **B1 Where the paper corrects me.**
+  - Deletes: S13.2's "or delete" is withdrawn, as A3 already said. A delete after the export leaves the kept file a superset of the books, so guard 4 need not see it.
+  - Freezing: S13.3's concern is narrower than I wrote. Since PG 9.4 freezing keeps the raw `xmin`, so an ancient row can only read as new, which refuses the purge. A post-export row read as old would take about 2^31 xids inside the 24-hour window. As reasoning, that holds.
+  - Subtransactions: comparing against the snapshot's `xmin`, never `pg_visible_in_snapshot`, is right. A subxid is assigned after its parent's xid, so it is never below the marker when its parent was in flight.
+- **B2 What I would require to admit the `xmin` form.** It is admissible, but only if each of these is shown red on its fault first:
+  - (a) a post-export insert, and a post-export update, refused;
+  - (b) a write in a plpgsql `EXCEPTION` block (a subtransaction) whose parent commits after the export, refused. Fault: the guard uses `pg_visible_in_snapshot`;
+  - (c) a post-export insert, then `VACUUM (FREEZE)` on that table, then purge: refused. This test measures the claim the whole form rests on, that freezing keeps the raw `xmin`. Fault: compare a planted xmin of `2` (FrozenTransactionId);
+  - (d) `VACUUM (FREEZE)` on the entity's tables before the export, then export and purge: allowed;
+  - (e) a post-export delete: allowed;
+  - (f) the marker taken under `READ COMMITTED`, or before the export's first read, is refused by the end definer.
+  Without (c), the form is `(unmeasured)` and cannot gate a build.
+- **B3 Which one stands.** S13, as amended by A3 and B1, admits either form: the write sequence, or `xmin` with B2's tests. The lead has decided the write sequence (9eb6a881). I do not reopen that:
+  - it rests on no PostgreSQL internals;
+  - its one failure mode, a table without the trigger, is caught by a catalog test.
+  The `xmin` form's advantages, no trigger on the write paths and catalog-free, are real but are not security advantages.
+- **B4 Conditions on the write sequence, either form aside.**
+  - The sequence table has an `entity_id` column, so A1's derivation finds it. It goes on the export exclusion list, with the reason "the guard's own counter". That makes the list exactly six entries; this is my written ruling adding it. The purge deletes it.
+  - The rows the export itself writes (the `export.completed` event, A4's outbox rows) must not bump the sequence. `audit_event` and `app.mail_outbox` are not on the export list (`mail_outbox` has no `entity_id`), so they carry no trigger. A test exports, then runs guard 4's comparison at once, and it passes.
+  - The bump triggers are `ENABLE ALWAYS`, owned by `poly_owner`, and the bump is the only writer of the sequence. A test shows `poly_app`, `poly_worker` and `poly_govern` refused on INSERT, UPDATE and DELETE.
+  - A worker write after the export bumps the sequence and refuses the purge: an import poll, or `provider_connection.link_health`. This is fail-closed and correct; the owner exports again. A test covers the import case.
+  - The catalog test: the set of tables carrying the bump trigger equals the export list, both ways. A table on the export list with no trigger fails, and so does a trigger on a table off the list.
