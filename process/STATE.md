@@ -15,9 +15,16 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-166 (Per-entity MFA lock) merged 2026-12-08 via PR [#203](https://github.com/richmosko/polycarpic/pull/203) — migration 0043; follow-ups on POLY-200._
+- **Feature:** Export with ledger fingerprint
+- **Issue:** POLY-110 (cairn)
+- **Milestone:** POLY-M2
+- **Branch:** `feature/poly-110-export-ledger-fingerprint`
+- **Started:** 2026-12-08
+- **Goal:** every export of an entity's books carries the head of its hash chain and leaves the receipt the purge guard requires; it also carries the chain head off the box (SECURITY R-1).
+- **Status:** In Progress. The Principal delegated this loop's decisions and merge on 2026-12-07 and gave the word to start on 2026-12-08.
 
-- **Next:** POLY-110 (export with ledger fingerprint), which also carries the chain head off the box (SECURITY R-1); the Principal delegated its loop decisions and merge on 2026-12-07 and asked for a pause first: it starts on their word. POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-07 (c005251, after the POLY-109 merge). Three findings of the Principal's staging run are on POLY-180.
+- **Before it:** POLY-166 (Per-entity MFA lock) merged 2026-12-08 via PR [#203](https://github.com/richmosko/polycarpic/pull/203) — migration 0043; follow-ups on POLY-200.
+- **Also open:** POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-07 (c005251, after the POLY-109 merge). Three findings of the Principal's staging run are on POLY-180.
 
 ## Releases
 
