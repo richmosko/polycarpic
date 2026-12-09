@@ -8,7 +8,7 @@ import { loadPublicKeys, KeyringInvalid, KeyringMissing, KeyringUnreadable } fro
 type Keys = Awaited<ReturnType<typeof loadPublicKeys>>;
 export interface PublishDeps {
   load?: () => Promise<Keys>;
-  publish?: (keys: ReadonlyArray<{ keyId: string; publicKey: Uint8Array }>) => Promise<PublishResult>;
+  publish?: (keys: ReadonlyArray<{ key_id: string; publicKey: Uint8Array }>) => Promise<PublishResult>;
 }
 
 /** The §9 keyring state for what loadPublicKeys threw. Any throw other than the three named errors counts as invalid. */
@@ -18,11 +18,11 @@ const stateOf = (e: unknown): 'unset' | 'unreadable' | 'invalid' =>
 export async function publishKeys(log: Logger, deps: PublishDeps = {}): Promise<void> {
   const load = deps.load ?? (() => loadPublicKeys());
   const publish = deps.publish ?? publishCredentialKeys;
-  let set: Array<{ keyId: string; publicKey: Uint8Array }> = [];
+  let set: Array<{ key_id: string; publicKey: Uint8Array }> = [];
   try {
     const keys = await load();
-    set = keys.map((k) => ({ keyId: k.key_id, publicKey: k.publicKey }));
-    log.info('credential_keyring.state', { state: 'ok', key_ids: set.map((k) => k.keyId).join(',') });
+    set = keys.map((k) => ({ key_id: k.key_id, publicKey: k.publicKey }));
+    log.info('credential_keyring.state', { state: 'ok', key_ids: set.map((k) => k.key_id).join(',') });
   } catch (e) {
     const state = stateOf(e);
     if (state === 'unset') log.info('credential_keyring.state', { state });

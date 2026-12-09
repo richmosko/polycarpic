@@ -41,7 +41,9 @@ describe('the committed schema', () => {
       // POLY-191: posting.gate_failed (D30) and posting.bulk (D40); `entity_id` and `failed` were already declared
       'gate', 'draft_count', 'requested', 'count_posted', 'count_changed', 'count_already_posted', 'count_needs_review', 'count_not_attempted', 'count_failed',
       // POLY-109 ruling §5.4: ledger_verify.run, four counts
-      'live', 'ok', 'broken', 'unreadable'].sort());
+      'live', 'ok', 'broken', 'unreadable',
+      // POLY-205 ruling §4, §9: credential_keyring.state, credential_keys.published and the web's link.key_state
+      'key_id', 'key_ids', 'replaced', 'state', 'published', 'retired', 'flagged', 'restored'].sort());
     expect(keys).not.toContain('msg');
     expect(keys).not.toContain('message');
     // D30, D40: nothing that could carry a payee, memo, amount, account or database text

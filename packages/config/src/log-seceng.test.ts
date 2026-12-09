@@ -77,6 +77,7 @@ describe('S-5 a declared key is kept only if its value passes that field\'s sche
       passkey_id: UUID, // POLY-169: the passkey row's id on passkey.counter_regressed
       gate: 'G2', draft_count: 1, requested: 6, count_posted: 1, count_changed: 1, count_already_posted: 1, count_needs_review: 1, count_not_attempted: 1, count_failed: 1, // POLY-191 D30, D40
       live: 4, ok: 2, broken: 1, unreadable: 1, // POLY-109 §5.4
+      key_id: 'k1', key_ids: 'k1,k2', replaced: 'k1', state: 'ok', published: 1, retired: 0, flagged: 0, restored: 0, // POLY-205 §4, §9
     };
     const v = validator();
     const keys = Object.keys(s.properties).filter((k) => !['ts', 'level', 'service', 'event', 'dropped', 'err'].includes(k));
