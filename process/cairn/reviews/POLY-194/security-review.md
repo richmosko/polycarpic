@@ -118,3 +118,8 @@ The other changes in the delta:
 - **Skip sends `tracked: false` per account (b018af35).** It is the existing PATCH, manager and above, each call audited as `provider_account.mapped`. A partial failure shows the save error and leaves the rest as they were, and nothing imports to an untracked account. Closing the dialog sends nothing and keeps the link's defaults (tracked, no custodial account), so nothing posts until an account is mapped. No new reach.
 - **Custodial account names read for every member (0a31253e).** A viewer already reads the same `custodialSummary` under RLS on the Custodial Accounts page (`custodial-accounts/+page.server.ts:19`, for every role). The connections load passes only `id`, `name` and the masked last four to the client, never a balance. No widening.
 - **The rest** (nav, icons, copy, e2e fixtures, ARCH and DESIGN text) touches no control.
+
+**Second delta 3f239c27..176124da: approve.**
+- The connect dialog's single Dialog, `map-requests.ts` (Save and Skip go through the existing audited PATCH only; closing sends nothing) and the caution-free read-only cards add no request, sink, timer or control.
+- `tests/e2e/serve.ts` generates an x25519 pair per run, writes only the public half to a temp file, and gives it to web alone. The private half is never written or kept, matching C-30's "web seals, never opens".
+- The new persona-mask and Skip route checks in `import-persona-link.test.ts` add tests and relax none.
