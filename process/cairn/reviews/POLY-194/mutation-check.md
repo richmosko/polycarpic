@@ -24,9 +24,18 @@ Each guard was mutated once in the qa worktree (never committed; the file was re
 | M11 | GET: `canMap`/`canLink` true for everyone | connections-list-route | 2 red | T13 viewer: `expected true to be false` on `canLink` (and in the production case) |
 | M12 | GET: `canUnlink` ignores the linker | connections-list-route | 1 red | T13 manager: `canUnlink` true on another manager's link |
 | M13 | GET: `canUnlink` true for viewers | connections-list-route | 2 red | T13 viewer: `canUnlink` not false |
+| M14 | `job_targets` drops the requester's manager/owner standing | import-unlink | 1 red | T10 "a requester demoted to viewer": `no principal: expected [[…]] to deeply equal []` |
+| M15 | `enter_job` admits any job kind | import-enter-job | 1 red | refusal 6 "a job not on the list": got `job grant refused` where `job verifier is not allowed` was wanted (import-unlink stays green: its refusals do not probe the list) |
+| M16 | `job_targets` drops `state = 'unlinking'` alone | import-unlink-finish, import-unlink | **0 red** | equivalent: the open-request join already excludes a linked row, and a tombstone's request is done |
+| M16b | `job_targets` drops `done_at IS NULL` alone | import-unlink-finish | **0 red** | equivalent: the state term excludes the tombstone |
+| M16c | both terms dropped | import-unlink-finish | 1 red | T8 tombstone test, added in this round: `job_targets connection_revoke: expected [['1']] to deeply equal []` (before it, the schedule and `enter_job` probes were masked by the deleted grant row) |
+| M17 | `revokeConnection` finishes before the provider revoke | import-unlink-finish | 1 red | T11 order: `expected ['unlinked'] to deeply equal ['unlinking']` |
+| M18 | N34 re-read deadline 120 s raised to 100 000 s (web rebuilt) | e2e keepalive N34 | 1 red | `expect(reads).toBeLessThanOrEqual(24)`: received 26 |
 
 ## Findings
 
 1. **M9 is an equivalent mutant, not a weak test.** `app.has_role` (0043) already returns false for a seat-locked caller (`THEN NOT app.seat_locked(...)`), so the explicit `seat_locked` term in `unlink_connection` is belt and braces: the locked-owner case is refused `not_found` by the role check first. The locked-owner test stays as the pin for the outcome; no test can tell the two terms apart. seceng may want to know the term is redundant.
 2. **A first draft of T16 was vacuous.** It ran the UPDATE as `poly_owner`, which sees no connection row under forced RLS, so the UPDATE changed zero rows and "allowed" cases passed with no trigger at all. It now runs as the superuser under `session_replication_role = replica` (an ENABLE ALWAYS trigger still fires) and asserts the row count on the allowed moves. The first M-run of M8/M9 also found my mutation anchored on the mint's `step_up_fresh` term, not the unlink's; the table above is the corrected run.
-3. **Not mutation-checked here:** the revoke worker job (unit test only), the requester-standing term of `job_targets` (T10 passes against the build; I did not mutate it), `enter_job`'s admission of `connection_revoke`, and the web client keepalive exemption (its planted-copy case is red in the test itself).
+3. **M16/M16b are a redundant pair**: either term alone excludes the tombstone; only dropping both is observable, and the T8 tombstone test now asserts `job_targets` empty for both jobs so that case is red.
+4. **The order of the worker job** (revoke at the provider, then finish, one transaction) is pinned at the database by T11 (three tests: order, throw leaves `unlinking`, crash before commit re-runs once with two revoke calls and one `connection.unlinked`) and fails under M17. The provider seam is `vi.mock` of `adapterFor` in `./ingest.ts`.
+5. **Not mutation-checked:** the keepalive-source exemption (its planted-copy case is red inside the test).

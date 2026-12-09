@@ -238,6 +238,14 @@ for (const key of ['owner', 'coowner', 'manager', 'viewer'] as const) {
   writeFileSync(join(here, '.auth', `exp-${key}.json`), JSON.stringify(state(f.verified)));
   if (key === 'owner') writeSecret('exp-owner-secrets.json', { email: 'exp-owner@e2e.test', password: PASSWORD, secret: f.secret });
 }
+// POLY-194f (connections-fixtures.ts): the Connections page's owner and viewer, enrolled and signed in here, and one entity nobody else lists.
+const { seedConnUsers, seedConn } = await import('./connections-fixtures.ts');
+const connUsers = seedConnUsers({ db, hash, must });
+for (const key of ['owner', 'viewer'] as const) {
+  const f = await enrolTotp(`conn-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `conn-${key}.json`), JSON.stringify(state(f.verified)));
+}
+writeSecret('connections.json', seedConn({ db, must, asUserSql, users: connUsers }));
 // The custodial accounts and their opening entries go through the ledger package in the owner's session, as the app writes them.
 const dbStart = await import('@poly/db/startup');
 dbStart.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 2 });
