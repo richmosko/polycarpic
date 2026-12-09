@@ -165,13 +165,35 @@ CREATE POLICY export_begun_read ON app.export_begun FOR SELECT TO poly_govern US
 CREATE POLICY export_begun_insert ON app.export_begun FOR INSERT TO poly_govern WITH CHECK (true);--> statement-breakpoint
 CREATE POLICY export_begun_delete ON app.export_begun FOR DELETE TO poly_govern USING (true);--> statement-breakpoint
 CREATE TRIGGER export_begun_no_truncate BEFORE TRUNCATE ON app.export_begun FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+-- Addendum I: no begun export survives a commit. Owned by poly_govern, no login role may execute it.
+SET ROLE poly_govern;--> statement-breakpoint
+CREATE FUNCTION app.refuse_open_export() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = ''
+  AS $fn$
+  BEGIN
+    IF EXISTS (SELECT 1 FROM app.export_begun b WHERE b.xid = NEW.xid) THEN
+      RAISE EXCEPTION 'export_not_completed' USING ERRCODE = '55000';
+    END IF;
+    RETURN NULL;
+  END
+  $fn$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION app.refuse_open_export() FROM PUBLIC;--> statement-breakpoint
+SET ROLE poly_owner;--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER export_begun_90_completed_by_commit AFTER INSERT ON app.export_begun
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.refuse_open_export();--> statement-breakpoint
 GRANT SELECT (entity_id, head_number) ON public.entity_journal_counter TO poly_govern;--> statement-breakpoint
 GRANT SELECT (entity_id, journal_number, entry_hash, alg_version) ON public.journal_chain TO poly_govern;--> statement-breakpoint
 CREATE POLICY counter_govern_select ON public.entity_journal_counter FOR SELECT TO poly_govern USING (true);--> statement-breakpoint
 CREATE POLICY journal_chain_govern_select ON public.journal_chain FOR SELECT TO poly_govern USING (true);--> statement-breakpoint
 
--- complete_export mails every owner, so poly_govern reads the owner rows of membership (its other read is its own rows only).
-CREATE POLICY membership_govern_owner_read ON public.membership FOR SELECT TO poly_govern USING (role = 'owner');--> statement-breakpoint
+-- complete_export mails every owner (Addendum H1): poly_govern reads the owner rows of the entity whose export the marker user began in this transaction, and nothing else.
+CREATE POLICY membership_govern_export_owners ON public.membership FOR SELECT TO poly_govern
+  USING (role = 'owner' AND EXISTS (
+    SELECT 1 FROM app.export_begun b
+     WHERE b.xid = pg_catalog.pg_current_xact_id_if_assigned()
+       AND b.for_entity = membership.entity_id
+       AND b.user_id = app.current_user_id()));--> statement-breakpoint
 
 -- (4) R5.3, R5.4, R8a: poly_govern's three definers.
 SET ROLE poly_govern;--> statement-breakpoint
@@ -239,9 +261,8 @@ CREATE FUNCTION app.complete_export(p_entity uuid, p_sha256 text, p_bytes bigint
     v_at timestamptz;
     v_name text;
   BEGIN
-    DELETE FROM app.export_begun b
-     WHERE b.xid = pg_catalog.pg_current_xact_id() AND b.user_id = v_uid AND b.for_entity = p_entity
-    RETURNING b.marker, b.head INTO v_marker, v_head;
+    SELECT b.marker, b.head INTO v_marker, v_head FROM app.export_begun b
+     WHERE b.xid = pg_catalog.pg_current_xact_id() AND b.user_id = v_uid AND b.for_entity = p_entity;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'export_not_begun' USING ERRCODE = '42501';
     END IF;
@@ -262,6 +283,8 @@ CREATE FUNCTION app.complete_export(p_entity uuid, p_sha256 text, p_bytes bigint
            pg_catalog.jsonb_build_object('event_id', v_id, 'exporter_user_id', v_uid, 'at', v_at, 'entity_name', v_name, 'head', v_head, 'sha256', p_sha256)
       FROM public.membership m JOIN public."user" u ON u.id = m.user_id
      WHERE m.entity_id = p_entity AND m.role = 'owner';
+    -- the owners are read above, while the begun row exists (Addendum H1); now it is consumed
+    DELETE FROM app.export_begun b WHERE b.xid = pg_catalog.pg_current_xact_id();
     RETURN v_id;
   END
   $fn$;--> statement-breakpoint

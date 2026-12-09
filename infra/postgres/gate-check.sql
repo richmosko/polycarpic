@@ -96,7 +96,8 @@ WITH logins AS (
          -- POLY-109: the chain writer and the late-line guard
          ('app.chain_entry()', 'poly_journal'), ('app.journal_line_chain_guard()', 'poly_journal'),
          -- POLY-110: the write sequence's creator and its one bump
-         ('app.create_write_seq()', 'poly_journal'), ('app.bump_write_seq()', 'poly_journal')
+         ('app.create_write_seq()', 'poly_journal'), ('app.bump_write_seq()', 'poly_journal'),
+         ('app.refuse_open_export()', 'poly_govern')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),

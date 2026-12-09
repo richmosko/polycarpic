@@ -113,6 +113,7 @@
   { "function": "app.bump_write_seq()", "owner": "poly_journal", "execute": [] },
   { "function": "app.begin_export(p_entity uuid)", "owner": "poly_govern", "execute": ["poly_app"] },
   { "function": "app.complete_export(p_entity uuid, p_sha256 text, p_bytes bigint)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.refuse_open_export()", "owner": "poly_govern", "execute": [] },
   { "function": "app.export_mail_actor(p_outbox uuid)", "owner": "poly_govern", "execute": ["poly_worker"] },
   { "function": "app.recheck_export(p_entity uuid, p_number bigint, p_hash text)", "owner": "poly_verify", "execute": ["poly_app"] }
 ]
