@@ -78,3 +78,39 @@ test.describe('the map step', () => {
       await expect(page.getByText('Not tracked', { exact: true })).toHaveCount(before.untracked);
     });
 });
+
+// POLY-205 §6.5, DESIGN 5.19 "Switched off", KP21. The seam: serve.ts seeds the worker's published key k1 (no worker runs here), and the GET reads it on every request, so this spec
+// retires that row as the superuser and puts it back in `finally`. The page's linkOn is then false with web's own key file unchanged. This file's tests run one after another in one
+// worker, and no other spec uses New connection, so the toggle reaches no other test.
+test.describe('switched off (the key is not published)', () => {
+  const sql = async (statement: string) => {
+    const s = seed<{ db: string; testServer: unknown }>('seeds.json');
+    process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+    const { must } = await import('../../../../tests/db/helpers/sql.ts');
+    return must(statement, s.db);
+  };
+  const OFF = "UPDATE app.credential_public_key SET retired_at = now() WHERE key_id = 'k1'";
+  const ON = "UPDATE app.credential_public_key SET retired_at = NULL WHERE key_id = 'k1'";
+  for (const who of ['owner', 'viewer'] as const) {
+    test.describe(who, () => {
+      test.use(state(who));
+      test(`${who}: #link-off shows and New connection is absent, before any dialog or step-up request; with the key back the button returns  [red if: the page draws New connection with the key off, or asks for a step-up]`, async ({ page }) => {
+        const { entity } = ids();
+        const stepUp: string[] = [];
+        page.on('request', (r) => { if (/step-up|second-step/.test(new URL(r.url()).pathname) && r.method() !== 'GET') stepUp.push(r.url()); });
+        expect((await sql(OFF)).ok).toBe(true);
+        try {
+          await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+          await expect(page.locator('.conn-linkoff').first()).toBeVisible();
+          await expect(page.getByText('Connecting is switched off on this server.')).toBeVisible();
+          await expect(page.getByRole('button', { name: /New connection/ })).toHaveCount(0);
+          expect(await page.locator('body').innerText()).not.toMatch(/k1|credential_public_key|CREDENTIAL_|keyring/);
+          expect(stepUp, 'no step-up request was made').toEqual([]);
+        } finally { await sql(ON); }
+        await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+        await expect(page.locator('.conn-linkoff')).toHaveCount(0);
+        if (who === 'owner') await expect(page.getByRole('button', { name: 'New connection' }).first()).toBeVisible();
+      });
+    });
+  }
+});
