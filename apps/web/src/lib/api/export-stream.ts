@@ -36,7 +36,7 @@ export const exportHeaders = (fileName: string): Record<string, string> => ({
 
 /**
  * Starts an export for the session's handle. Resolves to the 200 response once the file is built, or rejects before any byte with an HttpError (or
- * whatever else went wrong, which is a 500). A third export in this process is refused with 429 before anything is begun.
+ * whatever else went wrong, which is a 500). A second export in this process is refused with 429 before anything is begun.
  */
 export function startExport(handle: string, entityId: string, limits: ExportLimits = EXPORT_LIMITS, report?: (outcome: 'ok' | 'error', rows: number) => void, onFailure?: (e: unknown) => void): Promise<Response> {
   if (running >= limits.concurrent) return Promise.reject(new HttpError(429, 'too_many'));
