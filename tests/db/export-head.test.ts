@@ -58,10 +58,14 @@ describe('S12 one snapshot: postings committing while an export runs appear in n
   it('exports against a stream of concurrent postings each recompute their own header head, and the head is a head the ledger held', async () => {
     let stop = false;
     let done = false;
+    // The sql helper blocks the event loop: a fixture written while an export or a posting holds the entity's locks would wait on a transaction that
+    // needs this same loop to finish (a 60 s deadlock). So every raw row and every owner is made BEFORE anything runs.
+    const raws = Array.from({ length: 40 }, (_v, k) => raw(x.w, { payee: `race ${k}` }));
+    const owners = Array.from({ length: 20 }, () => freshOwner(x.w));
     const poster = (async () => {
       let i = 0;
       while (!stop && i < 40) {
-        const r = raw(x.w, { payee: `race ${i++}` });
+        const r = raws[i++]!;
         await asUser(x.w.owner, (_q, tx) => postEntry(tx, { entityId: x.w.e, postingDate: '2026-02-03', description: `race ${i}`,
           lines: legs(x.w, r).map((l) => ({ accountId: l.account, currency: 'USD', nativeAmount: l.amount, baseAmount: l.amount })) }));
       }
@@ -70,12 +74,12 @@ describe('S12 one snapshot: postings committing while an export runs appear in n
     const seen: string[] = [];
     try {
       for (let i = 0; i < 20 && (!done || i < 3); i++) {
-        const { file } = await exportBytes(x.w.e, freshOwner(x.w));
+        const { file } = await exportBytes(x.w.e, owners[i]!);
         const got = headFromRows(file)!;
         expect({ n: got.journal_number, h: got.entry_hash }, `export ${i}`).toEqual({ n: file.header.head!.journal_number, h: file.header.head!.entry_hash });
         seen.push(got.journal_number);
       }
     } finally { stop = true; await poster; }
     expect(new Set(seen).size, 'the head moved between exports: the stream was live while they ran').toBeGreaterThan(1);
-  });
+  }, 240_000);
 });

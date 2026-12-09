@@ -55,9 +55,9 @@ describe('triggers (ENABLE ALWAYS: they hold under session_replication_role = re
   const triggers = (t: string) => rows(`SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.${t}'::regclass AND NOT tgisinternal ORDER BY tgname COLLATE "C"`);
   const on = (...names: string[]) => names.map((n) => [n, 'A']);
   it('draft, draft_line and rule carry exactly the pinned triggers', () => {
-    expect(triggers('draft')).toEqual(on('draft_10_stamp', 'draft_20_own_entry', 'draft_40_import', 'draft_60_flip', 'draft_70_drop_lines', 'draft_90_frozen', 'draft_91_no_truncate'));
-    expect(triggers('draft_line')).toEqual(on('draft_line_50_bump_delete', 'draft_line_50_bump_insert', 'draft_line_50_bump_update', 'draft_line_90_frozen', 'draft_line_91_no_truncate'));
-    expect(triggers('rule')).toEqual(on('rule_10_stamp', 'rule_20_version', 'rule_50_audit', 'rule_91_no_truncate'));
+    expect(triggers('draft')).toEqual(on('draft_10_stamp', 'draft_20_own_entry', 'draft_40_import', 'draft_60_flip', 'draft_70_drop_lines', 'draft_90_frozen', 'draft_91_no_truncate', 'draft_95_write_seq_del', 'draft_95_write_seq_ins', 'draft_95_write_seq_upd')); // POLY-110 G3: + the three write-sequence triggers (on each of the three tables)
+    expect(triggers('draft_line')).toEqual(on('draft_line_50_bump_delete', 'draft_line_50_bump_insert', 'draft_line_50_bump_update', 'draft_line_90_frozen', 'draft_line_91_no_truncate', 'draft_line_95_write_seq_del', 'draft_line_95_write_seq_ins', 'draft_line_95_write_seq_upd'));
+    expect(triggers('rule')).toEqual(on('rule_10_stamp', 'rule_20_version', 'rule_50_audit', 'rule_91_no_truncate', 'rule_95_write_seq_del', 'rule_95_write_seq_ins', 'rule_95_write_seq_upd'));
   });
   it('the new triggers on raw_transaction and journal_entry are there and ALWAYS', () => {
     expect(triggers('raw_transaction')).toEqual(expect.arrayContaining(on('raw_transaction_40_import', 'raw_transaction_80_change')));
@@ -116,6 +116,8 @@ describe('who reaches the tables', () => {
       'draft:draft_journal_select',
       'draft_line:draft_line_journal_delete', 'draft_line:draft_line_journal_select',
       'entity_journal_counter:counter_journal_insert', 'entity_journal_counter:counter_journal_select', 'entity_journal_counter:counter_journal_update',
+      // POLY-110 G3 (B4): poly_journal's select and update on the sequence table. HELD for seceng: the built INSERT policy (entity_write_seq_journal_insert) is not on G3's list
+      'entity_write_seq:entity_write_seq_journal_select', 'entity_write_seq:entity_write_seq_journal_update',
       'journal_chain:journal_chain_journal_insert', 'journal_chain:journal_chain_journal_select', // POLY-109: chain_entry writes the link
       'journal_entry:journal_entry_journal_select','journal_line:journal_line_journal_select',
       'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert',
@@ -136,6 +138,7 @@ describe('who reaches the tables', () => {
           WHERE a.grantee = 'poly_journal'::regrole GROUP BY n.nspname, c.relname, a.privilege_type
       ) q ORDER BY x COLLATE "C"`);
     expect(got).toEqual([
+      'app.entity_write_seq SELECT', 'app.entity_write_seq UPDATE(seq)', // POLY-110 G3 (B4); HELD for seceng: the built INSERT grant is not on G3's list
       'app.tx_identity SELECT',
       'public.custodial_account SELECT(account_type,entity_id,id)',
       'public.draft SELECT(entity_id,entry_id,id,raw_transaction_id)',

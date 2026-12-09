@@ -106,7 +106,7 @@ describe('R8 the receipt (S18, A6) and the #done rule (Addendum 1 item 9)', () =
     expect(r.bytes, 'same content, same byte count: bytes alone would pass a dropped second download').toBe(Buffer.byteLength(first.answer.text));
   });
   it('"entries since the last export": the current head minus the receipt\'s head, numbering being gapless', async () => {
-    const w = await world(db);
+    const w = (await exportWorld(db)).w;
     const { file } = await exportBytes(w.e, w.owner.handle);
     const r = await lastExport(w.owner.handle, w.e);
     expect(Number(storedHead(db, w.e)!.journal_number) - Number(r.head.journal_number)).toBe(0);

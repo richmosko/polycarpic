@@ -17,7 +17,7 @@ import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
 import { world, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
 import {
-  CAPS, EXPORT_TABLES, SAFE_NAME, WEB, begunRows, bigRaw, exportEvents, exportMails, exportPath, exportWorld, fileNameRe, freshOwner, parseExport, postExport,
+  CAPS, EXPORT_TABLES, SAFE_NAME, WEB, begunRows, bigRaw, exportEvents, exportMails, exportPath, eventually, exportWorld, fileNameRe, freshOwner, parseExport, postExport,
   rowsOfFile, sessionAged, sha256hex, storedHead, writeSeq, type ExportWorld,
 } from './helpers/export';
 
@@ -81,6 +81,7 @@ describe('S1 / S2 / S5 who may export, as web answers it', () => {
     expect(new Set(answers.map(bodyOf)).size, 'one body for all four').toBe(1);
   });
   it('a viewer or manager with no step-up, and an owner with none, get 403 step_up_required; a 301 s stamp too; a locked owner gets 404 whether stepped up or not', async () => {
+    const before = exportEvents(db, x.w.e).length;
     // the limit is 2 a minute per account: the owner cases use accounts of their own (seated owners of the same entity)
     const owner = (name: string) => { const u = signedIn(db, { name }); sql(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${x.w.e}', '${u.id}', 'owner')`, db); return u; };
     const noStepUp = owner('Owner no step-up');
@@ -197,7 +198,8 @@ describe('S16 / RV2 / C3: completed means the last byte was handed over and COMM
       expect(exportEvents(db, w.e), 'no event').toEqual([]);
       expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
       expect(exportMails(db, w.e), 'no mail').toEqual([]);
-      expect(log(), 'the fault fired and was logged').toContain('XX001');
+      await eventually(() => log().includes('XX001'), 'the failure is logged with its SQLSTATE (export.failed)').catch((e) => { throw new Error(`${e.message}; the log held: ${log().slice(-900)}`); }); // logged after the stream errors
+      expect(log(), 'the fault fired and was logged').toContain('export.failed');
     } finally { sql(`DROP TRIGGER qa_refuse_export ON public.audit_event; DROP FUNCTION public.qa_refuse_export()`, db); }
     const ok = await postExport(w.e, freshOwner(w));
     expect(ok.status, 'positive control: without the fault the export completes').toBe(200);
@@ -257,10 +259,11 @@ describe('C3 caps and the per-process limit', () => {
   it('a second export of the same entity while one streams is 429 too_many (A7, 55P03 mapped), with nothing written by it', async () => {
     const w = await world(db);
     bigRaw(w, 3 * 1024 * 1024);
+    const second = freshOwner(w); // seated BEFORE the first export starts: a membership insert waits on the entity lock an open export holds
     const a = await start(w.e, w.owner.handle);
     const ra = a.response!.body!.getReader();
     await ra.read();
-    const b = await postExport(w.e, freshOwner(w));
+    const b = await postExport(w.e, second);
     expect(refusal(b)).toEqual(refused(WEB.tooMany.status, WEB.tooMany.code));
     await ra.cancel();
     expect(exportEvents(db, w.e)).toEqual([]);

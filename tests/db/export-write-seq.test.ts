@@ -27,6 +27,11 @@ function bumps(label: string, statement: string, exact?: bigint): void {
   expect(seq(x.b.e), `${label}: B's sequence is untouched`).toBe(b0);
 }
 
+/** A statement the runtime roles cannot run (no UPDATE/DELETE grant), run as the superuser inside one transaction under the owner's identity marker. */
+function bumpsMarked(label: string, statement: string): void {
+  bumps(label, `BEGIN; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${x.w.owner.id}', NULL, 'session'); ${statement}; COMMIT;`);
+}
+
 /** The same for statements that need the owner's real session (draft, draft_line and rule stamp their actor). */
 async function bumpsAs(label: string, fn: (q: (t: string, v?: unknown[]) => Promise<any[]>) => Promise<unknown>): Promise<void> {
   const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
@@ -104,14 +109,16 @@ describe('R4 each exported table: insert, update, delete bump once per statement
     await bumpsAs('draft insert', async (q) => { d = (await q(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [w().e, r.id]))[0].id; });
     await bumpsAs('draft_line insert x2', (q) => q(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 1), ($1, $2, 2, $3, 'credit', 1)`, [d, w().e, w().expenses]));
     // poly_app holds no UPDATE on draft_line (0040: SELECT, DELETE and INSERT columns): the update trigger is exercised as the superuser
-    bumps('draft_line update', `UPDATE public.draft_line SET amount = 2 WHERE draft_id = '${d}'`);
+    // the draft_line update trigger updates the parent draft, which needs a signed-in user: the statement runs under the owner's identity marker
+    bumpsMarked('draft_line update', `UPDATE public.draft_line SET amount = 2 WHERE draft_id = '${d}'`);
     await bumpsAs('draft_line delete', (q) => q(`DELETE FROM public.draft_line WHERE draft_id = $1`, [d]));
     await bumpsAs('draft update', (q) => q(`UPDATE public.draft SET memo = 'bump' WHERE id = $1`, [d]));
-    await bumpsAs('draft delete', (q) => q(`DELETE FROM public.draft WHERE id = $1`, [d]));
+    // poly_app holds no DELETE on draft and no UPDATE on rule: these two run as the superuser under the owner's identity marker
+    bumpsMarked('draft delete', `DELETE FROM public.draft WHERE id = '${d}'`);
     const q2 = rawIn();
     let rule = '';
     await bumpsAs('rule insert', async (q) => { rule = (await q(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', $2, $3, $4) RETURNING id`, [w().e, `bump ${t()}`, w().expenses, q2.id]))[0].id; });
-    await bumpsAs('rule update', (q) => q(`UPDATE public.rule SET pattern = $2 WHERE id = $1`, [rule, `bumped ${t()}`]));
+    bumpsMarked('rule update', `UPDATE public.rule SET pattern = 'bumped ${t()}' WHERE id = '${rule}'`);
     await bumpsAs('rule delete', (q) => q(`DELETE FROM public.rule WHERE id = $1`, [rule]));
   });
   it('the four ledger tables (append-only): a posting through @poly/ledger bumps the sequence; the entity-numbering counter moves with it', async () => {
