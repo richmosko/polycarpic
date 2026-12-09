@@ -41,7 +41,7 @@ CREATE FUNCTION app.refuse_connection_state_change() RETURNS trigger
   BEGIN
     IF NEW.state IS DISTINCT FROM OLD.state
        AND NOT ((OLD.state = 'linked' AND NEW.state = 'unlinking') OR (OLD.state = 'unlinking' AND NEW.state = 'unlinked')) THEN
-      RAISE EXCEPTION 'connection state is one-way' USING ERRCODE = '42501';
+      RAISE EXCEPTION 'connection state change refused' USING ERRCODE = '42501';
     END IF;
     RETURN NEW;
   END
