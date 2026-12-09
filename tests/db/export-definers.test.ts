@@ -7,7 +7,7 @@ import { must as sql } from './helpers/sql';
 import { psql } from './helpers/pg';
 import { sessionWithHandle } from './helpers/handle';
 import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
-import { BEGIN_SQL, COMPLETE_SQL, REFUSE, appTx, exportEvents, exportMails, exportWorld, sessionAged, storedHead, writeSeq, type ExportWorld } from './helpers/export';
+import { BEGIN_SQL, COMPLETE_SQL, REFUSE, appTx, begunRows, exportEvents, exportMails, freshOwner, exportWorld, sessionAged, storedHead, writeSeq, type ExportWorld } from './helpers/export';
 import { connect, disconnect, api, signedIn } from './helpers/web-api';
 
 let db: string;
@@ -170,11 +170,35 @@ describe('R5.4 complete_export: bound to a begun export (S15), the event (S14, C
     expect(writeSeq(db, e), 'the export\'s own writes bump nothing (B4)').toBe(marker);
     const mails = exportMails(db, e);
     expect(mails.map((m) => m.user_id).sort()).toEqual([x.w.owner.id, x.coOwner.id].sort());
+    // Addendum I6 condition 1: through the real path, mail goes to exactly E's owners: no viewer, no manager, no owner of another entity
+    expect(mails.map((m) => m.user_id), 'no viewer or manager').not.toEqual(expect.arrayContaining([x.w.viewer.id]));
+    expect(mails.map((m) => m.user_id)).not.toContain(x.w.manager.id);
+    expect(exportMails(db, x.b.e).map((m) => m.user_id).filter((u) => u !== x.w.owner.id && u !== x.coOwner.id), 'no mail to entity B\'s other people').toEqual([]);
     for (const m of mails) {
       expect(Object.keys(m.payload).sort()).toEqual(['at', 'entity_name', 'event_id', 'exporter_user_id', 'head', 'sha256']);
       expect(m.payload).toMatchObject({ event_id: id, exporter_user_id: x.w.owner.id, sha256: SHA, head });
       expect(JSON.stringify(m.payload), 'C1: no exporter name in the outbox payload').not.toContain(x.w.owner.name);
     }
+  });
+  it('I2: begin_export then COMMIT with no complete_export is refused 55000 export_not_completed and leaves no export_begun row; begin, complete, COMMIT succeeds  [red: the trigger dropped: the COMMIT succeeds with one row left]', async () => {
+    const w = await exportWorld(db);
+    const owner = freshOwner(w.w);
+    const t = await appTx(db, owner);
+    let err: any = null;
+    try { expect(await t.fail(BEGIN_SQL, [w.w.e])).toBeNull(); await t.commit(); } catch (e: any) { err = e; } finally { await t.end(); }
+    expect(err, 'the COMMIT was refused (the fault fired)').not.toBeNull();
+    expect([err.code, err.message]).toEqual(['55000', 'export_not_completed']);
+    expect(begunRows(db), 'zero rows remain').toBe(0);
+    const ok = await appTx(db, freshOwner(w.w));
+    try { expect(await ok.fail(BEGIN_SQL, [w.w.e])).toBeNull(); await ok.q(COMPLETE_SQL, [w.w.e, SHA, 1]); await ok.commit(); } finally { await ok.end(); }
+    expect([begunRows(db), exportEvents(db, w.w.e).length], 'positive case: committed, no row left, one event').toEqual([0, 1]);
+  });
+  const rowsOf = (q: string) => sql(q, db).rows.map((r) => r[0]!);
+  it('I5: export_begun_90_completed_by_commit is a deferred constraint trigger, enabled O (not ALWAYS), running app.refuse_open_export owned by poly_govern with search_path empty, and is off the drill list', () => {
+    expect(rowsOf(`SELECT t.tgenabled::text || ':' || t.tgfoid::regproc::text || ':' || t.tgdeferrable::text || ':' || t.tginitdeferred::text || ':' || (t.tgconstraint <> 0)::text FROM pg_trigger t WHERE t.tgrelid = 'app.export_begun'::regclass AND t.tgname = 'export_begun_90_completed_by_commit'`))
+      .toEqual(['O:app.refuse_open_export:true:true:true']);
+    expect(rowsOf(`SELECT pg_get_userbyid(p.proowner) || ':' || p.prosecdef::text || ':' || coalesce(array_to_string(p.proconfig, ','), '') FROM pg_proc p WHERE p.oid = 'app.refuse_open_export()'::regprocedure`)).toEqual(['poly_govern:true:search_path=""']);
+    expect(rowsOf(`SELECT count(*) FROM pg_proc p JOIN pg_roles r ON true WHERE p.oid = 'app.refuse_open_export()'::regprocedure AND r.rolcanlogin AND has_function_privilege(r.rolname, p.oid, 'EXECUTE') AND NOT r.rolsuper`)).toEqual(['0']);
   });
   it('a seat-locked owner of the entity is among the recipients: every owner gets the mail, locked or not (seceng, item 7)', async () => {
     const w = await exportWorld(db);

@@ -9,7 +9,7 @@ import { cloneMigrated } from './helpers/api';
 import { ROOT, psqlSession } from './helpers/pg';
 import { world } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
-import { bigRaw, exportEvents, exportMails, freshOwner, parseExport } from './helpers/export';
+import { bigRaw, exportEvents, exportMails, begunRows, freshOwner, parseExport } from './helpers/export';
 import { buildExport } from '../../packages/ledger/src/index.ts';
 import { withSession } from '../../packages/db/src/index.ts';
 import { EXPORT_LIMITS, startExport } from '../../apps/web/src/lib/api/export-stream.ts';
@@ -43,6 +43,7 @@ describe('C3.2 the size cap, while building', () => {
     expect(small?.status).toBe(422);
     expect(small?.text).toContain('export_too_large');
     expect([exportEvents(db, w.e).length, exportMails(db, w.e).length]).toEqual([0, 0]);
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     const ok = await startExport(freshOwner(w), w.e, { ...EXPORT_LIMITS, maxBytes: 8 * MiB });
     const got = await drain(ok);
     expect(got.ok).toBe(true);
@@ -69,6 +70,7 @@ describe('C3.1 the wall clock: a slow read and a slow consumer each hit the cap 
     try { for (;;) { if ((await reader.read()).done) break; } } catch { errored = true; }
     expect(errored, 'the stream errored once the deadline had passed (the fault fired); a clean end would be a completed export').toBe(true);
     expect([exportEvents(db, w.e).length, exportMails(db, w.e).length]).toEqual([0, 0]);
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     const again = await startExport(freshOwner(w), w.e);
     expect((await drain(again)).ok, 'the lock was released by the rollback').toBe(true);
     expect(exportEvents(db, w.e)).toHaveLength(1);
@@ -86,6 +88,7 @@ describe('C3.1 the wall clock: a slow read and a slow consumer each hit the cap 
       expect(e, 'a refusal, not a file').not.toBeNull();
     } finally { holder.kill(); }
     expect([exportEvents(db, w.e).length, exportMails(db, w.e).length]).toEqual([0, 0]);
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     const ok = await startExport(freshOwner(w), w.e);
     expect((await drain(ok)).ok, 'positive control: with the lock gone the export completes').toBe(true);
   }, 90_000);

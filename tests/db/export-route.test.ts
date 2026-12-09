@@ -17,7 +17,7 @@ import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
 import { world, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 import {
-  CAPS, EXPORT_TABLES, SAFE_NAME, WEB, bigRaw, exportEvents, exportMails, exportPath, exportWorld, fileNameRe, freshOwner, parseExport, postExport,
+  CAPS, EXPORT_TABLES, SAFE_NAME, WEB, begunRows, bigRaw, exportEvents, exportMails, exportPath, exportWorld, fileNameRe, freshOwner, parseExport, postExport,
   rowsOfFile, sessionAged, sha256hex, storedHead, writeSeq, type ExportWorld,
 } from './helpers/export';
 
@@ -175,6 +175,7 @@ describe('S16 / RV2 / C3: completed means the last byte was handed over and COMM
     await reader.cancel();
     await new Promise((r) => setTimeout(r, 1500));
     expect([exportEvents(db, w.e).length, exportMails(db, w.e).length], 'nothing after a cancelled download').toEqual([0, 0]);
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     const again = await postExport(w.e, freshOwner(w));
     expect(again.status, 'the entity lock was released: rolled back, not left open').toBe(200);
     expect(exportEvents(db, w.e)).toHaveLength(1);
@@ -190,6 +191,7 @@ describe('S16 / RV2 / C3: completed means the last byte was handed over and COMM
       const got = res.status === 200 ? await drain(res.response!) : { ok: false, bytes: Buffer.alloc(0) };
       expect(got.ok, 'the stream ended in an error, not cleanly').toBe(false);
       expect(exportEvents(db, w.e), 'no event').toEqual([]);
+      expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
       expect(exportMails(db, w.e), 'no mail').toEqual([]);
       expect(log(), 'the fault fired and was logged').toContain('XX001');
     } finally { sql(`DROP TRIGGER qa_refuse_export ON public.audit_event; DROP FUNCTION public.qa_refuse_export()`, db); }
@@ -206,6 +208,7 @@ describe('C3 caps and the per-process limit', () => {
     const a = await postExport(w.e, w.owner.handle);
     expect(refusal(a)).toEqual(refused(WEB.tooBig.status, WEB.tooBig.code));
     expect([exportEvents(db, w.e).length, exportMails(db, w.e).length]).toEqual([0, 0]);
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     sql(`DELETE FROM public.raw_transaction_payload WHERE entity_id = '${w.e}' AND raw_transaction_id IN (SELECT id FROM public.raw_transaction WHERE payee = 'big' AND entity_id = '${w.e}')`, db);
     expect((await postExport(w.e, freshOwner(w))).status, 'after the cap the lock is free').toBe(200);
   }, 120_000);
@@ -221,6 +224,7 @@ describe('C3 caps and the per-process limit', () => {
     expect(c.status).toBe(429);
     expect(await new Response(c.response!.body).json()).toEqual({ code: 'too_many' });
     expect(exportEvents(db, ws[2]!.e).length, 'nothing begun for the refused one').toBe(0);
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
     await ra.cancel();
     await new Promise((r) => setTimeout(r, 1000));
     const d = await postExport(ws[2]!.e, freshOwner(ws[2]!));
@@ -237,6 +241,7 @@ describe('C3 caps and the per-process limit', () => {
     expect(refusal(b)).toEqual(refused(WEB.tooMany.status, WEB.tooMany.code));
     await ra.cancel();
     expect(exportEvents(db, w.e)).toEqual([]);
+    expect(begunRows(db), 'I3: no export_begun row survives').toBe(0);
   }, 60_000);
   it('S28: the third export by one account inside a minute is 429 too_many (2 per account per minute)', async () => {
     const w = await world(db);

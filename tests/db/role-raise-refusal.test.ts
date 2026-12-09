@@ -440,11 +440,13 @@ describe('AD(a) Addendum H2: the owners of an entity poly_govern began exporting
     const got = await govern(e.owner, async (q) => { await q(BEGUN, [e.owner, e.entity]); return (await q(READ, [f.entity])).rows; });
     expect(got).toEqual([]);
   });
-  it('H2.3: an export_begun row for E from another transaction does not widen the read: marker U in a new transaction reads U\'s own rows only [red if: the policy is not bound to this transaction\'s xid]', async () => {
+  it('H2.3: an export_begun row for E under another xid does not widen the read: marker U reads U\'s own rows only (the row is planted in this rolled-back transaction, I6) [red if: the policy is not bound to this transaction\'s xid]', async () => {
     const e = entityWithSeats();
-    must(`INSERT INTO app.export_begun (xid, user_id, for_entity, marker) VALUES (pg_current_xact_id(), '${e.owner}', '${e.entity}', 0)`, db); // its own committed transaction
-    expect(Number(must(`SELECT count(*) FROM app.export_begun WHERE for_entity = '${e.entity}'`, db).rows[0]![0]), 'the fixture row is there').toBe(1);
-    const got = await govern(e.owner, async (q) => (await q(READ, [e.entity])).rows);
+    const got = await govern(e.owner, async (q) => {
+      await q(`INSERT INTO app.export_begun (xid, user_id, for_entity, marker) VALUES (((pg_current_xact_id()::text::bigint) + 1000)::text::xid8, $1, $2, 0)`, [e.owner, e.entity]);
+      expect(Number((await q('SELECT count(*) AS n FROM app.export_begun WHERE for_entity = $1', [e.entity])).rows[0].n), 'the planted row is there').toBe(1);
+      return (await q(READ, [e.entity])).rows;
+    });
     expect(got).toEqual([{ entity_id: e.entity, user_id: e.owner, role: 'owner' }]);
   });
   it('H2.4: a row begun by another user for E does not admit the marker user\'s read of the owners [red if: the policy omits b.user_id = app.current_user_id()]', async () => {

@@ -204,6 +204,8 @@ export async function appTx(db: string, handle: string, iso: 'READ COMMITTED' | 
     end: async () => { await c.query('ROLLBACK').catch(() => {}); await c.end(); },
   };
 }
+/** Addendum I3: no begun export outlives its transaction. Superuser count, the whole table. */
+export const begunRows = (db: string): number => Number(must(`SELECT count(*) FROM app.export_begun`, db).rows[0]![0]);
 export const BEGIN_SQL = 'SELECT * FROM app.begin_export($1)';
 export const COMPLETE_SQL = 'SELECT app.complete_export($1, $2, $3) AS id';
 export const RECHECK_SQL = 'SELECT * FROM app.recheck_export($1, $2, $3)';
