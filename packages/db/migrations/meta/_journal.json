@@ -316,6 +316,20 @@
       "when": 1796789649690,
       "tag": "0044_export_fingerprint",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796843403934,
+      "tag": "0045_connection_unlink",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796843420614,
+      "tag": "0046_connection_unlink_rules",
+      "breakpoints": true
     }
   ]
 }
