@@ -1,6 +1,6 @@
 // The Connections page's requests. An error body is a code and nothing else: the page maps the code to the drawn words and shows nothing the
 // service sends (as lib/entities/api.ts).
-import { parseConnections, type ConnectionsView, type MappedAccount } from './types';
+import { parseAccounts, parseConnections, type ConnectionsView, type MappedAccount } from './types';
 
 export type Answer<T = null> = { status: number; code: string | null; body: T };
 
@@ -30,8 +30,10 @@ export async function linkConnection(entity: string, provider: string, fetcher: 
   const r = await call('POST', `${base(entity)}/connections`, { provider }, fetcher);
   const d = r.data as { connection?: { id?: unknown }; accounts?: unknown } | null;
   const id = d?.connection?.id;
-  const ok = r.status === 201 && typeof id === 'string' && Array.isArray(d?.accounts);
-  return { status: r.status, code: r.code, body: ok ? { connectionId: id, accounts: d.accounts as MappedAccount[] } : null };
+  const accounts = parseAccounts(d?.accounts);
+  // A 201 whose accounts are not the shape is no link the page can draw: the dialog shows its error, and the list read afterwards shows what exists.
+  const ok = r.status === 201 && typeof id === 'string' && accounts !== null;
+  return { status: r.status, code: r.code, body: ok ? { connectionId: id, accounts } : null };
 }
 
 export async function mapProviderAccount(entity: string, account: string, custodialAccountId: string | null, fetcher: typeof fetch = fetch): Promise<Answer> {

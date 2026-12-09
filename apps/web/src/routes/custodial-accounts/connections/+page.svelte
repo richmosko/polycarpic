@@ -9,6 +9,7 @@
   import ConnectionCard from '../../../lib/connections/ConnectionCard.svelte';
   import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, NO_PROVIDERS, PAGE_INTRO, unlinkedBanner } from '../../../lib/connections/copy';
   import { createReread } from '../../../lib/connections/unlink-reread';
+  import { unlinkRead } from '../../../lib/connections/unlink-read';
   import SectionNav from '../../../lib/connections/SectionNav.svelte';
   import type { Connection, ConnectionsView } from '../../../lib/connections/types';
   import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
@@ -56,17 +57,16 @@
   let slow = $state(false);
   const unlinking = (v: ConnectionsView | null) => v?.connections.some((c) => c.state === 'unlinking') ?? false;
   const reread = createReread(
-    async () => {
-      const before = new Set((view?.connections ?? []).filter((c) => c.state === 'unlinking').map((c) => c.id));
-      const next = await refresh();
-      for (const c of next?.connections ?? []) {
-        if (before.has(c.id) && c.state === 'unlinked') {
-          status = unlinkedBanner(c.providerName, c.accounts.filter((x) => x.tracked).length);
-          openUnlinked = true;
-        }
-      }
-      return unlinking(next);
-    },
+    // N34: this closure is the only thing the re-read calls, and it reads the list and nothing else (unlink-read.ts).
+    unlinkRead({
+      entity: () => data.entity?.id ?? null,
+      current: () => view,
+      apply: (v) => (fresh = v),
+      onunlinked: (c) => {
+        status = unlinkedBanner(c.providerName, c.accounts.filter((x) => x.tracked).length);
+        openUnlinked = true;
+      },
+    }),
     () => (slow = true),
   );
   onMount(() => {

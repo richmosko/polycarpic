@@ -38,6 +38,12 @@ function account(v: unknown): MappedAccount | null {
   if (!o || !str(o.id) || !UUID.test(o.id) || !str(o.name) || !strOrNull(o.numberMask) || !bool(o.tracked) || !strOrNull(o.custodialAccountId)) return null;
   return { id: o.id, name: o.name, numberMask: o.numberMask, tracked: o.tracked, custodialAccountId: o.custodialAccountId };
 }
+/** The link answer's accounts: every drawn key type-checked, or null when any account is not the shape (the dialog then shows its error). */
+export function parseAccounts(data: unknown): MappedAccount[] | null {
+  if (!Array.isArray(data)) return null;
+  const accounts = data.map(account);
+  return accounts.includes(null) ? null : (accounts as MappedAccount[]);
+}
 function batch(v: unknown): Batch | null | undefined {
   if (v === null) return null;
   const o = obj(v);
