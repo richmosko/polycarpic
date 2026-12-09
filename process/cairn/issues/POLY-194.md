@@ -1,14 +1,14 @@
 ---
 id: POLY-194
 title: Connection management
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
 assignee: null
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/212
 created: 2026-12-06
 updated: 2026-12-09
 ---
@@ -53,3 +53,7 @@ Feature started. Branch: `feature/poly-194-connection-management`. Full tier (ar
 ### @team-lead — 2026-12-09
 
 Scope cut at the inventory (d8f366c4, about 2× a POLY-110 build), decided by the lead on the Principal's grant: this loop ships parts A and B (criteria 1, 2, 5, 6, the staging check and the carried items). Criteria 3 and 4 (Sync now, the schedule) move to POLY-204 and stay unticked here as deferred. Also decided for the ruling: Q1 form (a), a `connection_revoke` job with the grant narrowed to it, subject to seceng; Q2 tombstone in place; Q3 the schedule is per entity with ARCH's floor, and DESIGN follows ARCH.
+
+### @team-lead — 2026-12-09
+
+PR opened: https://github.com/richmosko/polycarpic/pull/212. Awaiting Validate.

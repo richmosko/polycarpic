@@ -21,7 +21,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 - **Branch:** `feature/poly-194-connection-management`
 - **Started:** 2026-12-09
 - **Goal:** the connect dialog, unlink through a worker job, Sync now and the per-entity import schedule; persona 1 linked through the connect screen. Full tier, design first.
-- **Status:** In Progress
+- **Status:** In Review — PR [#212](https://github.com/richmosko/polycarpic/pull/212)
 - **Just merged:** POLY-185 (Web tidy-ups, with POLY-200's measurement) merged 2026-12-09 via PR [#211](https://github.com/richmosko/polycarpic/pull/211) — SECURITY 1.44.1; POLY-200 stays open (its measurement sits at the 1.25 limit; candidate fix noted on POLY-189).
 
 - **Previous:** POLY-201 (Persona profiles and persona 1) merged 2026-12-09 via PR [#209](https://github.com/richmosko/polycarpic/pull/209) — ARCH 1.50.3; follow-ups on POLY-194, POLY-202 and POLY-203.
