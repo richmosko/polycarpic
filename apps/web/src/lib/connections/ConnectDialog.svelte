@@ -121,6 +121,11 @@
     }
     finish(0);
   }
+  // Closed without Save or Skip: the link's defaults stay (tracked, no custodial account yet), and the list shows that.
+  function closeUnsaved() {
+    onchanged();
+    onclose();
+  }
   const first = (node: HTMLElement) => node.focus();
   const btnText = 'hover:bg-accent text-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none';
   const btnMain = 'bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50';
@@ -206,7 +211,7 @@
     {/snippet}
   </Frame>
 {:else if step === 'map' && linked}
-  <Frame title="Choose where each account goes" step="Step 2 of 2" wide busy={saving} {returnFocus} onclose={() => void skip()}>
+  <Frame title="Choose where each account goes" step="Step 2 of 2" wide busy={saving} {returnFocus} onclose={closeUnsaved}>
     <p class="text-muted-foreground mb-3 text-[13px]">Connected to {provider?.name}. It shared {linked.accounts.length} {linked.accounts.length === 1 ? 'account' : 'accounts'}.</p>
     <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:choice disabled={saving} />
     <p class="text-muted-foreground mt-3 text-[13px]">{MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
