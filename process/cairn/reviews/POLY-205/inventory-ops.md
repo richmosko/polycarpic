@@ -39,7 +39,7 @@ What `status` checks: nothing about secret files (items 01 to 10 cover disk, app
 
 ## 4. Backup and restore
 
-Today: **not in any backup set**, by design. INFRA §6.? "Not backed up, by design" names it; SECURITY §6.4/R-8 accepts unrecoverable; the nightly set is `pg_dump`, `pg_basebackup`, globals, WAL (`infra/backup/backup.sh`), none of which touch `/etc/polycarpic`. The drill restores to a scratch Postgres and never holds the box's files, so it cannot check the keyring.
+Today: **not in any backup set**, by design. INFRA §6.1 "Not backed up, by design" names it; SECURITY §6.4/R-8 accepts unrecoverable; the nightly set is `pg_dump`, `pg_basebackup`, globals, WAL (`infra/backup/backup.sh`), none of which touch `/etc/polycarpic`. The drill restores to a scratch Postgres and never holds the box's files, so it cannot check the keyring.
 
 Cost of losing it: every sealed `job_grant` (and from POLY-77 every sealed credential) is unopenable; each connection is re-linked (new MFA step-up, re-map accounts). No ledger data is lost.
 
