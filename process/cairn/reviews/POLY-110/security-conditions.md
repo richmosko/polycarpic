@@ -396,3 +396,37 @@ The policy as built, `membership_govern_owner_read … FOR SELECT TO poly_govern
   - `membership_govern_own_read`: `SELECT`, `PERMISSIVE`, `{poly_govern}`, `(user_id = app.current_user_id())`, exactly as today.
   The test title becomes "exactly two policies let poly_govern read membership: its own rows, and the owners of an entity it began exporting in this transaction [red if: a third read policy exists, or either predicate is wider]". AD(c)'s column-privilege case and the AD6 case stay unchanged.
 - **H4. G3's list.** H1's policy replaces the "poly_govern may read owner membership" item. Nothing else on `membership` changes.
+
+## Addendum I: no begun export survives a commit (the condition on `for_entity`)
+
+Renaming `app.export_begun`'s entity column to `for_entity` takes the table out of the catalog-derived export and purge lists. That is accepted on one condition: no `export_begun` row ever outlives its transaction, so neither the export nor the purge has a row to cover. The database enforces this at COMMIT.
+
+- **I1. The form.**
+  ```sql
+  CREATE FUNCTION app.refuse_open_export() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+    AS $fn$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM app.export_begun b WHERE b.xid = NEW.xid) THEN
+        RAISE EXCEPTION 'export_not_completed' USING ERRCODE = '55000';
+      END IF;
+      RETURN NULL;
+    END
+    $fn$;
+  CREATE CONSTRAINT TRIGGER export_begun_90_completed_by_commit
+    AFTER INSERT ON app.export_begun
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION app.refuse_open_export();
+  ```
+  - The function is owned by `poly_govern`, the only role holding privileges on `export_begun`. No login role may EXECUTE it.
+  - The trigger is enabled ALWAYS, by the lead's rule for guard triggers. Whether it joins the drill's trigger list is the architect's, with A8/G3's "by name" rule.
+  - SQLSTATE `55000` (object_not_in_prerequisite_state), message exactly `export_not_completed`.
+  - `SET CONSTRAINTS ALL IMMEDIATE` makes it fire at the insert, while the row exists, so `begin_export` fails. That fails closed, and is accepted.
+- **I2. Red test**, in qa's export-definer file. As a stepped-up owner: `begin_export(E)`, then COMMIT with no `complete_export`. The COMMIT is refused with `55000` / `export_not_completed`, and `SELECT count(*) FROM app.export_begun` as superuser is 0.
+  - Red first: drop the trigger, and the COMMIT succeeds with one row left.
+  - Positive case: `begin_export`, `complete_export`, COMMIT succeeds, and the count is 0.
+- **I3. The web route's refusal paths.**
+  - `422 export_too_large`, `429 too_many` (the limiter and `55P03`), a dropped download, the 120 s cap and any thrown error all end in ROLLBACK, never COMMIT, so the trigger never fires on them.
+  - No path needs its own new test. Each existing test for those paths (C3, S16, A7) adds one assertion: zero `export_begun` rows and zero `export.completed` events afterwards.
+  - The trigger's real value is the path nobody intended: a handler that catches a refusal inside `withSession` and returns normally, so the wrapper COMMITs. That now fails with `export_not_completed` instead of leaving a begun row. I2 covers it.
+- **I4. G3's list** gains `app.refuse_open_export` (owner `poly_govern`, `search_path = ''`) and `export_begun_90_completed_by_commit`.
