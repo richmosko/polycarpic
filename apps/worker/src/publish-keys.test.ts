@@ -11,7 +11,7 @@ const H = vi.hoisted(() => ({
   publish: vi.fn(),
 }));
 
-import * as secrets from '../../../packages/secrets/src/open.ts';
+import * as secrets from '@poly/secrets/open';
 import { publishKeys } from './publish-keys.ts';
 
 const run = () => publishKeys(log, { load: H.load, publish: H.publish });
