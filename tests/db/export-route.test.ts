@@ -14,6 +14,7 @@ import { cloneMigrated } from './helpers/api';
 import { must as sql } from './helpers/sql';
 import { sessionWithHandle } from './helpers/handle';
 import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
+import { exportHeaders } from '../../apps/web/src/lib/api/export-stream.ts';
 import { world, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
 import {
@@ -311,5 +312,15 @@ describe('S11 / S30 nothing on disk, nothing in the logs', () => {
     expect(text).not.toContain(canary);
     expect(text).not.toContain(one(`SELECT name FROM public.entity WHERE id = '${w.e}'`));
     expect(text).not.toMatch(/polycarpic-[0-9a-f-]{36}-\d{8}T/);
+  });
+});
+
+describe('S10 the export route sets its own no-store (hooks.server.ts also sets one on API responses, which would hide the route losing it)', () => {
+  it('exportHeaders carries cache-control no-store, referrer-policy no-referrer, nosniff, and no content-length  [red: no-store dropped from exportHeaders]', () => {
+    const h = exportHeaders('polycarpic-x.jsonl');
+    expect(h['cache-control']).toBe('no-store');
+    expect(h['referrer-policy']).toBe('no-referrer');
+    expect(h['x-content-type-options']).toBe('nosniff');
+    expect(Object.keys(h).map((k) => k.toLowerCase())).not.toContain('content-length');
   });
 });
