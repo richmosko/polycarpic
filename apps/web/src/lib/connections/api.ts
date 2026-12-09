@@ -1,6 +1,6 @@
 // The Connections page's requests. An error body is a code and nothing else: the page maps the code to the drawn words and shows nothing the
 // service sends (as lib/entities/api.ts).
-import { connectionsReply, type ConnectionsView, type MappedAccount } from './types';
+import { parseConnections, type ConnectionsView, type MappedAccount } from './types';
 
 export type Answer<T = null> = { status: number; code: string | null; body: T };
 
@@ -21,8 +21,7 @@ async function call(method: string, path: string, body: unknown, fetcher: typeof
 export async function readConnections(entity: string, fetcher: typeof fetch = fetch): Promise<ConnectionsView | null> {
   const r = await call('GET', `${base(entity)}/connections`, undefined, fetcher);
   if (r.status !== 200) return null;
-  const parsed = connectionsReply.safeParse(r.data);
-  return parsed.success ? parsed.data : null;
+  return parseConnections(r.data);
 }
 
 export type Linked = { connectionId: string; accounts: MappedAccount[] };
