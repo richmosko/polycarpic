@@ -239,7 +239,7 @@
 {#if phase !== 'working' && phase !== 'done'}
   <Receipt {receipt} {since} />
 {/if}
-{#if phase !== 'working'}
+{#if phase !== 'working' && phase !== 'done'}
   <Check entityId={data.entity.id} {label} headNumber={data.headNumber} />
 {/if}
 

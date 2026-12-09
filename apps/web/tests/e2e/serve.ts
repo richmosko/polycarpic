@@ -230,6 +230,14 @@ for (const key of ['owner', 'viewer', 'lone', 'nobody'] as const) {
   const f = await enrolTotp(`rev-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `rev-${key}.json`), JSON.stringify(state(f.verified)));
 }
+// POLY-110 (export-fixtures.ts): the export page's owner, manager and viewer, enrolled and signed in here; the owner's TOTP secret goes to .auth/ for the step-up.
+const { seedExportUsers, seedExport } = await import('./export-fixtures.ts');
+const exportUsers = seedExportUsers({ db, hash, must });
+for (const key of ['owner', 'manager', 'viewer'] as const) {
+  const f = await enrolTotp(`exp-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `exp-${key}.json`), JSON.stringify(state(f.verified)));
+  if (key === 'owner') writeSecret('exp-owner-secrets.json', { email: 'exp-owner@e2e.test', password: PASSWORD, secret: f.secret });
+}
 // The custodial accounts and their opening entries go through the ledger package in the owner's session, as the app writes them.
 const dbStart = await import('@poly/db/startup');
 dbStart.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 2 });
@@ -237,6 +245,7 @@ const dbIndex = await import('@poly/db');
 const { tenantBy } = await import('../../../../tests/db/helpers/handle.ts');
 const ledger = await import('@poly/ledger');
 writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+writeSecret('export.json', await seedExport({ db, must, asUserSql, users: exportUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('review.json', await seedReview({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 await dbStart.close();
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use
