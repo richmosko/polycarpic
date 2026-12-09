@@ -304,7 +304,7 @@ CREATE FUNCTION app.export_mail_actor(p_outbox uuid) RETURNS TABLE (is_exporter 
            (SELECT CASE WHEN pg_catalog.char_length(c.s) = 0 THEN NULL
                         WHEN pg_catalog.char_length(c.s) > 64 THEN pg_catalog.left(c.s, 63) || pg_catalog.chr(8230)
                         ELSE c.s END
-              FROM (SELECT pg_catalog.regexp_replace(coalesce(u.name, ''), '[\u0001-\u001f\u007f‎‏‪-‮⁦-⁩]', '', 'g') AS s) c) AS name
+              FROM (SELECT pg_catalog.regexp_replace(coalesce(u.name, ''), '[\u0001-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]', '', 'g') AS s) c) AS name
       FROM app.mail_outbox o
       LEFT JOIN public."user" u ON u.id::text = o.payload ->> 'exporter_user_id'
      WHERE o.id = p_outbox AND o.kind = 'export_completed'
