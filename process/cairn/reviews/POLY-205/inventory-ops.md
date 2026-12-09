@@ -84,3 +84,9 @@ Mark: **P** = the Principal runs (takes or prints a secret, or changes the box);
 ## Estimate (devops part, unmeasured)
 
 One build session: `init-keyring` command and tests (Python, `tests/infra/ops/test_init_keyring.py`), `provision.sh`/`provision-check.sh` edits, two compose files, `compose-allow.json`, `policy.json`, baseline and lint tests, deploy-real harness, INFRA §3.2/§7.1/§6 rewrite, one `status` item. About 0.75 loop-day, roughly $30 to $45 for my part, **2 gate cycles** (tests red, build green) and probably one CI repair, since the touched Python and shell are covered by `tests/infra/ops`, `tests/infra/provision` and `lint` (all runnable here except `tests/infra/backup` and the two `pre-pr` machine failures). It adds no container suite to run alone; the provision suite uses its existing harness, so the CI-time delta should be small (one new file, no per-item process calls).
+
+## Measured after the first read (static reading, no run)
+
+- **Old compose against the new policy: accepted.** `compose_guard._files` (`:515-523`) only requires each secret a service mounts to be a listed `file:` entry; a policy that lists more passes. The policy does not pin `environment` (the guard compares a saved render to a fresh one, `:378-383`, and checks env keys against the raw file, `:480`), so the new `CREDENTIAL_*_FILE` variables need no policy line. Installing the ops bundle before the merge is safe; the reverse (new compose, old policy) is refused with `file`.
+- **`compose-allow.json` is edited by hand.** `compose-policy.mjs` only reads it (`:108-111`); no generator exists in `scripts/` or `package.json`. The build edits web's and worker's `secrets` entries and the `credential_public_key__web` file map in both projects, and `tests/infra/lint.test.ts:356` and `deploy_base.py:661` read it. Correction to §3.
+- **Box facts from the lead:** OpenSSL 3.0.13 with X25519, Python 3.12.3. Q3 stands; the pure-Python alternative is not needed.
