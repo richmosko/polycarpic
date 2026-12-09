@@ -18,12 +18,12 @@ Every export of an entity's books carries the head of its hash chain, so the own
 
 ## Acceptance criteria
 
-- [ ] An export shows the fingerprint on the page and inside the file; an entity with no posted entries says so.
-- [ ] Re-checking an export against a later ledger confirms the chain through that head is unchanged.
-- [ ] Export needs the second-step prompt (step-up).
-- [ ] The export covers every purgeable table (the same catalog-derived list the purge uses) plus attachments.
-- [ ] export.completed carries the SHA-256, the snapshot marker and {journal_number, entry_hash, alg_version}.
-- [ ] Test: the export's head equals the verifier's.
+- [x] An export shows the fingerprint on the page and inside the file; an entity with no posted entries says so. — apps/web/tests/e2e/export.spec.ts: "reaches the page from General Ledger, exports after Confirm it's you, and the file, the fingerprint, the receipt and the re-check agree"; tests/db/export-head.test.ts: "an entity with no posted entries: head null, head_reason no_posted_entries, no journal rows, and the recompute is null too"
+- [x] Re-checking an export against a later ledger confirms the chain through that head is unchanged. — tests/db/export-recheck-route.test.ts: "criterion 2: after later postings the old export still re-checks as unchanged through its own head"
+- [x] Export needs the second-step prompt (step-up). — tests/db/export-definers.test.ts: "an owner who is not stepped up gets step_up_required / 42501"; apps/web/tests/e2e/export.spec.ts: "reaches the page from General Ledger, exports after Confirm it's you, and the file, the fingerprint, the receipt and the re-check agree"
+- [ ] The export covers every purgeable table (the same catalog-derived list the purge uses) plus attachments. — tables met: tests/db/export-lists.test.ts: "exportTables(tx) on the live catalog returns the 14 tables, nothing hand-typed" and "INVERSION CANARY: a table with entity_id and no RLS, made after the migration, is derived and is reported unplaced"; attachments deferred to POLY-195 (no attachment table exists yet; a later table is derived at run time and CI fails until it is placed)
+- [x] export.completed carries the SHA-256, the snapshot marker and {journal_number, entry_hash, alg_version}. — tests/db/export-route.test.ts: "one event with sha256 = SHA-256 of the received bytes, bytes = their length, marker = the header's, head = the header's; one mail per owner"
+- [x] Test: the export's head equals the verifier's. — tests/db/export-head.test.ts: "criterion 6: the header's head equals the verifier's (verify_chain ok, entries = head number) and the stored head"
 
 ## Comments
 
