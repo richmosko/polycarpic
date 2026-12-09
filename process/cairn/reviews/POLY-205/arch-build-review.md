@@ -61,3 +61,16 @@ Build at 66093776, read against ruling 7203c5e1. Static reading only: I started 
 - No new cross-layer import. `@poly/db/credential-keys` is imported only by `apps/worker/src/publish-keys.ts`.
 - The layers fixtures cover the reserved literal in import, web and worker (fail) and in db (pass).
 - `@poly/import` exports `keyState`; web uses it only through `connectionsPage` and `linkFake`.
+
+## Deltas
+
+| Commit | Finding | As ruled? |
+|---|---|---|
+| 044face7 | B1 | Yes. `+page.server.ts:27` reads the second-step state when `canLink && (linkOn \|\| some connection canUnlink)`. `page.server.test.ts:26–48` pins four cases: off and nothing unlinkable (not read), off and unlinkable (read), viewer (never read), on (read). **Closed.** |
+| a768c9cc | N1 (seceng B2) | Yes. `0048:68`: a replace sets `published_at = pg_catalog.clock_timestamp()`; an un-retire leaves it. `0048:99–107`: a restore joins `app.credential_public_key` and requires `g.created_at > k.published_at` (strict), matching ruling §5.2. **Closed.** |
+| a768c9cc | N5 | Yes. `readKeyring(path, withPublic = false)`; only `loadPublicKeys` passes `true`, so the openers make no private `KeyObject`. Matches ruling §3. **Closed.** |
+| c1cb266f | N3 | Yes. INFRA §3.2 and the §7.5 `init-keyring` row state the refusal; `test_init_keyring.py` tests it. Matches ruling §7. **Closed.** |
+
+**Blocking findings left: 0.** Two tests from the ruling are not on the branch yet. Both are qa's, and neither blocks the build:
+- the KP21 e2e: linking off and a stale step-up, Unlink shows Confirm it's you;
+- the replace → retire → return case in `tests/db/credential-keys.test.ts`.
