@@ -42,7 +42,7 @@ describe('T3: the route accepts every registered id and nothing else', () => {
       expect(r.status, `${id}: ${r.text}`).toBe(201);
       expect(r.body.connection.provider).toBe(id);
       expect(one(`SELECT provider FROM public.provider_connection WHERE id = '${r.body.connection.id}'`)).toBe(id);
-      const refs = must(`SELECT provider_account_ref FROM public.provider_account WHERE connection_id = '${r.body.connection.id}' ORDER BY 1 COLLATE "C"`, db()).rows.map((x) => x[0]);
+      const refs = must(`SELECT provider_account_ref FROM public.provider_account WHERE connection_id = '${r.body.connection.id}' ORDER BY provider_account_ref COLLATE "C"`, db()).rows.map((x) => x[0]);
       expect(refs, id).toEqual(discoveredAccounts(id).map((a) => a.ref).sort());
     }
   });
@@ -53,7 +53,7 @@ describe('T3: the route accepts every registered id and nothing else', () => {
     expect(refusal(await link(w, t.manager.handle, t.e, { provider: bad }))).toEqual(refused(400, 'invalid'));
     expect(written(t.e)).toBe(before);
   });
-  it('N8: the sealed grant opens under the binding that carries the persona\'s provider, and not under provider "fake" [red if: the binding is hard-coded to fake]', async () => {
+  it('N8: the sealed grant opens under the binding that carries the persona\'s provider, and not under provider "fake" (OpenFailed, as a wrong purpose is) [red if: the binding is hard-coded to fake]', async () => {
     const persona = Object.keys(PERSONAS)[0]!;
     const w = await H.web();
     const t = await H.world(w);
@@ -67,7 +67,7 @@ describe('T3: the route accepts every registered id and nothing else', () => {
     const right = await createOpener({ connection_id: id, entity_id: t.e, provider: persona, purpose: 'job_grant' }, ring);
     expect(await right.use(sealed, (g) => g.length)).toBe(32);
     const wrong = await createOpener({ connection_id: id, entity_id: t.e, provider: 'fake', purpose: 'job_grant' }, ring);
-    await expect(wrong.use(sealed, () => 1)).rejects.toMatchObject({ name: 'BindingInvalid' });
+    await expect(wrong.use(sealed, () => 1)).rejects.toMatchObject({ name: 'OpenFailed' });
   });
 });
 
@@ -98,10 +98,11 @@ describe('T4 and N9: no credential on any fake-family connection', () => {
   async function insert(provider: string, withCredential: boolean) {
     const { openSuper } = await import('./helpers/ledger');
     const entity = one(`SELECT id FROM public.entity LIMIT 1`);
+    const linker = one(`SELECT id FROM public."user" LIMIT 1`);
     const c = await openSuper(db(), null, null);
     try {
-      return await failOf(c.q(`INSERT INTO public.provider_connection (entity_id, provider, source_type${withCredential ? ', enc, ciphertext, key_id, alg_version' : ''})
-        VALUES ($1, $2, 'aggregator'${withCredential ? `, ${sealed}` : ''})`, [entity, provider]));
+      return await failOf(c.q(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id${withCredential ? ', enc, ciphertext, key_id, alg_version' : ''})
+        VALUES ($1, $2, 'aggregator', $3${withCredential ? `, ${sealed}` : ''})`, [entity, provider, linker]));
     } finally { await c.end(); }
   }
   it.each([['fake'], ...Object.keys(PERSONAS).map((p) => [p]), ['fake-unregistered']])('%s with the four sealed columns set: 23514 provider_connection_no_credential_check; with them NULL it inserts [red if: the CHECK names fake alone]', async (provider) => {

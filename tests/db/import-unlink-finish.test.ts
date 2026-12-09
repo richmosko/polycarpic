@@ -40,10 +40,16 @@ function unlinkedAwaitingJob(provider: string) {
   const t = seedLinked(db, E, manager, { provider });
   const acct = seedAccount(db, E, t.conn, 'ref-1');
   const batch = seedBatch(db, E, t.conn, 'done');
-  seedRaw(db, E, t.conn, batch, acct, 1);
-  seedRaw(db, E, t.conn, batch, acct, 2);
+  seedRaw(db, E, t.conn, batch, acct, ++hn);
+  seedRaw(db, E, t.conn, batch, acct, ++hn);
   return t;
 }
+/** job_schedule answers one exact call text: called as the worker calls it, then filtered. */
+async function scheduled(job: string, conn: string): Promise<unknown[]> {
+  const c = await openSuper(db, null, null);
+  try { return (await c.q('SELECT * FROM app.job_schedule($1)', [job])).filter((r: any) => r.connection_id === conn); } finally { await c.end(); }
+}
+let hn = 100; // dedup_hash is 32 bytes of one byte value, so 0..255
 const kept = (c: string) => [
   num(`SELECT count(*) FROM public.provider_account WHERE connection_id = '${c}'`),
   num(`SELECT count(*) FROM public.import_batch WHERE connection_id = '${c}'`),
@@ -63,8 +69,8 @@ describe('T8: the revoke job ends the connection and keeps everything it importe
       .toEqual([['unlinked', 't', 't', 't', 't', 't']]);
     expect(num(`SELECT count(*) FROM app.job_grant WHERE connection_id = '${t.conn}'`)).toBe(0);
     expect(must(`SELECT kind, done_at IS NOT NULL FROM app.connection_request WHERE connection_id = '${t.conn}'`, db).rows).toEqual([['revoke', 't']]);
-    expect(must(`SELECT kind, payload::text FROM public.audit_event WHERE kind = 'connection.unlinked' AND payload->>'connection_id' = '${t.conn}'`, db).rows)
-      .toEqual([['connection.unlinked', JSON.stringify({ connection_id: t.conn, provider })]]);
+    expect(must(`SELECT kind, payload::text FROM public.audit_event WHERE kind = 'connection.unlinked' AND payload->>'connection_id' = '${t.conn}'`, db).rows.map((r) => [r[0], JSON.parse(r[1]!)]))
+      .toEqual([['connection.unlinked', { connection_id: t.conn, provider }]]);
     expect(kept(t.conn)).toEqual(before);
   });
   it('the tombstone is never polled, entered or re-minted: job_schedule gives no row for either job, enter_job is refused "job grant refused" for both, and nothing re-links it [red if: a tombstone stays schedulable]', async () => {
@@ -73,7 +79,7 @@ describe('T8: the revoke job ends the connection and keeps everything it importe
     const target = { entityId: E, connectionId: t.conn };
     await dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), (tx: any) => revokeConnection(tx, NEVER_OPEN, target));
     for (const job of ['import_poll', 'connection_revoke']) {
-      expect(must(`SELECT 1 FROM app.job_schedule('${job}') WHERE connection_id = '${t.conn}'`, db).rows, job).toEqual([]);
+      expect(await scheduled(job, t.conn), job).toEqual([]);
       await expect(dbm.withSystem(job, target, new Uint8Array(t.grant), async () => 1), job).rejects.toThrow();
     }
   });

@@ -64,7 +64,7 @@ describe('the grants and definers the unlink adds (ruling 1.2, 1.3; definers.jso
     expect(fn('app.unlink_connection(uuid, uuid)')).toEqual(['poly_authz', 't', 't', 'poly_app']);
     expect(fn('app.finish_unlink()')).toEqual(['poly_authz', 't', 't', 'poly_worker']);
     expect(fn('app.audit_connection_state()').slice(0, 3)).toEqual(['poly_govern', 't', 't']);
-    expect(fn('app.audit_connection_state()')[3]).toBeNull();
+    expect(fn('app.audit_connection_state()')[3], 'no login role holds EXECUTE').toBe('');
   });
   it('the triggers: provider_connection_40_state (BEFORE UPDATE OF state), provider_connection_51_audit_state (AFTER UPDATE OF state) and connection_request_50_audit are ENABLE ALWAYS [red if: a trigger is missing or not ALWAYS]', () => {
     for (const [t, n] of [['public.provider_connection', 'provider_connection_40_state'], ['public.provider_connection', 'provider_connection_51_audit_state'], [T, 'connection_request_50_audit']])

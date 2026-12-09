@@ -37,7 +37,7 @@ const unplaced = (catalog: string[], exported: string[], excl: string[]) => ({
 const tableNames = (x: unknown[]): string[] => x.map((t: any) => (typeof t === 'string' ? t : t.schema ? `${t.schema}.${t.table}` : t.table ?? t.name)).sort();
 
 describe('R3 the derived list against the catalog (S24)', () => {
-  it('the catalog's tables with entity_id are exactly the exported and the excluded lists, counted from the helper's two lists  [red: a table not placed, a stale entry]', () => {
+  it('the catalog tables with entity_id are exactly the exported and the excluded lists, counted from the two helper lists  [red: a table not placed, a stale entry]', () => {
     const cat = catalogTables();
     expect(cat).toHaveLength(EXPORT_TABLES.length + EXCLUDED_TABLES.length);
     expect(unplaced(cat, Object.keys(lists().exported), Object.keys(excluded()))).toEqual({ missing: [], stale: [] });

@@ -33,11 +33,16 @@ afterAll(async () => { await f?.close(); });
 const val = (sql: string) => must(sql, db).rows[0]![0]!;
 const state = (c: string) => val(`SELECT state FROM public.provider_connection WHERE id = '${c}'`);
 const jobs = (c: string) => val(`SELECT jobs::text FROM app.job_grant WHERE connection_id = '${c}'`);
-const events = (c: string) => must(`SELECT kind, payload::text FROM public.audit_event WHERE payload->>'connection_id' = '${c}' AND kind LIKE 'connection.%' ORDER BY created_at, id`, db).rows
+const events = (c: string) => must(`SELECT kind, payload::text FROM public.audit_event WHERE payload->>'connection_id' = '${c}' AND kind LIKE 'connection.%' AND kind <> 'connection.linked' ORDER BY created_at, id`, db).rows
   .map((r) => ({ kind: r[0]!, payload: JSON.parse(r[1]!) as Record<string, unknown> }));
 const requests = (c: string) => must(`SELECT kind, requested_by_user_id::text, done_at IS NULL FROM app.connection_request WHERE connection_id = '${c}' ORDER BY requested_at`, db).rows;
 const unlink = (who: string, c: string, e = E) => rowsAs(db, who, UNLINK, [e, c], { fresh: true });
 const tryUnlink = (who: string, c: string, e = E, fresh = true) => tryAs(db, who, UNLINK, [e, c], { fresh });
+/** job_schedule answers one exact call text, so it is called as the worker calls it, and filtered here. */
+async function scheduled(job: string, conn: string): Promise<unknown[]> {
+  const c = await openSuper(db, null, null);
+  try { return (await c.q('SELECT * FROM app.job_schedule($1)', [job])).filter((r: any) => r.connection_id === conn); } finally { await c.end(); }
+}
 const targets = () => must(`SELECT entity_id::text, connection_id::text FROM app.job_targets('connection_revoke')`, db).rows;
 
 describe('T5: an owner unlinks a manager-linked connection, in one commit', () => {
@@ -50,7 +55,7 @@ describe('T5: an owner unlinks a manager-linked connection, in one commit', () =
     expect(events(t.conn)).toEqual([{ kind: 'connection.unlink_requested', payload: { connection_id: t.conn, provider: 'fake' } }]);
     const x = await fails(asWorker(db, (q) => enter(q, E, t.conn, t.grant, 'import_poll')));
     expect([codeOf(x), msgOf(x)]).toEqual(['42501', 'job grant refused']);
-    expect(must(`SELECT 1 FROM app.job_schedule('import_poll') WHERE connection_id = '${t.conn}'`, db).rows, 'polling stops at the commit').toEqual([]);
+    expect(await scheduled('import_poll', t.conn), 'polling stops at the commit').toEqual([]);
   });
   it('N4: poly_app holds no UPDATE on provider_connection, table or column [red if: an UPDATE grant is added instead of the definer]', () => {
     expect(val(`SELECT has_table_privilege('poly_app', 'public.provider_connection', 'UPDATE')`)).toBe('f');
@@ -136,7 +141,7 @@ describe('T7 and N24: two concurrent unlinks serialize', () => {
     expect(req).toHaveLength(1);
     expect([owner, owner2]).toContain(req[0]![1]);
     const ev = events(t.conn);
-    expect(ev.map((e) => e.payload.repeat === true)).toEqual([false, true]);
+    expect(ev.map((e) => e.payload.repeat === true).sort(), 'one plain, one repeat, whichever committed first').toEqual([false, true]);
   });
 });
 

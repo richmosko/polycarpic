@@ -9,7 +9,7 @@ import { must } from './sql';
 
 export type WebApi = typeof import('./web-api');
 const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64url');
-const WEB_ENV = ['CREDENTIAL_PUBLIC_KEY_FILE', 'APP_ENV', 'TLS_MODE', 'PUBLIC_ORIGIN', 'DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USER', 'DATABASE_SSLMODE', 'DATABASE_PASSWORD_FILE'];
+const WEB_ENV = ['PLAID_ENV', 'CREDENTIAL_PUBLIC_KEY_FILE', 'APP_ENV', 'TLS_MODE', 'PUBLIC_ORIGIN', 'DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USER', 'DATABASE_SSLMODE', 'DATABASE_PASSWORD_FILE'];
 
 export type Who = { id: string; handle: string };
 export type World = { e: string; owner: Who; manager: Who; manager2: Who; viewer: Who; outsider: Who };
@@ -35,7 +35,10 @@ export function harness() {
       const p = join(tmp, `key${n++}`);
       writeFileSync(p, `k1 ${b64(pair.publicKey)}\n`);
       process.env.CREDENTIAL_PUBLIC_KEY_FILE = p;
-      Object.assign(process.env, dbEnv('poly_app', db), { APP_ENV: appEnv, TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'http://localhost:5173' });
+      delete process.env.CLAUDE_CODE_MESSAGING_TOKEN; // the agent's own session token must not trip the config's secret_in_env check
+      const live = appEnv === 'development' ? { PUBLIC_ORIGIN: 'http://localhost:5173' } : { PUBLIC_ORIGIN: 'https://app.qa.test', PLAID_ENV: appEnv === 'production' ? 'production' : 'sandbox' };
+      delete process.env.PLAID_ENV;
+      Object.assign(process.env, dbEnv('poly_app', db), { APP_ENV: appEnv, TLS_MODE: 'private-ca' }, live);
       vi.resetModules();
       const { loadConfig } = await import('../../../packages/config/src/index.ts');
       expect(() => loadConfig('web', process.env), `the harness environment is a valid web configuration in ${appEnv}`).not.toThrow();
