@@ -77,3 +77,25 @@ I read the test files only for what they cover, with qa's `mutation-check.md`. I
 ## After green (ARCH)
 
 The ARCH pass is in this commit: §2.3 registry, §3.1 rows, §3.3 jobs, version 1.51.0.
+
+## Delta 17eac05f..3f239c27 (against the ruling at b018af35)
+
+**Verdict: approve.** I read the diff with the tracker excluded and ran nothing.
+
+| Change | Result | Evidence |
+|---|---|---|
+| Advisory 3: the `adapter` argument is removed; tests use `vi.mock` of `adapterFor` | resolved | `unlink.ts`, `tests/db/import-unlink-finish.test.ts` |
+| Advisory 2: the revoke `SELECT` names `c.id` and `c.entity_id` from the target; a missing connection is a `TypeError` | resolved | `unlink.ts` |
+| Advisory 5: the server schema is fed through `parseConnections` and `parseAccounts`, with key sets compared to `connectionView`, `providerAccount` and `connectionsPageBody` | resolved | `server-schema.test.ts` (not bundled; zod stays out of the browser). The link answer's accounts now go through `parseAccounts`, not a cast |
+| The re-read's fetch moves to `unlink-read.ts` (list GET only) | as ruled (N34) | `unlink-read.ts` and its test; the keepalive exemption still names only `unlink-reread.ts` |
+| §6 Skip for now: one PATCH `{custodialAccountId: null, tracked: false}` per account; X/Escape sends nothing | as ruled at b018af35 | `ConnectDialog.svelte` `skip()` / `closeUnsaved()`; the card's `#unmapped` note and row (`ConnectionCard.svelte`) |
+| The page reads custodial account names for every member | accepted | `+page.server.ts`. The read runs under the viewer's own session (RLS), so a viewer sees only names they can already read on Custodial Accounts. The page shows only names; nothing is written |
+| `nav.ts` `inSection`: the nested page highlights its parent | accepted | `nav.ts`, `nav-section.test.ts` |
+| qa T11, e2e (owner and viewer), N34 keepalive case, M14–M18 | covered | `connections.spec.ts`, `keepalive.spec.ts`, `mutation-check.md` |
+
+**Advisories (none blocks).**
+1. A failure part-way through Skip leaves a mix: the accounts already patched are not tracked, and the rest stay tracked and unmapped. The dialog shows its error, and the card's `#unmapped` note marks the rest. This is acceptable and needs no action.
+2. Every page load now runs `custodialSummary`, which computes balances, only to obtain names. A names-only read would be cheaper. This is unmeasured and left for later.
+3. Advisories 1, 4 and 7 from the first review are unchanged (POLY-77 and the gate's owner).
+
+**ARCH.** The 1.51.0 text did not describe the mapping step's outcomes. The `provider_account` row now states them: an account starts tracked and unmapped, Skip sets every account not tracked, and a tracked unmapped account is flagged on its card. The version is now 1.51.1.
