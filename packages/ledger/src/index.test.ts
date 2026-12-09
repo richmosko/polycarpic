@@ -30,6 +30,16 @@ test('the export list is exactly the ruled one', () => {
       'postEntry',
       'rollUp',
       'subAccountFor',
+      // POLY-110 ruling R10 (architect, the surface): the export module's nine
+      'buildExport',
+      'completeExport',
+      'EXPORT_CONTENT_TYPE',
+      'ExportDeadline',
+      'ExportRefused',
+      'exportPage',
+      'exportTables',
+      'lastExport',
+      'recheckExport',
     ].sort(),
   );
 });
