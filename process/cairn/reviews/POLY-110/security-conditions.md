@@ -233,3 +233,26 @@ I read the paper at `.claude/worktrees/architect-110/temp/2026-12-08-architect-s
   - The bump triggers are `ENABLE ALWAYS`, owned by `poly_owner`, and the bump is the only writer of the sequence. A test shows `poly_app`, `poly_worker` and `poly_govern` refused on INSERT, UPDATE and DELETE.
   - A worker write after the export bumps the sequence and refuses the purge: an import poll, or `provider_connection.link_health`. This is fail-closed and correct; the owner exports again. A test covers the import case.
   - The catalog test: the set of tables carrying the bump trigger equals the export list, both ways. A table on the export list with no trigger fails, and so does a trigger on a table off the list.
+
+## Addendum C: the owners' email, P1, P2 and TRUNCATE
+
+Not carried from my early read of the architect's draft: everything on the write log (its restore hole, grants and prune predicate) and P3 (trigger mode `O`). The lead withdrew both; the marker is A3's write sequence, with ENABLE ALWAYS triggers.
+
+- **C1 The exporter's name in the owners' email (A4).** It is allowed, as the display name only:
+  - Never the email address, the user id, or any session or device detail.
+  - The worker reads it from `user.name` when it sends the mail, never from web or the outbox payload.
+  - It goes in the body only, never in the Subject or From.
+  - It is HTML-escaped, with control characters (U+0000 to U+001F, U+007F) and bidi characters (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F) stripped, and capped at 64 characters with `…`.
+  - An empty or all-stripped name reads `An owner`. The exporter's own copy says `You` in place of the name.
+  - Test: a name of `Mallory\r\nBcc: x@example.com‮<b>x</b>` gives a body with the escaped, stripped text, and a Subject and headers identical to a plain name's. Red first: name unescaped, or put in the Subject.
+- **C2 (P1) No per-table counts in the event.** S14's counts are withdrawn. The payload is `sha256`, `bytes`, `format_version`, the marker and `head` (or null). The counts in the file's header line are computed by the server from the rows it wrote, and the SHA-256 covers them.
+- **C3 (P2) Build first, then send.** The whole file is built at database speed before the first byte, under four conditions:
+  1. **One wall clock.** A 120 s cap `(unmeasured)` runs from `begin_export` to COMMIT, enforced by web, which cancels the backend and rolls back. `statement_timeout` and `idle_in_transaction_session_timeout` do not bound the total. Test: a slow read and a slow consumer each hit the cap, and neither leaves an event or a mail.
+  2. **Size checked while building.** The build stops once the buffer passes 64 MiB `(unmeasured)` and answers `422 export_too_large`, before any byte is sent and before any event. Test: a fixture just over the cap is refused, with no event and no mail.
+  3. **Concurrency per process.** A limit on concurrent exports per web process (recommend 2, unmeasured); above it, `429 too_many` with nothing written. This is in addition to A7's per-entity lock and per-account rate.
+  4. **No leftover buffer.** The buffer is dropped on every exit path (commit, rollback, cancel, cap) and never reaches disk (S11).
+  qa reports one export's time and peak memory at the largest fixture at the red gate. Either within 50% of its cap goes to the lead before the build gate.
+- **C4 TRUNCATE.** The bump triggers fire on INSERT, UPDATE and DELETE, and row triggers never fire on TRUNCATE. So a TRUNCATE would empty a table without moving the sequence. A catalog test holds that no role but `poly_owner` and the superuser holds TRUNCATE on any exported table or on the sequence table. Red first: grant TRUNCATE on one exported table to `poly_app`.
+- **C5 Restore.** The sequence table is in the `pg_dump` (it is not excluded from the backup), so a dump restore keeps each entity's value, and a write after the restore bumps it and refuses guard 4. The test is one of these two:
+  - dump, restore, write and check guard 4, in qa's container slot;
+  - or the drill's restored copy shows the sequence rows equal to the source's.
