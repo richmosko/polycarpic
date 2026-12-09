@@ -155,6 +155,9 @@ SET ROLE poly_owner;--> statement-breakpoint
 CREATE TRIGGER credential_public_key_50_audit AFTER UPDATE OF public_key ON app.credential_public_key
   FOR EACH ROW WHEN (OLD.public_key IS DISTINCT FROM NEW.public_key) EXECUTE FUNCTION app.audit_credential_key_replaced();--> statement-breakpoint
 ALTER TABLE app.credential_public_key ENABLE ALWAYS TRIGGER credential_public_key_50_audit;--> statement-breakpoint
+-- seceng: a TRUNCATE would remove retired rows, and publish would then never flag the grants sealed to those key_ids.
+CREATE TRIGGER credential_public_key_91_no_truncate BEFORE TRUNCATE ON app.credential_public_key FOR EACH STATEMENT EXECUTE FUNCTION app.refuse_truncate();--> statement-breakpoint
+ALTER TABLE app.credential_public_key ENABLE ALWAYS TRIGGER credential_public_key_91_no_truncate;--> statement-breakpoint
 SET ROLE poly_govern;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION app.audit_credential_key_replaced() FROM poly_owner;--> statement-breakpoint
 
