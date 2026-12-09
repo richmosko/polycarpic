@@ -430,3 +430,10 @@ Renaming `app.export_begun`'s entity column to `for_entity` takes the table out 
   - No path needs its own new test. Each existing test for those paths (C3, S16, A7) adds one assertion: zero `export_begun` rows and zero `export.completed` events afterwards.
   - The trigger's real value is the path nobody intended: a handler that catches a refusal inside `withSession` and returns normally, so the wrapper COMMITs. That now fails with `export_not_completed` instead of leaving a begun row. I2 covers it.
 - **I4. G3's list** gains `app.refuse_open_export` (owner `poly_govern`, `search_path = ''`) and `export_begun_90_completed_by_commit`.
+- **I5. Mode.** On the architect's concurrence, the trigger is enabled `O` and stays off the drill list. A table that holds no committed row gives the drill nothing to check. This replaces I1's "ALWAYS".
+- **I6. AD(a)'s direct-insert fixture (qa, 3a22a964): accepted, with two conditions.**
+  - AD(a) tests the policy's predicate, not how a row gets into `export_begun`. So a row planted by direct insert (`xid`, `user_id`, `for_entity`, `marker`) is the right fixture there, H2.1 included.
+  - Condition 1: the real path keeps its own check in `export-definers.test.ts`. After `begin_export` and `complete_export` at REPEATABLE READ, the mail rows go to exactly E's owners: none of its viewers or managers, and no owner of another entity. If that test exists, it carries H2.1 through `begin_export`. If not, qa adds it.
+  - Condition 2, the commit guard: every transaction that plants an `export_begun` row must end in ROLLBACK. With I1 in place, a fixture that commits one is refused with `export_not_completed`. No fixture disables or drops the trigger, or uses replica mode, to get round that.
+  - H2.3 ("another transaction's begun row") is therefore planted in the same rolled-back transaction, with an `xid` value that is not `pg_current_xact_id()`, for example `pg_current_xact_id()::text::bigint + 1000` cast back to `xid8`. That checks the policy's xid binding without a committed row.
+  - qa's fourth case, a row begun by another user that widens nothing, is accepted.
