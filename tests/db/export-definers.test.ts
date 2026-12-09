@@ -9,6 +9,7 @@ import { personOf } from './helpers/founder';
 import { sessionWithHandle } from './helpers/handle';
 import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
 import { BEGIN_SQL, COMPLETE_SQL, REFUSE, appTx, begunRows, exportEvents, exportMails, freshOwner, exportWorld, sessionAged, storedHead, writeSeq, type ExportWorld } from './helpers/export';
+import { world } from './helpers/posting';
 import { connect, disconnect, api, signedIn } from './helpers/web-api';
 
 let db: string;
@@ -77,9 +78,9 @@ describe('R5.3 / S1 / S2 the check order: lock, step-up, role  [red: role check 
   });
   it('a no-MFA owner of a trust is seat-locked first: not_found, not step_up_required (the lock is checked first, 0043)', async () => {
     const u = signedIn(db, { enrolled: false, name: 'No MFA trust' });
-    sql(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${x.w.e}', '${u.id}', 'owner')`, db);
-    refused(await begin(sessionWithHandle(db, u.id).handle, x.w.e), REFUSE.notFound);
-    sql(`DELETE FROM public.membership WHERE entity_id = '${x.w.e}' AND user_id = '${u.id}'`, db);
+    const own = (await world(db)).e; // its own trust: no seat added to the shared world
+    sql(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${own}', '${u.id}', 'owner')`, db);
+    refused(await begin(sessionWithHandle(db, u.id).handle, own), REFUSE.notFound);
   });
   it('a user with no second-step method cannot step up: step_up_required (the page sends them to MFA set-up, S2)', async () => {
     const u = signedIn(db, { enrolled: false, name: 'No MFA' });

@@ -116,7 +116,7 @@ describe('R8a the mail the worker sends  [red: name unescaped, the name in the S
   it('Addendum E: a single text/plain part; the planted name arrives as exactly MalloryBcc: x@example.com<b>x</b> (stripped in the definer, plain text, no HTML escaping), with no CR, no Bcc line, no bidi character; Subject and recipients byte-identical to a plain "Mallory"\'s  [red: no stripping in the definer, or the name in the Subject]', async () => {
     const plain = await sendFor('Mallory');
     const sent = await sendFor(PLANTED);
-    for (const m of sent) expect(Object.keys(m).sort(), 'one text part: no html, no attachments').toEqual(['subject', 'text', 'to']);
+    for (const m of sent) expect(Object.keys(m).sort(), 'one text part: no html, no attachments').toEqual(['idempotencyKey', 'subject', 'text', 'to']);
     const other = sent.find((m) => m.text.includes('Mallory'))!;
     expect(other).toBeDefined();
     expect(other.text).toContain('MalloryBcc: x@example.com<b>x</b>');

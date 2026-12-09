@@ -52,7 +52,7 @@ describe('S21 / criterion 2: the answers', () => {
     expect(answer(await postRecheck(x.w.e, O(), h)).result).toBe('unchanged');
   });
   it('an edit behind the triggers at or below n: changed, the first breaking entry as a string, its verifier code  [red: stored hashes compared]', async () => {
-    const w = await world(db);
+    const w = (await exportWorld(db)).w;
     const h = await headerOf(w);
     expect(Number(h.head!.journal_number)).toBeGreaterThanOrEqual(2);
     const id = sql(`SELECT id FROM public.journal_entry WHERE entity_id = '${w.e}' AND journal_number = 1`, db).rows[0]![0]!;
@@ -71,10 +71,11 @@ describe('S21 / criterion 2: the answers', () => {
     expect(answer(await postRecheck(x.w.e, O(), h))).toEqual({ result: 'not_reached', journal_number: String(n), code: null });
   });
   it('a header with head null: no_head', async () => {
-    const made = await api('POST', '/api/v1/entities', { handle: O(), body: { name: 'empty for recheck', type: 'trust', taxClassification: 'trust_grantor' } });
-    const { file } = await exportBytes(made.body.id, O());
+    const creator = O(); // the entity's founder owns it: a second fresh owner of the other entity would be a stranger here
+    const made = await api('POST', '/api/v1/entities', { handle: creator, body: { name: 'empty for recheck', type: 'trust', taxClassification: 'trust_grantor' } });
+    const { file } = await exportBytes(made.body.id, creator);
     expect(file.header.head).toBeNull();
-    expect(answer(await postRecheck(made.body.id, O(), JSON.parse(file.headerLine)))).toEqual({ result: 'no_head', journal_number: null, code: null });
+    expect(answer(await postRecheck(made.body.id, creator, JSON.parse(file.headerLine)))).toEqual({ result: 'no_head', journal_number: null, code: null });
   });
   it('a header whose entity id is another entity\'s: not_this_entity, decided before the definer, nothing echoed', async () => {
     const h = await headerOf();
@@ -123,7 +124,7 @@ describe('S19 / A9 the bounds: 413 too_large and 400 invalid, before any read', 
 
 describe('RV3.1 / RV3.2 entity.name: a 10,000-character stored name gives a header the re-check accepts; the name is dropped, never logged or echoed', () => {
   it('the header of such an export is accepted; canary text in entity.name is in no log line and no response', async () => {
-    const w = await world(db);
+    const w = (await exportWorld(db)).w;
     sql(`UPDATE public.entity SET name = repeat(chr(1), 10000) WHERE id = '${w.e}'`, db);
     const h = await headerOf(w);
     expect(answer(await postRecheck(w.e, w.owner.handle, h)).result).toBe('unchanged');

@@ -15,7 +15,7 @@ import { must as sql } from './helpers/sql';
 import { sessionWithHandle } from './helpers/handle';
 import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
 import { world, type World } from './helpers/posting';
-import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
+import { api, connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
 import {
   CAPS, EXPORT_TABLES, SAFE_NAME, WEB, begunRows, bigRaw, exportEvents, exportMails, exportPath, exportWorld, fileNameRe, freshOwner, parseExport, postExport,
   rowsOfFile, sessionAged, sha256hex, storedHead, writeSeq, type ExportWorld,
@@ -81,8 +81,11 @@ describe('S1 / S2 / S5 who may export, as web answers it', () => {
     expect(new Set(answers.map(bodyOf)).size, 'one body for all four').toBe(1);
   });
   it('a viewer or manager with no step-up, and an owner with none, get 403 step_up_required; a 301 s stamp too; a locked owner gets 404 whether stepped up or not', async () => {
-    for (const who of [x.w.viewer, x.w.manager, x.w.owner]) expect(refusal(await postExport(x.w.e, sessionWithHandle(db, who.id).handle)), who.name).toEqual(refused(WEB.stepUp.status, WEB.stepUp.code));
-    expect(refusal(await postExport(x.w.e, sessionAged(db, x.w.owner, 301)))).toEqual(refused(403, 'step_up_required'));
+    // the limit is 2 a minute per account: the owner cases use accounts of their own (seated owners of the same entity)
+    const owner = (name: string) => { const u = signedIn(db, { name }); sql(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${x.w.e}', '${u.id}', 'owner')`, db); return u; };
+    const noStepUp = owner('Owner no step-up');
+    for (const who of [x.w.viewer, x.w.manager, noStepUp]) expect(refusal(await postExport(x.w.e, sessionWithHandle(db, who.id).handle)), who.name).toEqual(refused(WEB.stepUp.status, WEB.stepUp.code));
+    expect(refusal(await postExport(x.w.e, sessionAged(db, owner('Owner 301 s'), 301)))).toEqual(refused(403, 'step_up_required'));
     lockOnly(db, locked.locked.owner.id);
     for (const fresh of [true, false]) expect(refusal(await postExport(locked.entity, sessionWithHandle(db, locked.locked.owner.id, fresh ? { fresh: true } : {}).handle)), `locked, stepped up ${fresh}`).toEqual(refused(404, 'not_found'));
     expect(exportEvents(db, x.w.e)).toHaveLength(before);
@@ -130,6 +133,7 @@ describe('S6 / S7 / S8 / S26 what the file holds and does not hold', () => {
     const hay = file.bytes.toString('utf8');
     expect(hay).not.toContain(x.b.e);
     for (const t of EXPORT_TABLES) {
+      if (sql(`SELECT count(*) FROM pg_attribute WHERE attrelid = '${t}'::regclass AND attname = 'id' AND NOT attisdropped`, db).rows[0]![0] === '0') continue; // entity_journal_counter, journal_chain: keyed by entity_id / number, covered by the entity_id check below
       const ids = sql(`SELECT id::text FROM ${t} WHERE entity_id = '${x.b.e}'`, db).rows.map((r) => r[0]!).filter((id) => id !== x.b.e);
       for (const id of ids) expect(hay.includes(id), `${t} row ${id} of entity B`).toBe(false);
     }

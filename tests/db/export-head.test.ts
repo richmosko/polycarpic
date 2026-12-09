@@ -15,7 +15,9 @@ beforeAll(async () => { db = cloneMigrated(); connect(db); x = await exportWorld
 afterAll(() => disconnect());
 
 const verifier = (e: string): { verdict: string; entries: number } => {
-  const r = sql(`SET ROLE poly_worker; SELECT verdict, entries FROM app.verify_chain('${e}')`, db).rows;
+  // the sql helper keeps one session per database: a role set here would leak into every later fixture, so it is always reset
+  let r: string[][];
+  try { r = sql(`SET ROLE poly_worker; SELECT verdict, entries FROM app.verify_chain('${e}')`, db).rows as string[][]; } finally { sql('RESET ROLE', db); }
   expect(r).toHaveLength(1);
   return { verdict: r[0]![0]!, entries: Number(r[0]![1]) };
 };

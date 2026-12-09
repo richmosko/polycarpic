@@ -103,7 +103,8 @@ describe('R4 each exported table: insert, update, delete bump once per statement
     let d = '';
     await bumpsAs('draft insert', async (q) => { d = (await q(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [w().e, r.id]))[0].id; });
     await bumpsAs('draft_line insert x2', (q) => q(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 1), ($1, $2, 2, $3, 'credit', 1)`, [d, w().e, w().expenses]));
-    await bumpsAs('draft_line update', (q) => q(`UPDATE public.draft_line SET amount = 2 WHERE draft_id = $1`, [d]));
+    // poly_app holds no UPDATE on draft_line (0040: SELECT, DELETE and INSERT columns): the update trigger is exercised as the superuser
+    bumps('draft_line update', `UPDATE public.draft_line SET amount = 2 WHERE draft_id = '${d}'`);
     await bumpsAs('draft_line delete', (q) => q(`DELETE FROM public.draft_line WHERE draft_id = $1`, [d]));
     await bumpsAs('draft update', (q) => q(`UPDATE public.draft SET memo = 'bump' WHERE id = $1`, [d]));
     await bumpsAs('draft delete', (q) => q(`DELETE FROM public.draft WHERE id = $1`, [d]));

@@ -142,7 +142,9 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
       'PATCH /provider-accounts/[pa]': { custodialAccountId: null },
       'PATCH /members/[userId]': { role: 'viewer' },
       'POST /export': {}, // POLY-110: the hooks answer a bodyless POST 415; the answer under test is the lock's
-      'POST /export/recheck': {},
+      // a valid header line, so the answer under test is the lock's and not the body check's (the route checks the body shape first)
+      'POST /export/recheck': { format: 'polycarpic.export', format_version: 1, entity: { id: entity, type: 'trust', name: 'x' }, exported_at: '2026-01-01T00:00:00.000000Z', marker: '1',
+        head: { journal_number: '1', entry_hash: 'a'.repeat(64), alg_version: 1 }, head_reason: null, tables: ['public.journal_entry'], counts: { 'public.journal_entry': 1 }, rows: 1 },
       'POST /drafts/post': { rows: [row], lines: [line] },
       'POST /drafts/post-selected': { rows: [{ ...row, basis: { kind: 'saved', line } }] },
       'PUT /drafts/[rawTransactionId]': { draftVersion: 1, lines: null, memo: null },
