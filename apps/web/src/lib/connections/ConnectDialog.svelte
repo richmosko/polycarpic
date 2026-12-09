@@ -6,7 +6,7 @@
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
   import { linkConnection, mapProviderAccount, needsStepUp, type Linked } from './api';
-  import { CONNECT_ERRORS, CONNECT_LEAD, CONNECT_MFA, defaultTarget, groupOrder, linkErrorOf, MAP_HELP_LEAD, MAP_HELP_TAIL, stepUpAction, type ConnectError } from './copy';
+  import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, defaultTarget, groupOrder, linkErrorOf, MAP_HELP_LEAD, MAP_HELP_TAIL, stepUpAction, type ConnectError } from './copy';
   import Frame from './Frame.svelte';
   import MapRows from './MapRows.svelte';
   import type { Provider, Target } from './types';
@@ -47,7 +47,7 @@
   let linked = $state<Linked | null>(null);
   let choice = $state<Record<string, string>>({});
   let saving = $state(false);
-  let saveError = $state('');
+  let saveError = $state(false);
 
   const provider = $derived(providers.find((p) => p.id === picked) ?? null);
   const showSearch = $derived(providers.length > 6);
@@ -87,7 +87,7 @@
   async function save() {
     if (saving || !linked) return;
     saving = true;
-    saveError = '';
+    saveError = false;
     let failed = false;
     for (const a of linked.accounts) {
       // Every account is sent: Not tracked is a decision too, and the link's own default is tracked and unmapped (ruling §6).
@@ -97,7 +97,7 @@
     saving = false;
     onchanged();
     if (failed) {
-      saveError = 'Some accounts couldn’t be saved. Change accounts… on the connection shows what was.';
+      saveError = true;
       return;
     }
     finish(trackedCount);
@@ -197,7 +197,12 @@
     <p class="text-muted-foreground mb-3 text-[13px]">Connected to {provider?.name}. It shared {linked.accounts.length} {linked.accounts.length === 1 ? 'account' : 'accounts'}.</p>
     <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:choice disabled={saving} />
     <p class="text-muted-foreground mt-3 text-[13px]">{MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
-    {#if saveError}<p role="alert" class="text-destructive mt-3 text-sm">{saveError}</p>{/if}
+    {#if saveError}
+      <div role="alert" class="border-border mt-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
+        <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
+        <div><p class="m-0 font-semibold">{SAVE_FAILED.connect.title}</p><p class="text-muted-foreground m-0">{SAVE_FAILED.connect.body}</p></div>
+      </div>
+    {/if}
     {#snippet footer()}
       <span class="text-muted-foreground mr-auto text-[13px]">{trackedCount} of {linked?.accounts.length} tracked</span>
       <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => !saving && skip()}>Skip for now</button>

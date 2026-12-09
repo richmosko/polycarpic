@@ -72,6 +72,7 @@ describe('the Connections page', () => {
     expect(during).not.toContain('Change accounts');
     const after = html({ canLink: true, connections: [conn(10, { state: 'unlinked', unlinkedAt: new Date().toISOString(), forReview: 31 })] });
     expect(after).toMatch(/>Unlinked</);
+    expect(after, 'collapsed on load').toMatch(/<details(?![^>]*\bopen)/);
     expect(after).toContain('31 still waiting in For review');
     expect(after).not.toContain('Change accounts');
     expect(after).not.toContain('Unlink…');
@@ -80,6 +81,7 @@ describe('the Connections page', () => {
     const out = html({ canLink: true, connections: [conn(10, { linkHealth: 'token_expired' })] });
     expect(out).toContain('Needs attention');
     expect(out).toContain('Persona 1 sign-in expired');
+    expect(out).toContain('Unlink it and connect again');
   });
   it('a server that offers no provider shows that to every role, and no New connection [red if: New connection is drawn with nothing to choose]', () => {
     for (const canLink of [true, false]) {

@@ -1,6 +1,6 @@
 // POLY-194: the Connections page's sentences, word for word from DESIGN 5.19 (styled-screens/connections.html). Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
-import { attention, badgeOf, dayOf, defaultTarget, lastSyncHead, linkErrorOf, metaLine, resultParts, timeOf, trackedLine, unlinkConsequences } from './copy';
+import { attention, badgeOf, dayOf, defaultTarget, lastSyncHead, linkErrorOf, metaLine, resultParts, timeOf, trackedLine, unlinkConsequences, unlinkedBanner, unlinkError } from './copy';
 
 const now = new Date(2026, 11, 9, 12, 0);
 const at = (m: number, d: number, h = 9, min = 41) => new Date(2026, m, d, h, min).toISOString();
@@ -52,12 +52,36 @@ describe('the last sync', () => {
 });
 
 describe('the other words', () => {
-  it('Needs attention says why and what to do, and when the last import was [red if: the date is invented when there is none]', () => {
-    expect(attention('Coinbase', at(11, 3), now)).toEqual({
+  it('Needs attention says why, by link health, and the action by who may unlink [red if: a value shows another value’s words, or the owner’s action is shown to a manager]', () => {
+    const c = { providerName: 'Coinbase', linkHealth: 'token_expired', canUnlink: true };
+    expect(attention(c, 'Family Trust', at(11, 3), now)).toEqual({
       title: 'Coinbase sign-in expired',
-      body: 'Coinbase asks you to sign in again from time to time. Until then nothing new is imported; the last import was Dec 3. To resume, unlink it and connect Coinbase again: what is already imported stays.',
+      body: 'Coinbase asks you to sign in again from time to time. Until then nothing new is imported; the last import was Dec 3. Unlink it and connect again; what is already imported stays.',
     });
-    expect(attention('Coinbase', null, now)!.body).not.toContain('last import');
+    expect(attention({ ...c, canUnlink: false }, 'Family Trust', null, now).body).toBe(
+      'Coinbase asks you to sign in again from time to time. Until then nothing new is imported. An owner or manager of Family Trust can unlink it and connect again; what is already imported stays.',
+    );
+    expect(attention({ ...c, linkHealth: 'principal_invalid' }, 'Family Trust', at(11, 3), now)).toEqual({
+      title: 'The member who linked Coinbase can no longer import',
+      body: 'Imports run as the member who linked it, and that member is no longer a manager or owner of Family Trust. Nothing new is imported; the last import was Dec 3. Unlink it and connect again; what is already imported stays.',
+    });
+    expect(attention({ ...c, linkHealth: 'stale' }, 'Family Trust', at(11, 3), now)).toEqual({
+      title: 'No new data from Coinbase',
+      body: 'Coinbase hasn’t sent anything new since Dec 3. It may be a delay at the provider; imports keep trying on their own. If it stays like this for days, unlink it and connect again; what is already imported stays.',
+    });
+    expect(attention({ ...c, linkHealth: 'whatever' }, 'Family Trust', at(11, 3), now)).toEqual({
+      title: 'Coinbase needs attention',
+      body: 'Imports from Coinbase have stopped; the last import was Dec 3. Unlink it and connect again; what is already imported stays.',
+    });
+  });
+  it('the unlinked banner ends at the books when no account was tracked, and counts them otherwise [red if: a zero is printed]', () => {
+    expect(unlinkedBanner('Persona 1', 3)).toBe('Persona 1 unlinked. Its access was revoked at the provider. What it imported stays in the books, and its 3 tracked accounts stay in Custodial Accounts.');
+    expect(unlinkedBanner('Persona 1', 0)).toBe('Persona 1 unlinked. Its access was revoked at the provider. What it imported stays in the books.');
+  });
+  it('an unlink refusal says what happened by status [red if: a 429 or 404 reads as a plain failure]', () => {
+    expect(unlinkError(429, 'Persona 1', 'Family Trust').title).toBe('Too many tries');
+    expect(unlinkError(404, 'Persona 1', 'Family Trust').title).toBe('You can’t unlink this connection now');
+    expect(unlinkError(500, 'Persona 1', 'Family Trust').title).toBe('Couldn’t unlink Persona 1');
   });
   it('counts tracked accounts [red if: untracked accounts are counted]', () => {
     expect(trackedLine([{ tracked: true }, { tracked: true }, { tracked: false }])).toBe('2 of 3 tracked');

@@ -7,7 +7,7 @@
   import ChangeDialog from '../../../lib/connections/ChangeDialog.svelte';
   import ConnectDialog from '../../../lib/connections/ConnectDialog.svelte';
   import ConnectionCard from '../../../lib/connections/ConnectionCard.svelte';
-  import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, NO_PROVIDERS, PAGE_INTRO } from '../../../lib/connections/copy';
+  import { EMPTY_BODY, EMPTY_TITLE, EMPTY_VIEWER, NO_PROVIDERS, PAGE_INTRO, unlinkedBanner } from '../../../lib/connections/copy';
   import SectionNav from '../../../lib/connections/SectionNav.svelte';
   import type { Connection, ConnectionsView } from '../../../lib/connections/types';
   import UnlinkDialog from '../../../lib/connections/UnlinkDialog.svelte';
@@ -32,6 +32,8 @@
 
   let dialog = $state<null | { kind: 'connect' } | { kind: 'change' | 'unlink'; id: string }>(null);
   let status = $state('');
+  // The Unlinked group is collapsed on every load; it opens by itself only when a connection was unlinked on this page.
+  let openUnlinked = $state(false);
   let opener: HTMLElement | null = null;
   const focusBack = () => opener;
   const open = (e: MouseEvent) => (opener = e.currentTarget as HTMLElement);
@@ -75,7 +77,10 @@
       }
       const before = new Set(view?.connections.filter((c) => c.state === 'unlinking').map((c) => c.id));
       void refresh().then(() => {
-        for (const c of view?.connections ?? []) if (before.has(c.id) && c.state === 'unlinked') status = `${c.providerName} unlinked. Its access was revoked at the provider. What it imported stays in the books, and its ${c.accounts.filter((a) => a.tracked).length} tracked accounts stay in Custodial Accounts.`;
+        for (const c of view?.connections ?? []) if (before.has(c.id) && c.state === 'unlinked') {
+            status = unlinkedBanner(c.providerName, c.accounts.filter((x) => x.tracked).length);
+            openUnlinked = true;
+          }
       });
     }, POLL_MS);
   });
@@ -128,16 +133,22 @@
   {:else}
     <div class="flex flex-col gap-3">
       {#each live as c (c.id)}
-        <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} {slow} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={(e) => { open(e); dialog = { kind: 'unlink', id: c.id }; }} />
+        <ConnectionCard {c} entityId={data.entity.id} entityName={name} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} {slow} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={(e) => { open(e); dialog = { kind: 'unlink', id: c.id }; }} />
       {/each}
     </div>
     {#if unlinked.length > 0}
-      <h2 class="text-muted-foreground mt-6 mb-3 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">Unlinked</h2>
-      <div class="flex flex-col gap-3">
-        {#each unlinked as c (c.id)}
-          <ConnectionCard {c} entityId={data.entity.id} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} onchange={(e) => { open(e); dialog = { kind: 'change', id: c.id }; }} onunlink={() => {}} />
-        {/each}
-      </div>
+      <details class="mt-6" bind:open={openUnlinked}>
+        <summary class="focus-visible:ring-ring mb-3 flex cursor-pointer list-none items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          <Icon name="arrow-down" class="text-muted-foreground size-3.5 -rotate-90 transition-transform [details[open]>summary>&]:rotate-0" />
+          <span class="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.06em] uppercase">Unlinked</span>
+          <span class="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs">{unlinked.length}</span>
+        </summary>
+        <div class="flex flex-col gap-3">
+          {#each unlinked as c (c.id)}
+            <ConnectionCard {c} entityId={data.entity.id} entityName={name} canLink={view.canLink} canMap={view.canMap} targets={data.targets} {now} onchange={() => {}} onunlink={() => {}} />
+          {/each}
+        </div>
+      </details>
     {/if}
   {/if}
 
@@ -161,6 +172,6 @@
   {:else if dialog?.kind === 'change' && target(dialog.id) && view.canMap}
     <ChangeDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} targets={data.targets} returnFocus={focusBack} onsaved={refresh} onclose={() => (dialog = null)} />
   {:else if dialog?.kind === 'unlink' && target(dialog.id)}
-    <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} secondStep={data.secondStep} returnFocus={focusBack} onrequested={refresh} onclose={() => (dialog = null)} />
+    <UnlinkDialog c={target(dialog.id)!} entity={data.entity.id} entityName={name} secondStep={data.secondStep} returnFocus={focusBack} onrequested={refresh} onclose={() => (dialog = null)} />
   {/if}
 {/if}

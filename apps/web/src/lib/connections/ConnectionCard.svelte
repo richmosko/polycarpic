@@ -3,12 +3,13 @@
   // server would refuse is not drawn (absent, not disabled). Sync now and the schedule are POLY-204's and are not here.
   import Icon from '../shell/Icon.svelte';
   import { btnGhost, btnOutline, card, result, resultBody, resultTitle, tone } from '../export/styles';
-  import { attention, badgeOf, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
+  import { attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
   import type { Connection, Target } from './types';
 
   let {
     c,
     entityId,
+    entityName,
     canLink,
     canMap,
     targets,
@@ -19,6 +20,7 @@
   }: {
     c: Connection;
     entityId: string;
+    entityName: string;
     canLink: boolean;
     canMap: boolean;
     targets: Target[];
@@ -29,11 +31,12 @@
     onunlink: (e: MouseEvent) => void;
   } = $props();
 
+  const lastFinished = $derived(c.lastBatch?.status === 'done' ? c.lastBatch.finishedAt : null);
   const badge = $derived(badgeOf(c));
   const kind = $derived(kindOf(c));
   const head = $derived(lastSyncHead(c.lastBatch, now));
   const parts = $derived(c.lastBatch && c.lastBatch.status === 'done' ? resultParts(c.lastBatch) : null);
-  const warn = $derived(c.state === 'linked' && c.linkHealth === 'token_expired' ? attention(c.providerName, c.lastBatch?.finishedAt ?? null, now) : null);
+  const warn = $derived(c.state === 'linked' && c.linkHealth !== 'ok' ? attention(c, entityName, lastFinished, now) : null);
   const failed = $derived(c.state === 'linked' && c.linkHealth === 'ok' && !c.running && c.lastBatch?.status === 'failed' ? c.lastBatch : null);
   const reviewHref = $derived(`/transactions?entity=${entityId}`);
   const destOf = (id: string | null) => (id === null ? null : (targets.find((t) => t.id === id)?.name ?? null));
@@ -71,8 +74,8 @@
     </div>
   {:else if failed}
     <div role="note" class="{result} {tone.bad} mt-3">
-      <Icon name="circle-x" class="icon size-5" /><p class={resultTitle}>The sync at {new Date(failed.startedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} didn’t finish</p>
-      <div class={resultBody}><p>Nothing from this sync was imported, and what was already imported is unchanged.</p></div>
+      <Icon name="circle-x" class="icon size-5" /><p class={resultTitle}>{failedSync(failed.startedAt).title}</p>
+      <div class={resultBody}><p>{failedSync(failed.startedAt).body}</p></div>
     </div>
   {/if}
 
@@ -90,7 +93,7 @@
       {#if c.forReview > 0}<a class="{link} ml-1" href={reviewHref}>{waitingLine(c.forReview)}</a>{/if}
     </p>
   {:else if !failed && !warn}
-    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />Not synced yet. The first import runs on its own schedule.</p>
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="clock" class="mr-1 inline size-3.5 align-[-3px]" />{NOT_SYNCED}</p>
   {/if}
 
   <div class="border-border mt-4 flex items-baseline justify-between gap-3 border-b pb-1.5">

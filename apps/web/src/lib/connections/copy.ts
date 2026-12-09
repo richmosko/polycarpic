@@ -58,13 +58,49 @@ export const unlinkingSlowLine = (name: string): string =>
   `Still revoking access at ${name}. Imports have stopped. The provider hasn’t confirmed yet; Polycarpic keeps trying on its own, and nothing more is needed from you.`;
 export const unlinkedHead = 'Access was revoked at the provider. What it imported stays in the books';
 
-export function attention(name: string, lastImport: string | null, now: Date): { title: string; body: string } | null {
-  const last = lastImport ? `; the last import was ${dayOf(lastImport, now)}` : '';
-  return {
-    title: `${name} sign-in expired`,
-    body: `${name} asks you to sign in again from time to time. Until then nothing new is imported${last}. To resume, unlink it and connect ${name} again: what is already imported stays.`,
-  };
+/** The caution box of a connection that needs attention (DESIGN 5.19): the words are keyed by link health, the closing sentence by canUnlink. */
+export function attention(
+  c: { providerName: string; linkHealth: string; canUnlink: boolean },
+  entity: string,
+  lastImport: string | null,
+  now: Date,
+): { title: string; body: string } {
+  const p = c.providerName;
+  // "<stem>; the last import was Dec 3." with a finished import, "<stem>." without one.
+  const ended = (stem: string) => `${stem}${lastImport ? `; the last import was ${dayOf(lastImport, now)}` : ''}.`;
+  const action = c.canUnlink ? 'Unlink it and connect again; what is already imported stays.' : `An owner or manager of ${entity} can unlink it and connect again; what is already imported stays.`;
+  if (c.linkHealth === 'token_expired')
+    return { title: `${p} sign-in expired`, body: `${p} asks you to sign in again from time to time. ${ended('Until then nothing new is imported')} ${action}` };
+  if (c.linkHealth === 'principal_invalid')
+    return {
+      title: `The member who linked ${p} can no longer import`,
+      body: `Imports run as the member who linked it, and that member is no longer a manager or owner of ${entity}. ${ended('Nothing new is imported')} ${action}`,
+    };
+  if (c.linkHealth === 'stale')
+    return {
+      title: `No new data from ${p}`,
+      body: `${p} hasn’t sent anything new${lastImport ? ` since ${dayOf(lastImport, now)}` : ''}. It may be a delay at the provider; imports keep trying on their own. If it stays like this for days, ${action.charAt(0).toLowerCase()}${action.slice(1)}`,
+    };
+  return { title: `${p} needs attention`, body: `${ended(`Imports from ${p} have stopped`)} ${action}` };
 }
+
+export const NOT_SYNCED = 'Not synced yet. The first import runs on its own; new transactions arrive in For review.';
+export const failedSync = (startedAt: string): { title: string; body: string } => ({
+  title: `The sync at ${timeOf(startedAt)} didn’t finish`,
+  body: 'Nothing from that sync was imported, and what was already imported is unchanged. The next import tries again on its own.',
+});
+export const unlinkedBanner = (name: string, tracked: number): string =>
+  `${name} unlinked. Its access was revoked at the provider. What it imported stays in the books${tracked > 0 ? `, and its ${plural(tracked, 'tracked account', 'tracked accounts')} stay in Custodial Accounts` : ''}.`;
+export const SAVE_FAILED = {
+  connect: { title: 'Couldn’t save every choice', body: 'The connection is made. An account whose choice wasn’t saved stays Not tracked, so nothing imports into it. Try again, or close this and use Change accounts… later.' },
+  change: { title: 'Couldn’t save every change', body: 'An account whose change wasn’t saved keeps its earlier choice. Try again.' },
+} as const;
+export const unlinkError = (status: number, name: string, entity: string): { title: string; body: string } =>
+  status === 429
+    ? { title: 'Too many tries', body: 'Wait a minute, then unlink again. Nothing changed.' }
+    : status === 404
+      ? { title: 'You can’t unlink this connection now', body: `It may have been unlinked already, or your role on ${entity} changed. Close this; the page shows it as it is now.` }
+      : { title: `Couldn’t unlink ${name}`, body: 'Nothing changed: the connection still imports. Try again.' };
 
 export const OTHERS_UNLINK = 'Only the member who linked it, or an owner, can unlink it.';
 

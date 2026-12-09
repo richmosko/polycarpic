@@ -5,7 +5,7 @@
   import SecondStepSetup from '../second-step/SecondStepSetup.svelte';
   import Icon from '../shell/Icon.svelte';
   import { needsStepUp, unlinkConnection } from './api';
-  import { metaLine, unlinkConsequences, unlinkStepUpAction } from './copy';
+  import { metaLine, unlinkConsequences, unlinkError, unlinkStepUpAction } from './copy';
   import Frame from './Frame.svelte';
   import type { Connection } from './types';
 
@@ -13,6 +13,7 @@
   let {
     c,
     entity,
+    entityName,
     secondStep,
     returnFocus,
     onrequested,
@@ -20,6 +21,7 @@
   }: {
     c: Connection;
     entity: string;
+    entityName: string;
     secondStep: SecondStep | null;
     returnFocus: () => HTMLElement | null;
     /** The request was accepted: the list is read again and shows Unlinking. */
@@ -32,7 +34,7 @@
   const fixed = c;
   let step = $state<'confirm' | 'check' | 'setup'>('confirm');
   let busy = $state(false);
-  let error = $state('');
+  let error = $state(0);
   const tracked = fixed.accounts.filter((a) => a.tracked).length;
   const icons = ['unlink', 'list-checks', 'calendar-clock'] as const;
   const consequences = $derived(unlinkConsequences(tracked));
@@ -41,7 +43,7 @@
   async function send(checked: boolean) {
     if (busy) return;
     busy = true;
-    error = '';
+    error = 0;
     const r = await unlinkConnection(entity, fixed.id);
     busy = false;
     if (r.status === 202) {
@@ -50,9 +52,9 @@
     } else if (needsStepUp(r) && !checked) {
       step = secondStep && !secondStep.on ? 'setup' : 'check';
     } else {
-      onrequested();
+      if (r.status === 404) onrequested();
       step = 'confirm';
-      error = 'Couldn’t unlink. Nothing was changed.';
+      error = r.status === 429 || r.status === 404 ? r.status : 500;
     }
   }
 </script>
@@ -94,7 +96,12 @@
       {/each}
     </ul>
     <p class="text-muted-foreground mt-3 text-[13px]">Unlinking asks for multi-factor authentication (MFA) first.</p>
-    {#if error}<p role="alert" class="text-destructive mt-3 text-sm">{error}</p>{/if}
+    {#if error}
+      <div role="alert" class="border-border mt-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
+        <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
+        <div><p class="m-0 font-semibold">{unlinkError(error, fixed.providerName, entityName).title}</p><p class="text-muted-foreground m-0">{unlinkError(error, fixed.providerName, entityName).body}</p></div>
+      </div>
+    {/if}
     {#snippet footer()}
       <button type="button" class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none" onclick={onclose}>Cancel</button>
       <button type="button" aria-disabled={busy ? 'true' : undefined} class="bg-destructive text-destructive-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-50" onclick={() => void send(false)}>
