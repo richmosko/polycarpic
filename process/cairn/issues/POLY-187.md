@@ -66,3 +66,7 @@ From POLY-110 (qa, 2026-12-09). The db test `sql` helper keeps one session per d
 ### @team-lead — 2026-12-09
 
 From POLY-110's PR (#206, run 48252114561): the `image` job failed twice, then passed on the third attempt, with no code change. tests/infra/image/provision-db.test.ts builds tests/infra/provision/Dockerfile at test time (apt-get install of about a dozen packages) under box.ts's 240 s spawn timeout; both failures were `docker build … ETIMEDOUT`, and the passing attempt took 190 s where an earlier run took 60 s. Fix to consider: build the box once in a CI step with a retry and its own time limit, outside the tests' cap. Second item: tests/infra/backup/drill.test.ts and ledger-check.test.ts type the guard-trigger count into expected sentences (56, now 100); derive it from restore-lib.sh's LEDGER_TRIGGERS so a new trigger changes one place.
+
+### @team-lead — 2026-12-09
+
+From the Mac Mini move (2026-12-09). (1) `scripts/cairn/check_dist_freshness.py` fails with a Node stack trace ("Cannot find module .../vite/bin/vite.js") when `scripts/cairn/dashboard/node_modules` is absent, which reads as a stale dist; it should say to run `npm ci --ignore-scripts` in `scripts/cairn/dashboard` (or `scripts/setup-dev-machine.sh`). The dashboard has its own lockfile outside the pnpm workspace, so `pnpm install` never fills it. (2) `scripts/setup-dev-machine.sh` and `scripts/port-to-mini.sh` are now tracked; neither has a test, and the port script's ssh-agent step has not been run end to end.
