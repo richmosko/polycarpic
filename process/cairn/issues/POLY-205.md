@@ -6,6 +6,7 @@ milestone: POLY-M2
 parent: null
 blocked_by: []
 assignee: devops-engineer
+paths: [process/cairn/reviews/POLY-205/**, infra/**, docs/INFRA/**, tests/infra/**]
 labels: [security, infra]
 priority: P1
 pr: null
@@ -34,3 +35,7 @@ Also decided 2026-12-09: discovered accounts not tracked until the user chooses 
 ### @team-lead — 2026-12-09
 
 Feature started. Branch: `feature/poly-205-credential-key-pair`. Full tier (security-heavy infra): plan by architect, seceng and devops-engineer; build by devops-engineer and backend-lead, with frontend-lead for the switched-off state; qa-engineer tests.
+
+### @team-lead — 2026-12-09
+
+The Principal chose on 2026-12-09 to build everything in this loop (estimate $155 to $230 from the two inventories), published-key check included, over a split. Lead's picks on the inventories' questions: OQ1 (b), OQ2 yes, OQ3 (a), OQ4 as stated, OQ5 grants only, OQ6 `linkOn` and a reason log, OQ7 ux-designer, OQ8 fold N1 and N3; devops Q2 to Q7 accepted. OQ9 (no proof of possession at publish) and Q1 (no offline copy of the private half in this loop) are open for seceng's ruling and the Principal.
