@@ -83,6 +83,17 @@ describe('check-config on every entrypoint (R3: the migrate container cannot see
     expect(r.code).toBe(1);
     expect(r.err).toContain('CREDENTIAL_KEYRING_FILE');
   });
+  // POLY-205 §2, KP4: the worker reads its keyring at the fixed mount, so CREDENTIAL_KEYRING_FILE must stay unassigned: a compose that sets it would not start (and ops must not write it).
+  it('POLY-205: the worker refuses CREDENTIAL_KEYRING_FILE as forbidden, and a worker without it starts [red if: the registry assigns the keyring variable to a service]', () => {
+    expect(run('worker', ['check-config'], good('worker')).code).toBe(0);
+    const r = run('worker', ['check-config'], good('worker', { CREDENTIAL_KEYRING_FILE: file('k\n') }));
+    expect(r.code, r.text).toBe(1);
+    expect(r.err).toContain('CREDENTIAL_KEYRING_FILE');
+  });
+  it('POLY-205 §2: web starts with the public key file holding `none` (link is off, the box stays healthy), and refuses neither it nor an absent file [red if: none is rejected as a malformed key]', () => {
+    expect(run('web', ['check-config'], good('web', { CREDENTIAL_PUBLIC_KEY_FILE: file('none\n') })).code).toBe(0);
+    expect(run('web', ['check-config'], good('web')).code).toBe(0);
+  });
   it('POLY-152 R1.3: web, migrate and worker need no AUTH_SECRET_FILE, and web refuses one as forbidden (it is the auth service\'s alone) [red if: web still lists AUTH_SECRET_FILE]', () => {
     expect(run('web', ['check-config'], good('web')).code).toBe(0);
     const r = run('web', ['check-config'], good('web', { AUTH_SECRET_FILE: file('auth\n') }));
