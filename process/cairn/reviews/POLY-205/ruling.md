@@ -31,7 +31,7 @@ Read at branch tip 92b1fad3, against `inventory.md` (architect) and `inventory-o
 - **N1.** In `readKeyringBytes` (`keyring.ts:41–45`), an `openSync` error whose `code` is `ENOENT` throws `KeyringMissing`; every other open error throws `KeyringUnreadable`.
 - **N3.** A throwing `readSync` (`:54–58`) zeroes `buf` and throws `KeyringUnreadable`. No fs error escapes.
 - `KeyringUnreadable` has a fixed text, no `cause`, and is exported from `./open`. The comment at `errors.ts:1` says nine errors.
-- **Public keys.** Inside its parse loop, `readKeyring` derives each public key from the same PKCS#8 bytes, with `createPublicKey(createPrivateKey({key, format: 'der', type: 'pkcs8'})).export({format: 'jwk'}).x`, which decodes to 32 bytes.
+- **Public keys.** Only when called as `readKeyring(path, true)`, which only `loadPublicKeys` does, `readKeyring` derives each public key inside its parse loop, from the same PKCS#8 bytes. The openers never derive, so no private `KeyObject` is made per poll (review N5). The derivation is `createPublicKey(createPrivateKey({key, format: 'der', type: 'pkcs8'})).export({format: 'jwk'}).x`, which decodes to 32 bytes.
   - The PKCS#8 buffer is zeroed in the existing `finally`. The private keys stay non-extractable.
   - `Keyring` gains `publicKeys()`: a frozen array, in file order, of frozen `{key_id, publicKey}`.
 - **New `./open` export:** `loadPublicKeys(path = KEYRING_PATH)`. It returns only the public keys and keeps no reference to the `Keyring`. It throws exactly what `readKeyring` throws.
@@ -75,7 +75,7 @@ New `apps/worker/src/publish-keys.ts` is called from `main.ts` after `startupGua
     - an id fails the grammar, or repeats;
     - a key is not 32 bytes, or is all zero.
   - Then, in one transaction (the caller's), each step its own SQL statement, so that step 5 reads a fresh snapshot that includes steps 1–4:
-    1. **Replace.** For each key_id whose row holds other bytes: set `public_key`, set `published_at = now()` and `retired_at = NULL`, and add the key_id to `replaced`. The audit trigger below writes the event.
+    1. **Replace.** For each key_id whose row holds other bytes: set `public_key`, set `published_at = pg_catalog.clock_timestamp()` (not `now()`: a mint that held the row while the replace waited carries a `created_at` later than the publish transaction's start) and `retired_at = NULL`, and add the key_id to `replaced`. The audit trigger below writes the event.
     2. **Insert** each key_id that has no row.
     3. **Un-retire** each key_id whose row holds the same bytes and is retired: set `retired_at = NULL`.
     4. **Retire:** set `retired_at = now()` on every unretired row whose key_id is not in `p_key_ids`.
@@ -87,8 +87,9 @@ New `apps/worker/src/publish-keys.ts` is called from `main.ts` after `startupGua
        `flagged` is the count.
     6. **Restore.** Set `link_health = 'ok'` on every connection that meets all of these:
        - it holds the §9 value;
-       - its unrevoked grant's key_id was un-retired in step 3 with unchanged bytes.
-       A replaced key is never restored: its old grants cannot open. `restored` is the count.
+       - its unrevoked grant's key_id was un-retired in step 3 with unchanged bytes;
+       - the grant is newer than the key's current bytes: `g.created_at > k.published_at`.
+       A replaced key is never restored: its old grants cannot open. The last condition also covers a key replaced earlier, then retired, then returned. Because a replace stamps `published_at` with `clock_timestamp()`, a grant sealed to the old bytes is always older and stays flagged. `restored` is the count.
     7. Return the counts and `replaced`.
   - Empty arrays are valid. They retire every key and flag every connection with a live grant.
 - **The audit event.** `app.audit_credential_key_replaced()` is owned by `poly_govern`, `SECURITY DEFINER`, `search_path ''`, following `app.audit_connection_linked` (0038:284).
@@ -156,7 +157,7 @@ IF NOT FOUND THEN RAISE ... -- §9 mint refusal
 - Changes with it:
   - `apps/web/src/lib/connections/types.ts:87–91`: the field is a required boolean;
   - the GET response schema in `apps/web/src/lib/api/registry.ts`;
-  - `+page.server.ts:26`: the second-step state is read only when `canLink` and `linkOn` are both true.
+  - `+page.server.ts:26`: the second-step state is read only when `canLink` is true and either `linkOn` is true or some connection has `canUnlink`. Unlink needs the step-up while linking is off, and nothing that starts a link prompts for MFA when it is off (KP21).
 - The reason (unset, invalid or a key state) is never in the answer.
 
 ### 6.4 Logging
@@ -285,7 +286,7 @@ Build order: ops and design first, then backend, then frontend. qa's red set com
   - a returning key is un-retired;
   - **replace**: the same key_id with other bytes updates the row and returns it in `replaced`. Exactly one `audit_event` of the §9 kind is written, with fingerprints that match sha256 of the old and new keys computed in the test. A planted key's base64url and hex are both absent from the payload, with a positive control. Republishing the same bytes writes no event;
   - **flag**: a linked connection with a live grant on a replaced or retired key_id gets the §9 `link_health`, and `flagged` counts it. A revoked grant, an unlinked connection, and a grant on another key_id are untouched. `job_targets('import_poll')` then omits the connection;
-  - **restore**: un-retiring the same bytes sets those connections back to `ok`. A replace never restores;
+  - **restore**: un-retiring the same bytes sets those connections back to `ok`. A replace never restores. Replace, then retire, then return the new bytes: a grant sealed to the old bytes stays flagged, and one minted after the replace is restored;
   - the `link_health` CHECK accepts the new value and still refuses an unknown one;
   - the audit trigger is enabled ALWAYS (`pg_trigger.tgenabled = 'A'`), and a replace under `session_replication_role = replica` still writes the event;
   - `poly_authz` holds no UPDATE of `key_id`, no DELETE and no TRUNCATE on the table (pgtap);
@@ -311,7 +312,8 @@ Build order: ops and design first, then backend, then frontend. qa's red set com
   - `tests/db/helpers/connections.ts` `init()`;
   - `tests/db/import-fault-500.test.ts`;
   - `apps/web/tests/e2e/serve.ts` seeds `k1` as the superuser after migrate.
-- **e2e:** `apps/web/tests/e2e/connections.spec.ts`: with web's key unset, an owner and a viewer each see `#link-off` and no New connection, before any dialog. qa states the seam (a second server mode, or the key unpublished) in the red commit.
+- **e2e:** `apps/web/tests/e2e/connections.spec.ts`: with web's key unset, an owner and a viewer each see `#link-off` and no New connection, before any dialog. qa states the seam (a second server mode, or the key unpublished) in the red commit. With linking off and a stale step-up, a manager's Unlink shows Confirm it's you (KP21).
+- **Page load:** `page.server.test.ts`. With `linkOn` false and one connection with `canUnlink`, the second-step state is read. With `linkOn` false and no unlinkable connection, it is not read.
 - **Ops:** per `inventory-ops.md`.
 
 The backend sub-issue adds a migration, so every `tests/db` file runs at its gates.
