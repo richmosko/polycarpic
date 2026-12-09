@@ -48,7 +48,8 @@ test.describe('the map step', () => {
     await page.getByRole('button', { name: 'New connection' }).first().click();
     await page.getByRole('radio', { name: /Persona 1/ }).click();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+    // the step shows a disabled Skip while the accounts load; the map step is the one that says how many are tracked
+    await expect(page.getByText(`${ACCOUNTS} of ${ACCOUNTS} tracked`)).toBeVisible();
     return { before, patches };
   }
   test('Skip for now sends one PATCH per account, each body exactly {custodialAccountId:null, tracked:false}, and the new card tracks nothing  [red if: Skip sends nothing, a different body, or leaves accounts tracked and unmapped]', async ({ page }) => {

@@ -3,6 +3,7 @@
 // harness), the migrated schema, ONE user seeded here and signed in through BetterAuth in this process, the browser state
 // written to tests/e2e/.auth/user.json, then `vite build` and `vite preview` with the configuration passed as env.
 // Nothing in apps/web or packages/auth reads a variable for this: the invitation check is untouched (seceng S18).
+import { generateKeyPairSync } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,6 +40,9 @@ const db = cloneMigrated();
 const secretFile = join(mkdtempSync(join(tmpdir(), 'poly86-e2e-')), 'auth_secret');
 writeFileSync(secretFile, 'e2e-auth-secret-0123456789abcdef0123456789abcdef\n');
 const authPort = port + 1000; // the sign-in service's one listener (POLY-153 R9: the internal /session listener is gone)
+// POLY-194f: the key that protects provider sign-ins (a public key only: web seals to it and never opens), so linking is switched on for connections.spec.ts.
+const linkKeyFile = join(dirname(secretFile), 'credential_public_key');
+writeFileSync(linkKeyFile, `k1 ${generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64url')}\n`);
 const common = { APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: origin };
 // Web holds no auth secret (R1.3) and no address of the service's internal listener (POLY-153 R9).
 const appEnv = { ...dbEnv('poly_app', db), ...common, AUTH_PUBLIC_PORT: String(authPort) };
@@ -267,7 +271,7 @@ const tee = (child: ReturnType<typeof spawn>, file: string) => {
   for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]] as const) stream?.on('data', (d: Buffer) => { appendFileSync(path, d); out.write(d); });
   return child;
 };
-const run = (args: string[]) => tee(spawn('pnpm', ['exec', ...args], { cwd: web, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...appEnv } }), 'web.log');
+const run = (args: string[]) => tee(spawn('pnpm', ['exec', ...args], { cwd: web, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...appEnv, CREDENTIAL_PUBLIC_KEY_FILE: linkKeyFile } }), 'web.log'); // web only: the sign-in service refuses it
 // The sign-in service starts before `vite preview` and is waited for on /api/auth/ok (R1.7).
 // POLY-150 R4: through auth-entry.ts, the real service with the delivery stand-in as its one injected dependency.
 const service = tee(spawn('node', [join(here, '..', '..', '..', '..', 'tests', 'db', 'helpers', 'auth-entry.ts')], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...authEnv } }), 'auth.log');
