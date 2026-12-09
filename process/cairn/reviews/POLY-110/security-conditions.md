@@ -286,3 +286,28 @@ Conditions:
   - The name in the body is exactly `MalloryBcc: x@example.com<b>x</b>` (33 characters): CR, LF and U+202E removed, nothing escaped.
   - The Subject and every header are byte-identical to those of a mail for the plain name `Mallory`.
   - Red first: the stripping removed from the definer, or the name placed in the Subject.
+
+## Addendum F: the matrix pin and the two new `app` tables (A8 extended)
+
+Precedent: `app.step_up_pending`, the begin/complete binding table of step-up, is an **unlisted** entry with a no-privilege cover test. It is not a listed table of any row. `app.export_begun` is the same kind of table, and `app.entity_write_seq` is like it: no login role holds any privilege on either. All of their grants go to NOLOGIN roles (B4: `poly_journal`, `poly_govern`, `poly_purge`; R5.2: `poly_govern` only). So:
+
+- **F1. `app.export_begun` is not a listed table of `export-books`.**
+  - A row's `tables` names the relations whose policies enforce that action for a role. `export_begun` enforces nothing for any role; it is the definer's own bookkeeping.
+  - `export-books.tables` stays `[]`. The row is made active by its probe on `app.begin_export` (R5.6).
+  - If the matrix tooling cannot mark a row active without a listed table, that comes back to me. `export_begun` is not listed to get round it.
+- **F2. Both tables become `unlisted` entries in `packages/tenancy/permission-matrix.json`**, with these reasons:
+  - `app.entity_write_seq`: "not role-scoped: no login role holds any privilege on it; written only by app.bump_write_seq (poly_journal) and the entity-row trigger, read by begin_export (poly_govern), deleted only by the purge (poly_purge); covered by tests/db/export-seq.test.ts (POLY-110 B4)".
+  - `app.export_begun`: "not role-scoped: no login role holds any privilege on it; written and consumed only by begin_export and complete_export (poly_govern); covered by tests/db/export-seq.test.ts (POLY-110 R5.2)".
+  - qa may use another file name; the reason must then name the real one.
+- **F3. The exact edits qa may make to `tests/db/matrix.test.ts`**, in addition to A8's two (line 35's count rising by exactly two, and line 99's list), and no others:
+  1. Line 52's sorted unlisted list gains exactly `'app.entity_write_seq'` and `'app.export_begun'`, each in its sorted place.
+  2. The `COVER` map gains exactly two entries, both pointing at one no-privilege test whose title is exactly `no login role holds any privilege on app.entity_write_seq or app.export_begun`:
+     ```
+     'app.entity_write_seq': { file: '<the test file>', needle: () => 'no login role holds any privilege on app.entity_write_seq or app.export_begun', why: 'the no-privilege test in <the test file> (POLY-110 B4)' },
+     'app.export_begun': { file: '<the test file>', needle: () => 'no login role holds any privilege on app.entity_write_seq or app.export_begun', why: 'the no-privilege test in <the test file> (POLY-110 R5.2)' },
+     ```
+  So A8 as extended allows four edits: line 35, line 99, line 52 and the `COVER` map.
+- **F4. The cover test.**
+  - For each runtime login role, taken as the same set the existing no-privilege tests use (for example the six of `sign-in-record.test.ts`), and each of SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES and TRIGGER on both tables: `has_table_privilege` is false, and an attempted SELECT, INSERT, UPDATE and DELETE as `poly_app` and `poly_worker` is refused with `42501`.
+  - Red first: grant SELECT on `app.export_begun` to `poly_app`.
+  - B4's refusal tests may be this same test.
