@@ -46,11 +46,11 @@ describe('T3: the route accepts every registered id and nothing else', () => {
       expect(refs, id).toEqual(discoveredAccounts(id).map((a) => a.ref).sort());
     }
   });
-  it.each([['fake-persona-999'], ['Fake'], ['FAKE'], ['plaid'], ['fake '], ['']])('N7: provider %j: 400 invalid_body, nothing written, and the same answer as a missing field [red if: the enum is open]', async (bad) => {
+  it.each([['fake-persona-999'], ['Fake'], ['FAKE'], ['plaid'], ['fake '], ['']])('N7: provider %j: 400 invalid, nothing written, and the same answer as a missing field [red if: the enum is open]', async (bad) => {
     const w = await H.web();
     const t = await H.world(w);
     const before = written(t.e);
-    expect(refusal(await link(w, t.manager.handle, t.e, { provider: bad }))).toEqual(refused(400, 'invalid_body'));
+    expect(refusal(await link(w, t.manager.handle, t.e, { provider: bad }))).toEqual(refused(400, 'invalid'));
     expect(written(t.e)).toBe(before);
   });
   it('N8: the sealed grant opens under the binding that carries the persona\'s provider, and not under provider "fake" [red if: the binding is hard-coded to fake]', async () => {
@@ -72,14 +72,14 @@ describe('T3: the route accepts every registered id and nothing else', () => {
 });
 
 describe('N11: fake-family links in production (the lead\'s pick, A2)', () => {
-  it('production: fake and every persona id answer 400 invalid_body, byte-identical to an unknown id, nothing written, and eleven of them stay 400 (the limit is not counted) [red if: production links a fake, or the answer differs]', async () => {
+  it('production: fake and every persona id answer 400 invalid, byte-identical to an unknown id, nothing written, and eleven of them stay 400 (the limit is not counted) [red if: production links a fake, or the answer differs]', async () => {
     const w = await H.web('production');
     const t = await H.world(w);
     const unknown = await link(w, t.manager.handle, t.e, { provider: 'plaid' });
-    expect(refusal(unknown)).toEqual(refused(400, 'invalid_body'));
+    expect(refusal(unknown)).toEqual(refused(400, 'invalid'));
     for (const id of IDS) {
       const r = await link(w, t.manager.handle, t.e, { provider: id });
-      expect(refusal(r), id).toEqual(refused(400, 'invalid_body'));
+      expect(refusal(r), id).toEqual(refused(400, 'invalid'));
       expect(r.text, `${id} byte-identical to an unknown id`).toBe(unknown.text);
     }
     for (let i = 0; i < 11; i++) expect((await link(w, t.manager.handle, t.e, { provider: 'fake' })).status, `refusal ${i}`).toBe(400);

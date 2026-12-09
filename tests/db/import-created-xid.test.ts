@@ -91,6 +91,14 @@ describe('T2: no login role writes created_xid; poly_authz holds exactly the rul
     expect(cols('SELECT')).toEqual(['created_at', 'created_xid', 'entity_id', 'id', 'link_health', 'linked_by_user_id', 'provider', 'source_type', 'state', 'unlinked_at']);
     expect(cols('UPDATE')).toEqual(['alg_version', 'ciphertext', 'enc', 'key_id', 'state', 'unlinked_at']);
   });
+  it('poly_govern reads exactly id, entity_id and provider; poly_app and poly_worker never read created_xid; no login role holds DELETE [red if: the audit trigger reads more, or a grant is wider]', () => {
+    const cols = (r: string, p: string) => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND has_column_privilege('${r}', 'public.provider_connection', a.attname, '${p}') ORDER BY a.attname COLLATE "C"`).map((x) => x[0]!);
+    expect(cols('poly_govern', 'SELECT')).toEqual(['entity_id', 'id', 'provider']);
+    for (const r of ['poly_app', 'poly_worker']) expect(cols(r, 'SELECT'), r).not.toContain('created_xid');
+    for (const r of ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator', 'poly_authz', 'poly_govern'])
+      expect(q(`SELECT has_table_privilege('${r}', 'public.provider_connection', 'DELETE')`)[0]![0], `${r} DELETE`).toBe('f');
+  });
   it('poly_authz cannot read a sealed column: 42501 on SELECT enc [red if: a table-level SELECT returns]', async () => {
     const t = await openSuper(db, null, null);
     try {

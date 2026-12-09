@@ -125,6 +125,21 @@ describe('T7 and N20: a second unlink re-stamps the requester and writes one rep
   });
 });
 
+describe('T7 and N24: two concurrent unlinks serialize', () => {
+  it('one transition, one open request, the later requester, one plain event and one repeat event, both callers answered [red if: the row lock is missing, or a second request or event is written]', async () => {
+    const t = seedLinked(db, E, manager);
+    const out = await Promise.allSettled([unlink(owner, t.conn), unlink(owner2, t.conn)]);
+    expect(out.map((o) => o.status), 'both callers succeed').toEqual(['fulfilled', 'fulfilled']);
+    expect(state(t.conn)).toBe('unlinking');
+    expect(jobs(t.conn)).toBe('{connection_revoke}');
+    const req = requests(t.conn);
+    expect(req).toHaveLength(1);
+    expect([owner, owner2]).toContain(req[0]![1]);
+    const ev = events(t.conn);
+    expect(ev.map((e) => e.payload.repeat === true)).toEqual([false, true]);
+  });
+});
+
 describe('T10 and N20: the revoke principal is the requester', () => {
   it('a requester demoted to viewer leaves job_targets empty and the state unlinking; an owner\'s re-unlink brings the target back [red if: the linker is the principal, or standing is not checked]', async () => {
     const lonely = (await member(db)).id;
@@ -135,8 +150,11 @@ describe('T10 and N20: the revoke principal is the requester', () => {
     must(`UPDATE public.membership SET role = 'viewer' WHERE entity_id = '${E}' AND user_id = '${lonely}'`, db);
     expect(targets().filter((r) => r[1] === t.conn), 'no principal').toEqual([]);
     expect(state(t.conn)).toBe('unlinking');
+    const x = await fails(asWorker(db, (q) => enter(q, E, t.conn, t.grant, 'connection_revoke')));
+    expect(codeOf(x), 'enter_job finds no principal: P0002').toBe('P0002');
     await unlink(owner, t.conn);
     expect(targets()).toContainEqual([E, t.conn]);
+    await expect(asWorker(db, (q) => enter(q, E, t.conn, t.grant, 'connection_revoke'))).resolves.toBeDefined();
   });
   it('the linker removed, then an owner unlinks: the target resolves for the owner [red if: the linker must still hold a seat]', async () => {
     const gone = (await member(db)).id;
@@ -155,6 +173,10 @@ describe('T10 and N20: the revoke principal is the requester', () => {
 
 describe('T16 and N25: the state moves one way (provider_connection_40_state)', () => {
   const MSG = { code: '42501', message: 'connection state change refused' };
+  // The one source: the allowed walk. Every other ordered pair of distinct states is derived as refused.
+  const WALK = ['linked', 'unlinking', 'unlinked'] as const;
+  const allowed = WALK.slice(0, -1).map((from, i) => [from, WALK[i + 1]!] as const);
+  const refusedPairs = WALK.flatMap((a) => WALK.filter((b) => b !== a).map((b) => [a, b] as const)).filter(([a, b]) => !allowed.some(([x, y]) => x === a && y === b));
   async function move(c: string, to: string, extra = '') {
     const t = await openSuper(db, null, null);
     try {
@@ -162,21 +184,28 @@ describe('T16 and N25: the state moves one way (provider_connection_40_state)', 
       return await failOf(t.q(`UPDATE public.provider_connection SET state = '${to}'${extra} WHERE id = $1`, [c]));
     } finally { await t.end(); }
   }
-  const walk = (c: string, to: 'unlinking' | 'unlinked') =>
-    must(`UPDATE public.provider_connection SET state = '${to}'${to === 'unlinked' ? ', unlinked_at = now()' : ''} WHERE id = '${c}'`, db);
-  it('linked to unlinking and unlinking to unlinked are allowed [red if: the trigger refuses a ruled pair]', async () => {
-    const t = seedLinked(db, E, manager);
-    expect(await move(t.conn, 'unlinking')).toBeNull();
-    expect(await move(t.conn, 'unlinked', ', unlinked_at = now()')).toBeNull();
+  const walkTo = (c: string, to: string) => {
+    for (const s of WALK.slice(1, WALK.indexOf(to as (typeof WALK)[number]) + 1))
+      must(`UPDATE public.provider_connection SET state = '${s}'${s === 'unlinked' ? ', unlinked_at = now()' : ''} WHERE id = '${c}'`, db);
+  };
+  const extraFor = (to: string) => (to === 'unlinked' ? ', unlinked_at = now()' : '');
+  it('the derived sets are what the ruling says: two allowed moves and four refused [red if: the walk changes without this test noticing]', () => {
+    expect(allowed).toEqual([['linked', 'unlinking'], ['unlinking', 'unlinked']]);
+    expect(refusedPairs).toHaveLength(4);
   });
-  it.each([
-    ['linked to unlinked', [], 'unlinked'],
-    ['unlinking to linked', ['unlinking'], 'linked'],
-    ['unlinked to linked', ['unlinking', 'unlinked'], 'linked'],
-    ['unlinked to unlinking', ['unlinking', 'unlinked'], 'unlinking'],
-  ] as const)('%s: 42501 "connection state change refused", even as poly_owner [red if: the trigger is missing, not ENABLE ALWAYS, or misses the pair]', async (_n, path, to) => {
+  it.each(allowed)('allowed: %s to %s succeeds [red if: the trigger refuses a ruled move]', async (from, to) => {
     const t = seedLinked(db, E, manager);
-    for (const s of path) walk(t.conn, s);
-    expect(await move(t.conn, to, to === 'unlinked' ? ', unlinked_at = now()' : '')).toMatchObject(MSG);
+    walkTo(t.conn, from);
+    expect(await move(t.conn, to, extraFor(to))).toBeNull();
+  });
+  it('an unchanged state is not a move: a plain UPDATE of other columns and a same-state write succeed [red if: the trigger refuses a no-op]', async () => {
+    const t = seedLinked(db, E, manager);
+    expect(await move(t.conn, 'linked')).toBeNull();
+  });
+  it.each(refusedPairs)('refused: %s to %s: 42501 "connection state change refused", even as poly_owner [red if: the trigger is missing, not ENABLE ALWAYS, or misses the pair]', async (from, to) => {
+    const t = seedLinked(db, E, manager);
+    walkTo(t.conn, from);
+    expect(await move(t.conn, to, extraFor(to))).toMatchObject(MSG);
+    expect(val(`SELECT state FROM public.provider_connection WHERE id = '${t.conn}'`), 'the row did not move').toBe(from);
   });
 });

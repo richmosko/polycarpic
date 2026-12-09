@@ -12,7 +12,7 @@ const H = harness();
 beforeAll(async () => { await H.init(); });
 afterAll(async () => { await H.close(); });
 const NF = refused(404, 'not_found');
-const TOP = ['canLink', 'connections', 'providers'];
+const TOP = ['canLink', 'canMap', 'connections', 'providers'];
 const CONN = ['accounts', 'canUnlink', 'forReview', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'running', 'sourceType', 'state', 'unlinkedAt'];
 const ACCT = ['custodialAccountId', 'id', 'name', 'numberMask', 'tracked'];
 const BATCH = ['duplicate', 'finishedAt', 'inserted', 'startedAt', 'status'];
@@ -39,6 +39,7 @@ describe('T13: the list', () => {
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(Object.keys(r.body).sort()).toEqual(TOP);
     expect(r.body.canLink).toBe(false);
+    expect(r.body.canMap).toBe(false);
     expect(r.body.providers).toEqual(LINKABLE_PROVIDERS);
     expect(r.body.connections).toHaveLength(1);
     const x = r.body.connections[0];
@@ -57,6 +58,7 @@ describe('T13: the list', () => {
     const theirs = await linkAs(w, t.manager2, t);
     const m = await list(w, t.manager, t.e);
     expect(m.body.canLink).toBe(true);
+    expect(m.body.canMap).toBe(true);
     const by = (body: any, id: string) => body.connections.find((c: any) => c.id === id);
     expect(by(m.body, mine)).toMatchObject({ canUnlink: true, linkedByMe: true });
     expect(by(m.body, theirs)).toMatchObject({ canUnlink: false, linkedByMe: false });
