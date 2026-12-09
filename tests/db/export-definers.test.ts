@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must as sql } from './helpers/sql';
 import { psql } from './helpers/pg';
+import { personOf } from './helpers/founder';
 import { sessionWithHandle } from './helpers/handle';
 import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
 import { BEGIN_SQL, COMPLETE_SQL, REFUSE, appTx, begunRows, exportEvents, exportMails, freshOwner, exportWorld, sessionAged, storedHead, writeSeq, type ExportWorld } from './helpers/export';
@@ -83,7 +84,7 @@ describe('R5.3 / S1 / S2 the check order: lock, step-up, role  [red: role check 
   it('a user with no second-step method cannot step up: step_up_required (the page sends them to MFA set-up, S2)', async () => {
     const u = signedIn(db, { enrolled: false, name: 'No MFA' });
     // an own-person entity: the seat lock answers not_found first on a trust (0043 seat_locked), so the step-up refusal is reached only here.
-    const own = sql(`INSERT INTO public.entity (type_id, name, tax_classification, self_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'person'), 'P-nomfa', 'individual', '${u.id}') RETURNING id`, db).rows[0]![0]!;
+    const own = await personOf(db, u.id);
     sql(`INSERT INTO public.membership (entity_id, user_id, role) SELECT '${own}', '${u.id}', 'owner' WHERE NOT EXISTS (SELECT 1 FROM public.membership WHERE entity_id = '${own}' AND user_id = '${u.id}')`, db);
     expect(one(`SELECT second_step_at IS NULL FROM public."user" WHERE id = '${u.id}'`)).toBe('t');
     refused(await begin(sessionWithHandle(db, u.id).handle, own), REFUSE.stepUp);
@@ -185,7 +186,9 @@ describe('R5.4 complete_export: bound to a begun export (S15), the event (S14, C
     const owner = freshOwner(w.w);
     const t = await appTx(db, owner);
     let err: any = null;
-    try { expect(await t.fail(BEGIN_SQL, [w.w.e])).toBeNull(); await t.commit(); } catch (e: any) { err = e; } finally { await t.end(); }
+    let began: unknown;
+    try { began = await t.fail(BEGIN_SQL, [w.w.e]); if (began === null) await t.commit().catch((e: any) => { err = e; }); } finally { await t.end(); }
+    expect(began, 'begin_export itself succeeded').toBeNull();
     expect(err, 'the COMMIT was refused (the fault fired)').not.toBeNull();
     expect([err.code, err.message]).toEqual(['55000', 'export_not_completed']);
     expect(begunRows(db), 'zero rows remain').toBe(0);

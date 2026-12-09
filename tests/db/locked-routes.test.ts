@@ -141,6 +141,8 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
       'POST /invitations': { email: 't13@qa.test', role: 'viewer' },
       'PATCH /provider-accounts/[pa]': { custodialAccountId: null },
       'PATCH /members/[userId]': { role: 'viewer' },
+      'POST /export': {}, // POLY-110: the hooks answer a bodyless POST 415; the answer under test is the lock's
+      'POST /export/recheck': {},
       'POST /drafts/post': { rows: [row], lines: [line] },
       'POST /drafts/post-selected': { rows: [{ ...row, basis: { kind: 'saved', line } }] },
       'PUT /drafts/[rawTransactionId]': { draftVersion: 1, lines: null, memo: null },

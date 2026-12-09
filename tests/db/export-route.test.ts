@@ -201,6 +201,25 @@ describe('S16 / RV2 / C3: completed means the last byte was handed over and COMM
   });
 });
 
+describe('I3 a thrown error after begin_export', () => {
+  it('a read that fails after begin_export answers 500, writes no event, no mail and leaves no export_begun row; the fault is shown to have fired  [fault: poly_app loses SELECT on public.rule; positive control: with it back the export completes]', async () => {
+    const w = await world(db);
+    sql(`REVOKE SELECT ON public.rule FROM poly_app`, db);
+    try {
+      expect(sql(`SELECT has_table_privilege('poly_app', 'public.rule', 'SELECT')::text`, db).rows[0]![0], 'the fault is in place').toBe('false');
+      sunk.lines.length = 0;
+      const res = await postExport(w.e, freshOwner(w));
+      expect(res.status).toBe(500);
+      expect(log(), 'the thrown error is the revoked read (42501) and was logged').toContain('42501');
+      expect([exportEvents(db, w.e).length, exportMails(db, w.e).length], 'no event, no mail').toEqual([0, 0]);
+      expect(begunRows(db), 'no export_begun row survives').toBe(0);
+    } finally { sql(`GRANT SELECT ON public.rule TO poly_app`, db); }
+    const ok = await postExport(w.e, freshOwner(w));
+    expect(ok.status, 'positive control: with the privilege back the export completes').toBe(200);
+    expect(exportEvents(db, w.e)).toHaveLength(1);
+  });
+});
+
 describe('C3 caps and the per-process limit', () => {
   it('a file over the 64 MiB buffer cap is refused 422 export_too_large before any byte, with no event and no mail; the entity is free afterwards', async () => {
     const w = await world(db);

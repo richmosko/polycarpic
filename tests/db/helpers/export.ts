@@ -145,7 +145,7 @@ export async function exportWorld(db: string): Promise<ExportWorld> {
   await fill(b, `B${tag}`);
   // S7 canaries: strings in every forbidden column the superuser can reach. NOT a secret form: plain marker words.
   const canaries = [`canary-invitee-${tag}@canary.test`, `canary-audit-${tag}`, `canary-notice-${tag}`, `canary-session-${tag}`];
-  must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('${w.e}', '${canaries[0]}', 'viewer', '${w.owner.id}', decode(repeat('cc', 32), 'hex'), now() + interval '1 day')`, db);
+  must(`INSERT INTO public.invitation (entity_id, email, role, inviter_user_id, token_hash, expires_at) VALUES ('${w.e}', '${canaries[0]}', 'viewer', '${w.owner.id}', sha256(convert_to('canary-${w.e}', 'UTF8')), now() + interval '1 day')`, db);
   must(`INSERT INTO public.notification (entity_id, recipient_user_id, kind, payload) VALUES ('${w.e}', '${w.owner.id}', 'qa.canary', jsonb_build_object('c', '${canaries[2]}'))`, db);
   return { w, coOwner, b, canaries, present: [`Payee A${tag} 1`, `memo A${tag} 1`, `Entry A${tag}`, `Rule A${tag}`] };
 }
