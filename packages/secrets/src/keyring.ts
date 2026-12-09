@@ -88,7 +88,8 @@ function readKeyringBytes(path: string): Buffer {
   }
 }
 
-export async function readKeyring(path: string): Promise<Keyring> {
+/** `withPublic` derives the public halves (one private KeyObject per key, which JS cannot zero): only loadPublicKeys asks for it. */
+export async function readKeyring(path: string, withPublic = false): Promise<Keyring> {
   const file = readKeyringBytes(path);
   const scalars: Buffer[] = [];
   try {
@@ -125,11 +126,13 @@ export async function readKeyring(path: string): Promise<Keyring> {
           keyId,
           await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'X25519' }, false, ['deriveBits']),
         );
-        // The one place a private KeyObject exists: it is not bound, returned or logged, and only `x` leaves the expression.
-        const x = createPublicKey(
-          createPrivateKey({ key: Buffer.from(pkcs8.buffer, pkcs8.byteOffset, pkcs8.length), format: 'der', type: 'pkcs8' }),
-        ).export({ format: 'jwk' }).x;
-        publics.push({ key_id: keyId, publicKey: new Uint8Array(Buffer.from(x as string, 'base64url')) });
+        if (withPublic) {
+          // The one place a private KeyObject exists: it is not bound, returned or logged, and only `x` leaves the expression.
+          const x = createPublicKey(
+            createPrivateKey({ key: Buffer.from(pkcs8.buffer, pkcs8.byteOffset, pkcs8.length), format: 'der', type: 'pkcs8' }),
+          ).export({ format: 'jwk' }).x;
+          publics.push({ key_id: keyId, publicKey: new Uint8Array(Buffer.from(x as string, 'base64url')) });
+        }
       } catch {
         throw new KeyringInvalid({ line: i + 1 });
       } finally {

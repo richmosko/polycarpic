@@ -98,5 +98,5 @@ export async function open<R>(
 export async function loadPublicKeys(
   path: string = KEYRING_PATH,
 ): Promise<ReadonlyArray<PublicKeyEntry>> {
-  return (await readKeyring(path)).publicKeys();
+  return (await readKeyring(path, true)).publicKeys();
 }

@@ -65,7 +65,7 @@ CREATE FUNCTION app.publish_credential_keys(p_key_ids text[], p_public_keys byte
 
     -- 1. Replace: the same key_id with other bytes. The audit trigger writes the event; the row comes back unretired and is never restored.
     WITH u AS (
-      UPDATE app.credential_public_key k SET public_key = i.pk, published_at = pg_catalog.now(), retired_at = NULL
+      UPDATE app.credential_public_key k SET public_key = i.pk, published_at = pg_catalog.clock_timestamp(), retired_at = NULL
         FROM ROWS FROM (pg_catalog.unnest(p_key_ids), pg_catalog.unnest(p_public_keys)) AS i(id, pk)
        WHERE k.key_id = i.id AND k.public_key IS DISTINCT FROM i.pk
       RETURNING k.key_id)
@@ -96,13 +96,15 @@ CREATE FUNCTION app.publish_credential_keys(p_key_ids text[], p_public_keys byte
                         AND g.key_id = ANY (v_replaced || v_retired))
       RETURNING c.id)
     SELECT pg_catalog.count(*)::integer INTO v_flagged FROM u;
-    -- 6. Restore the flagged connections whose live grant names a key that came back unchanged.
+    -- 6. Restore the flagged connections whose live grant names a key that came back unchanged, and was minted after the key's bytes
+    -- were last set (seceng B2): a replace stamps published_at with clock_timestamp(), an un-retire leaves it, so a grant sealed to
+    -- replaced bytes stays flagged however the key returns.
     WITH u AS (
       UPDATE public.provider_connection c SET link_health = 'ok'
        WHERE c.link_health = 'key_unavailable'
-         AND EXISTS (SELECT 1 FROM app.job_grant g
+         AND EXISTS (SELECT 1 FROM app.job_grant g JOIN app.credential_public_key k ON k.key_id = g.key_id
                       WHERE g.connection_id = c.id AND g.entity_id = c.entity_id AND g.revoked_at IS NULL
-                        AND g.key_id = ANY (v_unretired))
+                        AND g.key_id = ANY (v_unretired) AND g.created_at > k.published_at)
       RETURNING c.id)
     SELECT pg_catalog.count(*)::integer INTO v_restored FROM u;
     RETURN QUERY SELECT pg_catalog.cardinality(p_key_ids), pg_catalog.cardinality(v_retired), v_replaced, v_flagged, v_restored;
