@@ -48,6 +48,17 @@ export async function mailFailed(mailId: string, status: number | null): Promise
   await one('SELECT app.mail_failed($1, $2)', [mailId, status]);
 }
 
+export interface ExportMailActor {
+  isExporter: boolean;
+  /** The exporter's display name, control and bidi characters stripped and capped by the database (POLY-110 C1); null when empty. */
+  name: string | null;
+}
+/** Who exported, for one `export_completed` mail row: null for any other kind of row and for an unknown id (RV5). */
+export async function exportMailActor(mailId: string): Promise<ExportMailActor | null> {
+  const r = (await one('SELECT * FROM app.export_mail_actor($1)', [mailId]))[0];
+  return r ? { isExporter: r.is_exporter === true, name: (r.name as string | null) ?? null } : null;
+}
+
 /** The ids of every live entity, and nothing else about them (POLY-109). */
 export async function verifyTargets(): Promise<string[]> {
   return (await one('SELECT app.verify_targets() AS id')).map((r) => r.id as string);

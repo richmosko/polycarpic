@@ -67,6 +67,10 @@
     "arm_invitation": ["packages/db/src/jobs.ts"],
     "verify_targets": ["packages/db/src/jobs.ts"],
     "verify_chain": ["packages/db/src/jobs.ts"],
+    "export_mail_actor": ["packages/db/src/jobs.ts"],
+    "begin_export": ["packages/ledger/src/export.ts"],
+    "complete_export": ["packages/ledger/src/export.ts"],
+    "recheck_export": ["packages/ledger/src/export.ts"],
     "confirm_reset_code": ["packages/auth/src/anchor.ts"]
   },
   "confinedMembers": { "enterNewUser": ["packages/auth/src/user-hooks.ts", "packages/db/src/context.ts"] }

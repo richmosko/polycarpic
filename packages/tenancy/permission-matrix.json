@@ -666,16 +666,42 @@
     },
     {
       "id": "export-books",
+      "requires": ["app.begin_export"],
       "action": "Export the entity's complete books",
-      "tables": [],
+      "tables": ["app.export_begun"],
       "cells": {
         "viewer": "deny",
         "manager": "deny",
         "owner": "allow"
       },
-      "probe": null,
-      "db": false,
-      "note": "owner: ✓ step-up; enforced by: PRD §5 grants this to the owner. It is exfiltration-shaped, so it is audited (C-51). Revised: 8963efb allowed manager+."
+      "probe": [
+        {
+          "op": "insert",
+          "table": "app.export_begun",
+          "fresh": true,
+          "sql": "select * from app.begin_export(:entity)"
+        }
+      ],
+      "note": "owner: ✓ step-up; enforced by: app.begin_export (lock, step-up, owner role, in that order; a viewer, a manager, a non-member and a locked owner all get not_found). PRD §5 grants this to the owner. It is exfiltration-shaped, so it is audited: app.complete_export writes the export.completed event (C-51)."
+    },
+    {
+      "id": "recheck-books",
+      "requires": ["app.recheck_export"],
+      "action": "Re-check an export against the current ledger",
+      "tables": ["public.journal_chain"],
+      "cells": {
+        "viewer": "deny",
+        "manager": "deny",
+        "owner": "allow"
+      },
+      "probe": [
+        {
+          "op": "insert",
+          "table": "public.journal_chain",
+          "sql": "select * from app.recheck_export(:entity, null, null)"
+        }
+      ],
+      "note": "owner: no step-up (it reads only hashes and writes nothing); enforced by: app.recheck_export (lock, then owner role; a viewer, a manager, a non-member and a locked owner all get not_found)."
     },
     {
       "id": "purge-books",

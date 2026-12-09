@@ -89,7 +89,7 @@
   { "function": "app.founder_seat_open(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
   { "function": "app.owner_transition()", "owner": "poly_govern", "execute": [] },
   { "function": "app.my_entity_members()", "owner": "poly_authz", "execute": ["poly_app"] },
-  { "function": "app.member_role(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
+  { "function": "app.member_role(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": ["poly_govern", "poly_verify"] },
   { "function": "app.issue_invitation(p_entity uuid, p_email text, p_role text)", "owner": "poly_govern", "execute": ["poly_app"] },
   { "function": "app.issue_offer(p_entity uuid, p_user uuid, p_role text)", "owner": "poly_govern", "execute": ["poly_app"] },
   { "function": "app.withdraw_invitation(p_invitation uuid)", "owner": "poly_govern", "execute": ["poly_app"] },
@@ -102,11 +102,17 @@
   { "function": "app.my_notices()", "owner": "poly_govern", "execute": ["poly_app"] },
   { "function": "app.note_new_account_cap(p_hash bytea, p_email text)", "owner": "poly_govern", "execute": ["poly_auth"] },
   { "function": "app.withdraw_offers_on_change()", "owner": "poly_govern", "execute": [] },
-  { "function": "app.seat_locked(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": ["poly_govern"] },
+  { "function": "app.seat_locked(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": ["poly_govern", "poly_verify"] },
   { "function": "app.own_person_exempt(p_entity uuid, p_user uuid)", "owner": "poly_authz", "execute": [] },
   { "function": "app.reset_pending(p_user uuid)", "owner": "poly_govern", "execute": ["poly_authz"] },
   { "function": "app.my_locked_count()", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.own_person_present()", "owner": "poly_authz", "execute": ["poly_app"] },
   { "function": "app.seat_locked_self(p_entity uuid)", "owner": "poly_authz", "execute": ["poly_app"] },
-  { "function": "app.role_entities(p_role text)", "owner": "poly_authz", "execute": ["poly_app"] }
+  { "function": "app.role_entities(p_role text)", "owner": "poly_authz", "execute": ["poly_app"] },
+  { "function": "app.create_write_seq()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.bump_write_seq()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.begin_export(p_entity uuid)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.complete_export(p_entity uuid, p_sha256 text, p_bytes bigint)", "owner": "poly_govern", "execute": ["poly_app"] },
+  { "function": "app.export_mail_actor(p_outbox uuid)", "owner": "poly_govern", "execute": ["poly_worker"] },
+  { "function": "app.recheck_export(p_entity uuid, p_number bigint, p_hash text)", "owner": "poly_verify", "execute": ["poly_app"] }
 ]

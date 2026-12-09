@@ -309,6 +309,13 @@
       "when": 1796673579638,
       "tag": "0043_per_entity_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796789649690,
+      "tag": "0044_export_fingerprint",
+      "breakpoints": true
     }
   ]
 }
