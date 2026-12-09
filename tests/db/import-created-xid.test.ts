@@ -51,6 +51,18 @@ describe('T1: mint_job_grant reads created_xid, not xmin (ruling 1.3, N13)', () 
       expect(await failOf(t.q(MINT, margs(id)))).toMatchObject({ code: '42501', message: 'step_up_required' });
     } finally { await t.end(); }
   });
+  it('N13 the restore case: created_xid equals this transaction but created_at is in the past: 42501 "job grant mint refused"; with created_at = now() the call stops at step_up_required [red if: the created_at term is missing]', async () => {
+    const uid = manager();
+    const run = async (createdAt: string) => {
+      const t = await openSuper(db, uid, 'session');
+      try {
+        const id = (await t.q(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id, created_at) VALUES ($1, 'fake', 'aggregator', $2, ${createdAt}) RETURNING id`, [E, uid]))[0].id as string;
+        return await failOf(t.q(MINT, margs(id)));
+      } finally { await t.end(); }
+    };
+    expect(await run(`now() - interval '1 day'`)).toMatchObject({ code: '42501', message: 'job grant mint refused' });
+    expect(await run('now()')).toMatchObject({ code: '42501', message: 'step_up_required' });
+  });
   it('the column is xid8 NOT NULL with default pg_current_xact_id(); a row keeps its created_xid through an UPDATE while xmin moves [red if: the column is missing or is a copy that is rewritten]', () => {
     expect(q(`SELECT format_type(atttypid, atttypmod), attnotnull, pg_get_expr(d.adbin, d.adrelid) FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
       WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attname = 'created_xid'`)).toEqual([['xid8', 't', 'pg_current_xact_id()']]);
