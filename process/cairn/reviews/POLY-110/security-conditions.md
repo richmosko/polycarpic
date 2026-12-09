@@ -147,3 +147,62 @@ Each one is shown failing on a planted fault before it is shown passing:
 None needed if S1 to S31 hold. Two would become acceptances for the Principal if ruled against:
 - dropping S16 (an aborted download counts as an export): it weakens purge guard 3 (SECURITY §4.5, docs/SECURITY/index.html line 767), because the owner may purge holding no copy;
 - dropping S21's recompute: the re-check would then report `unchanged` over an edit the weekly verifier catches (C-24, docs/SECURITY/index.html line 1275).
+
+## Addendum A: conditions on the architect's inventory §6 (109380ca)
+
+Where this addendum and S1 to S31 differ, the addendum holds. S13 and S24 are restated here whole.
+
+- **A1 (§6.1, D1): the table list.** I accept the architect's lean (b), with three changes:
+  - Derive from the `entity_id` column alone, **without** the `relrowsecurity` filter. A table with `entity_id` and no RLS must not drop silently out of the export. C-13's battery already fails such a table, and the export's two-way test must fail on it too.
+  - Columns: those `poly_app` holds SELECT on (`has_column_privilege`), minus a committed column exclusion list. The test holds catalog columns equal to exported ∪ excluded ∪ not-granted, both ways, so a column newly granted to `poly_app` is a reviewed choice and never a silent addition (S25).
+  - The committed table exclusion list for the export is exactly `audit_event`, `membership`, `invitation`, `notification` and `app.job_grant`, each with its reason in the file. Any other entry needs my written ruling.
+  Under (a), the `poly_purge`-policy list, the export would miss the raw imports, drafts and rules PRD line 159 requires, and a new table would be left out until someone wrote a purge policy for it. That fails the "silently left out" test I was asked to set.
+  **Export and purge are not one list.** They may share one derivation function (the `entity_id` catalog read), but each has its own committed exclusion list, and a test pins the difference. The difference today: the purge keeps `audit_event` and deletes `membership`, `invitation`, `notification` and `app.job_grant`, which the export does not carry.
+  A shared list would do one of two wrong things:
+  - make the purge skip `membership`, `invitation`, `notification` and `app.job_grant`, leaving people and grants behind after the purge;
+  - or make the export carry `app.job_grant` and the people tables.
+  How the purge applies its list (policies, the zero-rows-remain assert) is POLY-114's.
+- **A2 The four non-book tables.** The file holds none of `audit_event`, `membership`, `invitation` or `notification`.
+  - `audit_event`: it survives purge, it names other members, and receipts are read in-app.
+  - `membership`: people, not books. Actor ids in `journal_entry` stay as bare UUIDs.
+  - `invitation`: third-party email addresses and the claim state.
+  - `notification`: per-recipient. RLS would export only the caller's own rows, a partial table, which S26 forbids.
+- **A3 (§6.4): the snapshot marker. S13 restated.** I do not accept lead (a), `xmin` against `pg_current_snapshot()`, without a measurement:
+  - `xmin` is a 32-bit xid. Mapping it onto the `xid8` snapshot is ambiguous for a row older than 2^31 transactions, and a frozen row keeps its original `xmin`. Guard 4 would then misread an old row as written after the export (purge refused, which is safe) or a new row as old (purge allowed, which is unsafe).
+  - It also scans every row of the entity at purge time.
+  Recommend (b): a per-entity write sequence in a table no login role can write (`poly_owner`-owned, as `entity_journal_counter`), bumped by `AFTER INSERT OR UPDATE OR DELETE ... FOR EACH STATEMENT` triggers with transition tables, so a 500-row import bumps each entity once. The triggers are `ENABLE ALWAYS`, like the ledger's.
+  A catalog test holds that every table in the export list carries the trigger. That makes (b) catalog-checked even though it is not catalog-free: a table added later fails CI until it has the trigger.
+  The marker in the event is that sequence's value, read in the export's snapshot. Guard 4 is "the current value equals the marker" under the entity's `FOR UPDATE` lock.
+  A delete need not be detected for guard 4's purpose (the export already holds the deleted row), but (b) catches it anyway.
+  If the architect still rules (a), the ruling must carry a measurement on PG 17.12 that a frozen row and a row from before an epoch boundary are classified correctly. Otherwise it is `(unmeasured)` and cannot gate the build.
+- **A4 (§6.5): R-1 and the owner email. S22 extended.** Required:
+  - Every export writes, in the same transaction as `export.completed`, an outbox notice to **every owner** of the entity, the exporter included.
+  - The notice carries the time, the journal number, the full `entry_hash`, `alg_version` and the file's SHA-256 (or "no posted entries"), and nothing else of the ledger: no amounts, payees or memos. The entity's name is allowed, because SECURITY permits it in the owners' mail.
+  - The mail leaves the box when it is sent, without the owner doing anything. That is the R-1 reduction that does not depend on the owner keeping the file, and it also answers O6 (co-owners see an exfiltration-shaped action).
+  - A failed send does not undo the export. It goes through the existing outbox and its alerts.
+  What stays open is as S23, plus one more point: mail a box attacker suppresses at send time never leaves, so the owner's own kept file remains the stronger copy.
+- **A5 (§6.6): the event at the end of the stream. S15 and S16 restated.** Accepted, with one change: step-up is checked **once**, at the begin, in the database, and **not again** at the end.
+  - The begin definer runs the order S1 gives (lock, step-up, owner). It then records `(xid, user_id, entity_id)` in a table no login role can read or write, following `app.step_up_pending` (0019 line 59). It takes `pg_try_advisory_xact_lock` on the entity and refuses a second concurrent export (A7).
+  - The end definer (`poly_govern`-owned) requires that row for `pg_current_xact_id()` and the caller, consumes it, reads the head and the marker itself, and accepts only `sha256` and `bytes` from web.
+  - A second `step_up_fresh()` at the end would refuse a long export the user had legitimately begun. It would add nothing, because the begin row already proves the step-up within this transaction.
+  - Dropped download: a stream error, a client abort or the duration cap rolls back, so no event and no mail. An event therefore means every byte was handed to the socket. It does not mean the client saved them. That residual is POLY-114's to show at the purge, which should show the receipt's SHA-256 and head. It is not a risk acceptance here.
+- **A6 (§6.7): the receipt.** Accepted: the receipt is the `export.completed` row, with no new table (S14). The DTO's "file name" is the server-built name of S10, never user text.
+- **A7 (§6.11): rate limits. S28 restated.**
+  - `export`: 2 per account per minute and 6 per address, in `rate-limit.ts`.
+  - One export in flight per entity, across processes, by the begin definer's `pg_try_advisory_xact_lock`. A refusal answers `429 too_many` with nothing written; in the database it is `RAISE EXCEPTION 'export_in_progress' USING ERRCODE = '55P03'`.
+  - `export_recheck`: 10 per account per minute (the default).
+  - The re-check definer recomputes up to the whole chain under the 60 s statement timeout.
+  All four numbers are unmeasured. The ruling states them as written here, or gives a measured reason for others.
+- **A8 (§6.8): the matrix pins.** My written ruling on a guard changing:
+  - Two edits are allowed, and no others: `tests/db/matrix.test.ts` line 35's active-row count goes up by exactly one, with `export-books` added; line 99's fresh-probe list becomes exactly `[link-connection, export-books]`.
+  - This widens what the test exercises, so it tightens, not loosens.
+  - The `export-books` probe asserts viewer and manager refused with `not_found`/`P0001`, a non-stepped-up owner with `step_up_required`/`42501`, and a stepped-up owner allowed.
+  - `purge-books` stays `db: false`.
+  - Any other edit to `matrix.test.ts`, `definers.json` or `gate-check.sql` beyond adding the new definers by name comes to me first. I review those files at the build sha.
+- **A9 (§6.3): the re-check.** The architect's lean (a), reading the header only, through a `poly_verify`-owned definer that recomputes the chain, is consistent with S19 to S21, on these conditions:
+  - the entity comes from the route, never from the header;
+  - the definer itself checks the lock and the owner role in S1's order and answers `not_found` otherwise;
+  - it returns only the S21 result codes and the first breaking journal number;
+  - a header whose `entity_id` differs from the route's answers `not_this_entity` before the definer runs.
+  "Never parsed beyond the header" still needs S19's size cap. Over-cap is refused before any read: the header line is capped at 4 KiB, and the upload is refused above the export size cap the ruling states.
+- **A10 (§6.2): format.** JSON Lines is fine by me, and S9 then does not apply. Per S8 and S22, every row of the chained tables must carry the exact fields `fields-v1.json` encodes.
