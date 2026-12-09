@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -62,3 +62,7 @@ Add to this issue (seen during POLY-166, 2026-12-08): the weekly `renovate-check
 ### @team-lead — 2026-12-08
 
 From POLY-110 (qa, 2026-12-09). The db test `sql` helper keeps one session per database, so a `SET ROLE` with no reset leaks into every later statement of the file. POLY-110's own file was fixed (`RESET ROLE` in a `finally`). Two older files use the same pattern and were not checked for relying on it: `tests/db/ledger-chain-verify.test.ts` lines 40 and 84, and `tests/db/ledger-mirror.test.ts` line 91. Check both; consider making the helper reset the role itself. The same helper blocks the event loop, which deadlocked two POLY-110 tests against an open transaction for 60 s; worth a note in the helper's header.
+
+### @team-lead — 2026-12-09
+
+From POLY-110's PR (#206, run 48252114561): the `image` job failed twice, then passed on the third attempt, with no code change. tests/infra/image/provision-db.test.ts builds tests/infra/provision/Dockerfile at test time (apt-get install of about a dozen packages) under box.ts's 240 s spawn timeout; both failures were `docker build … ETIMEDOUT`, and the passing attempt took 190 s where an earlier run took 60 s. Fix to consider: build the box once in a CI step with a retry and its own time limit, outside the tests' cap. Second item: tests/infra/backup/drill.test.ts and ledger-check.test.ts type the guard-trigger count into expected sentences (56, now 100); derive it from restore-lib.sh's LEDGER_TRIGGERS so a new trigger changes one place.

@@ -17,7 +17,7 @@ A feature = one cairn issue = one PR = one Implement→Validate loop. Exists onl
 
 _None. POLY-110 (Export with ledger fingerprint) merged 2026-12-09 via PR [#206](https://github.com/richmosko/polycarpic/pull/206) — migration 0044, ARCH 1.50.1; follow-ups on POLY-189, POLY-114, POLY-187 and POLY-195._
 
-- **Next:** a docs PR for seceng's SECURITY edit (R-1 and the export controls) and INFRA's guard-trigger count (56 → 100); then the next POLY-M2 issue on the Principal's word.
+- **Next:** the next POLY-M2 issue on the Principal's word. POLY-110's close-out docs (SECURITY 1.44, ARCH 1.50.2, INFRA 1.3.61) merged via PR [#207](https://github.com/richmosko/polycarpic/pull/207).
 - **Before it:** POLY-166 (Per-entity MFA lock) merged 2026-12-08 via PR [#203](https://github.com/richmosko/polycarpic/pull/203) — migration 0043; follow-ups on POLY-200.
 - **Also open:** POLY-190 carries the Principal's ruling of 2026-12-04 to move the drill's 20-minute check to DR4 (until built, a drill on a quiet or empty ledger ends `DRILL FAILED: DR9`); POLY-189 holds the ledger follow-ups. Tooling follow-ups: POLY-187, POLY-188, POLY-185. Staging deploys `main` on its own after each green build; last read on the box 2026-12-07 (c005251, after the POLY-109 merge). Three findings of the Principal's staging run are on POLY-180.
 
