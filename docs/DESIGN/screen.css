@@ -2962,6 +2962,7 @@ ol.backup-codes { margin-top: 0; }
 
 @media (max-width: 760px) {
   .export-contents { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .export-contents > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .export-action .btn { width: 100%; justify-content: center; }
   .fp-groups { grid-template-columns: repeat(2, max-content); font-size: 15px; }
   .fp-head .fp-copy { margin-left: 0; }

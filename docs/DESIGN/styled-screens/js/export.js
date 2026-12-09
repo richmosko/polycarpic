@@ -1,7 +1,7 @@
 // Settings › Export: states by URL hash (no hash = #export). ?dark for dark mode.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ["export", "first", "step-up", "working-start", "working", "done", "done-empty", "done-unposted", "failed", "dropped", "too-big", "too-many", "check-working", "check-ok", "check-changed", "check-not-reached", "check-no-head", "check-other", "check-too-large", "check-unreadable", "not-found", "no-mfa", "locked", "locked-all", "reached-from"];
+  var states = ["export", "first", "step-up", "working-start", "working", "done", "done-empty", "done-unposted", "failed", "dropped", "too-big", "too-many", "check-working", "check-ok", "check-changed", "check-not-reached", "check-no-head", "check-other", "check-unreadable", "not-found", "no-mfa", "locked", "locked-all", "reached-from"];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = states[0];

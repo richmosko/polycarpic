@@ -7,7 +7,7 @@ Screens: `docs/DESIGN/styled-screens/export.html` (Settings › Export, `/settin
 | State | Anchor | What it shows |
 |---|---|---|
 | Reached from | `export.html#reached-from` | Settings section row (Export, owners only); General Ledger More menu "Export this entity…" (owners only); `settings.html#export` links here |
-| Ready (owner, MFA on) | `#export` | counts (accounts, journal entries, raw imports, records in all), the JSON Lines line, Export, last-export receipt, Check an export |
+| Ready (owner, MFA on) | `#export` | counts (accounts, journal entries, raw imports, drafts, records in all), the JSON Lines line, Export, last-export receipt, Check an export |
 | No export yet | `#first` | receipt card says none yet |
 | MFA step-up hand-off | `#step-up` | the existing Confirm it's you dialog; its other states stay at `settings.html#step-up-states` |
 | Too many (S28) | `#too-many` | one text for rate limit and export in flight |
@@ -26,8 +26,7 @@ Screens: `docs/DESIGN/styled-screens/export.html` (Settings › Export, `/settin
 | `not_reached` | `#check-not-reached` | failure styling: the ledger ends before the export; entries taken away |
 | `no_head` | `#check-no-head` | nothing to compare |
 | `not_this_entity` | `#check-other` | never names the entity |
-| too large | `#check-too-large` | the first line is over the header cap: "doesn’t start like an export" |
-| not readable (`invalid`) | `#check-unreadable` | not an export, damaged, or a newer format |
+| not readable (`invalid`, or the first line over the header cap) | `#check-unreadable` | "This file doesn’t start like an export" |
 | Viewer, manager, non-member, locked owner (S1, S2) | `#not-found` | the shell's Page not found, identical for all |
 | No MFA (own unshared Person) | `#no-mfa` | Export opens Set up multi-factor authentication first; set-up counts as the fresh check |
 | Per-entity MFA lock, own Person | `#locked`, `#locked-all` | locked banner above own Person's export; all locked → the status block |
@@ -44,13 +43,16 @@ The lead's picks (`temp/poly-110-design-picks.md`) and the architect's answers o
 - One JSON Lines file; the card says a database or a short script reads it and a spreadsheet won't open it directly.
 - Progress: `#working-start` has no number while the server builds the file; once the header line arrives, step 1 shows the time and Journal ID and the bar counts "records n of N" against the header's `rows`.
 - Counts: Accounts (`ledger_account`), Journal entries (`journal_entry`), Raw imports (`raw_transaction`), then "N records in all"; Lots and Attachments rows appear when their tables exist. Read at page load.
-- Re-check: the browser sends only the file's first line (at most 4 KiB); the drop area says so. `too_large` means that line is over the cap, so its text reads "This file doesn’t start like an export".
+- Re-check: the browser reads at most the first 4 KiB and sends only the first line; the drop area says so. No size outcome: a first line over the cap or not a header is `#check-unreadable`. Six outcomes plus the working state.
+- Counts include a Drafts row; no Lots row.
+- File name: `polycarpic-<entity uuid>-<UTC time>.jsonl`; checked at a true 390px viewport, it wraps in the file row and the receipt.
+- A mismatch with no breaking entry carries no entry number; the text names the file's Journal ID (open point 1 below, confirmed by the architect).
 - "Entries posted since" is the current journal number minus the receipt's.
 - The weekly check emails every owner; the mismatch text says so.
 
 ## Open points (for the lead to route)
 
-1. **First breaking entry** (architect, S21). `#check-changed` shows the first breaking Journal ID. If the verifier finds no break inside 1..n but the hash at n differs from the file's, the text reads: "Recomputed now, the ledger fingerprint at JE-000214 isn’t the one in this file. Either the ledger was rewritten up to there, or the fingerprint in this file was edited." The ruling should say which codes carry a Journal ID.
+1. **First breaking entry** (architect, S21; settled: no number in the no-break case). `#check-changed` shows the first breaking Journal ID. If the verifier finds no break inside 1..n but the hash at n differs from the file's, the text reads: "Recomputed now, the ledger fingerprint at JE-000214 isn’t the one in this file. Either the ledger was rewritten up to there, or the fingerprint in this file was edited." The ruling should say which codes carry a Journal ID.
 2. **Exporter's name in the email.** Settled by seceng C1: display name in the body only, "You" in the exporter's own copy, "An owner" when empty; drawn so.
 3. **Not-found for a typed address.** Confirm web renders the shell's 404 at `/settings/export?entity=` for a non-owner, not a redirect to another entity.
 
