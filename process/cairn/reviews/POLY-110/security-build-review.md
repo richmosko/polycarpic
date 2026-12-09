@@ -71,3 +71,22 @@ The container measurement on POLY-189 is acceptable as follow-up, not gating, be
 ## For the Principal (risk acceptance, only if BR-1 is not met in code or compose)
 
 Shipping with 2 concurrent exports at 64 MiB under staging's 384m web limit lets one stepped-up owner restart the web service for every user with two export requests. No data is lost or exposed. Accepting this is the Principal's call; the stronger option is `concurrent: 1`, which costs nothing measurable.
+
+## BR-1 closing review at 910a99e9: closed
+
+I read `export-stream.ts` at 910a99e9.
+- `EXPORT_LIMITS` is `{64 MiB, 120_000, concurrent: 1}`. The only caller is the export route, which passes `undefined`, so neither a setting nor a request reaches the limit.
+- The refusal (429 `too_many`) comes before `running++`. A refused call never increments the count, so it never needs a release.
+
+**Every path after `running++` reaches the one `running--`.** The work runs inside `withSession`, which is an `async` function: it cannot throw synchronously, so its promise always settles, and the `finally` that holds `running--` always runs.
+- **Success:** after the last part, `completeExport` runs, then `finish.ok`, then the callback returns, the transaction commits and `work` resolves.
+- **Build error or refusal:** the callback throws, the transaction rolls back and `work` rejects.
+- **Abort:** `cancel` calls `finish.fail`, and `await finished` throws.
+- **Deadline:** the timer is armed once the file is built and calls `finish.fail`. While the file is being built, each statement runs under `timeLeft`'s `statement_timeout`, and `ExportDeadline` is thrown before the next one.
+- **A client that neither reads nor cancels:** the deadline timer covers it.
+
+**The one exposure left fails closed.** A connection wait or BEGIN that hangs before the callback starts is not under the 120 s timer. While it hangs, the slot stays taken and later exports get 429. Exports stop working; nothing is exposed and no memory is used.
+
+**Closed** once qa's delta pins `concurrent` at 1 and adds the second-export 429 test and the release test.
+
+Non-gating nit: the doc comment above `startExport` still says "A third export"; it should say "A second".
