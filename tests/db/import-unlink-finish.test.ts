@@ -2,13 +2,20 @@
 // The unit half (a throwing revoke, the retry) is apps/worker/src/jobs/connection-revoke.test.ts. Titles end [red if: <wrong build>].
 // ASSUMED seam, from the ruling §2: revokeConnection(tx, credentialOpener, target) in packages/import/src/unlink.ts, run under
 // withSystem('connection_revoke', target, grant, fn). Red today: none of it exists.
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Opener } from '@poly/secrets';
 import { dbEnv } from './helpers/api';
 import { seedLinked } from './helpers/job';
 import { importFixture, must, seedAccount, seedBatch, seedRaw, type ImportFx } from './helpers/import';
 import { company, member, rowsAs, seatAs } from './helpers/locked';
 import { failOf, openSuper } from './helpers/ledger';
+
+// The provider seam of T11: revokeConnection asks ./ingest.ts for the adapter; a test sets H.revoke to stand in for the provider's revoke, otherwise the real adapter answers.
+const H = vi.hoisted(() => ({ revoke: null as null | (() => Promise<unknown>) }));
+vi.mock('../../packages/import/src/ingest.ts', async (orig) => {
+  const real = (await orig()) as any;
+  return { ...real, adapterFor: (provider: string, opener: unknown) => (H.revoke ? { revoke: H.revoke } : real.adapterFor(provider, opener)) };
+});
 
 let f: ImportFx;
 let db: string;
@@ -90,6 +97,56 @@ describe('T8: the revoke job ends the connection and keeps everything it importe
     await dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), (tx: any) => revokeConnection(tx, NEVER_OPEN, target));
     const rows = await rowsAs(db, manager, `SELECT count(*)::int AS n FROM public.raw_transaction WHERE connection_id = $1 AND status = 'unposted'`, [t.conn]);
     expect(rows[0].n).toBe(2);
+  });
+});
+
+describe('T11: the order is revoke at the provider, then finish, in one transaction', () => {
+  const stateOf = (c: string) => String(val(`SELECT state FROM public.provider_connection WHERE id = '${c}'`));
+  afterEach(() => { H.revoke = null; });
+  it('the provider revoke runs while the connection is still unlinking, and finish_unlink follows it [red if: finish runs before the revoke or the revoke is skipped]', async () => {
+    const t = unlinkedAwaitingJob('fake');
+    await rowsAs(db, owner, UNLINK, [E, t.conn], { fresh: true });
+    const target = { entityId: E, connectionId: t.conn };
+    const seen: string[] = [];
+    await dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), async (tx: any) => {
+      H.revoke = async () => { seen.push(String((await tx.execute((await import('drizzle-orm')).sql`SELECT state FROM public.provider_connection`)).rows[0].state)); };
+      await revokeConnection(tx, NEVER_OPEN, target);
+    });
+    expect(seen).toEqual(['unlinking']);
+    expect(stateOf(t.conn)).toBe('unlinked');
+  });
+  it('a revoke that throws leaves the connection unlinking with its grant and open request; the retry revokes again and finishes once [red if: a throw still finishes, or the retry cannot run]', async () => {
+    const t = unlinkedAwaitingJob('fake');
+    await rowsAs(db, owner, UNLINK, [E, t.conn], { fresh: true });
+    const target = { entityId: E, connectionId: t.conn };
+    let calls = 0;
+    H.revoke = async () => { calls++; throw new Error('provider down'); };
+    await expect(dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), (tx: any) => revokeConnection(tx, NEVER_OPEN, target))).rejects.toThrow('provider down');
+    expect(stateOf(t.conn)).toBe('unlinking');
+    expect(num(`SELECT count(*) FROM app.job_grant WHERE connection_id = '${t.conn}'`)).toBe(1);
+    expect(must(`SELECT done_at IS NULL FROM app.connection_request WHERE connection_id = '${t.conn}'`, db).rows).toEqual([['t']]);
+    H.revoke = async () => { calls++; };
+    await dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), (tx: any) => revokeConnection(tx, NEVER_OPEN, target));
+    expect(calls).toBe(2);
+    expect(stateOf(t.conn)).toBe('unlinked');
+    expect(num(`SELECT count(*) FROM public.audit_event WHERE kind = 'connection.unlinked' AND payload->>'connection_id' = '${t.conn}'`)).toBe(1);
+  });
+  it('a fault after the provider revoke but before commit rolls the whole job back: still unlinking, and the re-run revokes a second time and finishes once (revoke is idempotent at the provider) [red if: finish is outside the transaction]', async () => {
+    const t = unlinkedAwaitingJob('fake');
+    await rowsAs(db, owner, UNLINK, [E, t.conn], { fresh: true });
+    const target = { entityId: E, connectionId: t.conn };
+    let calls = 0;
+    H.revoke = async () => { calls++; };
+    await expect(dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), async (tx: any) => {
+      await revokeConnection(tx, NEVER_OPEN, target);
+      throw new Error('crash before commit');
+    })).rejects.toThrow('crash before commit');
+    expect(stateOf(t.conn)).toBe('unlinking');
+    expect(num(`SELECT count(*) FROM public.audit_event WHERE kind = 'connection.unlinked' AND payload->>'connection_id' = '${t.conn}'`)).toBe(0);
+    await dbm.withSystem('connection_revoke', target, new Uint8Array(t.grant), (tx: any) => revokeConnection(tx, NEVER_OPEN, target));
+    expect(calls).toBe(2);
+    expect(stateOf(t.conn)).toBe('unlinked');
+    expect(num(`SELECT count(*) FROM public.audit_event WHERE kind = 'connection.unlinked' AND payload->>'connection_id' = '${t.conn}'`)).toBe(1);
   });
 });
 
