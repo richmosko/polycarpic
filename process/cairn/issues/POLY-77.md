@@ -61,3 +61,7 @@ Correction to the note above, and one more from POLY-194 (2026-12-09). (1) The l
 ### @team-lead — 2026-12-09
 
 From POLY-194's build reviews (2026-12-09), for the first real provider: (1) seceng A4: `revokeConnection` builds the sealed credential with `alg_version: 1` hard-coded instead of the stored value; harmless while no credential exists, wrong once one does. (2) Architect: a slow provider revoke holds the job's transaction open; measure it and decide whether the provider call moves outside the transaction.
+
+### @team-lead — 2026-12-09
+
+From POLY-205's ruling (architect, 2026-12-09, `process/cairn/reviews/POLY-205/ruling.md` @ beb45d0a). A connection whose grant names a replaced or retired credential key is marked `key_unavailable`. Unlinking it can never finish: `app.finish_unlink` runs only under the `connection_revoke` job, and that job starts by opening the grant, which can no longer be opened. The architect's path for this issue: `app.unlink_connection` (the user's session and step-up) takes a `key_unavailable` connection straight to `unlinked` with no provider revoke. It needs seceng's ruling and the Principal's acceptance before a real provider, because the token at the provider is then never revoked by Polycarpic; the page must tell the user to remove the access at the provider themselves. With only test-data providers there is nothing to revoke.
