@@ -275,3 +275,15 @@ ARCH pass:
 - §3.1: the `provider_connection` row (state, tombstone, `created_xid`, the unlink flow, replacing "then deletes the row"), the `app.job_grant` row (narrowed at unlink, deleted at finish), and a new `app.connection_request` row;
 - §3.3: the `connection_revoke` job and the three definers;
 - §2.3: the registry, with POLY-201's wording.
+
+## Addendum A1: seceng-194's form conditions (1) to (5)
+
+- **(1)** Already ruled. The state name stays `linked`; seceng's `active` is the same state. `job_schedule` joins `job_targets`, so the state terms of §1.3 bind it too.
+- **(2) and (3)** Already ruled: `connection_request.requested_by_user_id` comes from `current_user_id()`, a re-request re-stamps it, and `finish_unlink` takes no argument.
+- **(3), one-way states, added.** The invoker trigger `provider_connection_40_state` runs BEFORE UPDATE OF `state` ON `provider_connection`, ENABLE ALWAYS, owner `poly_owner`. It refuses any change other than `linked` → `unlinking` or `unlinking` → `unlinked`, with 42501 `connection state is one-way`. It joins `gate-check.sql` `trig`, the drill list and pgTAP 14.
+  - T16: `unlinking` → `linked`, `unlinked` → `unlinking` and `linked` → `unlinked` are each refused with that code and text, even as `poly_owner`.
+- **(4) No import row commits after the unlink commits, added.** `enter_job` takes `PERFORM 1 FROM public.provider_connection WHERE id = p_connection AND entity_id = p_entity FOR SHARE` right after the K2 check and before the grant check. A poll that has entered therefore holds the row until it commits, and `unlink_connection`'s `FOR UPDATE` (step 3) waits for it. A poll that enters after the unlink commits reads the narrowed grant and is refused.
+  - `poly_authz` holds UPDATE on columns of the table and the `authz_update` policy, which the lock needs.
+  - Cost: an unlink waits out a running poll, a matter of seconds for the fakes (unmeasured).
+  - T17: open a poll transaction past `enter_job` and start the unlink in a second session; the unlink blocks. Commit the poll; the unlink completes. The poll's batch commit time is earlier than the unlink's. Then `enter_job('import_poll')` gives 42501 `job grant refused`.
+- **(5)** Already ruled: step 2 asks every caller for a fresh step-up. The matrix note for `unlink-connection` reads "manager: own links only, step-up; owner: any, step-up".
