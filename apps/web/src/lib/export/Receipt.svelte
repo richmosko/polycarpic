@@ -43,7 +43,7 @@
           <span class={sub}>No entries were posted when it was exported.</span>
         {/if}
       </div>
-      {#if since}<span class={sub}>{since}{receipt.head && !receipt.byYou ? ' Every owner was emailed this fingerprint.' : ''}</span>{/if}
+      {#if since || (receipt.head && !receipt.byYou)}<span class={sub}>{since ?? ''}{receipt.head && !receipt.byYou ? `${since ? ' ' : ''}Every owner was emailed this fingerprint.` : ''}</span>{/if}
     </div>
   {:else}
     <p class="{sub} m-0">None yet. Each export is listed here with its ledger fingerprint; the file itself stays with you.</p>
