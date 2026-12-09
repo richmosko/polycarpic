@@ -51,3 +51,9 @@ The matrix.test canaries: red on the old helper (2 failed), green on the new (5 
 | 15 | S10 headers: no-store dropped from exportHeaders | 1 failed, 21 passed (22) | new "exportHeaders carries cache-control no-store" test (the old route test stayed green: hooks.server.ts also sets no-store) |
 
 Not re-planted in this pass: S7, S16, S21, S24, S26 (their tests were shown red in the first run and are unchanged).
+
+## e2e export.spec.ts (frontend-110, planted on origin 42d7c8b4; reverted, git diff empty, clean re-run 5 passed)
+| Fault | Result |
+|---|---|
+| Fingerprint.svelte aria-label printed reversed | owner test red at export.spec.ts:60 (expected 8e9c0c4e…, received cc1df17c…) |
+| `entry.role !== 'owner'` dropped in settings/export/+page.server.ts | manager and viewer tests red at :119 (expected 404, received 200) |
