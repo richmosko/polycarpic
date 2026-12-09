@@ -221,3 +221,14 @@ describe('S17 / RV4 / pins: who may name what', () => {
       expect(rows(`SELECT has_table_privilege('${r}', 'app.export_begun'::regclass, 'SELECT,INSERT,UPDATE,DELETE')::text`)[0], r).toBe('false');
   });
 });
+
+describe('Addendum F4 no login role touches the two tables', () => {
+  it('no login role holds any privilege on app.entity_write_seq or app.export_begun  [red: SELECT granted on app.export_begun to poly_app]', () => {
+    const roles = sql(`SELECT rolname FROM pg_roles WHERE rolcanlogin AND NOT rolsuper ORDER BY 1`, db).rows.map((r) => r[0]!);
+    expect(roles.length).toBeGreaterThan(3);
+    for (const t of ['app.entity_write_seq', 'app.export_begun']) for (const r of roles) {
+      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, '${p}')::text`, db).rows[0]![0], `${r} ${p} on ${t}`).toBe('false');
+      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) expect(sql(`SELECT has_any_column_privilege('${r}', '${t}'::regclass, '${p}')::text`, db).rows[0]![0], `${r} column ${p} on ${t}`).toBe('false');
+    }
+  });
+});
