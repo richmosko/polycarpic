@@ -39,7 +39,6 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
   });
   it('the list and the ENABLE ALWAYS triggers of public and app are the same set', () => {
     expect(gaps()).toEqual({ notInList: [], notInCatalog: [] });
-    expect(listed()).toHaveLength(100);
   });
   it('it holds the five chain triggers, the import and posting guards, and the one app trigger', () => {
     expect(listed()).toEqual(expect.arrayContaining([
@@ -47,6 +46,9 @@ describe('LEDGER_TRIGGERS against the catalog', () => {
       'public.journal_entry:journal_entry_50_chain', 'public.journal_line:journal_line_15_chain_guard',
       'public.raw_transaction:raw_transaction_90_frozen', 'public.raw_transaction:raw_transaction_91_no_truncate', 'public.journal_entry:journal_entry_40_import',
       'app.job_grant:job_grant_91_no_truncate',
+      // POLY-194: the one-way state trigger, the state audit, the revoke queue's two
+      'public.provider_connection:provider_connection_40_state', 'public.provider_connection:provider_connection_51_audit_state',
+      'app.connection_request:connection_request_91_no_truncate', 'app.connection_request:connection_request_50_audit',
     ]));
   });
   it('a trigger added without a list entry is reported, and so is a listed trigger that is gone or no longer ALWAYS', () => {

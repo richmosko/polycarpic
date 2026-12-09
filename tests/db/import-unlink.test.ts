@@ -1,0 +1,182 @@
+// POLY-194f: app.unlink_connection and the one-way state trigger. Sources: ruling.md e4b0cf99 §1.3, §7 T5-T7, T10, T16; A1, A2 (c23cca24);
+// security-conditions.md @ 7cd4732c N2-N4, N16-N17, N20, N24-N25. Every refusal asserts SQLSTATE and message; every guard has a positive case.
+// Titles end [red if: <wrong build>]. Red today: app.unlink_connection, app.connection_request and the trigger do not exist.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { asWorker, enter, seedLinked } from './helpers/job';
+import { importFixture, must, type ImportFx } from './helpers/import';
+import { company, expectRefusal, lockOnly, member, NOT_FOUND, rowsAs, seatAs, tryAs } from './helpers/locked';
+import { failOf, openSuper } from './helpers/ledger';
+import { codeOf, fails, msgOf } from './helpers/second-step';
+
+let f: ImportFx;
+let db: string;
+let E: string;
+let owner: string; // the founder
+let owner2: string;
+let manager: string; let manager2: string; let viewer: string; let outsider: string;
+const UNLINK = 'SELECT app.unlink_connection($1, $2)';
+const ZERO = '00000000-0000-0000-0000-000000000000';
+
+beforeAll(async () => {
+  f = await importFixture();
+  db = f.db;
+  const b = await company(db);
+  E = b.entity; owner = b.owner;
+  owner2 = (await member(db)).id; seatAs(db, E, owner2, 'owner');
+  manager = (await member(db)).id; seatAs(db, E, manager, 'manager');
+  manager2 = (await member(db)).id; seatAs(db, E, manager2, 'manager');
+  viewer = (await member(db)).id; seatAs(db, E, viewer, 'viewer');
+  outsider = (await member(db)).id;
+});
+afterAll(async () => { await f?.close(); });
+
+const val = (sql: string) => must(sql, db).rows[0]![0]!;
+const state = (c: string) => val(`SELECT state FROM public.provider_connection WHERE id = '${c}'`);
+const jobs = (c: string) => val(`SELECT jobs::text FROM app.job_grant WHERE connection_id = '${c}'`);
+const events = (c: string) => must(`SELECT kind, payload::text FROM public.audit_event WHERE payload->>'connection_id' = '${c}' AND kind LIKE 'connection.%' ORDER BY created_at, id`, db).rows
+  .map((r) => ({ kind: r[0]!, payload: JSON.parse(r[1]!) as Record<string, unknown> }));
+const requests = (c: string) => must(`SELECT kind, requested_by_user_id::text, done_at IS NULL FROM app.connection_request WHERE connection_id = '${c}' ORDER BY requested_at`, db).rows;
+const unlink = (who: string, c: string, e = E) => rowsAs(db, who, UNLINK, [e, c], { fresh: true });
+const tryUnlink = (who: string, c: string, e = E, fresh = true) => tryAs(db, who, UNLINK, [e, c], { fresh });
+const targets = () => must(`SELECT entity_id::text, connection_id::text FROM app.job_targets('connection_revoke')`, db).rows;
+
+describe('T5: an owner unlinks a manager-linked connection, in one commit', () => {
+  it('state unlinking, jobs {connection_revoke}, one open revoke request by the caller, one connection.unlink_requested {connection_id, provider}; then import_poll is refused 42501 "job grant refused" [red if: any of the four steps is outside the transaction, or the grant is not narrowed]', async () => {
+    const t = seedLinked(db, E, manager);
+    await unlink(owner, t.conn);
+    expect(state(t.conn)).toBe('unlinking');
+    expect(jobs(t.conn)).toBe('{connection_revoke}');
+    expect(requests(t.conn)).toEqual([['revoke', owner, 't']]);
+    expect(events(t.conn)).toEqual([{ kind: 'connection.unlink_requested', payload: { connection_id: t.conn, provider: 'fake' } }]);
+    const x = await fails(asWorker(db, (q) => enter(q, E, t.conn, t.grant, 'import_poll')));
+    expect([codeOf(x), msgOf(x)]).toEqual(['42501', 'job grant refused']);
+    expect(must(`SELECT 1 FROM app.job_schedule('import_poll') WHERE connection_id = '${t.conn}'`, db).rows, 'polling stops at the commit').toEqual([]);
+  });
+  it('N4: poly_app holds no UPDATE on provider_connection, table or column [red if: an UPDATE grant is added instead of the definer]', () => {
+    expect(val(`SELECT has_table_privilege('poly_app', 'public.provider_connection', 'UPDATE')`)).toBe('f');
+    expect(must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND has_column_privilege('poly_app', 'public.provider_connection', a.attname, 'UPDATE')`, db).rows).toEqual([]);
+  });
+});
+
+describe('T6: refusals, each with SQLSTATE and message, beside the positive case', () => {
+  it('positive: a manager on their own link succeeds [red if: managers are refused]', async () => {
+    const t = seedLinked(db, E, manager);
+    await unlink(manager, t.conn);
+    expect(state(t.conn)).toBe('unlinking');
+  });
+  it.each([
+    ['a viewer', () => viewer],
+    ['a manager on another manager\'s link', () => manager2],
+    ['an outsider', () => outsider],
+  ])('%s: P0001 not_found, nothing changes [red if: the standing check is missing or answers differently]', async (_n, who) => {
+    const t = seedLinked(db, E, manager);
+    await expectRefusal(tryUnlink(who(), t.conn), NOT_FOUND);
+    expect([state(t.conn), jobs(t.conn), requests(t.conn), events(t.conn)]).toEqual(['linked', '{import_poll}', [], []]);
+  });
+  it('a seat-locked owner: P0001 not_found [red if: seat_locked is not checked]', async () => {
+    const lockedOwner = (await member(db)).id;
+    seatAs(db, E, lockedOwner, 'owner');
+    lockOnly(db, lockedOwner);
+    const t = seedLinked(db, E, manager);
+    await expectRefusal(tryUnlink(lockedOwner, t.conn), NOT_FOUND);
+  });
+  it('an unknown connection id and a connection of another entity: P0001 not_found [red if: they answer differently from a refused one]', async () => {
+    await expectRefusal(tryUnlink(owner, ZERO), NOT_FOUND);
+    const other = await company(db);
+    const t = seedLinked(db, other.entity, other.owner);
+    await expectRefusal(tryUnlink(owner, t.conn), NOT_FOUND);
+    expect(state(t.conn)).toBe('linked');
+  });
+  it('a stale step-up: 42501 step_up_required, before anything of the target is read, so a missing connection id answers the same [red if: step_up is checked after the lookup]', async () => {
+    const t = seedLinked(db, E, manager);
+    const want = { code: '42501', message: 'step_up_required' };
+    await expectRefusal(tryUnlink(owner, t.conn, E, false), want);
+    await expectRefusal(tryUnlink(owner, ZERO, E, false), want);
+    await expectRefusal(tryUnlink(outsider, ZERO, ZERO, false), want);
+  });
+  it('an already unlinked connection: P0001 not_found [red if: a tombstone can be unlinked again]', async () => {
+    const t = seedLinked(db, E, manager);
+    must(`UPDATE public.provider_connection SET state = 'unlinking' WHERE id = '${t.conn}'`, db);
+    must(`UPDATE public.provider_connection SET state = 'unlinked', unlinked_at = now() WHERE id = '${t.conn}'`, db);
+    await expectRefusal(tryUnlink(owner, t.conn), NOT_FOUND);
+  });
+  it('a marker that is not a session: 42501 "no user in context", beside the session call [red if: the marker kind is not checked]', async () => {
+    const t = seedLinked(db, E, manager);
+    const c = await openSuper(db, owner, 'auth');
+    try { expect(await failOf(c.q(UNLINK, [E, t.conn]))).toMatchObject({ code: '42501', message: 'no user in context' }); } finally { await c.end(); }
+    await unlink(owner, t.conn);
+    expect(state(t.conn)).toBe('unlinking');
+  });
+});
+
+describe('T7 and N20: a second unlink re-stamps the requester and writes one repeat event', () => {
+  it('state stays unlinking, the open request carries the later caller, one event without repeat then one {repeat: true}, one request row [red if: the re-stamp is silent or adds a second request]', async () => {
+    const t = seedLinked(db, E, manager);
+    await unlink(manager, t.conn);
+    await unlink(owner2, t.conn);
+    expect(state(t.conn)).toBe('unlinking');
+    expect(jobs(t.conn)).toBe('{connection_revoke}');
+    expect(requests(t.conn)).toEqual([['revoke', owner2, 't']]);
+    expect(events(t.conn)).toEqual([
+      { kind: 'connection.unlink_requested', payload: { connection_id: t.conn, provider: 'fake' } },
+      { kind: 'connection.unlink_requested', payload: { connection_id: t.conn, provider: 'fake', repeat: true } },
+    ]);
+  });
+});
+
+describe('T10 and N20: the revoke principal is the requester', () => {
+  it('a requester demoted to viewer leaves job_targets empty and the state unlinking; an owner\'s re-unlink brings the target back [red if: the linker is the principal, or standing is not checked]', async () => {
+    const lonely = (await member(db)).id;
+    seatAs(db, E, lonely, 'manager');
+    const t = seedLinked(db, E, lonely);
+    await unlink(lonely, t.conn);
+    expect(targets()).toContainEqual([E, t.conn]);
+    must(`UPDATE public.membership SET role = 'viewer' WHERE entity_id = '${E}' AND user_id = '${lonely}'`, db);
+    expect(targets().filter((r) => r[1] === t.conn), 'no principal').toEqual([]);
+    expect(state(t.conn)).toBe('unlinking');
+    await unlink(owner, t.conn);
+    expect(targets()).toContainEqual([E, t.conn]);
+  });
+  it('the linker removed, then an owner unlinks: the target resolves for the owner [red if: the linker must still hold a seat]', async () => {
+    const gone = (await member(db)).id;
+    seatAs(db, E, gone, 'manager');
+    const t = seedLinked(db, E, gone);
+    must(`DELETE FROM public.membership WHERE entity_id = '${E}' AND user_id = '${gone}'`, db);
+    await unlink(owner, t.conn);
+    expect(targets()).toContainEqual([E, t.conn]);
+  });
+  it('job_targets lists a connection_revoke target only for an unlinking row with an open request, and an unknown job gives no rows [red if: linked rows or other jobs leak in]', () => {
+    const t = seedLinked(db, E, manager);
+    expect(targets().filter((r) => r[1] === t.conn)).toEqual([]);
+    expect(must(`SELECT * FROM app.job_targets('anything_else')`, db).rows).toEqual([]);
+  });
+});
+
+describe('T16 and N25: the state moves one way (provider_connection_40_state)', () => {
+  const MSG = { code: '42501', message: 'connection state change refused' };
+  async function move(c: string, to: string, extra = '') {
+    const t = await openSuper(db, null, null);
+    try {
+      await t.q('SET LOCAL ROLE poly_owner');
+      return await failOf(t.q(`UPDATE public.provider_connection SET state = '${to}'${extra} WHERE id = $1`, [c]));
+    } finally { await t.end(); }
+  }
+  const walk = (c: string, to: 'unlinking' | 'unlinked') =>
+    must(`UPDATE public.provider_connection SET state = '${to}'${to === 'unlinked' ? ', unlinked_at = now()' : ''} WHERE id = '${c}'`, db);
+  it('linked to unlinking and unlinking to unlinked are allowed [red if: the trigger refuses a ruled pair]', async () => {
+    const t = seedLinked(db, E, manager);
+    expect(await move(t.conn, 'unlinking')).toBeNull();
+    expect(await move(t.conn, 'unlinked', ', unlinked_at = now()')).toBeNull();
+  });
+  it.each([
+    ['linked to unlinked', [], 'unlinked'],
+    ['unlinking to linked', ['unlinking'], 'linked'],
+    ['unlinked to linked', ['unlinking', 'unlinked'], 'linked'],
+    ['unlinked to unlinking', ['unlinking', 'unlinked'], 'unlinking'],
+  ] as const)('%s: 42501 "connection state change refused", even as poly_owner [red if: the trigger is missing, not ENABLE ALWAYS, or misses the pair]', async (_n, path, to) => {
+    const t = seedLinked(db, E, manager);
+    for (const s of path) walk(t.conn, s);
+    expect(await move(t.conn, to, to === 'unlinked' ? ', unlinked_at = now()' : '')).toMatchObject(MSG);
+  });
+});

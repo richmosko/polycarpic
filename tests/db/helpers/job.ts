@@ -44,3 +44,9 @@ export function seedJobTarget(db: string, entity: string, user: string, name = `
   const connectionId = seedConnection(db, entity, user);
   return { connectionId, grant: seedGrant(db, entity, connectionId) };
 }
+
+/** POLY-194f. Superuser: a linked connection with its grant (jobs {import_poll}), as the link transaction leaves one. */
+export function seedLinked(db: string, entity: string, linker: string, o: { provider?: string } = {}): { conn: string; grant: Buffer } {
+  const conn = seedConnection(db, entity, linker, o);
+  return { conn, grant: seedGrant(db, entity, conn) };
+}

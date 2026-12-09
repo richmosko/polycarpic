@@ -37,13 +37,13 @@ const unplaced = (catalog: string[], exported: string[], excl: string[]) => ({
 const tableNames = (x: unknown[]): string[] => x.map((t: any) => (typeof t === 'string' ? t : t.schema ? `${t.schema}.${t.table}` : t.table ?? t.name)).sort();
 
 describe('R3 the derived list against the catalog (S24)', () => {
-  it('the catalog holds 20 tables with entity_id at 0044, and exported ∪ excluded is exactly those  [red: a table not placed, a stale entry]', () => {
+  it('the catalog's tables with entity_id are exactly the exported and the excluded lists, counted from the helper's two lists  [red: a table not placed, a stale entry]', () => {
     const cat = catalogTables();
-    expect(cat).toHaveLength(20);
+    expect(cat).toHaveLength(EXPORT_TABLES.length + EXCLUDED_TABLES.length);
     expect(unplaced(cat, Object.keys(lists().exported), Object.keys(excluded()))).toEqual({ missing: [], stale: [] });
     expect(Object.keys(lists().exported).sort()).toEqual([...EXPORT_TABLES].sort());
   });
-  it('the exclusion list is exactly the six ruled tables, each with a reason (B4: entity_write_seq is the sixth)', () => {
+  it('the exclusion list is exactly the ruled tables of the helper (POLY-194: app.connection_request, the revoke queue, is the seventh), each with a reason', () => {
     const ex = excluded();
     expect(Object.keys(ex).sort()).toEqual([...EXCLUDED_TABLES].sort());
     for (const [t, reason] of Object.entries(ex)) expect(String(reason).trim().length, `reason for ${t}`).toBeGreaterThan(10);

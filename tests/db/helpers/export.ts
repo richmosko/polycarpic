@@ -23,7 +23,7 @@ export const EXPORT_TABLES = [
   'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account',
   'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule',
 ] as const;
-export const EXCLUDED_TABLES = ['public.audit_event', 'public.membership', 'public.invitation', 'public.notification', 'app.job_grant', 'app.entity_write_seq'] as const;
+export const EXCLUDED_TABLES = ['public.audit_event', 'public.membership', 'public.invitation', 'public.notification', 'app.job_grant', 'app.entity_write_seq', 'app.connection_request'] as const;
 /** The file's order of `tables` is the builder's; what is pinned is the set. */
 export const FORMAT = { name: 'polycarpic.export', version: 1, mime: 'application/x-ndjson', headerMax: 4096 } as const;
 /** R2 / S10: the name is built from the entity id and a UTC time only. */
