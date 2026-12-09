@@ -9,6 +9,13 @@ GRANT CREATE ON SCHEMA app TO poly_authz;--> statement-breakpoint
 -- Rows that exist now take the migration's xid, which no later transaction can match.
 ALTER TABLE public.provider_connection ADD COLUMN created_xid xid8 NOT NULL DEFAULT pg_catalog.pg_current_xact_id();--> statement-breakpoint
 
+-- §1.2: poly_authz no longer reads the sealed columns; it may change the state, the tombstone time and clear the credential (finish_unlink).
+REVOKE SELECT ON public.provider_connection FROM poly_authz;--> statement-breakpoint
+GRANT SELECT (id, entity_id, created_at, provider, source_type, linked_by_user_id, link_health, state, unlinked_at, created_xid) ON public.provider_connection TO poly_authz;--> statement-breakpoint
+GRANT UPDATE (state, unlinked_at, enc, ciphertext, key_id, alg_version) ON public.provider_connection TO poly_authz;--> statement-breakpoint
+CREATE POLICY provider_connection_authz_update ON public.provider_connection FOR UPDATE TO poly_authz USING (true) WITH CHECK (true);--> statement-breakpoint
+GRANT SELECT (state, unlinked_at) ON public.provider_connection TO poly_app;--> statement-breakpoint
+
 SET ROLE poly_authz;--> statement-breakpoint
 
 -- 0038's body with one change: the connection must have been inserted by THIS transaction by created_xid, not by xmin (an UPDATE rewrites xmin).
