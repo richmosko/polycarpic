@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['list', 'viewer', 'loading', 'empty', 'empty-viewer', 'no-providers', 'connect-provider', 'connect-many', 'step-up', 'connect-discovering', 'connect-map', 'connect-saving', 'connect-none-found', 'connect-error', 'connect-unavailable', 'connect-too-many', 'connected', 'sync-running', 'sync-result', 'sync-nothing', 'sync-rate-limited', 'sync-failed', 'unlink-confirm', 'unlinking', 'unlinked', 'revoke-failing', 'change-accounts', 'connect-save-failed', 'change-save-failed', 'unlink-failed', 'unlink-too-many', 'unlink-gone', 'attention-principal', 'slow-unlink', 'unmapped'];
+  var states = ['list', 'viewer', 'loading', 'empty', 'empty-viewer', 'no-providers', 'connect-provider', 'connect-many', 'step-up', 'connect-discovering', 'connect-map', 'connect-saving', 'connect-none-found', 'connect-error', 'connect-unavailable', 'connect-too-many', 'connected', 'sync-running', 'sync-result', 'sync-nothing', 'sync-rate-limited', 'sync-failed', 'unlink-confirm', 'unlinking', 'unlinked', 'revoke-failing', 'change-accounts', 'connect-save-failed', 'change-save-failed', 'unlink-failed', 'unlink-too-many', 'unlink-gone', 'attention-principal', 'slow-unlink', 'unmapped', 'link-off', 'link-off-viewer', 'link-off-empty', 'link-off-empty-viewer'];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'list';
