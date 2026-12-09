@@ -74,3 +74,7 @@ From the Mac Mini move (2026-12-09). (1) `scripts/cairn/check_dist_freshness.py`
 ### @team-lead — 2026-12-09
 
 From POLY-110's db gate (qa, 2026-12-09; placed at the temp sweep). The db suite-time delta for POLY-110 was never measured: no same-day control on main was run, so the change against the CI cap (660 of 900 s before the build, tell at 720 s) is unknown. Local whole-`tests/db` times on the laptop: 129 files, 770 s on the first run and 503 s and 492 s later. Belongs with this issue's same-day median item.
+
+### @team-lead — 2026-12-09
+
+From seceng's delta review on POLY-185 (2026-12-09, non-blocking): in `apps/web/src/hooks.server.remote.test.ts` the signed-in case names `/sign-in`, a public path, so a misplaced refusal fails on the public-path check and never on the case's own `withSession` assertion. Add a signed-in case naming a gated path (`/dashboard`). Nothing is unpinned today.

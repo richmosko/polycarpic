@@ -1,14 +1,14 @@
 ---
 id: POLY-185
 title: Web tidy-ups from POLY-129
-status: in-progress
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: []
 assignee: frontend-lead
 labels: [web]
 priority: P3
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/211
 created: 2026-12-03
 updated: 2026-12-09
 ---
@@ -43,3 +43,7 @@ Feature started. Branch: `feature/poly-185-web-tidy-ups`. Tier: Standard, folded
 ### @team-lead — 2026-12-09
 
 Added as item 6 (2026-12-09, from the designer's POLY-110 built-compare, row 6, never recorded as fixed): on the export page at phone width, in the check-ok and check-changed states, the Match/Differs badge wraps under the hash; the design keeps it on the same line, to the right of the hash. Confirm it still wraps before changing anything. The full comparison is now `process/cairn/reviews/POLY-110/design-compare.md`.
+
+### @team-lead — 2026-12-09
+
+Validate passed; merging via PR #211. Closing. seceng approved 3bceb36a and the delta at 4ee93ead (`process/cairn/reviews/POLY-185/security-review.md`); the dispatched CI run on 3bceb36a was green on every job. Added in the loop on the lead's decision: the hook refuses every remote-function request (review advisory A1). POLY-200's second criterion was measured, not ticked: see POLY-200 and POLY-189.

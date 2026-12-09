@@ -15,13 +15,8 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Web tidy-ups from POLY-129, folded with POLY-200's measurement
-- **Issue:** POLY-185 (cairn)
-- **Milestone:** POLY-M2
-- **Branch:** `feature/poly-185-web-tidy-ups`
-- **Started:** 2026-12-09
-- **Goal:** three web tidy-ups, the export page's re-auth return, and the journal post's cost under the MFA lock measured again. Standard tier, seceng reviews; the Principal granted the merge (2026-12-09).
-- **Status:** In Progress
+_None. POLY-185 (Web tidy-ups from POLY-129, with POLY-200's measurement) merged 2026-12-09 via PR [#211](https://github.com/richmosko/polycarpic/pull/211) — SECURITY 1.44.1; POLY-200 stays open (its measurement sits at the 1.25 limit; candidate fix noted on POLY-189)._
+
 - **Previous:** POLY-201 (Persona profiles and persona 1) merged 2026-12-09 via PR [#209](https://github.com/richmosko/polycarpic/pull/209) — ARCH 1.50.3; follow-ups on POLY-194, POLY-202 and POLY-203.
 - **Next:** the next POLY-M2 loop on the Principal's word; each open issue's tier is in `process/cairn/milestones/POLY-M2.md` (loop tiers merged via PR [#208](https://github.com/richmosko/polycarpic/pull/208)).
 - **Before it:** POLY-110 (Export with ledger fingerprint) merged 2026-12-09 via PR [#206](https://github.com/richmosko/polycarpic/pull/206) — migration 0044; follow-ups on POLY-189, POLY-114, POLY-187 and POLY-195.
