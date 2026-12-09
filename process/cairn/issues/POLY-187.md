@@ -70,3 +70,7 @@ From POLY-110's PR (#206, run 48252114561): the `image` job failed twice, then p
 ### @team-lead — 2026-12-09
 
 From the Mac Mini move (2026-12-09). (1) `scripts/cairn/check_dist_freshness.py` fails with a Node stack trace ("Cannot find module .../vite/bin/vite.js") when `scripts/cairn/dashboard/node_modules` is absent, which reads as a stale dist; it should say to run `npm ci --ignore-scripts` in `scripts/cairn/dashboard` (or `scripts/setup-dev-machine.sh`). The dashboard has its own lockfile outside the pnpm workspace, so `pnpm install` never fills it. (2) `scripts/setup-dev-machine.sh` and `scripts/port-to-mini.sh` are now tracked; neither has a test, and the port script's ssh-agent step has not been run end to end.
+
+### @team-lead — 2026-12-09
+
+From POLY-110's db gate (qa, 2026-12-09; placed at the temp sweep). The db suite-time delta for POLY-110 was never measured: no same-day control on main was run, so the change against the CI cap (660 of 900 s before the build, tell at 720 s) is unknown. Local whole-`tests/db` times on the laptop: 129 files, 770 s on the first run and 503 s and 492 s later. Belongs with this issue's same-day median item.

@@ -39,3 +39,7 @@ Feature started. Branch: `feature/poly-185-web-tidy-ups`. Tier: Standard, folded
 **Not in this loop:** the More-menu mechanism (waits for a second page). POLY-200's other criteria stay open on POLY-200: the co-owner notice (needs POLY-193's list and a design), the audit-row measurement and the roll-up map (their screens do not exist), and the staging read (the Principal's box).
 
 **Stops the loop:** the measurement over 1.25 (a change to `app.has_role` or a policy is Full tier), a migration, any path made public, or any risk acceptance.
+
+### @team-lead — 2026-12-09
+
+Added as item 6 (2026-12-09, from the designer's POLY-110 built-compare, row 6, never recorded as fixed): on the export page at phone width, in the check-ok and check-changed states, the Match/Differs badge wraps under the hash; the design keeps it on the same line, to the right of the hash. Confirm it still wraps before changing anything. The full comparison is now `process/cairn/reviews/POLY-110/design-compare.md`.
