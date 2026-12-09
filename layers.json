@@ -28,7 +28,7 @@
   "confined": {
     "packages/db/src/new-user.ts": ["packages/db/src/context.ts"],
     "packages/db/src/jobs.ts": ["apps/worker/src/jobs/purge.ts", "apps/worker/src/jobs/mail.ts", "apps/worker/src/jobs/ledger-verify.ts"],
-    "packages/db/src/schedule.ts": ["apps/worker/src/jobs/import-poll.ts"],
+    "packages/db/src/schedule.ts": ["apps/worker/src/jobs/import-poll.ts", "apps/worker/src/jobs/connection-revoke.ts"],
     "packages/db/src/operator.ts": ["apps/worker/src/cli/user-invite.ts", "apps/worker/src/cli/user-reset-mfa.ts"],
     "packages/tenancy/src/operator-invitation.ts": ["apps/worker/src/cli/user-invite.ts"],
     "packages/tenancy/src/operator-reset.ts": ["apps/worker/src/cli/user-reset-mfa.ts"]
@@ -38,6 +38,8 @@
     "enter_job": ["packages/db/src/context.ts"],
     "job_schedule": ["packages/db/src/schedule.ts"],
     "mint_job_grant": ["packages/import/src/link.ts"],
+    "unlink_connection": ["packages/import/src/unlink.ts"],
+    "finish_unlink": ["packages/import/src/unlink.ts"],
     "enter_auth_session": ["packages/db/src/context.ts"],
     "provision_person": ["packages/tenancy/src/index.ts"],
     "purge_tx_identity": ["packages/db/src/jobs.ts"],

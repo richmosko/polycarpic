@@ -21,6 +21,10 @@
       "reason": "a sealed grant"
     },
     {
+      "table": "app.connection_request",
+      "reason": "the revoke queue; its outcome is the connection's state and the audit trail"
+    },
+    {
       "table": "app.entity_write_seq",
       "reason": "guard 4's own counter"
     }
@@ -144,7 +148,9 @@
       "provider",
       "source_type",
       "linked_by_user_id",
-      "link_health"
+      "link_health",
+      "state",
+      "unlinked_at"
     ],
     "public.raw_transaction": [
       "id",

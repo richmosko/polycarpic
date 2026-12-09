@@ -12,7 +12,9 @@ WITH logins AS (
   VALUES ('app.second_step_streak'), ('app.sign_in_record'), ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code')
 ), tbls_read(t) AS (
   -- POLY-137, POLY-169 R9: these tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
-  VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code')
+  VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code'),
+         -- POLY-194: the revoke queue; only poly_authz's definers touch it
+         ('app.connection_request')
 ), betterauth(t) AS (
   VALUES ('public."user"'), ('public.session'), ('public.account'), ('public.verification'),
          ('public.two_factor'), ('public.passkey')
@@ -30,7 +32,10 @@ WITH logins AS (
          ('public."user"', 'user_21_email_fixed'), ('public.two_factor', 'two_factor_84_codes_replaced'),
          ('public.account', 'account_80_password_changed'),
          -- POLY-169 (seceng, the architect's F3): the bound on a session's life, and the reset code's no-truncate guard
-         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate')
+         ('public.session', 'session_20_expiry_clamp'), ('app.reset_code', 'reset_code_no_truncate'),
+         -- POLY-194: the one-way state, its audit, the request's re-stamp audit and no-truncate guard
+         ('public.provider_connection', 'provider_connection_40_state'), ('public.provider_connection', 'provider_connection_51_audit_state'),
+         ('app.connection_request', 'connection_request_50_audit'), ('app.connection_request', 'connection_request_91_no_truncate')
 ), trig_fn(tbl, name, fn) AS (
   VALUES ('public.two_factor', 'two_factor_12_method_hold', 'app.guard_method_hold()'),
          ('public.passkey', 'passkey_12_method_hold', 'app.guard_method_hold()'),
@@ -53,6 +58,8 @@ WITH logins AS (
 ), def137(sig, owner, exec) AS (
   VALUES ('app.enter_job(text,uuid,uuid,bytea)', 'poly_authz', 'poly_worker'), ('app.job_schedule(text)', 'poly_authz', 'poly_worker'),
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app'), -- POLY-64 (seceng add1dc63)
+         -- POLY-194: a user's unlink, and the worker's finish
+         ('app.unlink_connection(uuid,uuid)', 'poly_authz', 'poly_app'), ('app.finish_unlink()', 'poly_authz', 'poly_worker'),
          ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
          ('app.claim_mail()', 'poly_govern', 'poly_worker'), ('app.arm_hold_cancel(uuid,bytea)', 'poly_govern', 'poly_worker'),
          ('app.mail_sent(uuid)', 'poly_govern', 'poly_worker'), ('app.mail_failed(uuid,integer)', 'poly_govern', 'poly_worker'),
@@ -97,7 +104,9 @@ WITH logins AS (
          ('app.chain_entry()', 'poly_journal'), ('app.journal_line_chain_guard()', 'poly_journal'),
          -- POLY-110: the write sequence's creator and its one bump
          ('app.create_write_seq()', 'poly_journal'), ('app.bump_write_seq()', 'poly_journal'),
-         ('app.refuse_open_export()', 'poly_govern')
+         ('app.refuse_open_export()', 'poly_govern'),
+         -- POLY-194: the connection's state audit and the re-stamp audit
+         ('app.audit_connection_state()', 'poly_govern'), ('app.audit_connection_request()', 'poly_govern')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
@@ -109,6 +118,8 @@ WITH logins AS (
          ('app.entity_invitations()'), ('app.my_notices()'),
          -- POLY-64 K33: the one definer poly_app calls to mint a job grant (RC13: a fresh step-up, kind session)
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)'),
+         -- POLY-194: the user's unlink
+         ('app.unlink_connection(uuid,uuid)'),
          -- POLY-166: the lock's four caller-bound definers
          ('app.my_locked_count()'), ('app.own_person_present()'), ('app.seat_locked_self(uuid)'), ('app.role_entities(text)'),
          -- POLY-110: the export's begin and complete, and the re-check
