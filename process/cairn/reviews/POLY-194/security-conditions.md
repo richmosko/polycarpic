@@ -68,6 +68,15 @@ States are `linked → unlinking → unlinked`, one-way.
 - **N32 Logs.** The route logs `connection.unlink_requested` with `entity_id` only (the ruling's form). The worker's `connection_revoke.target` error log goes through C-33's declared-field filter like `import_poll`'s; no field carries provider text, a URL or a credential.
 - **N33 Export.** As the ruling's §5: `state` and `unlinked_at` exported; `created_xid` and the sealed columns outside the list; `app.connection_request` excluded with its reason.
 
+- **N34 The unlinking re-read (form A, a bounded poll admitted by name).** The GET does extend the idle session: every `withSession` request enters `app.enter_session`, which slides the one-day idle expiry (0016, at most once a day). A re-read is therefore allowed only as a short tail behind a user action, never as a source that keeps a session alive by itself.
+  - **One module, one function.** The re-read lives in one browser file (frontend names it, for example `apps/web/src/lib/connections/unlink-reread.ts`). It uses `setTimeout`, never `setInterval`. It calls only `GET /api/v1/entities/{id}/connections`.
+  - **When it is armed.** Only from a user action: the page's mount (a navigation) or a 202 from the unlink DELETE. It is never armed from its own callback, from a data reload or from an `$effect` that its own GET result re-triggers.
+  - **The budget.** It runs at most every 5 s, for at most 120 s from the first arming in that mount, so at most 24 GETs. Arming it again while it is running keeps the original deadline. It stops when no connection is `unlinking`, on unmount, or at the deadline, whichever comes first. Once stopped, it re-arms only from a new user action.
+  - **`keepalive-source.test.ts`.** `setInterval` stays banned everywhere. The exemption for a request from a `setTimeout` callback names that one file by exact path; any other file with the same pattern is still a fault. A planted copy of the module at another path is red.
+  - **The cap, in a unit test with fake timers.** Armed with a connection that stays `unlinking`: 24 GETs at most, none after 120 s. A second arming at 60 s does not move the deadline. A GET answer that is still `unlinking` does not re-arm it. Unmount clears the pending timer. Each case asserts the GET count.
+  - **The e2e keepalive.** The 25-simulated-hour Playwright case gains a page that shows a connection stuck in `unlinking` (seeded). The test asserts no request after the first 120 s and the session refused after a day idle.
+  - Form B (no timer) also meets the security bar. Form A is ruled because its extension is bounded at 120 s per user action, against a one-day idle limit.
+
 ## 7. Against the ruling's open points
 
 - **S1 (job kind on the worker's import policies): not needed.** Under a `connection_revoke` marker the worker has the same scope `import_poll` had on the same connection minutes earlier, so the term would close no new reach. The guard that matters is N17: no poll enters after the unlink.
