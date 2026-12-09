@@ -18,7 +18,7 @@
   <div class="doc-meta">
     <span><strong>Owner:</strong> <code>architect</code> agent</span>
     <span><strong>Status:</strong> Approved</span>
-    <span><strong>Version:</strong> 1.50.1</span>
+    <span><strong>Version:</strong> 1.50.2</span>
     <span><strong>Last updated:</strong> 2026-12-09</span>
   </div>
 </header>
@@ -905,7 +905,7 @@ sequenceDiagram
         <li><code>no_head</code>.</li>
       </ul>
       It writes nothing.</li>
-    <li><strong>Limits.</strong> Two exports per account and six per address per minute; one per entity at a time; at most two per web process. Re-checks: ten per account per minute. All four numbers are unmeasured.</li>
+    <li><strong>Limits.</strong> Two exports per account and six per address per minute; one per entity at a time; one per web process, since a build at the 64 MiB cap peaks near 140 MiB and the staging web container holds 384 MiB. Re-checks: ten per account per minute. The rate numbers are unmeasured.</li>
   </ul>
 
   <h3 id="attachments">3.5 Attachments</h3>
@@ -1323,7 +1323,7 @@ flowchart TB
     <li><strong>Key custody:</strong> in plain terms, backups are locked with a key that never lives on the server, so stealing the server does not open them, and losing both offline copies of that key means the backups can never be opened. The age keypair is generated once at bootstrap, off the box. The public half is placed on the VPS (non-secret — it can only encrypt). The private half lives in the operator's password manager and a printed offline recovery copy per the runbook; it is <strong>never</strong> on the VPS, and is a wholly separate key from the credential keyring (§6.1/§6.4) — the two are never stored together, so a single compromised secret can't unwrap both live credentials and backup history. Rotation (new keypair) is a manual runbook step on suspected compromise; old backups stay readable under the old private key, which the runbook says to retain until its last covered backup expires.</li>
     <li><strong>RPO:</strong> ≤ 15 minutes via continuous, individually-encrypted WAL segment shipping; the nightly full dump is the tested fallback restore point (RPO 24h) if WAL replay is unavailable.</li>
     <li><strong>RTO:</strong> ≤ 4 hours for total loss of the VPS — provision a replacement box from the committed provisioning scripts (<code>hcloud</code> CLI and cloud-init, INFRA D-7), decrypt the latest base backup and WAL with the offline private key, restore, replay, redeploy the last tagged release image. ≤ 60 minutes for a bad-migration rollback that doesn't need a box rebuild, from the pre-migration backup (§8.1). That backup is encrypted to the offline key, so the restore runs from the operator's laptop, never on the box, and no plaintext dump is kept there (INFRA R-9). Per-target figures, including the home box's 1 day and the Vercel target's, are in INFRA §6.4.</li>
-    <li><strong>Restore drills:</strong> monthly (SECURITY C-73), scripted, and run <strong>off the prod VPS</strong> — the operator's own machine, or a throwaway scratch VPS spun up and destroyed for the drill — never a scratch compose project on the box itself: that would put the age private key on the VPS for the drill, which this section's own key-custody rule (§7.2 above) forbids outright, drill or not. Checked against a fixture query (trial balance sums to zero); logged as a runbook checklist item, not assumed to work from the backup job succeeding alone. The drill script also asserts the store credential cannot delete an existing object (C-73's second test, and the measurement the store bullet above is waiting on), and that the restored cluster carries the RLS roles from the globals artifact. On each restored copy it checks that every ledger guard trigger is armed (<code>ENABLE ALWAYS</code>), reading the schema-qualified list of 56 in one query, and it verifies every live entity's hash chain with the repository's verifier SQL, never the restored function (DR12). The drill is a GA gate (INFRA §6.7).</li>
+    <li><strong>Restore drills:</strong> monthly (SECURITY C-73), scripted, and run <strong>off the prod VPS</strong> — the operator's own machine, or a throwaway scratch VPS spun up and destroyed for the drill — never a scratch compose project on the box itself: that would put the age private key on the VPS for the drill, which this section's own key-custody rule (§7.2 above) forbids outright, drill or not. Checked against a fixture query (trial balance sums to zero); logged as a runbook checklist item, not assumed to work from the backup job succeeding alone. The drill script also asserts the store credential cannot delete an existing object (C-73's second test, and the measurement the store bullet above is waiting on), and that the restored cluster carries the RLS roles from the globals artifact. On each restored copy it checks that every ledger guard trigger is armed (<code>ENABLE ALWAYS</code>), reading the schema-qualified list of 100 in one query, and it verifies every live entity's hash chain with the repository's verifier SQL, never the restored function (DR12). The drill is a GA gate (INFRA §6.7).</li>
   </ul>
 
   <h3 id="sizing">7.3 Sizing</h3>
