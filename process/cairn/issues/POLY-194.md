@@ -1,7 +1,7 @@
 ---
 id: POLY-194
 title: Connection management
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-64]
@@ -45,3 +45,7 @@ From POLY-201 (2026-12-09). (1) Criterion moved here: staging is populated by li
 ### @team-lead — 2026-12-09
 
 From POLY-201 (2026-12-09), added: `linkFake` takes no provider argument yet; this issue adds it with the route change (insert the named adapter's accounts, carry the same id in the seal binding) and tests it through the route.
+
+### @team-lead — 2026-12-09
+
+Feature started. Branch: `feature/poly-194-connection-management`. Full tier (architect and seceng), design first (ux-designer). The Principal granted the drive on 2026-12-09 with the lead deciding in-loop questions on its recommendations; risk acceptances stay the Principal's.
