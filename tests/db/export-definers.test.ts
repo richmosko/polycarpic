@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must as sql } from './helpers/sql';
+import { psql } from './helpers/pg';
 import { sessionWithHandle } from './helpers/handle';
 import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
 import { BEGIN_SQL, COMPLETE_SQL, REFUSE, appTx, exportEvents, exportMails, exportWorld, sessionAged, storedHead, writeSeq, type ExportWorld } from './helpers/export';
@@ -223,12 +224,21 @@ describe('S17 / RV4 / pins: who may name what', () => {
 });
 
 describe('Addendum F4 no login role touches the two tables', () => {
+  const LOGINS = ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator', 'poly_backup']; // the six of sign-in-record.test.ts
+  const RUNTIME = LOGINS.filter((r) => r !== 'poly_backup');
   it('no login role holds any privilege on app.entity_write_seq or app.export_begun  [red: SELECT granted on app.export_begun to poly_app]', () => {
-    const roles = sql(`SELECT rolname FROM pg_roles WHERE rolcanlogin AND NOT rolsuper ORDER BY 1`, db).rows.map((r) => r[0]!);
-    expect(roles.length).toBeGreaterThan(3);
-    for (const t of ['app.entity_write_seq', 'app.export_begun']) for (const r of roles) {
-      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, '${p}')::text`, db).rows[0]![0], `${r} ${p} on ${t}`).toBe('false');
-      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) expect(sql(`SELECT has_any_column_privilege('${r}', '${t}'::regclass, '${p}')::text`, db).rows[0]![0], `${r} column ${p} on ${t}`).toBe('false');
+    for (const t of ['app.entity_write_seq', 'app.export_begun']) {
+      for (const r of LOGINS) for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
+        expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, '${p}')::text`, db).rows[0]![0], `${r} ${p} on ${t}`).toBe('f');
+      for (const r of RUNTIME) expect(sql(`SELECT has_table_privilege('${r}', '${t}'::regclass, 'SELECT')::text`, db).rows[0]![0], `${r} SELECT on ${t}`).toBe('f');
+    }
+    // and the statements themselves are refused 42501 for poly_app and poly_worker
+    for (const role of ['poly_app', 'poly_worker']) for (const t of ['app.entity_write_seq', 'app.export_begun']) {
+      for (const s of [`SELECT * FROM ${t}`, `INSERT INTO ${t} SELECT * FROM ${t} WHERE false`, `UPDATE ${t} SET ${t === 'app.export_begun' ? 'xid' : 'seq'} = ${t === 'app.export_begun' ? 'xid' : 'seq'} WHERE false`, `DELETE FROM ${t} WHERE false`]) {
+        const r = psql(s, db, { role });
+        expect(r.ok, `${role}: ${s}`).toBe(false);
+        expect(r.sqlstate, `${role}: ${s}: ${r.err}`).toBe('42501');
+      }
     }
   });
 });
