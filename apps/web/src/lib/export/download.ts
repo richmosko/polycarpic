@@ -97,7 +97,7 @@ export async function downloadExport(
   const doFetch = o.fetchFn ?? fetch;
   let res: Response;
   try {
-    res = await doFetch(`/api/v1/entities/${encodeURIComponent(entityId)}/export`, { method: 'POST', credentials: 'same-origin', signal: o.signal });
+    res = await doFetch(`/api/v1/entities/${encodeURIComponent(entityId)}/export`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}', signal: o.signal });
   } catch {
     throw new ExportError(o.signal.aborted ? 'dropped' : 'failed');
   }

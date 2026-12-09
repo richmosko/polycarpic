@@ -1,6 +1,6 @@
 import { listMyEntities, mySecondStep } from '@poly/auth/web';
 import { withSession } from '@poly/db';
-import { exportCounts, head, lastExport } from '@poly/ledger';
+import { exportPage } from '@poly/ledger';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -19,22 +19,21 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
   const [own, step, reads] = await Promise.all([
     listMyEntities(handle),
     mySecondStep(handle),
-    withSession(handle, async (tx) => ({ counts: await exportCounts(tx, id), receipt: await lastExport(tx, id), head: await head(tx, id) })),
+    withSession(handle, (tx) => exportPage(tx, id)),
   ]);
   const name = own.find((e) => e.id === id)?.name ?? entry.name;
   const { secondStep: s } = step;
-  const by = (table: string) => reads.counts.byTable[table] ?? 0;
   return {
     entity: { id, label: entry.name, name },
-    counts: { accounts: by('public.ledger_account'), journalEntries: by('public.journal_entry'), rawImports: by('public.raw_transaction'), drafts: by('public.draft'), total: reads.counts.total },
-    receipt: reads.receipt
+    counts: reads.card,
+    receipt: reads.lastExport
       ? {
-          at: reads.receipt.at,
-          actorUserId: reads.receipt.actorUserId,
-          fileName: reads.receipt.fileName,
-          sha256: reads.receipt.sha256,
-          bytes: reads.receipt.bytes,
-          head: reads.receipt.head ? { number: reads.receipt.head.journalNumber, hash: reads.receipt.head.entryHash, alg: reads.receipt.head.algVersion } : null,
+          at: reads.lastExport.at,
+          actorUserId: reads.lastExport.actorUserId,
+          fileName: reads.lastExport.fileName,
+          sha256: reads.lastExport.sha256,
+          bytes: reads.lastExport.bytes,
+          head: reads.lastExport.head ? { number: reads.lastExport.head.journalNumber, hash: reads.lastExport.head.entryHash, alg: reads.lastExport.head.algVersion } : null,
         }
       : null,
     /** The ledger's current entry number, for "entries posted since"; null with nothing posted. */
