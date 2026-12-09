@@ -17,3 +17,19 @@ ga: false
 **Hash chain (Principal, 2026-11-07):** the per-entity ledger hash chain and its weekly verifier ship with the ledger (SECURITY C-24, docs/ARCH §3.2.9); its issue is POLY-109, and the export that carries the head is POLY-110.
 
 **From POLY-M1 (regroup of 2026-11-25):** POLY-166 (per-entity second-step lock; designed in POLY-91's ruling, built here before POLY-110 makes shared entities common). POLY-63 is blocked by POLY-133 (the shell's entity selector, POLY-M1). POLY-107 needs only done issues, so this milestone can start before POLY-M1 closes.
+
+**Loop tiers for the open issues (proposed 2026-12-09; `process/WORKFLOW.md` → Loop tiers).** The lead confirms each tier with the Principal at that loop's start.
+
+| Issue | Tier | Reviewer(s) | Why |
+|---|---|---|---|
+| POLY-65 Categorization and tax tagging | Full | architect, seceng | New ledger columns and posting rules, a tax wrapper on accounts, and three tax questions the ruling must bring to the Principal |
+| POLY-194 Connection management | Full | architect, seceng | Job grants, the permission matrix, sealed columns and the unlink path |
+| POLY-193 Link health and notifications | Full | architect, seceng | A new per-recipient table under row-level security, audit events and email |
+| POLY-198 Members list for every member | Full | architect, seceng | Reverses a rule SECURITY states (§4.2.1, C-15); small build |
+| POLY-189 + POLY-190 Ledger and drill follow-ups | Full | architect, seceng | One folded loop: triggers, timeouts and guards on ledger tables, and the drill's checks that read them |
+| POLY-63 Per-entity dashboard and search | Standard | seceng | Reads behind guards already built; the first page of an entity's data (404, never 403) |
+| POLY-192 Custodial account create control | Standard | seceng | A control over an API that exists; the R-41 decision is the Principal's |
+| POLY-201 Persona profiles and persona 1 | Standard | architect | Test-data generator; no guarded path changes |
+| POLY-200 + POLY-185 MFA-lock and web follow-ups | Standard | seceng | One folded loop: a notice, two measurements and three tidy-ups; rises to Full if `app.has_role` changes |
+
+Order notes: POLY-193 builds the notification list that the notices on POLY-200, POLY-189 (chain break) and POLY-198 (member added or removed) use, so it runs before them. POLY-201's staging criterion needs POLY-194. POLY-63 runs after POLY-65 and reads best after POLY-201.
