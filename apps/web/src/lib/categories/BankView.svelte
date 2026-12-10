@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import Icon from '../shell/Icon.svelte';
   import { withEntity } from '../shell/shell-data';
-  import { keyOf, MAP_CAP, putMapping, type BankItem, type BankList } from './bank';
+  import { keyOf, MAP_CAP, putMapping, versionFor, type BankItem, type BankList } from './bank';
   import { BANK_COPY as B, CAT_COPY as C } from './copy';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
 
@@ -24,12 +24,11 @@
     void list;
     fresh = {};
   });
-  const versionOf = (it: BankItem, k: string): number | undefined => (k in fresh ? (fresh[k] ?? undefined) : it.map?.mapVersion);
 
   async function choose(it: BankItem, accountId: string | null) {
     const k = keyOf(it);
     rowState[k] = { busy: true };
-    const v = versionOf(it, k);
+    const v = versionFor(it, fresh);
     const a = await putMapping(entity.id, { provider: it.provider, providerCategory: it.providerCategory, accountId, ...(v !== undefined ? { mapVersion: v } : {}) });
     if (a.kind === 'sign-in') return location.assign('/sign-in');
     if (a.kind === 'saved') fresh[k] = a.mapVersion;

@@ -40,3 +40,9 @@ export async function putMapping(
     return { kind: 'failed', noAnswer: true };
   }
 }
+
+/** The version a save of this row must send: the one the row's last save answered with while the re-read list has not arrived (`null` after a clear: no map), else the listed map's. */
+export const versionFor = (it: BankItem, answered: Record<string, number | null>): number | undefined => {
+  const k = keyOf(it);
+  return k in answered ? (answered[k] ?? undefined) : it.map?.mapVersion;
+};
