@@ -50,13 +50,19 @@ function shownLine(r: ReviewRow): ManagerLine {
     return { accountId, side, amount, memo };
   }
   const n = cents(r.amount);
-  return { accountId: r.proposal.kind === 'rule' ? r.proposal.accountId : null, side: opposite(r.amount), amount: decimal(n < 0n ? -n : n), memo: null };
+  return { accountId: r.proposal.kind === 'rule' || r.proposal.kind === 'provider_category' ? r.proposal.accountId : null, side: opposite(r.amount), amount: decimal(n < 0n ? -n : n), memo: null };
 }
 
 /** What the person saw of a ready row: the rule or the saved line that fills it (D36). */
 export function selectedRow(r: ReviewRow) {
   const p = r.proposal;
-  const basis = p.kind === 'rule' ? { kind: 'rule' as const, ruleId: p.ruleId, ruleVersion: p.ruleVersion, accountId: p.accountId } : { kind: 'saved' as const, line: shownLine(r) };
+  // A bank-suggested row sends the mapping it showed (S27): the server answers `changed` when the mapping, a rule or the account moved since.
+  const basis =
+    p.kind === 'rule'
+      ? { kind: 'rule' as const, ruleId: p.ruleId, ruleVersion: p.ruleVersion, accountId: p.accountId }
+      : p.kind === 'provider_category'
+        ? { kind: 'provider_category' as const, mapId: p.mapId, mapVersion: p.mapVersion, accountId: p.accountId }
+        : { kind: 'saved' as const, line: shownLine(r) };
   return { ...seen(r), basis };
 }
 

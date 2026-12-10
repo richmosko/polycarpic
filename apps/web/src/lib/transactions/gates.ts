@@ -2,6 +2,7 @@
 import { CHECK_TEXT, evaluate, PASS_TEXT, type CheckInput, type Gate as GateId } from '@poly/posting/checks';
 import { lineCents, managerLines, type EditLine } from './edit';
 import type { Refusal } from './refusals';
+import { cents, money } from './money';
 import type { PostableAccount, ReviewRow } from './types';
 
 export type Gate = { gate: GateId; pass: boolean; label: string; fix: string | null; /** Line numbers whose account control it marks. */ lines: number[] };
@@ -51,7 +52,11 @@ const listed = (n: number[]) => (n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.s
 export function postHint({ rows, lines, gates, ticked }: { rows: ReviewRow[]; lines: EditLine[]; gates: Gate[]; ticked: boolean }): string {
   const failing = (id: GateId) => gates.find((g) => g.gate === id && !g.pass);
   const missing = lines.flatMap((l, i) => (l.account === '' ? [rows.length + i + 1] : []));
-  if (missing.length) return missing.length === 1 ? `Choose an account for line ${missing[0]} to post.` : `Choose an account for lines ${listed(missing)} to post.`;
+  if (missing.length === 1 && rows.length === 1) {
+    const a = cents(rows[0]!.amount);
+    return `Line ${missing[0]} needs a category. Choose what this ${money(a < 0n ? -a : a)} was for.`;
+  }
+  if (missing.length) return missing.length === 1 ? `Line ${missing[0]} needs a category to post.` : `Lines ${listed(missing)} need a category to post.`;
   if (failing('G1')) return 'Debits and credits must match to post.';
   if (rows.some((r) => /^0(\.0+)?$/.test(r.amount))) return '$0.00 from the bank, so it can’t be posted.';
   const first = gates.find((g) => !g.pass);

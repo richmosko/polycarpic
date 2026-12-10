@@ -5,6 +5,7 @@
   import AcctPath from './AcctPath.svelte';
   import { badAmount, emptyLine, MAX_LINES, totals, type EditLine } from './edit';
   import { cents, money } from './money';
+  import CategoryPicker, { type PickerItem } from '../categories/CategoryPicker.svelte';
   import type { PostableAccount, ReviewRow } from './types';
 
   let {
@@ -56,6 +57,13 @@
     lines = lines.filter((_, at) => at !== i);
     void focusLine(Math.max(i - 1, 0));
   }
+  /** A category's name is its path's last segment; the rest is the group path the picker shows under it. */
+  const pickItems = $derived<PickerItem[]>(
+    accounts.map((a) => {
+      const parts = a.path.split(' › ');
+      return { id: a.id, number: a.number, name: parts.at(-1) ?? a.path, path: parts.slice(0, -1).join(' › ') || undefined, tag: a.taxTag };
+    }),
+  );
 </script>
 
 <span class="eyebrow cl-eyebrow" id="ml-title">Lines</span>
@@ -87,17 +95,16 @@
         <span role="cell" class="ml-label">Line {n}</span>
         {#if editable}
           <span role="cell" class="ml-acct" data-label="Account">
-            <select
-              class="select ml-select"
-              aria-label="Account, line {n}"
-              aria-invalid={invalid.includes(n) ? 'true' : undefined}
-              aria-describedby={invalid.includes(n) ? fixId : undefined}
+            <CategoryPicker
+              id="ml-acct-{n}"
+              label="Account, line {n}"
+              items={pickItems}
+              value={line.account === '' ? null : line.account}
+              onchoose={(id) => (line.account = id ?? '')}
               disabled={locked}
-              bind:value={line.account}
-            >
-              <option value="">Choose an account…</option>
-              {#each accounts as a (a.id)}<option value={a.id}>{a.path}</option>{/each}
-            </select>
+              invalid={invalid.includes(n)}
+              describedby={invalid.includes(n) ? fixId : undefined}
+            />
           </span>
           <span role="cell" class="ml-memo" data-label="Line memo">
             <input class="input ml-input" aria-label="Line memo, line {n}" placeholder="Optional" disabled={locked} bind:value={line.memo} />
@@ -130,7 +137,7 @@
             {/if}
           </span>
         {:else}
-          <span role="cell" class="ml-acct">{#if paths.get(line.account)}<AcctPath path={paths.get(line.account)!} />{:else}<span class="draft-missing">No account yet</span>{/if}</span>
+          <span role="cell" class="ml-acct">{#if paths.get(line.account)}<AcctPath path={paths.get(line.account)!} />{:else}<span class="draft-missing">No category yet</span>{/if}</span>
           <span role="cell" class="ml-memo">{line.memo}</span>
           <span role="cell" class="ml-num" data-label="Debit">{line.debit ? `$${line.debit}` : ''}</span>
           <span role="cell" class="ml-num" data-label="Credit">{line.credit ? `$${line.credit}` : ''}</span>

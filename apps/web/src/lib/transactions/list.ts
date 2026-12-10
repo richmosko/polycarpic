@@ -1,4 +1,5 @@
 // What the For review list shows and allows, from the rows alone (DESIGN § Reviewing and posting imported drafts).
+import { tagName } from '../categories/copy';
 import { shortDate } from './format';
 import { cents, money, signed } from './money';
 import type { PostedRow, ReviewRow, RuleRef, Side } from './types';
@@ -80,6 +81,12 @@ export function cannotPost(row: ReviewRow, entity: string): string | null {
 export function postedPath(row: PostedRow): string | null {
   const [first] = row.lines;
   return first && row.lines.every((l) => l.accountId === first.accountId) ? first.path : null;
+}
+
+/** The tax treatments a Posted row shows under its category: the one line's, or a split's joined by " · ". Empty for an account that is not a category. */
+export function postedTags(row: PostedRow): string[] {
+  const names = row.lines.flatMap((l) => (l.taxTag ? [tagName(l.taxTag) ?? l.taxTag] : []));
+  return [...new Set(names)];
 }
 
 /** The line under a split, or under a saved line that doesn't balance. A viewer is told the fact, never what to do about it. */

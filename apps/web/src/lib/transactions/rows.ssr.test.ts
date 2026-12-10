@@ -67,12 +67,15 @@ describe('what a viewer is not told to do', () => {
       expect(viewer).not.toContain('A split posts from Review');
     }
   });
-  it('no rule matched: only the manager is told to choose  [red if: the viewer is told, or loses the fact]', () => {
-    const bare: ReviewRow = { ...split, draftVersion: 0, proposal: { kind: 'none' } };
-    expect(rowText(bare, true)).toContain('No rule matched. Choose one when you review.');
-    const viewer = rowText(bare, false);
-    expect(viewer).toContain('No rule matched.');
-    expect(viewer).not.toContain('Choose one');
+  it('no suggestion: every role reads "No category yet" and why, by whether the bank sent a category  [red if: the reason is dropped, or says the bank sent none when it did]', () => {
+    const bare: ReviewRow = { ...split, draftVersion: 0, proposal: { kind: 'none' }, bankCategory: null };
+    for (const manager of [true, false]) {
+      const t = rowText(bare, manager);
+      expect(t).toContain('No category yet');
+      expect(t).toContain('No suggestion: no rule for this payee, and the bank sent no category.');
+    }
+    const unmapped: ReviewRow = { ...bare, bankCategory: { text: 'General merchandise', mapped: false } };
+    expect(rowText(unmapped, true)).toContain('No suggestion: no rule for this payee, and the bank’s category isn’t mapped yet.');
   });
   it('no imports yet: the manager reviews and posts, the viewer reads who does and gets no button  [red if: a viewer reads "You review"]', () => {
     const empty: ReviewData = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: false, accounts: [] };

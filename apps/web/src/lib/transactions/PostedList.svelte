@@ -3,7 +3,7 @@
   import Icon from '../shell/Icon.svelte';
   import AcctPath from './AcctPath.svelte';
   import { shortDate, sourceLine } from './format';
-  import { postedPath } from './list';
+  import { postedPath, postedTags } from './list';
   import { cents, signed } from './money';
   import { journalId } from './requests';
   import type { PostedBy, PostedRow } from './types';
@@ -14,7 +14,7 @@
 
 <div class="posted-list" role="table" aria-label="Posted transactions" tabindex="-1">
   <div class="posted-row posted-head" role="row">
-    <span role="columnheader">Date</span><span role="columnheader">Payee</span><span role="columnheader">Account</span><span role="columnheader">Posted by</span><span
+    <span role="columnheader">Date</span><span role="columnheader">Payee</span><span role="columnheader">Category</span><span role="columnheader">Posted by</span><span
       role="columnheader">Journal ID</span
     ><span role="columnheader" class="posted-amt">Amount</span>
   </div>
@@ -30,6 +30,7 @@
         {:else}
           <span class="acct-path"><span class="acct-leaf">Split · {row.lines.length} lines</span></span>
         {/if}
+        {#if postedTags(row).length}<span class="row-meta acct-tag-line">{postedTags(row).join(' · ')}</span>{/if}
       </span>
       <span role="cell" class="posted-who">{who(row.postedBy)}</span>
       <span role="cell" class="posted-jid mono">{journalId(row.journalNumber)}</span>

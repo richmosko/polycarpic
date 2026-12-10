@@ -17,6 +17,8 @@
     placeholder = PICKER_COPY.placeholder,
     clearLabel,
     disabled = false,
+    invalid = false,
+    describedby,
     id,
   }: {
     items: readonly PickerItem[];
@@ -27,6 +29,8 @@
     /** When given, the list opens with this option, which chooses nothing ("Not mapped: suggest nothing"). */
     clearLabel?: string;
     disabled?: boolean;
+    invalid?: boolean;
+    describedby?: string;
     id: string;
   } = $props();
 
@@ -80,6 +84,8 @@
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-label={label}
+    data-invalid={invalid ? 'true' : undefined}
+    aria-describedby={describedby}
     onclick={() => (open ? close(false) : show())}
     class="border-input bg-card focus-visible:ring-ring flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
   >
