@@ -14,7 +14,7 @@ export type { GroupKey };
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 /** The database's character class for stored names (ledger_account_name_text_check), plus the C0/C1 controls. */
-const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/u;
+const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
 const FOUR = /^[1-7][0-9]{3}$/;
 /** Accounts the system posts to by key: nothing is added under them (R5). */
 const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain'];
