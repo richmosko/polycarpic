@@ -52,3 +52,7 @@ From POLY-65's close: seceng's count query for untagged accounts under category 
 ### @team-lead — 2026-12-10
 
 Feature started. Branch: `feature/poly-210-manual-accounts-anywhere`. First stage is the inventory only (architect, read-only); the ruling waits for the Principal's decisions, the estimate, and the staging read-back of POLY-65's migration with seceng's count query.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q1): manual journal entries are not built in POLY-210. They get their own Full loop straight after POLY-210, ahead of POLY-63. POLY-210 ships hand-added accounts that stay at zero until that loop lands; the lead files the issue with the other filed-not-built items.
