@@ -1,11 +1,8 @@
 // Bank categories (ruling Addendum 4 (B)): the wire shapes and the one PUT. Browser-safe. Bank-supplied text is plain text only, never markup.
-export type BankItem = {
-  provider: string;
-  providerCategory: string;
-  waiting: number;
-  map: { mapId: string; mapVersion: number; account: { id: string; number: string; path: string; taxTag: string | null } } | null;
-};
-export type BankList = { items: BankItem[]; canEdit: boolean };
+import type { ProviderCategoryItem, ProviderCategoryList } from '@poly/ledger/chart';
+
+export type BankItem = ProviderCategoryItem;
+export type BankList = ProviderCategoryList;
 
 export type MapAnswer =
   | { kind: 'saved'; mapId: string; mapVersion: number }

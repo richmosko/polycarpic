@@ -10,7 +10,7 @@ import type { PostedRow, ReviewData, ReviewRow } from './types';
 
 const text = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const source = { custodialAccountId: 'c1', accountName: 'Primary Checking', institution: 'Bank Y', provider: 'plaid', accountType: 'checking' as const };
-const line = (accountId: string, path: string, amount: string) => ({ side: 'debit' as const, accountId, path, amount, memo: null });
+const line = (accountId: string, path: string, amount: string) => ({ side: 'debit' as const, accountId, path, amount, memo: null, number: '7250', taxTag: null });
 const expenses = (amount: string) => line('exp', 'Expenses', amount);
 const income = (amount: string) => line('inc', 'Income', amount);
 
@@ -37,7 +37,7 @@ describe('Posted: the account column', () => {
 const split: ReviewRow = {
   rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
   lockedAccount: { accountId: 'cash', path: 'Assets › Cash and cash equivalents › Bank Y checking' }, memo: null, draftVersion: 2, rule: null,
-  proposal: { kind: 'saved', draftVersion: 2, lines: [expenses('80.00'), expenses('4.20')] }, ready: false, blocked: null,
+  proposal: { kind: 'saved', draftVersion: 2, lines: [expenses('80.00'), expenses('4.20')] }, ready: false, blocked: null, bankCategory: null,
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },
 };
 const nothing = () => {};

@@ -18,7 +18,7 @@ export type GateInput = {
 const BAD_AMOUNT = 'Enter an amount above $0.00, in dollars and cents.';
 
 const checkRows = (rows: ReviewRow[]): CheckInput['rows'] =>
-  rows.map((r) => ({ amount: r.amount, currency: r.currency, postedDate: r.postedDate, posted: false, mapped: r.blocked !== 'unmapped_account', bankAccountId: r.lockedAccount?.accountId ?? null }));
+  rows.map((r) => ({ amount: r.amount, currency: r.currency, postedDate: r.postedDate, posted: false, blocked: r.blocked, bankAccountId: r.lockedAccount?.accountId ?? null }));
 
 export function gatesFor({ rows, lines, accounts, entity, role, refusal }: GateInput): Gate[] {
   const sent = managerLines(lines);

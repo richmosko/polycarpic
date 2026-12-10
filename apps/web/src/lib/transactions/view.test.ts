@@ -9,7 +9,7 @@ import { refusalOf } from './refusals';
 import { postInline, type Answer } from './requests';
 import type { PostedRow, ReviewRow } from './types';
 
-const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses' };
+const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses', number: '7250', taxTag: null };
 const ref = { ...rule, pattern: 'office supply co.', displayName: 'Office Supply Co.' };
 const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   rawTransactionId: 'a',
@@ -25,10 +25,11 @@ const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   proposal: { kind: 'rule', ...rule },
   ready: true,
   blocked: null,
+  bankCategory: null,
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },
   ...over,
 });
-const line = (side: 'debit' | 'credit', amount: string, accountId: string | null = 'exp') => ({ side, amount, accountId, memo: null, path: 'Expenses' });
+const line = (side: 'debit' | 'credit', amount: string, accountId: string | null = 'exp') => ({ side, amount, accountId, memo: null, path: 'Expenses', number: '7250', taxTag: null });
 const saved = (...lines: ReturnType<typeof line>[]): Partial<ReviewRow> => ({ proposal: { kind: 'saved', draftVersion: 2, lines } });
 
 describe('which rows post from the list', () => {
@@ -108,7 +109,7 @@ describe('grouping', () => {
 });
 
 describe('the dialog', () => {
-  const gates = (rows: ReviewRow[], lines = openingLines(rows)) => gatesFor({ rows, lines, accounts: [{ id: 'exp', number: '5', path: 'Expenses', class: 'expense' }], entity: 'Family Trust', role: 'manager', refusal: null });
+  const gates = (rows: ReviewRow[], lines = openingLines(rows)) => gatesFor({ rows, lines, accounts: [{ id: 'exp', number: '5', path: 'Expenses', class: 'expense', taxTag: null }], entity: 'Family Trust', role: 'manager', refusal: null });
   it('a rule row opens passing all six  [red if: the opening line is on the wrong side]', () => {
     expect(gates([row()]).map((g) => g.pass)).toEqual([true, true, true, true, true, true]);
   });

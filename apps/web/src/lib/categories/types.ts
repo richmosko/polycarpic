@@ -1,29 +1,10 @@
-// The chart and category screens' data, to ruling Addendum 7 (a). Browser-safe: types only. Replaced by `@poly/ledger/chart` once it lands.
+// The chart and category screens' data: the wire types are `@poly/ledger/chart`'s (ruling Addendum 7 (a)); the screens' row adds what the tree decides.
 
-/** The group a category sits in (ruling §4). */
-export type GroupKey = 'income' | 'investment_expense' | 'deductible_expense' | 'living_expense';
+import type { ChartRow, ChartTree, GroupKey, TaxTagRow } from '@poly/ledger/chart';
 
-export type Custodial = { id: string; name: string; institution: string; accountType: string; numberLast4: string | null };
-
-/** The wire shape: every account of the entity, roots included, flat in number order. */
-export type ChartRow = {
-  id: string;
-  number: string;
-  name: string;
-  parentId: string | null;
-  depth: number;
-  class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
-  group: GroupKey | null;
-  taxTag: string | null;
-  natureClass: string | null;
-  custodial: Custodial | null;
-  postable: boolean;
-  canParent: boolean;
-  canRename: boolean;
-};
-
-export type TaxTag = { code: string; chartGroup: string };
-export type ChartTreeDTO = { accounts: ChartRow[]; tags: TaxTag[]; canEdit: boolean };
+export type { ChartRow, GroupKey };
+export type ChartTreeDTO = ChartTree;
+export type TaxTag = TaxTagRow;
 
 /** The screens' row: the wire row plus what the tree decides from it. */
 export type CategoryAccount = Omit<ChartRow, 'group'> & {

@@ -9,7 +9,7 @@ export const PART_SIZE = 100;
 export const opposite = (amount: string): Side => (cents(amount) > 0n ? 'credit' : 'debit');
 
 /** Why a row cannot post from the list, or null when it passes every check with one line of the manager's. */
-export type NotReady = 'zero' | 'unmapped' | 'unsupported' | 'currency' | 'split' | 'split_unbalanced' | 'no_account' | 'unbalanced' | 'unknown' | null;
+export type NotReady = 'zero' | 'unmapped' | 'card_missing' | 'unsupported' | 'currency' | 'split' | 'split_unbalanced' | 'no_account' | 'unbalanced' | 'unknown' | null;
 
 /** The signed difference debits − credits, in cents, of the bank line and the saved lines. */
 export function difference(row: ReviewRow): bigint {
@@ -18,12 +18,12 @@ export function difference(row: ReviewRow): bigint {
 }
 
 export function notReady(row: ReviewRow): NotReady {
-  if (row.blocked !== null) return row.blocked === 'unmapped_account' ? 'unmapped' : row.blocked === 'unsupported_account' ? 'unsupported' : 'unknown';
+  if (row.blocked !== null) return row.blocked === 'unmapped_account' ? 'unmapped' : row.blocked === 'card_account_missing' ? 'card_missing' : row.blocked === 'unsupported_account' ? 'unsupported' : 'unknown';
   if (row.currency !== 'USD') return 'currency';
   if (cents(row.amount) === 0n) return 'zero';
   const p = row.proposal;
   const held = row.ready ? null : 'unknown';
-  if (p.kind === 'rule') return held;
+  if (p.kind === 'rule' || p.kind === 'provider_category') return held;
   if (p.kind === 'none') return 'no_account';
   if (p.lines.length > 1) return difference(row) === 0n ? 'split' : 'split_unbalanced';
   const [line] = p.lines;
@@ -37,7 +37,7 @@ export const openLabel = (row: ReviewRow, verb: 'Review' | 'View') => `${verb} $
 
 /** The one account a ready row posts to. */
 export function readyPath(row: ReviewRow): string {
-  if (row.proposal.kind === 'rule') return row.proposal.path;
+  if (row.proposal.kind === 'rule' || row.proposal.kind === 'provider_category') return row.proposal.path;
   if (row.proposal.kind === 'saved') return row.proposal.lines[0]?.path ?? '';
   return '';
 }
@@ -61,6 +61,8 @@ export function cannotPost(row: ReviewRow, entity: string): string | null {
       return '$0.00 from the bank, so it can’t be posted.';
     case 'unmapped':
       return `${row.source.accountName} isn’t linked to an account in ${entity}’s books yet, so it can’t be posted.`;
+    case 'card_missing':
+      return `${row.source.accountName} — ${row.source.institution} has no liability account in ${entity}’s books, so it can’t be posted.`;
     case 'unsupported': {
       const kind = unsupportedKind(row);
       return kind ? `From ${kind}, so it can’t be posted here.` : 'Can’t be posted yet.';
@@ -105,6 +107,8 @@ function skipClause(row: ReviewRow): string {
       return `${row.payee} is out of balance`;
     case 'unmapped':
       return `${row.payee} isn’t linked to the books yet`;
+    case 'card_missing':
+      return `${row.payee} is from a card with no liability account`;
     case 'unsupported': {
       const kind = unsupportedKind(row);
       return kind ? `${row.payee} is from ${kind}` : `${row.payee} can’t be posted yet`;

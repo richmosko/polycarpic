@@ -1,7 +1,8 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import TxnSubnav from '../../lib/categories/TxnSubnav.svelte';
+  import SectionNav from '../../lib/connections/SectionNav.svelte';
+  import { TXN_SECTIONS } from '../../lib/categories/sections';
   import TransactionsView from '../../lib/transactions/TransactionsView.svelte';
   import type { ReviewData } from '../../lib/transactions/types';
 
@@ -49,7 +50,7 @@
 
 <svelte:head><title>Transactions · Polycarpic</title></svelte:head>
 
-<TxnSubnav />
+<SectionNav label="Transactions" sections={TXN_SECTIONS} />
 
 {#key data.entityId}
   <TransactionsView data={current} entityId={data.entityId ?? ''} entity={data.entityName} role={data.role} {reload} failed={failedFor !== null && failedFor === data.entityId} />
