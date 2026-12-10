@@ -542,3 +542,8 @@ Every field the designer listed (all accounts; class, number, name, parent; the 
 - `PUT …/provider-categories` with an `accountId` that is the entity's but cannot take postings answers `422 { code: 'bad_account' }` and writes no map row and no audit event. That covers a root, a group, a nature parent, 7990, and any account that is not a category.
 - An `accountId` that is not the entity's account, or does not exist, answers `404 { code: 'not_found' }`, as on the category routes.
 - The check runs in the same transaction as the write, and a test asserts the status and code for a group root (5000), for 7990, and for an asset account.
+
+## Addendum 10: persona 1's transfers and card payments carry a bank category
+
+- §7 names a category for spend, recurring and one-off rows only, and is silent on transfers and card payments. A real feed sends one on them too (for example `TRANSFER_OUT`, `TRANSFER_IN`, `LOAN_PAYMENTS_CREDIT_CARD_PAYMENT`), so persona 1 models that: every transfer leg and card payment carries an upper-case transfer or payment code, one per persona id.
+- The build at 644a481f stands. qa's `persona-category.test.ts` changes to assert a code on those rows too, and fake.ts twin rows still carry none.
