@@ -850,6 +850,11 @@ Footer: Cancel, **Make inactive**; while saving "Saving…" disabled. Success: t
 
 **An inactive account in the chart.** It keeps its place in number order. Its number and name are in muted ink, followed by a muted badge **Inactive** whose tooltip is "Takes no new entries and is left out of the account lists. It stays in reports, its register and exports." A category keeps its tax treatment badge. Viewers see the same row with no menu. It is absent from every picker: Under, the review dialog's account line and Bank categories. A reversal of an old entry can leave an inactive asset, liability or equity account holding a balance; it stays inactive.
 
+**Why a rule or a mapping went quiet.** A rule or a bank's category that points to an inactive account suggests nothing, and each place that would have shown the suggestion says why:
+- Bank categories (`rules.html#bank-inactive`): the row keeps showing the account with its Inactive badge, and under the picker, in muted ink, "<number> <name> is inactive, so this suggests nothing. Choose another category, or make it active on the Chart of accounts." (Chart of accounts a link).
+- For review, when nothing else suggests a category (`import-review.html#suggest-inactive`): in the dialog, the bank's category: "**No suggestion.** No rule matches this payee, and <bank>'s category for it, "<code>", is mapped to <number> <name>, which is inactive, so it suggests nothing." + **Change the mapping** (managers and owners); the rule: "**No suggestion.** The rule for this payee points to <number> <name>, which is inactive, so it suggests nothing. Choose a category for this line." On the row: "No suggestion: the bank's category is mapped to an inactive category." or "No suggestion: the rule for this payee points to an inactive category."
+- A saved draft whose line names an account made inactive since keeps it; Post is refused by the accounts check with its existing text, and the line's picker no longer offers that account.
+
 ## General Ledger: tree & register
 
 General Ledger is three sections behind one `Tabs` row at the top of the content, one visible at a time: **Chart of accounts** (the default), **Balance sheet map** and **Journal entries**. Each section keeps its card header. The URL hash carries the tab, so Back from a register returns to the tab it left, and a `#je-…` link selects Journal entries.
