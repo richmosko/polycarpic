@@ -3089,6 +3089,11 @@ ol.backup-codes { margin-top: 0; }
 .cat-group .cat-num { color: var(--foreground); font-weight: 600; }
 .cat-depth-2 .cat-name { padding-left: 20px; }
 .cat-none .cat-name { color: var(--muted-foreground); font-size: 13px; }
+.cat-ro .cat-name { color: var(--muted-foreground); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cat-ro .cat-name .badge .icon { width: 12px; height: 12px; margin-right: 4px; }
+.tabs a.tab { text-decoration: none; }
+.rules-section + .rules-section { margin-top: 40px; }
+.rules-h { margin: 0 0 4px; font-family: var(--font-heading); font-size: 18px; font-weight: 600; }
 .cat-act { display: flex; justify-content: flex-end; white-space: nowrap; }
 .cat-rename { padding-left: 8px; padding-right: 8px; }
 .cat-fixed { display: inline-flex; padding: 6px 10px; color: var(--muted-foreground); }
@@ -3165,6 +3170,7 @@ ol.backup-codes { margin-top: 0; }
   .cat-row > .cat-act { grid-area: act; align-self: center; }
   .cat-group { grid-template-areas: "num name act"; }
   .cat-none { grid-template-areas: "num name act"; }
+  .cat-ro { grid-template-areas: "num name act"; }
   .cat-add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .cat-depth-2 .cat-name { padding-left: 12px; }
   .cat-about-group li { grid-template-columns: 1fr; gap: 0; }
