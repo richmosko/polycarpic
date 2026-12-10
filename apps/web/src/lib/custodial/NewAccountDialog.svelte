@@ -27,6 +27,9 @@
   let errors = $state<Partial<Record<Field, string>>>({});
   let warned = $state<WarnField[]>([]);
   let warnBox = $state<HTMLElement | null>(null);
+  // A confirming press needs a moment's thought: a double click or a held Enter must not save past the warning (SECURITY review B2).
+  const CONFIRM_DELAY_MS = 600;
+  let warnedAt = 0;
   let busy = $state(false);
   let refusal = $state<'refused' | 'failed' | null>(null);
   let box = $state<HTMLElement | null>(null);
@@ -35,9 +38,8 @@
   const order: Field[] = ['name', 'institution', 'accountType', 'numberLast4'];
   const shown = (f: Field) => errors[f];
   const edit = (f: Field) => {
-    // A message clears once its field is changed; a warning asked about the old text, so it is asked again.
+    // A message clears once its field is changed. While the warning box shows, editing keeps it for as long as a run of digits remains, and removes it (Add account returns) when none is left.
     delete errors[f];
-    // Editing the run away removes the box and brings Add account back.
     if (warned.length) warned = warnFields(v);
     refusal = null;
   };
@@ -50,11 +52,13 @@
     errors = validateCreate(v) ?? {};
     const bad = order.filter((f) => errors[f]);
     if (bad.length) return focusFirst(bad);
-    // Asked once: with the box showing, this press is the confirmation and sends.
+    // Asked once: with the box showing, a deliberate press is the confirmation and sends. One within the delay of the box appearing is ignored.
+    if (warned.length && Date.now() - warnedAt < CONFIRM_DELAY_MS) return;
     if (warned.length === 0) {
       const w = warnFields(v);
       if (w.length) {
         warned = w;
+        warnedAt = Date.now();
         queueMicrotask(() => warnBox?.focus());
         return;
       }
@@ -132,7 +136,7 @@
     {/if}
     <div class="flex justify-end gap-2">
       <button type="button" disabled={busy} class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50" onclick={onclose}>{C.cancel}</button>
-      <button type="submit" disabled={busy} aria-busy={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50">{busy ? C.saving : warned.length ? C.saveAnyway : C.submit}</button>
+      <button type="submit" disabled={busy} onclick={(e) => warned.length && e.detail >= 2 && e.preventDefault()} aria-busy={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50">{busy ? C.saving : warned.length ? C.saveAnyway : C.submit}</button>
     </div>
   </form>
 </Modal>
