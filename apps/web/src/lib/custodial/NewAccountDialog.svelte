@@ -125,8 +125,8 @@
       <div bind:this={warnBox} role="alert" tabindex="-1" class="text-warning-foreground dark:text-warning flex items-start gap-2 rounded-md bg-[color-mix(in_srgb,var(--warning)_14%,var(--card))] px-3 py-2.5 text-[13px] outline-none">
         <Icon name="alert" class="mt-0.5 size-3.5 shrink-0" />
         <div>
-          <p class="m-0 font-semibold">{C.warn.title(warned)}</p>
-          <p class="m-0">{C.warn.body(warned, where.name)}</p>
+          <p class="m-0 font-semibold">{C.warnTitle(warned)}</p>
+          <p class="m-0">{C.warnBody(warned, where.name)}</p>
         </div>
       </div>
     {/if}

@@ -43,12 +43,10 @@ export const CREATE_COPY = {
   last4Bad: 'Enter exactly 4 letters or digits, or leave this empty.',
   saveAnyway: 'Save anyway',
   /** R-41 outcome B (DESIGN §5.5 #create-warn): a caution box, not a refusal. `fields` are the ones that hold the run. */
-  warn: {
-    title: (fields: readonly WarnField[]): string =>
+  warnTitle: (fields: readonly WarnField[]): string =>
       fields.length === 2 ? 'The name and institution look like they hold a full account number' : `The ${fields[0] === 'name' ? 'name' : 'institution'} looks like it holds a full account number`,
-    body: (fields: readonly WarnField[], entity: string): string =>
+  warnBody: (fields: readonly WarnField[], entity: string): string =>
       `Every member of ${entity} sees ${fields.length === 2 ? 'them' : `the ${fields[0] === 'name' ? 'name' : 'institution'}`}, so the number would be shown to all of them. Take it out and put only its last 4 in the last field, or save it as it is.`,
-  },
   notFoundTitle: (entity: string): string => `You can’t add accounts to ${entity} now`,
   notFound: 'Your role on this entity may have changed, or you are no longer a member. Nothing was saved. Close this; the page shows what you can do now.',
   failedTitle: 'Couldn’t add the account',
