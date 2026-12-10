@@ -1,7 +1,7 @@
 ---
 id: POLY-205
 title: Provision the credential key pair
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -9,7 +9,7 @@ assignee: devops-engineer
 paths: [process/cairn/reviews/POLY-205/**, infra/**, docs/INFRA/**, tests/infra/**]
 labels: [security, infra]
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/213
 created: 2026-12-09
 updated: 2026-12-09
 ---
@@ -43,3 +43,7 @@ The Principal chose on 2026-12-09 to build everything in this loop (estimate $15
 ### @team-lead — 2026-12-09
 
 Two risk acceptances by the Principal on 2026-12-09, from `process/cairn/reviews/POLY-205/security-conditions.md` §2 (seceng, b5b62a49). P1 (OQ9), accepted: the publish definer cannot prove the worker holds the private half, so someone holding only `poly_worker`'s database password could retire or replace published keys: connecting off box-wide and every connection flagged, no confidentiality reach; detection is the `credential_key.replaced` audit event and the worker's warn line. P2 (the replace rule), accepted: after a malicious replace a worker restart does not clear the `key_unavailable` flags; recovery is the runbook's statement or re-linking. The stronger form of P2 (record on each grant the fingerprint it was sealed to, about $20 to $30) goes with the key-rotation follow-up. P3 (an offline copy of the private half) is not asked now: seceng ruled it is decided before POLY-77 seals a real credential.
+
+### @team-lead — 2026-12-09
+
+PR opened: https://github.com/richmosko/polycarpic/pull/213. Awaiting Validate. Not to be merged before the staging box has the pair (staging-steps.md steps 1 to 3).
