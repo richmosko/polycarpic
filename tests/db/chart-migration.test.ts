@@ -151,7 +151,7 @@ describe('0049 + 0050 over planted rows', () => {
   });
   // §1: the number CHECK is validated and refuses the old forms from now on.
   it('the number CHECK is validated and every number matches it', () => {
-    expect(n(w.db, `SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND conname = 'ledger_account_number_check2' AND convalidated`)).toBe(1);
+    expect(n(w.db, `SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND conname = 'ledger_account_number_form_check' AND convalidated`)).toBe(1);
     expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE number !~ '^[1-7][0-9]{3}(-[0-9]{3})*$'`)).toBe(0);
   });
   // §1: needs_category is dropped.
