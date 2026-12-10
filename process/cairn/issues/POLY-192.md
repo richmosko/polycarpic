@@ -1,7 +1,7 @@
 ---
 id: POLY-192
 title: Custodial account create control
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-108]
@@ -11,7 +11,7 @@ estimate.cost_usd: "45.00"
 estimate.gate_cycles: 3
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/214
 created: 2026-12-06
 updated: 2026-12-09
 ---
@@ -34,3 +34,7 @@ Feature started. Branch: `feature/poly-192-custodial-account-create`. Standard t
 ### @team-lead — 2026-12-09
 
 R-41 decided by the Principal, 2026-12-10: **B, warn**. When a name or institution holds 7 or more digits in a row, the page shows the message and asks "Save anyway?"; the person may save, and the server accepts as today. The Principal's reason: a rare case, and the person typing accepts the responsibility. Put to the Principal with seceng's and the lead's recommendation of A (refuse) and its cost stated. R-41 stays an accepted risk with the warning added to its controls (security-conditions.md §1, outcome B).
+
+### @team-lead — 2026-12-09
+
+PR opened: https://github.com/richmosko/polycarpic/pull/214. Awaiting Validate (CI). Verified code at e6f81a4c (`cairn gate --head` PASS); security review 0 blocking after the delta review.
