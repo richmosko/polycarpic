@@ -190,7 +190,7 @@
       {:else if held === 'no' && !parent}<span class="text-muted-foreground mr-auto text-xs">{C.underChoose}</span>
       {:else if held === 'no' && needsTag && !tag}<span class="text-muted-foreground mr-auto text-xs">{C.taxChoose}</span>{/if}
       <button type="button" disabled={busy} class="{btn} hover:bg-accent" onclick={onclose}>{C.cancel}</button>
-      <button type="submit" form="cat-add-form" disabled={busy || held === null || (held === 'no' && !ready)} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{held === 'yes' ? HELD_COPY.continue : busy ? C.saving : C.submit}</button>
+      <button type="submit" form="cat-add-form" disabled={busy || held === null || (held === 'no' && !ready)} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{asked && held !== 'no' ? HELD_COPY.continue : busy ? C.saving : C.submit}</button>
     {/if}
   {/snippet}
 </Frame>
