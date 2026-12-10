@@ -183,21 +183,37 @@ const FORCED = ['public.ledger_account', 'public.entity', 'public.entity_type', 
 const forcedBad = (db: string) => must(`SELECT t FROM unnest(ARRAY['${FORCED.join("','")}']) t WHERE to_regclass(t) IS NULL OR NOT (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = to_regclass(t))`, db).rows.map((r) => r[0]);
 const file0050 = (dir: string) => join(dir, readdirSync(dir).find((x) => /^0050_.*\.sql$/.test(x))!);
 
-describe('S1 + S36: a postcondition failure rolls everything back (an entity missing one base row)', () => {
-  // Mutant: the count check not raising (the S4 count would then pass over a short chart); a half-applied 0049/0050.
-  it('Suspense deleted from the Business before the run: the run fails P0001, nothing is renumbered, FORCE is on, neither tag is recorded', async () => {
-    const w = await at0048();
-    must(`ALTER TABLE public.ledger_account DISABLE TRIGGER USER; DELETE FROM public.ledger_account WHERE entity_id = '${B}' AND number = '19'; ALTER TABLE public.ledger_account ENABLE TRIGGER USER;`, w.db);
-    const before = numbers(w.db, P);
-    const journal = n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`);
-    const r = w.run();
-    expect(r.code).not.toBe(0);
-    expect(r.err + r.out).toContain('P0001');
-    expect(r.err + r.out).toContain('chart renumbering: 1 live entities do not hold each base account exactly once');
+describe('S1 + S36 (Addendum 11): a missing base row rolls everything back', () => {
+  const rolledBack = (w: Awaited<ReturnType<typeof at0048>>, before: string[][], journal: number) => {
     expect(numbers(w.db, P)).toEqual(before);
     expect(n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`)).toBe(journal);
     expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname = 'tax_tag'`)).toBe(0);
     expect(must(`SELECT relname FROM pg_class WHERE relname IN ('ledger_account','entity','entity_type','entity_write_seq') AND NOT relforcerowsecurity`, w.db).rows).toEqual([]);
+  };
+  const del = (db: string, numbers: string[]) => must(`ALTER TABLE public.ledger_account DISABLE TRIGGER USER; DELETE FROM public.ledger_account WHERE entity_id = '${B}' AND number IN ('${numbers.join("','")}'); ALTER TABLE public.ledger_account ENABLE TRIGGER USER;`, db);
+  // Mutant: the shape guard stops failing closed on a parent it cannot see (the re-added child would then commit under a wrong parent); a half-applied 0049/0050.
+  it.each([['Suspense', '19'], ['Opening balance equity', '31']])('%s (old %s) deleted from the Business: the run fails 23514 "ledger account % parent is not visible", nothing is renumbered, FORCE is on, neither tag is recorded', async (_name, old) => {
+    const w = await at0048();
+    del(w.db, [old]);
+    const before = numbers(w.db, P);
+    const journal = n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`);
+    const r = w.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toMatch(/cause: error: ledger account [0-9a-f-]{36} parent is not visible/);
+    expect(r.err + r.out).toContain("code: '23514'");
+    rolledBack(w, before, journal);
+  }, 120_000);
+  // Mutant: the S4 count check not raising over a short chart. Old 3 (Equity) and 31 are deleted together: apply re-adds both, so the run reaches the postcondition.
+  it('the pair old 3 and 31 deleted: the run reaches S4 and fails P0001 "chart renumbering: 1 live entities hold an account count other than before plus the seeded rows"; nothing changes', async () => {
+    const w = await at0048();
+    del(w.db, ['3', '31']);
+    const before = numbers(w.db, P);
+    const journal = n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`);
+    const r = w.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toMatch(/cause: error: chart renumbering: 1 live entities hold an account count other than before plus the seeded rows/);
+    expect(r.err + r.out).toContain("code: 'P0001'");
+    rolledBack(w, before, journal);
   }, 120_000);
 });
 

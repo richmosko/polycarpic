@@ -14,6 +14,7 @@ import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
 import { asUser, cardWith, count, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, postSelected, providerAccountOf, raw, removeRule, rowRef, rowsOf, save, statusOf, world, type Line, type Raw, type User, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
+import { plantCategory } from './helpers/chart';
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
@@ -394,6 +395,30 @@ describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () =>
     await aligned();
     expect(await times(10, call)).toEqual([404]);
     expect(refusal(await call())).toEqual(refused(429, 'too_many'));
+  });
+  // POLY-65 F4: the bank-category PUT has its own bucket (60 a minute per account), apart from the shared `map` bucket that gave a 429 to a race of 24 saves.
+  // Mutants: the PUT counts against `map` (the 11th is 429), the limit is absent, or the 61st still writes.
+  it('the bank-category PUT: 60 saves in a minute pass, the 61st by the same account is 429 too_many and writes nothing; the provider-account map keeps its own bucket', async () => {
+    const w = await world(db);
+    const target = plantCategory(db, w.e, 'living_expense', 'Rate Target', 'not_deductible');
+    const save = (i: number) => api('PUT', `/api/v1/entities/${w.e}/provider-categories`, { handle: w.manager.handle, body: { provider: 'fake', providerCategory: `RATE_PAIR_${i}`, accountId: target } });
+    await aligned();
+    const first = [];
+    for (let i = 0; i < 60; i++) first.push((await save(i)).status);
+    expect([...new Set(first)], 'the 60th passes').toEqual([200]);
+    const audit = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
+    expect(refusal(await save(60))).toEqual(refused(429, 'too_many'));
+    expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}' AND provider_category LIKE 'RATE_PAIR_%'`), 'the 61st wrote nothing').toBe(60);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)).toBe(audit);
+    const map = () => api('PATCH', `/api/v1/entities/${w.e}/provider-accounts/${MISSING}`, { handle: w.manager.handle, body: { custodialAccountId: w.custodial } });
+    expect((await map()).status, 'the shared map bucket is untouched by 61 bank-category saves').toBe(404);
+  });
+  it('the category routes: 60 calls in a minute pass the limit, the 61st by the same account is 429 too_many', async () => {
+    const w = await world(db);
+    const add = () => api('POST', `/api/v1/entities/${w.e}/categories`, { handle: w.manager.handle, body: { parentId: MISSING, name: 'Rate', taxTag: 'not_deductible' } });
+    await aligned();
+    expect(await times(60, add), 'refused calls count too').toEqual([404]);
+    expect(refusal(await add())).toEqual(refused(429, 'too_many'));
   });
   it('a post-selected over the limit posts nothing', async () => {
     const w = await world(db);
