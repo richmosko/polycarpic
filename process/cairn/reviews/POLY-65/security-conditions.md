@@ -3,7 +3,7 @@ kind: review
 issue: POLY-65
 sub-issue: POLY-65b
 author: seceng
-base: aa185e76
+base: c33f8681
 ---
 # POLY-65 security conditions (against the data-side ruling and Addendum 1)
 
@@ -185,6 +185,35 @@ Read in backend-65's worktree (`packages/db/migrations/0050_chart_rules.sql`, un
   - **A parent that resolves to nothing must raise.** A template row whose `parent_number` names neither a template row nor a base row is inserted today with `parent_id` NULL (l.292 to 296), which makes a stray root that no postcondition catches. Raise 23514 `chart template % row % has no parent` before the insert. The test plants such a template row.
   - **EXECUTE:** revoke `poly_owner`'s EXECUTE at the end of 0050, as 0036 l.138 did for `seed_chart`. The function is then reachable only through `entity_91_seed_chart`. A later migration that needs it grants it back inside its own file. This replaces S20's "poly_owner" with an exact list of the owner alone. `definers.json` records `execute: []`.
   - **gate-check.sql:** the `definers` list (l.95) gains `app.apply_chart_template(uuid,text)` and `app.seed_chart()` as `poly_journal`, `app.journal_line_postable()` as `poly_journal`, and `app.audit_provider_category_map()` and `app.audit_category_change()` as `poly_govern`. The gate then checks each one's owner and `prosecdef` on the box, and that no login role can execute it.
+
+## 13. Addenda 5 to 7 (aa185e76 to c33f8681): delta review
+
+No blocking points. The base sha is now c33f8681. S1 to S36 stand, with the renames below.
+
+- **Addendum 5.** The names are what S8 and S10 asked for. The tagged-account parent lock is now a second line: `poly_app` holds no `UPDATE (parent_id)` (P3). So the test of its 23514 `ledger account % carries a tax tag; its parent cannot change` runs as a role that still holds the grant, the owner in the test harness. A `poly_app` attempt stays 42501 `permission denied for table ledger_account` (S8). Both are asserted.
+- **Addendum 6 is a tightening, and I agree with it.** An allowlist of three shapes replaces a list of refusals, so a shape nobody thought of is refused by default.
+  - **Shape (a)** relies on `ledger_account_custodial_fk` (0035 l.23, composite on `entity_id`), so the custodial is the entity's own. The invoker guard reads `custodial_account.account_type` under the manager's own RLS, which `custodial_account_select` grants.
+  - **Shapes (a) and (b)** take the S25 suffix-form check (`P-NNN` under the parent, by prefix comparison, never by a regex built from a stored number).
+  - **The refusals** listed in Addendum 6 each assert 42501 and the row-policy text (S7).
+  - **The tax-authority accounts** stay refused until POLY-113 widens the table. That issue then needs its own security review of the new shape.
+- **S37. What `ChartTree` (Addendum 7) gives a viewer: nothing new.**
+  - Every `ChartRow` field comes from `ledger_account`, which a viewer reads under `visible_entities` (SECURITY §4.2.1, first row).
+  - `custodial` comes from `custodial_account`'s `name`, `institution`, `account_type` and `number_mask`. A viewer reads the whole of that row today (`custodial_account_select`, 0036 l.13; matrix row "Read linked-account name and last-4"), and the table holds no secret column.
+  - A full account number typed into a name is R-41's case. R-41 as signed already covers it, viewers and derived ledger names included, so `ChartTree` shows the same field to the same members and widens nothing.
+  - `canEdit`, `canParent` and `canRename` are presentation only. The writes are enforced by the database (S7, S8, S9).
+- **S38. 404 on `GET …/chart`.**
+  - The route establishes membership before it reads: a non-member, an unknown entity, a malformed id and a locked seat get one `404 not_found`, as `provider-accounts/[pa]` does (S22).
+  - It never infers "not a member" from an empty result. It never returns `200` with an empty `accounts`: every live entity holds at least the seven roots, so an empty answer would be a fault, logged as a 500.
+  - It runs as `poly_app` in `withSession`, with no definer, and filters `entity_id` explicitly as well as through RLS.
+  - **Tests:**
+    - a viewer's `ChartTree` equals a manager's except `canEdit` and the edit flags;
+    - a non-member, an unknown id, a malformed id and a locked seat each get 404, with byte-identical bodies;
+    - another entity's account, holding a canary name, never appears.
+- **S30, S32 and S17 carry over.**
+  - **S30:** the `GET …/provider-categories` route is unchanged; only its page moves to `/transactions/rules`. The page loads through `+page.server.ts`, and `locked-routes.test.ts` sweeps it. A viewer sees the Rules page read-only, as `#bank-viewer` showed.
+  - **S32:** it now binds `@poly/ledger/chart`, which replaces `@poly/ledger/categories`. The same "imports nothing" pin applies, with the same `layers.json` and `package.json` entries.
+  - **S17:** applies to the bank text wherever it is now drawn.
+- **The redrawn design** goes in the build review.
 
 ## Points for the lead to pick
 
