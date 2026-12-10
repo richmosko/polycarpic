@@ -69,15 +69,15 @@ test.describe('the form as an owner', () => {
     const seen = posts(page, entity);
     const d = await openDialog(page, entity);
     await SEL.submit(d).click();
-    for (const m of [CREATE_COPY.errors.name, CREATE_COPY.errors.institution, CREATE_COPY.errors.accountType]) await expect(d.getByText(m)).toBeVisible();
+    for (const m of [CREATE_COPY.nameEmpty, CREATE_COPY.institutionEmpty, CREATE_COPY.typeEmpty]) await expect(d.getByText(m)).toBeVisible();
     await expect(SEL.name(d)).toHaveAttribute('aria-invalid', 'true');
     await expect(SEL.name(d)).toBeFocused();
     await SEL.name(d).fill('Main');
     await SEL.submit(d).click();
-    await expect(d.getByText(CREATE_COPY.errors.name)).toHaveCount(0);
+    await expect(d.getByText(CREATE_COPY.nameEmpty)).toHaveCount(0);
     await d.getByLabel(/^last 4/i).fill('123');
     await SEL.submit(d).click();
-    await expect(d.getByText(CREATE_COPY.errors.numberLast4)).toBeVisible();
+    await expect(d.getByText(CREATE_COPY.last4Bad)).toBeVisible();
     expect(seen).toEqual([]);
   });
   test('a pasted 16-digit last 4 is refused whole, not cut to 4, and the field keeps what was pasted  [red if: maxlength cuts it, or a request is sent]', async ({ page }) => {
@@ -88,7 +88,7 @@ test.describe('the form as an owner', () => {
     await d.getByLabel(/^last 4/i).fill('1234567890123456');
     await expect(d.getByLabel(/^last 4/i)).toHaveValue('1234567890123456');
     await SEL.submit(d).click();
-    await expect(d.getByText(CREATE_COPY.errors.numberLast4)).toBeVisible();
+    await expect(d.getByText(CREATE_COPY.last4Bad)).toBeVisible();
     expect(seen).toEqual([]);
   });
   test('an empty last 4 is left out of the body, not sent as ""; the body holds the three fields and nothing else  [red if: "" is sent or an extra key appears]', async ({ page }) => {
@@ -130,7 +130,7 @@ test.describe('the form as an owner', () => {
     const d = await openDialog(page, entity);
     await fill(d, 'Kept Name');
     await SEL.submit(d).click();
-    await expect(d.getByText(CREATE_COPY.refused.body)).toBeVisible();
+    await expect(d.getByText(CREATE_COPY.notFound)).toBeVisible();
     await expect(d.getByText('not_found')).toHaveCount(0);
     await expect(SEL.name(d)).toHaveValue('Kept Name');
   });
@@ -145,7 +145,7 @@ test.describe('the form as an owner', () => {
     await fill(d, 'Fails');
     for (let i = 0; i < 2; i++) {
       await SEL.submit(d).click();
-      await expect(d.getByText(CREATE_COPY.failed.title)).toBeVisible();
+      await expect(d.getByText(CREATE_COPY.failedTitle)).toBeVisible();
       await expect(d.getByText(/leak-me|boom/)).toHaveCount(0);
     }
   });
@@ -170,11 +170,11 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
       await SEL.submit(d).click();
       if (!warns) {
         await expect.poll(() => seen.length).toBe(1);
-        await expect(d.getByRole('button', { name: CREATE_COPY.confirmAnyway })).toHaveCount(0);
+        await expect(d.getByRole('button', { name: CREATE_COPY.saveAnyway })).toHaveCount(0);
         return;
       }
-      await expect(d.getByRole('alert').getByText(CREATE_COPY.warn.title([field]))).toBeVisible();
-      await expect(d.getByRole('button', { name: CREATE_COPY.confirmAnyway })).toBeVisible();
+      await expect(d.getByRole('alert').getByText(CREATE_COPY.warnTitle([field]))).toBeVisible();
+      await expect(d.getByRole('button', { name: CREATE_COPY.saveAnyway })).toBeVisible();
       await expect(d.getByRole('button', { name: CREATE_COPY.submit })).toHaveCount(0);
       expect(seen).toEqual([]);
     });
@@ -186,11 +186,11 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
     await SEL.name(d).fill('Checking 1234567');
     await SEL.institution(d).fill('Test Bank'); // no type chosen: the field message wins and no box shows
     await SEL.submit(d).click();
-    await expect(d.getByText(CREATE_COPY.errors.accountType)).toBeVisible();
+    await expect(d.getByText(CREATE_COPY.typeEmpty)).toBeVisible();
     await expect(d.getByRole('alert')).toHaveCount(0);
     await SEL.kind(d).selectOption({ index: 1 });
     await SEL.submit(d).click();
-    await expect(d.getByRole('alert').getByText(CREATE_COPY.warn.title(['name']))).toBeVisible();
+    await expect(d.getByRole('alert').getByText(CREATE_COPY.warnTitle(['name']))).toBeVisible();
     await SEL.name(d).fill('Checking');
     await expect(d.getByRole('alert')).toHaveCount(0);
     await expect(d.getByRole('button', { name: CREATE_COPY.submit })).toBeVisible();
@@ -203,7 +203,7 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
     const d = await openDialog(page, entity);
     await fill(d, NAME);
     await SEL.submit(d).click();
-    await d.getByRole('button', { name: CREATE_COPY.confirmAnyway }).click();
+    await d.getByRole('button', { name: CREATE_COPY.saveAnyway }).click();
     await expect(page.getByRole('main').getByText(NAME)).toHaveCount(1);
     expect(seen).toHaveLength(1);
   });
@@ -214,7 +214,7 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
     const d = await openDialog(page, entity);
     await fill(d, NAME);
     await SEL.submit(d).click();
-    await expect(d.getByRole('button', { name: CREATE_COPY.confirmAnyway })).toBeVisible();
+    await expect(d.getByRole('button', { name: CREATE_COPY.saveAnyway })).toBeVisible();
     await d.getByRole('button', { name: /^cancel$/i }).click();
     await page.waitForTimeout(500);
     expect(seen).toEqual([]);

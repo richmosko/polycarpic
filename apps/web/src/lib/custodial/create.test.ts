@@ -2,10 +2,11 @@
 // The words come from CREATE_COPY, the one source the dialog also renders from; the tests never retype them. Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
 import { createCustodialBody } from '../api/schemas';
-import { bodyOf, check, CREATE_COPY, looksLikeAccountNumber, type Values } from './create';
+import { bodyOf, CREATE_COPY, hasLongDigitRun, validateCreate, type Values } from './create';
 
 const ok: Values = { name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: '' };
-const E = CREATE_COPY.errors;
+const E = { name: CREATE_COPY.nameEmpty, institution: CREATE_COPY.institutionEmpty, accountType: CREATE_COPY.typeEmpty, numberLast4: CREATE_COPY.last4Bad };
+const check = (v: Values) => validateCreate(v) ?? {};
 
 describe('check', () => {
   it('a full, right form has no errors (positive)  [red if: a valid form is refused]', () => {
@@ -65,15 +66,15 @@ describe('R-41 is B (warn): a run of 7 or more digits', () => {
     ['no digits', 'Primary Checking', false],
     ['digits split by a letter', '123456x789', false],
   ])('%s: warn is %s  [red if: the threshold is not 7, a digit class is missed, or a split run counts]', (_l, text, warn) => {
-    expect(looksLikeAccountNumber(text)).toBe(warn);
+    expect(hasLongDigitRun(text)).toBe(warn);
   });
   it('a warning is not an error: check accepts a form with a long run (the user may confirm)  [red if: the warning is built as a refusal]', () => {
     expect(check({ ...ok, name: 'Checking 12345678' })).toEqual({});
     expect(check({ ...ok, institution: 'Bank 12345678' })).toEqual({});
   });
   it('the warning names which field holds the number: name, institution, or both  [red if: the title does not follow the fields]', () => {
-    const t = CREATE_COPY.warn.title;
+    const t = CREATE_COPY.warnTitle;
     expect(new Set([t(['name']), t(['institution']), t(['name', 'institution'])]).size).toBe(3);
-    expect(CREATE_COPY.confirmAnyway).toBe('Save anyway');
+    expect(CREATE_COPY.saveAnyway).toBe('Save anyway');
   });
 });

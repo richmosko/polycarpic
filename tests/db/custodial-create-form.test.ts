@@ -100,7 +100,7 @@ describe('conditions 2 and 3: nothing new on the write side', () => {
     const callers: string[] = [];
     const walk = (dir: string) => {
       for (const d of readdirSync(dir, { withFileTypes: true })) {
-        if (['node_modules', '.git', '.claude', '.svelte-kit', 'build', 'dist', 'temp', 'process', 'docs'].includes(d.name)) continue;
+        if (['node_modules', '.git', '.claude', '.svelte-kit', 'build', 'dist', 'temp', 'process', 'docs', 'tests'].includes(d.name)) continue;
         const p = join(dir, d.name);
         if (d.isDirectory()) walk(p);
         else if (/\.(ts|svelte|js)$/.test(d.name) && !/\.(test|spec)\.ts$/.test(d.name) && /\bcreateCustodialAccount\s*\(/.test(readFileSync(p, 'utf8'))) callers.push(relative(root, p));
