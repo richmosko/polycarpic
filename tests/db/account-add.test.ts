@@ -46,6 +46,19 @@ describe('passing cases: an account anywhere in the chart', () => {
     expect(a.number).toMatch(/^1000-\d{3}$/);
     expect(shape(a.id)).toEqual([a.number, 'asset', 'debit', '', '', '', '']);
   });
+  // §10.3 (ruling 45093782): a crypto wallet held yourself is No under Alternative: nature alternative, no custodial, no tag, counted in Alternative.
+  it('a self-held crypto wallet under 1400: 1400-NNN, nature alternative, no custodial or tag, postable, counted by natureTotals; a second beside it passes', async () => {
+    const e = await ent();
+    const alt = acct(f.db, e, 'alternative').id;
+    const a = await add(e, alt, 'Cold wallet');
+    expect(a.number).toMatch(/^1400-\d{3}$/);
+    expect(shape(a.id)).toEqual([a.number, 'asset', 'debit', 'alternative', '', '', '']);
+    expect(((await f.tenant(O, (tx) => L.postableAccounts(tx, e))) as { id: string }[]).some((x) => x.id === a.id)).toBe(true);
+    const totals: { nature: string }[] = await f.tenant(O, (tx) => L.natureTotals(tx, e, '2099-12-31'));
+    expect(totals.some((t) => t.nature === 'alternative')).toBe(true);
+    const b = await add(e, alt, 'Hardware wallet');
+    expect(b.number).not.toBe(a.number);
+  });
   it('a loan under Liabilities, a payable under the loan, an equity draw under Equity', async () => {
     const e = await ent();
     const loan = await add(e, acct(f.db, e, 'liabilities').id, 'Car loan');
@@ -140,5 +153,15 @@ describe('§10.4 sibling names: unique among siblings of any class, no warning e
   it('a custodial sub-account is outside the index: two with the same name pass', async () => {
     const e = await ent();
     for (let i = 0; i < 2; i++) await f.tenant(O, (tx) => L.createCustodialAccount(tx, { entityId: e, name: 'Same', institution: 'Bank', accountType: 'checking' }));
+  });
+});
+
+describe('§10.10 crypto_wallet is a crypto exchange in words', () => {
+  // Mutant: the old "wallet" wording left on the sub-account's name or the group label.
+  it('a new exchange\'s sub-account is named "<institution> crypto exchange" and its group is "Crypto exchanges"', async () => {
+    const e = await ent();
+    const c = await f.tenant(O, (tx) => L.createCustodialAccount(tx, { entityId: e, name: 'Main', institution: 'Coinbase', accountType: 'crypto_wallet' }));
+    expect(row(`SELECT name FROM public.ledger_account WHERE custodial_account_id = '${c.id}'`)).toEqual([['Coinbase crypto exchange']]);
+    expect(L.TYPE_GROUP_LABELS.crypto_wallet).toBe('Crypto exchanges');
   });
 });
