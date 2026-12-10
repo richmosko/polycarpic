@@ -73,7 +73,7 @@
     <div class="flex flex-col gap-1">
       <label for="rn-name" class="font-medium">{C.nameLabel}</label>
       <input id="rn-name" class={field} type="text" autocomplete="off" bind:value={name} oninput={() => (nameError = null)} disabled={busy} aria-invalid={nameError ? 'true' : undefined} aria-describedby="rn-help{nameError ? ' rn-err' : ''}" />
-      {#if nameError}<p id="rn-err" class="text-destructive text-xs">{nameError}</p>{/if}
+      {#if nameError}<p id="rn-err" role="alert" class="text-destructive text-xs">{nameError}</p>{/if}
       <p id="rn-help" class="text-muted-foreground text-xs">{C.renameHelp}</p>
     </div>
     <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

@@ -59,7 +59,7 @@
         <p class="text-muted-foreground mt-1 text-sm">{B.emptyBody}<a class="underline" href={withEntity('/custodial-accounts/connections', page.data.current ?? null)}>{B.emptyLink}</a>.</p>
       </div>
     {:else}
-      <table class="w-full text-sm" data-testid="bank-table">
+      <table class="w-full text-sm" data-testid="bank-table" aria-label="The bank’s categories and the category each suggests">
         <thead class="text-muted-foreground border-border border-b text-xs max-md:sr-only">
           <tr><th scope="col" class={th}>{B.colBank}</th><th scope="col" class={th}>{B.colWaiting}</th><th scope="col" class={th}>{B.colSuggest}</th></tr>
         </thead>
@@ -67,11 +67,11 @@
           {#each items as it (keyOf(it))}
             {@const s = state[keyOf(it)]}
             <tr class="border-border border-b align-top last:border-b-0 max-md:block max-md:px-3 max-md:py-2">
-              <td class="px-3 py-2 max-md:block max-md:p-0">
+              <th scope="row" class="px-3 py-2 text-left font-normal max-md:block max-md:p-0">
                 <!-- Bank text is plain text, from the cleaned column; an unknown value is shown as stored. -->
                 <span class="block">{it.providerCategory}</span>
                 <span class="text-muted-foreground block text-xs">{B.from(it.provider)}</span>
-              </td>
+              </th>
               <td class="px-3 py-2 max-md:block max-md:p-0">
                 {#if it.waiting > 0}<a class="underline" href={withEntity('/transactions', page.data.current ?? null)}>{B.waiting(it.waiting)}</a>{:else}<span class="text-muted-foreground">{B.waiting(0)}</span>{/if}
               </td>

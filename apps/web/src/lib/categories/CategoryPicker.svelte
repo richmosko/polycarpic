@@ -81,7 +81,9 @@
     {id}
     type="button"
     {disabled}
+    role="combobox"
     aria-haspopup="listbox"
+    aria-controls="{id}-list"
     aria-expanded={open}
     aria-label={label}
     data-invalid={invalid ? 'true' : undefined}

@@ -109,7 +109,7 @@
         <label for="cat-name" class="font-medium">{C.nameLabel}</label>
         <!-- No maxlength: the limit comes back as the field error, never as a silent cut. -->
         <input id="cat-name" class={field} type="text" autocomplete="off" bind:value={name} oninput={() => (nameError = null)} disabled={busy} aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? 'cat-name-err' : undefined} />
-        {#if nameError}<p id="cat-name-err" class="text-destructive text-xs">{nameError}</p>{/if}
+        {#if nameError}<p id="cat-name-err" role="alert" class="text-destructive text-xs">{nameError}</p>{/if}
       </div>
       <div class="flex flex-col gap-1">
         <span id="cat-under-label" class="font-medium">{C.underLabel}</span>
