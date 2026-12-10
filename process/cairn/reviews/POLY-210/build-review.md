@@ -25,3 +25,15 @@ Read: migrations 0051 and 0052, `packages/ledger/src/{chart,chart-types,reads,cu
 - **§8** The routes, codes and statuses, the `account` bucket at 60, the removed categories routes, the ChartRow flags, a viewer's nulls, `pageCustodialTypes`, `ProviderCategoryAccount.inactive`, `none.quiet` and the audit payloads (no names) all match. The OpenAPI document carries the new paths and drops the old ones.
 - **§11** `layers.json` takes the eight-layer order, and every allow-list still points down.
 - **ARCH 1.55.0** agrees with the build. The one exception is the Balance Sheet pair, which ARCH states as design (B2).
+
+## Addendum: B1 closed
+
+- **The fix.** `bc1f45b1` carries a `legacy` flag down the tree's recursive CTE: it is true at a row keyed `legacy_expenses`, and every descendant inherits it. `closed` now reads that flag (`packages/ledger/src/chart.ts`), so the Add hint is closed wherever 7990 sits, which is the same thing the write's own `parent.legacy` check reads. The root anchor gives null for a root with no key, and null is falsy, so no root is closed by mistake.
+- **The test.** `a27d6597` sets 7990 up under `living_expense`, as migration 0050 leaves it, with a row under it. It checks four things:
+  - neither row offers Add;
+  - the write answers `bad_parent` on both;
+  - a control row still offers Add.
+  qa records it red on f0dbca5c and account-tree at 24/0/0 after the fix. I read the test and the fix; I did not run them.
+- **Ruling §4 wording.** The lock modes now match the code at the tip: `createAccount` uses `FOR NO KEY UPDATE`, and `createCustodialAccount` keeps `FOR UPDATE`. Both conflict with the lifecycle UPDATE's row lock, so the race argument holds. ARCH names no lock mode for these locks ("with the parent row locked"), so ARCH needs no change.
+
+**Final verdict: approve.** B1 is closed. B2 (ruling §7 on POLY-206) is the lead's filing, and B3–B5 stand as accepted.

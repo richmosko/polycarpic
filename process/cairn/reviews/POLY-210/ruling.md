@@ -125,7 +125,7 @@ The quiet text the design draws applies only when every step yields nothing. A t
 - **Posting first, inactive second:** the trigger waits for the posting to commit, and its sum then sees the committed line.
 - **Inactive first, posting second:** the posting waits on the counter, and `journal_line_12_postable` then reads `inactive_at` as set.
 
-**Race with an add under the account.** Every add command locks its parent `FOR UPDATE` (`chart.ts:54–57`, `custodial.ts:42–51`), and P4 reads the parent in a later statement. The trigger's L2 query runs after its own row lock, so either order resolves.
+**Race with an add under the account.** Every add command locks its parent row: `createAccount` with `FOR NO KEY UPDATE` (`chart.ts:62`), `createCustodialAccount` with `FOR UPDATE` (`custodial.ts:42–47`). The lifecycle UPDATE of `inactive_at`, a non-key column, takes the same NO KEY UPDATE row lock, which conflicts with both modes, and P4 reads the parent in a later statement. The trigger's L2 query runs after its own row lock, so either order resolves.
 
 **Corrections.** A reversal of an old entry on an inactive account commits (the §3 exemption). It may leave an inactive balance-sheet account holding a balance. That is correct: the reversal restores history. The chart shows the account as inactive with that balance.
 
