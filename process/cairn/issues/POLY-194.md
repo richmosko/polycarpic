@@ -61,3 +61,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/212. Awaiting Validate.
 ### @team-lead — 2026-12-09
 
 Validate passed; merging via PR #212. Closing. Criteria 3 and 4 (Sync now, import schedule) are deferred to POLY-204.
+
+### @team-lead — 2026-12-09
+
+Proven on staging 2026-12-10 on c95f4819 by the Principal's page check: link with MFA step-up, map two accounts, drafts in For review, unlink to Unlinked. The step-up loop found on 2026-12-09 was the missing credential key pair (POLY-205); the mapping gap was the missing create control (POLY-192).
