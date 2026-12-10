@@ -3,7 +3,7 @@ kind: review
 issue: POLY-65
 sub-issue: POLY-65b
 author: seceng
-base: 538d5e28
+base: 2df71cc8
 ---
 # POLY-65 security conditions (against the data-side ruling and Addendum 1)
 
@@ -98,6 +98,31 @@ Folded at the verdict, present tense, no history:
 - **C-92:** the provider category: own column, bound, filter, outside the hash, insert-only, never from the payload, the mapping and its audit without text, the suggestion order with its source.
 - **§5 T3 row:** the provider category and the mapping listed with the raw rows (purged with the entity), and "audit payloads carry ids, never bank text".
 - **§3.6 / C-51:** the export carries `provider_category_map`; the system tables are not exported.
+
+## 9. Addendum 2 (2df71cc8): delta review
+
+No blocking points. P1 to P7 and the §8 answer are folded as written (ruling Addendum 2, lines 280 to 306). The two changes made on technical grounds:
+
+- **S24. The reversal exemption (Addendum 2 l.284): narrow enough.** A line is exempt from `journal_line_12_postable` only when its entry has `reverses_entry_id` set, and `journal_entry_30_mirror` (0034 l.187 to 207, deferred to commit, `ENABLE ALWAYS`) then requires the reversal's lines to equal the original's, account by account, in both directions. The stamp trigger refuses a reversal of a reversal (0034 l.168 to 172, `a reversal cannot be corrected`), and `reverses_entry_id` is unique. So an exempt line can only negate a line that was already posted; it can never put a new amount on a root. A replacing entry (`replaces_entry_id`) is not exempt. Conditions:
+  - The trigger reads `reverses_entry_id` from the `journal_entry` row of `NEW.entry_id`, and nothing else (no session setting, no line column). An entry it cannot find is not exempt: the row is refused, never passed.
+  - **Tests**, each asserting SQLSTATE and message:
+    - a reversal of an entry posted before the migration to the old `4` root (now `4000`) and one posted to `legacy_expenses` commits;
+    - an entry with `reverses_entry_id` set whose lines put a different amount, or a different line, on a root is refused at commit with 23514 `journal entry % does not mirror %`. This is the test that pins the exemption: it shows the mirror, not the exemption, decides;
+    - a replacing entry with a line on a root is refused with 23514 `journal line posts to account %, which takes no postings`;
+    - a catalog pin: `journal_entry_30_mirror` is deferred and has `tgenabled = 'A'`, and `journal_line_12_postable` has `tgenabled = 'A'`; each is shown red by a planted `DISABLE`;
+    - the reversal of an imported entry whose category was postable then and is not now commits (`check_import_entry` does not see the reversal, which links no draft; the test proves it).
+- **S25. The number form (Addendum 2 l.292 to 296, replaces S7's third bullet): correct.** Children of a level-1 `P` fall strictly between `P` and the next multiple of 50; `P-NNN` sorts right after `P` and before `P+1`. Conditions:
+  - "Level 1" is read from the parent chain: the parent's parent is a group root. Never from the digits.
+  - The `P+k` form applies only when `P` matches `^[1-7][0-9]{3}$`. Under a suffix-form parent (`N000-NNN`, `P-NNN`) only `P-NNN` is valid.
+  - The check compares by integer arithmetic on four-digit numbers and by `left(number, length(parent) + 1) = parent || '-'` for the suffix form. No regular expression is built from a stored number.
+  - **Tests**, refused with 42501 and the row-policy text: `N025` and `N975` under a root; `P+50` and `P+0` under a level-1 parent; a four-digit child under a level-2 parent; `P+1` under a suffix-form parent. Passing cases: one of each valid form.
+- **S26. The three-level tree (decision 10).** The conditions hold for the nested Person template:
+  - S6: a depth level per statement now means three statements below the roots;
+  - S8 and S12: a parent category stays postable and cannot be re-parented;
+  - S4's postcondition walks the chain of any depth.
+  - One addition to §10.2: the seeded tree's maximum depth equals the approved file's, and the text order equals the tree order over the seeded Person chart.
+
+Not reviewed here: the design commit 038fbcbf (suggestion source, category on Posted, blocked card). It goes in the build review.
 
 ## Points for the lead to pick
 
