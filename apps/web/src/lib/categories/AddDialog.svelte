@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Add a category (categories.html #add and its states). One POST; the server picks the number. The tax treatment is fixed at INSERT, so the dialog says so.
+  // Add a category (the Add states of categories.html). One POST; the server picks the number. The tax treatment is fixed at INSERT, so the dialog says so.
   import { invalidateAll } from '$app/navigation';
   import Icon from '../shell/Icon.svelte';
   import Modal from '../entities/Modal.svelte';

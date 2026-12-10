@@ -58,7 +58,7 @@
         <tbody>
           {#each rows as r (r.id)}
             {@const note = lock(r)}
-            <tr class="border-border border-b last:border-b-0 {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive,#16a34a)_12%,var(--card))]' : ''}">
+            <tr class="border-border border-b last:border-b-0 {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}">
               <td class="text-muted-foreground px-4 py-2 font-mono">{r.number}</td>
               <td class="px-2 py-2" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
                 {r.name}
