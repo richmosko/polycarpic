@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -78,3 +78,7 @@ From POLY-110's db gate (qa, 2026-12-09; placed at the temp sweep). The db suite
 ### @team-lead — 2026-12-09
 
 From seceng's delta review on POLY-185 (2026-12-09, non-blocking): in `apps/web/src/hooks.server.remote.test.ts` the signed-in case names `/sign-in`, a public path, so a misplaced refusal fails on the public-path check and never on the case's own `withSession` assertion. Add a signed-in case naming a gated path (`/dashboard`). Nothing is unpinned today.
+
+### @team-lead — 2026-12-10
+
+From POLY-65 (PR #216), four items. (1) The backup suite (tests/infra/vitest.backup.config.ts) cannot run on the Mac under Colima: Postgres initdb fails with "could not change permissions of directory /var/lib/postgresql/data" on the bind mount, so it is in no local gate; its stale ledger seed reached CI red (run 48502962858). Either make it runnable locally or name it in the gate list as CI-only, and have a chart or seed change trigger a read of tests/infra/backup/ledger-seed.ts. (2) pnpm pre-pr's actionlint step fails on this Mac on shellcheck SC2337 (grep -q in a pipe under pipefail) at build.yml:291, 330, ci.yml:136, 187 and release.yml:42, 114; CI pins an older shellcheck and passes. Fix the lines or pin the local version. (3) tests/db/chart-provider-category.test.ts S14 parity ran 144 s against the 120 s cap on CI (run 48506062905) as 12,000 single inserts; rewritten to one statement at d7624065. A per-row loop over a large range is the shape to look for in review. (4) CI db job: 872 s on PR #216's green run against 751 s on POLY-192's full run the same day; one run each, needs a control before it is called growth.
