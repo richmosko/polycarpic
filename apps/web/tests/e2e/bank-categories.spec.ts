@@ -106,8 +106,8 @@ test.describe('the blocked card on For review', () => {
   });
 });
 
-// frontend-65's fault 543c45d0: a quick second save of one row sent the old mapVersion and got a false 409 stale. The page now keeps the version each save
-// answered with. One row, no reload between steps. The database side (audit count, the last choice stored) is chart-routes' and chart-provider-category's.
+// A plain map, remap, clear, map-again check on one row with no reload. The fault of 543c45d0 (a second save sent the old mapVersion) needs a window Playwright
+// cannot open (save 2 after invalidateAll returns, before the streamed bank promise resolves), so that guard is the unit test versionFor in bank.test.ts (65d44e2e). The database side (audit count, the last choice stored) is chart-routes' and chart-provider-category's.
 test.describe('saving one bank category several times without a reload', () => {
   test.use(state('owner'));
   test('map, remap, clear to Not mapped, map again: each save is a 200, no stale line appears, and the list ends on the last choice  [red if: a later save sends the old version and answers 409 stale]', async ({ page }) => {
