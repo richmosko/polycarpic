@@ -4,6 +4,7 @@
   import AcctPath from './AcctPath.svelte';
   import { shortDate, sourceLine } from './format';
   import { cannotPost, notReady, openLabel, opposite, postLabel, rowName, rowNote, ruleTag } from './list';
+  import { tagName } from '../categories/copy';
   import { cents, signed } from './money';
   import type { ReviewRow, Side } from './types';
 
@@ -32,7 +33,16 @@
   const split = $derived((saved?.lines.length ?? 0) > 1);
   const line = $derived(saved && !split ? (saved.lines[0] ?? null) : null);
   const side = $derived<Side>(line?.side ?? opposite(row.amount));
-  const path = $derived(row.proposal.kind === 'rule' ? row.proposal.path : (line?.path ?? null));
+  const bank = $derived(row.proposal.kind === 'provider_category' ? row.proposal : null);
+  const given = $derived(row.proposal.kind === 'rule' || row.proposal.kind === 'provider_category' ? row.proposal : null);
+  const path = $derived(given ? given.path : (line?.path ?? null));
+  // The tax treatment of the category shown, from the rule, the bank's mapping or the saved line.
+  const tag = $derived(given ? given.taxTag : (line?.taxTag ?? null));
+  const reason = $derived(
+    row.bankCategory === null
+      ? 'No suggestion: no rule for this payee, and the bank sent no category.'
+      : 'No suggestion: no rule for this payee, and the bank’s category isn’t mapped yet.',
+  );
   const note = $derived(rowNote(row, canPost));
   const blocked = $derived(cannotPost(row, entity));
 </script>
@@ -53,11 +63,14 @@
         <span class="leg-side" aria-hidden="true"></span><span class="acct-path"><span class="acct-leaf">Split · {saved!.lines.length} lines</span></span>
       {:else}
         <abbr class="leg-side" title={side === 'debit' ? 'Debit' : 'Credit'}>{side === 'debit' ? 'DR' : 'CR'}</abbr>
-        {#if path === null}<span class="draft-missing">No account yet</span>{:else}<AcctPath {path} />{/if}
+        {#if path === null}<span class="draft-missing">No category yet</span>{:else}<AcctPath {path} />{/if}
       {/if}
     </div>
+    {#if tag}<div class="row-meta acct-tag-line">{tagName(tag)}</div>{/if}
     {#if blocked}
       <div class="row-meta">{blocked}</div>
+    {:else if bank}
+      <div class="rule-tag source-line"><span class="icon"><Icon name="tag" class="" /></span>Suggested by the bank’s category</div>
     {:else if row.proposal.kind === 'rule' && row.rule}
       <div class="rule-tag"><span class="icon"><Icon name="zap" class="" /></span>{ruleTag(row.rule)}</div>
     {:else if saved && row.rule}
@@ -67,7 +80,7 @@
           >{/if}
       </div>
     {:else if !split && path === null}
-      <div class="row-meta">No rule matched.{canPost ? ' Choose one when you review.' : ''}</div>
+      <div class="row-meta">{reason}</div>
     {/if}
     {#if note}<div class="row-meta">{note}</div>{/if}
   </div>

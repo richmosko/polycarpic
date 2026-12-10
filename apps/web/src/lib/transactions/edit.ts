@@ -31,7 +31,7 @@ export function openingLines(rows: ReviewRow[]): EditLine[] {
   return rows.flatMap((row) => {
     const p = row.proposal;
     if (p.kind === 'saved' && p.lines.length > 0) return p.lines.map((l) => editLine(l.accountId, l.memo, l.side, fieldText(l.amount)));
-    return [wholeAmount(row, p.kind === 'rule' ? p.accountId : null, group ? row.payee : null)];
+    return [wholeAmount(row, p.kind === 'rule' || p.kind === 'provider_category' ? p.accountId : null, group ? row.payee : null)];
   });
 }
 

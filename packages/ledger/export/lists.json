@@ -81,8 +81,7 @@
       "range_from",
       "range_to",
       "inserted",
-      "duplicate",
-      "needs_category"
+      "duplicate"
     ],
     "public.journal_chain": [
       "entity_id",
@@ -129,7 +128,8 @@
       "currency",
       "nature_class",
       "custodial_account_id",
-      "tax_tag"
+      "tax_tag",
+      "system_key"
     ],
     "public.provider_account": [
       "id",
@@ -140,6 +140,17 @@
       "number_mask",
       "tracked",
       "custodial_account_id"
+    ],
+    "public.provider_category_map": [
+      "id",
+      "entity_id",
+      "provider",
+      "provider_category",
+      "account_id",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at"
     ],
     "public.provider_connection": [
       "id",
@@ -162,6 +173,7 @@
       "amount",
       "currency",
       "payee",
+      "provider_category",
       "memo",
       "provider_txn_id",
       "dedup_hash",

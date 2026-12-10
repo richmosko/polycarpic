@@ -206,20 +206,20 @@ describe('X1 and R2: the purge exception in the tombstone form', () => {
   });
   it('both scratch entities hold two lines, one entry, a counter row and two accounts before the purge', async () => {
     await setup();
-    expect(rows(A)).toEqual([2, 1, 1, 17, 1]);
-    expect(rows(B)).toEqual([2, 1, 1, 17, 1]);
+    expect(rows(A)).toEqual([2, 1, 1, 19, 1]);
+    expect(rows(B)).toEqual([2, 1, 1, 19, 1]);
   });
   // Mutant: row trigger only / no live-entity test -> poly_purge deletes a live entity's rows.
   it('poly_purge DELETE of a LIVE entity\'s rows is refused: 42501 "journal rows are append-only"; the row trigger is the guard', async () => {
     await setup();
     for (const t of ['journal_line', 'journal_entry', 'entity_journal_counter', 'journal_chain'])
       expectRefused(runAs(f.db, 'poly_purge', `DELETE FROM public.${t} WHERE entity_id = '${B}'`), '42501', APPEND, t);
-    expect(rows(B)).toEqual([2, 1, 1, 17, 1]);
+    expect(rows(B)).toEqual([2, 1, 1, 19, 1]);
   });
   // seceng d9e2ceb7, gap P3: ledger_account has the DELETE pair too. Mutant: no row guard -> poly_purge removes a live entity's unposted account.
   it('ledger_account: poly_purge deleting an UNPOSTED account of a live entity is refused 42501 "journal rows are append-only"; owner and superuser too; poly_app and poly_worker by grant', async () => {
     const C = await scratchEntity(f, O);
-    const free = must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ('${C}', 'free-1', 'Unposted', 'asset', 'debit', 'USD') RETURNING id`, f.db).rows[0][0];
+    const free = must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ('${C}', '7777', 'Unposted', 'asset', 'debit', 'USD') RETURNING id`, f.db).rows[0][0];
     const del = `DELETE FROM public.ledger_account WHERE id = '${free}'`;
     expectRefused(runAs(f.db, 'poly_purge', del), '42501', APPEND, 'poly_purge');
     expectRefused(runAs(f.db, 'poly_owner', del), '42501', APPEND, 'owner');
@@ -274,7 +274,7 @@ describe('X1 and R2: the purge exception in the tombstone form', () => {
       DELETE FROM public.ledger_account WHERE entity_id = '${A}';`);
     expect(r.ok, r.err).toBe(true);
     expect(rows(A)).toEqual([0, 0, 0, 0, 0]);
-    expect(rows(B)).toEqual([2, 1, 1, 17, 1]);
+    expect(rows(B)).toEqual([2, 1, 1, 19, 1]);
   });
   it('poly_purge\'s exact grants: SELECT and DELETE on the five tables, nothing else; entity: SELECT (id, purged_at) only, under a tombstone-only policy', () => {
     for (const t of ['journal_entry', 'journal_line', 'entity_journal_counter', 'ledger_account', 'journal_chain'])

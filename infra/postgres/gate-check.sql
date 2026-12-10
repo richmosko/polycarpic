@@ -10,6 +10,10 @@ WITH logins AS (
   SELECT r FROM logins WHERE r <> 'poly_backup'
 ), tbls(t) AS (
   VALUES ('app.second_step_streak'), ('app.sign_in_record'), ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code')
+), forced(t) AS (
+  -- POLY-65 S34: tables a migration lifts FORCE from, or adds; the runtime roles write some of them, so they are not in `tbls`
+  VALUES ('public.ledger_account'), ('public.entity'), ('public.entity_type'), ('app.entity_write_seq'), ('public.tax_tag'),
+         ('public.chart_template'), ('public.chart_template_account'), ('public.chart_template_for_type'), ('public.provider_category_map')
 ), tbls_read(t) AS (
   -- POLY-137, POLY-169 R9: these tables are read by no runtime login role (poly_backup reads them through pg_read_all_data)
   VALUES ('app.method_hold'), ('app.mail_outbox'), ('app.reset_code'),
@@ -107,7 +111,10 @@ WITH logins AS (
          -- POLY-194: the connection's state audit and the re-stamp audit
          ('app.audit_connection_state()', 'poly_govern'), ('app.audit_connection_request()', 'poly_govern'),
          -- POLY-205: the key replacement's audit
-         ('app.audit_credential_key_replaced()', 'poly_govern')
+         ('app.audit_credential_key_replaced()', 'poly_govern'),
+         -- POLY-65: the chart template writer, the journal line's postability check, and the category and bank-category audits
+         ('app.apply_chart_template(uuid,text)', 'poly_journal'), ('app.seed_chart()', 'poly_journal'), ('app.journal_line_postable()', 'poly_journal'),
+         ('app.audit_provider_category_map()', 'poly_govern'), ('app.audit_category_change()', 'poly_govern')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
@@ -143,6 +150,11 @@ WITH logins AS (
   UNION ALL
   SELECT 'FAIL table ' || t || ': row-level security is not enabled and forced'
   FROM tbls JOIN pg_class c ON c.oid = to_regclass(t) WHERE NOT (c.relrowsecurity AND c.relforcerowsecurity)
+  UNION ALL
+  SELECT 'FAIL table ' || t || ': missing' FROM forced WHERE to_regclass(t) IS NULL
+  UNION ALL
+  SELECT 'FAIL table ' || t || ': row-level security is not enabled and forced'
+  FROM forced JOIN pg_class c ON c.oid = to_regclass(t) WHERE NOT (c.relrowsecurity AND c.relforcerowsecurity)
   -- 2. the triggers exist and are enabled
   UNION ALL
   SELECT 'FAIL trigger ' || name || ' on ' || tbl || ': ' ||

@@ -9,6 +9,8 @@ export interface PostableAccount {
   /** Names from the root, joined with " › ". */
   path: string;
   class: 'asset' | 'income' | 'expense';
+  /** The tax-treatment tag of a category; null on Suspense and other plain assets. */
+  taxTag: string | null;
 }
 
 export type EntryLineSummary = {
@@ -17,6 +19,9 @@ export type EntryLineSummary = {
   amount: Decimal;
   memo: string | null;
   path: string;
+  number: string;
+  /** Null: not a category (Suspense, a transfer leg). */
+  taxTag: string | null;
 };
 export interface EntrySummary {
   id: string;
@@ -35,10 +40,10 @@ const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uui
 /** Every account of the entity with its path. */
 const tree = (entityId: string) => sql`
   WITH RECURSIVE tree AS (
-    SELECT a.id, a.number, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag
+    SELECT a.id, a.number, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key
       FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
     UNION ALL
-    SELECT c.id, c.number, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag
+    SELECT c.id, c.number, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key
       FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
      WHERE c.entity_id = ${entityId}::uuid
   )`;
@@ -51,16 +56,18 @@ export async function accountPaths(tx: Tx, entityId: string, accountIds: readonl
 }
 
 /**
- * The accounts a manager's line of an imported entry may use: income and expense accounts, and other assets. Never a custodial account, a
- * root or nature parent, Cash in Transit ('15'), equity, a liability, or the realized-gains accounts (ARCH §3.6 ties them to lot sales).
+ * The accounts a manager's line of an imported entry may use (POLY-65 ruling §6, Addendum 1): every category, a parent category included, and
+ * Suspense and other plain assets. Never a custodial account, a root, a group or a nature parent, Cash in Transit, equity, a liability, the
+ * realized-gains accounts or the legacy group. app.check_import_entry() holds the database to the same predicate.
  */
 export async function postableAccounts(tx: Tx, entityId: string): Promise<PostableAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class'] }>(sql`${tree(entityId)}
-    SELECT id, number, path, class FROM tree
-     WHERE custodial_account_id IS NULL AND tax_tag IS NULL
-       AND (class IN ('income', 'expense') OR (class = 'asset' AND nature_class IS NULL AND number NOT IN ('1', '15')))
-     ORDER BY number`);
-  return res.rows;
+  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class']; tax_tag: string | null }>(sql`${tree(entityId)}
+    SELECT id, number, path, class, tax_tag FROM tree
+     WHERE custodial_account_id IS NULL AND parent_id IS NOT NULL
+       AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
+         OR (class = 'asset' AND nature_class IS NULL AND (system_key IS NULL OR system_key = 'suspense')))
+     ORDER BY number COLLATE "C"`);
+  return res.rows.map((r) => ({ id: r.id, number: r.number, path: r.path, class: r.class, taxTag: r.tax_tag }));
 }
 
 /**
@@ -92,7 +99,7 @@ export async function entrySummaries(tx: Tx, entityId: string, entryIds: readonl
       FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(entryIds)})`);
   const lines = await tx.execute<{ entry_id: string } & EntryLineSummary>(sql`${tree(entityId)}
     SELECT l.entry_id, l.account_id AS "accountId", CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
-           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path
+           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number, tree.tax_tag AS "taxTag"
       FROM public.journal_line l JOIN tree ON tree.id = l.account_id
      WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(entryIds)}) AND tree.custodial_account_id IS NULL
      ORDER BY l.entry_id, l.line_no`);

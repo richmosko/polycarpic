@@ -1,0 +1,24 @@
+---
+id: POLY-206
+title: General Ledger screens
+status: backlog
+milestone: POLY-M2
+parent: null
+blocked_by: [POLY-65]
+assignee: null
+labels: []
+priority: P2
+pr: null
+created: 2026-12-09
+updated: 2026-12-09
+---
+
+Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what POLY-65 built: balances and register links on the Chart of accounts tab, the account register page, the Balance sheet map tab, the Journal entries tab and the Journal ID entry popover. Read-only for all roles. Source: ARCH §2.4; DESIGN `styled-screens/general-ledger.html` and `account-register.html`; POLY-65's comment of 2026-10-02. Tier proposed: Standard (seceng), reads behind guards already built.
+
+## Acceptance criteria
+
+- [ ] The Chart of accounts tab shows each account's balance, and each account links to its register. The `ChartTree` read from POLY-65 gains the balance; it is not replaced.
+- [ ] The account register lists the lines on one account in date order with a running balance, each linking to its full entry with any correction trail, and a breadcrumb back.
+- [ ] The Balance sheet map and Journal entries tabs replace POLY-65's "Not available yet" placeholders, per DESIGN.
+- [ ] The entry popover shows a posted entry's category and tax treatment (moved here from POLY-65's criteria, 2026-12-10).
+- [ ] A non-member, an unknown entity and a locked seat get the same 404 on every new route.

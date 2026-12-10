@@ -1,15 +1,15 @@
 // POLY-191e: the review screen's rules, from DESIGN § Reviewing and posting imported drafts. Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
 import { banner, postMany } from './bulk';
-import { openingLines } from './edit';
-import { gatesFor } from './gates';
+import { emptyLine, openingLines } from './edit';
+import { gatesFor, postHint } from './gates';
 import { cannotPost, groupProblem, notReady, postedPath, rowNote, ruleTag, skippedSentence } from './list';
 import { typedCents } from './money';
 import { refusalOf } from './refusals';
 import { postInline, type Answer } from './requests';
 import type { PostedRow, ReviewRow } from './types';
 
-const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses' };
+const rule = { ruleId: 'r1', ruleVersion: 1, accountId: 'exp', path: 'Expenses', number: '7250', taxTag: null };
 const ref = { ...rule, pattern: 'office supply co.', displayName: 'Office Supply Co.' };
 const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   rawTransactionId: 'a',
@@ -25,10 +25,11 @@ const row = (over: Partial<ReviewRow> = {}): ReviewRow => ({
   proposal: { kind: 'rule', ...rule },
   ready: true,
   blocked: null,
+  bankCategory: null,
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },
   ...over,
 });
-const line = (side: 'debit' | 'credit', amount: string, accountId: string | null = 'exp') => ({ side, amount, accountId, memo: null, path: 'Expenses' });
+const line = (side: 'debit' | 'credit', amount: string, accountId: string | null = 'exp') => ({ side, amount, accountId, memo: null, path: 'Expenses', number: '7250', taxTag: null });
 const saved = (...lines: ReturnType<typeof line>[]): Partial<ReviewRow> => ({ proposal: { kind: 'saved', draftVersion: 2, lines } });
 
 describe('which rows post from the list', () => {
@@ -108,13 +109,13 @@ describe('grouping', () => {
 });
 
 describe('the dialog', () => {
-  const gates = (rows: ReviewRow[], lines = openingLines(rows)) => gatesFor({ rows, lines, accounts: [{ id: 'exp', number: '5', path: 'Expenses', class: 'expense' }], entity: 'Family Trust', role: 'manager', refusal: null });
+  const gates = (rows: ReviewRow[], lines = openingLines(rows)) => gatesFor({ rows, lines, accounts: [{ id: 'exp', number: '5', path: 'Expenses', class: 'expense', taxTag: null }], entity: 'Family Trust', role: 'manager', refusal: null });
   it('a rule row opens passing all six  [red if: the opening line is on the wrong side]', () => {
     expect(gates([row()]).map((g) => g.pass)).toEqual([true, true, true, true, true, true]);
   });
-  it('a row with no account fails G2 with where the money came from  [red if: the fix line drifts]', () => {
+  it('a row with no category fails G2 with what the money was for  [red if: the fix line drifts]', () => {
     const g2 = gates([row({ amount: '1500.00', proposal: { kind: 'none' }, rule: null })])[1]!;
-    expect(g2.fix).toBe('Line 2 needs an account. Choose where this $1,500.00 came from.');
+    expect(g2.fix).toBe('Line 2 needs a category. Choose what this $1,500.00 was for.');
   });
   it('an amount is dollars and cents above $0.00  [red if: an exponent, a third place or zero is read]', () => {
     expect(typedCents('1,500.00')).toBe(150000n);
@@ -161,5 +162,17 @@ describe('posting many', () => {
     const b = banner(await postMany(selected, async (part) => ok(part, 216)), 'Family Trust');
     expect(b.lead).toBe('Posted 1 of 2 selected, JE-000216.');
     expect(b.lines).toEqual(['Stripe Payout: needs an account.']);
+  });
+});
+
+describe('the footer hint for lines with no category', () => {
+  const bare = row({ proposal: { kind: 'none' }, amount: '-61.08', ready: false, bankCategory: null });
+  const hint = (lines: ReturnType<typeof emptyLine>[]) => postHint({ rows: [bare], lines, gates: [], ticked: false });
+  const amt = (l: ReturnType<typeof emptyLine>, v: string) => ((l.debit = v), l);
+  it('names the line and what to choose, by how many are empty  [red if: the amount or the line number is wrong, or the list reads with an Oxford comma]', () => {
+    expect(hint([amt(emptyLine(), '61.08')])).toBe('Choose a category for line 2 to post.');
+    expect(hint([amt({ ...emptyLine(), account: 'exp' }, '40.00'), amt(emptyLine(), '21.08')])).toBe('Choose a category for line 3 to post.');
+    expect(hint([emptyLine(), emptyLine()])).toBe('Choose a category for lines 2 and 3 to post.');
+    expect(hint([emptyLine(), { ...emptyLine(), account: 'exp' }, emptyLine(), emptyLine()])).toBe('Choose a category for lines 2, 4 and 5 to post.');
   });
 });

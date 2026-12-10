@@ -17,9 +17,9 @@ import {
   type ManagerLine,
 } from './checks.ts';
 import { BANK_TEXT_MAX, blockedOf, impliedLine, savedLines } from './list.ts';
-import { roleOf, rulesOf, UUID } from './reads.ts';
+import { categoryMapsOf, roleOf, rulesOf, UUID } from './reads.ts';
 import { PostingRefused } from './refusals.ts';
-import { suggest } from './rules.ts';
+import { suggestAccount } from './rules.ts';
 import { cleanBankText, rulePattern } from './text.ts';
 
 export interface RowRef {
@@ -29,7 +29,10 @@ export interface RowRef {
   amount: string;
   postedDate: string;
 }
-export type Basis = { kind: 'rule'; ruleId: string; ruleVersion: number; accountId: string } | { kind: 'saved'; line: ManagerLine };
+export type Basis =
+  | { kind: 'rule'; ruleId: string; ruleVersion: number; accountId: string }
+  | { kind: 'provider_category'; mapId: string; mapVersion: number; accountId: string }
+  | { kind: 'saved'; line: ManagerLine };
 /** A row of Post selected: it posts only what was shown. */
 export type SelectedRow = RowRef & { basis: Basis };
 
@@ -65,15 +68,26 @@ export async function requireManager(tx: Tx, entityId: string): Promise<void> {
   if (!role.manager) refuse('forbidden');
 }
 
-type Raw = { id: string; posted_date: string; amount: string; currency: string; payee: string; custodial_account_id: string | null; account_type: AccountType | null };
+type Raw = {
+  id: string;
+  posted_date: string;
+  amount: string;
+  currency: string;
+  payee: string;
+  provider: string;
+  provider_category: string | null;
+  custodial_account_id: string | null;
+  account_type: AccountType | null;
+};
 
 /** The rows, in the order asked for. Any one not visible in this entity is not_found (D39). */
 export async function readRaws(tx: Tx, entityId: string, rawIds: readonly string[]): Promise<Raw[]> {
   if (rawIds.some((id) => !UUID.test(id))) refuse('not_found');
   const res = await tx.execute<Raw>(sql`
-    SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, p.custodial_account_id, c.account_type
+    SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, n.provider, r.provider_category, p.custodial_account_id, c.account_type
       FROM public.raw_transaction r
       JOIN public.provider_account p ON p.entity_id = r.entity_id AND p.id = r.provider_account_id
+      JOIN public.provider_connection n ON n.entity_id = r.entity_id AND n.id = r.connection_id
       LEFT JOIN public.custodial_account c ON c.entity_id = r.entity_id AND c.id = p.custodial_account_id
      WHERE r.entity_id = ${entityId}::uuid AND r.id IN (${ids(rawIds)})`);
   const byId = new Map(res.rows.map((r) => [r.id, r]));
@@ -126,7 +140,7 @@ async function post(tx: Tx, entityId: string, raws: Raw[], drafts: Locked[], lin
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const bank = raws.map((r) => (r.custodial_account_id === null ? null : (legs.get(r.custodial_account_id) ?? null)));
   const result = evaluate({
-    rows: raws.map((r, i) => ({ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: blockedOf(r.account_type, bank[i]!) !== 'unmapped_account', bankAccountId: bank[i]! })),
+    rows: raws.map((r, i) => ({ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, blocked: blockedOf(r.account_type, bank[i]!), bankAccountId: bank[i]! })),
     lines,
     postableAccountIds: await postableIds(tx, entityId),
     canPost: true,
@@ -211,8 +225,18 @@ export async function confirmRow(
     if (!sameLine(line, basis.line)) refuse('changed');
   } else {
     if (stored.length > 0) refuse('changed');
-    const hit = suggest(await rulesOf(tx, entityId), raw!.payee, await postableIds(tx, entityId));
-    if (!hit || hit.id !== basis.ruleId || hit.version !== basis.ruleVersion || hit.accountId !== basis.accountId) refuse('changed');
+    // The suggestion is computed again, in the list's own order (rule, then the bank's category), and must be what was shown.
+    const hit = suggestAccount(
+      await rulesOf(tx, entityId),
+      await categoryMapsOf(tx, entityId),
+      { payee: raw!.payee, provider: raw!.provider, providerCategory: raw!.provider_category },
+      await postableIds(tx, entityId),
+    );
+    const same =
+      hit !== null &&
+      hit.accountId === basis.accountId &&
+      (basis.kind === 'rule' ? hit.source === 'rule' && hit.ruleId === basis.ruleId && hit.ruleVersion === basis.ruleVersion : hit.source === 'provider_category' && hit.mapId === basis.mapId && hit.mapVersion === basis.mapVersion);
+    if (!same) return refuse('changed');
     line = impliedLine(raw!.amount, hit!.accountId);
   }
   if (shown && (shown.lines.length !== 1 || !sameLine(shown.lines[0]!, line))) refuse('changed');

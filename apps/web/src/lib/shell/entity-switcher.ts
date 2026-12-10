@@ -6,4 +6,7 @@
  */
 export const entityLabel = (entity: { name: string; ownPerson: boolean }): string => (entity.ownPerson ? `${entity.name} (Person)` : entity.name);
 
+/** The entity's name for running text: the switcher's own-Person mark is for telling two apart in a list, not for a sentence. */
+export const plainName = (label: string): string => label.replace(/ \(Person\)$/, '');
+
 export const initialOf = (name: string): string => (Array.from(name.trim())[0] ?? '?').toUpperCase();

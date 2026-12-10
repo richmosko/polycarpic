@@ -6,6 +6,7 @@ import type { Opener } from '@poly/secrets';
 import type { ImportAdapter, Range } from './adapter.ts';
 import { fakeAdapter, personaAdapterFor } from './adapters.ts';
 import { canonicalAmount, dedupHash, normalizePayee } from './hash.ts';
+import { cleanBankText } from './text.ts';
 
 export type { Range } from './adapter.ts';
 
@@ -68,9 +69,11 @@ export async function ingest(tx: Tx, credentialOpener: Opener, target: JobTarget
           ? dedupHash({ providerAccountId: accountId, providerTxnId: t.providerTxnId })
           : dedupHash({ providerAccountId: accountId, providerTxnId: null, postedDate: t.postedDate, amount: t.amount, payee: t.payee, ordinal }),
       );
+      // The bank's category: cleaned, cut to the column's 100, trimmed; empty is NULL. Outside the hash and the ordinal above.
+      const category = t.providerCategory === undefined ? '' : cleanBankText(t.providerCategory, 100).trim();
       const row = (await tx.execute(sql`INSERT INTO public.raw_transaction
-          (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)
-        VALUES (${entityId}, ${connectionId}, ${batchId}, ${accountId}, ${t.postedDate}, ${t.amount}, ${t.currency}, ${t.payee}, ${t.memo === '' ? null : t.memo}, ${t.providerTxnId}, ${hash})
+          (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, provider_category, memo, provider_txn_id, dedup_hash)
+        VALUES (${entityId}, ${connectionId}, ${batchId}, ${accountId}, ${t.postedDate}, ${t.amount}, ${t.currency}, ${t.payee}, ${category === '' ? null : category}, ${t.memo === '' ? null : t.memo}, ${t.providerTxnId}, ${hash})
         ON CONFLICT (entity_id, dedup_hash) DO NOTHING RETURNING id`)).rows as Row[];
       if (row.length === 0) continue;
       inserted++;

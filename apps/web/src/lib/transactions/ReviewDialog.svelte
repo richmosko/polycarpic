@@ -3,6 +3,7 @@
   import { memoProblem } from '@poly/posting/checks';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
+  import { tagName } from '../categories/copy';
   import Icon from '../shell/Icon.svelte';
   import { fingerprint, managerLines, openingLines, openingMemo, ruleLine } from './edit';
   import { dateTime, longDate, shortDate } from './format';
@@ -25,6 +26,7 @@
     onsave,
     onpost,
     onremoverule,
+    rulesHref,
     onedit,
     returnFocus,
   }: {
@@ -41,6 +43,8 @@
     onsave: (s: Submit) => void;
     onpost: (s: Submit) => void;
     onremoverule: () => void;
+    /** Where the bank-category mapping is changed: Transactions › Rules, Bank categories. */
+    rulesHref: string;
     /** The person changed something: a refusal they can fix goes away. */
     onedit: () => void;
     returnFocus?: () => HTMLElement | null;
@@ -51,6 +55,8 @@
   const group = $derived(rows.length > 1);
   const saved = $derived(first.proposal.kind === 'saved' ? first.proposal : null);
   const rule = $derived(group ? null : first.rule);
+  /** The mapping that filled the line, when the bank's category did (never in a group). */
+  const bank = $derived(!group && first.proposal.kind === 'provider_category' ? first.proposal : null);
 
   // The opening state is read once: a reload under the open dialog never overwrites what the person typed.
   let lines = $state(untrack(() => openingLines(rows)));
@@ -128,10 +134,10 @@
 
   function focusFirst(e: Event) {
     e.preventDefault();
-    const select = content?.querySelector<HTMLElement>('select[aria-label^="Account"]');
+    const first = content?.querySelector<HTMLElement>('button[aria-label^="Account"]');
     if (!canPost) closeButton?.focus();
     else if (ready) postButton?.focus();
-    else (content?.querySelector<HTMLElement>('select[aria-invalid="true"]') ?? select)?.focus();
+    else (content?.querySelector<HTMLElement>('button[aria-label^="Account"][data-invalid="true"]') ?? first)?.focus();
   }
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== 'Enter' || e.isComposing || !(e.target instanceof HTMLInputElement) || e.target.type === 'checkbox') return;
@@ -145,6 +151,8 @@
   );
   const others = $derived(rule ? waiting.filter((r) => r.rawTransactionId !== first.rawTransactionId && r.proposal.kind === 'rule' && r.proposal.ruleId === rule.ruleId).length : 0);
   const chosenPath = $derived(one ? (pathOf.get(one.account) ?? null) : null);
+  const chosenTag = $derived(one && one.account !== '' ? (bank && one.account === bank.accountId ? bank.taxTag : (accounts.find((a) => a.id === one.account)?.taxTag ?? null)) : null);
+  const bankFrom = $derived(first.source.institution || first.source.provider);
 </script>
 
 {#snippet bankDate()}<span class="icon icon-sm"><Icon name="lock" class="" /></span>{longDate(first.postedDate)}{/snippet}
@@ -187,18 +195,30 @@
     {/if}
     {@render removeConfirm()}
   {:else if offerRule}
+    {#if bank && one && one.account === bank.accountId}
+      <span class="icon icon-xs"><Icon name="tag" class="" /></span><strong>Suggested by the bank’s category.</strong>
+      {#if first.bankCategory}{bankFrom} calls this “{first.bankCategory.text}”, which {entity} maps to {bank.number} {bank.path.split(' › ').at(-1)}.{/if}
+      {#if canPost && !locked}<a class="link-btn" href={rulesHref}>Change the mapping</a>{/if}
+    {/if}
+    {#if chosenTag}<div class="acct-tag-line">Tax treatment: {tagName(chosenTag)}</div>{/if}
     <label class="rule-create">
       <input type="checkbox" class="rule-create-box" bind:checked={createRule} disabled={locked} />
       <span>
-        <span class="rule-create-label">Always use {chosenPath} for “{first.payee}”</span>
+        <span class="rule-create-label">Always use {chosenPath?.split(' › ').at(-1)} for “{first.payee}”</span>
         <span class="rule-create-help"
-          >Matches transactions from exactly this payee, as the bank names it, on any of {entity}’s accounts. Other transactions from this payee waiting for review pick it up too, and
-          you can still change any of them.</span
+          >{#if first.bankCategory}A rule for this payee, on any of {entity}’s accounts. It comes before the bank’s category.{:else}Matches transactions from exactly this payee, as the bank names it, on any of {entity}’s accounts. Other transactions from this payee waiting for review pick it up too, and
+          you can still change any of them.{/if}</span
         >
       </span>
     </label>
   {:else if canPost}
-    No rule matches this payee yet.
+    <span class="icon icon-xs"><Icon name="tag" class="" /></span><strong>No suggestion.</strong>
+    {#if first.bankCategory === null}
+      No rule matches this payee, and the bank sent no category.
+    {:else}
+      No rule matches this payee, and {bankFrom}’s category for it, “{first.bankCategory.text}”, isn’t mapped to one of {entity}’s categories.
+      <a class="link-btn" href={rulesHref}>Map it on Bank categories</a>
+    {/if}
   {/if}
 {/snippet}
 

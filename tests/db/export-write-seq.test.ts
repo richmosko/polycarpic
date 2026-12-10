@@ -73,7 +73,7 @@ describe('R4 each exported table: insert, update, delete bump once per statement
   const rawIn = () => raw(w(), { payee: `bump ${t()}` });
   it('public.ledger_account: a two-row insert is one bump; an update is one', () => {
     bumps('ledger_account insert x2', `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES
-      ('${w().e}', '${900 + ++n}', 'bump a', 'asset', 'debit', 'USD'), ('${w().e}', '${900 + ++n}', 'bump b', 'asset', 'debit', 'USD')`);
+      ('${w().e}', '7${900 + ++n}', 'bump a', 'asset', 'debit', 'USD'), ('${w().e}', '7${900 + ++n}', 'bump b', 'asset', 'debit', 'USD')`);
     bumps('ledger_account update', `UPDATE public.ledger_account SET name = name || ' x' WHERE entity_id = '${w().e}' AND name LIKE 'bump %'`);
   });
   it('public.custodial_account: insert, update', () => {
@@ -121,6 +121,12 @@ describe('R4 each exported table: insert, update, delete bump once per statement
     bumpsMarked('rule update', `UPDATE public.rule SET pattern = 'bumped ${t()}' WHERE id = '${rule}'`);
     await bumpsAs('rule delete', (q) => q(`DELETE FROM public.rule WHERE id = $1`, [rule]));
   });
+  it('public.provider_category_map: insert, update, delete (POLY-65 S19: the map is an exported table and bumps once per statement)', async () => {
+    let id = '';
+    await bumpsAs('map insert', async (q) => { id = (await q(`INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) VALUES ($1, 'fake', $2, $3) RETURNING id`, [w().e, `BUMP_${t()}`.toUpperCase(), w().expenses]))[0].id; });
+    await bumpsAs('map update', (q) => q(`UPDATE public.provider_category_map SET account_id = $1 WHERE id = $2`, [w().income, id]));
+    await bumpsAs('map delete', (q) => q(`DELETE FROM public.provider_category_map WHERE id = $1`, [id]));
+  });
   it('the four ledger tables (append-only): a posting through @poly/ledger bumps the sequence; the entity-numbering counter moves with it', async () => {
     const a0 = seq(w().e);
     const { postEntry } = await import('../../packages/ledger/src/index.ts');
@@ -138,7 +144,7 @@ describe('R4 each exported table: insert, update, delete bump once per statement
   });
   it('a statement across two entities bumps both (each at least once)', () => {
     const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
-    sql(`UPDATE public.ledger_account SET name = name WHERE entity_id IN ('${x.w.e}', '${x.b.e}') AND number = '4'`, db);
+    sql(`UPDATE public.ledger_account SET name = name WHERE entity_id IN ('${x.w.e}', '${x.b.e}') AND system_key = 'income'`, db);
     expect([seq(x.w.e) - a0 >= 1n, seq(x.b.e) - b0 >= 1n]).toEqual([true, true]);
   });
   it('A4.1 one statement inserting three import_batch rows moves the sequence by exactly 1: statement-level, not row-level  [red: a row-level trigger moves it by 3]', () => {
@@ -147,8 +153,8 @@ describe('R4 each exported table: insert, update, delete bump once per statement
       ('${w().e}', '${w().connection}', 'running', DATE '2027-02-01', DATE '2027-02-28'),
       ('${w().e}', '${w().connection}', 'running', DATE '2027-03-01', DATE '2027-03-31')`, 1n);
   });
-  it('the 14 tables are all covered above', () => {
-    expect(EXPORT_TABLES).toHaveLength(14);
+  it('the 15 tables are all covered above', () => {
+    expect(EXPORT_TABLES).toHaveLength(15);
   });
 });
 
@@ -158,7 +164,7 @@ describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per 
     JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT t.tgisinternal AND t.tgname ~ '_95_write_seq_(ins|upd|del)$' AND n.nspname IN ('public', 'app') ORDER BY 1, 2`, db).rows;
   it('the (table, trigger) pairs equal the export list x {ins, upd, del}, both ways: 42 pairs  [red: a table without its triggers, a trigger on a table off the list]', () => {
     const want = EXPORT_TABLES.flatMap((t) => (['ins', 'upd', 'del'] as const).map((k) => `${t}:${t.split('.')[1]}_95_write_seq_${k}`)).sort();
-    expect(want).toHaveLength(42);
+    expect(want).toHaveLength(45);
     expect(found().map((r) => `${r[0]}:${r[1]}`).sort()).toEqual(want);
   });
   it('each is AFTER, STATEMENT, exactly the one event of its suffix, ENABLE ALWAYS, running app.bump_write_seq  [red: a _del trigger created on UPDATE]', () => {
@@ -169,7 +175,7 @@ describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per 
       expect(fn, name).toBe('app.bump_write_seq');
     }
   });
-  it('A3.4 each of the 14 tables and app.entity_write_seq has a BEFORE TRUNCATE trigger named <table>_91_no_truncate running app.refuse_truncate(), ENABLE ALWAYS  [red: dropped, or set to mode O]', () => {
+  it('A3.4 each of the 15 tables and app.entity_write_seq has a BEFORE TRUNCATE trigger named <table>_91_no_truncate running app.refuse_truncate(), ENABLE ALWAYS  [red: dropped, or set to mode O]', () => {
     for (const t of [...EXPORT_TABLES, 'app.entity_write_seq']) {
       const rel = t.split('.')[1]!;
       expect(sql(`SELECT t.tgname || ':' || t.tgenabled::text || ':' || t.tgfoid::regproc::text || ':' || t.tgtype::int FROM pg_trigger t WHERE t.tgrelid = '${t}'::regclass AND NOT t.tgisinternal AND t.tgname = '${rel}_91_no_truncate'`, db).rows.map((r) => r[0]), t)

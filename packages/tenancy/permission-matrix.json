@@ -85,7 +85,8 @@
       "tables": [
         "public.draft",
         "public.draft_line",
-        "public.rule"
+        "public.rule",
+        "public.provider_category_map"
       ],
       "cells": {
         "viewer": "allow",
@@ -107,6 +108,11 @@
           "op": "select",
           "table": "public.rule",
           "sql": "select id from public.rule where entity_id = :entity"
+        },
+        {
+          "op": "select",
+          "table": "public.provider_category_map",
+          "sql": "select id from public.provider_category_map where entity_id = :entity"
         }
       ],
       "note": "enforced by: SELECT policies draft_select, draft_line_select, rule_select: entity_id = any ((select app.visible_entities())). No raw payload is reachable through them (read-raw-payload)."
@@ -153,7 +159,8 @@
       "tables": [
         "public.ledger_account",
         "public.custodial_account",
-        "public.rule"
+        "public.rule",
+        "public.provider_category_map"
       ],
       "cells": {
         "viewer": "deny",
@@ -169,7 +176,7 @@
         {
           "op": "insert",
           "table": "public.ledger_account",
-          "sql": "insert into public.ledger_account (entity_id, number, name, class, normal_side, currency) values (:entity, 'probe-9998', 'Probe', 'expense', 'debit', 'USD')"
+          "sql": "insert into public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag) select :entity, a.number || '-001', 'Probe', 'expense', 'debit', 'USD', a.id, 'not_deductible' from public.ledger_account a where a.entity_id = :entity and a.system_key = 'living_expense'"
         },
         {
           "op": "insert",
@@ -180,9 +187,121 @@
           "op": "delete",
           "table": "public.rule",
           "sql": "delete from public.rule where entity_id = :entity and id = :rule"
+        },
+        {
+          "op": "insert",
+          "table": "public.provider_category_map",
+          "sql": "insert into public.provider_category_map (entity_id, provider, provider_category, account_id) values (:entity, 'fake', 'matrix probe', :account)"
         }
       ],
-      "note": "enforced by: As above. auto_post creation writes an audit_event."
+      "note": "enforced by: As above. auto_post creation writes an audit_event. provider_category_map: insert, update and delete are manager+ (POLY-65 S19)."
+    },
+    {
+      "id": "read-tax-tags",
+      "action": "Read the list of tax-treatment tags (a category carries one)",
+      "tables": [
+        "public.tax_tag"
+      ],
+      "cells": {
+        "viewer": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      },
+      "probe": [
+        {
+          "op": "select",
+          "table": "public.tax_tag",
+          "sql": "select code from public.tax_tag",
+          "actors": ["viewer", "manager", "owner"]
+        }
+      ],
+      "note": "enforced by: SELECT policy tax_tag_select, open to every poly_app session, with or without a user, on purpose: the list is reference data a migration owns, with no entity column (POLY-65 S5)."
+    },
+    {
+      "id": "write-chart-system-tables",
+      "action": "Change the tax tags or the chart templates (reference data)",
+      "tables": [
+        "public.tax_tag",
+        "public.chart_template",
+        "public.chart_template_account",
+        "public.chart_template_for_type"
+      ],
+      "cells": {
+        "viewer": "deny",
+        "manager": "deny",
+        "owner": "deny"
+      },
+      "probe": [
+        {
+          "op": "insert",
+          "table": "public.tax_tag",
+          "sql": "insert into public.tax_tag (code, chart_group) values ('matrix_probe', 'income')"
+        },
+        {
+          "op": "update",
+          "table": "public.tax_tag",
+          "sql": "update public.tax_tag set chart_group = 'income' where code = 'charitable'"
+        },
+        {
+          "op": "delete",
+          "table": "public.tax_tag",
+          "sql": "delete from public.tax_tag where code = 'charitable'"
+        },
+        {
+          "op": "insert",
+          "table": "public.chart_template",
+          "sql": "insert into public.chart_template (key) values ('matrix_probe')"
+        },
+        {
+          "op": "delete",
+          "table": "public.chart_template",
+          "sql": "delete from public.chart_template where key = 'person'"
+        },
+        {
+          "op": "insert",
+          "table": "public.chart_template_account",
+          "sql": "insert into public.chart_template_account (template_key, number, name, parent_number, class, normal_side, tax_tag) values ('person', '6990', 'Probe', '6000', 'expense', 'debit', 'charitable')"
+        },
+        {
+          "op": "insert",
+          "table": "public.chart_template_for_type",
+          "sql": "insert into public.chart_template_for_type (system_key, template_key) values ('matrix_probe', 'person')"
+        }
+      ],
+      "note": "enforced by: no INSERT, UPDATE or DELETE grant on any of the four to any login role; a migration is the only writer (POLY-65 S5)."
+    },
+    {
+      "id": "read-chart-templates",
+      "noGrant": true,
+      "action": "Read the chart templates (the seed rows a new entity is built from)",
+      "tables": [
+        "public.chart_template",
+        "public.chart_template_account",
+        "public.chart_template_for_type"
+      ],
+      "cells": {
+        "viewer": "deny",
+        "manager": "deny",
+        "owner": "deny"
+      },
+      "probe": [
+        {
+          "op": "select",
+          "table": "public.chart_template",
+          "sql": "select key from public.chart_template"
+        },
+        {
+          "op": "select",
+          "table": "public.chart_template_account",
+          "sql": "select number from public.chart_template_account"
+        },
+        {
+          "op": "select",
+          "table": "public.chart_template_for_type",
+          "sql": "select system_key from public.chart_template_for_type"
+        }
+      ],
+      "note": "enforced by: SELECT is granted to poly_journal alone (app.apply_chart_template reads them); no poly_app grant (POLY-65 S5)."
     },
     {
       "id": "upload-csv-ofx",
@@ -323,7 +442,7 @@
         {
           "op": "insert",
           "table": "public.journal_line",
-          "sql": "with a as (insert into public.ledger_account (entity_id, number, name, class, normal_side, currency) values (:entity, 'probe-9999', 'Probe', 'asset', 'debit', 'USD') returning id), e as (insert into public.journal_entry (entity_id, posting_date, description) values (:entity, current_date, 'probe') returning id) insert into public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) select e.id, :entity, 1, a.id, 'USD', 1, 1 from a, e"
+          "sql": "with a as (select id from public.ledger_account where entity_id = :entity and system_key = 'suspense'), e as (insert into public.journal_entry (entity_id, posting_date, description) values (:entity, current_date, 'probe') returning id) insert into public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) select e.id, :entity, 1, a.id, 'USD', 1, 1 from a, e"
         }
       ],
       "note": "enforced by: G6: WITH CHECK app.has_role(entity_id,'manager') on journal_entry/journal_line, with the actor forced by trigger (C-23). Correct entry is a reversal plus a new entry and never an edit (C-21). G1, G2, G4 and G5 are re-checked by the database at commit."

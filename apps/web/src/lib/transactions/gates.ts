@@ -2,6 +2,7 @@
 import { CHECK_TEXT, evaluate, PASS_TEXT, type CheckInput, type Gate as GateId } from '@poly/posting/checks';
 import { lineCents, managerLines, type EditLine } from './edit';
 import type { Refusal } from './refusals';
+import { cents, money } from './money';
 import type { PostableAccount, ReviewRow } from './types';
 
 export type Gate = { gate: GateId; pass: boolean; label: string; fix: string | null; /** Line numbers whose account control it marks. */ lines: number[] };
@@ -18,7 +19,7 @@ export type GateInput = {
 const BAD_AMOUNT = 'Enter an amount above $0.00, in dollars and cents.';
 
 const checkRows = (rows: ReviewRow[]): CheckInput['rows'] =>
-  rows.map((r) => ({ amount: r.amount, currency: r.currency, postedDate: r.postedDate, posted: false, mapped: r.blocked !== 'unmapped_account', bankAccountId: r.lockedAccount?.accountId ?? null }));
+  rows.map((r) => ({ amount: r.amount, currency: r.currency, postedDate: r.postedDate, posted: false, blocked: r.blocked, bankAccountId: r.lockedAccount?.accountId ?? null }));
 
 export function gatesFor({ rows, lines, accounts, entity, role, refusal }: GateInput): Gate[] {
   const sent = managerLines(lines);
@@ -45,13 +46,13 @@ export function gatesFor({ rows, lines, accounts, entity, role, refusal }: GateI
   });
 }
 
-const listed = (n: number[]) => (n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`);
+const listed = (n: number[]) => (n.length === 1 ? `${n[0]}` : n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`);
 
 /** The footer's hint, which is also why Post is disabled. */
 export function postHint({ rows, lines, gates, ticked }: { rows: ReviewRow[]; lines: EditLine[]; gates: Gate[]; ticked: boolean }): string {
   const failing = (id: GateId) => gates.find((g) => g.gate === id && !g.pass);
   const missing = lines.flatMap((l, i) => (l.account === '' ? [rows.length + i + 1] : []));
-  if (missing.length) return missing.length === 1 ? `Choose an account for line ${missing[0]} to post.` : `Choose an account for lines ${listed(missing)} to post.`;
+  if (missing.length) return `Choose a category for ${missing.length === 1 ? 'line' : 'lines'} ${listed(missing)} to post.`;
   if (failing('G1')) return 'Debits and credits must match to post.';
   if (rows.some((r) => /^0(\.0+)?$/.test(r.amount))) return '$0.00 from the bank, so it can’t be posted.';
   const first = gates.find((g) => !g.pass);

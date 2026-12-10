@@ -3,13 +3,13 @@
 // request whose address does not resolve counts per account only: unresolved requests never share a bucket.
 import { clientAddressKey, HttpError, UNRESOLVED } from '@poly/auth/web';
 
-export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'unlink' | 'map' | 'post' | 'post_selected' | 'save' | 'rule_remove' | 'export' | 'export_recheck';
+export type LimitedAction = 'send' | 'accept' | 'decline' | 'lookup' | 'link' | 'unlink' | 'map' | 'post' | 'post_selected' | 'save' | 'rule_remove' | 'export' | 'export_recheck' | 'category' | 'bank_category';
 
 export const WINDOW_MS = 60_000;
 export const PER_ACCOUNT = 10;
 export const PER_ADDRESS = 30;
 /** POLY-191 (D42, D45, D52): the posting actions are daily work, so each has its own account limit; its address limit keeps the same ratio. */
-const POSTING_PER_ACCOUNT: Partial<Record<LimitedAction, number>> = { post: 60, post_selected: 6, save: 120, rule_remove: 30, export: 2 };
+const POSTING_PER_ACCOUNT: Partial<Record<LimitedAction, number>> = { post: 60, post_selected: 6, save: 120, rule_remove: 30, export: 2, category: 60, bank_category: 60 };
 
 export function createRateLimiter(now: () => number = Date.now) {
   let window = -1;

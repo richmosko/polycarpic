@@ -42,7 +42,7 @@ export async function seedCustodial(o: { db: string; must: Must; asUserSql: (uid
 
   const sub = (cust: string, nature: string | null) =>
     must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${cust}' ${nature ? `AND nature_class = '${nature}'` : ''}`, db).rows[0]![0]!;
-  const obe = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${full}' AND number = '31'`, db).rows[0]![0]!;
+  const obe = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${full}' AND system_key = 'opening_balance_equity'`, db).rows[0]![0]!;
   /** One balanced opening entry: `amount` to `account`, the opposite to `other` (Opening Balance Equity unless said). */
   const open = (account: string, amount: string, other = obe) =>
     tenant(u.owner, (tx) =>

@@ -488,6 +488,7 @@
       onsave={dialogSave}
       onpost={dialogPost}
       onremoverule={dialogRemoveRule}
+      rulesHref="/transactions/rules?entity={encodeURIComponent(entityId)}#bank"
       onedit={() => (refusal = null)}
       returnFocus={() => (broken ? (root?.querySelector<HTMLElement>('.load-failed button') ?? null) : focusAfter ? openButton(focusAfter) : null)}
     />

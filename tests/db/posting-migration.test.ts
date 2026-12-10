@@ -25,7 +25,7 @@ INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${E}', '${U}',
 INSERT INTO public.provider_connection (id, entity_id, provider, source_type, linked_by_user_id) VALUES ('${C}', '${E}', 'fake', 'aggregator', '${U}');
 INSERT INTO public.provider_account (id, entity_id, connection_id, provider_account_ref, name) VALUES ('${PA}', '${E}', '${C}', 'fake-chk-001', 'Fake Checking');
 INSERT INTO public.import_batch (id, entity_id, connection_id, status, range_from, range_to) VALUES ('${B}', '${E}', '${C}', 'done', '2026-01-01', '2026-01-31');
-INSERT INTO public.ledger_account (id, entity_id, number, name, class, normal_side, currency) VALUES ('${ACC}', '${E}', '9100', 'Planted', 'asset', 'debit', 'USD');`;
+INSERT INTO public.ledger_account (id, entity_id, number, name, class, normal_side, currency) VALUES ('${ACC}', '${E}', '1-900', 'Planted', 'asset', 'debit', 'USD');`;
 const rawRow = (n: number) => `INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
   VALUES ('${E}', '${C}', '${B}', '${PA}', '2026-01-05', -1, 'USD', 'old ${n}', sha256(convert_to('mig-${n}', 'UTF8')));`;
 const entryRow = (description: string) => `INSERT INTO public.journal_entry (id, entity_id, journal_number, posting_date, description, actor_kind, actor_id, created_txid)
@@ -108,7 +108,7 @@ describe('the two ledger text CHECKs refuse every range of D31', () => {
   let db: string;
   beforeAll(() => {
     db = cloneMigrated();
-    must(planted(entryRow(`'base'`) + lines(`'base'`)), db);
+    must(planted(entryRow(`'base'`) + lines(`'base'`)).replace("'1-900'", "'1950'"), db); // the migrated chart's number rule: the old plant number no longer passes the CHECK
   });
   const POINTS = ['0001', '0009', '001f', '007f', '009f', '061c', '200e', '200f', '202a', '202e', '2066', '2069'];
   // a posted entry takes no line, so each try makes its own entry in the same transaction

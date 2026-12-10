@@ -21,8 +21,8 @@ import {
   type RuleRef,
   type Side,
 } from './checks.ts';
-import { rulesOf, roleOf, UUID } from './reads.ts';
-import { suggest } from './rules.ts';
+import { categoryMapsOf, rulesOf, roleOf, UUID } from './reads.ts';
+import { suggest, suggestAccount } from './rules.ts';
 import { cleanBankText } from './text.ts';
 
 const iso = (column: string) => sql.raw(`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
@@ -38,6 +38,7 @@ const payeeOf = (payee: string): string => cleanBankText(payee, BANK_TEXT_MAX);
  */
 export function blockedOf(accountType: AccountType | null, leg: string | null): Blocked | null {
   if (leg !== null) return null;
+  if (accountType === 'credit_card') return 'card_account_missing';
   return accountType === 'crypto_wallet' || accountType === 'tax_authority' ? 'unsupported_account' : 'unmapped_account';
 }
 
@@ -68,6 +69,7 @@ type RawRead = {
   account_type: AccountType | null;
   institution: string | null;
   provider: string;
+  provider_category: string | null;
   imported_at: string;
   draft_id: string | null;
   version: number | null;
@@ -85,7 +87,7 @@ const POSTED_ORDER = sql`r.posted_date DESC,
   r.payee ASC, r.amount ASC, r.id ASC`;
 
 const rawRead = (where: ReturnType<typeof sql>, order: ReturnType<typeof sql>, limit: number) => sql`
-  SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, r.provider_txn_id, p.custodial_account_id,
+  SELECT r.id, r.posted_date::text, r.amount::text, r.currency, r.payee, r.provider_category, r.provider_txn_id, p.custodial_account_id,
          coalesce(c.name, p.name) AS account_name, c.account_type, c.institution, n.provider, ${iso('b.started_at')} AS imported_at,
          d.id AS draft_id, d.version, d.memo, d.entry_id
     FROM public.raw_transaction r
@@ -119,11 +121,13 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
   if (raws.length === 0) return [];
   const postableIds = new Set(postable.map((a) => a.id));
   const rules = await rulesOf(tx, entityId);
+  const maps = await categoryMapsOf(tx, entityId);
+  const byId = new Map(postable.map((a) => [a.id, a]));
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const saved = await savedLines(tx, entityId, raws.flatMap((r) => r.draft_id ?? []));
-  const wanted = [...legs.values(), ...rules.map((r) => r.accountId), ...[...saved.values()].flat().map((l) => l.accountId)];
+  const wanted = [...legs.values(), ...rules.map((r) => r.accountId), ...maps.map((m) => m.accountId), ...[...saved.values()].flat().map((l) => l.accountId)];
   const paths = await accountPaths(tx, entityId, [...new Set(wanted.filter((id): id is string => id !== null))]);
-  const withPath = (l: ManagerLine): LineDTO => ({ ...l, path: l.accountId === null ? null : (paths.get(l.accountId) ?? null) });
+  const withPath = (l: ManagerLine): LineDTO => ({ ...l, path: l.accountId === null ? null : (paths.get(l.accountId) ?? null), number: l.accountId === null ? null : (byId.get(l.accountId)?.number ?? null), taxTag: l.accountId === null ? null : (byId.get(l.accountId)?.taxTag ?? null) });
 
   return raws.map((r) => {
     const payee = payeeOf(r.payee);
@@ -140,15 +144,22 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
           displayName: payeeOf(hit.sourcePayee ?? '') || null,
         }
       : null;
+    const sug = suggestAccount(rules, maps, { payee: r.payee, provider: r.provider, providerCategory: r.provider_category }, postableIds);
+    const bankHit = sug?.source === 'provider_category' ? sug : null;
+    const bankAccount = bankHit ? byId.get(bankHit.accountId) : undefined;
+    const ruleAccount = rule ? byId.get(rule.accountId) : undefined;
+    const bankCategory = r.provider_category === null ? null : { text: r.provider_category, mapped: maps.some((m) => m.provider === r.provider && m.providerCategory === r.provider_category && postableIds.has(m.accountId)) };
     const stored = r.draft_id === null ? undefined : saved.get(r.draft_id);
     const proposal: Proposal = stored
       ? { kind: 'saved', draftVersion: r.version!, lines: stored.map(withPath) }
       : rule
-        ? { kind: 'rule', ruleId: rule.ruleId, ruleVersion: rule.ruleVersion, accountId: rule.accountId, path: rule.path }
-        : { kind: 'none' };
-    const lines = stored ?? (rule ? [impliedLine(amount, rule.accountId)] : []);
+        ? { kind: 'rule', ruleId: rule.ruleId, ruleVersion: rule.ruleVersion, accountId: rule.accountId, path: rule.path, number: ruleAccount?.number ?? '', taxTag: ruleAccount?.taxTag ?? null }
+        : bankHit
+          ? { kind: 'provider_category', mapId: bankHit.mapId, mapVersion: bankHit.mapVersion, accountId: bankHit.accountId, path: bankAccount?.path ?? '', number: bankAccount?.number ?? '', taxTag: bankAccount?.taxTag ?? null }
+          : { kind: 'none' };
+    const lines = stored ?? (rule ? [impliedLine(amount, rule.accountId)] : bankHit ? [impliedLine(amount, bankHit.accountId)] : []);
     const ready = evaluate({
-      rows: [{ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: blockedOf(r.account_type, leg) !== 'unmapped_account', bankAccountId: leg }],
+      rows: [{ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, blocked: blockedOf(r.account_type, leg), bankAccountId: leg }],
       lines,
       postableAccountIds: postableIds,
       canPost: true,
@@ -166,6 +177,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       memo: r.memo,
       rule,
       proposal,
+      bankCategory,
       ready,
       bank: { description: payee, reference: r.provider_txn_id === null ? null : cleanBankText(r.provider_txn_id, REFERENCE_MAX) || null, importedAt: r.imported_at },
     };

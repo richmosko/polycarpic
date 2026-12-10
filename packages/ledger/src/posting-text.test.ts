@@ -37,6 +37,8 @@ describe('journalRefusalGate (RR5)', () => {
     ['no draft', pg('23514', `journal entry ${U} is linked to no draft`), { gate: 'G4', code: 'already_posted' }],
     ['not marked imported', pg('23514', `journal entry ${U} links drafts but is not marked imported`), { gate: 'G4', code: 'already_posted' }],
     ['no custodial account', pg('23514', `raw transaction ${U} has no custodial account`), { gate: 'G5', code: 'unmapped_account' }],
+    // POLY-65 Addendum 4 (A): a card with no (or more than one) liability account has its own text and code, not the unlinked row's
+    ['no card account', pg('23514', `raw transaction ${U} has no card account`), { gate: 'G5', code: 'card_account_missing' }],
     ['custodial leg', pg('23514', `journal entry ${U} custodial leg does not match its raw transactions`), { gate: 'G5', code: 'bank_line_mismatch' }],
     ['untouched custodial', pg('23514', `journal entry ${U} posts to a custodial account its raw transactions do not touch`), { gate: 'G5', code: 'bank_line_mismatch' }],
     ['entry RLS', pg('42501', 'new row violates row-level security policy for table "journal_entry"'), { gate: 'G6', code: 'not_manager' }],

@@ -52,7 +52,7 @@ describe('the trial balance is zero after random postings', () => {
     const plan = fc.array(op, { minLength: 200, maxLength: 260 });
     await fc.assert(fc.asyncProperty(plan, async (ops) => {
       const ents = [await scratchEntity(f, O), await scratchEntity(f, O)];
-      const accts = ents.map((e) => ['1000', '1100', '4000', '5000'].map((n) => must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ('${e}', '${n}-${++tag}', 'a', 'asset', 'debit', 'USD') RETURNING id`, f.db).rows[0][0]!));
+      const accts = ents.map((e) => ['1000', '1100', '4000', '5000'].map((n) => must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id) VALUES ('${e}', '${n}-${++tag % 900 + 100}', 'a', 'asset', 'debit', 'USD', (SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND system_key = 'assets')) RETURNING id`, f.db).rows[0][0]!));
       const lines = (i: number, a: number[]) => a.map((c, k) => ({ accountId: accts[i]![k % 4]!, currency: 'USD', nativeAmount: signed(c), baseAmount: signed(c) }));
       const date = (d: number) => `2026-03-${String(d).padStart(2, '0')}`;
       const plain: string[][] = [[], []]; // entries that may still be corrected (posted, not reversals, not yet corrected)

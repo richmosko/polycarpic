@@ -56,7 +56,7 @@ export const created = z.strictObject({ id: z.uuid() });
 
 // Custodial accounts (POLY-108 ruling §4, §5; seceng S2). The full account number has no field anywhere: only its last four.
 /** A name or an institution: the entity-name rule, free text with digits allowed (Principal P1 A). */
-const custodialText = entityName;
+const custodialText = z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]*$/u);
 /** Exactly four digits or letters; the route upper-cases it before it is stored (S2.2). */
 const numberLast4 = z.string().regex(/^[0-9A-Za-z]{4}$/);
 export const createCustodialBody = z.strictObject({
@@ -203,11 +203,17 @@ export const ERROR_CODES = [
   'needs_review',
   'gate_failed',
   'invalid_account',
+  'bad_account',
   'rule_not_possible',
   'rule_limit_reached',
   'rule_exists',
   'export_too_large',
   'too_large',
+  'bad_parent',
+  'bad_tag',
+  'bad_name',
+  'range_full',
+  'duplicate',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -250,6 +256,7 @@ const distinct = (rows: readonly { rawTransactionId: string }[]) => new Set(rows
 /** What an inline Post or a Post selected row showed (D36). */
 const basis = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rule'), ruleId: z.uuid(), ruleVersion: z.int().min(1), accountId: z.uuid() }),
+  z.strictObject({ kind: z.literal('provider_category'), mapId: z.uuid(), mapVersion: z.int().min(1), accountId: z.uuid() }),
   z.strictObject({ kind: z.literal('saved'), line: managerLine }),
 ]);
 
@@ -270,6 +277,64 @@ export const saveBody = z
   .refine((b) => !b.createRule || (b.lines?.length === 1 && b.lines[0]!.accountId !== null));
 
 export const draftParams = z.strictObject({ id: z.uuid(), rawTransactionId: z.uuid() });
+// Categories and bank categories (POLY-65 ruling §8, Addenda 1 to 3). Every body is strict; a name is cleaned and bounded by the ledger, so the
+// route only caps its size.
+export const categoryParams = z.strictObject({ id: z.uuid(), accountId: z.uuid() });
+const TAX_TAG_CODE = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/);
+export const createCategoryBody = z.strictObject({ parentId: z.uuid(), name: z.string().max(400), taxTag: TAX_TAG_CODE });
+// The ledger owns the length rule: an empty name is `bad_name` (422), not a shape error.
+export const renameCategoryBody = z.strictObject({ name: z.string().max(400) });
+const chartGroup = z.enum(['income', 'investment_expense', 'deductible_expense', 'living_expense']);
+const chartRow = z.strictObject({
+  id: z.uuid(),
+  number: z.string(),
+  name: z.string(),
+  parentId: z.uuid().nullable(),
+  depth: z.int().min(0),
+  class: z.enum(['asset', 'liability', 'equity', 'income', 'expense']),
+  group: chartGroup.nullable(),
+  taxTag: z.string().nullable(),
+  natureClass: z.string().nullable(),
+  custodial: z.strictObject({ id: z.uuid(), name: z.string(), institution: z.string(), accountType: z.string(), numberLast4: z.string().nullable() }).nullable(),
+  postable: z.boolean(),
+  canParent: z.boolean(),
+  canRename: z.boolean(),
+});
+export const chartTree = z.strictObject({
+  accounts: z.array(chartRow),
+  tags: z.array(z.strictObject({ code: z.string(), chartGroup: z.string() })),
+  canEdit: z.boolean(),
+});
+export const categoryMade = z.strictObject({ id: z.uuid(), number: z.string() });
+export const providerCategoryParams = entityParams;
+const providerId = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+export const putProviderCategoryBody = z.strictObject({
+  provider: providerId,
+  providerCategory: z.string().min(1).max(100),
+  accountId: z.uuid().nullable(),
+  mapVersion: z.int().min(1).optional(),
+});
+export const providerCategoryList = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      provider: z.string(),
+      providerCategory: z.string(),
+      waiting: z.int().min(0),
+      map: z
+        .strictObject({
+          mapId: z.uuid(),
+          mapVersion: z.int(),
+          account: z.strictObject({ id: z.uuid(), number: z.string(), path: z.string(), taxTag: z.string().nullable() }).nullable(),
+        })
+        .nullable(),
+    }),
+  ),
+  canEdit: z.boolean(),
+});
+/** A set answers `{ mapId, mapVersion }`; a clear answers `{}`. */
+export const providerCategoryMapped = z.union([z.strictObject({ mapId: z.uuid(), mapVersion: z.int() }), z.strictObject({})]);
+export const categoryRenamed = z.strictObject({ id: z.uuid() });
+
 export const ruleParams = z.strictObject({ id: z.uuid(), ruleId: z.uuid() });
 /** The rule's version travels as `?version=` (D52). */
 export const ruleVersion = z.string().regex(/^[1-9]\d{0,8}$/).transform(Number);

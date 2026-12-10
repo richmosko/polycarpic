@@ -46,8 +46,8 @@ describe('shape', () => {
     expect(rows(`SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
       WHERE d.adrelid = 'public.raw_transaction'::regclass AND a.attname = 'status'`)).toEqual([["'unposted'::text"]]);
   });
-  it('no unique index limits a card to one liability account: addendum 12 withdrew it (POLY-108 sub-accounts may repeat)', () => {
-    expect(rows(`SELECT indexname FROM pg_indexes WHERE indexname = 'ledger_account_custodial_liability_key'`)).toEqual([]);
+  it('one unique partial index limits a custodial to one liability account: POLY-65 ruling §1 and Addendum 5 restore it under its ruled name', () => {
+    expect(rows(`SELECT indexname FROM pg_indexes WHERE indexname = 'ledger_account_custodial_liability_key'`)).toEqual([['ledger_account_custodial_liability_key']]);
   });
 });
 
@@ -112,17 +112,21 @@ describe('who reaches the tables', () => {
   });
   it('poly_journal has exactly these policies (RR3, RR4, addenda 2 and 5)', () => {
     expect(col(`SELECT tablename || ':' || policyname FROM pg_policies WHERE 'poly_journal' = ANY (roles) ORDER BY 1`)).toEqual([
+      // POLY-65 (S5, S6): the seed reads the template tables, the tag list and entity_type (id, system_key)
+      'chart_template:chart_template_select', 'chart_template_account:chart_template_account_select', 'chart_template_for_type:chart_template_for_type_select',
       'custodial_account:custodial_account_journal_select',
       'draft:draft_journal_select',
       'draft_line:draft_line_journal_delete', 'draft_line:draft_line_journal_select',
       'entity_journal_counter:counter_journal_insert', 'entity_journal_counter:counter_journal_select', 'entity_journal_counter:counter_journal_update',
       // POLY-110 G3 (B4) and J2: poly_journal's insert (WITH CHECK seq = 0), select and update on the sequence table
+      'entity_type:entity_type_journal_select',
       'entity_write_seq:entity_write_seq_journal_insert', 'entity_write_seq:entity_write_seq_journal_select', 'entity_write_seq:entity_write_seq_journal_update',
       'journal_chain:journal_chain_journal_insert', 'journal_chain:journal_chain_journal_select', // POLY-109: chain_entry writes the link
       'journal_entry:journal_entry_journal_select','journal_line:journal_line_journal_select',
       'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert',
       'provider_account:provider_account_journal_select',
       'raw_transaction:raw_transaction_journal_flip', 'raw_transaction:raw_transaction_journal_select',
+      'tax_tag:tax_tag_select',
       'tx_identity:tx_identity_own', // 0011, altered by 0014: already there
     ]);
     expect(rows(`SELECT cmd, qual, with_check FROM pg_policies WHERE policyname = 'raw_transaction_journal_flip'`)).toEqual([['UPDATE', "(status = 'unposted'::text)", "(status = 'posted'::text)"]]);
@@ -140,6 +144,7 @@ describe('who reaches the tables', () => {
     expect(got).toEqual([
       'app.entity_write_seq INSERT', 'app.entity_write_seq SELECT', 'app.entity_write_seq UPDATE(seq)', // POLY-110 G3 (B4) and J2
       'app.tx_identity SELECT',
+      'public.chart_template SELECT', 'public.chart_template_account SELECT', 'public.chart_template_for_type SELECT', // POLY-65 S5
       'public.custodial_account SELECT(account_type,entity_id,id)',
       'public.draft SELECT(entity_id,entry_id,id,raw_transaction_id)',
       'public.draft_line DELETE',
@@ -147,15 +152,17 @@ describe('who reaches the tables', () => {
       'public.entity_journal_counter INSERT',
       'public.entity_journal_counter SELECT',
       'public.entity_journal_counter UPDATE(head_hash,head_number,last_number)', // POLY-109: the head
+      'public.entity_type SELECT(id,system_key)', // POLY-65 S6
       'public.journal_chain INSERT', // POLY-109
       'public.journal_chain SELECT', // POLY-109
       'public.journal_entry SELECT',
       'public.journal_line SELECT',
-      'public.ledger_account INSERT(class,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,tax_tag)',
-      'public.ledger_account SELECT(class,custodial_account_id,entity_id,id,nature_class)',
+      'public.ledger_account INSERT(class,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,system_key,tax_tag)',
+      'public.ledger_account SELECT(class,custodial_account_id,entity_id,id,nature_class,parent_id,system_key,tax_tag)', // POLY-65 P4/S6
       'public.provider_account SELECT(custodial_account_id,entity_id,id)',
       'public.raw_transaction SELECT(amount,currency,entity_id,id,posted_date,provider_account_id,status)',
       'public.raw_transaction UPDATE(status)',
+      'public.tax_tag SELECT', // POLY-65 S5
     ]);
   });
 });

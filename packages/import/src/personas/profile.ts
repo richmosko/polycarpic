@@ -28,6 +28,8 @@ export interface RecurringPayee {
   accountRef: string;
   payee: string;
   memo?: string;
+  /** The bank's category the adapter reports for it (POLY-65); outside the de-dup hash. */
+  providerCategory?: string;
   schedule: Schedule;
   amountCents: number;
   /** The posting day moves by up to this many days either way, fixed per month (monthly schedules). */
@@ -39,6 +41,7 @@ export interface Salary {
   accountRef: string;
   payee: string;
   memo?: string;
+  providerCategory?: string;
   cadence: Schedule;
   amountCents: number;
 }
@@ -48,6 +51,7 @@ export interface SpendCategory {
   id: string;
   accountRef: string;
   payees: readonly string[];
+  providerCategory?: string;
   /** The chance of a purchase on a given day, 0 to 1. */
   perDay: number;
   minCents: number;
@@ -60,6 +64,7 @@ export interface OneOff {
   accountRef: string;
   payee: string;
   memo?: string;
+  providerCategory?: string;
   amountCents: number;
 }
 

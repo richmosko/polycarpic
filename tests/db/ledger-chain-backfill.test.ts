@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, setJournal, tableExists } from './helpers/api';
 import { must } from './helpers/pg';
 import { openSuper } from './helpers/ledger';
+import { acct, plantCategory } from './helpers/chart';
 import { chainOf, expectedChain, headOf, seedHex } from './helpers/chain';
 
 const U = '00000000-0000-4000-8000-000000109101';
@@ -112,12 +113,13 @@ describe('a populated ledger is chained by the migration', () => {
   });
   it('the temporary table, trigger, policy and grant are gone', () => { expect(leftovers(m.db)).toEqual([]); });
   it('the next posting links onto the backfilled head', async () => {
+    // POLY-65 P1: only an account that takes postings can carry the line, so the two legs are Suspense and a planted category (planted before the transaction opens: the entity's write counter is row-locked once it does)
+    const accounts = [{ id: acct(m.db, L1, 'suspense').id }, { id: plantCategory(m.db, L1, 'income', 'qa chain', 'ordinary_income') }];
     const c = await openSuper(m.db, U);
     let next = '';
     try {
       next = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-03-01', 'after') RETURNING id`, [L1]))[0].id as string;
-      const accounts = await c.q(`SELECT id FROM public.ledger_account WHERE entity_id = $1 AND NOT EXISTS (SELECT 1 FROM public.ledger_account k WHERE k.parent_id = ledger_account.id) ORDER BY number LIMIT 2`, [L1]);
-      await c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1), ($1, $2, 2, $4, 'USD', -1, -1)`, [next, L1, accounts[0].id, accounts[1].id]);
+      await c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1), ($1, $2, 2, $4, 'USD', -1, -1)`, [next, L1, accounts[0]!.id, accounts[1]!.id]);
       await c.commit();
     } finally { await c.end(); }
     expect(chainOf(m.db, L1).map((x) => x.entryId)).toEqual([id(1), id(2), id(3), id(4), next]);

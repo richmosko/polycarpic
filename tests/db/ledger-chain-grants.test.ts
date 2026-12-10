@@ -159,7 +159,10 @@ describe('poly_journal stays a trigger owner (H7)', () => {
     // 0034's period-lock seam is the one function that is not a trigger: an invoker function the stamp calls, executable by nobody else.
     const SEAM = 'app.posting_date_allowed(uuid,date)';
     expect(got.filter((r) => r[0] === SEAM)).toEqual([[SEAM, 'boolean', 'false', 'false', 'false']]);
-    expect(got.filter((r) => r[0] !== SEAM && (r[1] !== 'trigger' || r[2] !== 'true' || r[3] !== 'false' || r[4] !== 'false'))).toEqual([]);
+    // POLY-65 S36: the one poly_journal definer that is not a trigger; its EXECUTE is held by no login role (gate-check's definers list pins that).
+    const SEED = 'app.apply_chart_template(uuid,text)';
+    expect(got.filter((r) => r[0] === SEED)).toEqual([[SEED, 'void', 'true', 'false', 'false']]);
+    expect(got.filter((r) => r[0] !== SEAM && r[0] !== SEED && (r[1] !== 'trigger' || r[2] !== 'true' || r[3] !== 'false' || r[4] !== 'false'))).toEqual([]);
   });
   it('after the migration the two chain functions are attached to their own table only, and a direct call fails', () => {
     const got = must(`SELECT tgfoid::regprocedure::text, tgrelid::regclass::text, tgname FROM pg_trigger WHERE tgfoid::regproc::text IN ('app.chain_entry', 'app.journal_line_chain_guard') ORDER BY 1`, f.db).rows;

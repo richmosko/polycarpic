@@ -31,6 +31,11 @@ const TABLE: Route[] = [
   route('/api/v1/entities/[id]/drafts/post-selected', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/drafts/post-selected/+server.ts')),
   route('/api/v1/entities/[id]/drafts/[rawTransactionId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/drafts/[rawTransactionId]/+server.ts')),
   route('/api/v1/entities/[id]/rules/[ruleId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/rules/[ruleId]/+server.ts')),
+  // POLY-65: the chart read, category create and rename, and the bank-category map (ruling §8, Addenda 4 and 7).
+  route('/api/v1/entities/[id]/chart', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/chart/+server.ts')),
+  route('/api/v1/entities/[id]/categories', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/categories/+server.ts')),
+  route('/api/v1/entities/[id]/categories/[accountId]', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/categories/[accountId]/+server.ts')),
+  route('/api/v1/entities/[id]/provider-categories', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/provider-categories/+server.ts')),
   // POLY-110: export and re-check (arch-ruling R6, R7).
   route('/api/v1/entities/[id]/export', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/export/+server.ts')),
   route('/api/v1/entities/[id]/export/recheck', () => import('../../../apps/web/src/routes/api/v1/entities/[id]/export/recheck/+server.ts')),

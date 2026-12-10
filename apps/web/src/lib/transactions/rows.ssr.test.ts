@@ -10,7 +10,7 @@ import type { PostedRow, ReviewData, ReviewRow } from './types';
 
 const text = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const source = { custodialAccountId: 'c1', accountName: 'Primary Checking', institution: 'Bank Y', provider: 'plaid', accountType: 'checking' as const };
-const line = (accountId: string, path: string, amount: string) => ({ side: 'debit' as const, accountId, path, amount, memo: null });
+const line = (accountId: string, path: string, amount: string) => ({ side: 'debit' as const, accountId, path, amount, memo: null, number: '7250', taxTag: null });
 const expenses = (amount: string) => line('exp', 'Expenses', amount);
 const income = (amount: string) => line('inc', 'Income', amount);
 
@@ -37,7 +37,7 @@ describe('Posted: the account column', () => {
 const split: ReviewRow = {
   rawTransactionId: 'a', postedDate: '2026-09-12', payee: 'Office Supply Co.', amount: '-84.20', currency: 'USD', source,
   lockedAccount: { accountId: 'cash', path: 'Assets › Cash and cash equivalents › Bank Y checking' }, memo: null, draftVersion: 2, rule: null,
-  proposal: { kind: 'saved', draftVersion: 2, lines: [expenses('80.00'), expenses('4.20')] }, ready: false, blocked: null,
+  proposal: { kind: 'saved', draftVersion: 2, lines: [expenses('80.00'), expenses('4.20')] }, ready: false, blocked: null, bankCategory: null,
   bank: { description: 'OFFICE SUPPLY CO', reference: null, importedAt: '2026-09-12T09:41:00.000Z' },
 };
 const nothing = () => {};
@@ -67,12 +67,15 @@ describe('what a viewer is not told to do', () => {
       expect(viewer).not.toContain('A split posts from Review');
     }
   });
-  it('no rule matched: only the manager is told to choose  [red if: the viewer is told, or loses the fact]', () => {
-    const bare: ReviewRow = { ...split, draftVersion: 0, proposal: { kind: 'none' } };
-    expect(rowText(bare, true)).toContain('No rule matched. Choose one when you review.');
-    const viewer = rowText(bare, false);
-    expect(viewer).toContain('No rule matched.');
-    expect(viewer).not.toContain('Choose one');
+  it('no suggestion: every role reads "No category yet" and why, by whether the bank sent a category  [red if: the reason is dropped, or says the bank sent none when it did]', () => {
+    const bare: ReviewRow = { ...split, draftVersion: 0, proposal: { kind: 'none' }, bankCategory: null };
+    for (const manager of [true, false]) {
+      const t = rowText(bare, manager);
+      expect(t).toContain('No category yet');
+      expect(t).toContain('No suggestion: no rule for this payee, and the bank sent no category.');
+    }
+    const unmapped: ReviewRow = { ...bare, bankCategory: { text: 'General merchandise', mapped: false } };
+    expect(rowText(unmapped, true)).toContain('No suggestion: no rule for this payee, and the bank’s category isn’t mapped yet.');
   });
   it('no imports yet: the manager reviews and posts, the viewer reads who does and gets no button  [red if: a viewer reads "You review"]', () => {
     const empty: ReviewData = { forReview: [], posted: [], counts: { forReview: 0, posted: 0 }, lastImportAt: null, canPost: false, accounts: [] };

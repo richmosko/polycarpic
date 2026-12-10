@@ -101,7 +101,7 @@
 .txn .draft-date { color: var(--muted-foreground); font-weight: 400; }
 .txn .draft-offset { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .txn .draft-offset-acct { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.txn .draft-offset-acct .acct-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.txn .draft-offset-acct .acct-path { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .txn .draft-missing { color: var(--foreground); font-style: italic; }
 .txn .draft-offset .row-meta { margin: 0 0 0 calc(2.5ch + 8px); }
 .txn .draft-open-chev { display: none; }
@@ -332,3 +332,5 @@
 .dark .txn .skeleton { background: color-mix(in srgb, var(--foreground) 7%, var(--card)); }
 .dark .txn .skeleton::after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 5%, transparent), transparent); }
 .txn .toast-amount { white-space: nowrap; }
+/* The tax treatment under a category (POLY-65): muted, 11px. */
+.txn .acct-tag-line { display: block; color: var(--muted-foreground); font-size: 11px; }

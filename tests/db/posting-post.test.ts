@@ -16,7 +16,8 @@ import { cloneMigrated } from './helpers/api';
 import { waitingInDatabase } from './helpers/founder';
 import { openSuper } from './helpers/ledger';
 import { must } from './helpers/sql';
-import { accountNo, count, credit, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, providerAccountOf, raw, rowRef, rowsOf, save, statusOf, world, type Raw, type World } from './helpers/posting';
+import { acct } from './helpers/chart';
+import { count, credit, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, providerAccountOf, raw, rowRef, rowsOf, save, statusOf, world, type Raw, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
 let db: string;
@@ -253,7 +254,7 @@ describe('a failed gate: 422 naming the gate and nothing else, the transaction l
     const { w, r } = await fresh();
     const other = await fresh();
     const sav = await custodialOf(db, w.e, w.owner.handle, 'savings', 'Bank Z');
-    for (const [label, account] of [['15', accountNo(db, w.e, '15')], ['31', accountNo(db, w.e, '31')], ['41', accountNo(db, w.e, '41')], ['touched cash', w.cash], ['another bank', sav.account!], ['foreign', other.w.expenses], ['unknown', '00000000-0000-4000-8000-00000000dead']] as const) {
+    for (const [label, account] of [['cash_in_transit', acct(db, w.e, 'cash_in_transit').id], ['opening_balance_equity', acct(db, w.e, 'opening_balance_equity').id], ['st_gain', acct(db, w.e, 'st_gain').id], ['touched cash', w.cash], ['another bank', sav.account!], ['foreign', other.w.expenses], ['unknown', '00000000-0000-4000-8000-00000000dead']] as const) {
       expect(refusal(await post(w, w.manager, { rows: [rowRef(r)], lines: [debit(account, '84.20')] })), label).toEqual(refused(422, 'invalid_account'));
       expect(refusal(await post(w, w.manager, { rows: [rowRef(r)], lines: [debit(account, '84.20')], createRule: true })), `${label} with a rule`).toEqual(refused(422, 'invalid_account'));
     }

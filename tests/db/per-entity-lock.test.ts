@@ -6,6 +6,7 @@ import { cloneMigrated, dbEnv } from './helpers/api';
 import { committed, business, newUser, open, twoOwners } from './helpers/founder';
 import { appSession, arm, byToken, myOffers, offered, ownerList, sent, tryIssue, tryOffer, tryWithdraw, uncapInstanceMail } from './helpers/offers';
 import { seedConnection, seedAccount } from './helpers/import';
+import { acct as chartAccount } from './helpers/chart';
 import { seedGrant } from './helpers/job';
 import { newToken, tokenHash } from './helpers/invitation';
 import { pgmod } from './helpers/second-step';
@@ -52,15 +53,19 @@ async function writesOne(user: string, sql: string, values: unknown[], o: { fres
 }
 const count = async (user: string, table: string, column: string, id: string): Promise<number> =>
   (await rowsAs(db, user, `SELECT count(*)::int AS n FROM public.${table} WHERE ${column} = $1`, [id]))[0].n as number;
-const account = (entity: string, n: string): string => val(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND number = '${n}'`);
 
 /** One INSERT per write group that a has_role policy guards (the tenancy group has none: test-seam.md). */
-const writeGroups = (entity: string, connection: string): [string, string, string, unknown[]][] => [
-  ['ledger', 'ledger_account', `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '97', 'qa', 'asset', 'debit', 'USD')`, [entity]],
+let lockSeq = 0;
+const writeGroups = (entity: string, connection: string): [string, string, string, unknown[]][] => {
+  // POLY-65: a poly_app account insert is a category under a group root (`N000-NNN` is always free of the seed); each call takes a new suffix
+  const group = chartAccount(db, entity, 'deductible_expense');
+  return [
+  ['ledger', 'ledger_account', `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag) VALUES ($1, $2, 'qa', 'expense', 'debit', 'USD', $3, 'charitable')`, [entity, `${group.number}-${String(++lockSeq).padStart(3, '0')}`, group.id]],
   ['custodial', 'custodial_account', `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ($1, 'qa', 'Bank Q', 'checking')`, [entity]],
   ['import', 'import_batch', `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to) VALUES ($1, $2, 'running', DATE '2026-02-01', DATE '2026-02-02')`, [entity, connection]],
-  ['posting', 'rule', `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', 'qa lock', $2, $3)`, [entity, account(entity, '4'), bankRow(db, entity, connection).raw]],
-];
+  ['posting', 'rule', `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', 'qa lock', $2, $3)`, [entity, chartAccount(db, entity, 'suspense').id, bankRow(db, entity, connection).raw]],
+  ];
+};
 
 describe('T2: a locked manager or owner writes nothing on the shared entity (R1, R2)', () => {
   let s: Shared;
@@ -107,7 +112,7 @@ describe('T1: a locked viewer, manager or owner reads nothing of the shared enti
 
   it('every table with a visible_entities policy (from pg_policies): rows for the enrolled twin, none for each locked role [red if: visible_entities does not read the lock (R3 reverted), per table]', async () => {
     const tables = visibleTables(db);
-    expect(tables.length, tables.map((t) => t.table).join()).toBe(14);
+    expect(tables.length, tables.map((t) => t.table).join()).toBe(15);
     for (const { table, column } of tables) {
       for (const role of ROLE_NAMES) {
         expect.soft(await count(s.twin[role].id, table, column, s.entity), `${table}: the enrolled ${role} reads rows`).toBeGreaterThan(0);
@@ -302,6 +307,7 @@ describe('T9: app.my_locked_count() (R6)', () => {
 const unguarded = (database: string): string[] =>
   must(`SELECT schemaname || '.' || tablename || '.' || policyname FROM pg_policies
     WHERE roles && ARRAY['poly_app', 'poly_worker']::name[] AND policyname <> 'tx_identity_own' -- the marker's own row, no entity data
+      AND NOT (tablename = 'tax_tag' AND policyname = 'tax_tag_select') -- POLY-65 S5: the system tag list, reference data with no entity column
       AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ '(has_role|role_entities|visible_entities|current_user_id)' ORDER BY 1`, database).rows.map((r) => r[0]!);
 
 describe('T10: no third path to entity rows', () => {

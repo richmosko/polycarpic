@@ -1,18 +1,20 @@
 // POLY-191f: what the Transactions page load returns (`data.review`), on a real database as the signed-in member.
 // Fields and formats: ruling §4, §6, §6a, addenda 1 (RR1, RR6), 3, 4 (P1), 7, 8; seceng D21, D26, D31, D34, D37, D54, D57,
 // tests 1, 9, 10, 47. Titles end [red if: <wrong build>].
+import { acct } from './helpers/chart';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
 import { asUser, cardWith, count,credit, custodialOf, debit, draftOf, entry, handPost, legs, one, post, postSelected, providerAccountOf, raw, rowRef, save, world, type Raw, type User, type World } from './helpers/posting';
-import { connect, disconnect, signedIn } from './helpers/web-api';
+import { api, connect, disconnect, signedIn } from './helpers/web-api';
+import { plantCategory } from './helpers/chart';
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
-const ROW_KEYS = ['amount', 'bank', 'blocked', 'currency', 'draftVersion', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
+const ROW_KEYS = ['amount', 'bank', 'bankCategory', 'blocked', 'currency', 'draftVersion', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
 const POSTED_KEYS = ['amount', 'currency', 'description', 'journalNumber', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source'];
 const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'forReview', 'lastImportAt', 'posted'];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -34,16 +36,19 @@ async function load(w: World, as: As, o: { posted?: string; entity?: string | nu
 }
 describe('a card without exactly one liability account (addendum 12, seceng condition 4 b, c, d)', () => {
   for (const liabilities of [2, 0] as const) {
-    it(`${liabilities} liability accounts: loads unmapped_account, no locked leg, and the dialog post answers 422 G5 with nothing written [red if: the web lookup returns one of them]`, async () => {
+    it(`${liabilities} liability accounts: loads card_account_missing, no locked leg, and the dialog post answers 422 G5 with nothing written [red if: the web lookup returns one of them]`, async () => {
       const { lockedLegAccounts } = await import('../../packages/ledger/src/index.ts');
       const w = await world(db);
       const card = await cardWith(w, liabilities);
       const row = rowOf(await load(w, 'manager'), card.r);
-      expect([row.blocked, row.ready, row.lockedAccount]).toEqual(['unmapped_account', false, null]);
+      expect([row.blocked, row.ready, row.lockedAccount]).toEqual(['card_account_missing', false, null]); // POLY-65 Addendum 4 (A): a card, not an unlinked row
       expect(await asUser(w.manager, async (_q, tx) => (await lockedLegAccounts(tx, w.e, [card.custodial])).get(card.custodial) ?? null)).toBeNull();
       const a = await post(w, w.manager, { rows: [rowRef(card.r)], lines: [debit(w.expenses, '12.00')] });
       expect([a.status, a.body], a.text).toEqual([422, { code: 'gate_failed', gate: 'G5' }]);
       expect([draftOf(db, card.r.id), count(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${w.e}'`), one(db, `SELECT status FROM public.raw_transaction WHERE id = '${card.r.id}'`)]).toEqual([null, 0, 'unposted']);
+      // Addendum 4 (A): saving a draft on the blocked row still succeeds (the blocked card offers it)
+      const saved = await save(w, w.manager, card.r, { draftVersion: 0, lines: [debit(w.expenses, '12.00')], memo: null });
+      expect(saved.status, saved.text).toBe(200);
     });
   }
   it('exactly one: loads with that account as the locked leg and posts [red if: every card is held back]', async () => {
@@ -148,13 +153,13 @@ describe('For review', () => {
     expect(Date.parse(row.bank.importedAt)).toBe(Math.floor(Number(one(db, `SELECT extract(epoch FROM started_at) * 1000 FROM public.import_batch WHERE id = '${w.batch}'`))));
     expect(JSON.stringify(review)).not.toContain('CANARY-RAW-MEMO');
   });
-  it('postable accounts reach a manager and not a viewer; the three seeded ones, as paths (RR1) [red if: 15, 31, 41, 42 or a bank account is offered]', async () => {
+  it('postable accounts reach a manager and not a viewer; Suspense and the two categories the world made, as paths with number and tax tag (RR1) [red if: Cash in Transit, opening equity, a gain account, a root or a bank account is offered]', async () => {
     const w = await world(db);
     const seen = (await load(w, 'manager')).accounts;
     expect([...seen].sort((a: any, b: any) => a.number.localeCompare(b.number))).toEqual([
-      { id: w.suspense, number: '19', path: 'Assets › Suspense', class: 'asset' },
-      { id: w.income, number: '4', path: 'Income', class: 'income' },
-      { id: w.expenses, number: '5', path: 'Expenses', class: 'expense' },
+      { id: w.suspense, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null },
+      { id: w.income, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income' },
+      { id: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible' },
     ]);
     const viewer = await load(w, 'viewer');
     expect([viewer.accounts, viewer.canPost]).toEqual([[], false]);
@@ -198,10 +203,36 @@ describe('what a row proposes', () => {
     const r = raw(w, { payee: 'BLUE Bottle   Coffee' });
     for (const as of ['manager', 'viewer'] as const) {
       const row = rowOf(await load(w, as), r);
-      expect(row.rule, as).toEqual({ ruleId, ruleVersion: 1, pattern: 'blue bottle coffee', accountId: w.expenses, path: 'Expenses', displayName: 'Blue Bottle Coffee' });
-      expect(row.proposal, as).toEqual({ kind: 'rule', ruleId, ruleVersion: 1, accountId: w.expenses, path: 'Expenses' });
+      expect(row.rule, as).toEqual({ ruleId, ruleVersion: 1, pattern: 'blue bottle coffee', accountId: w.expenses, path: `${acct(db, w.e, 'living_expense').name} › Groceries`, displayName: 'Blue Bottle Coffee' });
+      expect(row.proposal, as).toEqual({ kind: 'rule', ruleId, ruleVersion: 1, accountId: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), taxTag: 'not_deductible', path: `${acct(db, w.e, 'living_expense').name} › Groceries` });
     }
     expect(rowOf(await load(w, 'manager'), r).ready).toBe(true);
+  });
+  // POLY-65 criterion 6 (ruling §7): the suggestion order is rule, then the bank's category, then none, and the row names the source.
+  // Mutants: the order swapped (the bank beats the rule); the bank source dropped (a mapped row proposes nothing); an unmapped row proposing something.
+  it('the order is rule, then bank category, then none: the rule wins and names itself; a mapped bank category alone proposes its account with the bank category as source; neither proposes nothing', async () => {
+    const w = await world(db);
+    const target = plantCategory(db, w.e, 'living_expense', 'Bank Target', 'not_deductible');
+    const bank = 'ORDER_TEST_CATEGORY';
+    const map = await api('PUT', `/api/v1/entities/${w.e}/provider-categories`, { handle: w.manager.handle, body: { provider: 'fake', providerCategory: bank, accountId: target } });
+    expect(map.status, map.text).toBe(200);
+    const source = raw(w, { payee: 'Order Rule Payee', date: '2025-12-01' });
+    const ruleId = await ruleOf(w, 'order rule payee', w.expenses, { source });
+    const both = raw(w, { payee: 'Order Rule Payee', providerCategory: bank });
+    const bankOnly = raw(w, { payee: 'Somebody Else', providerCategory: bank });
+    const neither = raw(w, { payee: 'Nobody Known' });
+    const unmapped = raw(w, { payee: 'Nobody Known Either', providerCategory: 'NOT_MAPPED_ANYWHERE' });
+    for (const as of ['manager', 'viewer'] as const) {
+      const review = await load(w, as);
+      expect(rowOf(review, both).proposal, `${as}: rule first`).toMatchObject({ kind: 'rule', ruleId, accountId: w.expenses });
+      expect(rowOf(review, both).bankCategory, `${as}: the bank's category is still shown`).toEqual({ text: bank, mapped: true });
+      expect(rowOf(review, bankOnly).proposal, `${as}: bank category second`).toMatchObject({ kind: 'provider_category', mapId: map.body.mapId, mapVersion: map.body.mapVersion, accountId: target });
+      expect(rowOf(review, bankOnly).rule, as).toBeNull();
+      expect(rowOf(review, neither).proposal, `${as}: none`).toEqual({ kind: 'none' });
+      expect(rowOf(review, unmapped).proposal, `${as}: an unmapped bank category proposes nothing`).toEqual({ kind: 'none' });
+      expect(rowOf(review, unmapped).bankCategory, as).toEqual({ text: 'NOT_MAPPED_ANYWHERE', mapped: false });
+    }
+    expect(rowOf(await load(w, 'manager'), bankOnly).ready, 'a mapped row is ready to post').toBe(true);
   });
   it('equals beats starts_with beats contains, then the longer pattern (D37) [red if: insertion order decides]', async () => {
     const w = await world(db);
@@ -230,7 +261,7 @@ describe('what a row proposes', () => {
   });
   it('a rule whose account is not postable suggests nothing (RR1)', async () => {
     const w = await world(db);
-    const fifteen = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND number = '15'`);
+    const fifteen = acct(db, w.e, 'cash_in_transit').id;
     const r = raw(w);
     await ruleOf(w, 'office supply co.', fifteen);
     expect(rowOf(await load(w, 'manager'), r).proposal).toEqual({ kind: 'none' });
@@ -241,7 +272,7 @@ describe('what a row proposes', () => {
     const r = raw(w);
     expect((await save(w, w.manager, r, { draftVersion: 0, lines: [debit(w.suspense, '84.20', 'hold')], memo: 'Pens' })).status).toBe(200);
     let row = rowOf(await load(w, 'viewer'), r);
-    expect(row.proposal).toEqual({ kind: 'saved', draftVersion: 1, lines: [{ accountId: w.suspense, path: 'Assets › Suspense', side: 'debit', amount: '84.20', memo: 'hold' }] });
+    expect(row.proposal).toEqual({ kind: 'saved', draftVersion: 1, lines: [{ accountId: w.suspense, number: acct(db, w.e, 'suspense').number, taxTag: null, path: 'Assets › Suspense', side: 'debit', amount: '84.20', memo: 'hold' }] });
     expect([row.draftVersion, row.memo, row.rule.ruleId, rowOf(await load(w, 'manager'), r).ready]).toEqual([1, 'Pens', ruleId, true]);
     expect((await save(w, w.manager, r, { draftVersion: 1, lines: null, memo: null })).status).toBe(200);
     row = rowOf(await load(w, 'manager'), r);
@@ -257,7 +288,7 @@ describe('what a row proposes', () => {
     const review = await load(w, 'manager');
     expect([short, bare, zero, unmapped].map((r) => rowOf(review, r).ready)).toEqual([false, false, false, false]);
     expect(rowOf(review, unmapped).lockedAccount).toBeNull();
-    expect(rowOf(review, bare).proposal.lines).toEqual([{ accountId: null, path: null, side: 'debit', amount: '84.20', memo: null }]);
+    expect(rowOf(review, bare).proposal.lines).toEqual([{ accountId: null, number: null, taxTag: null, path: null, side: 'debit', amount: '84.20', memo: null }]);
   });
 });
 
@@ -316,8 +347,8 @@ describe('the Posted tab (D54, addendum 7)', () => {
     const j = entry(db, draftOf(db, a.id)!.entryId!);
     expect(row).toMatchObject({ rawTransactionId: a.id, postedDate: '2026-01-12', payee: 'Acme Consulting', amount: '-1200.00', currency: 'USD', journalNumber: j.number, description: 'Check 1041', postedBy: { kind: 'member', name: w.manager.name } });
     expect(row.lines).toEqual([
-      { accountId: w.expenses, path: 'Expenses', side: 'debit', amount: '800.00', memo: null },
-      { accountId: w.suspense, path: 'Assets › Suspense', side: 'debit', amount: '400.00', memo: 'equipment' },
+      { accountId: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), taxTag: 'not_deductible', path: `${acct(db, w.e, 'living_expense').name} › Groceries`, side: 'debit', amount: '800.00', memo: null },
+      { accountId: w.suspense, number: acct(db, w.e, 'suspense').number, taxTag: null, path: 'Assets › Suspense', side: 'debit', amount: '400.00', memo: 'equipment' },
     ]);
     expect(row.postedAt).toMatch(ISO);
     expect(postedOf(review, b).journalNumber).toBe(postedOf(review, c).journalNumber);
@@ -431,8 +462,9 @@ describe('a foreign entity named in the URL and the hint cookie', () => {
   beforeAll(async () => {
     x = await world(db);
     a = await world(db);
-    const account = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-      SELECT entity_id, number || '9', 'XCANARY-ACCOUNT', class, normal_side, currency, id FROM public.ledger_account WHERE id = '${x.expenses}' RETURNING id`);
+    // POLY-65 P1: only a tagged category takes postings, so the planted account carries its parent's tag
+    const account = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
+      SELECT entity_id, number || '-901', 'XCANARY-ACCOUNT', class, normal_side, currency, id, tax_tag FROM public.ledger_account WHERE id = '${x.expenses}' RETURNING id`);
     const drafted = raw(x, { payee: 'XCANARY-DRAFTED' });
     const saved = await save(x, x.manager, drafted, { draftVersion: 0, lines: [debit(account, '84.20')], memo: null });
     expect(saved.status, saved.text).toBe(200);
@@ -494,6 +526,7 @@ describe('a card and a savings account name their own locked account', () => {
     const row = rowOf(await load(w, 'manager'), r);
     expect(row.lockedAccount).toEqual({ accountId: card.account, path: 'Liabilities › Credit cards › Card Co credit card' });
     await save(w, w.manager, r, { draftVersion: 0, lines: [credit(w.income, '25.00')], memo: null });
-    expect(rowOf(await load(w, 'manager'), r).proposal.lines[0]).toMatchObject({ side: 'credit', amount: '25.00', path: 'Income' });
+    expect(rowOf(await load(w, 'manager'), r).proposal.lines[0]).toMatchObject({ side: 'credit', amount: '25.00', path: `${acct(db, w.e, 'income').name} › Wages` });
   });
 });
+

@@ -1,0 +1,46 @@
+---
+id: POLY-210
+title: Manual accounts anywhere
+status: todo
+milestone: POLY-M2
+parent: null
+blocked_by: [POLY-65]
+assignee: null
+labels: []
+priority: P1
+pr: null
+created: 2026-12-09
+updated: 2026-12-09
+---
+
+The Principal's requirement, 2026-12-10: the General Ledger is general. A manager adds an account by hand anywhere in the chart, in any class. Importing and custodial accounts are a convenience on top of the ledger, never a requirement: some banks have no aggregator. Examples given: a new loan, a bank account, cash in a safe, a boat, a vehicle, and virtual accounts such as payables and receivables. Runs as the next loop after POLY-65, ahead of POLY-63 (Principal, 2026-12-10). Tier proposed: Full (architect, seceng).
+
+POLY-65 ships an interim guard that admits exactly three account shapes for the app role (ruling Addendum 6). That guard is replaced here, not widened: the guard for a general ledger refuses only what would break the books.
+
+## Acceptance criteria
+
+- [ ] A manager adds an account under any branch of the chart from the Chart of accounts tab; a viewer cannot; non-members get 404.
+- [ ] The database guard protects integrity (class and normal side, a valid tax tag where one applies, no tampering with an account a custodial record owns) and admits everything else. Each refusal has a test asserting SQLSTATE and message, and each guard a passing case.
+- [ ] The ruling says how a hand-added account relates to a custodial one: whether a manual bank account can later be linked to a feed, and how the same account is kept from existing twice.
+- [ ] The ruling says how entries reach an account with no feed (manual journal entry, file import POLY-77), and files what is missing.
+- [ ] A manager can hide or remove an unused account; the ruling says what is allowed once entries exist. Move and renumber are ruled in or filed.
+- [ ] Whether tax tags apply outside income and expenses is ruled.
+- [ ] The PRD states the principle and the requirement (product-manager), and ARCH's layer order reflects it.
+- [ ] The add, edit and remove states are designed first (ux-designer).
+
+## Comments
+
+### @team-lead — 2026-12-09
+
+Principal's decisions, 2026-12-10.
+
+1. Approved: this issue runs as the next loop after POLY-65, ahead of POLY-63. POLY-65's three-shape insert guard is an interim and is replaced here.
+2. Approved: the layer order changes to eight layers, applied in this issue. L0 Platform, L1 Identity, L2 Reference data, L3 Books (ledger, securities), L4 Sources (import and adapters), L5 Posting, L6 Insight, L7 Delivery. The Principal's principle: everything is built on the General Ledger, which sits on the app infrastructure; import and aggregators supplement it from above and are never required.
+
+The architect's read (branch at 39525fb8): the change is a relabelling. The ledger and securities import nothing from import; import already points at Books (`provider_account.custodial_account_id`); refdata depends on db alone and gets its own layer below Books because securities consumes it. To change: `layers.json` layer names and numbers; `tests/layers/auth-service.test.ts` (pins auth-app to layer 6); ARCH §2.1's diagram and its "Why import sits below the books" paragraph; the layer numbers in ARCH's roadmap table and the milestone files; a `process/DECISIONS.md` entry correcting kickoff §2.6's "lowest non-infrastructure layer" (the kickoff record is not edited); the PRD's statement of the principle.
+
+### @team-lead — 2026-12-09
+
+Condition from seceng's POLY-65 build review (process/cairn/reviews/POLY-65/security-build-review.md, last section, fbfa51b4): today the every-line posting trigger admits an untagged old child of 7990, while the app and the import check refuse it; no app path posts a non-imported line, so it is unreachable. This issue's ruling must refuse untagged accounts under the category groups at the database before any manual-entry route ships. The review file carries a staging count query (expected 0) to run first.
+
+Also from the architect's POLY-65 build review (7963f24f): sibling-only name uniqueness lets the same category name exist under a group and under one of its categories; decide here whether adding one warns.

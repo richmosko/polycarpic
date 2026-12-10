@@ -230,6 +230,13 @@ for (const key of ['owner', 'viewer'] as const) {
   const f = await enrolTotp(`cus-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `cus-${key}.json`), JSON.stringify(state(f.verified)));
 }
+// POLY-65 (chart.spec.ts, bank-categories.spec.ts): their own owner and viewer (chart-fixtures.ts), enrolled and signed in here.
+const { seedChartUsers, seedChart } = await import('./chart-fixtures.ts');
+const chartUsers = seedChartUsers({ db, hash, must });
+for (const key of ['owner', 'viewer'] as const) {
+  const f = await enrolTotp(`chart-${key}@e2e.test`);
+  writeFileSync(join(here, '.auth', `chart-${key}.json`), JSON.stringify(state(f.verified)));
+}
 // POLY-191 (transactions.spec.ts): its own owner and viewer and three entities nobody else lists (review-fixtures.ts).
 const { seedReviewUsers, seedReview } = await import('./review-fixtures.ts');
 const reviewUsers = seedReviewUsers({ db, hash, must });
@@ -264,6 +271,7 @@ await tenantBy(dbIndex as never, db)(connUsers.owner, (tx: any) => ledger.create
 writeSecret('connections.json', connSeed);
 writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('export.json', await seedExport({ db, must, asUserSql, users: exportUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
+writeSecret('chart.json', await seedChart({ db, must, asUserSql, users: chartUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('review.json', await seedReview({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 await dbStart.close();
 writeSecret('seeds.json', { password: PASSWORD, forgedAddress: '198.51.100.9', sharedEntityId: SHARED, sharedEntityName: 'Shared Co', testServer: server, db }); // the superuser read the address spec (R8) and the expiry checks use

@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { isBare, listOf, nameFault, rowsOf, searchAccounts, startingTag, tagsFor } from './view';
+import type { CategoryAccount, CategoryList, ChartRow } from './types';
+
+const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
+  name: o.id,
+  parentId: null,
+  depth: 0,
+  class: 'expense',
+  taxTag: null,
+  natureClass: null,
+  custodial: null,
+  postable: true,
+  group: 'living_expense',
+  canParent: true,
+  canRename: true,
+  ...o,
+});
+
+const list: CategoryList = {
+  accounts: [
+    acct({ id: 'g7', number: '7000', isGroup: true, postable: false }),
+    acct({ id: 'c7250', number: '7250', parentId: 'g7', taxTag: 'not_deductible' }),
+    acct({ id: 'c7255', number: '7255', parentId: 'c7250', taxTag: 'not_deductible' }),
+    acct({ id: 'c7250s', number: '7250-001', parentId: 'c7250', taxTag: 'not_deductible' }),
+    acct({ id: 'c7300', number: '7300', parentId: 'g7', taxTag: 'not_deductible' }),
+  ],
+  tags: [
+    { code: 'not_deductible', chartGroup: 'living_expense' },
+    { code: 'charitable', chartGroup: 'deductible_expense' },
+    { code: 'medical', chartGroup: 'deductible_expense' },
+  ],
+};
+
+describe('rowsOf', () => {
+  it('sorts by number text, a suffix directly after its parent, and gives each row its depth below its root', () => {
+    expect(rowsOf(list).map((r) => [r.number, r.depth])).toEqual([['7000', 0], ['7250', 0], ['7250-001', 1], ['7255', 1], ['7300', 0]]);
+  });
+});
+
+describe('tags', () => {
+  it("offers only the group's treatments", () => {
+    expect(tagsFor(list.tags, 'deductible_expense').map((t) => t.code)).toEqual(['charitable', 'medical']);
+  });
+  it("starts on the only treatment of a group, or the parent's, else none", () => {
+    expect(startingTag(acct({ id: 'g', number: '7000', group: 'living_expense' }), list.tags)).toBe('not_deductible');
+    expect(startingTag(acct({ id: 'p', number: '6050', group: 'deductible_expense', taxTag: 'medical' }), list.tags)).toBe('medical');
+    expect(startingTag(acct({ id: 'g6', number: '6000', group: 'deductible_expense' }), list.tags)).toBeNull();
+  });
+});
+
+describe('nameFault', () => {
+  it('refuses empty, over 120, and hidden characters; accepts ordinary text', () => {
+    expect(nameFault('  ')).toBe('empty');
+    expect(nameFault('x'.repeat(121))).toBe('long');
+    expect(nameFault('x'.repeat(120))).toBeNull();
+    expect(nameFault('a\u202Eb')).toBe('chars');
+    expect(nameFault('a\u0007b')).toBe('chars');
+    expect(nameFault('Food, Dining, & Alcohol')).toBeNull();
+  });
+});
+
+describe('searchAccounts', () => {
+  const items = [{ number: '7255', name: 'Groceries' }, { number: '7100', name: 'Dining out' }, { number: '7260', name: 'Grocery delivery' }];
+  it('matches any word of the name, keeps number order', () => {
+    expect(searchAccounts(items, 'gro').map((i) => i.number)).toEqual(['7255', '7260']);
+    expect(searchAccounts(items, 'out').map((i) => i.number)).toEqual(['7100']);
+    expect(searchAccounts(items, '').length).toBe(3);
+    expect(searchAccounts(items, 'zzz')).toEqual([]);
+  });
+});
+
+describe('listOf', () => {
+  const row = (o: Partial<ChartRow> & { id: string; number: string }): ChartRow => ({
+    name: o.id,
+    parentId: null,
+    depth: 0,
+    class: 'expense',
+    group: null,
+    taxTag: null,
+    natureClass: null,
+    custodial: null,
+    postable: false,
+    canParent: false,
+    canRename: false,
+    ...o,
+  });
+  it('marks the four group roots, the lot-sale gains, the legacy bucket, and leaves the other classes as plain read-only rows', () => {
+    const l = listOf({
+      accounts: [
+        row({ id: 'r1', number: '1000', class: 'asset' }),
+        row({ id: 'a1', number: '1100-001', class: 'asset', parentId: 'r1', depth: 1, custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: null } }),
+        row({ id: 'r4', number: '4000', class: 'income', canParent: true }),
+        row({ id: 'g', number: '4100', class: 'income', parentId: 'r4', group: 'income', taxTag: 'st_gain' }),
+        row({ id: 'r7', number: '7000', canParent: true }),
+        row({ id: 'f', number: '7250', parentId: 'r7', group: 'living_expense', taxTag: 'not_deductible', canParent: true, canRename: true, postable: true }),
+        row({ id: 'l', number: '7990', parentId: 'r7', group: 'living_expense' }),
+      ],
+      tags: [],
+      canEdit: true,
+    });
+    expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([
+      ['1000', false, null],
+      ['1100-001', false, null],
+      ['4000', true, null],
+      ['4100', false, 'gain'],
+      ['7000', true, null],
+      ['7250', false, null],
+      ['7990', false, 'legacy_expenses'],
+    ]);
+    expect(l.accounts.find((a) => a.number === '1100-001')?.group).toBe('');
+    expect(rowsOf(l).map((r) => r.depth)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('isBare', () => {
+  const groups = [acct({ id: 'g7', number: '7000', isGroup: true, postable: false })];
+  const none = { accounts: groups, tags: [] } satisfies CategoryList;
+  it('is true for the groups alone and when only system rows sit under them', () => {
+    expect(isBare(none)).toBe(true);
+    const gain = acct({ id: 'g41', number: '4100', parentId: 'g7', systemKey: 'gain', group: 'income', canRename: false });
+    expect(isBare({ ...none, accounts: [...groups, gain] })).toBe(true);
+  });
+  it('is false once any category exists', () => {
+    const cat = acct({ id: 'c7250', number: '7250', parentId: 'g7', taxTag: 'not_deductible' });
+    expect(isBare({ ...none, accounts: [...groups, cat] })).toBe(false);
+  });
+});

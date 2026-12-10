@@ -15,7 +15,11 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-_None. POLY-192 (Custodial account create control) merged 2026-12-10 via PR [#214](https://github.com/richmosko/polycarpic/pull/214) — DESIGN 0.41.0, SECURITY 1.46.1 (R-41: warn, the Principal's decision); the staging page check for POLY-205 and POLY-194 passed on it 2026-12-10; follow-ups on POLY-204 and POLY-188._
+_None. POLY-65 (Transaction categorization + tax-treatment tagging) merged 2026-12-10 via PR [#216](https://github.com/richmosko/polycarpic/pull/216) — ARCH 1.54.0, SECURITY 1.47.0, migrations 0049 and 0050; follow-ups on POLY-206, POLY-207, POLY-208, POLY-209, POLY-210, POLY-189, POLY-188, POLY-197 and POLY-113._
+
+- **Next:** POLY-210 (Manual accounts anywhere, with the eight-layer order), on the Principal's word.
+
+- **Last merged:** POLY-192 (Custodial account create control) merged 2026-12-10 via PR [#214](https://github.com/richmosko/polycarpic/pull/214) — DESIGN 0.41.0, SECURITY 1.46.1 (R-41: warn, the Principal's decision); the staging page check for POLY-205 and POLY-194 passed on it 2026-12-10; follow-ups on POLY-204 and POLY-188.
 
 - **Before that:** POLY-205 (Provision the credential key pair) merged 2026-12-10 via PR [#213](https://github.com/richmosko/polycarpic/pull/213) — ARCH 1.52.0, SECURITY 1.46.0 (R-45), INFRA 1.3.62, DESIGN 0.40.0, migrations 0047 and 0048; its staging check (ruling §10, which also proves POLY-194 on the box) passed 2026-12-10; follow-ups on POLY-77.
 

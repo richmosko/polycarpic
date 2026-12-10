@@ -12,7 +12,8 @@ import { withSession } from '../../../packages/db/src/index.ts';
 import { postEntry } from '../../../packages/ledger/src/index.ts';
 import { link, seed, type Row } from './chain-encoder';
 import { sessionWithHandle } from './handle';
-import { asUser, entry, handDraft, legs, raw, world, type Raw, type User, type World } from './posting';
+import { acct as acctByKey } from './chart';
+import { asUser, categoryOf, entry, handDraft, legs, raw, world, type Raw, type User, type World } from './posting';
 import { must } from './sql';
 import { api, signedIn, type Answer } from './web-api';
 
@@ -21,7 +22,7 @@ import { api, signedIn, type Answer } from './web-api';
 export const EXPORT_TABLES = [
   'public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account',
   'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account',
-  'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule',
+  'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map',
 ] as const;
 export const EXCLUDED_TABLES = ['public.audit_event', 'public.membership', 'public.invitation', 'public.notification', 'app.job_grant', 'app.entity_write_seq', 'app.connection_request'] as const;
 /** The file's order of `tables` is the builder's; what is pinned is the set. */
@@ -121,6 +122,7 @@ async function fill(w: World, tag: string): Promise<void> {
     const d = await handDraft(qq, w, r3);
     await qq(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 5)`, [d, w.e, w.expenses]);
     await qq(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', $2, $3, $4)`, [w.e, `Rule ${tag}`, w.expenses, r3.id]);
+    await qq(`INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) VALUES ($1, 'fake', $2, $3)`, [w.e, `CATEGORY_${tag}`.toUpperCase(), w.expenses]);
   });
 }
 
@@ -136,12 +138,11 @@ export async function exportWorld(db: string): Promise<ExportWorld> {
   const e2: string = made.body.id;
   const chk = await api('POST', `/api/v1/entities/${e2}/custodial-accounts`, { handle: w.owner.handle, body: { name: 'checking B', institution: 'Bank B', accountType: 'checking' } });
   expect(chk.status, chk.text).toBe(201);
-  const acct = (n: string) => one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e2}' AND number = '${n}'`);
   const connection = one(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${e2}', 'fake', 'aggregator', '${w.owner.id}') RETURNING id`);
   const providerAccount = one(db, `INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${e2}', '${connection}', 'fake-b-001', 'Acct B', '${chk.body.id}') RETURNING id`);
   const batch = one(db, `INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${e2}', '${connection}', 'done', DATE '2026-01-01', DATE '2026-01-31', now()) RETURNING id`);
   const cash = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e2}' AND custodial_account_id = '${chk.body.id}'`);
-  const b: World = { ...w, e: e2, custodial: chk.body.id, cash, income: acct('4'), expenses: acct('5'), suspense: acct('19'), connection, providerAccount, batch };
+  const b: World = { ...w, e: e2, custodial: chk.body.id, cash, income: await categoryOf(db, e2, w.owner.handle, 'income', 'Wages', 'ordinary_income'), expenses: await categoryOf(db, e2, w.owner.handle, 'living_expense', 'Groceries', 'not_deductible'), suspense: acctByKey(db, e2, 'suspense').id, connection, providerAccount, batch };
   await fill(b, `B${tag}`);
   // S7 canaries: strings in every forbidden column the superuser can reach. NOT a secret form: plain marker words.
   const canaries = [`canary-invitee-${tag}@canary.test`, `canary-audit-${tag}`, `canary-notice-${tag}`, `canary-session-${tag}`];

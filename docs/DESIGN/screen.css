@@ -3073,3 +3073,132 @@ ol.backup-codes { margin-top: 0; }
 .conn-unmapped-note { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; font-size: 13px; color: var(--muted-foreground); }
 .conn-unmapped-note .icon { margin-top: 2px; color: var(--warning); }
 .conn-unmapped-note strong { color: var(--foreground); font-weight: 600; }
+
+/* ---------- Categories (General Ledger › Categories, Bank categories) ----------
+   A tree in account-number order: Number | Category | Tax treatment | action.
+   Group rows (4000, 5000, 6000, 7000) are bold and carry Add category. The
+   searchable picker (.combo) is shared with the review dialog's account cell. */
+.cat-table, .bank-table { display: flex; flex-direction: column; }
+.cat-row { display: grid; grid-template-columns: 10ch minmax(0, 1fr) minmax(160px, 260px) 148px; align-items: center; gap: 12px; min-height: 44px; padding: 6px 16px 6px 24px; border-top: 1px solid var(--border); font-size: 14px; }
+.cat-row:first-child { border-top: none; }
+.cat-head { min-height: 36px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.cat-num { color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cat-name { min-width: 0; overflow-wrap: anywhere; }
+.cat-group { background: var(--muted); }
+.cat-group .cat-name { font-family: var(--font-heading); font-weight: 600; }
+.cat-group .cat-num { color: var(--foreground); font-weight: 600; }
+.cat-depth-2 .cat-name { padding-left: 20px; }
+.cat-none .cat-name { color: var(--muted-foreground); font-size: 13px; }
+.cat-ro .cat-name { color: var(--muted-foreground); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cat-ro .cat-name .badge .icon { width: 12px; height: 12px; margin-right: 4px; }
+.tabs a.tab { text-decoration: none; }
+.rules-section + .rules-section { margin-top: 40px; }
+.rules-h { margin: 0 0 4px; font-family: var(--font-heading); font-size: 18px; font-weight: 600; }
+.cat-act { display: flex; justify-content: flex-end; white-space: nowrap; }
+.cat-rename { padding-left: 8px; padding-right: 8px; }
+.cat-fixed { display: inline-flex; padding: 6px 10px; color: var(--muted-foreground); }
+.cat-row.is-new { background: color-mix(in srgb, var(--positive) 9%, var(--card)); }
+.cat-tag { white-space: normal; text-align: left; }
+.cat-row.is-skeleton { border-top: 1px solid var(--border); }
+.cat-about { margin-top: 16px; padding: 0; }
+.cat-about > summary { display: flex; align-items: center; gap: 8px; padding: 14px 20px; cursor: pointer; font-weight: 500; list-style: none; }
+.cat-about > summary::-webkit-details-marker { display: none; }
+.cat-about > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--radius-md); }
+.cat-about-body { padding: 0 20px 16px; }
+.cat-about-body > .card-sub { margin: 0 0 12px; max-width: 680px; }
+.cat-about-group + .cat-about-group { margin-top: 14px; }
+.cat-about-group ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.cat-about-group li { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; font-size: 13px; }
+.cat-about-name { font-weight: 500; }
+.cat-about-gloss { color: var(--muted-foreground); }
+.cat-dialog .je-modal-subtitle { margin-bottom: 16px; }
+.cat-dialog .tag-choice { margin-bottom: 0; }
+.cat-dialog .tag-choice-lead { margin: 0 0 8px; }
+.cat-dialog .cat-fixed-note { margin: 0 0 10px; font-size: 13px; }
+.cat-dialog .cat-fixed-note strong { font-weight: 600; }
+.tag-only { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.tag-only .card-title { font-size: 15px; margin: 0; }
+.tag-only p { margin: 2px 0 0; font-size: 13px; color: var(--muted-foreground); }
+.cat-num-line { margin: 0; font-size: 14px; color: var(--muted-foreground); }
+.cat-facts { margin: 0 0 8px; display: grid; gap: 8px; }
+.cat-facts > div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; font-size: 14px; }
+.cat-facts dt { color: var(--muted-foreground); }
+.cat-facts dd { margin: 0; }
+/* Searchable picker: a button showing the value; open, a search field and a listbox under it. */
+.combo-field { position: relative; }
+.select.combo { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; min-height: 38px; }
+.select.combo .combo-value { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.select.combo.is-placeholder .combo-value { color: var(--muted-foreground); }
+.select.combo[aria-invalid="true"] { border-color: var(--destructive); }
+.combo-chev { flex: none; color: var(--muted-foreground); }
+.combo-num { flex: none; min-width: 5ch; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.combo-value .combo-opt-path { color: var(--muted-foreground); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.combo-pop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; padding: 8px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); }
+.field .combo-pop { top: 68px; }
+.combo-search { margin-bottom: 6px; }
+.combo-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.combo-opt, .combo-none { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.combo-none { grid-template-columns: 16px 1fr; margin-bottom: 4px; color: var(--muted-foreground); }
+.combo-opt.is-active, .combo-opt:hover, .combo-none:hover { background: var(--accent); color: var(--accent-foreground); }
+.combo-opt-main { display: flex; flex-direction: column; min-width: 0; }
+.combo-opt-path { font-size: 12px; color: var(--muted-foreground); }
+.combo-opt-tag { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.combo-check { width: 16px; height: 16px; }
+.combo-empty { padding: 10px 8px; font-size: 13px; color: var(--muted-foreground); }
+.dark .combo-pop { box-shadow: 0 12px 32px oklch(0 0 0 / 60%); }
+/* Bank categories */
+.bank-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px minmax(220px, 300px); align-items: center; gap: 16px; padding: 10px 16px 10px 24px; border-top: 1px solid var(--border); font-size: 14px; }
+.bank-row:first-child { border-top: none; }
+.bank-head { font-size: 12px; font-weight: 500; color: var(--muted-foreground); padding-top: 10px; padding-bottom: 10px; }
+.bank-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.bank-name .card-sub { font-size: 12px; }
+.bank-wait { font-size: 13px; }
+.bank-map { display: flex; flex-direction: column; gap: 4px; }
+.bank-map .combo-pop { top: calc(38px + 4px); left: auto; width: max(100%, 380px); }
+.bank-stale { display: inline-flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 12px; }
+.bank-stale .icon { flex: none; margin-top: 2px; }
+.bank-name { overflow-wrap: anywhere; }
+.bank-failed { margin: 0; font-size: 12px; }
+.bank-saved { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--positive); }
+.bank-foot { margin: 12px 0 0; max-width: 680px; }
+.cat-empty { padding: 24px; }
+.cat-empty .card-sub { margin: 4px 0 0; }
+@media (max-width: 760px) {
+  .cat-head, .bank-head { display: none; }
+  .cat-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num name act" ". tag act"; row-gap: 4px; padding: 10px 12px 10px 16px; }
+  .cat-row > .cat-num { grid-area: num; }
+  .cat-row > .cat-name { grid-area: name; }
+  .cat-row > .cat-tagcell { grid-area: tag; }
+  .cat-row > .cat-tagcell:empty { display: none; }
+  .cat-row > .cat-act { grid-area: act; align-self: center; }
+  .cat-group { grid-template-areas: "num name act"; }
+  .cat-none { grid-template-areas: "num name act"; }
+  .cat-ro { grid-template-areas: "num name act"; }
+  .cat-add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cat-depth-2 .cat-name { padding-left: 12px; }
+  .cat-about-group li { grid-template-columns: 1fr; gap: 0; }
+  .bank-row { grid-template-columns: 1fr; gap: 6px; padding: 12px 16px; }
+  .combo-opt { grid-template-columns: 16px auto minmax(0, 1fr); }
+  .combo-opt-tag { grid-column: 3; }
+  .bank-map .combo-pop { left: 0; right: 0; width: auto; }
+}
+/* Category and tax treatment on review rows, the review dialog, Posted and the entry popover. */
+.acct-tag-line { display: block; margin-top: 1px; font-size: 11px; color: var(--muted-foreground); }
+.draft-offset .acct-tag-line { margin-left: calc(2.5ch + 8px); }
+.rule-tag.is-bank .icon { color: var(--muted-foreground); }
+.ml-note.ml-source > span { display: flex; flex-direction: column; gap: 6px; }
+.source-line { display: flex; align-items: flex-start; gap: 6px; color: var(--muted-foreground); }
+.source-line .icon { flex: none; margin-top: 2px; }
+.source-line strong { color: var(--foreground); font-weight: 600; }
+.source-tag { font-size: 12px; color: var(--muted-foreground); }
+.ml-acct .combo-field { display: block; position: relative; }
+.ml-acct .combo-pop { min-width: 540px; }
+.trail-acct { display: flex; flex-direction: column; min-width: 0; }
+.state[data-in="entry-popover"] { position: relative; }
+.je-popover.posted-pop { position: absolute; top: 232px; right: 96px; z-index: 5; }
+@media (max-width: 760px) {
+  .ml-acct .combo-pop { min-width: 0; }
+  .je-popover.posted-pop { position: static; margin-top: 16px; }
+}
+/* A category path wraps rather than cut off its leaf, which names the category. */
+.draft-offset-acct .acct-path, .posted-acct .acct-path { white-space: normal; overflow: visible; }

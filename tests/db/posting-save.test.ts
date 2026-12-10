@@ -3,7 +3,8 @@
 // 41, 48 to 50, 55. Titles end [red if: <wrong build>].
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
-import { accountNo, asUser, count, credit, debit, draftLines, draftOf, entriesOf, handPost, legs, one, providerAccountOf, raw, rowsOf, save, world, type Line, type Raw, type World } from './helpers/posting';
+import { acct } from './helpers/chart';
+import { asUser, count, credit, debit, draftLines, draftOf, entriesOf, handPost, legs, one, providerAccountOf, raw, rowsOf, save, world, type Line, type Raw, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
 let db: string;
@@ -132,7 +133,7 @@ describe('only postable accounts (RR1, test 32)', () => {
     const { w, r } = await fresh();
     const other = await fresh();
     for (const [label, account] of [
-      ...['15', '31', '41', '42', '1', '11', '2', '3'].map((n) => [`account ${n}`, accountNo(db, w.e, n)]),
+      ...['cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain', 'assets', 'cash', 'liabilities', 'equity', 'income', 'deductible_expense'].map((k) => [`account ${k}`, acct(db, w.e, k).id]),
       ['the custodial cash account', w.cash], ["another entity's account", other.w.expenses], ['an unknown id', '00000000-0000-4000-8000-00000000dead'],
     ] as [string, string][]) {
       expect(refusal(await save(w, w.manager, r, body([debit(w.expenses, '1.00'), debit(account, '1.00')]))), label).toEqual(refused(422, 'invalid_account'));

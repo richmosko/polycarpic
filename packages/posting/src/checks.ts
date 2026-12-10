@@ -13,6 +13,7 @@ export const CHECK_CODES = [
   'already_posted',
   'bank_line_mismatch',
   'unmapped_account',
+  'card_account_missing',
   'unsupported_account',
   'currency',
   'zero_amount',
@@ -41,10 +42,11 @@ export interface ManagerLine {
   amount: string;
   memo: string | null;
 }
-export type LineDTO = ManagerLine & { path: string | null };
+export type LineDTO = ManagerLine & { path: string | null; number: string | null; taxTag: string | null };
 
 export type Proposal =
-  | { kind: 'rule'; ruleId: string; ruleVersion: number; accountId: string; path: string }
+  | { kind: 'rule'; ruleId: string; ruleVersion: number; accountId: string; path: string; number: string; taxTag: string | null }
+  | { kind: 'provider_category'; mapId: string; mapVersion: number; accountId: string; path: string; number: string; taxTag: string | null }
   | { kind: 'saved'; draftVersion: number; lines: LineDTO[] }
   | { kind: 'none' };
 
@@ -60,7 +62,7 @@ export interface RuleRef {
 
 export type AccountType = 'checking' | 'savings' | 'brokerage' | 'crypto_wallet' | 'credit_card' | 'tax_authority';
 /** Why a waiting row cannot post, as the server's locked-leg lookup finds it. */
-export type Blocked = 'unmapped_account' | 'unsupported_account';
+export type Blocked = 'unmapped_account' | 'card_account_missing' | 'unsupported_account';
 
 export interface Source {
   custodialAccountId: string | null;
@@ -91,6 +93,8 @@ export interface ReviewRow {
   /** The rule that matches the payee, whether or not a saved draft overrides it. */
   rule: RuleRef | null;
   proposal: Proposal;
+  /** The bank's own category text, cleaned; null when the bank sent none. `mapped` is false when no mapping applies or its account takes no postings. */
+  bankCategory: { text: string; mapped: boolean } | null;
   /** Set when the row cannot post whatever its lines say. It is then Review only. */
   blocked: Blocked | null;
   /** The proposed lines pass every check. A display hint: the server checks again at post. */
@@ -122,6 +126,8 @@ export interface PostableAccount {
   number: string;
   path: string;
   class: 'asset' | 'income' | 'expense';
+  /** A category's tax-treatment tag; null on Suspense and other plain assets. */
+  taxTag: string | null;
 }
 
 export interface ReviewList {
@@ -204,8 +210,8 @@ export interface CheckRow {
   currency: string;
   postedDate: string;
   posted: boolean;
-  /** The bank account is mapped to a custodial account. */
-  mapped: boolean;
+  /** Why the row cannot post, as the locked-leg lookup finds it; null when it can. */
+  blocked: Blocked | null;
   /** The locked bank line's account; null for a type that has none. */
   bankAccountId: string | null;
 }
@@ -254,11 +260,13 @@ export function evaluate(input: CheckInput): GateResult {
   const g4 = rows.some((r) => r.posted) ? fail('G4', 'already_posted') : pass('G4');
 
   const other = rows.find((r) => r.currency !== 'USD');
-  const g5 = rows.some((r) => !r.mapped)
+  const g5 = rows.some((r) => r.blocked === 'unmapped_account')
     ? fail('G5', 'unmapped_account')
-    : rows.some((r) => r.bankAccountId === null)
-      ? fail('G5', 'unsupported_account')
-      : other
+    : rows.some((r) => r.blocked === 'card_account_missing')
+      ? fail('G5', 'card_account_missing')
+      : rows.some((r) => r.blocked !== null || r.bankAccountId === null)
+        ? fail('G5', 'unsupported_account')
+        : other
         ? fail('G5', 'currency', { currency: other.currency })
         : rows.some((r) => scaled(r.amount) === 0n)
           ? fail('G5', 'zero_amount')
@@ -315,6 +323,8 @@ const UNSUPPORTED: Record<string, string> = { crypto_wallet: 'a crypto wallet', 
 export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => string> = {
   unmapped_account: (_check, c) =>
     `${c.bankAccountName ?? ''} isn’t linked to an account in ${c.entityName}’s books yet. Link it on Custodial Accounts, then post.`,
+  card_account_missing: (_check, c) =>
+    `${c.bankAccountName ?? ''} has no liability account in ${c.entityName}’s books, so nothing from this card can be posted. Its transactions wait here and nothing is lost. Whoever runs this Polycarpic server can add the account.`,
   unsupported_account: (_check, c) => {
     const kind = UNSUPPORTED[c.bankAccountType ?? ''];
     return kind ? `Transactions from ${kind} can’t be posted here.` : CANNOT_POST;
@@ -327,10 +337,12 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   },
   no_account: (check, c) => {
     const n = check.lines ?? [];
-    if (n.length > 1) return `Lines ${listed(n)} need an account.`;
+    if (n.length === 2) return `Lines ${n[0]} and ${n[1]} need a category. Choose what each was for.`;
+    if (n.length > 2) return `Lines ${listed(n)} need a category. Choose what each was for.`;
     const line = c.lines[(n[0] ?? 0) - c.rows.length - 1];
-    const direction = netOf(c.rows) < 0n ? 'went to' : 'came from';
-    return `Line ${n[0]} needs an account. Choose where this ${money(line?.amount ?? '0')} ${direction}.`;
+    // "this" for a transaction with one line to fill, "its" when the dialog names lines among several (design spec, Categories and tax treatments).
+    const who = c.lines.length > 1 || c.rows.length > 1 ? 'its' : 'this';
+    return `Line ${n[0]} needs a category. Choose what ${who} ${money(line?.amount ?? '0')} was for.`;
   },
   invalid_account: (_check, c) => `That account isn’t in ${c.entityName}’s books. Choose another account.`,
   dates_differ: () => 'These transactions are from more than one bank date. Group transactions from one date at a time.',

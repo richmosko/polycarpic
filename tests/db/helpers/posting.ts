@@ -15,6 +15,7 @@ import { clientOf } from '../../../packages/db/src/auth.ts';
 import { withSession } from '../../../packages/db/src/index.ts';
 import { postEntry } from '../../../packages/ledger/src/index.ts';
 import { must } from './sql';
+import { acct } from './chart';
 import { api, signedIn, type Answer } from './web-api';
 
 export type User = { id: string; handle: string; name: string };
@@ -28,7 +29,7 @@ export type World = {
   /** The checking custodial account and its locked (cash) ledger account. */
   custodial: string;
   cash: string;
-  /** Seeded chart, postable: `4`, `5`, `19`. */
+  /** Postable accounts: two categories made through the product route (an Income one and a living-expense one), and Suspense found by system_key. */
   income: string;
   expenses: string;
   suspense: string;
@@ -42,6 +43,12 @@ export const rowsOf = (db: string, sql: string): string[][] => must(sql, db).row
 export const one = (db: string, sql: string): string => must(sql, db).rows[0]![0]!;
 export const count = (db: string, sql: string): number => Number(one(db, sql));
 
+/** POLY-65: a category made through the product route (POST …/categories) under the group with this system_key; returns its account id. */
+export async function categoryOf(db: string, e: string, handle: string, groupKey: string, name: string, taxTag: string): Promise<string> {
+  const r = await api('POST', `/api/v1/entities/${e}/categories`, { handle, body: { parentId: acct(db, e, groupKey).id, name, taxTag } });
+  expect(r.status, r.text).toBe(201);
+  return r.body.id;
+}
 /** The ledger account of the entity's seeded chart with this number. */
 export const accountNo = (db: string, e: string, number: string): string => one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND number = '${number}'`);
 
@@ -71,8 +78,10 @@ export async function cardWith(w: World, liabilities: 0 | 1 | 2): Promise<{ cust
     custodial = card.custodial;
     accounts.push(card.account!);
     if (liabilities === 2) {
+      // POLY-65 (ruling §6): the index makes a second liability impossible through the product; check_import_entry and lockedLegAccounts still count rows, so the case is kept by dropping the index in this clone only (seceng item 21)
+      must(`DROP INDEX IF EXISTS public.ledger_account_custodial_liability_key`, w.db);
       accounts.push(one(w.db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
-        SELECT entity_id, number || '9', 'second card leg', class, normal_side, currency, parent_id, custodial_account_id FROM public.ledger_account WHERE id = '${card.account}' RETURNING id`));
+        SELECT entity_id, number || '-901', 'second card leg', class, normal_side, currency, parent_id, custodial_account_id FROM public.ledger_account WHERE id = '${card.account}' RETURNING id`));
     }
   }
   expect(count(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}' AND custodial_account_id = '${custodial}' AND class = 'liability'`), 'the fixture').toBe(liabilities);
@@ -97,20 +106,20 @@ export async function world(db: string): Promise<World> {
     VALUES ('${e}', '${connection}', 'done', DATE '2026-01-01', DATE '2026-01-31', now()) RETURNING id`);
   return {
     db, e, owner, manager, viewer, outsider, custodial: chk.custodial, cash: chk.account!,
-    income: accountNo(db, e, '4'), expenses: accountNo(db, e, '5'), suspense: accountNo(db, e, '19'),
+    income: await categoryOf(db, e, owner.handle, 'income', 'Wages', 'ordinary_income'), expenses: await categoryOf(db, e, owner.handle, 'living_expense', 'Groceries', 'not_deductible'), suspense: acct(db, e, 'suspense').id,
     connection, providerAccount, batch,
   };
 }
 
-export type RawSpec = { amount?: string; date?: string; payee?: string; memo?: string | null; currency?: string; providerAccount?: string; txnId?: string | null; payload?: object; /** For a case about row order; otherwise the database's random id. */ id?: string };
+export type RawSpec = { providerCategory?: string | null; amount?: string; date?: string; payee?: string; memo?: string | null; currency?: string; providerAccount?: string; txnId?: string | null; payload?: object; /** For a case about row order; otherwise the database's random id. */ id?: string };
 export type Raw = { id: string; amount: string; date: string; payee: string };
 /** One imported bank transaction with its payload. It names no status: the column's default is what ingest gets. */
 export function raw(w: World, o: RawSpec = {}): Raw {
   const amount = o.amount ?? '-84.20';
   const date = o.date ?? '2026-01-12';
   const payee = o.payee ?? 'Office Supply Co.';
-  const id = one(w.db, `INSERT INTO public.raw_transaction (${o.id ? 'id, ' : ''}entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)
-    VALUES (${o.id ? `'${o.id}', ` : ''}'${w.e}', '${w.connection}', '${w.batch}', '${o.providerAccount ?? w.providerAccount}', DATE '${date}', ${amount}, '${o.currency ?? 'USD'}', ${q(payee)}, ${q(o.memo ?? null)}, ${q(o.txnId ?? null)}, sha256(convert_to(gen_random_uuid()::text, 'UTF8'))) RETURNING id`);
+  const id = one(w.db, `INSERT INTO public.raw_transaction (${o.id ? 'id, ' : ''}entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id${o.providerCategory !== undefined ? ', provider_category' : ''}, dedup_hash)
+    VALUES (${o.id ? `'${o.id}', ` : ''}'${w.e}', '${w.connection}', '${w.batch}', '${o.providerAccount ?? w.providerAccount}', DATE '${date}', ${amount}, '${o.currency ?? 'USD'}', ${q(payee)}, ${q(o.memo ?? null)}, ${q(o.txnId ?? null)}${o.providerCategory !== undefined ? `, ${q(o.providerCategory)}` : ''}, sha256(convert_to(gen_random_uuid()::text, 'UTF8'))) RETURNING id`);
   must(`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) VALUES ('${id}', '${w.e}', ${q(JSON.stringify(o.payload ?? { source: 'qa' }))}::jsonb)`, w.db);
   return { id, amount, date, payee };
 }
