@@ -237,6 +237,39 @@ describe('GET and PUT …/provider-categories', () => {
     expect([cleared.status, cleared.body], cleared.text).toEqual([200, {}]);
     expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
   });
+  // Addendum 7 (e), architect build review fault 1: "a first map with no mapVersion when a map row now exists" is 409 stale. Mutant: the version is checked only when supplied.
+  it('a PUT without mapVersion on an existing map is 409 stale for a remap and for a clear; the map and its version are untouched and no audit event is written', async () => {
+    const w = await world(db);
+    const a1 = await cat(w, 'Keep'), a2 = await cat(w, 'Other');
+    const first = await put(w, 'manager', { accountId: a1, providerCategory: 'NOVERSION_PAIR' });
+    expect(first.status, first.text).toBe(200);
+    const auditBefore = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
+    for (const accountId of [a2, null]) {
+      const r = await put(w, 'manager', { accountId, providerCategory: 'NOVERSION_PAIR' });
+      expect(refusal(r), `${accountId === null ? 'clear' : 'remap'}: ${r.text}`).toEqual(refused(409, 'stale'));
+    }
+    expect(rowsOf(db, `SELECT account_id, version FROM public.provider_category_map WHERE id = '${first.body.mapId}'`)).toEqual([[a1, '1']]);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)).toBe(auditBefore);
+    // control: the same remap WITH the current version succeeds
+    expect((await put(w, 'manager', { accountId: a2, providerCategory: 'NOVERSION_PAIR', mapVersion: 1 })).status).toBe(200);
+  });
+  // Fault 2: two first maps of one bank category at once. The unique key lets one win; the loser answers 409 stale, never a 500, and there is one row and one audit event per pair.
+  // Real concurrency: both requests go out together on separate pool connections; many pairs make a collision certain, and the assertion holds for every interleaving.
+  // Mutant: the 23505 is not caught (a 500), or the version is not required (both answer 200).
+  it('two concurrent first maps of the same bank category: exactly one 200 and one 409 stale per pair, one row and one audit event each, no 500', async () => {
+    const w = await world(db);
+    const a1 = await cat(w, 'Racer One'), a2 = await cat(w, 'Racer Two');
+    const pairs = Array.from({ length: 12 }, (_, i) => `RACE_PAIR_${i}`);
+    const auditBefore = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
+    const results = await Promise.all(pairs.flatMap((pc) => [put(w, 'manager', { accountId: a1, providerCategory: pc }), put(w, 'owner', { accountId: a2, providerCategory: pc })]));
+    pairs.forEach((pc, i) => {
+      const two = [results[2 * i]!, results[2 * i + 1]!];
+      expect(two.map((r) => r.status).sort(), `${pc}: ${two.map((r) => r.text).join(' | ')}`).toEqual([200, 409]);
+      expect(refusal(two.find((r) => r.status === 409)!), pc).toEqual(refused(409, 'stale'));
+    });
+    expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}' AND provider_category LIKE 'RACE_PAIR_%'`)).toBe(pairs.length);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`) - auditBefore, 'one audit event per pair, none for a refused write').toBe(pairs.length);
+  });
   // Addendum 9: an own account that takes no postings is 422 bad_account, with no map row and no audit event; a foreign or unknown account is the 404.
   it.each([['a group (living_expense)', 'living_expense'], ['a group (deductible_expense)', 'deductible_expense'], ['7990 legacy_expenses', 'legacy_expenses'], ['an asset root', 'assets'], ['an asset account that is not a category (cash)', 'cash'], ['st_gain', 'st_gain']])('mapping to %s is 422 bad_account and writes nothing', async (_l, key) => {
     const w = await world(db);
