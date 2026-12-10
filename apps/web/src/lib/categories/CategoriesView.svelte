@@ -4,12 +4,12 @@
   import AddDialog from './AddDialog.svelte';
   import { CAT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
   import RenameDialog from './RenameDialog.svelte';
-  import type { CategoryAccount, CategoryList, Role } from './types';
+  import type { CategoryAccount, CategoryList } from './types';
   import { groupHasChildren, rowsOf, tagsFor } from './view';
 
-  let { list, entity, role }: { list: CategoryList | null; entity: { id: string; name: string }; role: Role } = $props();
+  let { list, entity, canEdit }: { list: CategoryList | null; entity: { id: string; name: string }; canEdit: boolean } = $props();
 
-  const canManage = $derived(role === 'owner' || role === 'manager');
+  const canManage = $derived(canEdit);
   const rows = $derived(list ? rowsOf(list) : []);
   const bare = $derived(list ? !list.accounts.some((a) => !a.isGroup && a.taxTag !== null) : false);
   const groups = $derived(list ? list.accounts.filter((a) => a.isGroup).sort((a, b) => (a.number < b.number ? -1 : 1)) : []);

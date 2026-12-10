@@ -1,5 +1,15 @@
 // Pure logic of the category screens: list order, indent, the add dialog's checks, the picker's search and the tags a parent allows.
-import type { CategoryAccount, CategoryList, TaxTag } from './types';
+import type { CategoryAccount, CategoryList, CategoryListDTO, TaxTag } from './types';
+
+/** The group roots are not rows on the wire; the screens draw them as shaded rows, so they are added here. A read-only account with no tax treatment is the legacy bucket. */
+export function listOf(dto: CategoryListDTO): CategoryList {
+  const accounts: CategoryAccount[] = [];
+  for (const g of dto.groups) {
+    accounts.push({ id: g.id, number: g.number, name: g.name, parentId: null, taxTag: null, postable: false, group: g.key, canParent: true, canRename: false, isGroup: true });
+    for (const a of g.accounts) accounts.push({ ...a, group: g.key, systemKey: a.canRename ? null : a.taxTag === null ? 'legacy_expenses' : 'gain' });
+  }
+  return { accounts, tags: dto.tags };
+}
 
 /** Text order of the number is tree order (ruling Addendum 2): `-` sorts below every digit, so a plain code-unit compare is right. */
 export const byNumber = (a: { number: string }, b: { number: string }): number => (a.number < b.number ? -1 : a.number > b.number ? 1 : 0);

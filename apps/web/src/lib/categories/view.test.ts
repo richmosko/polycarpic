@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameFault, rowsOf, searchAccounts, startingTag, tagsFor } from './view';
+import { listOf, nameFault, rowsOf, searchAccounts, startingTag, tagsFor } from './view';
 import type { CategoryAccount, CategoryList } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -63,5 +63,28 @@ describe('searchAccounts', () => {
     expect(searchAccounts(items, 'out').map((i) => i.number)).toEqual(['7100']);
     expect(searchAccounts(items, '').length).toBe(3);
     expect(searchAccounts(items, 'zzz')).toEqual([]);
+  });
+});
+
+describe('listOf', () => {
+  it('draws each group root as a shaded row ahead of its accounts and marks the read-only legacy bucket', () => {
+    const l = listOf({
+      groups: [
+        {
+          key: 'living_expense',
+          id: 'g7',
+          number: '7000',
+          name: 'Non-deductible living expenses',
+          accounts: [
+            { id: 'a', number: '7250', name: 'Food', parentId: 'g7', taxTag: 'not_deductible', postable: true, canParent: true, canRename: true, depth: 1 },
+            { id: 'l', number: '7990', name: 'Uncategorized expenses', parentId: 'g7', taxTag: null, postable: false, canParent: false, canRename: false, depth: 1 },
+          ],
+        },
+      ],
+      tags: [],
+      canEdit: true,
+    });
+    expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([['7000', true, null], ['7250', false, null], ['7990', false, 'legacy_expenses']]);
+    expect(rowsOf(l).map((r) => r.depth)).toEqual([0, 0, 0]);
   });
 });

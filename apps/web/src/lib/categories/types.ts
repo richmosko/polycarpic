@@ -23,3 +23,16 @@ export type CategoryAccount = {
 export type TaxTag = { code: string; chartGroup: string };
 export type CategoryList = { accounts: CategoryAccount[]; tags: TaxTag[] };
 export type Role = 'owner' | 'manager' | 'viewer';
+
+/** The wire shape (ruling Addendum 4 (B)); the screens read the flattened `CategoryList` through `listOf`. Replaced by `@poly/ledger/categories` once it lands. */
+export type CategoryListDTO = {
+  groups: {
+    key: GroupKey;
+    id: string;
+    number: string;
+    name: string;
+    accounts: { id: string; number: string; name: string; parentId: string | null; taxTag: string | null; postable: boolean; canParent: boolean; canRename: boolean; depth: number }[];
+  }[];
+  tags: TaxTag[];
+  canEdit: boolean;
+};
