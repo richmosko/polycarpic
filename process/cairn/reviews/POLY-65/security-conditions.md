@@ -1,0 +1,109 @@
+---
+kind: review
+issue: POLY-65
+sub-issue: POLY-65b
+author: seceng
+base: ceb23c13
+---
+# POLY-65 security conditions (against the data-side ruling)
+
+Read at ceb23c13: POLY-65 (body and the team-lead comments of 2026-12-10), `ruling.md`; SECURITY §4.2, §4.2.1, T-06, T-109, C-92, R-41, the T3 row of §5; migrations 0033, 0034, 0036, 0037, 0038, 0039, 0040, 0044; `packages/db/src/migrate.ts`; `packages/import/src/ingest.ts`, `packages/import/package.json`, `packages/posting/package.json`, `packages/posting/src/text.ts`, `checks.ts`; `packages/ledger/src/reads.ts`, `custodial.ts`; `packages/tenancy/permission-matrix.json`; `apps/web/src/routes/api/v1/entities/[id]/provider-accounts/[pa]/+server.ts`; `apps/web/src/lib/api/schemas.ts`; `tests/db/posting-list.test.ts`.
+
+Addendum 1 (538d5e28) read too: the sibling-name index and "every tagged category is postable" agree with S7 and S12; `duplicate` reveals only a name a manager already reads. Line numbers below are ruling lines, unchanged by the addendum.
+
+Convention: "refused with `X` (SQLSTATE)" means the test asserts both the SQLSTATE and the exact message. Every refusal test has a passing case beside it: the same statement on a row the guard lets through succeeds. Each security test is shown red on its fault before it counts. Where a condition disagrees with the ruling, the ruling line is named and the point goes to the lead (list at the end); nothing here is settled with the architect directly.
+
+## 1. The migration (0049, 0050)
+
+- **S1. One transaction.** `migrate()` applies every pending file inside one `session.transaction` (drizzle-orm 0.45.4 `pg-core/dialect.js` l.60). A failure anywhere in 0049 or 0050 rolls back both, the `NO FORCE` statements included (DDL is transactional), and leaves no `__drizzle_migrations` row for either. This is the answer to "fails halfway": nothing is half-applied. **Test:** a fixture that makes the postcondition fail (for example an entity whose template rows clash with an existing number) runs `migrate()`; afterwards every number is unchanged, `relforcerowsecurity` is true on `ledger_account` and `entity`, and neither tag is in the tracking table.
+- **S2. The FORCE window.** `ALTER TABLE … NO FORCE` takes ACCESS EXCLUSIVE until commit, so no other session reads or writes either table while FORCE is off, and FORCE affects only the owner (`poly_owner`), which no login role is. Conditions on top of ruling §3:
+  - FORCE goes off immediately before the first statement that needs it and back on immediately after the postcondition, in the same file, with nothing between that does not need it (the 0039 l.62–67 shape). No `SET ROLE` to any other role while it is off, except the `apply_chart_template` call itself.
+  - The migration test asserts `relrowsecurity` and `relforcerowsecurity` true on both tables afterwards (ruling §3 step 6), and on every table this loop creates; it is shown red by a planted `NO FORCE` left in place.
+- **S3. The guard (ruling §3 step 1)** counts every row, not only live entities' rows: `VALIDATE` of the number CHECK in step 5 reads every row, so a row of a purged-but-not-deleted entity must be in the map or the guard. Refused with P0001 and the message naming the count; the test plants one foreign number and asserts both.
+- **S4. Postcondition (ruling §3 step 5), widened.** Besides the ruling's three checks, the DO block asserts, over every live entity:
+  - every account with a non-null `tax_tag` reaches, by `parent_id`, a root whose `system_key` equals the tag's `chart_group` (the shape rule of §4, checked over the whole table, so a template row inserted before the trigger exists is still checked);
+  - `system_key` values are exactly the ruled set, each base key once per entity, `legacy_expenses` at most once (Q1-B);
+  - no custodial has two liability accounts (the index in S10 is created before this, but the count is asserted here too);
+  - `entity_write_seq` moved for every entity whose rows changed (ruling §10.1 already lists the bump).
+  Each failing check raises P0001 with its own message; the test triggers each one on a planted fixture.
+- **S5. Exports taken before.** Ruling §3 is right that `recheck_export` judges only the chain and the head (0044 l.470–504) and the chain hashes `account_id`. The test of ruling §10.1 must take the export through the real route before the migration and recheck after it; a synthetic hash does not count.
+
+## 2. The shape guard and the parent lock
+
+- **S6. `ledger_account_30_shape` must work for every inserter (ruling §4 l.104).** As ruled it is an invoker trigger that walks `parent_id` to the root. Two defects:
+  - `poly_journal` (the seed and `apply_chart_template`) holds SELECT on `ledger_account` only for `(id, entity_id, custodial_account_id, class, nature_class)` (0040 l.46). An invoker walk reading `parent_id` and `system_key` as `poly_journal` fails with "permission denied", so every entity creation fails. **Condition:** widen that column grant by `(parent_id, system_key, tax_tag)` and nothing else; the existing `USING (true)` policy stays. No new SELECT for any login role.
+  - A multi-row INSERT processes rows in plan order, not parent first. A BEFORE trigger sees earlier rows of its own statement but not later ones, so a child listed before its parent finds no parent. **Condition:** `app.seed_chart` and `app.apply_chart_template` insert one depth level per statement (roots, then their children, and so on), and the walk **fails closed**: a parent that is not visible refuses the row, never passes it. Test: a template whose child row is listed before its parent seeds correctly; a planted invisible parent is refused.
+- **S7. The `poly_app` branch (ruling §4 l.106–110).** Detected by `current_user = 'poly_app'` in an invoker function; a catalog test pins `prosecdef = false` on the trigger function, because a definer would silently skip the branch.
+  - A parent the caller cannot see (another entity, a non-member, a locked seat) is refused with the row policy's own text, `new row violates row-level security policy for table "ledger_account"` (42501), identical to a non-member's refusal, so the walk is no existence oracle. BEFORE triggers run before the WITH CHECK, so this ordering is the trigger's job.
+  - Each `poly_app` refusal in ruling §10.4 asserts 42501 and that text; the group-mismatch refusal asserts 23514 and the exact message the ruling names. **The ruling names no message for the 23514 case; it must** (point P5).
+  - Add to the `poly_app` branch: the new number begins with the parent's number in the ruled form (`N0x0` under a root `N000`, `P-NNN` under `P`). This makes "text order equals tree order" a database invariant rather than a server promise. Refused 42501, same text.
+- **S8. The parent lock (ruling §4 l.101).** Widening it to `OLD.tax_tag IS NOT NULL` leaves roots, groups, Suspense and every other `system_key` row re-parentable by `poly_app` (`GRANT UPDATE (name, parent_id)`, 0034 l.20). A manager could move the `6000` root under `7000`, or `suspense` under `income`; every group walk would then answer differently and the tag-to-group rule would silently change meaning for existing accounts. No product path updates `parent_id` (only `custodial.ts:171` updates `ledger_account`, and only `name`). **Condition:** `REVOKE UPDATE (parent_id) ON public.ledger_account FROM poly_app`. `poly_app` keeps `UPDATE (name)`, which is what `FOR UPDATE` in `lockParents` needs. Test: a `poly_app` parent change on a root, a group, a `system_key` row and a category is refused 42501 `permission denied for table ledger_account`; a rename succeeds (point P3).
+- **S9. `system_key`.** Set only by `poly_journal` (seed, template) and `poly_owner` (migration). `poly_app` and `poly_worker` hold no INSERT or UPDATE grant on it; no login role holds UPDATE on it. A user-created account never carries one: the column grant refuses it (42501 `permission denied for table ledger_account`), and the shape trigger's branch is the second line. Tests: `poly_app` INSERT naming `system_key` refused; `poly_app` UPDATE of `system_key` refused; a category created through the route has `system_key IS NULL`; the grant test pins the exact column lists of every role on `ledger_account`.
+- **S10. One liability per custodial.** The partial unique index of ruling §1 l.21. Refused with 23505 and the index name in the message; passing case: two custodials each with one liability. Index creation on live data fails the migration if a duplicate exists (S1 covers the rollback).
+- **S11. Account names.** Category create and rename refuse a name of 0 or over 120 characters, or one with a control or bidirectional character, at the route (`bad_name`), with the same character class as `draft_memo_text_check` (0039 l.17). The database holds a CHECK on length only (0033), so a name with U+202E written by any other path is stored and shown to viewers in pickers and on posted rows (T-06, T-109). **Pick P6:** (a) add `ledger_account_name_text_check` `NOT VALID` with the 0039 class, and align `custodialText` in `schemas.ts` (which today omits U+061C, U+200E and U+200F) so a custodial create cannot hit it as a 500; or (b) route check only, with SECURITY saying so. I recommend (a): it is one CHECK and one regex.
+
+## 3. Postability (architect's question, ruling §6 l.142)
+
+- **S12. Yes: add a database check, narrow.** Today no database code checks that a non-custodial line's account is postable: `check_import_entry` checks only custodial legs (0040, the function at l.279), and `journal_line` has only the composite FK. SECURITY §4.2.1 nonetheless says "G1, G2, G4 and G5 are re-checked by the database at commit", which is already untrue for G2 beyond "the account is the entity's". With the tag now fixed on the account and read by the tax work, a line on a root, a group, `st_gain`, `lt_gain` or `legacy_expenses` is a tax misstatement, and the acceptance criterion says roots and groups "cannot be posted to". Under SECURITY's design test (delete every `can()`), only the database can say that.
+  - **The rule:** in `app.check_import_entry`, every line of an imported entry that is not on a custodial account must be on an account satisfying the predicate of ruling §6 (the same two branches). And for every `journal_line` INSERT, any inserter: refused when the account's `system_key` is not null and not in (`suspense`, `cash_in_transit`, `opening_balance_equity`, `st_gain`, `lt_gain`), so roots and nature parents never take a line, while the lot engine, transfers and opening balances keep their accounts.
+  - **Messages:** 23514, `journal line % posts to account %, which takes no postings` (or the ruling's own text).
+  - **Tests:** each excluded account refused with SQLSTATE and message; Suspense, a category and each of the five admitted `system_key` accounts pass (the last only on a manual entry); an existing line on the old `4` or `5` root is untouched by the migration.
+  - The ruling makes this an addendum (§6 l.142); this is my request for it (point P1). If it is not taken, SECURITY must correct the §4.2.1 sentence, and leaving roots postable at the database is a risk for the Principal to accept, not me.
+
+## 4. The bank's category (POLY-191 D31)
+
+- **S13. One cleaner.** Ruling §7 l.147 has `packages/import` call `cleanBankText`, which lives in `packages/posting/src/text.ts`; `@poly/posting` depends on `@poly/import`, so the call is a cycle. A second cleaner in `packages/import` would drift from the first. **Condition:** move `text.ts` (with its test) to `@poly/import` and re-export it from `@poly/posting`, so display, rules and ingest use one function (point P2).
+- **S14. Bound and filter.** Ingest stores `cleanBankText(category, 100)`, then trimmed, empty as NULL. The DB CHECKs: length 1 to 100 and the 0039 character class. The two sets must agree, or one bank string aborts a whole import (the INSERT fails the job's transaction): a test feeds every character of `cleanBankText`'s class through ingest and asserts the row is stored, and a pinning test asserts the regex and the CHECK's class list the same code points.
+- **S15. Outside the identity.** Not in `dedupHash`, not in the ordinal key (ruling §7, §10.6). The re-import with a changed category leaves the row unchanged (ruling §7 l.150).
+- **S16. The payload stays unread.** The adapter supplies `providerCategory` as its own `RawTxn` field; no code reads `raw_transaction_payload` to get it, the fake and persona adapters included. The canary test (`tests/db/posting-list.test.ts` l.347, whose payload carries `category: canary`) stays as it is and stays green; the persona category strings are not the canary.
+- **S17. Rendering.** `providerCategory` reaches viewers in the review row and the provider-categories list, like `payee`. It is rendered as a text node only (no `{@html}`, no `innerHTML`, never inside an attribute that is a URL), and an export or CSV that carries it escapes a leading formula character as payee is escaped. No log line carries it (C-33: opaque ids only), the route logs included.
+
+## 5. New tables and grants
+
+| Object | `poly_app` | `poly_worker` | `poly_journal` | others |
+|---|---|---|---|---|
+| `tax_tag` | SELECT | none (P7) | SELECT | no write grant for any role; RLS on and forced, `USING (true)` select policy per grantee |
+| `chart_template`, `chart_template_account`, `chart_template_for_type` | none | none | SELECT | RLS on and forced; no write grant |
+| `entity_type` | unchanged | unchanged | SELECT `(id, system_key)` only | |
+| `provider_category_map` | SELECT, INSERT `(entity_id, provider, provider_category, account_id)`, UPDATE `(account_id)`, DELETE | none | none | `poly_purge` as the purge pattern; `version`, `created_by`, timestamps set by trigger |
+| `raw_transaction.provider_category` | INSERT column added | INSERT column added | not added | |
+| `ledger_account` | INSERT columns unchanged (no `system_key`); UPDATE `(name)` only (S8) | none | SELECT widened by `(parent_id, system_key, tax_tag)` (S6); INSERT adds `system_key` | |
+
+- **S18. `tax_tag` to `poly_worker` (ruling §1 l.15).** No worker path reads tags. Least privilege: grant it when a worker path needs it (point P7, minor).
+- **S19. `provider_category_map`.** Policies `TO poly_app`: select `entity_id = any ((select app.visible_entities()))`; insert, update and delete `app.has_role(entity_id, 'manager')`, with `WITH CHECK` on update. Born FORCE. TRUNCATE refused. Triggers `ENABLE ALWAYS`. Add a surrogate `id uuid` primary key and keep `(entity_id, provider, provider_category)` unique (S21 needs the id). Cap: at most 500 rows per entity, refused 23514 in the insert trigger (the rule cap of 200 is the precedent; aggregator taxonomies are a few hundred detailed codes, unmeasured). `provider_category` carries the same CHECKs as the raw column; `provider` the CHECK of `provider_connection.provider`.
+- **S20. `app.apply_chart_template`.** EXECUTE held exactly by its owner `poly_journal` and by `poly_owner` (for the migration); `poly_app`, `poly_worker`, `poly_govern` refused 42501. It is a definer that writes accounts into any entity, so the pgTAP definer allowlist (`packages/db/sql/definers.json`) carries it with its owner, EXECUTE list and `search_path ''`, shown red by a planted `poly_app` grant. `p_template` is checked against `chart_template.key`; an unknown key raises, never inserts nothing silently.
+
+## 6. Routes, the matrix and the audit
+
+- **S21. Audit payloads (architect's question, ruling §8 l.173): the bank's category text may not be written.** `audit_event` is kept indefinitely and survives the entity purge (SECURITY §3.6 l.773, the T3 row of §5), while the raw rows go with the purge. The text is the bank's label for the user's spending (a pharmacy, a clinic, a place of worship): T3 data whose retention must follow the ledger. The rule audit already never carries the pattern (D29, 0040 l.409). **Condition:** `provider_category.mapped` carries `{ map_id, provider, old_account_id, new_account_id }`; `provider_category.cleared` carries `{ map_id, provider, old_account_id }`. `provider` is our fixed id, not bank text. `category.created` carries `{ account_id, parent_id, tax_tag }`; `category.renamed` `{ account_id }`. Written by `poly_govern` definer triggers in the changing transaction, mirroring `audit_rule_change`; the seed and the migration write none. Tests: each kind's payload keys are exactly these; a canary category text is absent from every `audit_event` row after map, remap and clear.
+- **S22. Answers.** Every new route answers a viewer's write, a non-member, an unknown entity, an unknown or other-entity account id and a locked seat with one `404 not_found`, never 403 (the `provider-accounts/[pa]` pattern). Any other failure is a logged 500, never `not_found`. Body schemas are zod, strict (unknown keys refused 400). The two write routes are rate-limited as `map` is. Logs carry opaque ids only.
+- **S23. Permission matrix (§4.2.1).** New rows, all **manager+, no step-up**, each with a pgTAP row and an endpoint test (C-17):
+  - *Add or rename a category* (Income and the three expense groups only): the existing "Edit the chart of accounts" row, with its enforcement text now naming `ledger_account_30_shape`, the parent-lock and the revoked `parent_id`. No step-up: it moves no money and is audited.
+  - *Map a bank category to a category*: new row, manager+, no step-up, audited. It changes a suggestion, never a post: every post still passes G2 at the server and (S12) the database.
+  - *Read categories, tags and bank categories*: viewer+, under the read row.
+  - `packages/tenancy/permission-matrix.json` probes at l.172 and l.326 insert accounts numbered `probe-9998`/`probe-9999`, with no parent and no tag, one of them an asset. After this loop the number CHECK and the shape trigger refuse those for managers too. qa rewrites them as a valid category insert, and asserts that the viewer's refusal is still RLS's 42501 text, not the CHECK or the trigger (pin red for its own reason).
+
+## 7. Risks for the Principal
+
+None, if S6 to S9, S12 and S21 are taken. If S12 is not taken, "roots and groups take no postings at the database" becomes an R- entry for the Principal: a bug in `web` or a crafted request from a manager can post to a root, a group or a realized-gain account, the tax work reads a wrong figure, and the stronger option is S12 at about one trigger and eight tests. Category names fall under R-41 as signed ("Ledger account names … are free text on the same terms"); nothing here widens it.
+
+## 8. What SECURITY says after this loop
+
+Folded at the verdict, present tense, no history:
+- **§4.2.1:** the rows of S23; the "Post …" row's G2 sentence corrected to what the database checks (S12 or not).
+- **T-109:** bank-supplied text lists the provider category. New threat **T-113:** a chart change misfiles tax treatment (wrong-group tag, re-parented group, posting to a root), T, M/M, mitigated by the new control.
+- **New control C-95, chart integrity:** the tag table, `ledger_account_30_shape`, the parent lock and revoked `parent_id`, `system_key` writers, the one-liability index, postability at the database, `apply_chart_template`'s EXECUTE list, with their tests.
+- **C-92:** the provider category: own column, bound, filter, outside the hash, insert-only, never from the payload, the mapping and its audit without text, the suggestion order with its source.
+- **§5 T3 row:** the provider category and the mapping listed with the raw rows (purged with the entity), and "audit payloads carry ids, never bank text".
+- **§3.6 / C-51:** the export carries `provider_category_map`; the system tables are not exported.
+
+## Points for the lead to pick
+
+- **P1** (ruling §6 l.142): add the database postability check of S12. Recommend yes.
+- **P2** (ruling §7 l.147): `cleanBankText` cannot be called from `packages/import` (cycle); move `text.ts` down (S13).
+- **P3** (ruling §4 l.101): revoke `poly_app`'s `UPDATE (parent_id)` rather than only widening the lock (S8).
+- **P4** (ruling §4 l.104, §5 l.132): the shape trigger as ruled fails every entity creation; widen `poly_journal`'s column grant and seed parent-first (S6).
+- **P5** (ruling §4 l.105): name the 23514 message.
+- **P6** (S11): database CHECK on account names, with `custodialText` aligned. Recommend (a).
+- **P7** (ruling §1 l.15): drop `tax_tag` SELECT for `poly_worker`. Minor.
+- **§8 l.173 answered:** no bank text in audit; surrogate `map_id` on `provider_category_map` (S19, S21).
