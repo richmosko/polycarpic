@@ -221,3 +221,20 @@ describe('the categories routes are gone (ruling §8) and the rate bucket is ren
     expect(src).not.toMatch(/'category'/);
   });
 });
+
+describe('a manager of both entities cannot reach one entity\'s account through the other\'s path (the path entity filter, not RLS)', () => {
+  // Mutants: the route or the definer filters by account id alone; a parent of another entity accepted. RLS cannot help here: the caller may see both.
+  it('PATCH, DELETE and a POST under a foreign parent answer the one 404 or bad_parent, and nothing changes', async () => {
+    const w = await world(db);
+    const other = await world(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${other.e}', '${w.manager.id}', 'manager')`, db);
+    const theirs = await made(other, 'assets', 'Theirs');
+    const answers = [await send(w, 'manager', 'PATCH', `/accounts/${theirs}`, { name: 'x' }), await send(w, 'manager', 'PATCH', `/accounts/${theirs}`, { inactive: true }), await send(w, 'manager', 'DELETE', `/accounts/${theirs}`)];
+    for (const a of answers) expect(refusal(a)).toEqual(NOT_FOUND);
+    const child = await add(w, 'manager', theirs, 'Sneaky');
+    expect([child.status, child.body.code]).not.toEqual([201, undefined]);
+    expect(child.status).toBeGreaterThanOrEqual(400);
+    expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE id = '${theirs}' AND name = 'Theirs' AND inactive_at IS NULL`)).toBe(1);
+    expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}' AND name = 'Sneaky'`)).toBe(0);
+  });
+});

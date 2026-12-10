@@ -103,6 +103,16 @@ describe('what is never removed, and who may not', () => {
     expect(exists(chk.account!)).toBe(true);
   });
   // Mutants (K6.1, K7): a viewer allowed; a non-member answered differently; a foreign or missing id distinguishable.
+  // Mutant: the definer deletes by id alone. A manager of both entities passes RLS on both, so only the entity argument can refuse.
+  it('a manager of both entities naming the wrong entity for an account is refused 42501, and the account stays', async () => {
+    const w = await world(db);
+    const other = await world(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${other.e}', '${w.manager.id}', 'manager')`, db);
+    const theirs = hand(other, 'assets', '1000-001');
+    const x = await rm(w.manager, w.e, theirs);
+    expect([x?.code, x?.message]).toEqual(['42501', RLS]);
+    expect(exists(theirs)).toBe(true);
+  });
   it('a viewer, a non-member, a foreign account and a missing account all get 42501 with the row policy text, and nothing is removed', async () => {
     const w = await world(db);
     const other = await world(db);
