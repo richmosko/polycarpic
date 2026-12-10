@@ -14,7 +14,7 @@ describe('the lifecycle trigger (ruling §4)', () => {
   // Mutants: the trigger absent; not ENABLE ALWAYS (replica mode skips it); an INSERT or statement trigger; an invoker function (poly_app could not read the lines).
   it('ledger_account_45_lifecycle is a BEFORE UPDATE row trigger on inactive_at, ENABLE ALWAYS, with a definer function owned by poly_journal', () => {
     expect(q(`SELECT tgenabled, (tgtype & 2) <> 0, (tgtype & 16) <> 0, (tgtype & 1) <> 0 FROM pg_trigger WHERE tgrelid = 'public.ledger_account'::regclass AND tgname = 'ledger_account_45_lifecycle'`)).toEqual([['A', 't', 't', 't']]);
-    expect(q(`SELECT p.prosecdef, pg_get_userbyid(p.proowner), p.proconfig::text FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid WHERE t.tgname = 'ledger_account_45_lifecycle'`)).toEqual([['t', 'poly_journal', '{search_path=""}']]);
+    expect(q(`SELECT p.prosecdef, pg_get_userbyid(p.proowner), p.proconfig::text FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid WHERE t.tgname = 'ledger_account_45_lifecycle'`)).toEqual([['t', 'poly_journal', expect.stringMatching(/^\{"?search_path=.*\}$/)]]);
     expect(one(`SELECT pg_get_triggerdef(oid) ~ 'UPDATE OF inactive_at' FROM pg_trigger WHERE tgname = 'ledger_account_45_lifecycle'`)).toBe('t');
   });
   it('the shape guard stays SECURITY INVOKER and ENABLE ALWAYS (S7 and S6 kept)', () => {

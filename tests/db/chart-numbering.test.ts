@@ -1,5 +1,5 @@
 // POLY-65f row 4: the numbering rule of ruling Addendum 2 (replaces §2's group bullets), §10.3, S25's product side. Every entity is a
-// bare Trust (base template only), so no template row is in the way. Categories go through the product path (createCategory); the
+// bare Trust (base template only), so no template row is in the way. Categories go through the product path (createCategory, which now calls createAccount); the
 // superuser only plants (a hole, a near-full range) or reads. Each case names its mutant.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
@@ -66,8 +66,8 @@ describe('level 1: a category directly under a group root N000 (multiples of 50,
   it('a level-1 row that is not a multiple of 50 (7990) is ignored by the next-number rule', async () => {
     const e = await entityOfType(f, ID.owner, 'trust');
     const g = acct(f.db, e, 'living_expense');
-    must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-      VALUES ('${e}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', '${g.id}')`, f.db);
+    must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, system_key)
+      VALUES ('${e}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', '${g.id}', 'legacy_expenses')`, f.db);
     const x = await f.tenant(ID.owner, (tx) => createCategory(tx, e, { parentId: g.id, name: 'Rent', taxTag: 'not_deductible' }));
     expect(x.number).toBe('7050');
   });

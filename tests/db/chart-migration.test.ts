@@ -262,7 +262,7 @@ describe('S33 + S35 + S36 on a migrated database', () => {
   it('gate-check.sql lists the nine forced tables and the five new definers', () => {
     const g = readFileSync(join(__dirname, '../../infra/postgres/gate-check.sql'), 'utf8');
     for (const t of FORCED) expect(g, t).toContain(t);
-    for (const d of ['app.apply_chart_template(uuid,text)', 'app.seed_chart()', 'app.journal_line_postable()', 'app.audit_provider_category_map()', 'app.audit_category_change()']) expect(g.replace(/\s/g, ''), d).toContain(d);
+    for (const d of ['app.apply_chart_template(uuid,text)', 'app.seed_chart()', 'app.journal_line_postable()', 'app.audit_provider_category_map()', 'app.audit_account_change()']) expect(g.replace(/\s/g, ''), d).toContain(d);
   });
   // Mutant: an unknown template inserts nothing silently; an unresolved parent_number inserts a stray root (S36).
   it('an unknown template raises 22023 "chart template nope does not exist"', () => {

@@ -85,7 +85,8 @@ describe('passing cases: an account anywhere in the chart', () => {
   it('two concurrent adds under one parent both succeed, with different numbers', async () => {
     const e = await ent();
     const parent = acct(f.db, e, 'assets').id;
-    const [a, b] = await Promise.all([add(e, parent, 'Concurrent A'), add(e, parent, 'Concurrent B')]);
+    const fresh = (name: string) => f.tenantFresh(O, (tx) => createAccount(tx, e, { parentId: parent, name })); // one connection each, so the two really overlap
+    const [a, b] = await Promise.all([fresh('Concurrent A'), fresh('Concurrent B')]);
     expect(a.number).not.toBe(b.number);
     expect(row(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}' AND name LIKE 'Concurrent %'`)[0]![0]).toBe('2');
   });

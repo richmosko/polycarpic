@@ -88,10 +88,10 @@ describe('the seed trigger and function (S0.2, S4.2, S4.3)', () => {
     const cols = must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
       AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'INSERT') ORDER BY 1`, f.db).rows.map((r) => r[0]);
     expect(cols).toEqual(['class', 'currency', 'entity_id', 'id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'system_key', 'tax_tag']);
-    expect(must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].map((p) => `has_table_privilege('poly_journal', 'public.ledger_account', '${p}')`).join(', ')}, has_any_column_privilege('poly_journal', 'public.ledger_account', 'UPDATE')`, f.db).rows[0]).toEqual(['f', 'f', 'f', 'f', 'f', 'f']);
+    expect(must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].map((p) => `has_table_privilege('poly_journal', 'public.ledger_account', '${p}')`).join(', ')}, has_any_column_privilege('poly_journal', 'public.ledger_account', 'UPDATE')`, f.db).rows[0]).toEqual(['f', 'f', 'f', 't', 'f', 'f']); // POLY-210 §4: DELETE (the remove definer), through the one policy below
     expect(must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
-      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
-    expect(must(`SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.ledger_account'::regclass AND 'poly_journal'::regrole = ANY(polroles) ORDER BY 1`, f.db).rows).toEqual([['ledger_account_journal_select', 'r'], ['ledger_account_seed_insert', 'a']]);
+      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
+    expect(must(`SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.ledger_account'::regclass AND 'poly_journal'::regrole = ANY(polroles) ORDER BY 1`, f.db).rows).toEqual([['ledger_account_journal_delete', 'd'], ['ledger_account_journal_select', 'r'], ['ledger_account_seed_insert', 'a']]);
     expect(must(`SELECT polname FROM pg_policy WHERE polrelid IN ('public.ledger_account'::regclass, 'public.entity'::regclass) AND polname LIKE '%\\_backfill' ORDER BY 1`, f.db).rows).toEqual([]);
     expect(must(`SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.ledger_account'::regclass AND polname = 'ledger_account_seed_insert'`, f.db).rows).toEqual([['ledger_account_seed_insert', 'a']]);
   });
@@ -111,10 +111,13 @@ describe('the seed trigger and function (S0.2, S4.2, S4.3)', () => {
 
 describe('seeded structure the ledger relies on', () => {
   // Mutants: two accounts of one nature for the entity (S: ledger_account_entity_nature_key), a non-asset nature account.
-  it('the entity-level nature index exists, and a second entity-level cash account is refused 23505', () => {
+  // POLY-210 K10: the index is narrowed to seeded rows (system_key IS NOT NULL), so a hand-added row of a nature passes; the seeded one still holds its place.
+  it('the entity-level nature index is narrowed to seeded rows: a second entity-level cash account without a system key passes', () => {
     const e = f.S.entity;
-    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, nature_class) VALUES ('${e}', '1100-911', 'second cash', 'asset', 'debit', 'USD', 'cash');`, f.db);
-    expectRefused(r, '23505', 'duplicate key value violates unique constraint "ledger_account_entity_nature_key"', 'entity nature');
+    expect(must(`SELECT indexdef FROM pg_indexes WHERE indexname = 'ledger_account_entity_nature_key'`, f.db).rows[0]![0]).toMatch(/system_key IS NOT NULL/);
+    const cash = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND system_key = 'cash'`, f.db).rows[0]![0];
+    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class) VALUES ('${e}', '1105', 'second cash', 'asset', 'debit', 'USD', '${cash}', 'cash');`, f.db);
+    expect(r.ok, r.err).toBe(true);
   });
   it('a nature_class on a non-asset account is refused 23514 (ledger_account_nature_asset_check)', () => {
     const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, nature_class) VALUES ('${f.S.entity}', '4000-912', 'bad', 'income', 'credit', 'USD', 'alternative');`, f.db);

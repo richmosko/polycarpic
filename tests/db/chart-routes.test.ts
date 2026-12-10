@@ -188,7 +188,7 @@ describe('GET and PUT …/provider-categories', () => {
     expect(g.body.items.map((i: any) => [i.provider, i.providerCategory, i.waiting, i.map !== null])).toEqual([['fake', 'FOOD_AND_DRINK_GROCERIES', 1, true], ['fake', 'TRAVEL_FLIGHTS', 2, false]]);
     const mapped = g.body.items[0].map;
     expect(Object.keys(mapped).sort()).toEqual(['account', 'mapId', 'mapVersion']);
-    expect(Object.keys(mapped.account).sort()).toEqual(['id', 'number', 'path', 'taxTag']);
+    expect(Object.keys(mapped.account).sort()).toEqual(['id', 'inactive', 'number', 'path', 'taxTag']);
     expect([mapped.account.id, mapped.account.taxTag, mapped.mapVersion]).toEqual([account, 'not_deductible', 1]);
     const v = await get(w, 'viewer', '/provider-categories');
     expect(v.body.items).toEqual(g.body.items);

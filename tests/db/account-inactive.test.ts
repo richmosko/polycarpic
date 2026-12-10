@@ -16,9 +16,10 @@ afterAll(async () => { await f?.close(); });
 const O = ID.owner;
 const ent = () => entityOfType(f, O, 'trust');
 const setInactive = (uid: string, id: string, v: string | null = 'now()') => f.tenant(uid, (tx) => f.q(tx, `UPDATE public.ledger_account SET inactive_at = ${v === null ? 'NULL' : v} WHERE id = $1 RETURNING id`, [id]));
-const at = (id: string): string | null => must(`SELECT inactive_at::text FROM public.ledger_account WHERE id = '${id}'`, f.db).rows[0]![0] ?? null;
+// a lone NULL column prints as an empty line the harness drops, so the null is spelled
+const at = (id: string): string | null => { const v = must(`SELECT coalesce(inactive_at::text, '-') FROM public.ledger_account WHERE id = '${id}'`, f.db).rows[0]![0]; return v === '-' ? null : v!; };
 const hand = (e: string, parent: string, number: string, cls = 'asset') => plant(f.db, e, { number, parent, cls });
-const use = (e: string, account: string, amount = '1.0000', date?: string) => f.tenant(O, (tx) => postEntry(f, tx, e, [{ account, amount }, { account: acct(f.db, e, 'suspense').id, amount: `-${amount}` }], date ? { date } : {}));
+const use = (e: string, account: string, amount = '1.0000', date?: string) => f.tenant(O, (tx) => postEntry(f, tx, e, [{ account, amount }, { account: acct(f.db, e, 'suspense').id, amount: amount.startsWith('-') ? amount.slice(1) : `-${amount}` }], date ? { date } : {}));
 const MSG = (m: string) => new RegExp(`^ledger account .+ ${m}; it cannot be made inactive$`);
 
 describe('L1: a system account or a custodial sub-account is never made inactive', () => {

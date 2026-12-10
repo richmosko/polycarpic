@@ -49,9 +49,10 @@ describe('the poly_app branch (S7): what a manager may insert', () => {
     const x = await fail(ins(ID.owner, e, { number: `${Number(ded.number) + 50}`, parent: ded.id, tag: null }));
     expect([x.code, /^ledger account .+ under a category group needs a tax tag$/.test(x.message)]).toEqual(['23514', true]);
   });
+  // No tag and no parent: no integrity rule (R1-R6) applies to a parentless row, so the manager branch (P1) is what refuses it.
   it('a category with no parent is refused 42501 with the row policy text', async () => {
     const { e } = await world();
-    const x = await fail(ins(ID.owner, e, { number: '6050', parent: null, tag: 'charitable' }));
+    const x = await fail(ins(ID.owner, e, { number: '6050', parent: null }));
     expect([x.code, x.message]).toEqual(['42501', RLS]);
   });
   // POLY-65's "an asset with no custodial" and "a nature class" refusals moved: an asset anywhere is admitted (account-guard-app), and an asset or a
@@ -68,8 +69,10 @@ describe('the poly_app branch (S7): what a manager may insert', () => {
     'a category under the system account %s is refused 23514', async (key, msg) => {
       const { e } = await world();
       const p = acct(f.db, e, key as string);
-      const x = await fail(ins(ID.owner, e, { number: `${p.number}-001`, parent: p.id, tag: 'charitable' }));
-      expect([x.code, (msg as RegExp).test(x.message)]).toEqual(['23514', true]);
+      // Each row satisfies R1-R4 for its parent (the parent's own class, a tag only where the root is a group), so R5 or R1 is the refusal that speaks.
+      const o = key === 'suspense' ? { cls: 'asset' } : key === 'st_gain' ? { cls: 'income', tag: 'ordinary_income' } : { tag: 'charitable' };
+      const x = await fail(ins(ID.owner, e, { number: `${p.number}-001`, parent: p.id, ...o }));
+      expect([x.code, (msg as RegExp).test(x.message), x.message]).toEqual(['23514', true, x.message]);
     });
   // Mutant: the walk is an existence oracle: a parent in another entity answers differently from a non-member's refusal (S7).
   it("a parent in another entity is refused with the same text as a plain refusal", async () => {

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
-import { count, handPost, one, raw, rowsOf, world, type User, type World } from './helpers/posting';
+import { count, handPost, legs, one, raw, rowsOf, world, type User, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
@@ -25,8 +25,8 @@ const add = (w: World, who: As, parentKeyOrId: string, name: string, taxTag?: st
   send(w, who, 'POST', '/accounts', { parentId: /^[0-9a-f-]{36}$/.test(parentKeyOrId) ? parentKeyOrId : key(w, parentKeyOrId), name, ...(taxTag ? { taxTag } : {}) });
 const made = async (w: World, parent: string, name: string, tag?: string): Promise<string> => { const a = await add(w, 'manager', parent, name, tag); expect(a.status, a.text).toBe(201); return a.body.id as string; };
 const A = 'ZZ';
-/** A posted line on `account` against Suspense (a non-imported entry: only the database line decides). */
-const use = (w: World, account: string) => handPost(w, w.manager, [raw(w)], [{ account, amount: '5.0000' }, { account: w.suspense, amount: '-5.0000' }], { sourceRef: null });
+/** An imported entry with a posted line on `account` (the bank leg on the custodial account, the other side on `account`). */
+const use = (w: World, account: string) => { const r = raw(w); return handPost(w, w.manager, [r], legs(w, r, account)); };
 
 describe('POST …/accounts', () => {
   // Mutants: the number or class taken from the client; the answer shape; the audit missing; a manager refused; a viewer admitted.

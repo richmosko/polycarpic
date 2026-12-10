@@ -144,14 +144,14 @@ describe('P7: the number form outside the four groups is P-NNN', () => {
 
 describe('P5 (K4): a row naming a custodial keeps POLY-65 shape (a) exactly', () => {
   // The two shapes of the old seven that stay wrong. The other five moved: see chart-custodial-shapes.test.ts.
-  it('a liability under Credit cards for a checking custodial is refused 42501; an expense or a tag with a custodial is refused 42501', async () => {
+  it('a liability under Credit cards for a checking custodial, an expense with a custodial, and a cash account numbered off the P-NNN form are refused 42501', async () => {
     const e = await ent();
     const { id } = await custodial(e, 'checking');
     const cc = acct(f.db, e, 'credit_cards');
     for (const o of [
       { number: '2100-001', parent: cc.id, cls: 'liability', cust: id },
       { number: '6050', parent: acct(f.db, e, 'deductible_expense').id, cls: 'expense', cust: id, tag: 'charitable' },
-      { number: '1100-002', parent: acct(f.db, e, 'cash').id, cls: 'asset', nature: 'cash', cust: id, tag: 'charitable' },
+      { number: '1105', parent: acct(f.db, e, 'cash').id, cls: 'asset', nature: 'cash', cust: id }, // not P-NNN: P5 alone refuses it (a tag here would be R4's refusal first)
     ]) {
       const x = await fail(insApp(f, O, e, o));
       expect([x.code, x.message], o.number).toEqual(['42501', RLS]);

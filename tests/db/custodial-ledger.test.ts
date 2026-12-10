@@ -12,10 +12,12 @@ const one = (sql: string): string => sup(sql).rows[0]![0]!;
 let k = 0;
 const custodial = (entity = E, name = `c${++k}`, type = 'checking'): string =>
   one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${entity}', '${name}', 'Bank Y', '${type}') RETURNING id`);
+const oneBypass = (sql: string): string => sup(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape; ${sql}; ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`).rows[0]![0]!;
 const numberOf = (): string => `7${String(++k).padStart(3, '0')}`; // valid under the number CHECK; superuser inserts are not bound by the shape guard's number form
 /** Superuser insert of one ledger account; `extra` columns as [name, sqlLiteral] pairs. */
 const acct = (entity: string, o: { cls?: string; side?: string; parent?: string | null; nature?: string | null; cust?: string | null; tag?: string | null; name?: string } = {}): string =>
-  one(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id, tax_tag)
+  // POLY-210: the shape guard (R1-R6) speaks for every inserter, so a plant that is deliberately off-shape (a nature outside a nature parent) goes in with that one trigger off, in a transaction; the triggers under test stay on.
+  oneBypass(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id, tax_tag)
     VALUES ('${entity}', '${numberOf()}', '${o.name ?? 'qa acct'}', '${o.cls ?? 'asset'}', '${o.side ?? 'debit'}', 'USD',
     ${o.parent ? `'${o.parent}'` : 'NULL'}, ${o.nature ? `'${o.nature}'` : 'NULL'}, ${o.cust ? `'${o.cust}'` : 'NULL'}, ${o.tag ? `'${o.tag}'` : 'NULL'}) RETURNING id`);
 /** The seeded account by system_key (POLY-65): the old seeded numbers the cases wrote map to keys, never to re-pinned four-digit literals. */

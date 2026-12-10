@@ -37,7 +37,7 @@ describe('createCustodialAccount: the exact sub-accounts per type (O6, item 5)',
     ['checking', 'Bank Y checking', [[`${NB('cash')}-001`, 'Bank Y checking', NB('cash'), 'asset', 'debit', 'cash', 'USD']]],
     ['savings', 'Bank Y savings', [[`${NB('cash')}-001`, 'Bank Y savings', NB('cash'), 'asset', 'debit', 'cash', 'USD']]],
     ['brokerage', 'Bank Y brokerage', [[`${NB('cash')}-001`, 'Bank Y brokerage', NB('cash'), 'asset', 'debit', 'cash', 'USD']]],
-    ['crypto_wallet', 'Bank Y crypto wallet', [[`${NB('alternative')}-001`, 'Bank Y crypto wallet', NB('alternative'), 'asset', 'debit', 'alternative', 'USD']]],
+    ['crypto_wallet', 'Bank Y crypto exchange', [[`${NB('alternative')}-001`, 'Bank Y crypto exchange', NB('alternative'), 'asset', 'debit', 'alternative', 'USD']]],
     ['credit_card', 'Bank Y credit card', [[`${NB('credit_cards')}-001`, 'Bank Y credit card', NB('credit_cards'), 'liability', 'credit', null, 'USD']]],
     ['tax_authority', '', []],
   ])('%s', async (type, _base, want) => {

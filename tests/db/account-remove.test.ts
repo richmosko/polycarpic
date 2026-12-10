@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
 import { RLS, plant } from './helpers/account';
-import { asUser, count, handPost, one, raw, world, type User, type World } from './helpers/posting';
+import { asUser, count, handPost, legs, one, raw, world, type User, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { runAs } from './helpers/ledger';
 import { connect, disconnect } from './helpers/web-api';
@@ -53,7 +53,8 @@ describe('an account that has been used is refused 23503 on the named foreign ke
   it('a posted line: journal_line_account_fk', async () => {
     const w = await world(db);
     const id = hand(w, 'assets', '1000-001');
-    await handPost(w, w.manager, [raw(w)], [{ account: id, amount: '5.0000' }, { account: w.suspense, amount: '-5.0000' }], { sourceRef: null });
+    const r = raw(w);
+    await handPost(w, w.manager, [r], legs(w, r, id)); // an imported entry (a draft links it), through the database's own checks
     await stays(w, id, 'journal_line_account_fk');
   });
   it('a draft line: draft_line_account_fk', async () => {

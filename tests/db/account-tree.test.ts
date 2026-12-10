@@ -42,7 +42,7 @@ describe('the add object for every kind of row (ruling §6 table)', () => {
   });
   it('a hand-added asset, loan and category take the ledger form only', async () => {
     const e = await ent();
-    const boat = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id });
+    const boat = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
     const cat = plant(f.db, e, { number: '6050', parent: acct(f.db, e, 'deductible_expense').id, tag: 'charitable' });
     const t = await tree(e);
     for (const id of [boat, cat]) expect([rowOf(t, id).add?.ledger, rowOf(t, id).add?.custodialTypes, rowOf(t, id).add?.preselect]).toEqual([true, [], 'ledger']);
@@ -56,7 +56,7 @@ describe('the add object for every kind of row (ruling §6 table)', () => {
     const e = await ent();
     const chk = await f.tenant(O, async (tx) => (await import('../../packages/ledger/src/index.ts')).createCustodialAccount(tx, { entityId: e, name: 'n', institution: 'Bank', accountType: 'checking' }));
     const sub = must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${(chk as any).id}'`, f.db).rows[0]![0]!;
-    const off = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id });
+    const off = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${off}'`, f.db);
     const legacy = plant(f.db, e, { number: '7990', parent: acct(f.db, e, 'living_expense').id, key: 'legacy_expenses', name: 'Uncategorized expenses' });
     const t = await tree(e);
@@ -91,14 +91,14 @@ describe('the flags are the server\'s hints and equal what the write does', () =
   };
   const world = async () => {
     const e = await ent();
-    const unused = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id });
-    const usedBoat = plant(f.db, e, { number: '1000-002', parent: acct(f.db, e, 'assets').id });
+    const unused = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
+    const usedBoat = plant(f.db, e, { number: '1000-002', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
     await use(e, usedBoat);
     const loan = plant(f.db, e, { number: '2000-001', parent: acct(f.db, e, 'liabilities').id, cls: 'liability' });
     plant(f.db, e, { number: '2000-001-001', parent: loan, cls: 'liability' });
     const cat = plant(f.db, e, { number: '6050', parent: acct(f.db, e, 'deductible_expense').id, tag: 'charitable' });
     await use(e, cat);
-    const gone = plant(f.db, e, { number: '1000-003', parent: acct(f.db, e, 'assets').id });
+    const gone = plant(f.db, e, { number: '1000-003', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone}'`, f.db);
     return { e, unused, usedBoat, loan, cat, gone };
   };
