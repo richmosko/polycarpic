@@ -1,0 +1,170 @@
+// POLY-65f row 2: migrations 0049 and 0050 over rows that already exist (ruling §3, §10.1; S1-S4). The chain is migrated to 0048, a
+// world is planted through the product's own tables (old chart from the old trigger, posted lines on the old roots 4 and 5, a rule
+// pointing at a root, custodial sub-accounts 11-001 and 21-001, a tombstone), then 0049 and 0050 run in one invocation.
+// Expected numbers come from the ruling's map (§3), never from the build. Each case names its mutant.
+import { cpSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, setJournal } from './helpers/api';
+import { must } from './helpers/pg';
+import { openSuper } from './helpers/ledger';
+import { BASE_NUMBERS } from './helpers/chart';
+
+const U = '00000000-0000-4000-8000-000000065001';
+const P = '00000000-0000-4000-8000-000000065011'; // a Person: gets the person template
+const B = '00000000-0000-4000-8000-000000065012'; // a Business: base only
+const T = '00000000-0000-4000-8000-000000065013'; // a tombstone
+/** Ruling §3's map of the old seeded numbers. 5 is Q1's row and is asserted apart. */
+const MAP: Record<string, string> = { '1': '1000', '11': '1100', '12': '1200', '13': '1300', '14': '1400', '15': '1500', '19': '1900', '2': '2000', '21': '2100', '3': '3000', '31': '3100', '4': '4000', '41': '4100', '42': '4200' };
+const SEED = `
+INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'Seed Owner', 'seed.owner65@qa.test');
+INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id) VALUES
+  ('${P}', (SELECT id FROM public.entity_type WHERE system_key = 'person'), 'Plant Person', 'individual', '${U}'),
+  ('${B}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Plant Business', 'business_pass_through', '${U}'),
+  ('${T}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Gone', 'business_pass_through', '${U}');`;
+const n = (db: string, sql: string) => Number(must(sql, db).rows[0]![0]);
+const one = (db: string, sql: string): string => must(sql, db).rows[0]![0]!;
+const idOf = (db: string, e: string, no: string) => one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND number = '${no}'`);
+
+type World = { db: string; dir: string; full: unknown; run: (env?: Record<string, string>) => ReturnType<typeof migrateCli>; ids: Record<string, string> };
+/** A database at 0048 with the planted world; `after` is extra planted SQL (superuser, triggers on). */
+async function at0048(after = ''): Promise<World> {
+  const dir = mkdtempSync(join(tmpdir(), 'poly65-mig-'));
+  cpSync(REAL_MIGRATIONS, dir, { recursive: true });
+  const full = journalOf(dir);
+  const tags: string[] = full.entries.map((e: { tag: string }) => e.tag);
+  expect(tags.some((t) => t.startsWith('0049_')) && tags.some((t) => t.startsWith('0050_')), 'the chain has 0049 and 0050').toBe(true);
+  const upTo = { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0049') };
+  expect(upTo.entries.at(-1).tag).toMatch(/^0048_/);
+  const db = freshDb();
+  setJournal(dir, upTo);
+  const first = migrateCli(db, dir);
+  expect(first.code, first.err + first.out).toBe(0);
+  must(`${SEED}\n${after}`, db);
+  const ids: Record<string, string> = {};
+  const cust = (e: string, name: string, type: string) => one(db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${e}', '${name}', 'Bank Y', '${type}') RETURNING id`);
+  const c1 = cust(P, 'Checking', 'checking');
+  const c2 = cust(P, 'Card', 'credit_card');
+  ids.sub = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id)
+    VALUES ('${P}', '11-001', 'Checking', 'asset', 'debit', 'USD', '${idOf(db, P, '11')}', 'cash', '${c1}') RETURNING id`);
+  ids.card = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
+    VALUES ('${P}', '21-001', 'Card', 'liability', 'credit', 'USD', '${idOf(db, P, '21')}', '${c2}') RETURNING id`);
+  ids.rule = one(db, `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id) VALUES ('${P}', 'contains', 'acme', '${idOf(db, P, '4')}') RETURNING id`);
+  // posted lines on the old roots 4 (income) and 5 (expenses), through the journal's own tables with a session marker
+  const post = async (e: string, root: string, amt: string, desc: string) => {
+    const tx = await openSuper(db, U);
+    const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', $2) RETURNING id`, [e, desc]))[0].id;
+    const cash = idOf(db, e, '11');
+    const legs = root === '4' ? [[cash, amt], [idOf(db, e, '4'), `-${amt}`]] : [[idOf(db, e, '5'), amt], [cash, `-${amt}`]];
+    let k = 0;
+    for (const [a, v] of legs) await tx.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [entry, e, ++k, a, v]);
+    await tx.commit(); await tx.end();
+    return entry as string;
+  };
+  ids.entryIncome = await post(P, '4', '100.00', 'qa on old 4');
+  ids.entryExpense = await post(P, '5', '40.00', 'qa on old 5');
+  must(`UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}'`, db);
+  setJournal(dir, full);
+  return { db, dir, full, ids, run: (env = {}) => migrateCli(db, dir, [], env) };
+}
+const numbers = (db: string, e: string) => must(`SELECT id, number FROM public.ledger_account WHERE entity_id = '${e}' ORDER BY number COLLATE "C"`, db).rows.map((r) => [r[0]!, r[1]!]);
+
+describe('0049 + 0050 over planted rows', () => {
+  let w: World;
+  let r: ReturnType<typeof migrateCli>;
+  let before: string[][];
+  let beforeSeq = 0;
+  beforeAll(async () => {
+    w = await at0048();
+    before = numbers(w.db, P);
+    beforeSeq = n(w.db, `SELECT write_seq FROM app.entity_write_seq WHERE entity_id = '${P}'`);
+    r = w.run();
+  }, 120_000);
+
+  it('the run succeeds', () => { expect(r.code, r.err + r.out).toBe(0); });
+  // Mutants: a wrong target in the map; a seeded row missed; the id changed (lines and the rule point by uuid).
+  it('every old seeded number moves to the ruled one, by the same account id (S: map of §3)', () => {
+    for (const [old, now] of Object.entries(MAP)) {
+      const was = before.find((x) => x[1] === old)![0]!;
+      expect(one(w.db, `SELECT number FROM public.ledger_account WHERE id = '${was}'`), `old ${old}`).toBe(now);
+    }
+  });
+  // Mutant: children renumbered by position, or only depth 1 handled.
+  it('custodial children keep their suffix under the new parent number: 11-001 -> 1100-001, 21-001 -> 2100-001', () => {
+    expect(one(w.db, `SELECT number FROM public.ledger_account WHERE id = '${w.ids.sub}'`)).toBe('1100-001');
+    expect(one(w.db, `SELECT number FROM public.ledger_account WHERE id = '${w.ids.card}'`)).toBe('2100-001');
+    expect(one(w.db, `SELECT parent_id FROM public.ledger_account WHERE id = '${w.ids.sub}'`)).toBe(idOf(w.db, P, '1100'));
+  });
+  // Mutant: system_key not set in the same statement; a key set twice.
+  it('every base key is present once per live entity with the ruled number, in both entities', () => {
+    for (const e of [P, B]) for (const [key, [num]] of Object.entries(BASE_NUMBERS)) {
+      expect(one(w.db, `SELECT number FROM public.ledger_account WHERE entity_id = '${e}' AND system_key = '${key}'`), `${e} ${key}`).toBe(num);
+    }
+  });
+  // Mutant (Q1-B default): the old 5 becomes the 5000 root, so every old expense lands in the investment group; or no legacy row.
+  it('Q1-B: the old Expenses root is 7990 legacy_expenses under 7000, and 5000 is a fresh root', () => {
+    const was = before.find((x) => x[1] === '5')![0]!;
+    expect(must(`SELECT number, system_key, parent_id FROM public.ledger_account WHERE id = '${was}'`, w.db).rows[0]).toEqual(['7990', 'legacy_expenses', idOf(w.db, P, '7000')]);
+    expect(one(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${P}' AND system_key = 'investment_expense' AND id <> '${was}'`)).toBe('1');
+  });
+  // Mutant: lines moved with the account, or the legacy row made postable by a product path (refusal itself is in chart-postable).
+  it('posted lines stay on the same account ids: the entry on old 4 is on 4000, the entry on old 5 on 7990', () => {
+    const acc = (entry: string) => must(`SELECT a.number FROM public.journal_line l JOIN public.ledger_account a ON a.id = l.account_id WHERE l.entry_id = '${entry}' AND a.number IN ('4000','7990')`, w.db).rows.map((x) => x[0]);
+    expect(acc(w.ids.entryIncome)).toEqual(['4000']);
+    expect(acc(w.ids.entryExpense)).toEqual(['7990']);
+  });
+  // Mutant: the rule dropped or re-pointed. It still points at the root (now 4000); it stops suggesting because roots are unpostable (chart-postable).
+  it('the rule keeps pointing at the same account, now numbered 4000', () => {
+    expect(one(w.db, `SELECT a.number FROM public.rule r JOIN public.ledger_account a ON a.id = r.offset_account_id WHERE r.id = '${w.ids.rule}'`)).toBe('4000');
+  });
+  // S4 count (ruling §3 step 5): + 3 under Q1-B (5000, 6000, 7000; the old 5 is reused as 7990), + the template rows for a person.
+  it('account counts: Business gains exactly the three new roots; Person gains them plus the person template (base only otherwise)', () => {
+    const tmpl = n(w.db, `SELECT count(*) FROM public.chart_template_account a JOIN public.chart_template t ON t.key = a.template_key WHERE t.key = 'person'`);
+    expect(tmpl).toBeGreaterThan(0);
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${B}'`)).toBe(15 + 3);
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${P}'`)).toBe(15 + 2 /* the two custodial sub-accounts */ + 3 + tmpl);
+  });
+  // Mutant: the tombstone is renumbered or seeded.
+  it('the tombstone gains nothing (no live-entity template)', () => {
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${T}'`)).toBe(15);
+  });
+  // S2 / ruling §3 step 6: planted-red when FORCE is left off.
+  it('FORCE and ENABLE row security are on for ledger_account, entity and every table the loop creates (S2)', () => {
+    const bad = must(`SELECT relname FROM pg_class WHERE relname IN ('ledger_account','entity','tax_tag','chart_template','chart_template_account','chart_template_for_type','provider_category_map')
+      AND NOT (relrowsecurity AND relforcerowsecurity)`, w.db).rows;
+    expect(bad).toEqual([]);
+    expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname IN ('tax_tag','chart_template','chart_template_account','chart_template_for_type','provider_category_map')`)).toBe(5);
+  });
+  // ruling §3 step 3: one UPDATE bumps write_seq once; the migration changed this entity's rows so the seq moved.
+  it('write_seq moved for the entity whose rows changed (S4)', () => {
+    expect(n(w.db, `SELECT write_seq FROM app.entity_write_seq WHERE entity_id = '${P}'`)).toBeGreaterThan(beforeSeq);
+  });
+  // §1: the number CHECK is validated and refuses the old forms from now on.
+  it('the number CHECK is validated and every number matches it', () => {
+    expect(n(w.db, `SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND conname = 'ledger_account_number_check2' AND convalidated`)).toBe(1);
+    expect(n(w.db, `SELECT count(*) FROM public.ledger_account WHERE number !~ '^[1-7][0-9]{3}(-[0-9]{3})*$'`)).toBe(0);
+  });
+  // §1: needs_category is dropped.
+  it('import_batch.needs_category is gone', () => {
+    expect(n(w.db, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'import_batch' AND column_name = 'needs_category'`)).toBe(0);
+  });
+});
+
+describe('S3: the guard counts every row, including a tombstone, and names the count', () => {
+  // Mutant: the guard filters on live entities, so VALIDATE later fails opaquely or the foreign number survives.
+  it('a foreign number on a tombstoned entity refuses the run with P0001 and nothing changes (S1 rollback)', async () => {
+    const w = await at0048();
+    must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ('${T}', '9911', 'foreign', 'asset', 'debit', 'USD')`, w.db);
+    const before = numbers(w.db, P);
+    const journal = n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`);
+    const r = w.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toContain('P0001');
+    expect(r.err + r.out).toMatch(/1/);
+    expect(numbers(w.db, P)).toEqual(before);
+    expect(n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`)).toBe(journal);
+    expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname = 'tax_tag'`)).toBe(0);
+    expect(must(`SELECT relname FROM pg_class WHERE relname IN ('ledger_account','entity') AND NOT relforcerowsecurity`, w.db).rows).toEqual([]);
+  }, 120_000);
+});
