@@ -19,6 +19,9 @@ export function listOf(dto: ChartTreeDTO): CategoryList {
 }
 
 /** Text order of the number is tree order (ruling Addendum 2): `-` sorts below every digit, so a plain code-unit compare is right. */
+/** True when the entity has no category of its own yet: only the groups and the books' own system rows (4100/4200 gains) sit under them. */
+export const isBare = (list: CategoryList): boolean => !list.accounts.some((a) => a.group !== '' && !a.isGroup && !a.systemKey);
+
 export const byNumber = (a: { number: string }, b: { number: string }): number => (a.number < b.number ? -1 : a.number > b.number ? 1 : 0);
 
 export type Row = CategoryAccount & { depth: number };

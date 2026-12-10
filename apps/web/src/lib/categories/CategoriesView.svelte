@@ -7,13 +7,13 @@
   import { CAT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
   import RenameDialog from './RenameDialog.svelte';
   import type { CategoryAccount, CategoryList } from './types';
-  import { groupHasChildren, rowsOf, tagsFor } from './view';
+  import { groupHasChildren, isBare, rowsOf, tagsFor } from './view';
 
   let { list, entity, canEdit }: { list: CategoryList | null; entity: { id: string; name: string }; canEdit: boolean } = $props();
 
   const canManage = $derived(canEdit);
   const rows = $derived(list ? rowsOf(list) : []);
-  const bare = $derived(list ? !list.accounts.some((a) => a.group !== '' && !a.isGroup && !a.systemKey) : false);
+  const bare = $derived(list ? isBare(list) : false);
   const groups = $derived(list ? list.accounts.filter((a) => a.isGroup).sort((a, b) => (a.number < b.number ? -1 : 1)) : []);
 
   let adding = $state<{ parentId: string | null } | null>(null);

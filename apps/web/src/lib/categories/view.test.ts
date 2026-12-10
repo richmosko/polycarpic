@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listOf, nameFault, rowsOf, searchAccounts, startingTag, tagsFor } from './view';
+import { isBare, listOf, nameFault, rowsOf, searchAccounts, startingTag, tagsFor } from './view';
 import type { CategoryAccount, CategoryList, ChartRow } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -110,5 +110,19 @@ describe('listOf', () => {
     ]);
     expect(l.accounts.find((a) => a.number === '1100-001')?.group).toBe('');
     expect(rowsOf(l).map((r) => r.depth)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('isBare', () => {
+  const groups = [acct({ id: 'g7', number: '7000', isGroup: true, postable: false })];
+  const none = { accounts: groups, tags: [] } satisfies CategoryList;
+  it('is true for the groups alone and when only system rows sit under them', () => {
+    expect(isBare(none)).toBe(true);
+    const gain = acct({ id: 'g41', number: '4100', parentId: 'g7', systemKey: 'gain', group: 'income', canRename: false });
+    expect(isBare({ ...none, accounts: [...groups, gain] })).toBe(true);
+  });
+  it('is false once any category exists', () => {
+    const cat = acct({ id: 'c7250', number: '7250', parentId: 'g7', taxTag: 'not_deductible' });
+    expect(isBare({ ...none, accounts: [...groups, cat] })).toBe(false);
   });
 });
