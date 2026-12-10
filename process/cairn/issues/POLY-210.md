@@ -10,7 +10,7 @@ labels: []
 priority: P1
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 The Principal's requirement, 2026-12-10: the General Ledger is general. A manager adds an account by hand anywhere in the chart, in any class. Importing and custodial accounts are a convenience on top of the ledger, never a requirement: some banks have no aggregator. Examples given: a new loan, a bank account, cash in a safe, a boat, a vehicle, and virtual accounts such as payables and receivables. Runs as the next loop after POLY-65, ahead of POLY-63 (Principal, 2026-12-10). Tier proposed: Full (architect, seceng).
@@ -44,3 +44,7 @@ The architect's read (branch at 39525fb8): the change is a relabelling. The ledg
 Condition from seceng's POLY-65 build review (process/cairn/reviews/POLY-65/security-build-review.md, last section, fbfa51b4): today the every-line posting trigger admits an untagged old child of 7990, while the app and the import check refuse it; no app path posts a non-imported line, so it is unreachable. This issue's ruling must refuse untagged accounts under the category groups at the database before any manual-entry route ships. The review file carries a staging count query (expected 0) to run first.
 
 Also from the architect's POLY-65 build review (7963f24f): sibling-only name uniqueness lets the same category name exist under a group and under one of its categories; decide here whether adding one warns.
+
+### @team-lead — 2026-12-10
+
+From POLY-65's close: seceng's count query for untagged accounts under category groups has not been run on staging (the lead had no operator key loaded at merge, 2026-12-10). Run it before this loop's ruling. POLY-65's three-shape insert guard is the interim this issue replaces.
