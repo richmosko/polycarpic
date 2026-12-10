@@ -1,8 +1,8 @@
 // POLY-191e: the review screen's rules, from DESIGN § Reviewing and posting imported drafts. Titles end [red if: <mutation>].
 import { describe, expect, it } from 'vitest';
 import { banner, postMany } from './bulk';
-import { openingLines } from './edit';
-import { gatesFor } from './gates';
+import { emptyLine, openingLines } from './edit';
+import { gatesFor, postHint } from './gates';
 import { cannotPost, groupProblem, notReady, postedPath, rowNote, ruleTag, skippedSentence } from './list';
 import { typedCents } from './money';
 import { refusalOf } from './refusals';
@@ -162,5 +162,17 @@ describe('posting many', () => {
     const b = banner(await postMany(selected, async (part) => ok(part, 216)), 'Family Trust');
     expect(b.lead).toBe('Posted 1 of 2 selected, JE-000216.');
     expect(b.lines).toEqual(['Stripe Payout: needs an account.']);
+  });
+});
+
+describe('the footer hint for lines with no category', () => {
+  const bare = row({ proposal: { kind: 'none' }, amount: '-61.08', ready: false, bankCategory: null });
+  const hint = (lines: ReturnType<typeof emptyLine>[]) => postHint({ rows: [bare], lines, gates: [], ticked: false });
+  const amt = (l: ReturnType<typeof emptyLine>, v: string) => ((l.debit = v), l);
+  it('names the line and what to choose, by how many are empty  [red if: the amount or the line number is wrong, or the list reads with an Oxford comma]', () => {
+    expect(hint([amt(emptyLine(), '61.08')])).toBe('Line 2 needs a category. Choose what this $61.08 was for.');
+    expect(hint([amt({ ...emptyLine(), account: 'exp' }, '40.00'), amt(emptyLine(), '21.08')])).toBe('Line 3 needs a category. Choose what its $21.08 was for.');
+    expect(hint([emptyLine(), emptyLine()])).toBe('Lines 2 and 3 need a category. Choose what each was for.');
+    expect(hint([emptyLine(), { ...emptyLine(), account: 'exp' }, emptyLine(), emptyLine()])).toBe('Lines 2, 4 and 5 need a category. Choose what each was for.');
   });
 });
