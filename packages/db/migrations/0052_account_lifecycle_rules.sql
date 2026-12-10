@@ -313,7 +313,7 @@ CREATE OR REPLACE FUNCTION app.journal_line_postable() RETURNS trigger
         SELECT p.id, p.parent_id, p.system_key FROM public.ledger_account p JOIN up ON p.entity_id = NEW.entity_id AND p.id = up.parent_id
       )
       SELECT u.system_key INTO v_root FROM up u WHERE u.parent_id IS NULL;
-      v_bad := v_root IN ('income', 'investment_expense', 'deductible_expense', 'living_expense', 'legacy_expenses');
+      v_bad := coalesce(v_root IN ('income', 'investment_expense', 'deductible_expense', 'living_expense', 'legacy_expenses'), false);
     END IF;
     IF NOT v_bad THEN RETURN NEW; END IF;
     SELECT e.reverses_entry_id IS NOT NULL INTO v_rev FROM public.journal_entry e WHERE e.id = NEW.entry_id AND e.entity_id = NEW.entity_id;
