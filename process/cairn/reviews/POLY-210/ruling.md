@@ -38,7 +38,7 @@ The three-shape allow-list (`0050:221–273`) is replaced by the rules below.
 | R2. The normal side follows the class: asset and expense debit; liability, equity and income credit. | `ledger account % normal side does not follow its class` |
 | R3. A non-system account whose root is one of the four category groups carries a tax tag. This closes seceng's condition at INSERT; staging holds 0 such untagged rows. | `ledger account % under a category group needs a tax tag` |
 | R4. A tag is valid for its group. This is unchanged (`0050:274–279`). With R3 it also means no tag outside the four groups (Q4). | unchanged |
-| R5. No child under a custodial sub-account (K5), and none under `suspense`, `cash_in_transit`, `opening_balance_equity`, `st_gain` or `lt_gain`. Under `credit_cards`, only a custodial card's liability is allowed (K1.5). | `ledger account % cannot sit under account %` |
+| R5. No child under a custodial sub-account (K5), and none under `suspense`, `cash_in_transit`, `opening_balance_equity`, `st_gain` or `lt_gain`. A hand-added liability under `credit_cards` is allowed (Principal, a6bd3d54; K1.5 as amended). | `ledger account % cannot sit under account %` |
 | R6. Nature (K1.6). A row with no custodial carries `nature_class` equal to the class of the nature parent it sits under, directly or through other accounts, or null when it sits under none. Every descendant of a nature-classed account carries the same class. | `ledger account % nature class does not match its place in the chart` |
 
 **`poly_app` only**, each 42501 with the row-policy text:
@@ -53,7 +53,7 @@ The three-shape allow-list (`0050:221–273`) is replaced by the rules below.
 
 **What this admits that was refused.** It admits:
 - assets anywhere under `1000`, including under a nature parent (cash on hand), under an asset you added, and as other assets (real estate, a boat, a vehicle, a receivable);
-- liabilities under `2000` and under a liability you added (a loan, a mortgage, a payable);
+- liabilities under `2000` and under a liability you added (a loan, a mortgage, a payable), and under Credit cards (a card kept by hand, §6.3);
 - equity under `3000` (owner contributions and draws);
 - categories, as today.
 
@@ -145,7 +145,7 @@ The quiet text the design draws applies only when every step yields nothing. A t
 
 ## 6. Add account and the custodial branch (Q8)
 
-1. **One button and one first question.** The Chart's "Add account" (page level and per row) first asks whether the account is held at a bank, brokerage or card issuer.
+1. **One button and one first question.** The Chart's "Add account" (page level and per row) first asks whether the account is held at a bank, brokerage or other financial institution ("Is it held at a bank, brokerage or other financial institution?", Principal, a6bd3d54).
    - **Yes:** opens the existing `apps/web/src/lib/custodial/NewAccountDialog.svelte` and `POST …/custodial-accounts`. The route and `createCustodialAccount` are unchanged, and the R-41 warning, the rate bucket and the 404 come with them.
    - **No:** opens the ledger form (`POST …/accounts`, §8).
 2. **The types offered depend on where the manager clicked.** The dialog gains one prop, `types: AccountType[]`, which defaults to every type so the Custodial Accounts page is unchanged.
@@ -155,14 +155,14 @@ The quiet text the design draws applies only when every step yields nothing. A t
    | Cash (`cash`) | checking, savings, brokerage | yes (No stays available: cash on hand) |
    | Alternative (`alternative`) | crypto wallet | no |
    | Fixed income, Marketable (`fixed_income`, `marketable`) | brokerage. Its cash account appears under Cash, and its securities account on the first holding (`subAccountPlan`, `custodial.ts:97–110`); the design says so | no |
-   | Credit cards (`credit_cards`) | credit card | yes, and **No is not offered** (§6.3) |
+   | Credit cards (`credit_cards`) | credit card | yes (No stays available: a plain hand-added liability, §6.3) |
    | Assets root | checking, savings, brokerage, crypto wallet | no |
    | Liabilities root | credit card | no |
    | Page-level button | every type except tax authority | no |
    | Anywhere else | none: the question is skipped and the ledger form opens | — |
 
    **Tax authority** is never offered from the Chart. It makes no ledger account (`custodial.ts:107–108`), so the Chart would show nothing new. It stays on Custodial Accounts.
-3. **No "No" under Credit cards.** A card made outside a custodial can never be linked to a feed, because linking maps onto a custodial (`packages/import/src/link.ts:141–146`). It would also sit outside the owed total (`custodial.ts:363–368`). R5 refuses it in the database too, for every inserter. This narrows the Q8 text, which says No stays available under Cash; it says nothing for cards. **The lead confirms.**
+3. **No under Credit cards makes a plain liability** (Principal, a6bd3d54). It is a hand-added liability under `credit_cards`, postable, with no custodial. It cannot be linked to a feed, because linking maps onto a custodial (`packages/import/src/link.ts:141–146`), and it sits outside Custodial Accounts' owed total (`custodial.ts:363–368`). Neither of those breaks the books. The help text says a card from an issuer is Yes, even when it will be entered by hand. `lockedLegAccounts` and G5 read by `custodial_account_id` (`reads.ts:78–92`), so such an account never becomes a card's locked leg, and the one-liability index does not touch it.
 4. **The ledger form.** It asks for the parent (preset from the row clicked), the name, and the tax treatment when the parent is in a category group. The server derives the class, the normal side, the nature class and the number.
 
 ## 7. How a year's income and expenses reach equity
@@ -239,14 +239,14 @@ No name text goes into an audit payload. seceng confirms the payloads.
 | | `not_editable` | `#remove-not-editable` | "This account is kept by the books or belongs to a custodial account, so it can't be removed." |
 | every write | 404 | spec only | "You're no longer a manager in <entity>, so nothing was changed. An owner can tell you why." |
 
-**Every code in §8 has a state.** `invalid` (400) is a malformed body that the client never sends, so it has no state, as before. The confirmations, toasts, menu reasons, the held-at question, the "where it counts" lines and the custodial dialog's help by parent are notices with no code. They are taken from the spec as written.
+**Every code in §8 has a state.** `invalid` (400) is a malformed body that the client never sends, so it has no state, as before. The confirmations, toasts, menu reasons, the held-at question, the "where it counts" lines and the custodial dialog's help by parent are notices with no code. They are taken from the spec as written. The held-at question reads "Is it held at a bank, brokerage or other financial institution?". Its help says a card from an issuer is Yes, even when entered by hand (Principal, a6bd3d54). Transactions keeps the word "category" and says once that a category is an income or expense account. That text is the spec's once ux-210 lands it.
 
 **Numbering in the design.** The examples (`1000-001`, `1100-004`) follow P-NNN, as §2's P7 rules outside the four groups. Under the groups the design's examples follow POLY-65 Addendum 2, unchanged. No difference.
 
 ## 10. Tests (qa writes them red first; each refusal asserts SQLSTATE and message, and each guard has a passing case)
 
 1. **Shape, every inserter:** R1, R2, R3 and R4, each refused as `poly_app` and as the superuser, each with a passing twin. The existing S7 invoker pin stays (`chart-shape-catalog.test.ts`).
-2. **Shape, `poly_app`:** R5 under each closed key, under a custodial sub-account and (non-custodial) under `credit_cards`, as `poly_app` and as `poly_journal`; R6 wrong nature under `cash` and a nature on a root asset; P2 under `legacy_expenses`; P4 under an inactive parent; P5's seven wrong custodial shapes (`chart-custodial-shapes.test.ts:56–92`, kept where still wrong); P6 a non-USD currency; P7's forms.
+2. **Shape, `poly_app`:** R5 under each closed key and under a custodial sub-account, as `poly_app` and as `poly_journal`, with a passing hand-added liability under `credit_cards` that is postable and is not chosen by `lockedLegAccounts` for a card custodial beside it; R6 wrong nature under `cash` and a nature on a root asset; P2 under `legacy_expenses`; P4 under an inactive parent; P5's seven wrong custodial shapes (`chart-custodial-shapes.test.ts:56–92`, kept where still wrong); P6 a non-USD currency; P7's forms.
 3. **Passing cases through `createAccount` as `poly_app`:** cash on hand under 1100 (nature `cash`, `1100-NNN`, postable, in `natureTotals`); a boat under 1000 (no nature, outside `natureTotals`); a loan under 2000; a payable under the loan; an equity draw under 3000; a category. Two concurrent adds under one parent both succeed with different numbers.
 4. **Sibling names:** a same-name sibling of any class in another case gives 23505 on `ledger_account_sibling_name_key` and `duplicate`; the same name under another parent passes. A migration test plants a clash and asserts that 0052 rolls back.
 5. **Postable, three places agreeing:** each admitted and each excluded kind, through `postableAccounts`, through an imported Post (P1) and through a raw `postEntry`. This covers an inactive account, an untagged expense under a group (planted by the superuser), a loan, cash on hand, Suspense, a nature parent, Opening Balance Equity and Cash in Transit. The reversal exemption covers the inactive and untagged cases. A replacement is refused. Suggestion order (§3, design Q7): a payee whose rule points at an inactive account, with its bank category mapped to an active category, gets `kind: 'provider_category'` in the list and posts on that basis. With a second, weaker matching rule on an active account, that rule wins. With no mapping either, the proposal is `none`. Each is asserted through the list and through the Post's recompute.
