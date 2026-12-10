@@ -1026,7 +1026,8 @@ flowchart TD
 flowchart TD
   coa([Chart of accounts]) -- "Add account: the page,\na class, group or parent row,\nor a row's menu" --> q{Held at a bank,\nbrokerage or card issuer?}
   coa -- "from an equity, income\nor expense row" --> form
-  q -- "Yes (chosen to start\nfrom Cash or Credit cards)" --> cust[New custodial account:\nname, institution, type, last 4]
+  q -- "Yes (chosen to start\nfrom Cash)" --> cust[New custodial account:\nname, institution, type, last 4;\nonly the types that sit there]
+  coa -- "from Credit cards" --> cust
   cust --> placed([Its type places its accounts;\nits card is on Custodial Accounts])
   q -- No --> form[Name, Under, where it counts;\na tax treatment under\nincome or expense]
   form --> added([Numbered by the books;\nstarts at a zero balance])
@@ -1037,13 +1038,13 @@ flowchart TD
   </pre>
   <ul>
     <li><strong>One Add account, everywhere.</strong> On the page, on each class and group row, on the asset nature parents and Credit cards, and as "Add account under it" in each editable row's menu. Why: everything sits on the General Ledger, and a feed only fills it from above, so no account should need one to exist. The rows the system posts to by their role, and a custodial account's own sub-accounts, take no children.</li>
-    <li><strong>The first question is whether an institution holds it, and Yes is the existing custodial dialog.</strong> Yes continues into New custodial account, the same component and route as on Custodial Accounts; its type places its accounts, so the manager never picks a parent for it. No asks for the name and the place. From Cash or Credit cards, Yes is chosen to start and No stays available for cash on hand; from an equity, income or expense row the question is not asked. Why: one creation path for custodial accounts keeps the same bank account from being made two ways.</li>
+    <li><strong>The first question is whether an institution holds it, and Yes is the existing custodial dialog.</strong> Yes continues into New custodial account, the same component and route as on Custodial Accounts, offering only the account types that sit where it was opened; its type places its accounts, so the manager never picks a parent for it. No asks for the name and the place. From Cash, Yes is chosen to start and No stays available for cash on hand. From Credit cards there is no question: a card is always a custodial account, so it can be linked to a feed and counted in what is owed. Below the nature parents, and from equity, income or expense rows, the question is not asked. Why: one creation path for custodial accounts keeps the same bank account from being made two ways.</li>
     <li><strong>Where an account counts is said where its place is chosen.</strong> One muted line under Under: cash on hand under Cash counts in Allocation's Cash; a home, a boat or a vehicle is a plain asset outside Allocation, which shows cash and investments only. Why: the place decides it, so the place is where the manager reads it.</li>
     <li><strong>A loan or a mortgage is No, even from a bank.</strong> No custodial type holds one, so it is added under 2000 Liabilities, and the question's help says so.</li>
     <li><strong>A name is unique among its siblings only,</strong> with no warning for the same name elsewhere; the path shown with every name in the pickers tells them apart. Why: charts of accounts reuse names under different parents (Insurance under Home and under Auto), and a warning would fire on every such tree.</li>
     <li><strong>Inactive, the accounting term, not "hidden".</strong> An inactive account stays in the chart, its register, reports and exports, leaves every picker and takes no new entries. An asset, liability or equity account can be made inactive only at a zero balance, so a balance that still counts never drops out of view; an income or expense category can be made inactive at any time. Make active puts it back.</li>
     <li><strong>Remove only what was never used.</strong> No entries, waiting transactions, rules, bank-category mappings or accounts under it. Posted entries are permanent, so a used account is made inactive instead.</li>
-    <li><strong>An action an account can't take stays in its menu with the reason under it,</strong> and the server's refusal for something that changed since the page loaded says the same in the dialog. Why: a missing item leaves the manager guessing. The zero-balance refusal states the rule and sends the manager to no other screen.</li>
+    <li><strong>An action an account can't take stays in its menu with the reason under it,</strong> and the server's refusal for something that changed since the page loaded says the same in the dialog. Why: a missing item leaves the manager guessing. The zero-balance refusal states the rule and sends the manager to no other screen. A rule or a bank's category pointing at an inactive account suggests nothing, and the confirmation says so.</li>
     <li><strong>An actions menu replaces the Rename button</strong> on categories and accounts added by hand, since each row now has up to four actions.</li>
   </ul>
 </section>
