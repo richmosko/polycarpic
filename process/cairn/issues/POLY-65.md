@@ -83,3 +83,9 @@ Principal's decisions, 2026-12-10, continued:
 9. **Sort order** is by account number as text, which is also tree order; pickers search by name (lead's design default).
 
 Lead's calls under the loop (reversible by the Principal): (a) this loop lets a user add accounts only under Income and the three expense groups, so a card cannot gain a second liability account and no card marker is built (inventory D-4, option 4a); the blocked case still gets design text. (b) An existing rule that points at an old root stops suggesting once roots are unpostable; only fake data holds such rules.
+
+### @team-lead — 2026-12-09
+
+Principal's decision 10, 2026-12-10: **the Person template is nested.** Under 7000 the top level is the Principal's own list, modelled on ten years of their records: Auto & Transport; Bills & Utilities; Cash & ATM; Entertainment; Food, Dining, & Alcohol; Gifts & Donations; Health & Fitness; Home; Misc.; Personal Care; Shopping; Travel. Rental under 5000 and Medical under 6000 nest the same way. A parent category can be posted to. Deductible items stay in 6000. The children's names are not settled.
+
+Lead's calls on the architect's template questions (reversible by the Principal): the old Expenses root is kept unpostable as "Uncategorized expenses" and 5000 is created fresh; the state income tax refund is left out of the template; income tax payments are not categories and post to Suspense until the tax accounts exist; bond premium amortization sits under Income.
