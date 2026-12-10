@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['full', 'empty', 'empty-viewer', 'no-prices', 'viewer', 'create', 'create-invalid', 'create-saving', 'created', 'create-refused', 'create-failed', 'create-number', 'create-warn'];
+  var states = ['full', 'empty', 'empty-viewer', 'no-prices', 'viewer', 'create', 'create-invalid', 'create-saving', 'created', 'create-refused', 'create-failed', 'create-warn'];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'full';
