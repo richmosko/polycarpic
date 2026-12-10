@@ -1,6 +1,6 @@
 # Person template: final (also used for Household)
 
-**Source.** The tree is the one drawn in `categories.html` @ a4c4e050 (lead's pick, point 8). I added the rows marked **+** under the parents the lead named. The same data is in ruling Addendum 3.
+**Source.** The tree is the one drawn in `categories.html` @ a4c4e050 (lead's pick, point 8). The rows I added under the parents the lead named are 7210, 7215, 7305, 7310, 7455, 7460, 7465, 7470 and 7475. Every name cell holds the bare name, which is what is seeded.
 
 **Format.** Each row is `number | name | parent | tag`. The parent is a number; a group root means directly under that group. The names are ux-designer's.
 
@@ -63,16 +63,16 @@
 | 7150 | Cash & ATM | 7000 |
 | 7200 | Entertainment | 7000 |
 | 7205 | Subscriptions and streaming | 7200 |
-| 7210 | Movies and events **+** | 7200 |
-| 7215 | Games and hobbies **+** | 7200 |
+| 7210 | Movies and events | 7200 |
+| 7215 | Games and hobbies | 7200 |
 | 7250 | Food, Dining, & Alcohol | 7000 |
 | 7255 | Groceries | 7250 |
 | 7260 | Restaurants | 7250 |
 | 7265 | Coffee shops | 7250 |
 | 7270 | Alcohol and bars | 7250 |
 | 7300 | Gifts & Donations | 7000 |
-| 7305 | Gifts given **+** | 7300 |
-| 7310 | Non-deductible donations **+** | 7300 |
+| 7305 | Gifts given | 7300 |
+| 7310 | Non-deductible donations | 7300 |
 | 7350 | Health & Fitness | 7000 |
 | 7355 | Gym and fitness | 7350 |
 | 7400 | Home | 7000 |
@@ -80,11 +80,11 @@
 | 7410 | Homeowners or renters insurance | 7400 |
 | 7415 | Household supplies | 7400 |
 | 7450 | Misc. | 7000 |
-| 7455 | Bank fees and charges **+** | 7450 |
-| 7460 | Childcare **+** | 7450 |
-| 7465 | Education **+** | 7450 |
-| 7470 | Life insurance **+** | 7450 |
-| 7475 | Pets **+** | 7450 |
+| 7455 | Bank fees and charges | 7450 |
+| 7460 | Childcare | 7450 |
+| 7465 | Education | 7450 |
+| 7470 | Life insurance | 7450 |
+| 7475 | Pets | 7450 |
 | 7500 | Personal Care | 7000 |
 | 7550 | Shopping | 7000 |
 | 7555 | Clothing | 7550 |
