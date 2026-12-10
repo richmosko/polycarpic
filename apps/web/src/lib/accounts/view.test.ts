@@ -12,8 +12,12 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   custodial: null,
   postable: true,
   group: 'living_expense',
-  canParent: true,
+  inactive: false,
+  add: null,
   canRename: true,
+  canDeactivate: false,
+  canReactivate: false,
+  canRemove: false,
   ...o,
 });
 
@@ -81,8 +85,12 @@ describe('listOf', () => {
     natureClass: null,
     custodial: null,
     postable: false,
-    canParent: false,
+    inactive: false,
+    add: null,
     canRename: false,
+    canDeactivate: false,
+    canReactivate: false,
+    canRemove: false,
     ...o,
   });
   it('marks the four group roots, the lot-sale gains, the legacy bucket, and leaves the other classes as plain read-only rows', () => {
@@ -90,14 +98,15 @@ describe('listOf', () => {
       accounts: [
         row({ id: 'r1', number: '1000', class: 'asset' }),
         row({ id: 'a1', number: '1100-001', class: 'asset', parentId: 'r1', depth: 1, custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: null } }),
-        row({ id: 'r4', number: '4000', class: 'income', canParent: true }),
+        row({ id: 'r4', number: '4000', class: 'income' }),
         row({ id: 'g', number: '4100', class: 'income', parentId: 'r4', group: 'income', taxTag: 'st_gain' }),
-        row({ id: 'r7', number: '7000', canParent: true }),
-        row({ id: 'f', number: '7250', parentId: 'r7', group: 'living_expense', taxTag: 'not_deductible', canParent: true, canRename: true, postable: true }),
+        row({ id: 'r7', number: '7000' }),
+        row({ id: 'f', number: '7250', parentId: 'r7', group: 'living_expense', taxTag: 'not_deductible', canRename: true, postable: true }),
         row({ id: 'l', number: '7990', parentId: 'r7', group: 'living_expense' }),
       ],
       tags: [],
       canEdit: true,
+      pageCustodialTypes: [],
     });
     expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([
       ['1000', false, null],

@@ -31,7 +31,7 @@
   const where = entity;
   // svelte-ignore state_referenced_locally
   const all = list;
-  const parents = all.accounts.filter((a) => a.canParent || a.isGroup);
+  const parents = all.accounts.filter((a) => a.add?.ledger);
   const living = parents.find((a) => a.isGroup && a.group === 'living_expense');
   // svelte-ignore state_referenced_locally
   let under = $state<string | null>(parentId ?? living?.id ?? null);

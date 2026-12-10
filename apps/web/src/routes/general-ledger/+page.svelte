@@ -1,8 +1,8 @@
 <script lang="ts">
-  import CategoriesView from '../../lib/categories/CategoriesView.svelte';
-  import GlTabs from '../../lib/categories/GlTabs.svelte';
-  import type { CategoryList } from '../../lib/categories/types';
-  import { listOf } from '../../lib/categories/view';
+  import CategoriesView from '../../lib/accounts/CategoriesView.svelte';
+  import GlTabs from '../../lib/accounts/GlTabs.svelte';
+  import type { CategoryList } from '../../lib/accounts/types';
+  import { listOf } from '../../lib/accounts/view';
   import EmptyState from '../../lib/shell/EmptyState.svelte';
 
   let { data } = $props();

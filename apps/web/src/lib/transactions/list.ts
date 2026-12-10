@@ -1,5 +1,5 @@
 // What the For review list shows and allows, from the rows alone (DESIGN § Reviewing and posting imported drafts).
-import { tagName } from '../categories/copy';
+import { tagName } from '../accounts/copy';
 import { shortDate } from './format';
 import { cents, money, signed } from './money';
 import type { PostedRow, ReviewRow, RuleRef, Side } from './types';

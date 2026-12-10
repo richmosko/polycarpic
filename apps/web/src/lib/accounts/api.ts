@@ -20,7 +20,7 @@ async function call(method: 'POST' | 'PATCH', path: string, body: unknown, fetch
   }
 }
 
-const base = (entityId: string) => `/api/v1/entities/${encodeURIComponent(entityId)}/categories`;
+const base = (entityId: string) => `/api/v1/entities/${encodeURIComponent(entityId)}/accounts`;
 
 export const addCategory = (entityId: string, body: { parentId: string; name: string; taxTag: string }, fetcher: typeof fetch = fetch) => call('POST', base(entityId), body, fetcher);
 export const renameCategory = (entityId: string, accountId: string, name: string, fetcher: typeof fetch = fetch) =>

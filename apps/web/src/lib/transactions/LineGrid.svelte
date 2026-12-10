@@ -5,7 +5,7 @@
   import AcctPath from './AcctPath.svelte';
   import { badAmount, emptyLine, MAX_LINES, totals, type EditLine } from './edit';
   import { cents, money } from './money';
-  import CategoryPicker, { type PickerItem } from '../categories/CategoryPicker.svelte';
+  import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import type { PostableAccount, ReviewRow } from './types';
 
   let {

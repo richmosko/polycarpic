@@ -4,7 +4,7 @@
   import AcctPath from './AcctPath.svelte';
   import { shortDate, sourceLine } from './format';
   import { cannotPost, notReady, openLabel, opposite, postLabel, rowName, rowNote, ruleTag } from './list';
-  import { tagName } from '../categories/copy';
+  import { tagName } from '../accounts/copy';
   import { cents, signed } from './money';
   import type { ReviewRow, Side } from './types';
 

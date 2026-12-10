@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import SectionNav from '../../lib/connections/SectionNav.svelte';
-  import { TXN_SECTIONS } from '../../lib/categories/sections';
+  import { TXN_SECTIONS } from '../../lib/accounts/sections';
   import TransactionsView from '../../lib/transactions/TransactionsView.svelte';
   import type { ReviewData } from '../../lib/transactions/types';
 

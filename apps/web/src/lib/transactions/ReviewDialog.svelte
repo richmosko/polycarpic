@@ -3,7 +3,7 @@
   import { memoProblem } from '@poly/posting/checks';
   import { Dialog } from 'bits-ui';
   import { tick, untrack } from 'svelte';
-  import { tagName } from '../categories/copy';
+  import { tagName } from '../accounts/copy';
   import Icon from '../shell/Icon.svelte';
   import { fingerprint, managerLines, openingLines, openingMemo, ruleLine } from './edit';
   import { dateTime, longDate, shortDate } from './format';
