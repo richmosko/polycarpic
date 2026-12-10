@@ -13,7 +13,7 @@ let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
 afterAll(() => disconnect());
 
-const ROW_KEYS = ['amount', 'bank', 'blocked', 'currency', 'draftVersion', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
+const ROW_KEYS = ['amount', 'bank', 'bankCategory', 'blocked', 'currency', 'draftVersion', 'lockedAccount', 'memo', 'payee', 'postedDate', 'proposal', 'rawTransactionId', 'ready', 'rule', 'source'];
 const POSTED_KEYS = ['amount', 'currency', 'description', 'journalNumber', 'lines', 'payee', 'postedAt', 'postedBy', 'postedDate', 'rawTransactionId', 'source'];
 const PAGE_KEYS = ['accounts', 'canPost', 'counts', 'forReview', 'lastImportAt', 'posted'];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -203,7 +203,7 @@ describe('what a row proposes', () => {
     for (const as of ['manager', 'viewer'] as const) {
       const row = rowOf(await load(w, as), r);
       expect(row.rule, as).toEqual({ ruleId, ruleVersion: 1, pattern: 'blue bottle coffee', accountId: w.expenses, path: `${acct(db, w.e, 'living_expense').name} › Groceries`, displayName: 'Blue Bottle Coffee' });
-      expect(row.proposal, as).toEqual({ kind: 'rule', ruleId, ruleVersion: 1, accountId: w.expenses, path: `${acct(db, w.e, 'living_expense').name} › Groceries` });
+      expect(row.proposal, as).toEqual({ kind: 'rule', ruleId, ruleVersion: 1, accountId: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), taxTag: 'not_deductible', path: `${acct(db, w.e, 'living_expense').name} › Groceries` });
     }
     expect(rowOf(await load(w, 'manager'), r).ready).toBe(true);
   });

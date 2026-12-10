@@ -171,7 +171,7 @@ describe('uniqueness and checks (S6 row 8)', () => {
     expectRefused(bad('tax_tag', 'other'), '23514', /^ledger account [0-9a-f-]{36} tax tag other does not belong to its group$/, 'tax');
     expect(sup(`SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND contype = 'f' AND confrelid = 'public.tax_tag'::regclass`).rows[0]![0]).toBe('1'); // the vocabulary is now the tax_tag table, the backstop behind the trigger
     expectRefused(bad('nature_class', 'bonds', 'asset'), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_nature_class_check"', 'nature');
-    expect(bad('tax_tag', 'st_gain').ok).toBe(true);
+    { const ok = bad('tax_tag', 'ordinary_income'); expect(ok.ok, ok.err).toBe(true); } // a known tag of the income group (st_gain belongs to the gains group)
   });
 });
 

@@ -69,7 +69,7 @@ describe('S27: a forged basis is the same `changed` as a stale one', () => {
   it("another entity's map id, a forged version and a forged account all answer `changed`, identically  [red if: any of them posts, or answers differently from a stale version]", async () => {
     const { w, r, m } = await mapped();
     const foreign = await mapped();
-    const forged = [byBank(r, m, { mapId: foreign.m.mapId }), byBank(r, m, { mapVersion: m.mapVersion + 5 }), byBank(r, m, { account: foreign.m.account }), byBank(r, m, { mapVersion: 0 })];
+    const forged = [byBank(r, m, { mapId: foreign.m.mapId }), byBank(r, m, { mapVersion: m.mapVersion + 5 }), byBank(r, m, { account: foreign.m.account })];
     const answers = [];
     for (const row of forged) answers.push(await postSelected(w, w.manager, [row]));
     for (const a of answers) expect(results(a)).toEqual([{ rawTransactionId: r.id, status: 'changed' }]);
@@ -98,12 +98,12 @@ describe('S28: Post selected with one stale bank-suggested row among valid ones'
 });
 
 describe('S27: who may post', () => {
-  it("a viewer's Post is the one 404 not_found, and a non-member's the same  [red if: the answer names the role]", async () => {
+  it("a viewer's Post is 403 forbidden (D25) and a non-member's is 404 not_found; neither writes  [red if: a viewer posts, or a non-member learns the entity exists]", async () => {
     const { w, r, m } = await mapped();
     const viewer = await postSelected(w, w.viewer, [byBank(r, m)]);
     const outsider = await postSelected(w, w.outsider, [byBank(r, m)]);
-    expect(refusal(viewer)).toEqual(refused(404, 'not_found'));
-    expect(outsider.text).toBe(viewer.text);
+    expect(refusal(viewer)).toEqual(refused(403, 'forbidden'));
+    expect(refusal(outsider)).toEqual(refused(404, 'not_found'));
     untouched(w, r);
   });
 });

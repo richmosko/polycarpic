@@ -108,7 +108,7 @@ describe('the two ledger text CHECKs refuse every range of D31', () => {
   let db: string;
   beforeAll(() => {
     db = cloneMigrated();
-    must(planted(entryRow(`'base'`) + lines(`'base'`)), db);
+    must(planted(entryRow(`'base'`) + lines(`'base'`)).replace("'1-900'", "'1950'"), db); // the migrated chart's number rule: the old plant number no longer passes the CHECK
   });
   const POINTS = ['0001', '0009', '001f', '007f', '009f', '061c', '200e', '200f', '202a', '202e', '2066', '2069'];
   // a posted entry takes no line, so each try makes its own entry in the same transaction
