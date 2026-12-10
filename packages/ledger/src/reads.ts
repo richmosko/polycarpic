@@ -9,6 +9,8 @@ export interface PostableAccount {
   /** Names from the root, joined with " › ". */
   path: string;
   class: 'asset' | 'income' | 'expense';
+  /** A category's tax-treatment tag; null on Suspense and other plain assets. */
+  taxTag: string | null;
 }
 
 export type EntryLineSummary = {
@@ -17,6 +19,8 @@ export type EntryLineSummary = {
   amount: Decimal;
   memo: string | null;
   path: string;
+  number: string;
+  taxTag: string | null;
 };
 export interface EntrySummary {
   id: string;
@@ -55,12 +59,12 @@ export async function accountPaths(tx: Tx, entityId: string, accountIds: readonl
  * root or nature parent, Cash in Transit ('15'), equity, a liability, or the realized-gains accounts (ARCH §3.6 ties them to lot sales).
  */
 export async function postableAccounts(tx: Tx, entityId: string): Promise<PostableAccount[]> {
-  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class'] }>(sql`${tree(entityId)}
-    SELECT id, number, path, class FROM tree
+  const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class']; tax_tag: string | null }>(sql`${tree(entityId)}
+    SELECT id, number, path, class, tax_tag FROM tree
      WHERE custodial_account_id IS NULL AND tax_tag IS NULL
        AND (class IN ('income', 'expense') OR (class = 'asset' AND nature_class IS NULL AND number NOT IN ('1', '15')))
      ORDER BY number`);
-  return res.rows;
+  return res.rows.map((r) => ({ id: r.id, number: r.number, path: r.path, class: r.class, taxTag: r.tax_tag }));
 }
 
 /**
@@ -92,7 +96,7 @@ export async function entrySummaries(tx: Tx, entityId: string, entryIds: readonl
       FROM public.journal_entry e WHERE e.entity_id = ${entityId}::uuid AND e.id IN (${list(entryIds)})`);
   const lines = await tx.execute<{ entry_id: string } & EntryLineSummary>(sql`${tree(entityId)}
     SELECT l.entry_id, l.account_id AS "accountId", CASE WHEN l.native_amount > 0 THEN 'debit' ELSE 'credit' END AS side,
-           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path
+           round(abs(l.native_amount), 2)::text AS amount, l.memo, tree.path, tree.number, tree.tax_tag AS "taxTag"
       FROM public.journal_line l JOIN tree ON tree.id = l.account_id
      WHERE l.entity_id = ${entityId}::uuid AND l.entry_id IN (${list(entryIds)}) AND tree.custodial_account_id IS NULL
      ORDER BY l.entry_id, l.line_no`);

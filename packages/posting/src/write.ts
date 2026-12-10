@@ -126,7 +126,7 @@ async function post(tx: Tx, entityId: string, raws: Raw[], drafts: Locked[], lin
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const bank = raws.map((r) => (r.custodial_account_id === null ? null : (legs.get(r.custodial_account_id) ?? null)));
   const result = evaluate({
-    rows: raws.map((r, i) => ({ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: blockedOf(r.account_type, bank[i]!) !== 'unmapped_account', bankAccountId: bank[i]! })),
+    rows: raws.map((r, i) => ({ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, blocked: blockedOf(r.account_type, bank[i]!), bankAccountId: bank[i]! })),
     lines,
     postableAccountIds: await postableIds(tx, entityId),
     canPost: true,

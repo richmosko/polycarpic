@@ -38,6 +38,7 @@ const payeeOf = (payee: string): string => cleanBankText(payee, BANK_TEXT_MAX);
  */
 export function blockedOf(accountType: AccountType | null, leg: string | null): Blocked | null {
   if (leg !== null) return null;
+  if (accountType === 'credit_card') return 'card_account_missing';
   return accountType === 'crypto_wallet' || accountType === 'tax_authority' ? 'unsupported_account' : 'unmapped_account';
 }
 
@@ -119,11 +120,12 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
   if (raws.length === 0) return [];
   const postableIds = new Set(postable.map((a) => a.id));
   const rules = await rulesOf(tx, entityId);
+  const byId = new Map(postable.map((a) => [a.id, a]));
   const legs = await lockedLegAccounts(tx, entityId, [...new Set(raws.flatMap((r) => r.custodial_account_id ?? []))]);
   const saved = await savedLines(tx, entityId, raws.flatMap((r) => r.draft_id ?? []));
   const wanted = [...legs.values(), ...rules.map((r) => r.accountId), ...[...saved.values()].flat().map((l) => l.accountId)];
   const paths = await accountPaths(tx, entityId, [...new Set(wanted.filter((id): id is string => id !== null))]);
-  const withPath = (l: ManagerLine): LineDTO => ({ ...l, path: l.accountId === null ? null : (paths.get(l.accountId) ?? null) });
+  const withPath = (l: ManagerLine): LineDTO => ({ ...l, path: l.accountId === null ? null : (paths.get(l.accountId) ?? null), number: l.accountId === null ? null : (byId.get(l.accountId)?.number ?? null), taxTag: l.accountId === null ? null : (byId.get(l.accountId)?.taxTag ?? null) });
 
   return raws.map((r) => {
     const payee = payeeOf(r.payee);
@@ -144,11 +146,11 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
     const proposal: Proposal = stored
       ? { kind: 'saved', draftVersion: r.version!, lines: stored.map(withPath) }
       : rule
-        ? { kind: 'rule', ruleId: rule.ruleId, ruleVersion: rule.ruleVersion, accountId: rule.accountId, path: rule.path }
+        ? { kind: 'rule', ruleId: rule.ruleId, ruleVersion: rule.ruleVersion, accountId: rule.accountId, path: rule.path, number: byId.get(rule.accountId)?.number ?? '', taxTag: byId.get(rule.accountId)?.taxTag ?? null }
         : { kind: 'none' };
     const lines = stored ?? (rule ? [impliedLine(amount, rule.accountId)] : []);
     const ready = evaluate({
-      rows: [{ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, mapped: blockedOf(r.account_type, leg) !== 'unmapped_account', bankAccountId: leg }],
+      rows: [{ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, blocked: blockedOf(r.account_type, leg), bankAccountId: leg }],
       lines,
       postableAccountIds: postableIds,
       canPost: true,
@@ -166,6 +168,7 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
       memo: r.memo,
       rule,
       proposal,
+      bankCategory: null,
       ready,
       bank: { description: payee, reference: r.provider_txn_id === null ? null : cleanBankText(r.provider_txn_id, REFERENCE_MAX) || null, importedAt: r.imported_at },
     };
