@@ -236,3 +236,15 @@ This closes the lead's call (a) in the database, not only in the app.
 | POLY-65f | qa-engineer | §10, red first; the fixture and literal updates listed in inventory §7.1. |
 
 **Open for the Principal:** Q1 (the default is Q1-B), and the approval of the Person template. Neither blocks 0049 or the tests in §10.1–§10.6 beyond the Q1 row and the template count.
+
+## Addendum 1: sibling names, postable parents, the General Ledger subnav
+
+**(a) Sibling names.**
+- **Index.** A new partial unique index `ledger_account_category_name_key` on `(entity_id, parent_id, lower(name)) WHERE tax_tag IS NOT NULL AND system_key IS NULL`, so it applies to categories only. Custodial sub-accounts are outside it, because unmasked siblings already share names (§3.6).
+- **Server.** Before INSERT and before a rename UPDATE, the server stores the name NFC-normalized and trimmed.
+- **Refusal.** A clash is SQLSTATE 23505 on that index. `POST` and `PATCH …/categories` map it to the refusal code `duplicate`. The user-facing wording is the design's `#add-duplicate` state.
+- **Tests (§10.4):** a same-name sibling in a different case is refused 23505 and returns `duplicate`; the same name under another parent and in another entity is accepted; a rename into a clash is refused.
+
+**(b) §6, postable parents.** Every tagged category is postable, parents included. A category never becomes unpostable because it gains a child; a rule pointing at it keeps suggesting. There is a test under §10.5.
+
+**(c) The General Ledger subnav.** frontend-lead (POLY-65e) builds the General Ledger subnav shell in this loop, holding Categories and Bank categories, on the page that is an EmptyState today. The General Ledger screens issue later adds its tabs to the same shell.
