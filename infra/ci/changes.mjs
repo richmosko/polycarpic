@@ -49,7 +49,7 @@ export const DB_AREAS = {
     paths: [/^infra\/postgres\/gate-check\.(sh|sql)$/],
   },
   ops: {
-    tests: T(['ops-status', 'ops-hardening', 'web-server', 'web-server-start', 'web-server-limits', 'web-server-timers', 'locked-routes']),
+    tests: T(['ops-status', 'ops-hardening', 'web-server', 'web-server-start', 'web-server-limits', 'web-server-timers', 'locked-routes', 'account-inactive-race']),
     paths: [/^apps\/web\/src\/ops\//, /^apps\/web\/src\/(?!.*\.test\.ts$)/, /^apps\/web\/(static\/|vite\.config\.ts$|bundle-packages\.(ts|txt)$|svelte\.config\.js$)/, /^infra\/ci\/bundle-packages\.mjs$/, /^apps\/web\/tests\/helpers\/fake-dns\.ts$/, /^apps\/web\/src\/main\.ts$/, /^apps\/web\/src\/startup\.ts$/, /^tests\/log\//,
       // POLY-166 (ruling addendum 3): what locked-routes' answers depend on
       /^packages\/tenancy\//, /^packages\/auth\/src\/web/, /^packages\/(ledger|posting|import|secrets)\//],

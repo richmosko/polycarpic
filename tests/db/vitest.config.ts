@@ -15,7 +15,7 @@ import { defineConfig } from 'vitest/config';
 //   gate-check-role-setting poly_auth's cluster-wide role setting, planted and restored (POLY-137)
 //   web-server*    spawn main.ts, which binds the fixed port 3000 (POLY-161)
 //   locked-routes  the same server, the same port (POLY-166)
-export const SERIAL = ['tests/db/runner.test.ts', 'tests/db/template-clone.test.ts', 'tests/db/ops-hardening.test.ts', 'tests/db/pgtap-membership.test.ts', 'tests/db/gate-check-membership.test.ts', 'tests/db/gate-check-role-setting.test.ts', 'tests/db/web-server.test.ts', 'tests/db/web-server-start.test.ts', 'tests/db/web-server-limits.test.ts', 'tests/db/locked-routes.test.ts'];
+export const SERIAL = ['tests/db/runner.test.ts', 'tests/db/template-clone.test.ts', 'tests/db/ops-hardening.test.ts', 'tests/db/pgtap-membership.test.ts', 'tests/db/gate-check-membership.test.ts', 'tests/db/gate-check-role-setting.test.ts', 'tests/db/web-server.test.ts', 'tests/db/web-server-start.test.ts', 'tests/db/web-server-limits.test.ts', 'tests/db/locked-routes.test.ts', 'tests/db/account-inactive-race.test.ts'];
 
 export default defineConfig({
   // POLY-129: entities-api imports apps/web, whose tsconfig extends the `$app/tsconfig` that only `svelte-kit sync` writes; the
