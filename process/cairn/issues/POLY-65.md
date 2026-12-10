@@ -95,3 +95,7 @@ Lead's calls on the architect's template questions (reversible by the Principal)
 Principal's decision 11, 2026-12-10: **placement.** Categories is not a page of its own: it is the General Ledger's Chart of accounts tab, the full tree of all five classes, with add and rename on the income and expense rows. This loop builds that tab without balances or register links; those, the Balance sheet map and Journal entries stay with the General Ledger screens issue and fill in the same page. Bank categories moves beside rules: a Rules page under Transactions, as its first section; the rule list itself is POLY-197.
 
 Frozen set before this change: ruling c303192a, conditions 2fecd870, design fe9193f2.
+
+### @team-lead — 2026-12-09
+
+Principal's grant, 2026-12-10: "merge when it's done". The lead merges this loop's PR once the gate, the architect's and seceng's build reviews, the designer's comparison, the lead's browser check and green CI on the PR's head are all in. The grant covers this loop only. Any risk acceptance still goes to the Principal first.
