@@ -43,7 +43,7 @@ describe('createCustodialAccount: the exact sub-accounts per type (O6, item 5)',
     const e = await ent();
     const { id } = await mk(O, e, { accountType: type });
     expect(subs(id)).toEqual(want);
-    expect(acctCount(e)).toBe(15 + want.length);
+    expect(acctCount(e)).toBe(17 + want.length);
     expect(one(`SELECT account_type FROM public.custodial_account WHERE id = '${id}'`)).toBe(type);
   });
   it('returns { id } of the custodial row and stores the mask upper-cased, currency USD', async () => {
@@ -160,7 +160,7 @@ describe('createCustodialAccount refusals', () => {
     expect(err).toBeInstanceOf(L.LedgerInputError);
     expect(err.code).toBe('bad_custodial');
     expect(custCount(e)).toBe(0);
-    expect(acctCount(e)).toBe(15);
+    expect(acctCount(e)).toBe(17);
   });
   it('the bounds are inclusive: 80-character name and institution, a 4-character mask (positive)', async () => {
     const e = await ent();
@@ -172,7 +172,7 @@ describe('createCustodialAccount refusals', () => {
     const e = await ent();
     await f.tenant(O, async (tx) => { await L.createCustodialAccount(tx, { entityId: e, name: 'n', institution: 'Bank Y', accountType: 'checking' }); throw new Error('boom'); }).catch(() => {});
     expect(custCount(e)).toBe(0);
-    expect(acctCount(e)).toBe(15);
+    expect(acctCount(e)).toBe(17);
   });
 });
 

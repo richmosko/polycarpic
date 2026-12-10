@@ -104,11 +104,13 @@ describe('journal_line bounds', () => {
 
 describe('ledger_account bounds', () => {
   const acct = (over: Record<string, string> = {}, entity = E) => {
-    const v: Record<string, string> = { number: `'9${++k}'`, name: `'n'`, cls: `'asset'`, side: `'debit'`, currency: `'USD'`, parent: 'NULL', ...over };
+    const v: Record<string, string> = { number: `'7${100 + ++k}'`, name: `'n'`, cls: `'asset'`, side: `'debit'`, currency: `'USD'`, parent: 'NULL', ...over };
     return attempt(`INSERT INTO public.ledger_account (entity_id, number, name, parent_id, class, normal_side, currency) VALUES ($1, ${v.number}, ${v.name}, ${v.parent}, ${v.cls}, ${v.side}, ${v.currency})`, [entity]);
   };
   it('number: 20 passes, 21 and the empty string are refused', async () => {
-    expect(await acct({ number: x(20) })).toBeNull();
+    // POLY-65: the number must also fit the chart shape, so the bounds are probed with shape-valid values (4 + 4k characters).
+    expect(await acct({ number: `'1000-001-001-001-001'` })).toBeNull();
+    refused(await acct({ number: `'1000-001-001-001-001-001'` }), 'number'); // 24 characters, a valid shape: only the length check refuses it
     refused(await acct({ number: x(21) }), 'number');
     refused(await acct({ number: `''` }), 'number');
   });
@@ -125,8 +127,8 @@ describe('ledger_account bounds', () => {
     refused(await acct({ currency: `'usd'` }), 'currency');
   });
   it('(entity_id, number) is unique; a parent must be an account of the same entity (23503)', async () => {
-    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '7000b', 'dup', 'asset', 'debit', 'USD')`, [E]))).toBeNull();
-    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '7000b', 'dup', 'asset', 'debit', 'USD'), ($1, '7000b', 'dup2', 'asset', 'debit', 'USD')`, [E]))?.code).toBe('23505');
+    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '7999', 'dup', 'asset', 'debit', 'USD')`, [E]))).toBeNull();
+    expect((await attempt(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ($1, '7999', 'dup', 'asset', 'debit', 'USD'), ($1, '7999', 'dup2', 'asset', 'debit', 'USD')`, [E]))?.code).toBe('23505');
     const other = seedAccounts(f.db, F, 'bb');
     expect((await acct({ parent: `'${other.cash}'` }))?.code).toBe('23503');
     expect(await acct({ parent: `'${A.cash}'` }), 'a parent in the same entity').toBeNull();

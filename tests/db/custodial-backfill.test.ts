@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, setJournal } from './helpers/api';
 import { must } from './helpers/pg';
-import { chartOf, chartWant } from './helpers/custodial';
+import { OLD_CHART, chartOf, chartWant } from './helpers/custodial';
 
 const U = '00000000-0000-4000-8000-000000108001';
 const L1 = '00000000-0000-4000-8000-000000108011';
@@ -24,7 +24,7 @@ INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner
 UPDATE public.entity SET purged_at = now(), name = NULL, type_id = NULL, tax_classification = NULL, founding_owner_user_id = NULL WHERE id = '${T}';`;
 
 /** A database at 0034 holding SEED plus `plant`; run() applies 0035 and 0036 in one invocation. */
-function at0034(plant: string) {
+function at0034(plant: string, wholeChain = false) {
   const dir = mkdtempSync(join(tmpdir(), 'poly108-mig-'));
   cpSync(REAL_MIGRATIONS, dir, { recursive: true });
   const full = journalOf(dir);
@@ -38,7 +38,7 @@ function at0034(plant: string) {
   expect(first.code, first.err + first.out).toBe(0);
   must(`BEGIN; SET LOCAL session_replication_role = replica;\n${SEED}\n${plant}\nCOMMIT;`, db);
   // POLY-65: this file tests 0035/0036 only; later migrations (the renumbering of 0049/0050) are tested in chart-migration
-  setJournal(dir, { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0037') });
+  if (!wholeChain) setJournal(dir, { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0037') });
   return { db, run: () => migrateCli(db, dir) };
 }
 const n = (db: string, sql: string) => Number(must(sql, db).rows[0]![0]);
@@ -108,12 +108,12 @@ describe('the backfill equals the trigger, and the migration cleans up (item 2, 
   beforeAll(() => { m = at0034(''); r = m.run(); });
   it('the run succeeds; a backfilled entity has the chart row for row, and so has an entity created after', () => {
     expect(r.code, r.err + r.out).toBe(0);
-    expect(chartOf(m.db, L1)).toEqual(chartWant());
-    expect(chartOf(m.db, L2)).toEqual(chartWant());
+    expect(chartOf(m.db, L1, OLD_CHART)).toEqual(chartWant(OLD_CHART));
+    expect(chartOf(m.db, L2, OLD_CHART)).toEqual(chartWant(OLD_CHART));
     // replica mode skips the creator trigger (it needs a user in context); the seed trigger is ENABLE ALWAYS and still fires
     must(`BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'After', 'business_pass_through', '${U}'); COMMIT;`, m.db);
     const after = must(`SELECT id FROM public.entity WHERE name = 'After'`, m.db).rows[0]![0]!;
-    expect(chartOf(m.db, after)).toEqual(chartOf(m.db, L1));
+    expect(chartOf(m.db, after, OLD_CHART)).toEqual(chartOf(m.db, L1, OLD_CHART));
   });
   // Mutant: a backfill that seeds a tombstone (the 0034 counter test's twin).
   it('the tombstone has no chart', () => { expect(accounts(m.db, T)).toBe(0); });
@@ -121,11 +121,19 @@ describe('the backfill equals the trigger, and the migration cleans up (item 2, 
     expect(n(m.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id IN ('${L1}', '${L2}')`)).toBe(30);
     expect(n(m.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id NOT IN ('${L1}', '${L2}') AND entity_id <> coalesce((SELECT id FROM public.entity WHERE name = 'After'), '${L1}')`)).toBe(0);
   });
+});
+
+// The grants and ownership of the finished chain (0034 to 0050 over the same planted entities): later migrations widen poly_journal on purpose.
+describe('what the migrated chain leaves behind (M1, POLY-191 D1, POLY-65 P4)', () => {
+  let m: ReturnType<typeof at0034>;
+  let r: ReturnType<typeof migrateCli>;
+  beforeAll(() => { m = at0034('', true); r = m.run(); });
+  it('the whole chain runs over the planted entities', () => { expect(r.code, r.err + r.out).toBe(0); });
   // Mutants: the temporary policies or grants left behind (M1: no SELECT on ledger_account, no *_backfill policy anywhere on entity or ledger_account).
-  it('poly_journal holds no SELECT of any kind on entity, on ledger_account exactly the five columns of POLY-191, no *_backfill policy remains, no CREATE on app', () => {
+  it('poly_journal holds no SELECT of any kind on entity, on ledger_account exactly the eight columns of POLY-191 plus POLY-65 P4 (parent_id, system_key, tax_tag), no *_backfill policy remains, no CREATE on app', () => {
     // POLY-191 addendum 2, seceng D1: a column read for the import check, never the table, never `number` (what 0036's backfill borrowed).
     expect(must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
-      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, m.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class']);
+      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, m.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
     expect(must(`SELECT has_table_privilege('poly_journal', 'public.ledger_account', 'SELECT')`, m.db).rows[0]![0]).toBe('f');
     for (const t of ['entity']) {
       expect(must(`SELECT has_table_privilege('poly_journal', 'public.${t}', 'SELECT')`, m.db).rows[0]![0], t).toBe('f');

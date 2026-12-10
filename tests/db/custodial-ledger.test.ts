@@ -64,7 +64,8 @@ describe('frozen columns: one refusal per column (S3.1, S6 row 3b)', () => {
 
 describe('the parent lock (S3.2, S6 row 7)', () => {
   const lock = (id: string) => `ledger account ${id} is a custodian sub-account; its parent cannot change`;
-  const reparent = (who: string, id: string, to: string) => fail(f.tenant(who, (tx) => f.q(tx, `UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${id}'`)));
+  // POLY-65 (ruling §4): poly_app holds no UPDATE on parent_id any more (chart-shape pins that), so the lock is proved where a role can still reach it: the superuser, whose trigger is ENABLE ALWAYS.
+  const reparent = async (_who: string, id: string, to: string) => { const r = runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${id}';`); expect(r.ok, 'expected a refusal').toBe(false); return { code: r.sqlstate, message: /ERROR:\s+[0-9A-Z]{5}:\s+(.*)/.exec(r.err)?.[1] ?? '' }; };
   // Mutant 7 of S7: a trigger that tests custodial_account_id only, or nature_class only. Each column alone.
   it('re-parenting an account with custodial_account_id only (nature null) is refused 23514 and the parent is unchanged', async () => {
     const id = acct(E, { parent: cashParent(), cust: custodial() });
@@ -88,7 +89,7 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
   it('an account with both null re-parents (positive); a custodian sub-account renames (positive)', async () => {
     const plain = acct(E, { parent: parentNo(E, '1') });
     const to = acct(E, { parent: parentNo(E, '1'), name: 'other parent' });
-    await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${plain}'`));
+    sup(`UPDATE public.ledger_account SET parent_id = '${to}' WHERE id = '${plain}'`);
     expect(one(`SELECT parent_id FROM public.ledger_account WHERE id = '${plain}'`)).toBe(to);
     const sub = acct(E, { parent: cashParent(), cust: custodial() });
     await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET name = 'Bank Y checking ··1234' WHERE id = '${sub}'`));
@@ -97,7 +98,7 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
   // Mutant: setting parent_id to its own value counts as a change (IS DISTINCT FROM, not <>).
   it('an UPDATE that leaves the parent unchanged is allowed on a custodian sub-account', async () => {
     const sub = acct(E, { parent: cashParent(), cust: custodial() });
-    await f.tenant(ID.manager, (tx) => f.q(tx, `UPDATE public.ledger_account SET parent_id = parent_id, name = 'same parent' WHERE id = '${sub}'`));
+    sup(`UPDATE public.ledger_account SET parent_id = parent_id, name = 'same parent' WHERE id = '${sub}'`);
     expect(one(`SELECT name FROM public.ledger_account WHERE id = '${sub}'`)).toBe('same parent');
   });
   // Mutant: trigger left ordinary (O): normal mode refuses, replica mode commits.
@@ -114,9 +115,9 @@ describe('the parent lock (S3.2, S6 row 7)', () => {
 
 describe('same-entity link (S1.7, S6 row 6)', () => {
   const FK = 'insert or update on table "ledger_account" violates foreign key constraint "ledger_account_custodial_fk"';
-  const insert = (entity: string, cust: string | null) => fail(f.tenant(ID.manager, (tx) => f.q(tx,
-    `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, custodial_account_id)
-     VALUES ('${entity}', '${numberOf()}', 'linked', 'asset', 'debit', 'USD', ${cust ? `'${cust}'` : 'NULL'})`)));
+  // POLY-65: poly_app can no longer insert a custodian-linked account (Addendum 6: only the ledger service does, as poly_journal), so the composite FK is proved on the superuser's insert; an FK does not read RLS.
+  const insert = async (entity: string, cust: string | null) => { const r = runAs(f.db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, custodial_account_id)
+     VALUES ('${entity}', '${numberOf()}', 'linked', 'asset', 'debit', 'USD', ${cust ? `'${cust}'` : 'NULL'});`); expect(r.ok, 'expected a refusal').toBe(false); return { code: r.sqlstate, message: /ERROR:\s+[0-9A-Z]{5}:\s+(.*)/.exec(r.err)?.[1] ?? '' }; };
   // Mutant 15 of S7: an RLS-only defence. The manager manages BOTH entities, so only the composite FK can refuse.
   it('a manager of A and of B cannot link an account in A to a custodial of B (23503), and can link within A', async () => {
     const B = await scratchEntity(f, ID.manager);
@@ -125,11 +126,11 @@ describe('same-entity link (S1.7, S6 row 6)', () => {
     const r = await insert(E, inB);
     expect([r.code, r.message]).toEqual(['23503', FK]);
     // positive: the same-entity link
-    await f.tenant(ID.manager, (tx) => f.q(tx, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, custodial_account_id)
-      VALUES ('${E}', '${numberOf()}', 'linked', 'asset', 'debit', 'USD', '${custodial()}')`));
+    expect(runAs(f.db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, custodial_account_id)
+      VALUES ('${E}', '${numberOf()}', 'linked', 'asset', 'debit', 'USD', '${custodial()}');`).ok).toBe(true);
     // positive: a null link
-    await f.tenant(ID.manager, (tx) => f.q(tx, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency)
-      VALUES ('${E}', '${numberOf()}', 'unlinked', 'asset', 'debit', 'USD')`));
+    expect(runAs(f.db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency)
+      VALUES ('${E}', '${numberOf()}', 'unlinked', 'asset', 'debit', 'USD');`).ok).toBe(true);
   });
 });
 
@@ -153,17 +154,22 @@ describe('uniqueness and checks (S6 row 8)', () => {
     expect(d[1]![1]).toMatch(/UNIQUE.*\(entity_id, nature_class\) WHERE \(\(custodial_account_id IS NULL\) AND \(nature_class IS NOT NULL\)\)/);
   });
   // Mutant: a null nature (a card's liability, a tax authority's accounts) constrained like a nature.
-  it('two sub-accounts with a null nature under one custodial are fine', () => {
+  // POLY-65 (ruling §6, one liability per custodial): two ASSET sub-accounts with a null nature stay fine; a second LIABILITY is the retired case, refused by ledger_account_custodial_liability_key (23505).
+  it('two asset sub-accounts with a null nature under one custodial are fine; a second liability one is 23505', () => {
     const c = custodial(E, 'card', 'credit_card');
-    const mk = () => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
-      VALUES ('${E}', '${numberOf()}', 'liab', 'liability', 'credit', 'USD', '${parentNo(E, '21')}', '${c}');`, f.db);
-    expect(mk().ok).toBe(true);
-    expect(mk().ok).toBe(true);
+    const mk = (cls: string, side: string, parent: string) => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
+      VALUES ('${E}', '${numberOf()}', 'sub', '${cls}', '${side}', 'USD', '${parent}', '${c}');`, f.db);
+    expect(mk('asset', 'debit', parentNo(E, '11')).ok).toBe(true);
+    expect(mk('asset', 'debit', parentNo(E, '11')).ok).toBe(true);
+    expect(mk('liability', 'credit', parentNo(E, '21')).ok).toBe(true);
+    expectRefused(mk('liability', 'credit', parentNo(E, '21')), '23505', 'duplicate key value violates unique constraint "ledger_account_custodial_liability_key"', 'second liability');
   });
   it('tax_tag and nature_class outside their vocabularies are 23514', () => {
     const bad = (col: string, val: string, cls = 'income') => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, ${col})
       VALUES ('${E}', '${numberOf()}', 'x', '${cls}', 'credit', 'USD', '${val}');`, f.db);
-    expectRefused(bad('tax_tag', 'other'), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_tax_tag_check"', 'tax');
+    // POLY-65 (P5): the shape trigger runs before the CHECK, so an unknown tag now answers its own text; the CHECK stays as the backstop (pinned in the catalog).
+    expectRefused(bad('tax_tag', 'other'), '23514', /^ledger account [0-9a-f-]{36} tax tag other does not belong to its group$/, 'tax');
+    expect(sup(`SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND conname = 'ledger_account_tax_tag_check'`).rows[0]![0]).toBe('1');
     expectRefused(bad('nature_class', 'bonds', 'asset'), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_nature_class_check"', 'nature');
     expect(bad('tax_tag', 'st_gain').ok).toBe(true);
   });

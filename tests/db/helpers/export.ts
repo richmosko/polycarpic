@@ -122,6 +122,7 @@ async function fill(w: World, tag: string): Promise<void> {
     const d = await handDraft(qq, w, r3);
     await qq(`INSERT INTO public.draft_line (draft_id, entity_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 5)`, [d, w.e, w.expenses]);
     await qq(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', $2, $3, $4)`, [w.e, `Rule ${tag}`, w.expenses, r3.id]);
+    await qq(`INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) VALUES ($1, 'fake', $2, $3)`, [w.e, `CATEGORY_${tag}`.toUpperCase(), w.expenses]);
   });
 }
 
