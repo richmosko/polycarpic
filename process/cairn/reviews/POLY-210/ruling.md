@@ -186,6 +186,10 @@ add: { ledger: boolean; custodialTypes: AccountType[]; preselect: 'custodial' | 
 canRename: boolean; canDeactivate: boolean; canReactivate: boolean; canRemove: boolean;
 ```
 
+`canRename` is true exactly for an account you added (no `system_key`, no custodial), whether active or inactive. The row's actions menu shows only where `canRename` is true. A system row or a custodial row therefore never shows a disabled "Make inactive" with a balance reason. The menu reads "has a child" and "has an active child" from the rows themselves (`parentId`, `inactive`). `canRemove` stays a boolean, so its menu reason is generic (lead, design Q3).
+
+When the custodial dialog's success toast names the new ledger account, it finds that account in the `ChartTree` it re-reads, by `custodial.id`. `POST …/custodial-accounts` returns the custodial id only and is unchanged.
+
 `ChartTree` gains `pageCustodialTypes: AccountType[]` (every type but `tax_authority`). The flags are hints computed by the server, and every write re-checks them:
 - `canDeactivate` runs L1–L3 for the row;
 - `canRemove` is an `EXISTS` over the five references.
@@ -202,7 +206,29 @@ No name text goes into an audit payload. seceng confirms the payloads.
 
 ## 9. Design texts
 
-These come from ux-210's hand-off. This ruling is not closed until that hand-off lands and every code here (`bad_parent`, `bad_tag`, `bad_name`, `duplicate`, `range_full`, `not_editable`, `has_children`, `has_balance`, `in_use`) has a drawn state. The page sentence "Assets, liabilities and equity can't be added or renamed here yet" (`apps/web/src/lib/categories/copy.ts:62`; DESIGN l.1009; `chart-of-accounts.html`) is withdrawn.
+**Source.** The design at f01b11b9. Its canonical text is `docs/DESIGN/design-system-spec.md` § Accounts added by hand and § Categories and tax treatments; the flow is DESIGN 5.21; the screens are `styled-screens/chart-of-accounts.html`. Frontend copies each text verbatim into `apps/web/src/lib/categories/copy.ts`, or into its successor under `…/accounts`. The spec, not this table, is the text of record; this table maps each code to its state. The page sentence "Assets, liabilities and equity can't be added or renamed here yet" (`copy.ts:62`) is withdrawn.
+
+| Route | Code | Drawn state | Text (spec) |
+|---|---|---|---|
+| POST …/accounts | `bad_name` | `#add-name-missing`, `#add-name-chars` | "Enter a name for the account." / "Use letters, numbers, spaces and punctuation only. This name has a hidden character in it." |
+| | `duplicate` 409 | `#add-duplicate` | "<number> <name> is already under <parent number> <parent name>. Choose another name." |
+| | `bad_tag` | `#add-bad-tag` | "That tax treatment doesn't fit <group number> <group name>. Choose one from the list." |
+| | `bad_parent` | `#add-bad-parent` | "That place can't hold an account. Choose another." |
+| | `range_full` | `#add-range-full` | "<parent number> <parent name> has no numbers left. Add the account under one of its accounts instead." |
+| | 404 | `#add-refused` | "You're no longer a manager in <entity>, so nothing was saved. An owner can tell you why." |
+| PATCH { inactive: true } | `has_balance` | `#inactive-refused` | "<n> holds a balance now. An asset, liability or equity account can be made inactive only when its balance is zero." |
+| | `has_children` | `#inactive-children` | "<n> has active accounts under it now. Make them inactive first." |
+| | `not_editable` | spec only (not reachable from the menu, §8) | "This account is kept by the books or belongs to a custodial account, so it can't be made inactive." |
+| PATCH { inactive: false } | 404 | toast | "Not changed. You're no longer a manager in <entity>. An owner can tell you why." |
+| PATCH { name } | `not_editable` | spec only | "Not renamed. This account is kept by the books or belongs to a custodial account, so it can't be renamed here." |
+| DELETE | `in_use` 409 | `#remove-refused` | "<n> was used after this page loaded, by an entry, a transaction in For review, a rule or a bank's category. An account that has been used stays in the books; you can make it inactive instead." |
+| | `has_children` 409 | `#remove-children` | "An account was added under <n> after this page loaded. Remove that account first." |
+| | `not_editable` | `#remove-not-editable` | "This account is kept by the books or belongs to a custodial account, so it can't be removed." |
+| every write | 404 | spec only | "You're no longer a manager in <entity>, so nothing was changed. An owner can tell you why." |
+
+**Every code in §8 has a state.** `invalid` (400) is a malformed body that the client never sends, so it has no state, as before. The confirmations, toasts, menu reasons, the held-at question, the "where it counts" lines and the custodial dialog's help by parent are notices with no code. They are taken from the spec as written.
+
+**Numbering in the design.** The examples (`1000-001`, `1100-004`) follow P-NNN, as §2's P7 rules outside the four groups. Under the groups the design's examples follow POLY-65 Addendum 2, unchanged. No difference.
 
 ## 10. Tests (qa writes them red first; each refusal asserts SQLSTATE and message, and each guard has a passing case)
 
