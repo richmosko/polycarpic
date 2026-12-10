@@ -1,7 +1,7 @@
 ---
 id: POLY-65a
 title: Plan: ruling and review
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-65
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-65/**, process/cairn/issues/POLY-65.md, docs/
 stage: plan
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "20.8491"
+actual.tokens: 60683806
+actual.gate_cycles: 14
+actual.wall_clock: 204
+ratio: "0.83"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
