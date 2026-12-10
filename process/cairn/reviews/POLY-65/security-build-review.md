@@ -130,3 +130,17 @@ Tests that plant their fault inside the test, with a passing twin, show it thems
 - **Can it wait for POLY-210?** Yes, with one condition. POLY-210 brings manual entries and accounts anywhere. Its ruling must decide that an untagged account under a category group takes no postings at the database, for every inserter (or tag the old rows, or move them out of the groups). Its security review must check that before any manual-entry route ships.
   - Whether such rows exist outside fixtures can be read on staging after the deploy: `SELECT count(*) FROM ledger_account a JOIN ledger_account p ON p.id = a.parent_id WHERE p.system_key = 'legacy_expenses' AND a.tax_tag IS NULL`. No product path made them, so I expect 0.
   - No Principal risk now.
+
+## M4, M5 and the `bank_category` rate bucket (2cdda030)
+
+- **M4: met.** `bank-categories.ts` l.108 and l.113: on an existing pair, any `mapVersion` other than the row's, absent included, is `BankCategoryStale` before any write, for the clear and the remap alike. The row is read `FOR UPDATE`. Test: `chart-routes` l.241.
+- **M5: met.** l.128: only SQLSTATE 23505 on `provider_category_map_entity_provider_category_key` becomes `BankCategoryStale`, found by walking the cause chain; any other error is rethrown, and the transaction rolls back. Test: `chart-routes` l.261 (one 200, one 409, one row, no 500).
+- **The `bank_category` bucket: sound. It was unruled, and I accept it.**
+  - **Number.** 60 per account per minute; the address limit is 180, the fixed ratio of 3. That is the same as `category`, and below `post` (60) and `save` (120) in effect. A manager's first mapping session on the Rules page can touch dozens of pairs, so the 10 per minute of `map` would refuse ordinary use. `map` stays at 10 for POLY-64's provider-account mapping, which changes where bank data *posts*; a bank-category map changes only a suggestion (S27 guards the Post).
+  - **Ceiling.** The row cap of 500 per entity (S19) bounds the table. Each write is audited, and `audit_event` is kept indefinitely, so a manager can add at most about 60 audit rows a minute on their own entity. That is the same exposure `category` already has, and it stays inside the manager's own entity.
+  - **Key.** It is the same as every neighbour: one bucket per signed-in user (across entities, not per entity) and one per client address. An unresolved address counts per account only (`rate-limit.ts`, `take`). `limit()` runs after the body is read and before anything of the target is read (`provider-categories/+server.ts` l.34).
+  - **Doc.** S22 said "rate-limited as `map` is". SECURITY will record `bank_category` at 60 when I fold this loop in at the verdict.
+- **F4, updated.** The number for both write buckets is 60, so the tests are:
+  - **Unit (`rate-limit.test.ts`):** pin `POSTING_PER_ACCOUNT.category` and `.bank_category` at 60. The 61st `take` in one window is refused, and the 181st from one address across accounts is refused too.
+  - **Route:** one handler per bucket answers `429 too_many` once its limiter is spent, and writes nothing. Use the injected clock or a pre-spent limiter, not 61 live requests.
+  - This stays a should-fix, not a must-fix.
