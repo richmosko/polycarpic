@@ -24,3 +24,13 @@ Against `security-conditions.md` §2 and R-41 outcome B. Read only, plus one uni
 ## Not blocking
 
 - N1. `NewAccountDialog.svelte:38` says a changed field means the warning "is asked again"; the code keeps the box (and Save anyway) while any run remains (`:41`). The box stays visible, so nothing is silent; fix the comment or re-ask, the builder's choice.
+
+## Deltas: 0d909356..e6f81a4c
+
+**Blocking: 0.** R-41 B is now met; conditions 1–7 unchanged and still met.
+
+- **B1 closed.** Tests read `CREATE_COPY.warnTitle` (703eb236). Unit run of `create.test.ts` at e6f81a4c: 23 passed, 0 failed.
+- **B2 closed.** `NewAccountDialog.svelte:56,61`: a confirm within 600 ms of the warning appearing is ignored; `:139`: a click with `detail >= 2` is cancelled while the warning shows. A held Enter is also covered by the focus moving to the warning box. Proof: `custodial-create.spec.ts:195` (second click and second Enter within 150 ms send nothing; a later Save anyway sends exactly one POST). qa reports it red on 0d909356's dialog and green at the tip; I did not run it.
+- **N1 closed.** The comment at `NewAccountDialog.svelte` `edit` now matches the code.
+- **Over-80 message.** Page-side only, after trimming, same bound as the schema; the field keeps all 81 characters (no `maxlength`), nothing is sent. `create.test.ts:28`, `custodial-create.spec.ts:85`. No security effect.
+- **DB_AREAS.** `custodial-create-form` joins the tenancy area in `infra/ci/changes.mjs` and `tests/ci/db-areas.test.ts`, so CI runs it. No security effect.
