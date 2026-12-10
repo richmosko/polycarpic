@@ -10,8 +10,8 @@ const ids = () => seed<SeededChart>('chart.json');
 const SEL = {
   table: (p: Page) => p.getByRole('table', { name: /bank.s categories and the category each suggests/i }),
   row: (p: Page, bank: string) => SEL.table(p).getByRole('row').filter({ has: p.getByRole('rowheader').filter({ hasText: bank }) }),
-  // frontend-65's names: the picker button is labelled `Suggest this category: <bank category>`; its options are in a listbox, the first is `Not mapped: suggest nothing`
-  picker: (p: Page, bank: string) => p.getByRole('button', { name: `Suggest this category: ${bank}` }),
+  // frontend-65's names: the picker is a combobox labelled `Suggest this category: <bank category>`; its options are in a listbox, the first is `Not mapped: suggest nothing`
+  picker: (p: Page, bank: string) => p.getByRole('combobox', { name: `Suggest this category: ${bank}` }),
 };
 async function open(page: Page, entity: string): Promise<void> {
   await page.goto(`${base}/transactions/rules?entity=${entity}`);
@@ -80,7 +80,7 @@ test.describe('a viewer reads and cannot change', () => {
     const { person, mapped } = ids();
     await open(page, person);
     await expect(page.getByText(/You can view how .* maps the bank.s categories/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Suggest this category: / })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: /^Suggest this category: / })).toHaveCount(0);
     await expect(SEL.row(page, mapped.bank)).toContainText(mapped.name);
   });
 });
