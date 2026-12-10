@@ -431,3 +431,8 @@ This consolidates point 2 of Addendum 3, continued, and replaces it where the tw
 
   The post basis for a bank-suggested row is S27's `{ kind: 'provider_category', mapId, mapVersion, accountId }`.
 - **`PostedRow.lines`** and the entry popover's lines gain `number` and `taxTag`.
+
+## Addendum 5: two names for the tests
+
+1. **The widened parent lock.** `app.refuse_custodial_reparent()` (0036) keeps its existing raise for nature and custodial accounts. It adds a second raise for a parent change on an account whose `OLD.tax_tag IS NOT NULL`: SQLSTATE 23514, message `ledger account % carries a tax tag; its parent cannot change` (the `%` is `OLD.id`). Where both conditions hold, the custodial raise comes first.
+2. **The one-liability-per-custodial index** (§1) is named `ledger_account_custodial_liability_key`.
