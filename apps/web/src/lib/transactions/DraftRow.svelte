@@ -39,7 +39,11 @@
   // The tax treatment of the category shown, from the rule, the bank's mapping or the saved line.
   const tag = $derived(given ? given.taxTag : (line?.taxTag ?? null));
   const reason = $derived(
-    row.bankCategory === null
+    row.proposal.kind === 'none' && row.proposal.quiet
+      ? row.proposal.quiet.source === 'rule'
+        ? 'No suggestion: the rule for this payee points to an inactive category.'
+        : 'No suggestion: the bank’s category is mapped to an inactive category.'
+      : row.bankCategory === null
       ? 'No suggestion: no rule for this payee, and the bank sent no category.'
       : 'No suggestion: no rule for this payee, and the bank’s category isn’t mapped yet.',
   );

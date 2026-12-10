@@ -52,6 +52,7 @@
 
   const canPost = $derived(role !== 'viewer');
   const first = $derived(rows[0]!);
+  const quiet = $derived(first.proposal.kind === 'none' ? first.proposal.quiet : null);
   const group = $derived(rows.length > 1);
   const saved = $derived(first.proposal.kind === 'saved' ? first.proposal : null);
   const rule = $derived(group ? null : first.rule);
@@ -213,7 +214,12 @@
     </label>
   {:else if canPost}
     <span class="icon icon-xs"><Icon name="tag" class="" /></span><strong>No suggestion.</strong>
-    {#if first.bankCategory === null}
+    {#if quiet?.source === 'provider_category' && first.bankCategory}
+      No rule matches this payee, and {bankFrom}’s category for it, “{first.bankCategory.text}”, is mapped to {quiet.number} {quiet.name}, which is inactive, so it suggests nothing.
+      {#if !locked}<a class="link-btn" href={rulesHref}>Change the mapping</a>{/if}
+    {:else if quiet?.source === 'rule'}
+      The rule for this payee points to {quiet.number} {quiet.name}, which is inactive, so it suggests nothing. Choose a category for this line.
+    {:else if first.bankCategory === null}
       No rule matches this payee, and the bank sent no category.
     {:else}
       No rule matches this payee, and {bankFrom}’s category for it, “{first.bankCategory.text}”, isn’t mapped to one of {entity}’s categories.

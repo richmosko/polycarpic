@@ -118,6 +118,8 @@ export const BANK_COPY = {
   line: (entity: string) =>
     `Banks send their own category with many transactions. Map a bank’s category to one of ${entity}’s categories, and For review suggests that category for its transactions, naming the bank’s category as the source. A rule for the payee comes first. A category is an income or expense account in the General Ledger.`,
   loading: 'Loading categories',
+  inactive: 'is inactive, so this suggests nothing. Choose another category, or make it active on the ',
+  inactiveLink: 'Chart of accounts',
   colBank: "The bank’s category",
   colWaiting: 'In For review',
   colSuggest: 'Suggest this category',

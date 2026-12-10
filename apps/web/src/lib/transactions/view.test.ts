@@ -38,14 +38,14 @@ describe('which rows post from the list', () => {
     expect(notReady(row(saved(line('debit', '84.20'))))).toBeNull();
   });
   it('no account, a split, out of balance and $0.00 are not  [red if: any of them gets a row Post]', () => {
-    expect(notReady(row({ proposal: { kind: 'none' }, rule: null }))).toBe('no_account');
+    expect(notReady(row({ proposal: { kind: 'none', quiet: null }, rule: null }))).toBe('no_account');
     expect(notReady(row(saved(line('debit', '84.20', null))))).toBe('no_account');
     expect(notReady(row(saved(line('debit', '80.00'), line('debit', '4.20'))))).toBe('split');
     expect(rowNote(row(saved(line('debit', '80.00'), line('debit', '1.00'))))).toBe('Out of balance by $3.20. Review it to finish.');
     expect(notReady(row({ amount: '0.00' }))).toBe('zero');
   });
   it('the skipped rows are named as drawn  [red if: the wording drifts]', () => {
-    const rows = [row({ payee: 'Stripe Payout', proposal: { kind: 'none' } }), row({ payee: 'Acme Consulting', ...saved(line('debit', '80.00'), line('debit', '4.20')) })];
+    const rows = [row({ payee: 'Stripe Payout', proposal: { kind: 'none', quiet: null } }), row({ payee: 'Acme Consulting', ...saved(line('debit', '80.00'), line('debit', '4.20')) })];
     expect(skippedSentence(rows)).toBe('Stripe Payout needs an account; Acme Consulting is a split, which posts from Review.');
   });
 });
@@ -114,7 +114,7 @@ describe('the dialog', () => {
     expect(gates([row()]).map((g) => g.pass)).toEqual([true, true, true, true, true, true]);
   });
   it('a row with no category fails G2 with what the money was for  [red if: the fix line drifts]', () => {
-    const g2 = gates([row({ amount: '1500.00', proposal: { kind: 'none' }, rule: null })])[1]!;
+    const g2 = gates([row({ amount: '1500.00', proposal: { kind: 'none', quiet: null }, rule: null })])[1]!;
     expect(g2.fix).toBe('Line 2 needs a category. Choose what this $1,500.00 was for.');
   });
   it('an amount is dollars and cents above $0.00  [red if: an exponent, a third place or zero is read]', () => {
@@ -158,7 +158,7 @@ describe('posting many', () => {
     expect(b.left).toHaveLength(140);
   });
   it('names every row left behind and its reason  [red if: a skipped row drops out of the summary]', async () => {
-    const selected = [row({ rawTransactionId: 'x' }), row({ rawTransactionId: 'y', payee: 'Stripe Payout', proposal: { kind: 'none' } })];
+    const selected = [row({ rawTransactionId: 'x' }), row({ rawTransactionId: 'y', payee: 'Stripe Payout', proposal: { kind: 'none', quiet: null } })];
     const b = banner(await postMany(selected, async (part) => ok(part, 216)), 'Family Trust');
     expect(b.lead).toBe('Posted 1 of 2 selected, JE-000216.');
     expect(b.lines).toEqual(['Stripe Payout: needs an account.']);
@@ -166,7 +166,7 @@ describe('posting many', () => {
 });
 
 describe('the footer hint for lines with no category', () => {
-  const bare = row({ proposal: { kind: 'none' }, amount: '-61.08', ready: false, bankCategory: null });
+  const bare = row({ proposal: { kind: 'none', quiet: null }, amount: '-61.08', ready: false, bankCategory: null });
   const hint = (lines: ReturnType<typeof emptyLine>[]) => postHint({ rows: [bare], lines, gates: [], ticked: false });
   const amt = (l: ReturnType<typeof emptyLine>, v: string) => ((l.debit = v), l);
   it('names the line and what to choose, by how many are empty  [red if: the amount or the line number is wrong, or the list reads with an Oxford comma]', () => {
