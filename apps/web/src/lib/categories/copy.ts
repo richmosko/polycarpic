@@ -117,6 +117,8 @@ export const BANK_COPY = {
   saved: 'Saved',
   /** A save that failed for any reason but `stale` and the cap; `was` is the row's saved "<number> <name>", or "nothing". */
   failedNoAnswer: (was: string) => `Not saved. The server didn't answer, so this row still suggests ${was}. Choose again to retry.`,
+  /** 422 bad_account: `tried` is the "<number> <name>" the person chose; `was` as for the other failures. */
+  badAccount: (tried: string, was: string) => `Not saved. ${tried} can't be used as a category, so this row still suggests ${was}. Choose another category.`,
   failedError: (was: string) => `Not saved. Something went wrong on our side, so this row still suggests ${was}. Choose again, and reload the page if it happens again.`,
   stale: 'Changed by someone else a moment ago; this is theirs. Choose again to replace it.',
   cap: (entity: string) => `${entity} has 500 mappings, the most it can hold. Set one you no longer need to Not mapped first.`,
