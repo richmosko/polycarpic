@@ -79,3 +79,7 @@ From POLY-65: the suggestion order (rule, then bank category, then none) is deci
 From POLY-210 (ruling §6.5, 2026-12-10): the custodial account type's label became "Crypto exchange" (the Principal: a self-held wallet is not custodial), but the stored key stays `crypto_wallet`. Rename the key: the CHECK on `custodial_account.account_type`, `ACCOUNT_TYPES`, posting's `AccountType`, and the OpenAPI enum. Also: an existing sub-account still named "<institution> crypto wallet" keeps that name and gets no mask when a sibling exchange is added later.
 
 From POLY-210 (design hand-off Q4): no screen lists or deletes rules, so an account a rule points at can never be removed, only made inactive. A rules management screen is needed.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (seceng, 2026-12-10): fault injection found two row-level-security policies whose weakening no test turned red, because a trigger refuses first (`ledger_account_journal_delete`, and `ledger_account_insert` from 0034). POLY-210 adds one exact `pg_policies` pin over every policy on `ledger_account` and the three journal tables. Extend the same whole-table pin to every table under row-level security in `public`, each shown red on a weakened policy.
