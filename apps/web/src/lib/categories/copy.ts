@@ -115,8 +115,9 @@ export const BANK_COPY = {
   notMapped: 'Not mapped',
   notMappedOption: 'Not mapped: suggest nothing',
   saved: 'Saved',
-  // Not in the spec: placeholder wording until ux-designer-65 supplies the text for a failed save.
-  failed: 'Not saved. Try again.',
+  /** A save that failed for any reason but `stale` and the cap; `was` is the row's saved "<number> <name>", or "nothing". */
+  failedNoAnswer: (was: string) => `Not saved. The server didn't answer, so this row still suggests ${was}. Choose again to retry.`,
+  failedError: (was: string) => `Not saved. Something went wrong on our side, so this row still suggests ${was}. Choose again, and reload the page if it happens again.`,
   stale: 'Changed by someone else a moment ago; this is theirs. Choose again to replace it.',
   cap: (entity: string) => `${entity} has 500 mappings, the most it can hold. Set one you no longer need to Not mapped first.`,
   foot: 'A change applies to transactions waiting in For review that have no rule and no account you chose, and to every import after it. Posted transactions keep their category.',

@@ -14,7 +14,7 @@ export type MapAnswer =
   | { kind: 'cap' }
   | { kind: 'sign-in' }
   | { kind: 'refused' }
-  | { kind: 'failed' };
+  | { kind: 'failed'; noAnswer: boolean };
 
 /** The most mappings one entity holds (ruling Addendum 2, 23514 at 500). */
 export const MAP_CAP = 500;
@@ -35,8 +35,8 @@ export async function putMapping(
     if (r.status === 404) return { kind: 'refused' };
     if (r.status === 409 && rec.code === 'stale') return { kind: 'stale' };
     if (rec.code === 'range_full' || rec.code === 'cap') return { kind: 'cap' };
-    return { kind: 'failed' };
+    return { kind: 'failed', noAnswer: false };
   } catch {
-    return { kind: 'failed' };
+    return { kind: 'failed', noAnswer: true };
   }
 }
