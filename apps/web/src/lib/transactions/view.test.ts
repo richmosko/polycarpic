@@ -60,10 +60,10 @@ describe('what a row says when it cannot post', () => {
   it('names a wallet or a tax authority account from the server’s reason  [red if: the screen derives it, or says only that it can’t post]', () => {
     const wallet = (accountType: 'crypto_wallet' | 'tax_authority') =>
       row({ blocked: 'unsupported_account', ready: false, lockedAccount: null, source: { ...row().source, accountType } });
-    expect(cannotPost(wallet('crypto_wallet'), 'Family Trust')).toBe('From a crypto wallet, so it can’t be posted here.');
+    expect(cannotPost(wallet('crypto_wallet'), 'Family Trust')).toBe('From a crypto exchange, so it can’t be posted here.');
     expect(skippedSentence([wallet('tax_authority')])).toBe('Office Supply Co. is from a tax authority account.');
     expect(refusalOf({ status: 422, code: 'gate_failed', gate: 'G5' }, { entity: 'Family Trust', action: 'post', group: false, blockedRow: wallet('crypto_wallet') }).text).toBe(
-      'Transactions from a crypto wallet can’t be posted here, so nothing was posted.',
+      'Transactions from a crypto exchange can’t be posted here, so nothing was posted.',
     );
   });
   it('a rule with no source payee shows its stored pattern quoted  [red if: it is re-capitalised or unquoted]', () => {

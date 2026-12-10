@@ -5,7 +5,7 @@
   import Icon from '../shell/Icon.svelte';
   import { withEntity } from '../shell/shell-data';
   import { keyOf, MAP_CAP, putMapping, versionFor, type BankItem, type BankList } from './bank';
-  import { BANK_COPY as B, CAT_COPY as C } from './copy';
+  import { BANK_COPY as B } from './copy';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
 
   let { list, entity, accounts, providers = {} }: { list: BankList | null; entity: { id: string; name: string }; accounts: PickerItem[]; providers?: Record<string, string> } = $props();
@@ -60,7 +60,7 @@
   <div class="border-border bg-card overflow-visible rounded-xl border">
     {#if !list}
       <div role="status" aria-busy="true" class="flex flex-col gap-3 p-4" data-testid="loading">
-        <span class="sr-only">{C.loading}</span>
+        <span class="sr-only">{B.loading}</span>
         {#each [0, 1, 2, 3] as n (n)}<div class="bg-muted h-6 animate-pulse rounded"></div>{/each}
       </div>
     {:else if items.length === 0}

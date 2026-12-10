@@ -1,13 +1,15 @@
 <script lang="ts">
-  // Add a category (the Add states of categories.html). One POST; the server picks the number. The tax treatment is fixed at INSERT, so the dialog says so.
+  // Add an account (chart-of-accounts.html, its add states). One control everywhere. Where the place can hold an
+  // institution's account the first field asks whether it is held at one: Yes goes on to the custodial dialog (the page swaps it in), No is this form.
   import { invalidateAll } from '$app/navigation';
   import Icon from '../shell/Icon.svelte';
   import Frame from '../connections/Frame.svelte';
-  import { addCategory, type CategoryAnswer } from './api';
-  import { CAT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
+  import { createAccount, type AccountAnswer } from './api';
+  import { ACCT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
+  import { COUNTS_COPY, HELD_COPY, NATURE_NAMES } from './copy-manage';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
-  import type { CategoryAccount, CategoryList } from './types';
-  import { nameFault, startingTag, tagsFor } from './view';
+  import type { CategoryAccount, CategoryList, CustodialType } from './types';
+  import { countsFor, heldTypes, nameFault, pathOf, startingTag, tagsFor, underCandidates } from './view';
 
   let {
     entity,
@@ -15,14 +17,17 @@
     parentId,
     returnFocus,
     onadded,
+    oncustodial,
     onclose,
   }: {
     entity: { id: string; name: string };
     list: CategoryList;
-    /** The group or category whose Add category was pressed; null when the page button opened it (starts on 7000). */
+    /** The row whose Add account was pressed; null when the page button opened it (Under starts empty). */
     parentId: string | null;
     returnFocus: () => HTMLElement | null;
     onadded: (text: string, id: string) => void;
+    /** Yes then Continue: the page replaces this dialog with New custodial account, offering these types. */
+    oncustodial: (types: CustodialType[], row: CategoryAccount | null) => void;
     onclose: () => void;
   } = $props();
 
@@ -31,13 +36,15 @@
   const where = entity;
   // svelte-ignore state_referenced_locally
   const all = list;
-  const parents = all.accounts.filter((a) => a.add?.ledger);
-  const living = parents.find((a) => a.isGroup && a.group === 'living_expense');
   // svelte-ignore state_referenced_locally
-  let under = $state<string | null>(parentId ?? living?.id ?? null);
+  const start = parentId ? (all.accounts.find((a) => a.id === parentId) ?? null) : null;
+  const types = heldTypes(all, start);
+  const asked = types.length > 0;
+  const parents = underCandidates(all);
+  let held = $state<'yes' | 'no' | null>(asked ? (start?.add?.preselect === 'custodial' ? 'yes' : start?.add?.preselect === 'ledger' ? 'no' : null) : 'no');
+  let under = $state<string | null>(start?.id ?? null);
   const parent = $derived(all.accounts.find((a) => a.id === under) ?? null);
-  const pathOf = (a: CategoryAccount) => GROUP_NAMES[a.group] ?? '';
-  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.isGroup ? undefined : pathOf(a), tag: a.taxTag }));
+  const items: PickerItem[] = parents.map((a) => ({ id: a.id, number: a.number, name: a.name, path: pathOf(all, a) || undefined, tag: a.taxTag }));
 
   let name = $state('');
   let tag = $state<string | null>(null);
@@ -47,26 +54,28 @@
   let busy = $state(false);
   let box = $state<HTMLElement | null>(null);
 
-  const offered = $derived(parent ? tagsFor(all.tags, parent.group) : []);
+  const needsTag = $derived(parent !== null && parent.group !== '');
+  const offered = $derived(needsTag && parent ? tagsFor(all.tags, parent.group) : []);
   // Choosing a different parent restarts the treatment: its parent's, or the group's only one.
   $effect(() => {
-    tag = parent ? startingTag(parent, all.tags) : null;
+    tag = needsTag && parent ? startingTag(parent, all.tags) : null;
   });
   const groupLabel = $derived(parent ? (GROUP_NAMES[parent.group] ?? '') : '');
   const faults = { empty: C.nameEmpty, long: C.nameLong, chars: C.nameChars } as const;
+  const counts = $derived(countsFor(parent));
+  const ready = $derived(parent !== null && (!needsTag || tag !== null));
+  const num = start?.number ?? '';
+  const cardHelp = num === '2000' || num === '2100';
 
-  function refuse(a: Extract<CategoryAnswer, { ok: false }>) {
+  function refuse(a: Extract<AccountAnswer, { ok: false }>) {
     if (a.code === 'sign_in') return location.assign('/sign-in');
     if (a.code === 'not_found') closedOut = true;
     else if (a.code === 'duplicate') {
       const want = name.trim().toLowerCase();
       const same = all.accounts.find((x) => x.parentId === parent?.id && x.name.toLowerCase() === want);
-      const up = same ? all.accounts.find((x) => x.id === same.parentId) : parent;
-      nameError = C.nameTaken(same?.number ?? '', same?.name ?? name.trim(), up?.number ?? '', up?.name ?? '');
-    }
-    else if (a.code === 'bad_name') nameError = C.nameChars;
+      nameError = C.nameTaken(same?.number ?? '', same?.name ?? name.trim(), parent?.number ?? '', parent?.name ?? '');
+    } else if (a.code === 'bad_name') nameError = C.nameChars;
     else if (a.code === 'range_full') notAdded = C.rangeFull(`${parent?.number ?? ''} ${parent?.name ?? ''}`);
-    else if (a.code === 'bad_parent') notAdded = C.badParent;
     else if (a.code === 'bad_tag') notAdded = C.badTag(groupLabel);
     else notAdded = C.badParent;
     queueMicrotask(() => box?.focus());
@@ -74,7 +83,8 @@
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (busy || !parent || !tag) return;
+    if (held === 'yes') return oncustodial(types, start);
+    if (busy || !parent || !ready) return;
     nameError = notAdded = null;
     const f = nameFault(name);
     if (f) {
@@ -83,7 +93,7 @@
       return;
     }
     busy = true;
-    const a = await addCategory(where.id, { parentId: parent.id, name: name.normalize('NFC').trim(), taxTag: tag });
+    const a = await createAccount(where.id, { parentId: parent.id, name: name.normalize('NFC').trim(), ...(needsTag && tag ? { taxTag: tag } : {}) });
     busy = false;
     if (!a.ok) return refuse(a);
     await invalidateAll();
@@ -93,6 +103,7 @@
 
   const field = 'border-input bg-card text-foreground focus-visible:ring-ring aria-invalid:border-destructive w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
   const btn = 'rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
+  const card = 'border-border has-[:checked]:border-primary flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2';
 </script>
 
 <Frame title={C.addTitle} wide busy={busy} {returnFocus} {onclose}>
@@ -104,54 +115,82 @@
     </div>
   {:else}
     <form id="cat-add-form" method="post" novalidate onsubmit={submit} class="flex flex-col gap-4">
-      {#if notAdded}
-        <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
-          <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
-          <p class="m-0"><strong>{C.notAdded}</strong> {notAdded}</p>
-        </div>
+      {#if asked}
+        <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={busy}>
+          <legend class="font-medium">{HELD_COPY.question}</legend>
+          {#if cardHelp}<p class="text-muted-foreground m-0 text-xs">{HELD_COPY.cardHelp}</p>{/if}
+          {#if num === '1400'}<p class="text-muted-foreground m-0 text-xs">{HELD_COPY.walletHelp}</p>{/if}
+          <label class={card}>
+            <input type="radio" name="held" value="yes" bind:group={held} class="mt-1" />
+            <span><span class="block text-sm font-medium">{HELD_COPY.yes}</span><span class="text-muted-foreground block text-xs">{HELD_COPY.yesBody}</span></span>
+          </label>
+          <label class={card}>
+            <input type="radio" name="held" value="no" bind:group={held} class="mt-1" />
+            <span><span class="block text-sm font-medium">{HELD_COPY.no}</span><span class="text-muted-foreground block text-xs">{HELD_COPY.noBody}</span></span>
+          </label>
+          <p class="border-border m-0 flex items-start gap-2 rounded-md border px-3 py-2 text-[13px]"><Icon name="info" class="mt-0.5 size-4 shrink-0" /><span><strong>{HELD_COPY.loanLead}</strong>{HELD_COPY.loanRest}</span></p>
+          {#if held === 'yes'}<p class="text-muted-foreground m-0 text-xs">{HELD_COPY.next}</p>{/if}
+        </fieldset>
       {/if}
-      <div class="flex flex-col gap-1">
-        <label for="cat-name" class="font-medium">{C.nameLabel}</label>
-        <!-- No maxlength: the limit comes back as the field error, never as a silent cut. -->
-        <input id="cat-name" class={field} type="text" autocomplete="off" bind:value={name} oninput={() => (nameError = null)} disabled={busy} aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? 'cat-name-err' : undefined} />
-        {#if nameError}<p id="cat-name-err" role="alert" class="text-destructive text-xs">{nameError}</p>{/if}
-      </div>
-      <div class="flex flex-col gap-1">
-        <span id="cat-under-label" class="font-medium">{C.underLabel}</span>
-        <CategoryPicker id="cat-under" label={C.underLabel} {items} value={under} onchoose={(v) => (under = v)} disabled={busy} />
-        <p class="text-muted-foreground text-xs">{C.underHelp}</p>
-      </div>
-      <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={busy}>
-        <legend class="font-medium">Tax treatment</legend>
-        <p class="bg-muted text-muted-foreground flex items-start gap-1.5 rounded-md px-3 py-2 text-xs"><Icon name="lock" class="mt-0.5 size-3.5 shrink-0" /><span><strong>{C.taxLocked}</strong>{C.taxLockedRest}</span></p>
-        {#if parent}
-          {#if offered.length === 1}
-            <div class="border-border rounded-md border px-3 py-2">
-              <p class="m-0 text-sm font-semibold">{tagName(offered[0]!.code)}</p>
-              <p class="text-muted-foreground m-0 text-xs">{tagGloss(offered[0]!.code)}</p>
-              <p class="text-muted-foreground m-0 mt-1 text-xs">{C.taxOnly(groupLabel)}</p>
-            </div>
-          {:else}
-            <p class="text-muted-foreground text-xs">{C.taxFits(groupLabel)}{#if parent.taxTag && !parent.isGroup} {C.taxStart}{/if}</p>
-            {#each offered as t (t.code)}
-              <label class="border-border has-[:checked]:border-primary flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2">
-                <input type="radio" name="cat-tag" value={t.code} bind:group={tag} class="mt-1" />
-                <span><span class="block text-sm font-medium">{tagName(t.code)}</span><span class="text-muted-foreground block text-xs">{tagGloss(t.code)}</span></span>
-              </label>
-            {/each}
-          {/if}
+      {#if held === 'no'}
+        {#if notAdded}
+          <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
+            <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
+            <p class="m-0"><strong>{C.notAdded}</strong> {notAdded}</p>
+          </div>
         {/if}
-      </fieldset>
-      {#if parent}<div class="flex flex-col gap-1"><span class="font-medium">Number</span><p class="text-muted-foreground m-0 text-xs">{C.numberLine(`${parent.number} ${parent.name}`)}</p></div>{/if}
+        <div class="flex flex-col gap-1">
+          <label for="cat-name" class="font-medium">{C.nameLabel}</label>
+          <!-- No maxlength: the limit comes back as the field error, never as a silent cut. -->
+          <input id="cat-name" class={field} type="text" autocomplete="off" bind:value={name} oninput={() => (nameError = null)} disabled={busy} aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? 'cat-name-err' : undefined} />
+          {#if nameError}<p id="cat-name-err" role="alert" class="text-destructive text-xs">{nameError}</p>{/if}
+        </div>
+        <div class="flex flex-col gap-1">
+          <span id="cat-under-label" class="font-medium">{C.underLabel}</span>
+          <CategoryPicker id="cat-under" label={C.underLabel} listLabel={C.pickerLabel} {items} value={under} onchoose={(v) => (under = v)} disabled={busy} placeholder={C.underPlaceholder} />
+          <p class="text-muted-foreground text-xs">{C.underHelp}</p>
+          {#if counts}
+            <p class="text-muted-foreground m-0 flex items-start gap-1.5 text-xs" data-testid="counts-line">
+              <Icon name="info" class="mt-0.5 size-3.5 shrink-0" />
+              {#if counts.kind === 'allocation'}{COUNTS_COPY.allocation(NATURE_NAMES[counts.nature] ?? counts.nature)}{:else if counts.kind === 'outside'}{COUNTS_COPY.outside}{:else if counts.kind === 'liability'}{COUNTS_COPY.liability}{:else}{COUNTS_COPY.equity}{/if}
+            </p>
+          {/if}
+        </div>
+        {#if needsTag}
+          <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={busy}>
+            <legend class="font-medium">{C.taxLabel}</legend>
+            <p class="text-muted-foreground m-0 text-xs">{C.taxWords}</p>
+            <p class="bg-muted text-muted-foreground flex items-start gap-1.5 rounded-md px-3 py-2 text-xs"><Icon name="lock" class="mt-0.5 size-3.5 shrink-0" /><span><strong>{C.taxLocked}</strong>{C.taxLockedRest}</span></p>
+            {#if offered.length === 1}
+              <div class="border-border rounded-md border px-3 py-2">
+                <p class="m-0 text-sm font-semibold">{tagName(offered[0]!.code)}</p>
+                <p class="text-muted-foreground m-0 text-xs">{tagGloss(offered[0]!.code)}</p>
+                <p class="text-muted-foreground m-0 mt-1 text-xs">{C.taxOnly(groupLabel)}</p>
+              </div>
+            {:else}
+              <p class="text-muted-foreground text-xs">{C.taxFits(groupLabel)}{#if parent?.taxTag && !parent.isGroup} {C.taxStart}{/if}</p>
+              {#each offered as t (t.code)}
+                <label class={card}>
+                  <input type="radio" name="cat-tag" value={t.code} bind:group={tag} class="mt-1" />
+                  <span><span class="block text-sm font-medium">{tagName(t.code)}</span><span class="text-muted-foreground block text-xs">{tagGloss(t.code)}</span></span>
+                </label>
+              {/each}
+            {/if}
+          </fieldset>
+        {/if}
+        {#if parent}<div class="flex flex-col gap-1"><span class="font-medium">{C.numberLabel}</span><p class="text-muted-foreground m-0 text-xs">{C.numberLine(parent.number)}{needsTag ? '' : C.numberZero}</p></div>{/if}
+      {/if}
     </form>
   {/if}
   {#snippet footer()}
     {#if closedOut}
       <button type="button" class="{btn} hover:bg-accent" onclick={onclose}>{C.close}</button>
     {:else}
-      {#if !tag}<span class="text-muted-foreground mr-auto text-xs">{C.taxChoose}</span>{/if}
+      {#if held === null}<span class="text-muted-foreground mr-auto text-xs">{HELD_COPY.choose}</span>
+      {:else if held === 'no' && !parent}<span class="text-muted-foreground mr-auto text-xs">{C.underChoose}</span>
+      {:else if held === 'no' && needsTag && !tag}<span class="text-muted-foreground mr-auto text-xs">{C.taxChoose}</span>{/if}
       <button type="button" disabled={busy} class="{btn} hover:bg-accent" onclick={onclose}>{C.cancel}</button>
-      <button type="submit" form="cat-add-form" disabled={busy || !tag || !parent} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{busy ? C.saving : C.submit}</button>
+      <button type="submit" form="cat-add-form" disabled={busy || held === null || (held === 'no' && !ready)} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{held === 'yes' ? HELD_COPY.continue : busy ? C.saving : C.submit}</button>
     {/if}
   {/snippet}
 </Frame>
