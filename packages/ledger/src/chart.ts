@@ -59,7 +59,7 @@ type ParentRow = {
 /** Lock the parent and read where it sits. A parent that is not there or not visible is `not_found`. */
 async function lockParent(tx: Tx, entityId: string, parentId: string): Promise<ParentRow> {
   const locked = await tx.execute<{ id: string }>(sql`
-    SELECT a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${parentId}::uuid FOR UPDATE`);
+    SELECT a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${parentId}::uuid FOR NO KEY UPDATE`);
   if (locked.rows.length === 0) throw new LedgerRefused();
   const res = await tx.execute<ParentRow>(sql`
     WITH RECURSIVE up AS (
@@ -172,7 +172,7 @@ export async function renameAccount(tx: Tx, entityId: string, accountId: string,
   return guarded(async () => {
     const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null }>(sql`
       SELECT a.system_key, a.custodial_account_id FROM public.ledger_account a
-       WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR UPDATE`);
+       WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
     const a = found.rows[0];
     if (!a) throw new LedgerRefused();
     if (a.system_key !== null || a.custodial_account_id !== null) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
@@ -203,7 +203,7 @@ export async function setAccountInactive(tx: Tx, entityId: string, accountId: st
   if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerInputError('bad_id', 'accountId is not a uuid');
   return guarded(async () => {
     const found = await tx.execute<{ id: string }>(sql`
-      SELECT a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR UPDATE`);
+      SELECT a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
     if (found.rows.length === 0) throw new LedgerRefused();
     try {
       const res = await tx.execute(sql`
