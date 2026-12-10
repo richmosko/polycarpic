@@ -12,30 +12,41 @@
 
   type Row = { saved?: boolean; stale?: boolean; failed?: boolean; noAnswer?: boolean; busy?: boolean; tried?: string };
   const was = (it: BankItem) => (it.map?.account ? `${it.map.account.number} ${accounts.find((a) => a.id === it.map?.account?.id)?.name ?? ''}`.trim() : 'nothing');
-  let state = $state<Record<string, Row>>({});
+  let rowState = $state<Record<string, Row>>({});
   const items = $derived(list ? [...list.items].sort((a, b) => a.providerCategory.localeCompare(b.providerCategory) || a.provider.localeCompare(b.provider)) : []);
   const mapped = $derived(items.filter((i) => i.map).length);
   const atCap = $derived(mapped >= MAP_CAP);
   const canEdit = $derived(list?.canEdit ?? false);
 
+  // The version a save answered with, kept until the re-read list arrives, so a second save of the same row never sends the one before it.
+  let fresh = $state<Record<string, number | null>>({});
+  $effect(() => {
+    void list;
+    fresh = {};
+  });
+  const versionOf = (it: BankItem, k: string): number | undefined => (k in fresh ? (fresh[k] ?? undefined) : it.map?.mapVersion);
+
   async function choose(it: BankItem, accountId: string | null) {
     const k = keyOf(it);
-    state[k] = { busy: true };
-    const a = await putMapping(entity.id, { provider: it.provider, providerCategory: it.providerCategory, accountId, ...(it.map ? { mapVersion: it.map.mapVersion } : {}) });
+    rowState[k] = { busy: true };
+    const v = versionOf(it, k);
+    const a = await putMapping(entity.id, { provider: it.provider, providerCategory: it.providerCategory, accountId, ...(v !== undefined ? { mapVersion: v } : {}) });
     if (a.kind === 'sign-in') return location.assign('/sign-in');
+    if (a.kind === 'saved') fresh[k] = a.mapVersion;
+    else if (a.kind === 'cleared') fresh[k] = null;
     if (a.kind === 'saved' || a.kind === 'cleared') {
       await invalidateAll();
-      state[k] = { saved: true };
+      rowState[k] = { saved: true };
     } else if (a.kind === 'stale') {
       await invalidateAll();
-      state[k] = { stale: true };
+      rowState[k] = { stale: true };
     } else if (a.kind === 'bad_account') {
       // The list is re-read so the picker stops offering it; the row keeps what is saved.
       const t = accounts.find((x) => x.id === accountId);
       await invalidateAll();
-      state[k] = { failed: true, tried: t ? `${t.number} ${t.name}` : '' };
-    } else if (a.kind === 'cap') state[k] = {};
-    else state[k] = { failed: true, noAnswer: a.kind === 'failed' && a.noAnswer };
+      rowState[k] = { failed: true, tried: t ? `${t.number} ${t.name}` : '' };
+    } else if (a.kind === 'cap') rowState[k] = {};
+    else rowState[k] = { failed: true, noAnswer: a.kind === 'failed' && a.noAnswer };
   }
   const pickerFor = (it: BankItem) => it.map?.account?.id ?? null;
   const th = 'px-3 py-2 text-left font-medium';
@@ -65,7 +76,7 @@
         </thead>
         <tbody>
           {#each items as it (keyOf(it))}
-            {@const s = state[keyOf(it)]}
+            {@const s = rowState[keyOf(it)]}
             <tr class="border-border border-b align-top last:border-b-0 max-md:block max-md:px-3 max-md:py-2">
               <th scope="row" class="px-3 py-2 text-left font-normal max-md:block max-md:p-0">
                 <!-- Bank text is plain text, from the cleaned column; an unknown value is shown as stored. -->
