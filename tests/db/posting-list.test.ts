@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
 import { asUser, cardWith, count,credit, custodialOf, debit, draftOf, entry, handPost, legs, one, post, postSelected, providerAccountOf, raw, rowRef, save, world, type Raw, type User, type World } from './helpers/posting';
-import { connect, disconnect, signedIn } from './helpers/web-api';
+import { api, connect, disconnect, signedIn } from './helpers/web-api';
+import { plantCategory } from './helpers/chart';
 
 let db: string;
 beforeAll(() => { db = cloneMigrated(); connect(db); });
@@ -206,6 +207,32 @@ describe('what a row proposes', () => {
       expect(row.proposal, as).toEqual({ kind: 'rule', ruleId, ruleVersion: 1, accountId: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), taxTag: 'not_deductible', path: `${acct(db, w.e, 'living_expense').name} › Groceries` });
     }
     expect(rowOf(await load(w, 'manager'), r).ready).toBe(true);
+  });
+  // POLY-65 criterion 6 (ruling §7): the suggestion order is rule, then the bank's category, then none, and the row names the source.
+  // Mutants: the order swapped (the bank beats the rule); the bank source dropped (a mapped row proposes nothing); an unmapped row proposing something.
+  it('the order is rule, then bank category, then none: the rule wins and names itself; a mapped bank category alone proposes its account with the bank category as source; neither proposes nothing', async () => {
+    const w = await world(db);
+    const target = plantCategory(db, w.e, 'living_expense', 'Bank Target', 'not_deductible');
+    const bank = 'ORDER_TEST_CATEGORY';
+    const map = await api('PUT', `/api/v1/entities/${w.e}/provider-categories`, { handle: w.manager.handle, body: { provider: 'fake', providerCategory: bank, accountId: target } });
+    expect(map.status, map.text).toBe(200);
+    const source = raw(w, { payee: 'Order Rule Payee', date: '2025-12-01' });
+    const ruleId = await ruleOf(w, 'order rule payee', w.expenses, { source });
+    const both = raw(w, { payee: 'Order Rule Payee', providerCategory: bank });
+    const bankOnly = raw(w, { payee: 'Somebody Else', providerCategory: bank });
+    const neither = raw(w, { payee: 'Nobody Known' });
+    const unmapped = raw(w, { payee: 'Nobody Known Either', providerCategory: 'NOT_MAPPED_ANYWHERE' });
+    for (const as of ['manager', 'viewer'] as const) {
+      const review = await load(w, as);
+      expect(rowOf(review, both).proposal, `${as}: rule first`).toMatchObject({ kind: 'rule', ruleId, accountId: w.expenses });
+      expect(rowOf(review, both).bankCategory, `${as}: the bank's category is still shown`).toEqual({ text: bank, mapped: true });
+      expect(rowOf(review, bankOnly).proposal, `${as}: bank category second`).toMatchObject({ kind: 'provider_category', mapId: map.body.mapId, mapVersion: map.body.mapVersion, accountId: target });
+      expect(rowOf(review, bankOnly).rule, as).toBeNull();
+      expect(rowOf(review, neither).proposal, `${as}: none`).toEqual({ kind: 'none' });
+      expect(rowOf(review, unmapped).proposal, `${as}: an unmapped bank category proposes nothing`).toEqual({ kind: 'none' });
+      expect(rowOf(review, unmapped).bankCategory, as).toEqual({ text: 'NOT_MAPPED_ANYWHERE', mapped: false });
+    }
+    expect(rowOf(await load(w, 'manager'), bankOnly).ready, 'a mapped row is ready to post').toBe(true);
   });
   it('equals beats starts_with beats contains, then the longer pattern (D37) [red if: insertion order decides]', async () => {
     const w = await world(db);
