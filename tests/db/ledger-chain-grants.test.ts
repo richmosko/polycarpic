@@ -162,7 +162,10 @@ describe('poly_journal stays a trigger owner (H7)', () => {
     // POLY-65 S36: the one poly_journal definer that is not a trigger; its EXECUTE is held by no login role (gate-check's definers list pins that).
     const SEED = 'app.apply_chart_template(uuid,text)';
     expect(got.filter((r) => r[0] === SEED)).toEqual([[SEED, 'void', 'true', 'false', 'false']]);
-    expect(got.filter((r) => r[0] !== SEAM && r[0] !== SEED && (r[1] !== 'trigger' || r[2] !== 'true' || r[3] !== 'false' || r[4] !== 'false'))).toEqual([]);
+    // POLY-210 §4: the remove definer is the second poly_journal definer that is not a trigger (poly_app executes it; the role check is inside).
+    const REMOVE = 'app.remove_ledger_account(uuid,uuid)';
+    expect(got.filter((r) => r[0] === REMOVE).length).toBe(1);
+    expect(got.filter((r) => r[0] !== SEAM && r[0] !== SEED && r[0] !== REMOVE && (r[1] !== 'trigger' || r[2] !== 'true' || r[3] !== 'false' || r[4] !== 'false'))).toEqual([]);
   });
   it('after the migration the two chain functions are attached to their own table only, and a direct call fails', () => {
     const got = must(`SELECT tgfoid::regprocedure::text, tgrelid::regclass::text, tgname FROM pg_trigger WHERE tgfoid::regproc::text IN ('app.chain_entry', 'app.journal_line_chain_guard') ORDER BY 1`, f.db).rows;

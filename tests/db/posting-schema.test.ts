@@ -123,7 +123,7 @@ describe('who reaches the tables', () => {
       'entity_write_seq:entity_write_seq_journal_insert', 'entity_write_seq:entity_write_seq_journal_select', 'entity_write_seq:entity_write_seq_journal_update',
       'journal_chain:journal_chain_journal_insert', 'journal_chain:journal_chain_journal_select', // POLY-109: chain_entry writes the link
       'journal_entry:journal_entry_journal_select','journal_line:journal_line_journal_select',
-      'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert',
+      'ledger_account:ledger_account_journal_delete', 'ledger_account:ledger_account_journal_select', 'ledger_account:ledger_account_seed_insert', // POLY-210 §4: the remove definer's delete
       'provider_account:provider_account_journal_select',
       'raw_transaction:raw_transaction_journal_flip', 'raw_transaction:raw_transaction_journal_select',
       'tax_tag:tax_tag_select',
@@ -157,8 +157,9 @@ describe('who reaches the tables', () => {
       'public.journal_chain SELECT', // POLY-109
       'public.journal_entry SELECT',
       'public.journal_line SELECT',
+      'public.ledger_account DELETE', // POLY-210 §4 (remove_ledger_account)
       'public.ledger_account INSERT(class,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,system_key,tax_tag)',
-      'public.ledger_account SELECT(class,custodial_account_id,entity_id,id,nature_class,parent_id,system_key,tax_tag)', // POLY-65 P4/S6
+      'public.ledger_account SELECT(class,custodial_account_id,entity_id,id,inactive_at,nature_class,parent_id,system_key,tax_tag)', // POLY-65 P4/S6
       'public.provider_account SELECT(custodial_account_id,entity_id,id)',
       'public.raw_transaction SELECT(amount,currency,entity_id,id,posted_date,provider_account_id,status)',
       'public.raw_transaction UPDATE(status)',
