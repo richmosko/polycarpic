@@ -219,7 +219,7 @@ No name text goes into an audit payload. seceng confirms the payloads.
 
 ## 9. Design texts
 
-**Source.** The design at f01b11b9. Its canonical text is `docs/DESIGN/design-system-spec.md` § Accounts added by hand and § Categories and tax treatments; the flow is DESIGN 5.21; the screens are `styled-screens/chart-of-accounts.html`. Frontend copies each text verbatim into `apps/web/src/lib/categories/copy.ts`, or into its successor under `…/accounts`. The spec, not this table, is the text of record; this table maps each code to its state. The page sentence "Assets, liabilities and equity can't be added or renamed here yet" (`copy.ts:62`) is withdrawn.
+**Source.** The design at e2aaa1e3. On the General Ledger page the word is "account", never "category": the only exceptions are the bank's own label, "a bank's category", and the data name 7990 Uncategorized expenses. Each code has one text whatever the parent: `bad_name` and `range_full` no longer have a category variant. The design's canonical text is `docs/DESIGN/design-system-spec.md` § Accounts added by hand and § Categories and tax treatments; the flow is DESIGN 5.21; the screens are `styled-screens/chart-of-accounts.html`. Frontend copies each text verbatim into `apps/web/src/lib/categories/copy.ts`, or into its successor under `…/accounts`. The spec, not this table, is the text of record; this table maps each code to its state. The page sentence "Assets, liabilities and equity can't be added or renamed here yet" (`copy.ts:62`) is withdrawn.
 
 | Route | Code | Drawn state | Text (spec) |
 |---|---|---|---|
