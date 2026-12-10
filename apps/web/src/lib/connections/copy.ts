@@ -193,3 +193,14 @@ const GROUPS: Record<string, string> = { bank: 'Banks, cards and brokerages', fi
 export const groupLabel = (g: string | undefined): string => (g === undefined ? '' : (GROUPS[g] ?? g));
 export const groupOrder = (g: string | undefined): number => (g === 'bank' ? 0 : g === 'file' ? 1 : g === 'test' ? 3 : 2);
 export const markOf = (g: string | undefined): 'landmark' | 'file' | 'flask-conical' => (g === 'test' ? 'flask-conical' : g === 'file' ? 'file' : 'landmark');
+
+/** The entity has no custodial account (POLY-192; DESIGN connections `#connect-map-none`, `#no-custodial`, `#no-custodial-viewer`). */
+export const noCustodialTitle = (entity: string): string => `${entity} has no custodial account yet`;
+export const NO_CUSTODIAL_MAP_1 = 'A custodial account is where an account’s transactions import, so for now each account is Not tracked and nothing imports. The connection is kept either way.';
+export const NO_CUSTODIAL_MAP_2_LEAD = 'Add accounts in ';
+export const NO_CUSTODIAL_MAP_2_TAIL = ', then choose them with Change accounts… on this connection’s card.';
+export const noCustodialCardLead = (entity: string, provider: string): string => `${entity} has no custodial account yet, so nothing from ${provider} can be tracked.`;
+export const NO_CUSTODIAL_CARD_ACT = ' Add accounts in ';
+export const NO_CUSTODIAL_CARD_ACT_TAIL = ', then choose them here with Change accounts…';
+export const NO_CUSTODIAL_CARD_VIEWER_LEAD = ' An owner or manager adds accounts in ';
+export const NO_CUSTODIAL_LINK = 'Custodial Accounts';
