@@ -4,7 +4,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, fail, ledgerFixture, type LedgerFx } from './helpers/ledger';
-import { acct, createCategory, entityOfType } from './helpers/chart';
+import { acct, entityOfType } from './helpers/chart';
+import { createCategory } from './helpers/chart-product';
 
 let f: LedgerFx;
 beforeAll(async () => { f = await ledgerFixture(); });

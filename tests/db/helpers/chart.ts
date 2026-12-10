@@ -50,15 +50,6 @@ export async function entityOfType(f: LedgerFx, owner: string, systemKey: string
 }
 
 /**
- * A category made through the product path: `createCategory` of @poly/ledger (ruling §8 POST …/categories; signature the seam
- * asks backend-65 for: createCategory(tx, entityId, { parentId, name, taxTag }) -> { id, number }, refusals as LedgerInputError codes).
- */
-export async function createCategory(tx: Tx, entity: string, i: { parentId: string; name: string; taxTag: string }): Promise<{ id: string; number: string }> {
-  const m: any = await import('../../../packages/ledger/src/index.ts');
-  return m.createCategory(tx, entity, i);
-}
-
-/**
  * Superuser FIXTURE only (never the product path): a category of the group `groupKey`, numbered the next multiple of 50 above the
  * highest level-1 number. For fixtures that need a postable account without a session; use createCategory/categoryOf to test the product.
  */

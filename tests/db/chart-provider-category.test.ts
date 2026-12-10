@@ -3,7 +3,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, expectRefused, fail, ledgerFixture, runAs, type LedgerFx } from './helpers/ledger';
-import { acct, createCategory, entityOfType, plantCategory } from './helpers/chart';
+import { acct, entityOfType, plantCategory } from './helpers/chart';
+import { createCategory } from './helpers/chart-product';
 import { cleanBankText } from '../../packages/posting/src/text.ts';
 
 let f: LedgerFx;

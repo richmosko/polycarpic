@@ -3,7 +3,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, fail, ledgerFixture, type LedgerFx } from './helpers/ledger';
-import { BASE_NUMBERS, GROUP_KEYS, acct, createCategory, entityOfType, subtree } from './helpers/chart';
+import { BASE_NUMBERS, GROUP_KEYS, acct, entityOfType, subtree } from './helpers/chart';
+import { createCategory } from './helpers/chart-product';
 
 let f: LedgerFx;
 beforeAll(async () => { f = await ledgerFixture(); });
