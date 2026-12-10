@@ -167,6 +167,7 @@ export async function seedBooks(db: string, entity: string, owner: string): Prom
     const id = (await q(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [entity, raw])).rows[0].id as string;
     await q(`INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 10)`, [entity, id, income]);
     await q(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', 'cafe', $2, $3)`, [entity, income, raw]);
+    await q(`INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) VALUES ($1, 'fake', 'LOCKED_PROBE', $2)`, [entity, income]); // POLY-65: a table with a visible_entities policy needs a row to read
     return id;
   });
   return { custodial, connection, providerAccount, batch, raw, entry, draft, cash, income };

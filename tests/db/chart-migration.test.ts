@@ -223,7 +223,7 @@ describe('S33 + S35 + S36 on a migrated database', () => {
   it('all nine tables are RLS-enabled and forced', () => { expect(forcedBad(f.db)).toEqual([]); });
   // Mutant: apply_chart_template reachable by a login role or by the owner after 0050 (S36 EXECUTE), or not a definer with an empty search_path.
   it('app.apply_chart_template(uuid,text): owner poly_journal, definer, search_path empty, EXECUTE held by no role', () => {
-    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig = ARRAY['search_path='] FROM pg_proc WHERE oid = 'app.apply_chart_template(uuid,text)'::regprocedure`, f.db).rows[0])
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig = ARRAY['search_path=""'] FROM pg_proc WHERE oid = 'app.apply_chart_template(uuid,text)'::regprocedure`, f.db).rows[0])
       .toEqual(['poly_journal', 't', 't']);
     for (const role of ['poly_owner', 'poly_app', 'poly_worker', 'poly_govern', 'poly_auth', 'poly_operator', 'poly_backup', 'poly_migrator'])
       expect(must(`SELECT has_function_privilege('${role}', 'app.apply_chart_template(uuid,text)', 'EXECUTE')`, f.db).rows[0]![0], role).toBe('f');

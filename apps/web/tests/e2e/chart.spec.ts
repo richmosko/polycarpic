@@ -69,7 +69,7 @@ test.describe('an owner reads and edits the chart', () => {
     await page.getByRole('button', { name: /^Rename 7255 / }).click();
     const d = SEL.dialog(page);
     await d.getByLabel(/^name/i).fill(NAME);
-    await d.getByRole('button', { name: /^(save|rename)$/i }).click();
+    await d.getByRole('button', { name: /^save name$/i }).click();
     await expect.poll(() => patches).toEqual([200]);
     await expect(SEL.table(page).getByText(NAME, { exact: true })).toBeVisible();
   });

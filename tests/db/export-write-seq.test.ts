@@ -164,7 +164,7 @@ describe('R4 / Addendum 1 item 10 / Addendum D D1: three statement triggers per 
     JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT t.tgisinternal AND t.tgname ~ '_95_write_seq_(ins|upd|del)$' AND n.nspname IN ('public', 'app') ORDER BY 1, 2`, db).rows;
   it('the (table, trigger) pairs equal the export list x {ins, upd, del}, both ways: 42 pairs  [red: a table without its triggers, a trigger on a table off the list]', () => {
     const want = EXPORT_TABLES.flatMap((t) => (['ins', 'upd', 'del'] as const).map((k) => `${t}:${t.split('.')[1]}_95_write_seq_${k}`)).sort();
-    expect(want).toHaveLength(42);
+    expect(want).toHaveLength(45);
     expect(found().map((r) => `${r[0]}:${r[1]}`).sort()).toEqual(want);
   });
   it('each is AFTER, STATEMENT, exactly the one event of its suffix, ENABLE ALWAYS, running app.bump_write_seq  [red: a _del trigger created on UPDATE]', () => {

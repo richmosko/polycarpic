@@ -22,7 +22,8 @@ const subs = (cust: string) => rows(`SELECT a.number, a.name, p.number, a.class,
 const nameOf = (cust: string, nature: string) => one(`SELECT name FROM public.ledger_account WHERE custodial_account_id = '${cust}' AND nature_class = '${nature}'`);
 const custCount = (e: string) => count(`SELECT count(*) FROM public.custodial_account WHERE entity_id = '${e}'`);
 const acctCount = (e: string) => count(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}'`);
-const seeded = (e: string, no: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND number = '${no}'`);
+const SEEDED_KEY: Record<string, string> = { '31': 'opening_balance_equity' }; // POLY-65: the seeded account by system_key, never by its number
+const seeded = (e: string, no: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND system_key = '${SEEDED_KEY[no] ?? no}'`);
 
 beforeAll(async () => {
   f = await ledgerFixture();

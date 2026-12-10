@@ -78,6 +78,8 @@ export async function cardWith(w: World, liabilities: 0 | 1 | 2): Promise<{ cust
     custodial = card.custodial;
     accounts.push(card.account!);
     if (liabilities === 2) {
+      // POLY-65 (ruling §6): the index makes a second liability impossible through the product; check_import_entry and lockedLegAccounts still count rows, so the case is kept by dropping the index in this clone only (seceng item 21)
+      must(`DROP INDEX IF EXISTS public.ledger_account_custodial_liability_key`, w.db);
       accounts.push(one(w.db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
         SELECT entity_id, number || '-901', 'second card leg', class, normal_side, currency, parent_id, custodial_account_id FROM public.ledger_account WHERE id = '${card.account}' RETURNING id`));
     }

@@ -120,7 +120,7 @@ describe('provider_category_map (§1, S19)', () => {
   // S19: at most 500 rows per entity, refused 23514 (message unspecified in the ruling: SQLSTATE pinned).
   it('the 501st row of one entity is refused 23514; 500 are accepted; another entity is unaffected', async () => {
     const { e, cat } = await world();
-    must(`INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) SELECT '${e}', 'fake', 'C' || i, '${cat}' FROM generate_series(1, 500) i`, f.db);
+    await f.tenant(O, (tx) => f.q(tx, `INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) SELECT $1, 'fake', 'C' || i, $2 FROM generate_series(1, 500) i`, [e, cat]));
     expect(n(`SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${e}'`)).toBe(500);
     expect((await fail(map(O, e, cat, 'ONE_TOO_MANY'))).code).toBe('23514');
     const w2 = await world();
@@ -143,7 +143,7 @@ describe('S21: audit payloads carry ids, never the bank text', () => {
     expect(keys('provider_category.mapped', id)).toEqual(['map_id,new_account_id,old_account_id,provider', 'map_id,new_account_id,old_account_id,provider']);
     expect(keys('provider_category.cleared', id)).toEqual(['map_id,old_account_id,provider']);
     const rows = must(`SELECT payload->>'old_account_id', payload->>'new_account_id', kind FROM public.audit_event WHERE payload->>'map_id' = '${id}' ORDER BY created_at, id`, f.db).rows;
-    expect(rows).toEqual([['', a1, 'provider_category.mapped'], [a1, a2, 'provider_category.mapped'], [a1, '', 'provider_category.cleared']].map((r) => r.map((x) => x ?? '')));
+    expect(rows).toEqual([['', a1, 'provider_category.mapped'], [a1, a2, 'provider_category.mapped'], [a2, '', 'provider_category.cleared']].map((r) => r.map((x) => x ?? '')));
     expect(n(`SELECT count(*) FROM public.audit_event WHERE entity_id = '${e}' AND (payload::text LIKE '%${CANARY}%' OR kind LIKE '%${CANARY}%')`)).toBe(0);
   });
   it('category.created carries exactly {account_id, parent_id, tax_tag} and category.renamed {account_id}; the seed writes none', async () => {

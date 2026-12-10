@@ -113,12 +113,12 @@ describe('a populated ledger is chained by the migration', () => {
   });
   it('the temporary table, trigger, policy and grant are gone', () => { expect(leftovers(m.db)).toEqual([]); });
   it('the next posting links onto the backfilled head', async () => {
+    // POLY-65 P1: only an account that takes postings can carry the line, so the two legs are Suspense and a planted category (planted before the transaction opens: the entity's write counter is row-locked once it does)
+    const accounts = [{ id: acct(m.db, L1, 'suspense').id }, { id: plantCategory(m.db, L1, 'income', 'qa chain', 'ordinary_income') }];
     const c = await openSuper(m.db, U);
     let next = '';
     try {
       next = (await c.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-03-01', 'after') RETURNING id`, [L1]))[0].id as string;
-      // POLY-65 P1: only an account that takes postings can carry the line, so the two legs are Suspense and a planted category
-      const accounts = [{ id: acct(m.db, L1, 'suspense').id }, { id: plantCategory(m.db, L1, 'income', 'qa chain', 'ordinary_income') }];
       await c.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, 1, $3, 'USD', 1, 1), ($1, $2, 2, $4, 'USD', -1, -1)`, [next, L1, accounts[0]!.id, accounts[1]!.id]);
       await c.commit();
     } finally { await c.end(); }

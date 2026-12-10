@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
 import { count, one, raw, rowsOf, world, type User, type World } from './helpers/posting';
+import { must } from './helpers/pg';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
 let db: string;
@@ -172,7 +173,7 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
 describe('GET and PUT …/provider-categories', () => {
   const put = (w: World, who: As, o: { providerCategory?: string; accountId?: string | null; mapVersion?: number; provider?: string; extra?: object } = {}) =>
     send(w, who, 'PUT', '/provider-categories', { provider: o.provider ?? 'fake', providerCategory: o.providerCategory ?? 'FOOD_AND_DRINK_GROCERIES', accountId: o.accountId === undefined ? undefined : o.accountId, ...(o.mapVersion === undefined ? {} : { mapVersion: o.mapVersion }), ...(o.extra ?? {}) });
-  const cat = async (w: World, name = 'Groceries') => (await addCat(w, 'manager', { parentId: group(w, 'living_expense').id, name, taxTag: 'not_deductible' })).body.id as string;
+  const cat = async (w: World, name = 'Mapped Target') => (await addCat(w, 'manager', { parentId: group(w, 'living_expense').id, name, taxTag: 'not_deductible' })).body.id as string;
   // S30 + Addendum 3 point 6: every distinct pair across ALL raw rows, with the unposted count, the map and its account; a viewer sees the same.
   it('lists every distinct (provider, category) with its waiting count and its map; a viewer sees the same minus canEdit', async () => {
     const w = await world(db);
@@ -239,6 +240,7 @@ describe('GET and PUT …/provider-categories', () => {
   // Addendum 9: an own account that takes no postings is 422 bad_account, with no map row and no audit event; a foreign or unknown account is the 404.
   it.each([['a group (living_expense)', 'living_expense'], ['a group (deductible_expense)', 'deductible_expense'], ['7990 legacy_expenses', 'legacy_expenses'], ['an asset root', 'assets'], ['an asset account that is not a category (cash)', 'cash'], ['st_gain', 'st_gain']])('mapping to %s is 422 bad_account and writes nothing', async (_l, key) => {
     const w = await world(db);
+    if (key === 'legacy_expenses') must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, system_key) VALUES ('${w.e}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', 'legacy_expenses')`, db);
     const auditBefore = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
     const a = await put(w, 'manager', { accountId: acct(db, w.e, key).id });
     expect(refusal(a)).toEqual(refused(422, 'bad_account'));

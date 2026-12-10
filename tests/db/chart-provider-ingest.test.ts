@@ -30,7 +30,7 @@ const run = (t: { entityId: string; connectionId: string }, grant: Buffer, txns:
   S.txns = txns;
   return dbm.withSystem('import_poll', t, new Uint8Array(grant), (tx: any) => ingest(tx, NEVER_OPEN, t, RANGE));
 };
-const cats = (connectionId: string): (string | null)[] => must(`SELECT provider_category FROM public.raw_transaction WHERE connection_id = '${connectionId}' ORDER BY provider_txn_id, dedup_hash`, db).rows.map((r) => (r[0] === '' ? null : r[0]!));
+const cats = (connectionId: string): (string | null)[] => must(`SELECT coalesce(provider_category, '<NULL>') FROM public.raw_transaction WHERE connection_id = '${connectionId}' ORDER BY provider_txn_id, dedup_hash`, db).rows.map((r) => (r[0] === '<NULL>' ? null : r[0]!));
 
 beforeAll(async () => {
   f = await importFixture();

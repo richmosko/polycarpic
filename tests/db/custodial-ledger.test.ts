@@ -167,9 +167,9 @@ describe('uniqueness and checks (S6 row 8)', () => {
   it('tax_tag and nature_class outside their vocabularies are 23514', () => {
     const bad = (col: string, val: string, cls = 'income') => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, ${col})
       VALUES ('${E}', '${numberOf()}', 'x', '${cls}', 'credit', 'USD', '${val}');`, f.db);
-    // POLY-65 (P5): the shape trigger runs before the CHECK, so an unknown tag now answers its own text; the CHECK stays as the backstop (pinned in the catalog).
+    // POLY-65 (P5): the shape trigger runs before the CHECK, so an unknown tag now answers its own text; the foreign key to tax_tag stays as the backstop (pinned in the catalog).
     expectRefused(bad('tax_tag', 'other'), '23514', /^ledger account [0-9a-f-]{36} tax tag other does not belong to its group$/, 'tax');
-    expect(sup(`SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND conname = 'ledger_account_tax_tag_check'`).rows[0]![0]).toBe('1');
+    expect(sup(`SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND contype = 'f' AND confrelid = 'public.tax_tag'::regclass`).rows[0]![0]).toBe('1'); // the vocabulary is now the tax_tag table, the backstop behind the trigger
     expectRefused(bad('nature_class', 'bonds', 'asset'), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_nature_class_check"', 'nature');
     expect(bad('tax_tag', 'st_gain').ok).toBe(true);
   });
