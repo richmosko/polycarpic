@@ -279,19 +279,19 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
   const manager = role.rows[0].manager;
   const rows = await tx.execute<{
     id: string; number: string; name: string; parent_id: string | null; depth: number; class: ChartRow['class']; tax_tag: string | null;
-    nature_class: string | null; system_key: string | null; group_key: string | null; root_key: string | null; inactive: boolean;
+    nature_class: string | null; system_key: string | null; group_key: string | null; root_key: string | null; inactive: boolean; legacy: boolean;
     c_id: string | null; c_name: string | null; c_institution: string | null; c_type: string | null; c_mask: string | null;
   }>(sql`
     WITH RECURSIVE tree AS (
       SELECT a.id, a.number, a.name, a.parent_id, 0 AS depth, a.class, a.tax_tag, a.nature_class, a.system_key, a.custodial_account_id, a.inactive_at,
-             a.system_key AS root_key,
+             a.system_key AS root_key, a.system_key = 'legacy_expenses' AS legacy,
              CASE WHEN a.system_key IN ('income', 'investment_expense', 'deductible_expense', 'living_expense') THEN a.system_key END AS group_key
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
       SELECT c.id, c.number, c.name, c.parent_id, tree.depth + 1, c.class, c.tax_tag, c.nature_class, c.system_key, c.custodial_account_id, c.inactive_at,
-             tree.root_key, tree.group_key
+             tree.root_key, tree.legacy OR c.system_key = 'legacy_expenses', tree.group_key
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
-    SELECT t.id, t.number, t.name, t.parent_id, t.depth, t.class, t.tax_tag, t.nature_class, t.system_key, t.group_key, t.root_key,
+    SELECT t.id, t.number, t.name, t.parent_id, t.depth, t.class, t.tax_tag, t.nature_class, t.system_key, t.group_key, t.root_key, t.legacy,
            t.inactive_at IS NOT NULL AS inactive,
            k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
       FROM tree t LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = t.custodial_account_id
@@ -332,7 +332,7 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
 
   const accounts: ChartRow[] = rows.rows.map((r) => {
     const own = r.system_key === null && r.c_id === null;
-    const closed = r.c_id !== null || (r.system_key !== null && CLOSED_KEYS.includes(r.system_key)) || r.root_key === 'legacy_expenses' || r.inactive;
+    const closed = r.c_id !== null || (r.system_key !== null && CLOSED_KEYS.includes(r.system_key)) || r.legacy || r.inactive;
     const category = r.class === 'income' || r.class === 'expense';
     return {
       id: r.id, number: r.number, name: r.name, parentId: r.parent_id, depth: r.depth, class: r.class,
