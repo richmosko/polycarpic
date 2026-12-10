@@ -87,3 +87,7 @@ From POLY-210 (seceng, 2026-12-10): fault injection found two row-level-security
 ### @team-lead — 2026-12-10
 
 From POLY-210 (seceng, 2026-12-10, optional hardening): `suggestAccount` (`packages/posting/src/rules.ts`) takes the first bank-category map that matches and only then checks that its account takes postings. No foreign map can be loaded today (`categoryMapsOf` filters on the entity, with row-level security underneath), but if one ever were, it would hide the entity's own mapping. Filter on the postable set inside the find, in both places that decide the order (`rules.ts` and `list.ts`), with a unit test.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (seceng's build review, 2026-12-10): migration 0052 replaced `app.refuse_journal_row` and its first draft dropped 0042's chain-head rules; only behaviour tests caught it. Add a catalog pin that each guard function's source (`pg_proc.prosrc`) still carries every ruled refusal message, so a later `CREATE OR REPLACE` cannot drop a branch unseen. Cover at least `refuse_journal_row`, `refuse_journal_statement`, `ledger_account_shape`, `journal_line_postable` and `check_import_entry`.
