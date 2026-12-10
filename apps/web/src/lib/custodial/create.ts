@@ -11,6 +11,7 @@ export const ACCOUNT_TYPE_OPTIONS = [
 ] as const;
 
 export type Field = 'name' | 'institution' | 'accountType' | 'numberLast4';
+export type WarnField = 'name' | 'institution';
 export type Values = { name: string; institution: string; accountType: string; numberLast4: string };
 
 /** SECURITY R-41, outcome B (warn): 7 or more decimal digits in a row in a free-text field. `\p{Nd}` counts full-width and other script digits too. */
@@ -27,7 +28,7 @@ export const CREATE_COPY = {
   submit: 'Add account',
   saving: 'Adding…',
   cancel: 'Cancel',
-  labels: { name: 'Account name', institution: 'Institution', accountType: 'Account type', numberLast4: 'Last 4 of the account number' },
+  labels: { name: 'Name', institution: 'Institution', accountType: 'Account type', numberLast4: 'Last 4 of the account number' },
   optional: '(optional)',
   typePlaceholder: 'Choose a type',
   help: {
@@ -41,11 +42,13 @@ export const CREATE_COPY = {
   typeEmpty: 'Choose the account type.',
   last4Bad: 'Enter exactly 4 letters or digits, or leave this empty.',
   saveAnyway: 'Save anyway',
-  /** R-41 outcome B: a warning, not a refusal. It says what was seen, who sees the field, and where the last 4 goes. */
-  numberWarn: (field: 'name' | 'institution'): string =>
-    field === 'name'
-      ? 'This looks like a full account number. Every member of this entity sees the name, so a full account number here would be shown to all of them. Put its last 4 in the field below, or choose Save anyway.'
-      : 'This looks like a full account number. Every member of this entity sees the institution, so a full account number here would be shown to all of them. Put its last 4 in the field below, or choose Save anyway.',
+  /** R-41 outcome B (DESIGN §5.5 #create-warn): a caution box, not a refusal. `fields` are the ones that hold the run. */
+  warn: {
+    title: (fields: readonly WarnField[]): string =>
+      fields.length === 2 ? 'The name and institution look like they hold a full account number' : `The ${fields[0] === 'name' ? 'name' : 'institution'} looks like it holds a full account number`,
+    body: (fields: readonly WarnField[], entity: string): string =>
+      `Every member of ${entity} sees ${fields.length === 2 ? 'them' : `the ${fields[0] === 'name' ? 'name' : 'institution'}`}, so the number would be shown to all of them. Take it out and put only its last 4 in the last field, or save it as it is.`,
+  },
   notFoundTitle: (entity: string): string => `You can’t add accounts to ${entity} now`,
   notFound: 'Your role on this entity may have changed, or you are no longer a member. Nothing was saved. Close this; the page shows what you can do now.',
   failedTitle: 'Couldn’t add the account',
@@ -67,13 +70,8 @@ export function validateCreate(v: Values): Partial<Record<Field, string>> | null
   return Object.keys(e).length ? e : null;
 }
 
-/** The R-41 warnings the values draw, by field. */
-export function numberWarnings(v: Values): Partial<Record<'name' | 'institution', string>> {
-  const w: Partial<Record<'name' | 'institution', string>> = {};
-  if (hasLongDigitRun(v.name)) w.name = CREATE_COPY.numberWarn('name');
-  if (hasLongDigitRun(v.institution)) w.institution = CREATE_COPY.numberWarn('institution');
-  return w;
-}
+/** The fields holding a run of 7 or more digits (R-41, warn). */
+export const warnFields = (v: Values): WarnField[] => (['name', 'institution'] as const).filter((f) => hasLongDigitRun(v[f]));
 
 export const bodyOf = (v: Values) => ({
   name: v.name.trim(),

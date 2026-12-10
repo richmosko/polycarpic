@@ -5,7 +5,7 @@
   import { send } from '../entities/api';
   import Modal from '../entities/Modal.svelte';
   import Icon from '../shell/Icon.svelte';
-  import { ACCOUNT_TYPE_OPTIONS, CREATE_COPY as C, bodyOf, numberWarnings, validateCreate, type Field, type Values } from './create';
+  import { ACCOUNT_TYPE_OPTIONS, CREATE_COPY as C, bodyOf, validateCreate, warnFields, type WarnField, type Field, type Values } from './create';
 
   let {
     entity,
@@ -25,18 +25,20 @@
   const where = entity;
   let v = $state<Values>({ name: '', institution: '', accountType: '', numberLast4: '' });
   let errors = $state<Partial<Record<Field, string>>>({});
-  let warned = $state<Partial<Record<'name' | 'institution', string>>>({});
+  let warned = $state<WarnField[]>([]);
+  let warnBox = $state<HTMLElement | null>(null);
   let busy = $state(false);
   let refusal = $state<'refused' | 'failed' | null>(null);
   let box = $state<HTMLElement | null>(null);
 
   const ids: Record<Field, string> = { name: 'na-name', institution: 'na-inst', accountType: 'na-type', numberLast4: 'na-last4' };
   const order: Field[] = ['name', 'institution', 'accountType', 'numberLast4'];
-  const shown = (f: Field) => errors[f] ?? (f === 'name' || f === 'institution' ? warned[f] : undefined);
+  const shown = (f: Field) => errors[f];
   const edit = (f: Field) => {
     // A message clears once its field is changed; a warning asked about the old text, so it is asked again.
     delete errors[f];
-    warned = {};
+    // Editing the run away removes the box and brings Add account back.
+    if (warned.length) warned = warnFields(v);
     refusal = null;
   };
   const focusFirst = (fields: Field[]) => document.getElementById(ids[fields[0]!])?.focus();
@@ -48,12 +50,13 @@
     errors = validateCreate(v) ?? {};
     const bad = order.filter((f) => errors[f]);
     if (bad.length) return focusFirst(bad);
-    // Asked once per text: confirming sends, and nothing is sent twice.
-    if (Object.keys(warned).length === 0) {
-      const w = numberWarnings(v);
-      if (Object.keys(w).length) {
+    // Asked once: with the box showing, this press is the confirmation and sends.
+    if (warned.length === 0) {
+      const w = warnFields(v);
+      if (w.length) {
         warned = w;
-        return focusFirst(order.filter((f) => f === 'name' || f === 'institution').filter((f) => w[f as 'name' | 'institution']));
+        queueMicrotask(() => warnBox?.focus());
+        return;
       }
     }
     busy = true;
@@ -118,9 +121,18 @@
       {@render err('numberLast4')}
       <p id="{ids.numberLast4}-help" class={help}>{C.help.numberLast4}</p>
     </div>
+    {#if warned.length}
+      <div bind:this={warnBox} role="alert" tabindex="-1" class="text-warning-foreground dark:text-warning flex items-start gap-2 rounded-md bg-[color-mix(in_srgb,var(--warning)_14%,var(--card))] px-3 py-2.5 text-[13px] outline-none">
+        <Icon name="alert" class="mt-0.5 size-3.5 shrink-0" />
+        <div>
+          <p class="m-0 font-semibold">{C.warn.title(warned)}</p>
+          <p class="m-0">{C.warn.body(warned, where.name)}</p>
+        </div>
+      </div>
+    {/if}
     <div class="flex justify-end gap-2">
       <button type="button" disabled={busy} class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50" onclick={onclose}>{C.cancel}</button>
-      <button type="submit" disabled={busy} aria-busy={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50">{busy ? C.saving : Object.keys(warned).length ? C.saveAnyway : C.submit}</button>
+      <button type="submit" disabled={busy} aria-busy={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50">{busy ? C.saving : warned.length ? C.saveAnyway : C.submit}</button>
     </div>
   </form>
 </Modal>
