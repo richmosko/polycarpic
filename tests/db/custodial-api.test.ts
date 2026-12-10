@@ -247,10 +247,12 @@ describe('the page load (arch-ruling.md 5, item 13)', () => {
       url: new URL('http://x/custodial-accounts'),
     });
   };
-  it('returns exactly entityId, canManage, groupBy, pricesAvailable, totals, byInstitution, byType [red if: a key is added or missing]', async () => {
+  // POLY-192: `entity` ({id, name} only, for the New account dialog) joins the keys; no role, type or other switcher field rides with it.
+  it('returns exactly entity, entityId, canManage, groupBy, pricesAvailable, totals, byInstitution, byType [red if: a key is added or missing]', async () => {
     const w = await world();
     const d = await load({ handle: w.owner.handle, entity: w.e, role: 'owner' });
-    expect(Object.keys(d).sort()).toEqual(['byInstitution', 'byType', 'canManage', 'entityId', 'groupBy', 'pricesAvailable', 'totals']);
+    expect(Object.keys(d).sort()).toEqual(['byInstitution', 'byType', 'canManage', 'entity', 'entityId', 'groupBy', 'pricesAvailable', 'totals']);
+    expect(d.entity).toEqual({ id: w.e, name: 'E' });
     expect(d).toMatchObject({ entityId: w.e, groupBy: 'institution', pricesAvailable: false, byInstitution: [], byType: [] });
     expect(d.totals.count).toBe(0);
   });
