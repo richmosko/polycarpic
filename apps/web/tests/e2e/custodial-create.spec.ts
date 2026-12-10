@@ -243,6 +243,7 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
     const d = await openDialog(page, entity);
     await fill(d, NAME);
     await SEL.submit(d).click();
+    await page.waitForTimeout(1000); // a press within 600 ms of the box is a reflex, not a confirmation (security review B2)
     await d.getByRole('button', { name: CREATE_COPY.saveAnyway }).click();
     await expect(page.getByRole('main').getByText(NAME, { exact: true })).toHaveCount(1);
     expect(seen).toHaveLength(1);
