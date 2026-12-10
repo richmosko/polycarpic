@@ -244,12 +244,14 @@ describe('GET and PUT …/provider-categories', () => {
     const first = await put(w, 'manager', { accountId: a1, providerCategory: 'NOVERSION_PAIR' });
     expect(first.status, first.text).toBe(200);
     const auditBefore = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
+    const seqBefore = one(db, `SELECT seq FROM app.entity_write_seq WHERE entity_id = '${w.e}'`);
     for (const accountId of [a2, null]) {
       const r = await put(w, 'manager', { accountId, providerCategory: 'NOVERSION_PAIR' });
       expect(refusal(r), `${accountId === null ? 'clear' : 'remap'}: ${r.text}`).toEqual(refused(409, 'stale'));
     }
     expect(rowsOf(db, `SELECT account_id, version FROM public.provider_category_map WHERE id = '${first.body.mapId}'`)).toEqual([[a1, '1']]);
     expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)).toBe(auditBefore);
+    expect(one(db, `SELECT seq FROM app.entity_write_seq WHERE entity_id = '${w.e}'`), 'a refused write moves no write sequence').toBe(seqBefore);
     // control: the same remap WITH the current version succeeds
     expect((await put(w, 'manager', { accountId: a2, providerCategory: 'NOVERSION_PAIR', mapVersion: 1 })).status).toBe(200);
   });
