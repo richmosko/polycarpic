@@ -436,3 +436,27 @@ This consolidates point 2 of Addendum 3, continued, and replaces it where the tw
 
 1. **The widened parent lock.** `app.refuse_custodial_reparent()` (0036) keeps its existing raise for nature and custodial accounts. It adds a second raise for a parent change on an account whose `OLD.tax_tag IS NOT NULL`: SQLSTATE 23514, message `ledger account % carries a tax tag; its parent cannot change` (the `%` is `OLD.id`). Where both conditions hold, the custodial raise comes first.
 2. **The one-liability-per-custodial index** (§1) is named `ledger_account_custodial_liability_key`.
+3. **What the shape guard's `poly_app` branch admits.** This replaces §4's `poly_app` bullet. `ledger_account_30_shape` admits exactly the shapes below; any other `poly_app` INSERT is refused 42501 with the row-policy text (S7). The `system_key` refusal (S9) is unchanged.
+   - Shapes (a) and (b) carry no tax tag, no `system_key`, and a number of the form `P-NNN` under their parent. The assets root `1000` and the nature parents are not groups, so Addendum 2's 50-step does not apply to them.
+
+   | Shape | Product path (`packages/ledger/src/custodial.ts`) | Must hold |
+   |---|---|---|
+   | (a) Custodial sub-account | `createCustodialAccount` → `subAccountPlan` (l.121–133); `subAccountFor` (l.185–203) | `custodial_account_id` set. Either class asset, `nature_class` N and the parent's `system_key` = N (`cash`, `fixed_income`, `marketable`, `alternative`); or class liability, `nature_class` null, parent `credit_cards`, and the custodial's `account_type` = `credit_card`. Numbers: `1100-NNN`, `1200-NNN`, `1300-NNN`, `1400-NNN`, `2100-NNN`. |
+   | (b) Other asset (real estate; ARCH §3.6) | `createOtherAsset` (l.206–213) | Class asset; `nature_class`, `custodial_account_id` and `tax_tag` null; parent `system_key` = `assets`. Numbers: `1000-NNN`. A live `1-NNN` becomes `1000-NNN` by the §3 map. |
+   | (c) Category | the new create route | As §4, with Addenda 1 and 2. |
+
+   - A tax authority gets no ledger account today (`subAccountPlan` returns `[]`). Its prepaid-tax, payable, refund and tax-expense accounts (ARCH §4.5) are a later issue (POLY-113), which must widen this table. Until then the guard refuses them.
+   - **Searched at this sha:** no other code inserts a `ledger_account` (`grep "INSERT INTO public.ledger_account"` over `packages` and `apps`: only `custodial.ts:88`, plus the e2e fixture at `review-fixtures.ts:74`, which runs as the owner).
+   - **Tests (§10.4), each run as `poly_app` through the product function:**
+     - `createOtherAsset` twice gives `1000-001` and `1000-002`, both postable (§6);
+     - `createCustodialAccount` for each of the six types gives the accounts of `subAccountPlan`: `1100-NNN` for checking, savings and brokerage, `1400-NNN` for crypto, `2100-NNN` for the card, none for a tax authority;
+     - `subAccountFor` for `fixed_income` and `marketable` gives `1200-NNN` and `1300-NNN`;
+     - `tests/db/custodial-service.test.ts:248` keeps its assertions except the number, which becomes `1000-NNN`.
+   - **Refused 42501**, each beside its passing case above:
+     - an asset with no custodial under a nature parent;
+     - an asset under `1000` with a nature class and no custodial;
+     - a liability with no custodial;
+     - a liability under `2100` for a checking custodial;
+     - an expense with a custodial;
+     - an other asset carrying a tax tag;
+     - an other asset under `1500` (Cash in Transit).
