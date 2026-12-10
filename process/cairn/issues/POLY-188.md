@@ -30,3 +30,7 @@ From POLY-194's pre-pr on the Mac Mini (2026-12-09): two steps fail there for ma
 ### @team-lead — 2026-12-09
 
 Also from POLY-194 on the Mac Mini (2026-12-09): the `tests/infra/backup` container tests cannot start there, because Colima refuses the compose bind mount under `/var/folders`. CI's `backup` job is the only run of them, which is how a typed trigger count (100, now derived) reached the PR red. To do with the other dev-machine items: a mount Colima accepts (a temp dir under the home directory, or a Colima mount entry in `scripts/setup-dev-machine.sh`).
+
+### @team-lead — 2026-12-09
+
+Three tooling notes from POLY-205 (2026-12-10). (1) Push guard: it judges every push against origin's copy of each author's sub-issue paths, so a sub-issue filed with paths narrower than commits its assignee already pushed refuses every later push, the paths fix included; it took the Principal's one `--no-verify` push. A paths widening should be pushable. (2) `polycarpic-ops list-secrets` reads the deployed release's compose, so a secret added by an unmerged release is not listed until the deploy. (3) A new `provision-check` rule fails on the prod root of a box where prod was never provisioned (H6 after POLY-205); see POLY-77.

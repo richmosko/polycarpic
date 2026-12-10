@@ -15,14 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-- **Feature:** Custodial account create control
-- **Issue:** POLY-192 (cairn)
-- **Milestone:** POLY-M2
-- **Branch:** `feature/poly-192-custodial-account-create`
-- **Started:** 2026-12-10
-- **Goal:** a manager or owner creates a custodial account from the Custodial Accounts page, so a connection's accounts can be mapped; then the staging check of POLY-205 and POLY-194 is finished on the box. Standard tier.
-- **Status:** In Review — PR [#214](https://github.com/richmosko/polycarpic/pull/214)
-- **Just merged:** POLY-205 (Provision the credential key pair) merged 2026-12-10 via PR [#213](https://github.com/richmosko/polycarpic/pull/213) — ARCH 1.52.0, SECURITY 1.46.0 (R-45), INFRA 1.3.62, DESIGN 0.40.0, migrations 0047 and 0048; its staging check (ruling §10, which also proves POLY-194 on the box) is the one open acceptance criterion; follow-ups on POLY-77.
+_None. POLY-192 (Custodial account create control) merged 2026-12-10 via PR [#214](https://github.com/richmosko/polycarpic/pull/214) — DESIGN 0.41.0, SECURITY 1.46.1 (R-41: warn, the Principal's decision); the staging page check for POLY-205 and POLY-194 follows its deploy; follow-ups on POLY-204 and POLY-188._
+
+- **Before that:** POLY-205 (Provision the credential key pair) merged 2026-12-10 via PR [#213](https://github.com/richmosko/polycarpic/pull/213) — ARCH 1.52.0, SECURITY 1.46.0 (R-45), INFRA 1.3.62, DESIGN 0.40.0, migrations 0047 and 0048; its staging check (ruling §10, which also proves POLY-194 on the box) is the one open acceptance criterion; follow-ups on POLY-77.
 
 - **Before that:** POLY-194 (Connection management) merged 2026-12-09 via PR [#212](https://github.com/richmosko/polycarpic/pull/212) — ARCH 1.51.1, SECURITY 1.45.0, DESIGN 0.39.0, migrations 0045 and 0046; follow-ups on POLY-204, POLY-77, POLY-189, POLY-200 and POLY-188.
 

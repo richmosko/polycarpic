@@ -38,3 +38,7 @@ From POLY-194's live compare (2026-12-09; architect, ruling b018af35). Discovere
 ### @team-lead — 2026-12-09
 
 Confirmed by the Principal on 2026-12-09: "not tracked until the user chooses" stays on this issue; it was not added to POLY-194 or POLY-205.
+
+### @team-lead — 2026-12-09
+
+From POLY-205's staging read-back (2026-12-10 01:18Z, a12c520): web's startup line `credential public key: ok (key_id k1)` (apps/web/src/lib/server/recipient.ts:26) never reaches the log; the logger prints `log.invalid_event dropped 1` at start. Give it a dotted event name and a test that the line is written (seceng's non-blocking finding in POLY-205's security review: nothing shows web writes its key-state line).

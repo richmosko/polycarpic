@@ -1,7 +1,7 @@
 ---
 id: POLY-192
 title: Custodial account create control
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-108]
@@ -38,3 +38,7 @@ R-41 decided by the Principal, 2026-12-10: **B, warn**. When a name or instituti
 ### @team-lead — 2026-12-09
 
 PR opened: https://github.com/richmosko/polycarpic/pull/214. Awaiting Validate (CI). Verified code at e6f81a4c (`cairn gate --head` PASS); security review 0 blocking after the delta review.
+
+### @team-lead — 2026-12-09
+
+Validate passed (CI run 48460530900 green on 593a4a2a; qa's full e2e 328 green on the tip build; security review 0 blocking); merging via PR #214 on the Principal's word of 2026-12-10. Closing. The staging page check follows the deploy.
