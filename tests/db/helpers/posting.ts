@@ -109,15 +109,15 @@ export async function world(db: string): Promise<World> {
   };
 }
 
-export type RawSpec = { amount?: string; date?: string; payee?: string; memo?: string | null; currency?: string; providerAccount?: string; txnId?: string | null; payload?: object; /** For a case about row order; otherwise the database's random id. */ id?: string };
+export type RawSpec = { providerCategory?: string | null; amount?: string; date?: string; payee?: string; memo?: string | null; currency?: string; providerAccount?: string; txnId?: string | null; payload?: object; /** For a case about row order; otherwise the database's random id. */ id?: string };
 export type Raw = { id: string; amount: string; date: string; payee: string };
 /** One imported bank transaction with its payload. It names no status: the column's default is what ingest gets. */
 export function raw(w: World, o: RawSpec = {}): Raw {
   const amount = o.amount ?? '-84.20';
   const date = o.date ?? '2026-01-12';
   const payee = o.payee ?? 'Office Supply Co.';
-  const id = one(w.db, `INSERT INTO public.raw_transaction (${o.id ? 'id, ' : ''}entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id, dedup_hash)
-    VALUES (${o.id ? `'${o.id}', ` : ''}'${w.e}', '${w.connection}', '${w.batch}', '${o.providerAccount ?? w.providerAccount}', DATE '${date}', ${amount}, '${o.currency ?? 'USD'}', ${q(payee)}, ${q(o.memo ?? null)}, ${q(o.txnId ?? null)}, sha256(convert_to(gen_random_uuid()::text, 'UTF8'))) RETURNING id`);
+  const id = one(w.db, `INSERT INTO public.raw_transaction (${o.id ? 'id, ' : ''}entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, memo, provider_txn_id${o.providerCategory !== undefined ? ', provider_category' : ''}, dedup_hash)
+    VALUES (${o.id ? `'${o.id}', ` : ''}'${w.e}', '${w.connection}', '${w.batch}', '${o.providerAccount ?? w.providerAccount}', DATE '${date}', ${amount}, '${o.currency ?? 'USD'}', ${q(payee)}, ${q(o.memo ?? null)}, ${q(o.txnId ?? null)}${o.providerCategory !== undefined ? `, ${q(o.providerCategory)}` : ''}, sha256(convert_to(gen_random_uuid()::text, 'UTF8'))) RETURNING id`);
   must(`INSERT INTO public.raw_transaction_payload (raw_transaction_id, entity_id, payload) VALUES ('${id}', '${w.e}', ${q(JSON.stringify(o.payload ?? { source: 'qa' }))}::jsonb)`, w.db);
   return { id, amount, date, payee };
 }

@@ -1,0 +1,264 @@
+// POLY-65f row 8: the four new routes through the real hooks and the real database (ruling §8, §10.8, Addenda 4 and 7; S19-S22, S30, S37, S38).
+// Answers and codes come from the ruling: 201 {id,number}, 200 {id}, refusals {code} with invalid 400, not_found 404, duplicate 409,
+// bad_parent / bad_tag / bad_name / range_full 422, stale 409. A viewer's write, a non-member, an unknown or malformed entity and a foreign
+// account id are one identical 404 (S22, S38). Each case names its mutant.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cloneMigrated } from './helpers/api';
+import { acct } from './helpers/chart';
+import { count, one, raw, rowsOf, world, type User, type World } from './helpers/posting';
+import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
+
+let db: string;
+beforeAll(() => { db = cloneMigrated(); connect(db); });
+afterAll(() => disconnect());
+
+type As = 'owner' | 'manager' | 'viewer' | 'outsider';
+const as = (w: World, who: As): User => w[who];
+const path = (w: World, tail: string) => `/api/v1/entities/${w.e}${tail}`;
+const get = (w: World, who: As, tail: string) => api('GET', path(w, tail), { handle: as(w, who).handle });
+const send = (w: World, who: As, method: 'POST' | 'PATCH' | 'PUT', tail: string, body: unknown) => api(method, path(w, tail), { handle: as(w, who).handle, body });
+const NOT_FOUND = refused(404, 'not_found');
+const group = (w: World, key: string) => acct(db, w.e, key);
+const addCat = (w: World, who: As, o: { parentId?: string; name?: string; taxTag?: string } = {}) =>
+  send(w, who, 'POST', '/categories', { parentId: o.parentId ?? group(w, 'deductible_expense').id, name: o.name ?? 'Charity', taxTag: o.taxTag ?? 'charitable' });
+const A = 'ZZ'; // letters-only run id for names: digits in a name break exact text matches elsewhere
+
+describe('POST …/categories', () => {
+  // Mutants: the number not computed by the server; the answer shape; the audit missing; a manager refused.
+  it('a manager adds a category: 201 {id, number}, the number is the server\'s, the row is a tagged category with no system_key, and one audit event', async () => {
+    const w = await world(db);
+    const a = await addCat(w, 'manager');
+    expect(a.status, a.text).toBe(201);
+    expect(Object.keys(a.body).sort()).toEqual(['id', 'number']);
+    expect(a.body.number).toBe(`${Number(group(w, 'deductible_expense').number) + 50}`);
+    expect(rowsOf(db, `SELECT name, coalesce(tax_tag, ''), coalesce(system_key, ''), parent_id = '${group(w, 'deductible_expense').id}' FROM public.ledger_account WHERE id = '${a.body.id}'`)).toEqual([['Charity', 'charitable', '', 't']]);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE kind = 'category.created' AND payload->>'account_id' = '${a.body.id}'`)).toBe(1);
+  });
+  // Mutants (S22): a viewer's write answered 403 (an oracle of the role), a non-member answered differently, the write happening anyway.
+  it('a viewer, a non-member, an unknown entity and a malformed id all answer one identical 404 not_found, and nothing is written', async () => {
+    const w = await world(db);
+    const before = count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`);
+    const body = { parentId: group(w, 'deductible_expense').id, name: 'Nope', taxTag: 'charitable' };
+    const answers = [
+      await send(w, 'viewer', 'POST', '/categories', body),
+      await send(w, 'outsider', 'POST', '/categories', body),
+      await api('POST', `/api/v1/entities/00000000-0000-4000-8000-00000000dead/categories`, { handle: w.owner.handle, body }),
+      await api('POST', `/api/v1/entities/not-a-uuid/categories`, { handle: w.owner.handle, body }),
+    ];
+    for (const a of answers) expect(refusal(a)).toEqual(NOT_FOUND);
+    expect(new Set(answers.map((a) => a.text)).size, 'byte-identical bodies').toBe(1);
+    expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`)).toBe(before);
+  });
+  // Mutants: each ruled refusal answering another code or status; a refusal writing a row.
+  it.each([
+    ['bad_name: empty', { name: '' }, 422, 'bad_name'],
+    ['bad_name: 121 characters', { name: 'n'.repeat(121) }, 422, 'bad_name'],
+    ['bad_name: a bidi override', { name: 'a‮b' }, 422, 'bad_name'],
+    ['bad_tag: a tag of another group', { taxTag: 'interest' }, 422, 'bad_tag'],
+    ['bad_tag: an unknown tag', { taxTag: 'made_up' }, 422, 'bad_tag'],
+    ['invalid: parentId is not a uuid', { parentId: 'not-a-uuid' }, 400, 'invalid'],
+    ['invalid: an unknown key (strict body)', { extra: 1 }, 400, 'invalid'],
+  ])('%s -> %i %s, nothing written', async (_l, patch, status, code) => {
+    const w = await world(db);
+    const before = count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`);
+    const a = await send(w, 'manager', 'POST', '/categories', { parentId: group(w, 'deductible_expense').id, name: 'Okay', taxTag: 'charitable', ...(patch as object) });
+    expect(refusal(a)).toEqual(refused(status as number, code as string));
+    expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`)).toBe(before);
+  });
+  it.each(['assets', 'suspense', 'st_gain', 'cash'])('bad_parent: the system account %s is not a parent -> 422', async (key) => {
+    const w = await world(db);
+    const a = await addCat(w, 'manager', { parentId: acct(db, w.e, key).id });
+    expect(refusal(a)).toEqual(refused(422, 'bad_parent'));
+  });
+  it("a parent of another entity answers bad_parent or not_found, never a created row", async () => {
+    const w = await world(db);
+    const other = await world(db);
+    const a = await addCat(w, 'manager', { parentId: group(other, 'deductible_expense').id });
+    expect([404, 422]).toContain(a.status);
+    expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}' AND name = 'Charity'`)).toBe(0);
+  });
+  // Addendum 1(a): duplicate sibling names (case-insensitive) answer 409 duplicate; another parent and entity pass.
+  it('a same-name sibling in another case is 409 duplicate; the same name under another parent is 201', async () => {
+    const w = await world(db);
+    const first = await addCat(w, 'manager', { name: 'Groceries' });
+    expect(first.status, first.text).toBe(201);
+    expect(refusal(await addCat(w, 'manager', { name: 'GROCERIES' }))).toEqual(refused(409, 'duplicate'));
+    const under = await addCat(w, 'manager', { parentId: first.body.id, name: 'Groceries' });
+    expect(under.status, under.text).toBe(201);
+  });
+});
+
+describe('PATCH …/categories/{accountId}', () => {
+  it('a manager renames a category: 200 {id}; the audit event carries the id only; a viewer gets 404', async () => {
+    const w = await world(db);
+    const made = await addCat(w, 'manager', { name: `Before${A}` });
+    const a = await send(w, 'manager', 'PATCH', `/categories/${made.body.id}`, { name: `After${A}` });
+    expect([a.status, a.body], a.text).toEqual([200, { id: made.body.id }]);
+    expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${made.body.id}'`)).toBe(`After${A}`);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE kind = 'category.renamed' AND payload::text NOT LIKE '%After%' AND payload->>'account_id' = '${made.body.id}'`)).toBe(1);
+    expect(refusal(await send(w, 'viewer', 'PATCH', `/categories/${made.body.id}`, { name: 'x' }))).toEqual(NOT_FOUND);
+  });
+  // Mutant: a system account (or a custodial sub-account) renamed through the category route.
+  it.each(['income', 'st_gain', 'suspense', 'cash'])('the system account %s is not renamable: 422 bad_parent', async (key) => {
+    const w = await world(db);
+    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/${acct(db, w.e, key).id}`, { name: 'Renamed' }))).toEqual(refused(422, 'bad_parent'));
+    expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${acct(db, w.e, key).id}'`)).not.toBe('Renamed');
+  });
+  it('a rename into a sibling clash is 409 duplicate; a foreign or malformed account id is the 404', async () => {
+    const w = await world(db);
+    const other = await world(db);
+    await addCat(w, 'manager', { name: 'One' });
+    const two = await addCat(w, 'manager', { name: 'Two' });
+    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/${two.body.id}`, { name: 'ONE' }))).toEqual(refused(409, 'duplicate'));
+    const theirs = await addCat(other, 'owner', { name: 'Theirs' });
+    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/${theirs.body.id}`, { name: 'x' }))).toEqual(NOT_FOUND);
+    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/not-a-uuid`, { name: 'x' }))).toEqual(NOT_FOUND);
+  });
+});
+
+describe('GET …/chart (Addendum 7: ChartTree)', () => {
+  // Mutants: not every account a row; roots missing; not in number order (text, C collation); flags true outside the four groups.
+  it('one row per account in number order, roots included; the edit flags are false everywhere outside the four groups', async () => {
+    const w = await world(db);
+    const a = await get(w, 'manager', '/chart');
+    expect(a.status, a.text).toBe(200);
+    expect(Object.keys(a.body).sort()).toEqual(['accounts', 'canEdit', 'tags']);
+    const accounts: any[] = a.body.accounts;
+    const dbRows = rowsOf(db, `SELECT id, number FROM public.ledger_account WHERE entity_id = '${w.e}' ORDER BY number COLLATE "C"`);
+    expect(accounts.map((r) => [r.id, r.number])).toEqual(dbRows);
+    for (const r of accounts) {
+      expect(Object.keys(r).sort(), r.number).toEqual(['canParent', 'canRename', 'class', 'custodial', 'depth', 'group', 'id', 'name', 'natureClass', 'number', 'parentId', 'postable', 'taxTag']);
+      if (r.group === null) expect([r.canParent, r.canRename], `${r.number} outside the groups`).toEqual([false, false].map((x, i) => (i === 0 && ['4000', '5000', '6000', '7000'].includes(r.number) ? true : x)));
+    }
+    expect(accounts.filter((r) => r.parentId === null).map((r) => r.number)).toEqual(['1000', '2000', '3000', '4000', '5000', '6000', '7000']);
+    expect(a.body.canEdit).toBe(true);
+  });
+  // Mutant: the custodial marker on a plain account, or missing on a custodial sub-account.
+  it('the custodial marker is on every row of a custodial account and on no other row, with exactly its five fields', async () => {
+    const w = await world(db);
+    const a = await get(w, 'owner', '/chart');
+    const marked = a.body.accounts.filter((r: any) => r.custodial !== null);
+    expect(marked.map((r: any) => r.id)).toEqual(rowsOf(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND custodial_account_id IS NOT NULL ORDER BY number COLLATE "C"`).map((r) => r[0]));
+    expect(marked.length).toBeGreaterThan(0);
+    for (const r of marked) expect(Object.keys(r.custodial).sort()).toEqual(['accountType', 'id', 'institution', 'name', 'numberLast4']);
+  });
+  // S37: a viewer's ChartTree holds nothing it could not already read; the tree is the same minus canEdit.
+  it('a viewer gets the same accounts and tags as a manager and canEdit false; no field outside what ledger_account and custodial_account expose', async () => {
+    const w = await world(db);
+    const m = await get(w, 'manager', '/chart');
+    const v = await get(w, 'viewer', '/chart');
+    expect(v.status).toBe(200);
+    expect(v.body.accounts).toEqual(m.body.accounts);
+    expect(v.body.tags).toEqual(m.body.tags);
+    expect([m.body.canEdit, v.body.canEdit]).toEqual([true, false]);
+    expect(JSON.stringify(v.body)).not.toMatch(/number_mask|numberMask|created_by|actor/i);
+  });
+  // S38: membership is checked before the read. Non-member, unknown, malformed id: one identical 404; a canary from another entity never appears.
+  it('a non-member, an unknown and a malformed entity answer one identical 404, with no trace of another entity\'s account', async () => {
+    const w = await world(db);
+    const other = await world(db);
+    await addCat(other, 'owner', { name: 'XCANARYCHART' });
+    const answers = [
+      await get(w, 'outsider', '/chart'),
+      await api('GET', `/api/v1/entities/00000000-0000-4000-8000-00000000dead/chart`, { handle: w.owner.handle }),
+      await api('GET', `/api/v1/entities/not-a-uuid/chart`, { handle: w.owner.handle }),
+    ];
+    for (const a of answers) expect(refusal(a)).toEqual(NOT_FOUND);
+    expect(new Set(answers.map((a) => a.text)).size).toBe(1);
+    expect((await get(w, 'owner', '/chart')).text).not.toContain('XCANARYCHART');
+  });
+});
+
+describe('GET and PUT …/provider-categories', () => {
+  const put = (w: World, who: As, o: { providerCategory?: string; accountId?: string | null; mapVersion?: number; provider?: string; extra?: object } = {}) =>
+    send(w, who, 'PUT', '/provider-categories', { provider: o.provider ?? 'fake', providerCategory: o.providerCategory ?? 'FOOD_AND_DRINK_GROCERIES', accountId: o.accountId === undefined ? undefined : o.accountId, ...(o.mapVersion === undefined ? {} : { mapVersion: o.mapVersion }), ...(o.extra ?? {}) });
+  const cat = async (w: World, name = 'Groceries') => (await addCat(w, 'manager', { parentId: group(w, 'living_expense').id, name, taxTag: 'not_deductible' })).body.id as string;
+  // S30 + Addendum 3 point 6: every distinct pair across ALL raw rows, with the unposted count, the map and its account; a viewer sees the same.
+  it('lists every distinct (provider, category) with its waiting count and its map; a viewer sees the same minus canEdit', async () => {
+    const w = await world(db);
+    raw(w, { providerCategory: 'TRAVEL_FLIGHTS' }); raw(w, { providerCategory: 'TRAVEL_FLIGHTS' }); raw(w, { providerCategory: 'FOOD_AND_DRINK_GROCERIES' });
+    raw(w, { providerCategory: null }); // no category sent: not a pair
+    const account = await cat(w);
+    const m = await put(w, 'manager', { accountId: account });
+    expect([m.status, Object.keys(m.body).sort()], m.text).toEqual([200, ['mapId', 'mapVersion']]);
+    const g = await get(w, 'manager', '/provider-categories');
+    expect(g.status, g.text).toBe(200);
+    expect(Object.keys(g.body).sort()).toEqual(['canEdit', 'items']);
+    expect(g.body.items.map((i: any) => [i.provider, i.providerCategory, i.waiting, i.map !== null])).toEqual([['fake', 'FOOD_AND_DRINK_GROCERIES', 1, true], ['fake', 'TRAVEL_FLIGHTS', 2, false]]);
+    const mapped = g.body.items[0].map;
+    expect(Object.keys(mapped).sort()).toEqual(['account', 'mapId', 'mapVersion']);
+    expect(Object.keys(mapped.account).sort()).toEqual(['id', 'number', 'path', 'taxTag']);
+    expect([mapped.account.id, mapped.account.taxTag, mapped.mapVersion]).toEqual([account, 'not_deductible', 1]);
+    const v = await get(w, 'viewer', '/provider-categories');
+    expect(v.body.items).toEqual(g.body.items);
+    expect([g.body.canEdit, v.body.canEdit]).toEqual([true, false]);
+  });
+  // Addendum 3 point 6: a mapped pair with nothing unposted returns waiting 0; a posted row is counted in the list but not as waiting.
+  it('a mapped pair with no unposted row has waiting 0', async () => {
+    const w = await world(db);
+    await put(w, 'manager', { accountId: await cat(w), providerCategory: 'GONE' });
+    const g = await get(w, 'manager', '/provider-categories');
+    expect(g.body.items.map((i: any) => [i.providerCategory, i.waiting])).toEqual([['GONE', 0]]);
+  });
+  // S30: another entity's canary row never appears in this entity's list (the SQL filters entity_id and RLS is the second line).
+  it('another entity\'s bank category never appears', async () => {
+    const w = await world(db);
+    const other = await world(db);
+    raw(other, { providerCategory: 'XCANARY_OTHER_ENTITY' });
+    raw(w, { providerCategory: 'MINE' });
+    const g = await get(w, 'owner', '/provider-categories');
+    expect(g.text).not.toContain('XCANARY');
+    expect(g.body.items.map((i: any) => i.providerCategory)).toEqual(['MINE']);
+  });
+  it('a non-member, an unknown entity and a viewer\'s write are the one identical 404; nothing is written', async () => {
+    const w = await world(db);
+    const account = await cat(w);
+    const answers = [
+      await get(w, 'outsider', '/provider-categories'),
+      await put(w, 'outsider', { accountId: account }),
+      await put(w, 'viewer', { accountId: account }),
+      await api('PUT', `/api/v1/entities/00000000-0000-4000-8000-00000000dead/provider-categories`, { handle: w.owner.handle, body: { provider: 'fake', providerCategory: 'X', accountId: account } }),
+    ];
+    for (const a of answers) expect(refusal(a)).toEqual(NOT_FOUND);
+    expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
+  });
+  // Mutants: a map to an unpostable account stored; a wrong version accepted; the clear answered with a body; a strict-body miss.
+  it('map, remap with the right version, stale 409 on the old version, clear 200 {}', async () => {
+    const w = await world(db);
+    const a1 = await cat(w, 'One'), a2 = await cat(w, 'Two');
+    const first = await put(w, 'manager', { accountId: a1 });
+    expect([first.status, first.body.mapVersion], first.text).toEqual([200, 1]);
+    const remap = await put(w, 'manager', { accountId: a2, mapVersion: 1 });
+    expect([remap.status, remap.body], remap.text).toEqual([200, { mapId: first.body.mapId, mapVersion: 2 }]);
+    expect(refusal(await put(w, 'manager', { accountId: a1, mapVersion: 1 }))).toEqual(refused(409, 'stale'));
+    expect(one(db, `SELECT account_id FROM public.provider_category_map WHERE id = '${first.body.mapId}'`)).toBe(a2);
+    const cleared = await put(w, 'manager', { accountId: null, mapVersion: 2 });
+    expect([cleared.status, cleared.body], cleared.text).toEqual([200, {}]);
+    expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
+  });
+  it.each([['a group root', 'income'], ['Suspense\'s parent, the assets root', 'assets'], ['st_gain', 'st_gain']])('mapping to %s (not postable) is refused and writes nothing', async (_l, key) => {
+    const w = await world(db);
+    const a = await put(w, 'manager', { accountId: acct(db, w.e, key).id });
+    expect(a.status, a.text).toBeGreaterThanOrEqual(400); // the ruling names no code for this refusal (reported); a 4xx and no row is what is pinned
+    expect(a.status).toBeLessThan(500);
+    expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
+  });
+  it('an unknown key in the body is 400 invalid (strict); an account of another entity writes nothing', async () => {
+    const w = await world(db);
+    const other = await world(db);
+    expect(refusal(await put(w, 'manager', { accountId: await cat(w), extra: { surprise: 1 } }))).toEqual(refused(400, 'invalid'));
+    const foreign = await put(w, 'manager', { accountId: group(other, 'living_expense').id });
+    expect(foreign.status).toBeGreaterThanOrEqual(400);
+    expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
+  });
+  // S21 end to end: the route's mapping leaves no bank text in the audit log.
+  it('map, remap and clear through the route leave no category text in audit_event', async () => {
+    const w = await world(db);
+    const a1 = await cat(w, 'One'), a2 = await cat(w, 'Two');
+    const first = await put(w, 'manager', { accountId: a1, providerCategory: 'CANARY_CLINIC_5521' });
+    await put(w, 'manager', { accountId: a2, providerCategory: 'CANARY_CLINIC_5521', mapVersion: first.body.mapVersion });
+    await put(w, 'manager', { accountId: null, providerCategory: 'CANARY_CLINIC_5521', mapVersion: 2 });
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}' AND kind LIKE 'provider_category.%'`)).toBe(3);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}' AND payload::text LIKE '%CANARY%'`)).toBe(0);
+  });
+});
