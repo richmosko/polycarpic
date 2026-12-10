@@ -18,18 +18,24 @@ async function rows() {
   return out;
 }
 
-describe('persona 1 carries a category per row', () => {
+const kindOf = (r: { payload: unknown }) => (r.payload as { kind: string }).kind;
+const SPEND = ['salary', 'recurring', 'purchase', 'one-off'];
+describe('persona 1 carries a category on each spend, recurring and one-off row, and none on a transfer or a card payment', () => {
   // Mutants: no category emitted (the suggestion order has nothing to read); a lower-case or free-text category; empty strings.
-  it('every row has an aggregator-style upper-case code, 1 to 100 characters', async () => {
+  it('every spend row has an aggregator-style upper-case code, 1 to 100 characters; transfers and card payments have none', async () => {
     const all = await rows();
     expect(all.length).toBeGreaterThan(0);
-    for (const r of all) expect(r.providerCategory, `${r.payee} ${r.postedDate}`).toMatch(/^[A-Z][A-Z0-9_]{0,99}$/);
+    const spend = all.filter((r) => SPEND.includes(kindOf(r)));
+    const other = all.filter((r) => !SPEND.includes(kindOf(r)));
+    expect(spend.length, 'control: spend rows exist').toBeGreaterThan(0);
+    expect(other.length, 'control: transfer rows exist').toBeGreaterThan(0);
+    for (const r of spend) expect(r.providerCategory, `${r.payee} ${r.postedDate}`).toMatch(/^[A-Z][A-Z0-9_]{0,99}$/);
+    for (const r of other) expect(r.providerCategory ?? null, `${kindOf(r)} ${r.payee}`).toBeNull();
   });
   // Mutant: a category that changes between occurrences of the same persona id (one per persona id).
   it('the same payee always carries the same category', async () => {
     const byPayee = new Map<string, Set<string>>();
-    for (const r of await rows()) expect(r.providerCategory, r.payee).toBeTruthy();
-    for (const r of await rows()) byPayee.set(r.payee, (byPayee.get(r.payee) ?? new Set()).add(r.providerCategory!));
+    for (const r of (await rows()).filter((x) => SPEND.includes(kindOf(x)))) byPayee.set(r.payee, (byPayee.get(r.payee) ?? new Set()).add(r.providerCategory!));
     expect(byPayee.size).toBeGreaterThan(1);
     for (const [payee, set] of byPayee) expect([payee, set.size]).toEqual([payee, 1]);
   });
@@ -39,13 +45,20 @@ describe('persona 1 carries a category per row', () => {
   });
 });
 
-describe('the fake source carries none', () => {
-  it('no fake row has a providerCategory', async () => {
+describe('the fake source carries a category, except its twin rows (ruling §7)', () => {
+  // Mutants: the fake emits none; a twin row carries one; a non-twin row lacks one.
+  it('every non-twin row has an aggregator-style upper-case code and every twin row (payload kind twin) has none', async () => {
     const a = fakeAdapter(opener);
     const accounts = await a.listAccounts(SEALED);
-    let seen = 0;
-    for (const acct of accounts) for (const r of await a.fetchTransactions(SEALED, acct.ref, YEAR)) { seen++; expect(r.providerCategory ?? null).toBeNull(); }
-    expect(seen).toBeGreaterThan(0);
+    let plain = 0, twins = 0;
+    for (const acct of accounts) {
+      for (const r of await a.fetchTransactions(SEALED, acct.ref, YEAR)) {
+        if ((r.payload as { kind?: string } | null)?.kind === 'twin') { twins++; expect(r.providerCategory ?? null, `twin ${r.payee}`).toBeNull(); }
+        else { plain++; expect(r.providerCategory, r.payee).toMatch(/^[A-Z][A-Z0-9_]{0,99}$/); }
+      }
+    }
+    expect(plain, 'control: non-twin rows exist').toBeGreaterThan(0);
+    expect(twins, 'control: twin rows exist').toBeGreaterThan(0);
   });
 });
 
