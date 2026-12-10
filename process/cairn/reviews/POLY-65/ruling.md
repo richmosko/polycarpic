@@ -249,7 +249,7 @@ This closes the lead's call (a) in the database, not only in the app.
 
 **(c) The General Ledger subnav.** frontend-lead (POLY-65e) builds the General Ledger subnav shell in this loop, holding Categories and Bank categories, on the page that is an EmptyState today. The General Ledger screens issue later adds its tabs to the same shell.
 
-## Addendum 2: numbering under a group (replaces §2's group bullets)
+## Addendum 2: numbering under a group (replaces §2's group bullets), and seceng's P1–P7 and the §8 answer
 
 **Level 1: a category directly under a group root `N000`.**
 - It takes a multiple of 50 from `N050` to `N950`: 19 clean numbers. The template uses up to 12 of them; the rest are for parents a user adds later.
@@ -276,3 +276,31 @@ This closes the lead's call (a) in the database, not only in the app.
 - The 50-step for level 1, its wrap to the lowest free and its suffix fallback.
 - The next free child up to `P+49`, its wrap and its suffix fallback.
 - Text order equals tree order, over a generated tree with 19 full level-1 parents, each holding 49 children and suffix children.
+
+**Security conditions adopted** (lead's pick; `security-conditions.md` @ 74c5de5e). Where a point here differs from the body of this ruling, this addendum wins.
+- **P1, postability in the database (replaces "No DB-level postability check" in §6).** There are two checks.
+  - **Imported entries:** `app.check_import_entry` refuses any non-custodial line whose account fails the §6 predicate.
+  - **Every journal line:** a new `journal_line_12_postable` (BEFORE INSERT, definer, `ENABLE ALWAYS`) refuses a line whose account's `system_key` is set and not in (`suspense`, `cash_in_transit`, `opening_balance_equity`, `st_gain`, `lt_gain`).
+  - **Exemption:** lines of an entry with `reverses_entry_id` set are exempt from this second check. `journal_entry_30_mirror` already holds them to the original's accounts, and without the exemption an entry already posted to the old `4000` root, or to `legacy_expenses`, could never be corrected.
+  - **Refusal:** 23514, `journal line posts to account %, which takes no postings`.
+- **P2, one cleaner.** `packages/posting/src/text.ts` and its test move to `@poly/import`, and `@poly/posting` re-exports them. The DB CHECK and the cleaner list the same code points, pinned by a test (S14).
+- **P3, no re-parenting.** `REVOKE UPDATE (parent_id) ON public.ledger_account FROM poly_app`; `poly_app` keeps `UPDATE (name)`. The §4 widening of `ledger_account_40_parent_lock` stays as the second line of defence.
+- **P4, the seeding role.**
+  - Widen `poly_journal`'s SELECT on `ledger_account` by `(parent_id, system_key, tax_tag)` and nothing more, and give it INSERT on `system_key`.
+  - `app.seed_chart` and `app.apply_chart_template` insert one depth level per statement.
+  - The shape walk fails closed: a parent it cannot see refuses the row.
+- **P5, messages.** A tag in the wrong group is 23514 `ledger account % tax tag % does not belong to its group`. Every `poly_app` branch refusal is 42501 with the row policy's text (S7).
+  - **The number form joins that branch,** written for Addendum 2 (S7 was written before it):
+    - under a group root `N000`: a multiple of 50 from `N050` to `N950`, or `N000-NNN`;
+    - under a level-1 `P`: `P+1` to `P+49`, or `P-NNN`;
+    - deeper: `P-NNN`.
+- **P6, account names.** `ledger_account_name_text_check` is added `NOT VALID`, with the character class of `draft_memo_text_check` (0039). `custodialText` in `apps/web/src/lib/api/schemas.ts` is aligned to the same class.
+- **P7, the worker.** `poly_worker` gets no grant on `tax_tag`.
+- **§8 answer: no bank text in the audit log.**
+  - `provider_category_map` gains `id uuid` as its primary key, with `(entity_id, provider, provider_category)` unique, and a cap of 500 rows per entity (23514).
+  - The audit payloads are exactly those of S21:
+    - `provider_category.mapped`: `{ map_id, provider, old_account_id, new_account_id }`;
+    - `provider_category.cleared`: `{ map_id, provider, old_account_id }`;
+    - `category.created`: `{ account_id, parent_id, tax_tag }`;
+    - `category.renamed`: `{ account_id }`.
+- **The rest of the conditions (S1–S23)** bind the build as written: migration atomicity and the FORCE window, the widened postcondition, the definer allowlist, the grants table, 404 answers, and the permission-matrix probe rewrite. Their tests join §10.
