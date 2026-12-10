@@ -1,0 +1,57 @@
+// POLY-65f test seam: the chart by system_key (ruling §1, §2). Numbers are never pinned here except where the ruling
+// writes them (BASE_NUMBERS); every other test finds an account through acct()/numberOf() or createCategory().
+import { must } from './pg';
+import { scratchEntity, type LedgerFx, type Tx } from './ledger';
+
+/** The 17 base rows of a new entity (ruling §5 `base`), key -> [number, parent key]. Numbers are the ruling's map (§3), the only literals. */
+export const BASE_NUMBERS: Readonly<Record<string, [string, string | null]>> = {
+  assets: ['1000', null], cash: ['1100', 'assets'], fixed_income: ['1200', 'assets'], marketable: ['1300', 'assets'],
+  alternative: ['1400', 'assets'], cash_in_transit: ['1500', 'assets'], suspense: ['1900', 'assets'],
+  liabilities: ['2000', null], credit_cards: ['2100', 'liabilities'], equity: ['3000', null], opening_balance_equity: ['3100', 'equity'],
+  income: ['4000', null], st_gain: ['4100', 'income'], lt_gain: ['4200', 'income'],
+  investment_expense: ['5000', null], deductible_expense: ['6000', null], living_expense: ['7000', null],
+};
+export const GROUP_KEYS = ['income', 'investment_expense', 'deductible_expense', 'living_expense'] as const;
+/** Keys that take no posting from a product path (ruling §6, Addendum 2 P1): the roots, the groups, the custodial parents. */
+export const SYSTEM_KEYS = Object.keys(BASE_NUMBERS);
+
+export type Acct = { id: string; number: string; name: string; parentId: string | null; taxTag: string | null };
+
+/** Superuser: the entity's account with this system_key. Fails the test (not a null) when there is none. */
+export function acct(db: string, entity: string, key: string): Acct {
+  const r = must(`SELECT id, number, name, coalesce(parent_id::text, ''), coalesce(tax_tag, '') FROM public.ledger_account
+    WHERE entity_id = '${entity}' AND system_key = '${key}'`, db).rows;
+  if (r.length !== 1) throw new Error(`entity ${entity} holds ${r.length} accounts with system_key ${key}, expected 1`);
+  const [id, number, name, parentId, taxTag] = r[0]!;
+  return { id: id!, number: number!, name: name!, parentId: parentId || null, taxTag: taxTag || null };
+}
+export const numberOf = (db: string, entity: string, key: string): string => acct(db, entity, key).number;
+
+/** Superuser: [number, name, tax_tag, parent number] of every account under (any depth) or at `key`, by number as text (C collation). */
+export function subtree(db: string, entity: string, key: string): string[][] {
+  return must(`WITH RECURSIVE t AS (SELECT * FROM public.ledger_account WHERE entity_id = '${entity}' AND system_key = '${key}'
+      UNION ALL SELECT a.* FROM public.ledger_account a JOIN t ON a.parent_id = t.id AND a.entity_id = t.entity_id)
+    SELECT t.number, t.name, coalesce(t.tax_tag, ''), coalesce(p.number, '') FROM t LEFT JOIN public.ledger_account p ON p.id = t.parent_id
+    ORDER BY t.number COLLATE "C"`, db).rows as string[][];
+}
+
+/** A scratch entity of the given entity_type.system_key ('person', 'household', 'trust', 'business', 'holding'), made through poly_app as owner. */
+let typedN = 0;
+export async function entityOfType(f: LedgerFx, owner: string, systemKey: string): Promise<string> {
+  if (systemKey === 'business') return scratchEntity(f, owner);
+  const name = `qa-chart-${systemKey}-${++typedN}`;
+  return f.tenant(owner, async (tx) => {
+    await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = $1), $2, $3)`,
+      [systemKey, name, systemKey === 'business' ? 'business_c_corp' : 'individual']);
+    return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
+  });
+}
+
+/**
+ * A category made through the product path: `createCategory` of @poly/ledger (ruling §8 POST …/categories; signature the seam
+ * asks backend-65 for: createCategory(tx, entityId, { parentId, name, taxTag }) -> { id, number }, refusals as LedgerInputError codes).
+ */
+export async function createCategory(tx: Tx, entity: string, i: { parentId: string; name: string; taxTag: string }): Promise<{ id: string; number: string }> {
+  const m: any = await import('../../../packages/ledger/src/index.ts');
+  return m.createCategory(tx, entity, i);
+}
