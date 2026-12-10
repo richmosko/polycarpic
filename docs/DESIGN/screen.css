@@ -3082,7 +3082,7 @@ ol.backup-codes { margin-top: 0; }
 .cat-row { display: grid; grid-template-columns: 10ch minmax(0, 1fr) minmax(160px, 260px) 148px; align-items: center; gap: 12px; min-height: 44px; padding: 6px 16px 6px 24px; border-top: 1px solid var(--border); font-size: 14px; }
 .cat-row:first-child { border-top: none; }
 .cat-head { min-height: 36px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
-.cat-num { color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cat-num { color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; justify-self: start; }
 .cat-name { min-width: 0; overflow-wrap: anywhere; }
 .cat-group { background: var(--muted); }
 .cat-group .cat-name { font-family: var(--font-heading); font-weight: 600; }
@@ -3115,6 +3115,7 @@ ol.backup-codes { margin-top: 0; }
 .cat-dialog .tag-choice { margin-bottom: 0; }
 .cat-dialog .tag-choice-lead { margin: 0 0 8px; }
 .cat-dialog .cat-fixed-note { margin: 0 0 10px; font-size: 13px; }
+.cat-dialog .tag-category-note { margin: 0 0 8px; }
 .cat-dialog .cat-fixed-note strong { font-weight: 600; }
 .tag-only { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .tag-only .card-title { font-size: 15px; margin: 0; }
@@ -3131,7 +3132,7 @@ ol.backup-codes { margin-top: 0; }
 .select.combo.is-placeholder .combo-value { color: var(--muted-foreground); }
 .select.combo[aria-invalid="true"] { border-color: var(--destructive); }
 .combo-chev { flex: none; color: var(--muted-foreground); }
-.combo-num { flex: none; min-width: 5ch; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.combo-num { flex: none; min-width: 9ch; text-align: left; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
 .combo-value .combo-opt-path { color: var(--muted-foreground); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .combo-pop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; padding: 8px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); }
 .field .combo-pop { top: 68px; }
