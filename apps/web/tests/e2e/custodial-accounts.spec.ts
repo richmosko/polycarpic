@@ -9,7 +9,7 @@ const rx = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // a figure 
 const state = (who: 'owner' | 'viewer') => ({ storageState: `tests/e2e/.auth/cus-${who}.json` });
 const ids = () => seed<SeededCustodial>('custodial.json');
 const PRICES = 'Prices are not available yet, so market value and Unrealized show only for accounts that hold cash alone.';
-const EMPTY_OWNER = 'Adding accounts from this page is not set up yet.';
+const EMPTY_OWNER = 'Add the first with New account.'; // POLY-192: the owner's empty card points at the control
 const EMPTY_VIEWER = 'An owner or manager of this entity adds them.';
 
 async function open(page: Page, entity: string, cookie?: string): Promise<void> {
@@ -28,17 +28,16 @@ async function expectNoActions(page: Page, where: string): Promise<void> {
 test.describe('#empty and #empty-viewer', () => {
   test.describe('an owner', () => {
     test.use(state('owner'));
-    test('sees the title and the empty card ending "not set up yet", with no create control  [red if: the paragraph differs or a create control is drawn]', async ({ page }) => {
+    test('sees the title and the empty card ending "Add the first with New account."  [red if: the paragraph differs]', async ({ page }) => {
       await open(page, ids().empty);
       await expect(page.getByRole('heading', { name: 'All custodial accounts' })).toBeVisible();
       await expect(page.getByText(EMPTY_OWNER)).toBeVisible();
       await expect(page.getByText(EMPTY_VIEWER)).toHaveCount(0);
-      await expectNoActions(page, 'owner, empty');
     });
     test('an entity holding only a tax authority reads as empty  [red if: tax authorities count toward the page]', async ({ page }) => {
       await open(page, ids().taxOnly);
       await expect(page.getByText(EMPTY_OWNER)).toBeVisible();
-      await expect(page.getByText('IRS')).toHaveCount(0);
+      await expect(page.getByText('IRS', { exact: true })).toHaveCount(0);
     });
   });
   test.describe('a viewer', () => {
@@ -64,7 +63,7 @@ for (const who of ['owner', 'viewer'] as const) {
       await expect(totals.getByText(PRICES)).toBeVisible();
       await expect(totals.getByText(new RegExp(`Owed on credit cards\\s*${rx(FIGURES.owed)}`))).toBeVisible();
       await expect(totals.getByText(new RegExp(`net book value\\s*${rx(FIGURES.net)}`))).toBeVisible();
-      await expectNoActions(page, `${who}, full`);
+      if (who === 'viewer') await expectNoActions(page, 'viewer, full'); // the owner has New account (POLY-192)
     });
 
     test('by institution (the default): groups by book value, a group holding non-cash shows a dash for market, a cash-only group keeps it, the card nets into its group  [red if: sorted by name, market shown for the brokerage, or the card dropped from its group]', async ({ page }) => {

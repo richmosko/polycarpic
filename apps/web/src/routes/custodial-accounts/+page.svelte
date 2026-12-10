@@ -3,7 +3,10 @@
   import AccountCard from '../../lib/custodial/AccountCard.svelte';
   import { countOf, figure, owedLine } from '../../lib/custodial/display';
   import Fig from '../../lib/custodial/Fig.svelte';
+  import { CREATE_COPY } from '../../lib/custodial/create';
   import { writeGroupBy, type GroupBy } from '../../lib/custodial/group-by';
+  import NewAccountDialog from '../../lib/custodial/NewAccountDialog.svelte';
+  import Icon from '../../lib/shell/Icon.svelte';
 
   let { data } = $props();
   // The cookie chose the first render; a click changes the view at once and writes the cookie for the next load (per device).
@@ -15,12 +18,40 @@
     writeGroupBy(next);
   };
   const t = $derived(data.totals);
+  let creating = $state(false);
+  let added = $state<string | null>(null);
+  let opener = $state<HTMLElement | null>(null);
   const owed = $derived(t.owed === null ? null : owedLine(t.owed, t.net, t.netOf));
 </script>
 
 <svelte:head><title>Custodial Accounts · Polycarpic</title></svelte:head>
 
 <SectionNav />
+
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <p class="text-muted-foreground m-0 text-[13px]">{CREATE_COPY.intro}</p>
+  {#if data.canManage}
+    <button
+      type="button"
+      bind:this={opener}
+      aria-haspopup="dialog"
+      onclick={() => (creating = true)}
+      class="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none max-md:min-h-11 max-md:w-full"
+      ><Icon name="plus" class="size-4" />{CREATE_COPY.open}</button
+    >
+  {/if}
+</div>
+
+{#if creating && data.entityId}
+  <NewAccountDialog entity={{ id: data.entityId, name: data.entity?.name ?? 'this entity' }} returnFocus={() => opener} onadded={(n) => (added = n)} onclose={() => (creating = false)} />
+{/if}
+{#if added}
+  <div role="status" class="bg-card text-card-foreground border-border fixed right-4 bottom-4 z-30 flex max-w-sm items-start gap-3 rounded-lg border px-4 py-3 text-[13px] shadow-lg">
+    <Icon name="check" class="mt-0.5 size-4 shrink-0" />
+    <span>{CREATE_COPY.added(added)} <a href="/custodial-accounts/connections" class="underline underline-offset-2">{CREATE_COPY.openConnections}</a></span>
+    <button type="button" aria-label="Dismiss" onclick={() => (added = null)} class="focus-visible:ring-ring -m-1 rounded-sm p-1 focus-visible:ring-2 focus-visible:outline-none"><Icon name="x" class="size-4" /></button>
+  </div>
+{/if}
 
 <div class="flex flex-col gap-0">
   <section class="bg-card text-card-foreground border-border rounded-lg border p-6 shadow-xs" aria-labelledby="custodial-totals">
@@ -31,7 +62,7 @@
     {#if t.count === 0}
       <p class="text-muted-foreground py-2 text-[13px]">
         No custodial accounts yet. Each bank, brokerage or credit card account this entity holds gets its own card here, with its book value and cash.
-        {data.canManage ? 'Adding accounts from this page is not set up yet.' : 'An owner or manager of this entity adds them.'}
+        {data.canManage ? 'Add the first with New account.' : 'An owner or manager of this entity adds them.'}
       </p>
     {:else}
       <div class="mt-3.5 grid grid-cols-2 gap-4 min-[1101px]:grid-cols-4">

@@ -51,3 +51,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/213. Awaiting Validate. 
 ### @team-lead — 2026-12-09
 
 Validate passed (CI run 48436539414 green on 43f9acf5, 14 jobs; both build reviews at 0 blocking); merging via PR #213 on the Principal's word. Closing. The Principal installed the ops bundle and ran `init-keyring --staging` before the merge: `status` on the box shows `OK keypair staging k1`. The seventh criterion, the staging check of ruling §10, is run after the deploy and recorded here.
+
+### @team-lead — 2026-12-09
+
+Staging check, the lead's read-only parts (ruling §10), 2026-12-10 01:18Z on a12c520: deploy green, 49 migrations; worker `credential_keyring.state` ok k1 then `credential_keys.published` published 1, retired 0, replaced "", flagged 0, restored 0 at info; `app.credential_public_key` holds one row `k1|`; `list-secrets --staging` 18 set; the public key appears 0 times in the worker's and web's logs; `status` OK keypair staging k1. The Principal's page check: New connection → Persona 1 → MFA step-up passes to step 2 (the POLY-194 defect is gone). Mapping could not be done: staging had no custodial account and no control made one; POLY-192 adds it and the rest of the check follows its deploy.

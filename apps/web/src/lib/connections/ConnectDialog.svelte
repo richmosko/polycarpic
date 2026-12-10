@@ -7,7 +7,7 @@
   import Icon from '../shell/Icon.svelte';
   import { linkConnection, needsStepUp, type Linked } from './api';
   import { saveChoices, skipAll } from './map-requests';
-  import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, defaultTarget, groupLabel, groupOrder, linkErrorOf, markOf, MAP_HELP_LEAD, MAP_HELP_TAIL, stepUpAction, type ConnectError } from './copy';
+  import { CONNECT_ERRORS, CONNECT_LEAD, SAVE_FAILED, CONNECT_MFA, defaultTarget, groupLabel, groupOrder, linkErrorOf, markOf, MAP_HELP_LEAD, MAP_HELP_TAIL, noCustodialTitle, NO_CUSTODIAL_LINK, NO_CUSTODIAL_MAP_1, NO_CUSTODIAL_MAP_2_LEAD, NO_CUSTODIAL_MAP_2_TAIL, stepUpAction, type ConnectError } from './copy';
   import Frame from './Frame.svelte';
   import MapRows from './MapRows.svelte';
   import type { Provider, Target } from './types';
@@ -206,8 +206,20 @@
       </div>
     {:else if step === 'map' && linked}
       <p class="text-muted-foreground mb-3 text-[13px]">Connected to {provider?.name}. It shared {linked.accounts.length} {linked.accounts.length === 1 ? 'account' : 'accounts'}.</p>
+      {#if targets.length === 0}
+        <div role="note" class="border-border mb-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
+          <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
+          <div>
+            <p class="m-0 font-semibold">{noCustodialTitle(entityName)}</p>
+            <p class="text-muted-foreground m-0">{NO_CUSTODIAL_MAP_1}</p>
+            <p class="text-muted-foreground m-0 mt-2">{NO_CUSTODIAL_MAP_2_LEAD}<a href="/custodial-accounts" class="text-foreground underline underline-offset-2">{NO_CUSTODIAL_LINK}</a>{NO_CUSTODIAL_MAP_2_TAIL}</p>
+          </div>
+        </div>
+      {/if}
       <MapRows provider={provider?.name ?? ''} entity={entityName} accounts={linked.accounts} {targets} bind:choice disabled={saving} />
-      <p class="text-muted-foreground mt-3 text-[13px]">{MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
+      {#if targets.length > 0}
+        <p class="text-muted-foreground mt-3 text-[13px]">{MAP_HELP_LEAD}<strong class="text-foreground font-semibold">Not tracked</strong>{MAP_HELP_TAIL}</p>
+      {/if}
       {#if saveError}
         <div role="alert" class="border-border mt-3 flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px]">
           <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
@@ -234,8 +246,12 @@
         <button type="button" aria-disabled="true" class="{btnMain} opacity-50">Save</button>
       {:else if step === 'map'}
         <span class="text-muted-foreground mr-auto text-[13px]">{trackedCount} of {linked?.accounts.length} tracked</span>
-        <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => void skip()}>Skip for now</button>
-        <button type="button" class={btnMain} aria-disabled={saving ? 'true' : undefined} onclick={save}>Save</button>
+        {#if targets.length === 0}
+          <button type="button" class={btnMain} aria-disabled={saving ? 'true' : undefined} onclick={() => void skip()}>Done</button>
+        {:else}
+          <button type="button" class={btnText} aria-disabled={saving ? 'true' : undefined} onclick={() => void skip()}>Skip for now</button>
+          <button type="button" class={btnMain} aria-disabled={saving ? 'true' : undefined} onclick={save}>Save</button>
+        {/if}
       {:else if step === 'none'}
         <button type="button" class={btnText} onclick={onclose}>Close</button>
         <button

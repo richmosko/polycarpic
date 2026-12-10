@@ -5,7 +5,7 @@
   import { btnGhost, card, result, resultBody, resultTitle, tone } from '../export/styles';
   // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
   const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
-  import { countLine, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
+  import { countLine, noCustodialCardLead, NO_CUSTODIAL_CARD_ACT, NO_CUSTODIAL_CARD_ACT_TAIL, NO_CUSTODIAL_CARD_VIEWER_LEAD, NO_CUSTODIAL_LINK, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
   import type { Connection, Target } from './types';
 
   let {
@@ -55,6 +55,8 @@
   const unmappedCount = $derived(c.accounts.filter((a) => a.tracked && a.custodialAccountId === null).length);
   // An Unlinking or Unlinked card is a record, not something to act on (DESIGN `#unlinked`): no tracked count, no caution, no note.
   const readOnly = $derived(c.state !== 'linked');
+  // With no custodial account in the entity the generic unmapped note is replaced by one that says why and where to add them (POLY-192).
+  const noTargets = $derived(targets.length === 0 && c.state === 'linked' && c.accounts.length > 0);
   const canChange = $derived(canMap && c.state === 'linked' && c.accounts.length > 0);
 </script>
 
@@ -125,7 +127,11 @@
       </li>
     {/each}
   </ul>
-  {#if unmappedCount > 0 && c.state === 'linked'}
+  {#if noTargets}
+    <p class="text-muted-foreground m-0 mt-2.5 flex items-start gap-1.5 text-[13px]" data-testid="no-custodial-note">
+      <Icon name="alert" class="text-warning mt-0.5 size-3.5 shrink-0" /><span><strong class="text-foreground font-semibold">{noCustodialCardLead(entityName, c.providerName)}</strong>{canChange ? NO_CUSTODIAL_CARD_ACT : NO_CUSTODIAL_CARD_VIEWER_LEAD}<a class={link} href="/custodial-accounts">{NO_CUSTODIAL_LINK}</a>{canChange ? NO_CUSTODIAL_CARD_ACT_TAIL : '.'}</span>
+    </p>
+  {:else if unmappedCount > 0 && c.state === 'linked'}
     <p class="text-muted-foreground m-0 mt-2.5 flex items-start gap-1.5 text-[13px]" data-testid="unmapped-note">
       <Icon name="alert" class="text-warning mt-0.5 size-3.5 shrink-0" /><span><strong class="text-foreground font-semibold">{unmappedHead(unmappedCount)}</strong>{UNMAPPED_REST}{#if canChange}{UNMAPPED_ACT}{/if}</span>
     </p>
