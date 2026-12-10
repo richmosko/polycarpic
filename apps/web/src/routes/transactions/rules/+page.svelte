@@ -1,0 +1,54 @@
+<script lang="ts">
+  import type { PickerItem } from '../../../lib/categories/CategoryPicker.svelte';
+  import BankView from '../../../lib/categories/BankView.svelte';
+  import type { BankList } from '../../../lib/categories/bank';
+  import { GROUP_NAMES } from '../../../lib/categories/copy';
+  import { TXN_SECTIONS } from '../../../lib/categories/sections';
+  import SectionNav from '../../../lib/connections/SectionNav.svelte';
+  import EmptyState from '../../../lib/shell/EmptyState.svelte';
+  import type { ChartTree } from '@poly/ledger/chart';
+
+  let { data } = $props();
+
+  // The read is streamed; after a save the page keeps what is on screen until the new read arrives, and a row is redrawn from it (the stale case too).
+  let shown = $state.raw<{ entityId: string; list: BankList; accounts: PickerItem[] } | null>(null);
+  let failedFor = $state<string | null>(null);
+
+  /** The categories a mapping may point at: postable categories, by name, with the group they sit in. */
+  function pickable(chart: ChartTree): PickerItem[] {
+    return chart.accounts
+      .filter((a) => a.postable && a.group !== null && a.taxTag !== null)
+      .map((a) => ({ id: a.id, number: a.number, name: a.name, path: GROUP_NAMES[a.group!], tag: a.taxTag }));
+  }
+  $effect(() => {
+    const { bank, entityId } = data;
+    if (!bank || !entityId) return;
+    bank.then(
+      (b) => {
+        if (bank !== data.bank) return;
+        shown = { entityId, list: b.list, accounts: pickable(b.chart) };
+        failedFor = null;
+      },
+      () => {
+        if (bank === data.bank) failedFor = entityId;
+      },
+    );
+  });
+  const current = $derived(shown && shown.entityId === data.entityId ? shown : null);
+</script>
+
+<svelte:head><title>Rules · Polycarpic</title></svelte:head>
+
+<SectionNav label="Transactions" sections={TXN_SECTIONS} />
+
+{#if !data.entityId}
+  <EmptyState title="Rules" />
+{:else}
+  {#key data.entityId}
+    {#if failedFor === data.entityId}
+      <p role="alert" class="text-sm"><strong>Couldn’t load the bank categories.</strong> Nothing was changed. Reload the page to try again.</p>
+    {:else}
+      <BankView list={current?.list ?? null} entity={{ id: data.entityId, name: data.entityName }} accounts={current?.accounts ?? []} />
+    {/if}
+  {/key}
+{/if}

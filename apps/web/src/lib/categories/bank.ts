@@ -1,14 +1,16 @@
 // Bank categories (ruling Addendum 4 (B)): the wire shapes and the one PUT. Browser-safe. Bank-supplied text is plain text only, never markup.
-import type { ProviderCategoryItem, ProviderCategoryList } from '@poly/ledger/chart';
+import type { ProviderCategoryAccount, ProviderCategoryItem } from '@poly/ledger/chart';
 
-export type BankItem = ProviderCategoryItem;
-export type BankList = ProviderCategoryList;
+/** The wire item; a mapping whose account no longer takes postings comes with no account, and reads as Not mapped (the version is still the one to send). */
+export type BankItem = Omit<ProviderCategoryItem, 'map'> & { map: { mapId: string; mapVersion: number; account: ProviderCategoryAccount | null } | null };
+export type BankList = { items: BankItem[]; canEdit: boolean };
 
 export type MapAnswer =
   | { kind: 'saved'; mapId: string; mapVersion: number }
   | { kind: 'cleared' }
   | { kind: 'stale' }
   | { kind: 'cap' }
+  | { kind: 'bad_account' }
   | { kind: 'sign-in' }
   | { kind: 'refused' }
   | { kind: 'failed'; noAnswer: boolean };
@@ -31,6 +33,7 @@ export async function putMapping(
     if (r.status === 401) return { kind: 'sign-in' };
     if (r.status === 404) return { kind: 'refused' };
     if (r.status === 409 && rec.code === 'stale') return { kind: 'stale' };
+    if (r.status === 422 && rec.code === 'bad_account') return { kind: 'bad_account' };
     if (rec.code === 'range_full' || rec.code === 'cap') return { kind: 'cap' };
     return { kind: 'failed', noAnswer: false };
   } catch {

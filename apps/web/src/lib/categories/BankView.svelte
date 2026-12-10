@@ -11,7 +11,7 @@
   let { list, entity, accounts }: { list: BankList | null; entity: { id: string; name: string }; accounts: PickerItem[] } = $props();
 
   type Row = { saved?: boolean; stale?: boolean; failed?: boolean; noAnswer?: boolean; busy?: boolean };
-  const was = (it: BankItem) => (it.map ? `${it.map.account.number} ${accounts.find((a) => a.id === it.map?.account.id)?.name ?? ''}`.trim() : 'nothing');
+  const was = (it: BankItem) => (it.map?.account ? `${it.map.account.number} ${accounts.find((a) => a.id === it.map?.account?.id)?.name ?? ''}`.trim() : 'nothing');
   let state = $state<Record<string, Row>>({});
   const items = $derived(list ? [...list.items].sort((a, b) => a.providerCategory.localeCompare(b.providerCategory) || a.provider.localeCompare(b.provider)) : []);
   const mapped = $derived(items.filter((i) => i.map).length);
@@ -32,7 +32,7 @@
     } else if (a.kind === 'cap') state[k] = {};
     else state[k] = { failed: true, noAnswer: a.kind === 'failed' && a.noAnswer };
   }
-  const pickerFor = (it: BankItem) => it.map?.account.id ?? null;
+  const pickerFor = (it: BankItem) => it.map?.account?.id ?? null;
   const th = 'px-3 py-2 text-left font-medium';
 </script>
 
@@ -89,7 +89,7 @@
                   </div>
                   {#if s?.stale}<p role="status" class="text-muted-foreground mt-1 text-xs">{B.stale}</p>{/if}
                   {#if s?.failed}<p role="alert" class="text-destructive mt-1 text-xs">{s.noAnswer ? B.failedNoAnswer(was(it)) : B.failedError(was(it))}</p>{/if}
-                {:else if it.map}
+                {:else if it.map?.account}
                   <span class="font-mono text-muted-foreground">{it.map.account.number}</span> {it.map.account.path}
                 {:else}
                   <span class="text-muted-foreground">{B.notMapped}</span>
