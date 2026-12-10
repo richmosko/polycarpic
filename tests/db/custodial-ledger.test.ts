@@ -37,8 +37,8 @@ describe('poly_app grants on ledger_account (S0.5, S3)', () => {
     expect(cols('INSERT')).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']);
   });
   // Mutant: UPDATE widened (the whole freeze story rests on this staying (name, parent_id)).
-  it('UPDATE stays exactly (name, parent_id)', () => {
-    expect(cols('UPDATE')).toEqual(['name']);
+  it('UPDATE is exactly (inactive_at, name) (POLY-210 K3.1)', () => {
+    expect(cols('UPDATE')).toEqual(['inactive_at', 'name']); // POLY-210 K3.1
   });
 });
 

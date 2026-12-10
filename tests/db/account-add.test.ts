@@ -1,6 +1,6 @@
 // POLY-210g §10.3, §10.4 (names), §6: createAccount as poly_app, the product path of POST …/accounts. The server derives class, normal side, nature class
 // and number from the parent; the manager supplies parent, name and (under a group only) the tax tag. Passing cases first, then each code.
-// Red today: createAccount does not exist (the product still has createCategory only).
+// Red before the build: createAccount did not exist (the product had createCategory only).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, ledgerFixture, type LedgerFx } from './helpers/ledger';

@@ -99,9 +99,9 @@ export const IMPORT_GRANTS = [
 /** POLY-191 D29, seceng D4: the rule audit trigger is poly_govern's own function; EXECUTE is granted to no other role. */
 export const POSTING_GRANTS = [
   'poly_govern routine app.audit_rule_change() [EXECUTE]',
-  // POLY-65 S21: the audit functions of the bank-category map and of category create and rename
+  // POLY-65 S21: the audit functions of the bank-category map and of account create, rename, inactive and remove (POLY-210 K8)
   'poly_govern routine app.audit_provider_category_map() [EXECUTE]',
-  'poly_govern routine app.audit_category_change() [EXECUTE]',
+  'poly_govern routine app.audit_account_change() [EXECUTE]',
 ];
 
 /** POLY-109 (ruling §5.3): what 0042 adds to the three snapshotted roles. poly_verify's own reach is pinned in ledger-chain-grants.test.ts. */
