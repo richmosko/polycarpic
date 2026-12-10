@@ -20,13 +20,15 @@ export type SeededChart = {
   person: string; trust: string;
   mapped: { bank: string; number: string; name: string; waiting: number };
   unmapped: { bank: string; waiting: number };
+  /** A bank category kept for the rapid-save case (map, remap, clear, map again without a reload): never touched by another case. */
+  rapid: { bank: string };
   /** An account the owner may map to (a postable category) other than the mapped one: its number and name. */
   other: { number: string; name: string };
   /** A credit card with no liability account: its custodial name, and the raw row on it. */
   card: { name: string; payee: string };
   total: number;
 };
-export const BANK = { mapped: 'FOOD_AND_DRINK_GROCERIES', unmapped: 'TRAVEL_FLIGHTS' };
+export const BANK = { mapped: 'FOOD_AND_DRINK_GROCERIES', unmapped: 'TRAVEL_FLIGHTS', rapid: 'GENERAL_SERVICES_INSURANCE' };
 
 type Tenant = <T>(uid: string, fn: (tx: any) => Promise<T>) => Promise<T>;
 type Ledger = typeof import('@poly/ledger');
@@ -58,6 +60,7 @@ export async function seedChart(o: { db: string; must: Must; asUserSql: (uid: st
   raw(bankAcct, 'Farm Stand', '-12.00', BANK.mapped, 2);
   raw(bankAcct, 'Airline Co', '-240.00', BANK.unmapped, 3);
   raw(bankAcct, 'No Category Inc', '-9.99', null, 4);
+  raw(bankAcct, 'Cover Me Insurance', '-55.00', BANK.rapid, 6);
   raw(cardAcct, 'Card Merchant', '-12.00', null, 5);
 
   // the map: one postable category of the template (Groceries, under the living group) to the mapped bank category
@@ -69,6 +72,7 @@ export async function seedChart(o: { db: string; must: Must; asUserSql: (uid: st
     person, trust,
     mapped: { bank: BANK.mapped, number: mappedNumber, name: mappedName, waiting: 2 },
     unmapped: { bank: BANK.unmapped, waiting: 1 },
+    rapid: { bank: BANK.rapid },
     other: { number: otherNumber, name: otherName },
     card: { name: 'Chart Visa', payee: 'Card Merchant' },
     total: Number(one(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${person}'`)),

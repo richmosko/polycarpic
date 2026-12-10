@@ -20,7 +20,7 @@ async function open(page: Page, entity: string): Promise<void> {
 /** The statuses of one kind of call to the entity's API, collected as they happen. */
 const sent = (page: Page, entity: string, method: string, tail: string) => {
   const got: number[] = [];
-  page.on('response', (r) => { if (r.request().method() === method && new URL(r.url()).pathname === `/api/v1/entities/${entity}/${tail}`) got.push(r.status()); });
+  page.on('response', (r) => { if (r.request().method() === method && [`/api/v1/entities/${entity}/${tail}`].some((b) => new URL(r.url()).pathname === b || new URL(r.url()).pathname.startsWith(`${b}/`))) got.push(r.status()); });
   return got;
 };
 
@@ -44,6 +44,7 @@ test.describe('an owner reads and edits the chart', () => {
     await page.getByRole('button', { name: /^Add a category under 6000 / }).click();
     const d = SEL.dialog(page);
     await d.getByLabel(/^name/i).fill(NAME);
+    await d.getByRole('radio').first().check(); // the deductible group offers several treatments: the person picks one
     await d.getByRole('button', { name: /^add category$/i }).click();
     await expect.poll(() => posts).toEqual([201]);
     await expect(SEL.table(page).getByText(NAME, { exact: true })).toBeVisible();
@@ -55,7 +56,7 @@ test.describe('an owner reads and edits the chart', () => {
     const posts = sent(page, person, 'POST', 'categories');
     await page.getByRole('button', { name: /^Add a category under 7000 / }).click();
     const d = SEL.dialog(page);
-    await d.getByLabel(/^name/i).fill('Groceries');
+    await d.getByLabel(/^name/i).fill('Entertainment'); // a category already directly under 7000
     await d.getByRole('button', { name: /^add category$/i }).click();
     await expect.poll(() => posts).toEqual([409]);
     await expect(d).toBeVisible();
@@ -66,7 +67,7 @@ test.describe('an owner reads and edits the chart', () => {
     await open(page, person);
     const patches = sent(page, person, 'PATCH', 'categories');
     const NAME = `Renamed ${tag()}`;
-    await page.getByRole('button', { name: /^Rename 7255 / }).click();
+    await page.getByRole('button', { name: /^Rename 7265 / }).click();
     const d = SEL.dialog(page);
     await d.getByLabel(/^name/i).fill(NAME);
     await d.getByRole('button', { name: /^save name$/i }).click();

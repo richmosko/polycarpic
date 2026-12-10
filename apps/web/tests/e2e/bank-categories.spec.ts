@@ -34,9 +34,9 @@ test.describe('an owner reads and maps the bank categories', () => {
     await expect(page.getByRole('heading', { name: 'Bank categories' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Transactions' }).getByRole('link', { name: 'Rules' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('link', { name: 'Transactions', exact: true }).first()).toBeVisible();
-    const side = page.locator('nav a.nav-item[aria-current="page"]');
+    const side = page.getByRole('navigation', { name: 'Main' }).locator('a[aria-current="page"]');
     await expect(side).toHaveCount(1);
-    await expect(side).toHaveText(/Transactions/);
+    await expect(side).toHaveAttribute('aria-label', 'Transactions');
     const m = SEL.row(page, BANK(mapped.bank));
     await expect(m).toHaveCount(1);
     await expect(m).toContainText(`${mapped.waiting} waiting`);
@@ -99,7 +99,34 @@ test.describe('the blocked card on For review', () => {
     await expect(row.getByRole('checkbox')).toBeEnabled();
     await expect(row.getByRole('button', { name: /^Post/ })).toHaveCount(0);
     await row.getByRole('checkbox').check();
-    await page.getByRole('button', { name: /^Post \d+ entr/ }).click();
-    await expect(page.getByText(new RegExp(`${card.payee}.*liability account|liability account.*${card.payee}`)).first()).toBeVisible();
+    // nothing ready: the bulk Post offers no entry, and the caution line names this row with its reason
+    await expect(page.getByRole('button', { name: 'Post 0 entries' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('#bulk-note-ready')).toContainText(card.payee);
+    await expect(page.locator('#bulk-note-ready')).toContainText('liability account');
+  });
+});
+
+// frontend-65's fault 543c45d0: a quick second save of one row sent the old mapVersion and got a false 409 stale. The page now keeps the version each save
+// answered with. One row, no reload between steps. The database side (audit count, the last choice stored) is chart-routes' and chart-provider-category's.
+test.describe('saving one bank category several times without a reload', () => {
+  test.use(state('owner'));
+  test('map, remap, clear to Not mapped, map again: each save is a 200, no stale line appears, and the list ends on the last choice  [red if: a later save sends the old version and answers 409 stale]', async ({ page }) => {
+    const { person, rapid, other, mapped } = ids();
+    await open(page, person);
+    const sent = puts(page, person);
+    const pick = async (name: RegExp) => { await SEL.picker(page, rapid.bank).click(); await page.getByRole('option', { name }).click(); };
+    await pick(new RegExp(`${other.number}.*${other.name}`));
+    await pick(new RegExp(`${mapped.number}.*${mapped.name}`));
+    await pick(/^Not mapped/);
+    await pick(new RegExp(`${other.number}.*${other.name}`));
+    await expect.poll(() => sent.length).toBe(4);
+    await expect(page.getByText(/Changed by someone else a moment ago/)).toHaveCount(0);
+    expect(sent, 'no save was refused').toEqual([200, 200, 200, 200]);
+    await expect(SEL.picker(page, rapid.bank)).toContainText(other.name);
+    // the server's own list agrees with the last choice, read with the page's session
+    const list = await page.request.get(`${base}/api/v1/entities/${person}/provider-categories`);
+    expect(list.status()).toBe(200);
+    const item = (await list.json()).items.find((i: { providerCategory: string }) => i.providerCategory === rapid.bank);
+    expect(item.map.account.number).toBe(other.number);
   });
 });
