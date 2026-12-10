@@ -66,3 +66,7 @@ The Principal asked whether a closing-entries process would zero the income and 
 ### @team-lead — 2026-12-10
 
 Principal's decision, 2026-12-10 (inventory Q3): move and renumber are not built in POLY-210; the lead files them. In this loop a misplaced account is corrected by removing it (when unused) and adding it again.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q4): no tax tags outside income and expense accounts. An account's tax status (IRA, Roth, HSA) is a tax wrapper on the custodial account, filed with POLY-66.
