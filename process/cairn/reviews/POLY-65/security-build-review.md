@@ -106,3 +106,27 @@ Tests that plant their fault inside the test, with a passing twin, show it thems
 - **F4** (qa): the category and map write routes answer 429 at the limit.
 - **F5** (qa): a `matrix.test` canary showing that `noGrant` is enforced: a `noGrant` row probing a table the actor can SELECT reports a problem.
 - **F6** (seceng, at the verdict): fold §8 of the conditions into `docs/SECURITY/index.html`, with the §4.2.1 sentence above narrowed.
+
+## Two points from the architect's build review (7963f24f)
+
+**(1) PUT `…/provider-categories` without `mapVersion` overwrites or clears an existing map** (`packages/posting/src/bank-categories.ts`, `setBankCategory`: both the clear and the remap branch check the version only `if (i.mapVersion !== undefined)`).
+- **Not covered by my conditions.** S19 bounded the table and S27 the Post, but I set no condition on a write that omits the version, so this is a miss in my review, not only in the build.
+- **Harm, bounded.** Only a manager can do it, and the change is audited with the old and new account (S21). It changes a suggestion, never a posted line: S27 refuses a Post whose shown `mapVersion` no longer matches. So a silent remap cannot post to an account its poster never saw. This is a lost-update integrity defect, not an access breach. No Principal risk.
+- **The fix needs three things beyond "refuse as stale":**
+  - **M4 (backend).** When a row exists for the pair, `mapVersion` is required. Absent or different, both the remap and the clear answer `409 stale` and write nothing: no row change, no audit row, no write-sequence bump. `mapVersion` stays optional only for a first map of an unmapped pair. The existing `FOR UPDATE` read keeps this race-free for an existing row.
+  - **M5 (backend).** Two managers mapping the same unmapped pair at once: today the second INSERT fails with 23505 on the unique pair and answers 500. It must answer `409 stale`, mapped by SQLSTATE 23505 and that constraint's name only. Any other 23505 stays a 500.
+  - **Tests (qa):**
+    - the remap and the clear without `mapVersion` on a mapped pair each give 409 `stale`, with the row, `audit_event` and `entity_write_seq` unchanged;
+    - the passing cases: a first map without a version, and a remap and a clear with the right one;
+    - two concurrent first maps: one 200, one 409, and exactly one row.
+
+**(2) Untagged old children of 7990: the database and the app disagree.**
+- **Which side is stricter.** These rows were created under the old `5` before tags existed, so they are untagged, `system_key` null, expense.
+  - The app is stricter: `postableAccounts` requires a tag, so G2 refuses them.
+  - `check_import_entry`'s P1 branch requires `tax_tag IS NOT NULL` too, so the database also refuses them on an **imported** entry.
+  - Only `journal_line_12_postable` admits them: it refuses `system_key` accounts and nothing else (S12, by design).
+  - So the gap is: a non-imported line, from any inserter, on an untagged expense account.
+- **Can a posting reach one today by an app path?** No. The only posting path in `web` is the import Post (`packages/posting/src/write.ts` → `postEntry`). It is gated by G2 at the server and by `check_import_entry` at commit, and it is a manager line on an account from `postableAccounts`. There is no manual-entry, Split, Group or Correct route in `apps/web/src/routes` (searched at this sha). A reversal of an old entry on such an account is exempt by S24, and should be.
+- **Can it wait for POLY-210?** Yes, with one condition. POLY-210 brings manual entries and accounts anywhere. Its ruling must decide that an untagged account under a category group takes no postings at the database, for every inserter (or tag the old rows, or move them out of the groups). Its security review must check that before any manual-entry route ships.
+  - Whether such rows exist outside fixtures can be read on staging after the deploy: `SELECT count(*) FROM ledger_account a JOIN ledger_account p ON p.id = a.parent_id WHERE p.system_key = 'legacy_expenses' AND a.tax_tag IS NULL`. No product path made them, so I expect 0.
+  - No Principal risk now.
