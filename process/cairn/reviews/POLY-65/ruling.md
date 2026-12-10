@@ -547,3 +547,9 @@ Every field the designer listed (all accounts; class, number, name, parent; the 
 
 - §7 names a category for spend, recurring and one-off rows only, and is silent on transfers and card payments. A real feed sends one on them too (for example `TRANSFER_OUT`, `TRANSFER_IN`, `LOAN_PAYMENTS_CREDIT_CARD_PAYMENT`), so persona 1 models that: every transfer leg and card payment carries an upper-case transfer or payment code, one per persona id.
 - The build at 644a481f stands. qa's `persona-category.test.ts` changes to assert a code on those rows too, and fake.ts twin rows still carry none.
+
+## Addendum 11: the S36 plant for a missing base row
+
+- **A deleted base child (Suspense, old `19`, or Opening Balance Equity, old `31`) fails the run with 23514.** `apply_chart_template` re-adds the child under its template parent's fresh id, which is never inserted because that parent row already exists. The shape guard refuses it with `ledger account % parent is not visible`, and the run rolls back. That fail-closed path is the guard: the test asserts 23514, that text, and that no account was renumbered.
+- **A deleted parentless pair (old `3` and `31`) is re-added whole, so the run reaches S4.** It fails on "hold an account count other than before plus the seeded rows" (P0001). The test asserts that message, the full text and never the echoed SQL. (unmeasured: if the plant cannot delete the pair, report it; the first plant alone then stands.)
+- **The "each base account exactly once" check stays as a backstop with no data plant,** because apply either restores a missing row or raises.
