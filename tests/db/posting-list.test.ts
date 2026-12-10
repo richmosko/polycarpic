@@ -435,8 +435,9 @@ describe('a foreign entity named in the URL and the hint cookie', () => {
   beforeAll(async () => {
     x = await world(db);
     a = await world(db);
-    const account = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-      SELECT entity_id, number || '-901', 'XCANARY-ACCOUNT', class, normal_side, currency, id FROM public.ledger_account WHERE id = '${x.expenses}' RETURNING id`);
+    // POLY-65 P1: only a tagged category takes postings, so the planted account carries its parent's tag
+    const account = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
+      SELECT entity_id, number || '-901', 'XCANARY-ACCOUNT', class, normal_side, currency, id, tax_tag FROM public.ledger_account WHERE id = '${x.expenses}' RETURNING id`);
     const drafted = raw(x, { payee: 'XCANARY-DRAFTED' });
     const saved = await save(x, x.manager, drafted, { draftVersion: 0, lines: [debit(account, '84.20')], memo: null });
     expect(saved.status, saved.text).toBe(200);
