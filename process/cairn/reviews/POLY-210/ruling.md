@@ -225,6 +225,24 @@ When the custodial dialog's success toast names the new ledger account, it finds
 
 At household scale that is one query per kind for the whole tree. **(unmeasured)**: qa times it on persona 1, under 200 ms.
 
+**Why a suggestion went quiet: two read fields** (design `rules.html#bank-inactive` and `import-review.html#suggest-inactive`; spec l.853–855).
+
+1. **`ProviderCategoryAccount` gains `inactive: boolean`.**
+   - The type is declared twice, in `packages/ledger/src/chart-types.ts:77–82` and in the inline type at `packages/posting/src/bank-categories.ts:35`. Both gain the field, as does the OpenAPI schema.
+   - The value comes from `inactive_at IS NOT NULL`, added to the existing account read at `bank-categories.ts:58–64`. That read already covers only the entity's own mapped accounts.
+
+2. **`Proposal`'s `none` gains a reason.** `{ kind: 'none'; quiet: { source: 'rule' | 'provider_category'; number: string; name: string } | null }` (`packages/posting/src/checks.ts:51`).
+   - **When it is set.** Only when the list computes `none` for a row with no saved draft.
+     - It is `rule` when the best-ranked rule that matches the payee, ranked over the rules whose account is inactive, exists. That is `suggest(rules, payee, inactiveIds)`, with the same ranking.
+     - Otherwise it is `provider_category` when the row's bank category maps to an inactive account.
+     - Otherwise it is null.
+     - A rule outranks the mapping, as in §3.
+   - **What it carries.** The account's own `name` (not its path) and its `number`, which is all the design's texts need. The bank's name and the category text are already on the row (`source`, `bankCategory`).
+   - **Where it comes from.** It is computed in `packages/posting/src/list.ts` next to `suggestAccount` (l.136–158). It uses one new read, `inactiveAccounts(tx, entityId) → { id, number, name }[]` in `packages/ledger/src/reads.ts`, which filters on `entity_id`. Nothing else changes: the rules and maps the list already loads are the entity's own.
+   - **Not in the Post's recompute.** `write.ts` gains nothing. A `none` row has nothing to post.
+   - **Size.** It is one query and a pure computation, so it is a small read change and is built in this loop.
+   - **Exposure (seceng confirms).** The account number and name are ones the same reader already sees in `ChartTree`. No rule pattern, payee or id is added, and nothing crosses entities: every source is filtered on the path's `entity_id` under row-level security.
+
 **Audit.** One family replaces `category.*`. Old rows keep their kinds. Written by `app.audit_account_change()`, the successor of `audit_category_change` (`0050:704–738`), for non-system, non-custodial rows at trigger depth 1:
 - `account.created` `{ account_id, parent_id, number, class, tax_tag }`
 - `account.renamed` `{ account_id }`
@@ -269,7 +287,7 @@ No name text goes into an audit payload. seceng confirms the payloads.
 6. **Inactive:** L1–L4, each refusal and its passing case. A category with a balance goes inactive. A balance-sheet account with a line dated next year is refused. A parent with an active child is refused, and goes inactive once the child is. Reactivation passes. The stamp ignores a client value. Both race orders run with two connections at READ COMMITTED, the app default: the counter lock holds them apart and the final state is consistent. At REPEATABLE READ the loser ends with 40001, which is also safe.
 7. **Remove:** an unused account is removed. Each of the five references gives 23503 and maps to its code. System and custodial accounts are refused. A viewer gets 404. The audit row and `write_seq` bump are present. A planted `poly_journal` DELETE of a system row is refused.
 8. **Routes:** the role matrix for each new route (`tests/db/locked-routes.test.ts` sweeps them); the `categories` routes are gone; strict bodies; the `account` rate bucket.
-9. **ChartTree:** the `add` object for every row kind in the §6 table; `pageCustodialTypes` excludes `tax_authority`; every flag matches what its write does, which pins the hints to the server.
+9. **ChartTree:** the `add` object for every row kind in the §6 table; `pageCustodialTypes` excludes `tax_authority`; every flag matches what its write does, which pins the hints to the server. Quiet reasons (§8): a Bank categories row mapped to an inactive account carries `account.inactive: true`; a review row whose only matching rule points at an inactive account gets `none` with `quiet.source: 'rule'` and that account's number and name; with no rule but a bank mapping to an inactive account it gets `quiet.source: 'provider_category'`; with both, `rule`; with a weaker active rule, that rule's proposal and no quiet; another entity's inactive account never appears.
 10. **Custodial dialog `types` prop:** under Cash the list is exactly checking, savings and brokerage; on Custodial Accounts the list is unchanged (e2e). The type `crypto_wallet` is labelled "Crypto exchange" in the dialog and on Custodial Accounts' group, and a new exchange's sub-account is named "<institution> crypto exchange".
 11. **Layers:** `tests/layers/auth-service.test.ts:16, 19` reads layer 7, and `scripts/layers/check.mjs` passes on the renumbered `layers.json`.
 12. **Export:** `lists.json` carries `inactive_at`; the catalog-derived export test passes.
