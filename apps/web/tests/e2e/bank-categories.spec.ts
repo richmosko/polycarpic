@@ -87,15 +87,19 @@ test.describe('a viewer reads and cannot change', () => {
 
 test.describe('the blocked card on For review', () => {
   test.use(state('owner'));
-  // card_account_missing: a card with no liability account loads blocked with its own words, and nothing offers to post it.
-  test('the row on a card without a liability account is blocked and cannot be posted  [red if: it reads as an unlinked account, or offers Post]', async ({ page }) => {
+  // card_account_missing: a card with no liability account loads blocked with its own words. The row is selectable by design (bulk Post skips it and
+  // names it in the caution line); it offers no Post of its own.
+  test('the row on a card without a liability account says so, is selectable, and offers no Post  [red if: it reads as an unlinked account, or offers Post]', async ({ page }) => {
     const { person, card } = ids();
     await page.goto(`${base}/transactions?entity=${person}`);
     await page.waitForLoadState('networkidle');
-    const row = page.getByRole('row').filter({ hasText: card.payee });
+    const row = page.locator('.draft-row').filter({ hasText: card.payee });
     await expect(row).toHaveCount(1);
-    await expect(row.getByRole('checkbox')).toBeDisabled();
-    await expect(page.locator('#blocked-card')).toBeVisible();
-    await expect(page.locator('#blocked-card')).toContainText(card.name);
+    await expect(row).toContainText('has no liability account');
+    await expect(row.getByRole('checkbox')).toBeEnabled();
+    await expect(row.getByRole('button', { name: /^Post/ })).toHaveCount(0);
+    await row.getByRole('checkbox').check();
+    await page.getByRole('button', { name: /^Post \d+ entr/ }).click();
+    await expect(page.getByText(new RegExp(`${card.payee}.*liability account|liability account.*${card.payee}`)).first()).toBeVisible();
   });
 });

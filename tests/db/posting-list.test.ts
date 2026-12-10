@@ -202,8 +202,8 @@ describe('what a row proposes', () => {
     const r = raw(w, { payee: 'BLUE Bottle   Coffee' });
     for (const as of ['manager', 'viewer'] as const) {
       const row = rowOf(await load(w, as), r);
-      expect(row.rule, as).toEqual({ ruleId, ruleVersion: 1, pattern: 'blue bottle coffee', accountId: w.expenses, path: 'Expenses', displayName: 'Blue Bottle Coffee' });
-      expect(row.proposal, as).toEqual({ kind: 'rule', ruleId, ruleVersion: 1, accountId: w.expenses, path: 'Expenses' });
+      expect(row.rule, as).toEqual({ ruleId, ruleVersion: 1, pattern: 'blue bottle coffee', accountId: w.expenses, path: `${acct(db, w.e, 'living_expense').name} › Groceries`, displayName: 'Blue Bottle Coffee' });
+      expect(row.proposal, as).toEqual({ kind: 'rule', ruleId, ruleVersion: 1, accountId: w.expenses, path: `${acct(db, w.e, 'living_expense').name} › Groceries` });
     }
     expect(rowOf(await load(w, 'manager'), r).ready).toBe(true);
   });
@@ -245,7 +245,7 @@ describe('what a row proposes', () => {
     const r = raw(w);
     expect((await save(w, w.manager, r, { draftVersion: 0, lines: [debit(w.suspense, '84.20', 'hold')], memo: 'Pens' })).status).toBe(200);
     let row = rowOf(await load(w, 'viewer'), r);
-    expect(row.proposal).toEqual({ kind: 'saved', draftVersion: 1, lines: [{ accountId: w.suspense, path: 'Assets › Suspense', side: 'debit', amount: '84.20', memo: 'hold' }] });
+    expect(row.proposal).toEqual({ kind: 'saved', draftVersion: 1, lines: [{ accountId: w.suspense, number: acct(db, w.e, 'suspense').number, taxTag: null, path: 'Assets › Suspense', side: 'debit', amount: '84.20', memo: 'hold' }] });
     expect([row.draftVersion, row.memo, row.rule.ruleId, rowOf(await load(w, 'manager'), r).ready]).toEqual([1, 'Pens', ruleId, true]);
     expect((await save(w, w.manager, r, { draftVersion: 1, lines: null, memo: null })).status).toBe(200);
     row = rowOf(await load(w, 'manager'), r);
@@ -261,7 +261,7 @@ describe('what a row proposes', () => {
     const review = await load(w, 'manager');
     expect([short, bare, zero, unmapped].map((r) => rowOf(review, r).ready)).toEqual([false, false, false, false]);
     expect(rowOf(review, unmapped).lockedAccount).toBeNull();
-    expect(rowOf(review, bare).proposal.lines).toEqual([{ accountId: null, path: null, side: 'debit', amount: '84.20', memo: null }]);
+    expect(rowOf(review, bare).proposal.lines).toEqual([{ accountId: null, number: null, taxTag: null, path: null, side: 'debit', amount: '84.20', memo: null }]);
   });
 });
 
@@ -320,8 +320,8 @@ describe('the Posted tab (D54, addendum 7)', () => {
     const j = entry(db, draftOf(db, a.id)!.entryId!);
     expect(row).toMatchObject({ rawTransactionId: a.id, postedDate: '2026-01-12', payee: 'Acme Consulting', amount: '-1200.00', currency: 'USD', journalNumber: j.number, description: 'Check 1041', postedBy: { kind: 'member', name: w.manager.name } });
     expect(row.lines).toEqual([
-      { accountId: w.expenses, path: 'Expenses', side: 'debit', amount: '800.00', memo: null },
-      { accountId: w.suspense, path: 'Assets › Suspense', side: 'debit', amount: '400.00', memo: 'equipment' },
+      { accountId: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), taxTag: 'not_deductible', path: `${acct(db, w.e, 'living_expense').name} › Groceries`, side: 'debit', amount: '800.00', memo: null },
+      { accountId: w.suspense, number: acct(db, w.e, 'suspense').number, taxTag: null, path: 'Assets › Suspense', side: 'debit', amount: '400.00', memo: 'equipment' },
     ]);
     expect(row.postedAt).toMatch(ISO);
     expect(postedOf(review, b).journalNumber).toBe(postedOf(review, c).journalNumber);
@@ -499,7 +499,7 @@ describe('a card and a savings account name their own locked account', () => {
     const row = rowOf(await load(w, 'manager'), r);
     expect(row.lockedAccount).toEqual({ accountId: card.account, path: 'Liabilities › Credit cards › Card Co credit card' });
     await save(w, w.manager, r, { draftVersion: 0, lines: [credit(w.income, '25.00')], memo: null });
-    expect(rowOf(await load(w, 'manager'), r).proposal.lines[0]).toMatchObject({ side: 'credit', amount: '25.00', path: 'Income' });
+    expect(rowOf(await load(w, 'manager'), r).proposal.lines[0]).toMatchObject({ side: 'credit', amount: '25.00', path: `${acct(db, w.e, 'income').name} › Wages` });
   });
 });
 
