@@ -1,0 +1,132 @@
+<script lang="ts" module>
+  export type PickerItem = { id: string; number: string; name: string; path?: string; tag?: string | null };
+</script>
+
+<script lang="ts">
+  // The one searchable category combobox (spec "The category picker"): a search field over a listbox; each option shows the check when chosen,
+  // the number, the name, its group path and its tax treatment. Arrow keys move, Enter chooses, Esc closes. Plain text only: bank-supplied text never reaches here.
+  import Icon from '../shell/Icon.svelte';
+  import { CAT_COPY, PICKER_COPY, tagName } from './copy';
+  import { searchAccounts } from './view';
+
+  let {
+    items,
+    value,
+    onchoose,
+    label,
+    placeholder = PICKER_COPY.placeholder,
+    clearLabel,
+    disabled = false,
+    id,
+  }: {
+    items: readonly PickerItem[];
+    value: string | null;
+    onchoose: (id: string | null) => void;
+    label: string;
+    placeholder?: string;
+    /** When given, the list opens with this option, which chooses nothing ("Not mapped: suggest nothing"). */
+    clearLabel?: string;
+    disabled?: boolean;
+    id: string;
+  } = $props();
+
+  let open = $state(false);
+  let query = $state('');
+  let active = $state(0);
+  let button = $state<HTMLButtonElement | null>(null);
+  let search = $state<HTMLInputElement | null>(null);
+
+  const chosen = $derived(items.find((i) => i.id === value) ?? null);
+  const shown = $derived(searchAccounts(items, query));
+  // The clear option, when there is one, is entry 0 of the keyboard order.
+  const count = $derived(shown.length + (clearLabel ? 1 : 0));
+
+  function show() {
+    if (disabled) return;
+    open = true;
+    query = '';
+    active = 0;
+    queueMicrotask(() => search?.focus());
+  }
+  function close(refocus = true) {
+    open = false;
+    if (refocus) button?.focus();
+  }
+  function choose(i: number) {
+    const clear = clearLabel !== undefined;
+    if (clear && i === 0) onchoose(null);
+    else {
+      const it = shown[clear ? i - 1 : i];
+      if (!it) return;
+      onchoose(it.id);
+    }
+    close();
+  }
+  function key(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown') (e.preventDefault(), (active = Math.min(active + 1, count - 1)));
+    else if (e.key === 'ArrowUp') (e.preventDefault(), (active = Math.max(active - 1, 0)));
+    else if (e.key === 'Enter') (e.preventDefault(), choose(active));
+    else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), close());
+  }
+  const row = 'flex w-full items-baseline gap-2 px-3 py-2 text-left text-sm';
+</script>
+
+<div class="relative">
+  <button
+    bind:this={button}
+    {id}
+    type="button"
+    {disabled}
+    aria-haspopup="listbox"
+    aria-expanded={open}
+    aria-label={label}
+    onclick={() => (open ? close(false) : show())}
+    class="border-input bg-card focus-visible:ring-ring flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+  >
+    {#if chosen}
+      <span class="min-w-0 truncate"><span class="text-muted-foreground font-mono">{chosen.number}</span> {chosen.name}</span>
+    {:else}
+      <span class="text-muted-foreground">{placeholder}</span>
+    {/if}
+    <Icon name="check" class="size-4 opacity-0" />
+  </button>
+  {#if open}
+    <div class="border-border bg-card absolute z-30 mt-1 w-full min-w-64 rounded-md border shadow-lg" role="presentation">
+      <input
+        bind:this={search}
+        bind:value={query}
+        oninput={() => (active = 0)}
+        onkeydown={key}
+        type="search"
+        autocomplete="off"
+        aria-label={PICKER_COPY.search}
+        placeholder={PICKER_COPY.search}
+        aria-controls="{id}-list"
+        aria-activedescendant="{id}-opt-{active}"
+        class="border-border w-full border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
+      />
+      <ul id="{id}-list" role="listbox" aria-label={label} class="max-h-64 overflow-y-auto py-1">
+        {#if clearLabel}
+          <li role="option" id="{id}-opt-0" aria-selected={value === null} class:bg-accent={active === 0}>
+            <button type="button" tabindex="-1" class={row} onclick={() => choose(0)} onmousemove={() => (active = 0)}>{clearLabel}</button>
+          </li>
+        {/if}
+        {#each shown as it, n (it.id)}
+          {@const idx = clearLabel ? n + 1 : n}
+          <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} class:bg-accent={active === idx}>
+            <button type="button" tabindex="-1" class={row} onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
+              <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
+              <span class="text-muted-foreground font-mono">{it.number}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block">{it.name}</span>
+                {#if it.path}<span class="text-muted-foreground block text-xs">{it.path}</span>{/if}
+              </span>
+              {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs">{tagName(it.tag)}</span>{/if}
+            </button>
+          </li>
+        {/each}
+        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{CAT_COPY.noMatch(query)}</li>{/if}
+      </ul>
+    </div>
+  {/if}
+</div>
