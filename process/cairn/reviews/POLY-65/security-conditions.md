@@ -165,6 +165,27 @@ No blocking points. The base sha of this file is now aa185e76. S1 to S29 stand; 
   - **Not this loop:** `serverOnly` names only `@poly/posting`, so `@poly/ledger`'s root is not refused in browser code. `apps/web/src/lib/custodial/view.ts` already imports it. The lead may file a follow-up to add `@poly/ledger` to `serverOnly` once the browser imports move to the subpath. It does not block this loop: the code holds no secrets, and a server import in a component fails the build rather than leaking.
 - **Design at cf489e0b:** reviewed in the build review, against the built screens. Only the states S17 and S27 name were checked here.
 
+## 12. The build's 0050: the wider FORCE window and `app.apply_chart_template`
+
+Read in backend-65's worktree (`packages/db/migrations/0050_chart_rules.sql`, uncommitted, read on the disk, l.262 to 331 and l.486 to 579). It is not pushed, so the line numbers below are that file's.
+
+- **S33. The wider window is acceptable.** FORCE comes off on `entity_type` and `app.entity_write_seq` as well as on `ledger_account` and `entity`. The DO block reads the type mapping and the write sequence as `poly_owner`, which has no policy on either table. Why that is safe:
+  - Each `ALTER … NO FORCE` holds ACCESS EXCLUSIVE until commit, so no other session reads those tables in the window.
+  - FORCE binds only the owner, and no login role is the owner.
+  - The window holds one DO block and nothing else (l.492 to 579), as S2 asks.
+  - The block only reads `entity_type` and `entity_write_seq`. The writes to `entity_write_seq` come from `bump_write_seq`, a definer owned by `poly_journal`, which runs under its own policies, not the owner's.
+- **Failure between the lift and the restore.** Everything is one transaction (S1), so a raise in the DO block, or a failure on a `FORCE` line, rolls back the `NO FORCE` statements with the rest. The S1 test covers it: plant a postcondition failure, then assert `relforcerowsecurity` is true on all four tables and that neither 0049 nor 0050 is recorded.
+- **S34. Proof that every table is forced again**, in two places:
+  - **In the migration.** After the step-8 `FORCE` statements, a last DO block raises P0001 `chart rules: % tables are not forced` unless `relrowsecurity AND relforcerowsecurity` holds for each of: `ledger_account`, `entity`, `entity_type`, `app.entity_write_seq`, `tax_tag`, `chart_template`, `chart_template_account`, `chart_template_for_type` and `provider_category_map`. The test plants a missing `FORCE` line and shows the migration fail.
+  - **On the box.** `infra/postgres/gate-check.sql`'s `tbls` list (l.11) gains the same nine tables, so a deployed database that lost FORCE on any of them prints a FAIL line.
+- **S35. The write-sequence check is vacuous as written (l.569 to 572).** `s.seq > 0` is true for any entity that has ever written, so it proves nothing for live entities. **Condition:** take each live entity's `seq` into `v_before` with the counts, and assert `seq` after is greater than `seq` before. The test runs it over an entity that wrote before the migration.
+- **S36. `app.apply_chart_template`.**
+  - **What holds already:** owner `poly_journal` (created after `SET ROLE poly_journal`), `SECURITY DEFINER`, `search_path ''`, EXECUTE revoked from PUBLIC, and an unknown template raises 22023 `chart template % does not exist` (test it with SQLSTATE and message).
+  - **The skip by `system_key` (l.302 to 303) is accepted.** It departs from ruling §5 l.128 ("no ON CONFLICT"), but a number clash still fails the statement. Only rows that carry a `system_key` are skipped, and the S4 count check (l.556 to 561) raises if any row beyond the three new roots was skipped, because the count would then fall short. **Test:** an entity missing one base row other than the three roots fails the migration on the count check.
+  - **A parent that resolves to nothing must raise.** A template row whose `parent_number` names neither a template row nor a base row is inserted today with `parent_id` NULL (l.292 to 296), which makes a stray root that no postcondition catches. Raise 23514 `chart template % row % has no parent` before the insert. The test plants such a template row.
+  - **EXECUTE:** revoke `poly_owner`'s EXECUTE at the end of 0050, as 0036 l.138 did for `seed_chart`. The function is then reachable only through `entity_91_seed_chart`. A later migration that needs it grants it back inside its own file. This replaces S20's "poly_owner" with an exact list of the owner alone. `definers.json` records `execute: []`.
+  - **gate-check.sql:** the `definers` list (l.95) gains `app.apply_chart_template(uuid,text)` and `app.seed_chart()` as `poly_journal`, `app.journal_line_postable()` as `poly_journal`, and `app.audit_provider_category_map()` and `app.audit_category_change()` as `poly_govern`. The gate then checks each one's owner and `prosecdef` on the box, and that no login role can execute it.
+
 ## Points for the lead to pick
 
 - **P1** (ruling §6 l.142): add the database postability check of S12. Recommend yes.
