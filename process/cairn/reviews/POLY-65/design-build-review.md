@@ -159,3 +159,9 @@ Still unshot: #loading (harness cannot hold the skeleton), a true stale-cleared 
 - S11: closed. Bare-groups entity shows the empty intro.
 - Final verdict: every must-fix closed on shots; should-fix S12, S14, S15 reported fixed (not re-shot), none blocking; unshot #loading and true stale-cleared do not block. Design passes.
 - p4 phone shots checked too: line 1 "No liability account" on phone; bare Trust empty intro on desktop. Final: pass.
+
+## Two texts on the blocked-card shot (lead's question)
+
+- **M8. The empty line's texts are swapped.** The design puts the category wording on the accounts check (G2) detail: "Line 2 needs a category. Choose what this $12.00 was for." (and "Lines 3 and 4 need a category. Choose what each was for." etc.). The footer hint is short: "Choose a category for line 2 to post." ("…for lines 2 and 4…"). Built has "Line 2 needs an account. Choose where this $12.00 went to." on G2 (backend-65, packages/posting) and the long text in the footer (frontend-65). Must fix: one dialog naming the same gap two ways reads as two problems. A line that is not a category line (a transfer's other side) keeps the account wording.
+- **M9. "you can save a draft meanwhile" contradicts a disabled Save draft.** Save draft is disabled until something changes, as designed, so the clause is false in the opening state. The clause is dropped: the G5 detail ends "Whoever runs this Polycarpic server can add the account." The button behaviour stays. Must fix (backend-65's G5 text).
+- Design commit for both: see the sha in the lead's message.
