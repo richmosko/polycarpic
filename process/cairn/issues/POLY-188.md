@@ -10,7 +10,7 @@ labels: []
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Lint items left open by the POLY-131 security review (`process/cairn/reviews/POLY-131/security-review.md`). Each is a second layer: control C-87 already denies `DO` blocks and plpgsql to every runtime database role.
@@ -34,3 +34,7 @@ Also from POLY-194 on the Mac Mini (2026-12-09): the `tests/infra/backup` contai
 ### @team-lead — 2026-12-09
 
 Three tooling notes from POLY-205 (2026-12-10). (1) Push guard: it judges every push against origin's copy of each author's sub-issue paths, so a sub-issue filed with paths narrower than commits its assignee already pushed refuses every later push, the paths fix included; it took the Principal's one `--no-verify` push. A paths widening should be pushable. (2) `polycarpic-ops list-secrets` reads the deployed release's compose, so a secret added by an unmerged release is not listed until the deploy. (3) A new `provision-check` rule fails on the prod root of a box where prod was never provisioned (H6 after POLY-205); see POLY-77.
+
+### @team-lead — 2026-12-10
+
+From POLY-65 (architect's build review, process/cairn/reviews/POLY-65/architect-build-review.md): SectionNav sits outside the shell folder though the shell now owns it for Transactions | Rules; and apps/web imports the @poly/ledger root, which is not marked server-only, while the browser-safe subpath is @poly/ledger/chart.
