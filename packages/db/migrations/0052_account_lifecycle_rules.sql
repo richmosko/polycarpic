@@ -454,9 +454,13 @@ CREATE OR REPLACE FUNCTION app.refuse_journal_row() RETURNS trigger
          AND EXISTS (SELECT 1 FROM public.entity e WHERE e.id = OLD.entity_id AND e.purged_at IS NOT NULL) THEN
         RETURN OLD;
       END IF;
-      IF TG_TABLE_NAME = 'ledger_account' AND current_user = 'poly_journal'
-         AND OLD.system_key IS NULL AND OLD.custodial_account_id IS NULL AND app.has_role(OLD.entity_id, 'manager') THEN
-        RETURN OLD;
+      -- Nested on purpose: OLD has no system_key on any other table, and has_role is for poly_journal alone.
+      IF TG_TABLE_NAME = 'ledger_account' THEN
+        IF current_user = 'poly_journal' THEN
+          IF OLD.system_key IS NULL AND OLD.custodial_account_id IS NULL AND app.has_role(OLD.entity_id, 'manager') THEN
+            RETURN OLD;
+          END IF;
+        END IF;
       END IF;
       RAISE EXCEPTION 'journal rows are append-only' USING ERRCODE = '42501';
     END IF;
