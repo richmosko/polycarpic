@@ -4,6 +4,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 // The section row (POLY-194) reads the current path and entity from the page state.
 vi.mock('$app/state', () => ({ page: { url: new URL('http://x/custodial-accounts'), data: {} } }));
+vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn() }));
 import Page from './+page.svelte';
 
 const acct = (id: string, name: string, institution: string) => ({
