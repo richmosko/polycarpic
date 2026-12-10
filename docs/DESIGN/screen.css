@@ -3163,6 +3163,26 @@ ol.backup-codes { margin-top: 0; }
 .bank-foot { margin: 12px 0 0; max-width: 680px; }
 .cat-empty { padding: 24px; }
 .cat-empty .card-sub { margin: 4px 0 0; }
+/* A row's actions menu (Add account under it, Rename, Make inactive or active, Remove). An action the account can't take stays listed, in muted ink, with its reason under it. */
+.cat-menu { position: relative; display: inline-flex; }
+.cat-row-menu { width: 288px; top: calc(100% + 4px); text-align: left; white-space: normal; }
+.cat-row-menu .popover-item { align-items: flex-start; }
+.cat-row-menu .popover-item .icon { margin-top: 2px; }
+.cat-row-menu .popover-item[aria-disabled="true"] { opacity: 1; color: var(--muted-foreground); }
+.menu-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.menu-reason { font-size: 12px; line-height: 1.35; color: var(--muted-foreground); }
+/* An inactive account: muted ink and an Inactive badge; it keeps its place in number order. */
+.cat-row.is-inactive .cat-name, .cat-row.is-inactive .cat-num { color: var(--muted-foreground); }
+.cat-inactive { margin-left: 6px; vertical-align: 1px; }
+/* Add an account: the held-at question, and the line saying where the account counts. */
+.cat-dialog .held-choice { margin-bottom: 6px; }
+.cat-dialog .held-next { margin: 0 0 4px; }
+.place-note { display: flex; align-items: flex-start; gap: 8px; margin: -4px 0 16px; font-size: 13px; color: var(--muted-foreground); }
+.place-note .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.cat-dialog .dialog-body { margin: 0 0 16px; font-size: 14px; }
+.cat-dialog .in-uses { margin: 0 0 16px; }
+.cat-dialog .in-uses p { margin: 0; }
+.cat-dialog .in-uses p + p { margin-top: 6px; }
 @media (max-width: 760px) {
   .cat-head, .bank-head { display: none; }
   .cat-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num name act" ". tag act"; row-gap: 4px; padding: 10px 12px 10px 16px; }
