@@ -13,7 +13,7 @@
 
   const canManage = $derived(canEdit);
   const rows = $derived(list ? rowsOf(list) : []);
-  const bare = $derived(list ? !list.accounts.some((a) => a.group !== '' && !a.isGroup) : false);
+  const bare = $derived(list ? !list.accounts.some((a) => a.group !== '' && !a.isGroup && !a.systemKey) : false);
   const groups = $derived(list ? list.accounts.filter((a) => a.isGroup).sort((a, b) => (a.number < b.number ? -1 : 1)) : []);
 
   let adding = $state<{ parentId: string | null } | null>(null);
