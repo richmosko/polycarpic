@@ -37,7 +37,7 @@
 </script>
 
 <section class="flex flex-col gap-4" aria-labelledby="bank-h">
-  <h2 id="bank-h" class="sr-only">Bank categories</h2>
+  <h2 id="bank-h" class="font-heading text-lg font-semibold">Bank categories</h2>
   {#if list}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm">{B.line(entity.name)}</p>{/if}
   {#if list && !canEdit}<p class="text-muted-foreground m-0 text-sm" data-testid="viewer-note">{B.viewer(entity.name)}</p>{/if}
   {#if canEdit && atCap}<p role="status" class="m-0 text-sm">{B.cap(entity.name)}</p>{/if}
