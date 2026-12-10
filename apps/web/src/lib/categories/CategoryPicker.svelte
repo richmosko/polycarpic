@@ -94,10 +94,10 @@
     {:else}
       <span class="text-muted-foreground">{placeholder}</span>
     {/if}
-    <Icon name="check" class="size-4 opacity-0" />
+    <Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />
   </button>
   {#if open}
-    <div class="border-border bg-card absolute z-30 mt-1 w-full min-w-[min(22rem,90vw)] rounded-md border shadow-lg" role="presentation">
+    <div class="border-border bg-card absolute z-30 mt-1 w-full max-w-[calc(100vw-3rem)] rounded-md md:min-w-[22rem] border shadow-lg" role="presentation">
       <input
         bind:this={search}
         bind:value={query}

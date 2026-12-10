@@ -37,11 +37,11 @@
     {#if list && !bare}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm">{C.pageLine(entity.name)}</p>{/if}
     {#if list && bare}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm" data-testid="bare-note">{C.empty(entity.name)}</p>{/if}
     {#if canManage && list}
-      <button type="button" aria-haspopup="dialog" class="bg-primary text-primary-foreground {btn}" onclick={(e) => open(e, () => (adding = { parentId: null }))}><Icon name="plus" class="size-4" />{C.add}</button>
+      <button type="button" aria-haspopup="dialog" class="bg-primary text-primary-foreground {btn} max-md:w-full max-md:justify-center" onclick={(e) => open(e, () => (adding = { parentId: null }))}><Icon name="plus" class="size-4" />{C.add}</button>
     {/if}
   </div>
 
-  {#if list && !canManage}<p class="text-muted-foreground m-0 text-sm" data-testid="viewer-note">{C.viewer(entity.name)}</p>{/if}
+  {#if list && !canManage}<p class="border-border bg-card m-0 flex items-center gap-2 rounded-md border px-3 py-2 text-sm" data-testid="viewer-note"><Icon name="eye" class="size-4 shrink-0" />{C.viewer(entity.name)}</p>{/if}
   {#if toast}<p role="status" class="m-0 text-sm">{toast}</p>{/if}
 
   <div class="border-border bg-card overflow-hidden rounded-xl border">
@@ -59,8 +59,8 @@
           {#each rows as r (r.id)}
             {@const note = lock(r)}
             <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}">
-              <td class="text-muted-foreground px-4 py-2 font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</td>
-              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-1" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
+              <td class="{r.parentId === null ? 'text-foreground' : 'text-muted-foreground'} px-4 py-2 font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</td>
+              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-1 {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''}" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
                 {r.name}
                 {#if r.custodial}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal"><Icon name="landmark" class="size-3" />{r.custodial.name}</span>{/if}
                 {#if note}<span class="text-muted-foreground ml-1 inline-flex align-middle" title={note}><Icon name="lock" class="size-3.5" /><span class="sr-only">{note}</span></span>{/if}

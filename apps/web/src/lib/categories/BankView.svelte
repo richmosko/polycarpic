@@ -44,7 +44,7 @@
 <section class="flex flex-col gap-4" aria-labelledby="bank-h">
   <h2 id="bank-h" class="font-heading text-lg font-semibold">Bank categories</h2>
   {#if list}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm">{B.line(entity.name)}</p>{/if}
-  {#if list && !canEdit}<p class="text-muted-foreground m-0 text-sm" data-testid="viewer-note">{B.viewer(entity.name)}</p>{/if}
+  {#if list && !canEdit}<p class="border-border bg-card m-0 flex items-center gap-2 rounded-md border px-3 py-2 text-sm" data-testid="viewer-note"><Icon name="eye" class="size-4 shrink-0" />{B.viewer(entity.name)}</p>{/if}
   {#if canEdit && atCap}<p role="status" class="m-0 text-sm">{B.cap(entity.name)}</p>{/if}
 
   <div class="border-border bg-card overflow-visible rounded-xl border">
@@ -56,7 +56,7 @@
     {:else if items.length === 0}
       <div class="p-8 text-center" data-testid="bank-empty">
         <h3 class="text-base font-semibold">{B.emptyTitle}</h3>
-        <p class="text-muted-foreground mt-1 text-sm">{B.emptyBody}</p>
+        <p class="text-muted-foreground mt-1 text-sm">{B.emptyBody}<a class="underline" href={withEntity('/custodial-accounts/connections', page.data.current ?? null)}>{B.emptyLink}</a>.</p>
       </div>
     {:else}
       <table class="w-full text-sm" data-testid="bank-table">

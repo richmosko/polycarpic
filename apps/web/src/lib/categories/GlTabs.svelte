@@ -49,15 +49,15 @@
     <div id="gl-panel-list" role="tabpanel" aria-labelledby="gl-tab-list" tabindex="-1">{@render chart()}</div>
   {:else if tab === 'map-placeholder'}
     <div class="card empty-state cat-empty" id="gl-panel-map-placeholder" role="tabpanel" aria-labelledby="gl-tab-map-placeholder">
-      <p class="card-title">Balance sheet map</p>
+      <p class="card-title text-base font-semibold">Balance sheet map</p>
       <p class="card-sub">Not available yet. Each account's balance is on Custodial Accounts.</p>
-      <p class="card-sub"><a class="je-link" href={withEntity('/custodial-accounts', cur)}>Open Custodial Accounts</a></p>
+      <p class="card-sub"><a class="underline" href={withEntity('/custodial-accounts', cur)}>Open Custodial Accounts</a></p>
     </div>
   {:else}
     <div class="card empty-state cat-empty" id="gl-panel-journal-placeholder" role="tabpanel" aria-labelledby="gl-tab-journal-placeholder">
-      <p class="card-title">Journal entries</p>
+      <p class="card-title text-base font-semibold">Journal entries</p>
       <p class="card-sub">Not available yet. Every posted entry is on Transactions, in the Posted tab, with its Journal ID.</p>
-      <p class="card-sub"><a class="je-link" href={withEntity('/transactions', cur)}>Open Posted</a></p>
+      <p class="card-sub"><a class="underline" href={withEntity('/transactions', cur)}>Open Posted</a></p>
     </div>
   {/if}
 </div>

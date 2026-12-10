@@ -125,7 +125,8 @@ export const BANK_COPY = {
   foot: 'A change applies to transactions waiting in For review that have no rule and no account you chose, and to every import after it. Posted transactions keep their category.',
   viewer: (entity: string) => `You can view how ${entity} maps the bank's categories. A manager or owner changes it.`,
   emptyTitle: 'No bank categories yet',
-  emptyBody: 'They appear here once an import brings in a transaction the bank has categorized. Connections are on Custodial Accounts › Connections.',
+  emptyBody: 'They appear here once an import brings in a transaction the bank has categorized. Connections are on ',
+  emptyLink: 'Custodial Accounts › Connections',
 } as const;
 
 export const PICKER_COPY = { search: 'Search by name', placeholder: 'Choose a category…' } as const;
