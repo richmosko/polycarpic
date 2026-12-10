@@ -89,9 +89,22 @@ The reversal exemption (`0050:379–382`) covers every refusal. A replacement en
 **Readers that follow the predicate with no change of their own:**
 - G2 (`checks.ts:249–257`);
 - the account list (`list.ts:236`);
-- rule suggestions (`rules.ts:28–31`): a rule on an inactive or non-category account suggests nothing;
+- rule suggestions (`rules.ts:28–31`): a rule on an account that is not postable (inactive, or any other reason) suggests nothing;
 - the bank-category map, which keeps its `taxTag !== null` filter (`bank-categories.ts:99`), so a map stays category-only and an inactive mapped account counts as not mapped;
 - the chart's `postable` flag.
+
+**Suggestion order when a rule's account is not postable (design Q7).** Such a rule is not a candidate at all. It is removed before the rules are ranked (`suggest`, `rules.ts:30–31`, filters on `postable` before sorting). The order is therefore:
+1. the best-ranked matching rule whose account is postable;
+2. then the bank's category, mapped to a postable account;
+3. then none.
+
+So a payee whose only matching rule points at an inactive account falls through to the bank mapping. If a weaker matching rule on an active account exists, that rule wins first. The row carries no note about the skipped rule, because the proposal it shows is fully explained by its own source line.
+
+Both places that decide the order already do this, with no code change:
+- the list: `list.ts:136` calls `suggest`, and `list.ts:147` calls `suggestAccount`, both with `postableIds`;
+- the Post's recompute: `write.ts:228–229` calls `suggestAccount`.
+
+The quiet text the design draws applies only when every step yields nothing. A test pins it (§10.5).
 
 ## 4. Inactive (Q2, with the lead's category exception)
 
@@ -236,7 +249,7 @@ No name text goes into an audit payload. seceng confirms the payloads.
 2. **Shape, `poly_app`:** R5 under each closed key, under a custodial sub-account and (non-custodial) under `credit_cards`, as `poly_app` and as `poly_journal`; R6 wrong nature under `cash` and a nature on a root asset; P2 under `legacy_expenses`; P4 under an inactive parent; P5's seven wrong custodial shapes (`chart-custodial-shapes.test.ts:56–92`, kept where still wrong); P6 a non-USD currency; P7's forms.
 3. **Passing cases through `createAccount` as `poly_app`:** cash on hand under 1100 (nature `cash`, `1100-NNN`, postable, in `natureTotals`); a boat under 1000 (no nature, outside `natureTotals`); a loan under 2000; a payable under the loan; an equity draw under 3000; a category. Two concurrent adds under one parent both succeed with different numbers.
 4. **Sibling names:** a same-name sibling of any class in another case gives 23505 on `ledger_account_sibling_name_key` and `duplicate`; the same name under another parent passes. A migration test plants a clash and asserts that 0052 rolls back.
-5. **Postable, three places agreeing:** each admitted and each excluded kind, through `postableAccounts`, through an imported Post (P1) and through a raw `postEntry`. This covers an inactive account, an untagged expense under a group (planted by the superuser), a loan, cash on hand, Suspense, a nature parent, Opening Balance Equity and Cash in Transit. The reversal exemption covers the inactive and untagged cases. A replacement is refused.
+5. **Postable, three places agreeing:** each admitted and each excluded kind, through `postableAccounts`, through an imported Post (P1) and through a raw `postEntry`. This covers an inactive account, an untagged expense under a group (planted by the superuser), a loan, cash on hand, Suspense, a nature parent, Opening Balance Equity and Cash in Transit. The reversal exemption covers the inactive and untagged cases. A replacement is refused. Suggestion order (§3, design Q7): a payee whose rule points at an inactive account, with its bank category mapped to an active category, gets `kind: 'provider_category'` in the list and posts on that basis. With a second, weaker matching rule on an active account, that rule wins. With no mapping either, the proposal is `none`. Each is asserted through the list and through the Post's recompute.
 6. **Inactive:** L1–L4, each refusal and its passing case. A category with a balance goes inactive. A balance-sheet account with a line dated next year is refused. A parent with an active child is refused, and goes inactive once the child is. Reactivation passes. The stamp ignores a client value. Both race orders run with two connections at READ COMMITTED, the app default: the counter lock holds them apart and the final state is consistent. At REPEATABLE READ the loser ends with 40001, which is also safe.
 7. **Remove:** an unused account is removed. Each of the five references gives 23503 and maps to its code. System and custodial accounts are refused. A viewer gets 404. The audit row and `write_seq` bump are present. A planted `poly_journal` DELETE of a system row is refused.
 8. **Routes:** the role matrix for each new route (`tests/db/locked-routes.test.ts` sweeps them); the `categories` routes are gone; strict bodies; the `account` rate bucket.
