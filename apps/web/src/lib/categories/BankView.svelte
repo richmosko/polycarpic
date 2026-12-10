@@ -69,7 +69,7 @@
             <tr class="border-border border-b align-top last:border-b-0 max-md:block max-md:px-3 max-md:py-2">
               <th scope="row" class="px-3 py-2 text-left font-normal max-md:block max-md:p-0">
                 <!-- Bank text is plain text, from the cleaned column; an unknown value is shown as stored. -->
-                <span class="block">{it.providerCategory}</span>
+                <span class="block [overflow-wrap:anywhere]">{it.providerCategory}</span>
                 <span class="text-muted-foreground block text-xs">{B.from(providers[it.provider] ?? it.provider)}</span>
               </th>
               <td class="px-3 py-2 max-md:block max-md:p-0">
