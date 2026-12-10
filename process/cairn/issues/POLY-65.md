@@ -6,6 +6,7 @@ milestone: POLY-M2
 parent: null
 blocked_by: [POLY-191]
 assignee: null
+estimate.cost_usd: "165.00"
 labels: []
 priority: null
 pr: null
@@ -59,3 +60,13 @@ Principal's decisions, 2026-12-10 (before the ruling; the architect's inventory 
 6. **Numbers for accounts added later:** directly under a top-level group, the next free four-digit number in that group's range (steps of ten; the suffix when the range is full); beneath a category or for a custodian's sub-account, the parent's number plus a suffix (7100-001, 1100-001).
 
 Not decided yet: chart templates per entity type (the Principal wants them; scope open), the tag vocabulary, how a card's liability account is identified, and what happens to existing rules that point at the old roots.
+
+### @team-lead — 2026-12-09
+
+Principal's decisions, 2026-12-10, continued:
+
+7. **Chart templates.** This loop builds the template mechanism, applies a template by entity type, and writes the Person template (also used for Household). Trust, Business and Holding get the bare groups. The Trust and Corporation templates and a chooser at entity setup are a new issue. The Person template's category names go to the Principal as a draft before the build.
+8. **Tag list approved**, one tag per kind the tax calculation treats differently. Income: ordinary income, interest, tax-exempt interest, ordinary dividend, qualified dividend, short-term gain, long-term gain, not taxable. 5000 group: investment interest, investment expense, rental expense, business expense. 6000 group: charitable, mortgage interest, state and local tax, medical. 7000 group: not deductible. The Principal asked for Section 1256 (60/40 treatment) and bond premium / discount amortization to be added. The list is system-owned and grows by migration. Retirement and HSA contributions are transfers, so they go to the taxable-events issue; no form or line numbers on accounts.
+9. **Sort order** is by account number as text, which is also tree order; pickers search by name (lead's design default).
+
+Lead's calls under the loop (reversible by the Principal): (a) this loop lets a user add accounts only under Income and the three expense groups, so a card cannot gain a second liability account and no card marker is built (inventory D-4, option 4a); the blocked case still gets design text. (b) An existing rule that points at an old root stops suggesting once roots are unpostable; only fake data holds such rules.
