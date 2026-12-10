@@ -3,7 +3,7 @@ kind: review
 issue: POLY-65
 sub-issue: POLY-65b
 author: seceng
-base: 2df71cc8
+base: aa185e76
 ---
 # POLY-65 security conditions (against the data-side ruling and Addendum 1)
 
@@ -143,6 +143,27 @@ Allowed, with S27 and S28 (lead's confirmation). This file is the source for thi
   - a viewer's Post is the existing 404 `not_found`.
 
 **S29. The bidi checker after the move (P2).** `infra/ci/check-bidi.mjs` reads every file `git ls-files` lists, with no path list or allowlist, so the cleaner is scanned in `packages/import` as it was in `packages/posting`. No test, lint rule or `layers.json` entry names `packages/posting/src/text.ts` (searched at 892a4436), so the move breaks no path-bound check. The checker refuses only U+202A to U+202E and U+2066 to U+2069 as literals, and the cleaner writes every code point as an escape; the S14 pinning test, not the checker, keeps the cleaner's set equal to the database CHECK.
+
+## 11. Addenda 3 and 4 (2df71cc8 to aa185e76): delta review
+
+No blocking points. The base sha of this file is now aa185e76. S1 to S29 stand; Addendum 3's table keys them correctly into §10. Two notes on the addenda's text: Addendum 4's `Proposal` of `kind: 'provider_category'` carries S27's basis fields, so S27 binds as written. Addendum 3 says `check-bidi.mjs` "keeps its own list"; it does not (S29).
+
+- **S30. The wider bank-categories GET exposes nothing new to a viewer.** `raw_transaction_select` (0038 l.79) already gives a viewer every raw row of the entity, all columns, the new `provider_category` included. The GET is an aggregate of rows the viewer can already read. The mapped account's `id`, `number`, `path` and `taxTag` are chart data a viewer reads on Categories. `mapId` and `mapVersion` are opaque. Conditions:
+  - The GET runs as `poly_app` in `withSession`, under RLS, with no definer. The SQL also filters `entity_id` explicitly, so the RLS filter is the second line, not the only one.
+  - The text reaches the page only as described in S17.
+  - **Test:** a viewer's answer equals a manager's, minus `canEdit`. A non-member, an unknown entity and a locked seat get 404 (S22). A raw row of another entity holding a canary category never appears.
+  - The list has no row cap. A provider that puts per-transaction text in its category makes the list grow with the row count. That costs the entity's own members time, and reaches nothing across tenants. qa's persona-1 timing (Addendum 3) is the measurement. If it grows past what one page can show, that is a design point, not a security one.
+- **S31. The split G5 message is no oracle.** `check_import_entry` runs only inside a post that has already passed `has_role(entity_id, 'manager')`. A card that has no liability account, or more than one, is a fact about the poster's own custodial, which they read on Custodial Accounts. Each message carries only the raw row's id. `poly_journal` already reads `custodial_account.account_type` (0040 l.44), so no grant is added. Conditions:
+  - `errors.ts` maps each message by SQLSTATE 23514 **and** its exact text to its own code.
+  - Any other 23514 message stays a logged 500. It is never mapped to `unmapped_account` or `card_account_missing`.
+  - Neither message, nor the raw id, reaches the HTTP body. The body carries the code only.
+  - **Test:** the two raises are asserted with SQLSTATE and message (Addendum 4 (A)). A planted 23514 with a third message answers 500.
+- **S32. `@poly/ledger/categories` against the layer rules.** The subpath is browser-loadable, so it must not reach `@poly/db`.
+  - The same pin `posting/checks` has (`tests/layers/poly-191-server-only.test.ts` l.41–44) applies to the new module: it imports and re-exports nothing, or only `import type` from files that themselves import nothing. A planted `@poly/db` import shows the test red.
+  - `layers.json`: `ledger.subpaths` gains `./categories`, and `web.allow` gains `ledger/categories`. `packages/ledger/package.json` `exports` gains the subpath.
+  - The layer `check.test.ts` and `structure.test.ts` pass unchanged.
+  - **Not this loop:** `serverOnly` names only `@poly/posting`, so `@poly/ledger`'s root is not refused in browser code. `apps/web/src/lib/custodial/view.ts` already imports it. The lead may file a follow-up to add `@poly/ledger` to `serverOnly` once the browser imports move to the subpath. It does not block this loop: the code holds no secrets, and a server import in a component fails the build rather than leaking.
+- **Design at cf489e0b:** reviewed in the build review, against the built screens. Only the states S17 and S27 name were checked here.
 
 ## Points for the lead to pick
 
