@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, ledgerFixture, postEntry, type LedgerFx } from './helpers/ledger';
 import { acct, entityOfType } from './helpers/chart';
-import { plant } from './helpers/account';
+import { plant, plantBypass } from './helpers/account';
 
 let f: LedgerFx;
 let L: any;
@@ -58,9 +58,11 @@ describe('the add object for every kind of row (ruling §6 table)', () => {
     const sub = must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${(chk as any).id}'`, f.db).rows[0]![0]!;
     const off = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${off}'`, f.db);
-    const legacy = plant(f.db, e, { number: '7990', parent: acct(f.db, e, 'living_expense').id, key: 'legacy_expenses', name: 'Uncategorized expenses' });
+    // legacy_expenses is a root of a migrated chart (a fresh entity has none): the root itself and a row under it both offer nothing (P2)
+    const legacy = plantBypass(f.db, e, { number: '7990', parent: null, cls: 'expense', key: 'legacy_expenses', name: 'Uncategorized expenses' });
+    const underLegacy = plantBypass(f.db, e, { number: '7990-001', parent: legacy, cls: 'expense', name: 'Old row' });
     const t = await tree(e);
-    for (const id of [sub, off, legacy]) expect(rowOf(t, id).add, id).toBeNull();
+    for (const [what, id] of [['custodial sub-account', sub], ['inactive account', off], ['legacy_expenses', legacy], ['a row under legacy_expenses', underLegacy]]) expect(rowOf(t, id!).add, what).toBeNull();
   });
   // Ruling §8 and §10.9 at 884aa5fe: each flag says what this caller's write would do, and a viewer's writes are all refused.
   it('a viewer sees add null, all four flags false and no custodial types; otherwise the tree is the manager\'s', async () => {

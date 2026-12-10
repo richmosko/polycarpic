@@ -125,7 +125,7 @@ describe('ledger_account bounds', () => {
     for (const [cls, side] of [['asset', 'debit'], ['liability', 'credit'], ['equity', 'credit'], ['income', 'credit'], ['expense', 'debit']]) expect(await acct({ cls: `'${cls}'`, side: `'${side}'` }), cls).toBeNull();
     refused(await acct({ cls: `'revenue'` }), 'class');
     for (const [cls, side] of [['asset', 'debit'], ['liability', 'credit']]) expect(await acct({ cls: `'${cls}'`, side: `'${side}'` }), side).toBeNull();
-    refused(await acct({ side: `'left'` }), 'normal_side');
+    refused(await acct({ side: `'left'` }), 'normal side does not follow its class'); // R2 speaks before the CHECK (POLY-210)
     refused(await acct({ currency: `'usd'` }), 'currency');
   });
   it('(entity_id, number) is unique; a parent must be an account of the same entity (23503)', async () => {

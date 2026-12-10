@@ -153,14 +153,17 @@ describe('uniqueness and checks (S6 row 8)', () => {
     const d = sup(`SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'ledger_account' AND indexname IN ('ledger_account_custodial_nature_key','ledger_account_entity_nature_key') ORDER BY 1`).rows;
     expect(d.map((r) => r[0])).toEqual(['ledger_account_custodial_nature_key', 'ledger_account_entity_nature_key']);
     expect(d[0]![1]).toMatch(/UNIQUE.*\(custodial_account_id, nature_class\) WHERE \(\(custodial_account_id IS NOT NULL\) AND \(nature_class IS NOT NULL\)\)/);
-    expect(d[1]![1]).toMatch(/UNIQUE.*\(entity_id, nature_class\) WHERE \(\(custodial_account_id IS NULL\) AND \(nature_class IS NOT NULL\)\)/);
+    expect(d[1]![1]).toMatch(/UNIQUE.*\(entity_id, nature_class\) WHERE \(\(custodial_account_id IS NULL\) AND \(nature_class IS NOT NULL\) AND \(system_key IS NOT NULL\)\)/); // POLY-210 K10: seeded rows only
   });
   // Mutant: a null nature (a card's liability, a tax authority's accounts) constrained like a nature.
   // POLY-65 (ruling §6, one liability per custodial): two ASSET sub-accounts with a null nature stay fine; a second LIABILITY is the retired case, refused by ledger_account_custodial_liability_key (23505).
   it('two asset sub-accounts with a null nature under one custodial are fine; a second liability one is 23505', () => {
     const c = custodial(E, 'card', 'credit_card');
-    const mk = (cls: string, side: string, parent: string) => psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
-      VALUES ('${E}', '${numberOf()}', 'sub', '${cls}', '${side}', 'USD', '${parent}', '${c}');`, f.db);
+    // the shape guard (R6) refuses a null nature under Cash, so these off-shape rows go in with that one trigger off, in a transaction; the indexes under test stay on
+    const mk = (cls: string, side: string, parent: string) => psql(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape;
+      INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
+      VALUES ('${E}', '${numberOf()}', 'sub', '${cls}', '${side}', 'USD', '${parent}', '${c}');
+      ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`, f.db);
     expect(mk('asset', 'debit', parentNo(E, '11')).ok).toBe(true);
     expect(mk('asset', 'debit', parentNo(E, '11')).ok).toBe(true);
     expect(mk('liability', 'credit', parentNo(E, '21')).ok).toBe(true);
@@ -172,7 +175,9 @@ describe('uniqueness and checks (S6 row 8)', () => {
     // POLY-65 (P5): the shape trigger runs before the CHECK, so an unknown tag now answers its own text; the foreign key to tax_tag stays as the backstop (pinned in the catalog).
     expectRefused(bad('tax_tag', 'other'), '23514', /^ledger account [0-9a-f-]{36} tax tag other does not belong to its group$/, 'tax');
     expect(sup(`SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.ledger_account'::regclass AND contype = 'f' AND confrelid = 'public.tax_tag'::regclass`).rows[0]![0]).toBe('1'); // the vocabulary is now the tax_tag table, the backstop behind the trigger
-    expectRefused(bad('nature_class', 'bonds', 'asset'), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_nature_class_check"', 'nature');
+    expectRefused(psql(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape;
+      INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, nature_class) VALUES ('${E}', '${numberOf()}', 'x', 'asset', 'debit', 'USD', 'bonds');
+      ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`, f.db), '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_nature_class_check"', 'nature');
     // the passing tag case lives in chart-shape (a tag is valid only under a parent of its group; this fixture has none).
   });
 });

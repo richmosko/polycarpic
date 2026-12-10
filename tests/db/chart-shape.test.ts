@@ -70,7 +70,7 @@ describe('the poly_app branch (S7): what a manager may insert', () => {
       const { e } = await world();
       const p = acct(f.db, e, key as string);
       // Each row satisfies R1-R4 for its parent (the parent's own class, a tag only where the root is a group), so R5 or R1 is the refusal that speaks.
-      const o = key === 'suspense' ? { cls: 'asset' } : key === 'st_gain' ? { cls: 'income', tag: 'ordinary_income' } : { tag: 'charitable' };
+      const o = key === 'suspense' ? { cls: 'asset' } : key === 'st_gain' ? { cls: 'income', side: 'credit', tag: 'ordinary_income' } : { tag: 'charitable' };
       const x = await fail(ins(ID.owner, e, { number: `${p.number}-001`, parent: p.id, ...o }));
       expect([x.code, (msg as RegExp).test(x.message), x.message]).toEqual(['23514', true, x.message]);
     });

@@ -149,7 +149,10 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     const m = await get(w, 'manager', '/chart');
     const v = await get(w, 'viewer', '/chart');
     expect(v.status).toBe(200);
-    expect(v.body.accounts).toEqual(m.body.accounts);
+    // POLY-210 §8: the hints (add and the four flags) say what this caller's write would do, so a viewer's are off; everything else is the manager's.
+    const hint = ({ add, canRename, canDeactivate, canReactivate, canRemove, ...rest }: any) => rest;
+    expect(v.body.accounts.map(hint)).toEqual(m.body.accounts.map(hint));
+    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove)).toBe(true);
     expect(v.body.tags).toEqual(m.body.tags);
     expect([m.body.canEdit, v.body.canEdit]).toEqual([true, false]);
     expect(JSON.stringify(v.body)).not.toMatch(/number_mask|numberMask|created_by|actor/i);
