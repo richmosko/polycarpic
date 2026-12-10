@@ -82,3 +82,9 @@ Principal's decision, 2026-12-10 (inventory Q6): when a hand-added custodial acc
 ### @team-lead — 2026-12-10
 
 Principal's decision, 2026-12-10 (inventory Q7): a hand-added account's name is unique among its siblings only, with no warning for the same name elsewhere. The path shown with the name tells them apart.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q8): the Chart's "Add account" is available everywhere and can create a custodial account too, in this form. Its first question is whether the account is held at a bank, brokerage or card issuer. Yes opens the existing custodial create dialog (the same component and the same route; the type places the ledger accounts). No lets the manager pick the parent and name the account. Adding from under Cash or the cards parent preselects yes, with no still available (cash on hand). One creation path for custodial accounts remains underneath. The form is the lead's, read from `apps/web/src/lib/custodial/NewAccountDialog.svelte` and `packages/ledger/src/custodial.ts`; the designer and the architect test it in the design and the ruling.
+
+All eight inventory questions are now decided.
