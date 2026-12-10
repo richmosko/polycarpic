@@ -25,6 +25,11 @@ describe('check', () => {
     expect(check({ ...ok, institution: ' \t ' })).toEqual({ institution: E.institution });
     expect(check({ ...ok, name: '  Main  ' })).toEqual({});
   });
+  it('80 characters pass and 81 get the one length message, after trimming  [red if: the bound moves or the message is another copy]', () => {
+    expect(check({ ...ok, name: 'n'.repeat(80), institution: 'i'.repeat(80) })).toEqual({});
+    expect(check({ ...ok, name: `  ${'n'.repeat(80)}  ` })).toEqual({});
+    expect(check({ ...ok, name: 'n'.repeat(81), institution: 'i'.repeat(81) })).toEqual({ name: CREATE_COPY.tooLong, institution: CREATE_COPY.tooLong });
+  });
   it('a type that is not one of the six is refused  [red if: any string passes as a type]', () => {
     expect(check({ ...ok, accountType: 'loan' })).toEqual({ accountType: E.accountType });
   });
@@ -73,7 +78,7 @@ describe('R-41 is B (warn): a run of 7 or more digits', () => {
     expect(check({ ...ok, institution: 'Bank 12345678' })).toEqual({});
   });
   it('the warning names which field holds the number: name, institution, or both  [red if: the title does not follow the fields]', () => {
-    const t = CREATE_COPY.warn.title;
+    const t = CREATE_COPY.warnTitle;
     expect(new Set([t(['name']), t(['institution']), t(['name', 'institution'])]).size).toBe(3);
     expect(CREATE_COPY.saveAnyway).toBe('Save anyway');
   });

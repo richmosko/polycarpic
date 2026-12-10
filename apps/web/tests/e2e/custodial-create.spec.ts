@@ -82,6 +82,16 @@ test.describe('the form as an owner', () => {
     await expect(d.getByText(CREATE_COPY.last4Bad)).toBeVisible();
     expect(seen).toEqual([]);
   });
+  test('81 characters in the name show the length message and send nothing; the field keeps all 81  [red if: maxlength cuts the paste or the POST goes]', async ({ page }) => {
+    const entity = ids().create.entity;
+    const seen = posts(page, entity);
+    const d = await openDialog(page, entity);
+    await fill(d, 'n'.repeat(81));
+    await SEL.submit(d).click();
+    await expect(d.getByText(CREATE_COPY.tooLong)).toBeVisible();
+    await expect(SEL.name(d)).toHaveValue('n'.repeat(81));
+    expect(seen).toEqual([]);
+  });
   test('a pasted 16-digit last 4 is refused whole, not cut to 4, and the field keeps what was pasted  [red if: maxlength cuts it, or a request is sent]', async ({ page }) => {
     const entity = ids().create.entity;
     const seen = posts(page, entity);
@@ -175,7 +185,7 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
         await expect(d.getByRole('button', { name: CREATE_COPY.saveAnyway })).toHaveCount(0);
         return;
       }
-      await expect(d.getByRole('alert').getByText(CREATE_COPY.warn.title([field]))).toBeVisible();
+      await expect(d.getByRole('alert').getByText(CREATE_COPY.warnTitle([field]))).toBeVisible();
       await expect(d.getByRole('button', { name: CREATE_COPY.saveAnyway })).toBeVisible();
       await expect(d.getByRole('button', { name: CREATE_COPY.submit })).toHaveCount(0);
       expect(seen).toEqual([]);
@@ -192,7 +202,7 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
     await expect(d.getByRole('alert')).toHaveCount(0);
     await SEL.kind(d).selectOption({ index: 1 });
     await SEL.submit(d).click();
-    await expect(d.getByRole('alert').getByText(CREATE_COPY.warn.title(['name']))).toBeVisible();
+    await expect(d.getByRole('alert').getByText(CREATE_COPY.warnTitle(['name']))).toBeVisible();
     await SEL.name(d).fill('Checking');
     await expect(d.getByRole('alert')).toHaveCount(0);
     await expect(d.getByRole('button', { name: CREATE_COPY.submit })).toBeVisible();
