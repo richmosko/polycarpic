@@ -19,23 +19,18 @@ async function rows() {
 }
 
 const kindOf = (r: { payload: unknown }) => (r.payload as { kind: string }).kind;
-const SPEND = ['salary', 'recurring', 'purchase', 'one-off'];
-describe('persona 1 carries a category on each spend, recurring and one-off row, and none on a transfer or a card payment', () => {
+describe('persona 1 carries a category per row', () => {
   // Mutants: no category emitted (the suggestion order has nothing to read); a lower-case or free-text category; empty strings.
-  it('every spend row has an aggregator-style upper-case code, 1 to 100 characters; transfers and card payments have none', async () => {
+  it('every row has an aggregator-style upper-case code, 1 to 100 characters (transfers and card payments included: the persona has no uncategorised row)', async () => {
     const all = await rows();
     expect(all.length).toBeGreaterThan(0);
-    const spend = all.filter((r) => SPEND.includes(kindOf(r)));
-    const other = all.filter((r) => !SPEND.includes(kindOf(r)));
-    expect(spend.length, 'control: spend rows exist').toBeGreaterThan(0);
-    expect(other.length, 'control: transfer rows exist').toBeGreaterThan(0);
-    for (const r of spend) expect(r.providerCategory, `${r.payee} ${r.postedDate}`).toMatch(/^[A-Z][A-Z0-9_]{0,99}$/);
-    for (const r of other) expect(r.providerCategory ?? null, `${kindOf(r)} ${r.payee}`).toBeNull();
+    for (const r of all) expect(r.providerCategory, `${kindOf(r)} ${r.payee} ${r.postedDate}`).toMatch(/^[A-Z][A-Z0-9_]{0,99}$/);
+    expect(new Set(all.map(kindOf)).size, 'control: more than one row kind').toBeGreaterThan(2);
   });
   // Mutant: a category that changes between occurrences of the same persona id (one per persona id).
   it('the same payee always carries the same category', async () => {
     const byPayee = new Map<string, Set<string>>();
-    for (const r of (await rows()).filter((x) => SPEND.includes(kindOf(x)))) byPayee.set(r.payee, (byPayee.get(r.payee) ?? new Set()).add(r.providerCategory!));
+    for (const r of await rows()) byPayee.set(r.payee, (byPayee.get(r.payee) ?? new Set()).add(r.providerCategory!));
     expect(byPayee.size).toBeGreaterThan(1);
     for (const [payee, set] of byPayee) expect([payee, set.size]).toEqual([payee, 1]);
   });
