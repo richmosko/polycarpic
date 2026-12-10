@@ -73,3 +73,9 @@ From seceng's POLY-194 build review (2026-12-09, `process/cairn/reviews/POLY-194
 ### @team-lead — 2026-12-10
 
 From POLY-65: the suggestion order (rule, then bank category, then none) is decided in two places, suggestAccount in packages/posting/src/rules.ts and the proposal chain in packages/posting/src/list.ts. qa's fault had to swap both before tests/db/posting-list.test.ts went red. One of them should own the order.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (ruling §6.5, 2026-12-10): the custodial account type's label became "Crypto exchange" (the Principal: a self-held wallet is not custodial), but the stored key stays `crypto_wallet`. Rename the key: the CHECK on `custodial_account.account_type`, `ACCOUNT_TYPES`, posting's `AccountType`, and the OpenAPI enum. Also: an existing sub-account still named "<institution> crypto wallet" keeps that name and gets no mask when a sibling exchange is added later.
+
+From POLY-210 (design hand-off Q4): no screen lists or deletes rules, so an account a rule points at can never be removed, only made inactive. A rules management screen is needed.
