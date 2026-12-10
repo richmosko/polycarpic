@@ -2,7 +2,7 @@
 id: POLY-205c
 title: Design: link-off page state
 status: done
-milestone: null
+milestone: POLY-M2
 parent: POLY-205
 blocked_by: []
 assignee: ux-designer
@@ -19,7 +19,7 @@ labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 The page-level #link-off state for Connections and its wording, before the build.

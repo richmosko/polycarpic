@@ -2,7 +2,7 @@
 id: POLY-205b
 title: Plan: seceng
 status: done
-milestone: null
+milestone: POLY-M2
 parent: POLY-205
 blocked_by: []
 assignee: seceng
@@ -19,7 +19,7 @@ labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Security conditions written against the pushed ruling sha, the build review and the SECURITY pass.

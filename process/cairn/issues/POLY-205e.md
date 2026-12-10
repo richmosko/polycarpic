@@ -2,7 +2,7 @@
 id: POLY-205e
 title: Build: backend
 status: done
-milestone: null
+milestone: POLY-M2
 parent: POLY-205
 blocked_by: []
 assignee: backend-lead
@@ -19,7 +19,7 @@ labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Keyring public derivation and N1/N3, start-up publish, migrations 0047 and 0048, the definer, the mint check, route order, linkOn, the reason log; ruling §3 to §6, §12.
