@@ -242,6 +242,85 @@ test.describe('Custodial Accounts keeps every type', () => {
   });
 });
 
+// ux-210's D1 and D2 (screens at ebae93b8): the Number line of the No branch, and the Under list when it is opened. Texts are the design's (chart-of-accounts.html).
+test.describe('the No branch tells the number and lists the places  [D1, D2]', () => {
+  test.use(state('owner'));
+  for (const n of ['1400', '2000', '2100']) {
+    test(`from ${n}: the Number line reads as drawn  [red if: the line is missing or reworded]`, async ({ page }) => {
+      await open(page, ids().accounts);
+      await addUnder(page, new RegExp(`^Add an account under ${n} `)).click();
+      const d = SEL.dialog(page);
+      await d.getByRole('radio', { name: /^No/ }).check();
+      const line = d.getByText(new RegExp(`^Given when you add it: the next free number under ${n}\\. It starts at a zero balance\\.$`));
+      await line.scrollIntoViewIfNeeded(); // the dialog body scrolls at a 720px-high viewport: scroll the line into view, as a person would
+      await expect(d.getByText('Number', { exact: true })).toBeVisible();
+      await expect(line).toBeVisible();
+      await expect(line).toBeInViewport();
+    });
+  }
+  test('opened from the page button, Under lists the places (Assets, Liabilities, Equity, Income and the groups under them)  [red if: the list is empty]', async ({ page }) => {
+    await open(page, ids().accounts);
+    await page.getByRole('button', { name: /^Add account$/ }).first().click();
+    const d = SEL.dialog(page);
+    await d.getByRole('radio', { name: /^No/ }).check();
+    await d.getByRole('combobox', { name: /under/i }).click();
+    const opts = page.getByRole('option');
+    await expect(opts.first()).toBeVisible();
+    // D2: the list is a box inside the dialog body; clipped by it, the options exist but cannot be seen or reached. Each place must lie inside the dialog's own box, and one must choose.
+    const box = (await d.boundingBox())!;
+    const first = (await opts.first().boundingBox())!;
+    expect(first.y + first.height, 'the first option lies inside the dialog').toBeLessThanOrEqual(box.y + box.height);
+    expect(first.y).toBeGreaterThanOrEqual(box.y);
+    // clipped, a box still has a position: ask the page what is under its centre, before anything scrolls
+    const hit = await opts.first().evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!t && (t === el || el.contains(t)); });
+    expect(hit, 'the first option is what a click on it would reach (not clipped by the dialog body)').toBe(true);
+    const names = (await opts.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
+    expect(names.length).toBeGreaterThan(5);
+    for (const want of [/^1000 Assets/, /^2000 Liabilities/, /^3000 Equity/, /^4000 Income/, /^1100 Cash and cash equivalents/]) expect(names.some((t) => want.test(t)), String(want)).toBe(true);
+    await opts.filter({ hasText: /^\s*2000 Liabilities/ }).first().click();
+    await expect(d.getByRole('combobox', { name: /under/i })).toContainText(/2000 Liabilities/);
+  });
+});
+
+// STUBBED ON PURPOSE: nobody had seen the two refusals on screen. A balance or a use cannot be made through this page, so the server's answer is stood in (the code, as the routes send it);
+// what is asserted is the text the person reads, verbatim from copy-manage.ts / the design ("Not made inactive", "Not removed").
+test.describe('the two refusals read as drawn  [has_balance, in_use]', () => {
+  test.use(state('owner'));
+  const make = async (page: Page, name: string) => {
+    await open(page, ids().accounts);
+    await addUnder(page, /^Add an account under 1000 /).click();
+    const d = SEL.dialog(page);
+    await d.getByRole('radio', { name: /^No/ }).check();
+    await d.getByLabel(/^name/i).fill(name);
+    await d.getByRole('button', { name: /^add account$/i }).click();
+    await expect(SEL.toast(page)).toContainText(/^Added 1000-\d{3} /);
+  };
+  test('Make inactive refused has_balance: "<number> <name> holds a balance now. An asset, liability or equity account can be made inactive only when its balance is zero."  [red if: the text differs]', async ({ page }) => {
+    const NAME = `Held ${tag()}`;
+    await make(page, NAME);
+    await page.route('**/api/v1/entities/*/accounts/*', (route) => route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 422, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify({ code: 'has_balance' }) }) : route.fallback());
+    await page.getByRole('button', { name: new RegExp(`^Actions for 1000-\\d{3} ${NAME}`) }).click();
+    await page.getByRole('menuitem', { name: /^make inactive$/i }).click();
+    await SEL.dialog(page).getByRole('button', { name: /^make inactive$/i }).click();
+    const alert = SEL.dialog(page).getByRole('alert');
+    await expect(alert).toContainText('Not made inactive');
+    await expect(alert).toContainText(new RegExp(`1000-\\d{3} ${NAME} holds a balance now\\. An asset, liability or equity account can be made inactive only when its balance is zero\\.`));
+  });
+  test('Remove refused in_use: "<number> <name> was used after this page loaded, by an entry, a transaction in For review, a rule or a bank’s category. An account that has been used stays in the books; you can make it inactive instead."  [red if: the text differs]', async ({ page }) => {
+    const NAME = `Used ${tag()}`;
+    await make(page, NAME);
+    await page.route('**/api/v1/entities/*/accounts/*', (route) => route.request().method() === 'DELETE'
+      ? route.fulfill({ status: 409, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify({ code: 'in_use' }) }) : route.fallback());
+    await page.getByRole('button', { name: new RegExp(`^Actions for 1000-\\d{3} ${NAME}`) }).click();
+    await page.getByRole('menuitem', { name: /^remove$/i }).click();
+    await SEL.dialog(page).getByRole('button', { name: /^remove$/i }).click();
+    const alert = SEL.dialog(page).getByRole('alert');
+    await expect(alert).toContainText('Not removed');
+    await expect(alert).toContainText(new RegExp(`1000-\\d{3} ${NAME} was used after this page loaded, by an entry, a transaction in For review, a rule or a bank[’']s category\\. An account that has been used stays in the books; you can make it inactive instead\\.`));
+  });
+});
+
 test.describe('a viewer reads and cannot change', () => {
   test.use(state('viewer'));
   test('no Add account, no actions menu on the same chart  [red if: a control is offered to a viewer]', async ({ page }) => {
