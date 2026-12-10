@@ -33,16 +33,20 @@ const WANT = [
   'DELETE /api/v1/entities/{id}/rules/{ruleId}',
   'DELETE /api/v1/invitations/{id}',
   'GET /api/v1/entities',
+  'GET /api/v1/entities/{id}/chart',
   'GET /api/v1/entities/{id}/connections',
   'GET /api/v1/entities/{id}/custodial-accounts',
   'GET /api/v1/entities/{id}/invitations',
   'GET /api/v1/entities/{id}/members',
+  'GET /api/v1/entities/{id}/provider-categories',
   'GET /api/v1/health',
   'GET /api/v1/me/notices',
   'GET /api/v1/me/offers',
+  'PATCH /api/v1/entities/{id}/categories/{accountId}',
   'PATCH /api/v1/entities/{id}/members/{userId}',
   'PATCH /api/v1/entities/{id}/provider-accounts/{pa}',
   'POST /api/v1/entities',
+  'POST /api/v1/entities/{id}/categories',
   'POST /api/v1/entities/{id}/connections',
   'POST /api/v1/entities/{id}/custodial-accounts',
   'POST /api/v1/entities/{id}/drafts/post',
@@ -56,6 +60,7 @@ const WANT = [
   'POST /api/v1/me/offers/{id}/accept',
   'POST /api/v1/me/offers/{id}/decline',
   'PUT /api/v1/entities/{id}/drafts/{rawTransactionId}',
+  'PUT /api/v1/entities/{id}/provider-categories',
 ];
 
 describe('the /api/v1 routes', () => {

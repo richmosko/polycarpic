@@ -30,6 +30,12 @@ test('the export list is exactly the ruled one', () => {
       'postEntry',
       'rollUp',
       'subAccountFor',
+      // POLY-65 ruling §8: categories (add, rename, list), their name rule and the four group keys
+      'GROUP_KEYS',
+      'chartTree',
+      'cleanAccountName',
+      'createCategory',
+      'renameCategory',
       // POLY-110 ruling R10 (architect, the surface): the export module's nine
       'buildExport',
       'completeExport',

@@ -38,3 +38,33 @@ export function suggest(rules: readonly Rule[], payee: string, postable: Readonl
   );
   return hits[0] ?? null;
 }
+
+/** An entity's mapping of one provider's category text to an account (POLY-65). */
+export interface CategoryMap {
+  mapId: string;
+  mapVersion: number;
+  provider: string;
+  providerCategory: string;
+  accountId: string;
+}
+
+export type Suggestion =
+  | { source: 'rule'; accountId: string; ruleId: string; ruleVersion: number; sourcePayee: string | null }
+  | { source: 'provider_category'; accountId: string; mapId: string; mapVersion: number };
+
+/**
+ * The one suggestion order (POLY-65 ruling §7): the entity's rule first, then the mapping of the bank's category, then none. A mapping to an
+ * account that no longer takes postings suggests nothing, as a rule does. The list and the post's recompute both call this.
+ */
+export function suggestAccount(
+  rules: readonly Rule[],
+  maps: readonly CategoryMap[],
+  row: { payee: string; provider: string; providerCategory: string | null },
+  postable: ReadonlySet<string>,
+): Suggestion | null {
+  const rule = suggest(rules, row.payee, postable);
+  if (rule) return { source: 'rule', accountId: rule.accountId, ruleId: rule.id, ruleVersion: rule.version, sourcePayee: rule.sourcePayee ?? null };
+  if (row.providerCategory === null) return null;
+  const hit = maps.find((m) => m.provider === row.provider && m.providerCategory === row.providerCategory);
+  return hit && postable.has(hit.accountId) ? { source: 'provider_category', accountId: hit.accountId, mapId: hit.mapId, mapVersion: hit.mapVersion } : null;
+}

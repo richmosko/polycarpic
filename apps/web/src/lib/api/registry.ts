@@ -3,6 +3,15 @@
 import type { z } from 'zod';
 import {
   accepted,
+  categoryRenamed,
+  chartTree,
+  categoryMade,
+  categoryParams,
+  createCategoryBody,
+  providerCategoryList,
+  providerCategoryMapped,
+  putProviderCategoryBody,
+  renameCategoryBody,
   createEntityBody,
   created,
   createCustodialBody,
@@ -107,7 +116,53 @@ const postingRefusals = {
   429: refusal('too_many'),
 };
 
+/** The category and bank-category routes (POLY-65 ruling §8, S22): a viewer, a non-member and an unknown id all answer 404 not_found. */
+const categoryRefusals = {
+  400: refusal('invalid'),
+  422: refusal('bad_parent, bad_tag, bad_name, range_full or bad_account'),
+  ...changing,
+  404: refusal('not_found: no such entity, parent or account, or the caller may not write here'),
+  409: refusal('duplicate or stale'),
+  415: notJson,
+  429: refusal('too_many'),
+};
+
 export const ROUTES: readonly ApiRoute[] = [
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/chart',
+    summary: "The entity's whole chart, flat in number order, with the system tax-tag list and whether the caller may edit (members)",
+    request: { params: entityParams },
+    responses: { 200: ok('The chart', chartTree), 401: unauthenticated, 403: gated, 404: refusal('not_found: no such entity, or the caller is not a member') },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/entities/{id}/categories',
+    summary: 'Add a category under Income, an expense group or a category of one; the server picks its number (managers and owners)',
+    request: { params: entityParams, body: createCategoryBody },
+    responses: { 201: ok('Created', categoryMade), ...categoryRefusals },
+  },
+  {
+    method: 'PATCH',
+    path: '/api/v1/entities/{id}/categories/{accountId}',
+    summary: 'Rename a category (managers and owners)',
+    request: { params: categoryParams, body: renameCategoryBody },
+    responses: { 200: ok('Renamed', categoryRenamed), ...categoryRefusals },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/entities/{id}/provider-categories',
+    summary: "The bank's categories seen on the entity's transactions, each with the unposted count and its mapped account (members)",
+    request: { params: entityParams },
+    responses: { 200: ok('The bank categories, by provider then text', providerCategoryList), 401: unauthenticated, 403: gated, 404: refusal('not_found: the id is not a uuid, or the caller is not a member') },
+  },
+  {
+    method: 'PUT',
+    path: '/api/v1/entities/{id}/provider-categories',
+    summary: "Map, remap or clear one bank category's account; a version that no longer matches is stale (managers and owners)",
+    request: { params: entityParams, body: putProviderCategoryBody },
+    responses: { 200: ok('The mapping as it stands', providerCategoryMapped), ...categoryRefusals },
+  },
   {
     method: 'GET',
     path: '/api/v1/health',

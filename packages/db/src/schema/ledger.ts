@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, customType, date, foreignKey, index, integer, numeric, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
-import { entity } from './tenancy.ts';
+import { entity, entityType } from './tenancy.ts';
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 // POLY-191 D31: the control and bidirectional-control characters no stored text takes. A literal, not a parameter: a CHECK takes no parameter.
@@ -36,6 +36,51 @@ export const custodialAccount = pgTable(
   ],
 ).enableRLS();
 
+// POLY-65 ruling §1, §4, §5: tax-treatment tags and chart templates are system-owned data, changed by migration alone. The tag FK from
+// ledger_account, the number-form CHECK, the partial indexes and the grants are hand-written in 0050_chart_rules.sql (they need the seed first).
+export const taxTag = pgTable(
+  'tax_tag',
+  {
+    code: text('code').primaryKey(),
+    chartGroup: text('chart_group').notNull(),
+  },
+  (t) => [
+    check('tax_tag_code_check', sql`${t.code} ~ '^[a-z][a-z0-9_]{1,39}$'`),
+    check('tax_tag_chart_group_check', sql`${t.chartGroup} IN ('income','investment_expense','deductible_expense','living_expense')`),
+  ],
+).enableRLS();
+
+export const chartTemplate = pgTable('chart_template', { key: text('key').primaryKey() }, (t) => [
+  check('chart_template_key_check', sql`${t.key} ~ '^[a-z][a-z0-9_]{1,39}$'`),
+]).enableRLS();
+
+export const chartTemplateAccount = pgTable(
+  'chart_template_account',
+  {
+    templateKey: text('template_key').notNull().references(() => chartTemplate.key),
+    number: text('number').notNull(),
+    name: text('name').notNull(),
+    parentNumber: text('parent_number'),
+    class: text('class').notNull(),
+    normalSide: text('normal_side').notNull(),
+    natureClass: text('nature_class'),
+    taxTag: text('tax_tag').references(() => taxTag.code),
+    systemKey: text('system_key'),
+  },
+  (t) => [
+    unique('chart_template_account_template_key_number_key').on(t.templateKey, t.number),
+    check('chart_template_account_class_check', sql`${t.class} IN ('asset','liability','equity','income','expense')`),
+    check('chart_template_account_normal_side_check', sql`${t.normalSide} IN ('debit','credit')`),
+    check('chart_template_account_template_key_check', sql`${t.templateKey} ~ '^[a-z][a-z0-9_]{1,39}$'`),
+    check('chart_template_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 120`),
+  ],
+).enableRLS();
+
+export const chartTemplateForType = pgTable('chart_template_for_type', {
+  systemKey: text('system_key').primaryKey().references(() => entityType.systemKey),
+  templateKey: text('template_key').notNull().references(() => chartTemplate.key),
+}).enableRLS();
+
 export const ledgerAccount = pgTable(
   'ledger_account',
   {
@@ -51,6 +96,8 @@ export const ledgerAccount = pgTable(
     natureClass: text('nature_class'),
     custodialAccountId: uuid('custodial_account_id'),
     taxTag: text('tax_tag'),
+    // POLY-65 ruling §1: a seeded account's stable handle, set at INSERT by the seed and the migration alone. Code finds seeded accounts by it, never by digits.
+    systemKey: text('system_key'),
   },
   (t) => [
     unique('ledger_account_entity_id_id_key').on(t.entityId, t.id),
@@ -64,7 +111,7 @@ export const ledgerAccount = pgTable(
     foreignKey({ name: 'ledger_account_custodial_fk', columns: [t.entityId, t.custodialAccountId], foreignColumns: [custodialAccount.entityId, custodialAccount.id] }),
     check('ledger_account_nature_class_check', sql`${t.natureClass} IN ('cash','fixed_income','marketable','alternative')`),
     check('ledger_account_nature_asset_check', sql`${t.natureClass} IS NULL OR ${t.class} = 'asset'`),
-    check('ledger_account_tax_tag_check', sql`${t.taxTag} IN ('st_gain','lt_gain')`),
+    unique('ledger_account_entity_id_system_key_key').on(t.entityId, t.systemKey),
     uniqueIndex('ledger_account_custodial_nature_key').on(t.custodialAccountId, t.natureClass).where(sql`${t.custodialAccountId} IS NOT NULL AND ${t.natureClass} IS NOT NULL`),
     uniqueIndex('ledger_account_entity_nature_key').on(t.entityId, t.natureClass).where(sql`${t.custodialAccountId} IS NULL AND ${t.natureClass} IS NOT NULL`),
   ],

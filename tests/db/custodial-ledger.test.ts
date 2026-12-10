@@ -38,7 +38,7 @@ describe('poly_app grants on ledger_account (S0.5, S3)', () => {
   });
   // Mutant: UPDATE widened (the whole freeze story rests on this staying (name, parent_id)).
   it('UPDATE stays exactly (name, parent_id)', () => {
-    expect(cols('UPDATE')).toEqual(['name', 'parent_id']);
+    expect(cols('UPDATE')).toEqual(['name']);
   });
 });
 

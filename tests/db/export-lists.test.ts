@@ -48,7 +48,7 @@ describe('R3 the derived list against the catalog (S24)', () => {
     expect(Object.keys(ex).sort()).toEqual([...EXCLUDED_TABLES].sort());
     for (const [t, reason] of Object.entries(ex)) expect(String(reason).trim().length, `reason for ${t}`).toBeGreaterThan(10);
   });
-  it('exportTables(tx) on the live catalog returns the 14 tables, nothing hand-typed  [red: a list typed by hand]', async () => {
+  it('exportTables(tx) on the live catalog returns the 15 tables, nothing hand-typed  [red: a list typed by hand]', async () => {
     const got = tableNames(await f.tenant(ID.owner, (tx) => (ledger as any).exportTables(tx)));
     expect(got).toEqual([...EXPORT_TABLES].sort());
   });

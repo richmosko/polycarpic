@@ -11,6 +11,17 @@ export const FAKE_ACCOUNTS: readonly ProviderAccountInfo[] = [
 ];
 const PAYEES = ['Corner Cafe', 'Grocer Mart', 'City Transit', 'Hardware Hub', 'Streaming Co', 'Fuel Stop', 'Book Nook'];
 
+/** The bank category the fake reports for each payee, aggregator-style codes. The twin rows below carry none. */
+const CATEGORY_OF: Readonly<Record<string, string>> = {
+  'Corner Cafe': 'FOOD_AND_DRINK_COFFEE',
+  'Grocer Mart': 'FOOD_AND_DRINK_GROCERIES',
+  'City Transit': 'TRANSPORTATION_PUBLIC_TRANSIT',
+  'Hardware Hub': 'HOME_IMPROVEMENT_HARDWARE',
+  'Streaming Co': 'ENTERTAINMENT_TV_AND_MOVIES',
+  'Fuel Stop': 'TRANSPORTATION_GAS',
+  'Book Nook': 'GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS',
+};
+
 const dayRange = (range: Range): string[] => {
   const out: string[] = [];
   for (let t = Date.parse(`${range.from}T00:00:00Z`); t <= Date.parse(`${range.to}T00:00:00Z`); t += 86_400_000) out.push(new Date(t).toISOString().slice(0, 10));
@@ -29,7 +40,7 @@ function rowsFor(ref: string, date: string): RawTxn[] {
   const withId = ref === 'fake-sav-002';
   if (d[1]! % 3 !== 0) {
     const amount = cents(-(100 + ((d[2]! * 256 + d[3]!) % 20000)));
-    out.push({ ...base, amount, payee, providerTxnId: withId ? `fk-${d.subarray(0, 6).toString('hex')}` : null, payload: { source: 'fake', ref, date, kind: 'purchase' } });
+    out.push({ ...base, amount, payee, providerTxnId: withId ? `fk-${d.subarray(0, 6).toString('hex')}` : null, providerCategory: CATEGORY_OF[payee]!, payload: { source: 'fake', ref, date, kind: 'purchase' } });
   }
   if (date.endsWith('-15') && !withId) {
     // Two identical rows on one day: the structural path tells them apart by ordinal.

@@ -220,6 +220,16 @@ describe('S33 + S35 + S36 on a migrated database', () => {
   let f: LedgerFx;
   beforeAll(async () => { f = await ledgerFixture(); });
   afterAll(async () => { await f?.close(); });
+  // S5 / seceng pin review item 7: poly_journal's reads of the template tables and of entity_type are exactly these, and no other login role reads the templates.
+  it('poly_journal reads the three template tables and entity_type (id, system_key) only; no other login role reads a template table', () => {
+    for (const t of ['chart_template', 'chart_template_account', 'chart_template_for_type'])
+      expect(must(`SELECT has_table_privilege('poly_journal', 'public.${t}', 'SELECT'), has_table_privilege('poly_journal', 'public.${t}', 'INSERT')`, f.db).rows[0], t).toEqual(['t', 'f']);
+    expect(must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.entity_type'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND has_column_privilege('poly_journal', 'public.entity_type', a.attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['id', 'system_key']);
+    for (const role of ['poly_app', 'poly_worker', 'poly_auth', 'poly_operator'])
+      for (const t of ['chart_template', 'chart_template_account', 'chart_template_for_type'])
+        expect(must(`SELECT has_table_privilege('${role}', 'public.${t}', 'SELECT')`, f.db).rows[0]![0], `${role} ${t}`).toBe('f');
+  });
   it('all nine tables are RLS-enabled and forced', () => { expect(forcedBad(f.db)).toEqual([]); });
   // Mutant: apply_chart_template reachable by a login role or by the owner after 0050 (S36 EXECUTE), or not a definer with an empty search_path.
   it('app.apply_chart_template(uuid,text): owner poly_journal, definer, search_path empty, EXECUTE held by no role', () => {

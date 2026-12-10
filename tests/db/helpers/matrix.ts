@@ -22,7 +22,7 @@ export type Actor = 'viewer' | 'manager' | 'owner' | 'outsider';
 export type ProbeEntry = { op: 'select' | 'insert' | 'update' | 'delete'; table: string; sql: string; ownSql?: string; actors?: Actor[]; requires?: string[]; fresh?: boolean };
 export type MatrixRow = {
   id: string; action: string; tables: string[]; cells: { viewer: Cell; manager: Cell; owner: Cell };
-  probe: ProbeEntry[] | null; note?: string; db?: boolean; requires?: string[]; definer?: string;
+  probe: ProbeEntry[] | null; note?: string; db?: boolean; requires?: string[]; definer?: string; noGrant?: boolean;
 };
 export type Matrix = { cellValues: Cell[]; rows: MatrixRow[]; unlisted?: { table: string; reason: string }[] };
 
@@ -194,7 +194,8 @@ export async function checkProbe(
 ): Promise<string[]> {
   const bad: string[] = [];
   const tag = (a: Actor) => `${row.id} ${p.op} ${p.table} as ${a}`;
-  const denied = (o: Outcome, select: boolean) => (select ? (o.error === null && o.rows === 0) || (row.definer !== undefined && isDenialError(o)) : isDenialError(o) || (o.error === null && o.rows === 0));
+  // noGrant (POLY-65, seceng item 15): no login role holds SELECT, so a denied read is the privilege error itself, never an empty result.
+  const denied = (o: Outcome, select: boolean) => (select ? row.noGrant === true ? isDenialError(o) : (o.error === null && o.rows === 0) || (row.definer !== undefined && isDenialError(o)) : isDenialError(o) || (o.error === null && o.rows === 0));
   const isSelect = p.op === 'select';
   for (const a of (p.actors ?? ['viewer', 'manager', 'owner', 'outsider']) as Actor[]) {
     const cell: Cell = a === 'outsider' ? 'deny' : row.cells[a];

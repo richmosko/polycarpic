@@ -23,7 +23,10 @@ CREATE FUNCTION pg_temp.reason_exemptions() RETURNS text[] LANGUAGE sql AS $f$
   SELECT ARRAY['app.reset_code:for_all_policy', 'app.tx_identity:pk_not_uuid', 'app.sign_in_record:pk_not_uuid', 'app.second_step_streak:for_all_policy', 'app.step_up_pending:pk_not_uuid',
     -- POLY-205 (ruling OQ5; seceng to review this diff): app.credential_public_key holds public keys only, has no entity or user column and no RLS (a FORCE RLS table reads empty to its owner in a migration);
     -- poly_app reads it, poly_authz's definer writes it, and its grants are pinned by 15_credential_keys.sql and credential-keys.test.ts. Its key is the text key_id. Four reasons (seceng-205: not no_truncate_trigger; the table refuses TRUNCATE like the others, so a row is never deleted), each hidden for this one table.
-    'app.credential_public_key:rls_disabled', 'app.credential_public_key:not_forced', 'app.credential_public_key:no_policy', 'app.credential_public_key:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
+    'app.credential_public_key:rls_disabled', 'app.credential_public_key:not_forced', 'app.credential_public_key:no_policy', 'app.credential_public_key:pk_not_uuid',
+    -- POLY-65 (S5, S19; seceng to review this diff): the chart's system tables are reference data a migration owns. Their keys are text codes (a tag code, a template key,
+    -- an entity-type system_key), not uuids, and the tag list's one SELECT policy is open to every poly_app session on purpose (poly_app reads it; no login role writes it).
+    'tax_tag:pk_not_uuid', 'tax_tag:policy_trivial_for_app', 'chart_template:pk_not_uuid', 'chart_template_for_type:pk_not_uuid'] -- POLY-149: R3 rules a bigint identity key for the record; R2 rules one FOR ALL policy for poly_govern on the streak; POLY-150 Addendum 3 A3 rules step_up_pending keyed by the transaction id (xid8), like tx_identity
 $f$;
 
 CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
@@ -51,13 +54,15 @@ CREATE FUNCTION pg_temp.col_allow() RETURNS text[] LANGUAGE sql AS $f$
     'insert:public.provider_account.entity_id', 'insert:public.provider_account.connection_id', 'insert:public.provider_account.provider_account_ref', 'insert:public.provider_account.name', 'insert:public.provider_account.number_mask',
     'update:public.provider_account.custodial_account_id', 'update:public.provider_account.tracked', 'update:public.provider_account.name',
     'insert:public.import_batch.entity_id', 'insert:public.import_batch.connection_id', 'insert:public.import_batch.status', 'insert:public.import_batch.range_from', 'insert:public.import_batch.range_to',
-    'update:public.import_batch.status', 'update:public.import_batch.finished_at', 'update:public.import_batch.inserted', 'update:public.import_batch.duplicate', 'update:public.import_batch.needs_category',
-    'insert:public.raw_transaction.entity_id', 'insert:public.raw_transaction.connection_id', 'insert:public.raw_transaction.batch_id', 'insert:public.raw_transaction.provider_account_id', 'insert:public.raw_transaction.posted_date', 'insert:public.raw_transaction.amount', 'insert:public.raw_transaction.currency', 'insert:public.raw_transaction.payee', 'insert:public.raw_transaction.memo', 'insert:public.raw_transaction.provider_txn_id', 'insert:public.raw_transaction.dedup_hash',
+    'update:public.import_batch.status', 'update:public.import_batch.finished_at', 'update:public.import_batch.inserted', 'update:public.import_batch.duplicate',
+    'insert:public.raw_transaction.entity_id', 'insert:public.raw_transaction.connection_id', 'insert:public.raw_transaction.batch_id', 'insert:public.raw_transaction.provider_account_id', 'insert:public.raw_transaction.posted_date', 'insert:public.raw_transaction.amount', 'insert:public.raw_transaction.currency', 'insert:public.raw_transaction.payee', 'insert:public.raw_transaction.memo', 'insert:public.raw_transaction.provider_category', 'insert:public.raw_transaction.provider_txn_id', 'insert:public.raw_transaction.dedup_hash',
     'insert:public.raw_transaction_payload.raw_transaction_id', 'insert:public.raw_transaction_payload.entity_id', 'insert:public.raw_transaction_payload.payload',
     -- POLY-191 (ruling §3, addendum 5): exactly the drafts' and rules' write columns; poly_worker holds none (D2), no UPDATE on draft_line or rule
     'insert:public.draft.entity_id', 'insert:public.draft.raw_transaction_id', 'insert:public.draft.memo', 'update:public.draft.memo', 'update:public.draft.entry_id',
     'insert:public.draft_line.entity_id', 'insert:public.draft_line.draft_id', 'insert:public.draft_line.line_no', 'insert:public.draft_line.account_id', 'insert:public.draft_line.side', 'insert:public.draft_line.amount', 'insert:public.draft_line.memo',
-    'insert:public.rule.entity_id', 'insert:public.rule.match_kind', 'insert:public.rule.pattern', 'insert:public.rule.offset_account_id', 'insert:public.rule.source_raw_transaction_id']
+    'insert:public.rule.entity_id', 'insert:public.rule.match_kind', 'insert:public.rule.pattern', 'insert:public.rule.offset_account_id', 'insert:public.rule.source_raw_transaction_id',
+    -- POLY-65 (S19): the bank-category map's write columns; version, created_by and the timestamps are set by trigger
+    'insert:public.provider_category_map.entity_id', 'insert:public.provider_category_map.provider', 'insert:public.provider_category_map.provider_category', 'insert:public.provider_category_map.account_id', 'update:public.provider_category_map.account_id']
 $f$;
 
 CREATE FUNCTION pg_temp.battery_gaps(exempt text[], colallow text[] DEFAULT pg_temp.col_allow(), reasonex text[] DEFAULT pg_temp.reason_exemptions()) RETURNS TABLE (rel regclass, reason text) LANGUAGE sql AS $f$
@@ -104,7 +109,7 @@ $f$;
 -- per-reason list: each entry names a real relation, the list is the one entry, and each entry hides a gap that really fires
 -- (a listed-but-unneeded entry fails). The xid8 key of the identity marker is the one gap, by design.
 SELECT ok(to_regclass(split_part(e, ':', 1)) IS NOT NULL, 'reason exemption names a real relation: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
-SELECT is(cardinality(pg_temp.reason_exemptions()), 9, 'the per-reason list is exactly nine entries (POLY-205: the four of app.credential_public_key, ruled OQ5; earlier: POLY-169, seceng: the reset code''s FOR ALL policy; POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
+SELECT is(cardinality(pg_temp.reason_exemptions()), 13, 'the per-reason list is exactly thirteen entries (POLY-65: the four of the chart system tables; POLY-205: the four of app.credential_public_key, ruled OQ5; earlier: POLY-169, seceng: the reset code''s FOR ALL policy; POLY-149: the record''s bigint key and the streak''s FOR ALL policy; POLY-150: the step-up pending table''s xid8 key, each ruled)');
 SELECT ok(EXISTS (SELECT 1 FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') g WHERE g.rel::text || ':' || g.reason = e), 'reason exemption is needed, it hides a gap that fires: ' || e) FROM unnest(pg_temp.reason_exemptions()) e;
 SELECT is((SELECT coalesce(array_agg(rel::text || ':' || reason), '{}') FROM pg_temp.battery_gaps(pg_temp.exemptions(), pg_temp.col_allow(), '{}') WHERE rel::text = 'app.tx_identity'), ARRAY['app.tx_identity:pk_not_uuid'], 'the marker table fires exactly pk_not_uuid without the reason list (the TRUNCATE trigger exists, every other check passes)');
 

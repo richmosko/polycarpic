@@ -53,7 +53,8 @@ function at0032(mutate?: (sql: string) => string, o: { through?: string; tag?: s
 
 /** The R11 end state: every violation, empty when the migration cleaned up after the backfill. */
 // POLY-191 addendum 2, seceng D1: 0040 grants these five for the import check. Any other column is a leftover.
-const JOURNAL_READS = ['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class'];
+// POLY-65 P4 (S6): poly_journal's shape guard and postability check read parent_id, system_key and tax_tag
+const JOURNAL_READS = ['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class', 'parent_id', 'system_key', 'tax_tag'];
 function violations(db: string): string[] {
   const out: string[] = [];
   const cols = must(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.entity'::regclass AND a.attnum > 0 AND NOT a.attisdropped

@@ -1,6 +1,6 @@
 // The small reads the list and the writes share.
 import { sql, type Tx } from '@poly/db';
-import type { Rule } from './rules.ts';
+import type { CategoryMap, Rule } from './rules.ts';
 
 export const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -10,6 +10,13 @@ export async function roleOf(tx: Tx, entityId: string): Promise<{ member: boolea
     sql`SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`,
   );
   return res.rows[0]!;
+}
+
+/** The entity's bank-category mappings. */
+export async function categoryMapsOf(tx: Tx, entityId: string): Promise<CategoryMap[]> {
+  const res = await tx.execute<{ id: string; version: number; provider: string; provider_category: string; account_id: string }>(sql`
+    SELECT m.id, m.version, m.provider, m.provider_category, m.account_id FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid`);
+  return res.rows.map((m) => ({ mapId: m.id, mapVersion: m.version, provider: m.provider, providerCategory: m.provider_category, accountId: m.account_id }));
 }
 
 export async function rulesOf(tx: Tx, entityId: string): Promise<Rule[]> {

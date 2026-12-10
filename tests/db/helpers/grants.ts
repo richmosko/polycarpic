@@ -62,7 +62,6 @@ export const IMPORT_GRANTS = [
   'poly_worker column public.import_batch.entity_id [INSERT]',
   'poly_worker column public.import_batch.finished_at [UPDATE]',
   'poly_worker column public.import_batch.inserted [UPDATE]',
-  'poly_worker column public.import_batch.needs_category [UPDATE]',
   'poly_worker column public.import_batch.range_from [INSERT]',
   'poly_worker column public.import_batch.range_to [INSERT]',
   'poly_worker column public.import_batch.status [INSERT UPDATE]',
@@ -81,6 +80,7 @@ export const IMPORT_GRANTS = [
   'poly_worker column public.raw_transaction.payee [INSERT]',
   'poly_worker column public.raw_transaction.posted_date [INSERT]',
   'poly_worker column public.raw_transaction.provider_account_id [INSERT]',
+  'poly_worker column public.raw_transaction.provider_category [INSERT]',
   'poly_worker column public.raw_transaction.provider_txn_id [INSERT]',
   'poly_worker column public.raw_transaction_payload.entity_id [INSERT]',
   'poly_worker column public.raw_transaction_payload.payload [INSERT]',
@@ -97,7 +97,12 @@ export const IMPORT_GRANTS = [
 ];
 
 /** POLY-191 D29, seceng D4: the rule audit trigger is poly_govern's own function; EXECUTE is granted to no other role. */
-export const POSTING_GRANTS = ['poly_govern routine app.audit_rule_change() [EXECUTE]'];
+export const POSTING_GRANTS = [
+  'poly_govern routine app.audit_rule_change() [EXECUTE]',
+  // POLY-65 S21: the audit functions of the bank-category map and of category create and rename
+  'poly_govern routine app.audit_provider_category_map() [EXECUTE]',
+  'poly_govern routine app.audit_category_change() [EXECUTE]',
+];
 
 /** POLY-109 (ruling §5.3): what 0042 adds to the three snapshotted roles. poly_verify's own reach is pinned in ledger-chain-grants.test.ts. */
 export const CHAIN_GRANTS = ['poly_worker routine app.verify_chain(uuid) [EXECUTE]', 'poly_worker routine app.verify_targets() [EXECUTE]'];

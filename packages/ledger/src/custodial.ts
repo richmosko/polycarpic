@@ -3,6 +3,7 @@
 // no connection opened here. The database's policies decide who may write; a refusal comes back as LedgerRefused, never as a raw 42501.
 import { sql, type Tx } from '@poly/db';
 import { LedgerInputError, LedgerRefused, type Decimal } from './errors.ts';
+import { guarded, nextChildNumber } from './internal.ts';
 
 export const ACCOUNT_TYPES = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card', 'tax_authority'] as const;
 export const NATURE_CLASSES = ['cash', 'fixed_income', 'marketable', 'alternative'] as const;
@@ -19,29 +20,14 @@ const TYPE_WORD: Record<AccountType, string> = {
   credit_card: 'credit card',
   tax_authority: 'tax authority',
 };
-/** The seeded nature parents (arch-ruling §1.3). */
-const NATURE_PARENT: Record<NatureClass, string> = { cash: '11', fixed_income: '12', marketable: '13', alternative: '14' };
+/** The seeded nature parents, by system_key (POLY-65 ruling §2: no code derives a parent from the digits). */
+const NATURE_PARENT: Record<NatureClass, string> = { cash: 'cash', fixed_income: 'fixed_income', marketable: 'marketable', alternative: 'alternative' };
 /** The liability parent for a credit card's sub-account, and the asset root for other assets. */
-const CARDS_PARENT = '21';
-const ASSETS_ROOT = '1';
+const CARDS_PARENT = 'credit_cards';
+const ASSETS_ROOT = 'assets';
 
 const len = (s: string): number => Array.from(s).length;
 
-/** A 42501 anywhere in the error's cause chain is the database refusing this caller. */
-function refused(e: unknown): boolean {
-  for (let x: unknown = e, i = 0; x && typeof x === 'object' && i < 5; x = (x as { cause?: unknown }).cause, i++) {
-    if ((x as { code?: unknown }).code === '42501') return true;
-  }
-  return false;
-}
-async function guarded<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (e) {
-    if (refused(e)) throw new LedgerRefused();
-    throw e;
-  }
-}
 
 function baseName(institution: string, type: AccountType): string {
   return `${institution} ${TYPE_WORD[type]}`;
@@ -52,26 +38,16 @@ type Parent = {
   number: string;
 };
 
-/** Lock the parent rows, in number order, and return them by number. A parent that is not there or not visible is `not_found`. */
-async function lockParents(tx: Tx, entityId: string, numbers: string[]): Promise<Map<string, Parent>> {
-  const wanted = [...new Set(numbers)].sort();
-  const res = await tx.execute<Parent>(sql`
-    SELECT a.id, a.number FROM public.ledger_account a
-    WHERE a.entity_id = ${entityId}::uuid AND a.number IN (${sql.join(wanted.map((n) => sql`${n}`), sql`, `)})
+/** Lock the seeded parent rows by system_key, in number order, and return them by key. A parent that is not there or not visible is `not_found`. */
+async function lockParents(tx: Tx, entityId: string, keys: string[]): Promise<Map<string, Parent>> {
+  const wanted = [...new Set(keys)].sort();
+  const res = await tx.execute<Parent & { system_key: string }>(sql`
+    SELECT a.id, a.number, a.system_key FROM public.ledger_account a
+    WHERE a.entity_id = ${entityId}::uuid AND a.system_key IN (${sql.join(wanted.map((n) => sql`${n}`), sql`, `)})
     ORDER BY a.number FOR UPDATE`);
-  const out = new Map(res.rows.map((r) => [r.number, r]));
+  const out = new Map(res.rows.map((r) => [r.system_key, { id: r.id, number: r.number }]));
   if (out.size !== wanted.length) throw new LedgerRefused();
   return out;
-}
-
-/** The next child number under a parent: `P-NNN`, three digits, after the highest existing suffix. Call with the parent locked. */
-async function nextChildNumber(tx: Tx, entityId: string, parentNumber: string): Promise<string> {
-  const res = await tx.execute<{ top: string | null }>(sql`
-    SELECT max(substring(a.number from ${parentNumber.length + 2}::int)::bigint)::text AS top
-    FROM public.ledger_account a
-    WHERE a.entity_id = ${entityId}::uuid AND a.number ~ ${`^${parentNumber}-[0-9]+$`}`);
-  const next = BigInt(res.rows[0]?.top ?? '0') + 1n;
-  return `${parentNumber}-${next.toString().padStart(3, '0')}`;
 }
 
 interface NewAccount {

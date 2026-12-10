@@ -47,12 +47,13 @@ function txnId(profile: PersonaProfile, ref: string, key: string, date: string):
 }
 
 /** Purchases on one account on one day (no payments). */
-function spendOn(profile: PersonaProfile, ref: string, date: string): { key: string; payee: string; cents: number }[] {
-  const out: { key: string; payee: string; cents: number }[] = [];
+function spendOn(profile: PersonaProfile, ref: string, date: string): { key: string; payee: string; cents: number; category?: string }[] {
+  const out: { key: string; payee: string; cents: number; category?: string }[] = [];
   for (const c of profile.spend) {
     if (c.accountRef !== ref || draw(profile.seed, 'spend', c.id, date) >= c.perDay) continue;
     out.push({
       key: c.id,
+      category: c.providerCategory,
       payee: c.payees[pick(c.payees.length, draw(profile.seed, 'payee', c.id, date))]!,
       cents: -between(c.minCents, c.maxCents, draw(profile.seed, 'size', c.id, date)),
     });
@@ -80,7 +81,7 @@ export function rowsOn(profile: PersonaProfile, ref: string, date: string): RawT
   const acct = profile.accounts.find((a) => a.ref === ref);
   if (!acct) return [];
   const out: RawTxn[] = [];
-  const add = (key: string, kind: string, payee: string, amountCents: number, memo = ''): void => {
+  const add = (key: string, kind: string, payee: string, amountCents: number, memo = '', category?: string): void => {
     out.push({
       providerAccountRef: ref,
       postedDate: date,
@@ -88,29 +89,30 @@ export function rowsOn(profile: PersonaProfile, ref: string, date: string): RawT
       currency: 'USD',
       payee,
       memo,
+      ...(category === undefined ? {} : { providerCategory: category }),
       providerTxnId: acct.txnIds ? txnId(profile, ref, key, date) : null,
       payload: { source: 'fake-persona', persona: profile.id, kind, key, date },
     });
   };
   const s = profile.salary;
-  if (s.accountRef === ref && lands(profile, 'salary', s.cadence, 0, date)) add('salary', 'salary', s.payee, s.amountCents, s.memo);
+  if (s.accountRef === ref && lands(profile, 'salary', s.cadence, 0, date)) add('salary', 'salary', s.payee, s.amountCents, s.memo, s.providerCategory);
   for (const r of profile.recurring) {
-    if (r.accountRef === ref && lands(profile, r.id, r.schedule, r.jitterDays, date)) add(r.id, 'recurring', r.payee, jittered(profile, r.id, date, r.amountCents, r.amountJitterCents), r.memo);
+    if (r.accountRef === ref && lands(profile, r.id, r.schedule, r.jitterDays, date)) add(r.id, 'recurring', r.payee, jittered(profile, r.id, date, r.amountCents, r.amountJitterCents), r.memo, r.providerCategory);
   }
-  for (const sp of spendOn(profile, ref, date)) add(sp.key, 'purchase', sp.payee, sp.cents);
-  for (const o of profile.oneOffs) if (o.accountRef === ref && o.date === date) add(o.id, 'one-off', o.payee, o.amountCents, o.memo);
+  for (const sp of spendOn(profile, ref, date)) add(sp.key, 'purchase', sp.payee, sp.cents, '', sp.category);
+  for (const o of profile.oneOffs) if (o.accountRef === ref && o.date === date) add(o.id, 'one-off', o.payee, o.amountCents, o.memo, o.providerCategory);
   for (const t of profile.transfers) {
     if (!lands(profile, t.id, t.schedule, 0, date)) continue;
-    if (t.from === ref) add(t.id, 'transfer', t.payeeOut, -t.amountCents);
-    if (t.to === ref) add(t.id, 'transfer', t.payeeIn, t.amountCents);
+    if (t.from === ref) add(t.id, 'transfer', t.payeeOut, -t.amountCents, '', 'TRANSFER_OUT_ACCOUNT_TRANSFER');
+    if (t.to === ref) add(t.id, 'transfer', t.payeeIn, t.amountCents, '', 'TRANSFER_IN_ACCOUNT_TRANSFER');
   }
   const p = profile.cardPayment;
   const [y, m, d] = ymd(date);
   if ((p.from === ref || p.card === ref) && d === Math.min(daysInMonth(y, m), p.day)) {
     const owed = -monthSpend(profile, p.card, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
     if (owed > 0) {
-      if (p.from === ref) add('card-payment', 'card-payment', p.payeeOut, -owed);
-      if (p.card === ref) add('card-payment', 'card-payment', p.payeeIn, owed);
+      if (p.from === ref) add('card-payment', 'card-payment', p.payeeOut, -owed, '', 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT');
+      if (p.card === ref) add('card-payment', 'card-payment', p.payeeIn, owed, '', 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT');
     }
   }
   return out;

@@ -3,7 +3,7 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   constructor(code: LedgerInputCode, message: string) {
@@ -24,7 +24,7 @@ export class LedgerRefused extends Error {
 
 export interface JournalRefusal {
   gate: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6';
-  code: 'unbalanced' | 'invalid_account' | 'dates_differ' | 'already_posted' | 'unmapped_account' | 'bank_line_mismatch' | 'not_manager';
+  code: 'unbalanced' | 'invalid_account' | 'dates_differ' | 'already_posted' | 'unmapped_account' | 'card_account_missing' | 'bank_line_mismatch' | 'not_manager';
 }
 
 const whole = (text: string): RegExp => new RegExp(`^${text.replaceAll('%', '[0-9a-f-]{36}')}$`);
@@ -39,8 +39,10 @@ const BY_MESSAGE: [sqlstate: string, message: RegExp, gate: JournalRefusal['gate
   ['23514', whole('journal entry % links drafts but is not marked imported'), 'G4', 'already_posted'],
   ['23514', whole('raw transaction % is posted without an entry'), 'G4', 'already_posted'],
   ['23514', whole('raw transaction % has no custodial account'), 'G5', 'unmapped_account'],
+  ['23514', whole('raw transaction % has no card account'), 'G5', 'card_account_missing'],
   ['23514', whole('journal entry % custodial leg does not match its raw transactions'), 'G5', 'bank_line_mismatch'],
   ['23514', whole('journal entry % posts to a custodial account its raw transactions do not touch'), 'G5', 'bank_line_mismatch'],
+  ['23514', whole('journal line posts to account %, which takes no postings'), 'G2', 'invalid_account'],
   ['42501', rls('journal_entry'), 'G6', 'not_manager'],
   ['42501', rls('journal_line'), 'G6', 'not_manager'],
   ['23514', whole('posting date not allowed'), 'G6', 'not_manager'],

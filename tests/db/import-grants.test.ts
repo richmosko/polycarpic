@@ -110,7 +110,7 @@ describe('poly_worker on the import tables (K13, RC3)', () => {
   it('import_batch: SELECT, INSERT, and UPDATE of status, finished_at and the three counts only [red if: the range or the connection is updatable]', () => {
     expect(cols('poly_worker', 'public.import_batch', 'SELECT')).toEqual(ALL('public.import_batch'));
     expect(cols('poly_worker', 'public.import_batch', 'INSERT').length).toBeGreaterThan(0);
-    expect(cols('poly_worker', 'public.import_batch', 'UPDATE')).toEqual(['duplicate', 'finished_at', 'inserted', 'needs_category', 'status']);
+    expect(cols('poly_worker', 'public.import_batch', 'UPDATE')).toEqual(['duplicate', 'finished_at', 'inserted', 'status']);
   });
   it('raw_transaction and raw_transaction_payload: SELECT and INSERT, no UPDATE [red if: a stored row is editable by a job]', () => {
     for (const t of ['raw_transaction', 'raw_transaction_payload']) {

@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, customType, date, foreignKey, index, integer, jsonb, numeric, pgSchema, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
-import { custodialAccount } from './ledger.ts';
+import { custodialAccount, ledgerAccount, TEXT_CONTROLS } from './ledger.ts';
 import { entity } from './tenancy.ts';
 
 const appSchema = pgSchema('app');
@@ -81,13 +81,12 @@ export const importBatch = pgTable(
     rangeTo: date('range_to', { mode: 'string' }).notNull(),
     inserted: integer('inserted').notNull().default(0),
     duplicate: integer('duplicate').notNull().default(0),
-    needsCategory: integer('needs_category').notNull().default(0),
   },
   (t) => [
     foreignKey({ name: 'import_batch_connection_fk', columns: [t.entityId, t.connectionId], foreignColumns: [providerConnection.entityId, providerConnection.id] }),
     unique('import_batch_entity_id_connection_id_id_key').on(t.entityId, t.connectionId, t.id),
     check('import_batch_status_check', sql`${t.status} IN ('running','done','failed')`),
-    check('import_batch_counts_check', sql`${t.inserted} >= 0 AND ${t.duplicate} >= 0 AND ${t.needsCategory} >= 0`),
+    check('import_batch_counts_check', sql`${t.inserted} >= 0 AND ${t.duplicate} >= 0`),
   ],
 ).enableRLS();
 
@@ -103,6 +102,8 @@ export const rawTransaction = pgTable(
     amount: numeric('amount', { precision: 20, scale: 4, mode: 'string' }).notNull(),
     currency: text('currency').notNull(),
     payee: text('payee').notNull(),
+    // POLY-65 ruling §1, §7: the bank's own category text, kept outside the dedup hash.
+    providerCategory: text('provider_category'),
     memo: text('memo'),
     providerTxnId: text('provider_txn_id'),
     dedupHash: bytea('dedup_hash').notNull(),
@@ -118,6 +119,8 @@ export const rawTransaction = pgTable(
     check('raw_transaction_amount_nan_check', sql`${t.amount} <> 'NaN'`),
     check('raw_transaction_posted_date_check', sql`isfinite(${t.postedDate})`),
     check('raw_transaction_payee_check', sql`char_length(${t.payee}) <= 200`),
+    check('raw_transaction_provider_category_check', sql`char_length(${t.providerCategory}) BETWEEN 1 AND 100`),
+    check('raw_transaction_provider_category_text_check', sql`${t.providerCategory} !~ ${TEXT_CONTROLS}`),
     check('raw_transaction_memo_check', sql`char_length(${t.memo}) <= 500`),
     check('raw_transaction_provider_txn_id_check', sql`char_length(${t.providerTxnId}) <= 200`),
     check('raw_transaction_dedup_hash_check', sql`octet_length(${t.dedupHash}) = 32`),
@@ -177,5 +180,30 @@ export const connectionRequest = appSchema.table(
     foreignKey({ name: 'connection_request_requested_by_fkey', columns: [t.requestedByUserId], foreignColumns: [user.id] }),
     check('connection_request_kind_check', sql`${t.kind} IN ('revoke','sync')`),
     uniqueIndex('connection_request_open_key').on(t.connectionId, t.kind).where(sql`${t.doneAt} IS NULL`),
+  ],
+).enableRLS();
+
+// POLY-65 ruling §1, Addendum 2: the entity's own mapping of a bank category to an account. The surrogate id is what the audit log names.
+export const providerCategoryMap = pgTable(
+  'provider_category_map',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id').notNull().references(() => entity.id),
+    provider: text('provider').notNull(),
+    providerCategory: text('provider_category').notNull(),
+    accountId: uuid('account_id').notNull(),
+    version: integer('version').notNull().default(1),
+    // Forced by a stamp trigger, as for rule.
+    createdBy: uuid('created_by').notNull(),
+    createdAt: tstz('created_at').defaultNow().notNull(),
+    updatedAt: tstz('updated_at').defaultNow().notNull(),
+  },
+  (t) => [
+    unique('provider_category_map_entity_provider_category_key').on(t.entityId, t.provider, t.providerCategory),
+    foreignKey({ name: 'provider_category_map_account_fk', columns: [t.entityId, t.accountId], foreignColumns: [ledgerAccount.entityId, ledgerAccount.id] }),
+    check('provider_category_map_provider_check', sql`${t.provider} ~ '^[a-z][a-z0-9-]{0,31}$'`),
+    check('provider_category_map_category_check', sql`char_length(${t.providerCategory}) BETWEEN 1 AND 100`),
+    check('provider_category_map_category_text_check', sql`${t.providerCategory} !~ ${TEXT_CONTROLS}`),
+    check('provider_category_map_version_check', sql`${t.version} >= 1`),
   ],
 ).enableRLS();

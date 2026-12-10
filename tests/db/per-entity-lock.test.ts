@@ -307,6 +307,7 @@ describe('T9: app.my_locked_count() (R6)', () => {
 const unguarded = (database: string): string[] =>
   must(`SELECT schemaname || '.' || tablename || '.' || policyname FROM pg_policies
     WHERE roles && ARRAY['poly_app', 'poly_worker']::name[] AND policyname <> 'tx_identity_own' -- the marker's own row, no entity data
+      AND NOT (tablename = 'tax_tag' AND policyname = 'tax_tag_select') -- POLY-65 S5: the system tag list, reference data with no entity column
       AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ '(has_role|role_entities|visible_entities|current_user_id)' ORDER BY 1`, database).rows.map((r) => r[0]!);
 
 describe('T10: no third path to entity rows', () => {

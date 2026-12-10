@@ -324,7 +324,7 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   unmapped_account: (_check, c) =>
     `${c.bankAccountName ?? ''} isn’t linked to an account in ${c.entityName}’s books yet. Link it on Custodial Accounts, then post.`,
   card_account_missing: (_check, c) =>
-    `${c.bankAccountName ?? ''} has no card account in ${c.entityName}’s books. Fix it on Custodial Accounts, then post.`,
+    `${c.bankAccountName ?? ''} has no liability account in ${c.entityName}’s books, so nothing from this card can be posted. Its transactions wait here and nothing is lost. Whoever runs this Polycarpic server can add the account; you can save a draft meanwhile.`,
   unsupported_account: (_check, c) => {
     const kind = UNSUPPORTED[c.bankAccountType ?? ''];
     return kind ? `Transactions from ${kind} can’t be posted here.` : CANNOT_POST;

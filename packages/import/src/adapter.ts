@@ -25,6 +25,8 @@ export interface RawTxn {
   /** Empty when the provider gave none; ingest stores an empty memo as NULL. */
   memo: string;
   providerTxnId: string | null;
+  /** The bank's own category text, when the adapter reports one (POLY-65). Never part of the de-dup hash; ingest cleans and bounds it. */
+  providerCategory?: string;
   /** The provider's record with account numbers, PANs and credential fields already redacted by the adapter. */
   payload: unknown;
 }
