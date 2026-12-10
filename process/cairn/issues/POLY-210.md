@@ -1,7 +1,7 @@
 ---
 id: POLY-210
 title: Manual accounts anywhere
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-65]
@@ -9,7 +9,7 @@ assignee: null
 estimate.cost_usd: "155.00"
 labels: []
 priority: P1
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/218
 created: 2026-12-09
 updated: 2026-12-10
 ---
@@ -124,3 +124,7 @@ Tests: §10, red first (qa).
 ### @team-lead — 2026-12-10
 
 Principal, 2026-12-10: a crypto wallet held by the owner is not custodial; it is like cash in a safe. An exchange such as Coinbase is a financial institution that holds the crypto, which is why the held-at question says "other financial institution". The custodial type labelled "Crypto wallet" is renamed "Crypto exchange"; a self-held wallet is a hand-added asset under the Alternative parent. Loan and mortgage custodial types are to be built before the production launch (noted on POLY-77).
+
+### @team-lead — 2026-12-10
+
+PR opened: https://github.com/richmosko/polycarpic/pull/218. Final gate green on 823fa16d (db 4121/0/1, e2e 363/0/0); architect approve, seceng pass, design sign-off. Awaiting CI and the Principal's word to merge.
