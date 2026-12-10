@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBare, listOf, nameFault, rowsOf, searchAccounts, startingTag, tagsFor } from './view';
+import { countsFor, heldTypes, isBare, listOf, menuReasons, nameFault, pathOf, rowsOf, searchAccounts, startingTag, tagsFor, underCandidates } from './view';
 import type { CategoryAccount, CategoryList, ChartRow } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
@@ -12,8 +12,12 @@ const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): Cat
   custodial: null,
   postable: true,
   group: 'living_expense',
-  canParent: true,
+  inactive: false,
+  add: null,
   canRename: true,
+  canDeactivate: false,
+  canReactivate: false,
+  canRemove: false,
   ...o,
 });
 
@@ -30,6 +34,7 @@ const list: CategoryList = {
     { code: 'charitable', chartGroup: 'deductible_expense' },
     { code: 'medical', chartGroup: 'deductible_expense' },
   ],
+  pageCustodialTypes: [],
 };
 
 describe('rowsOf', () => {
@@ -81,8 +86,12 @@ describe('listOf', () => {
     natureClass: null,
     custodial: null,
     postable: false,
-    canParent: false,
+    inactive: false,
+    add: null,
     canRename: false,
+    canDeactivate: false,
+    canReactivate: false,
+    canRemove: false,
     ...o,
   });
   it('marks the four group roots, the lot-sale gains, the legacy bucket, and leaves the other classes as plain read-only rows', () => {
@@ -90,14 +99,15 @@ describe('listOf', () => {
       accounts: [
         row({ id: 'r1', number: '1000', class: 'asset' }),
         row({ id: 'a1', number: '1100-001', class: 'asset', parentId: 'r1', depth: 1, custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: null } }),
-        row({ id: 'r4', number: '4000', class: 'income', canParent: true }),
+        row({ id: 'r4', number: '4000', class: 'income' }),
         row({ id: 'g', number: '4100', class: 'income', parentId: 'r4', group: 'income', taxTag: 'st_gain' }),
-        row({ id: 'r7', number: '7000', canParent: true }),
-        row({ id: 'f', number: '7250', parentId: 'r7', group: 'living_expense', taxTag: 'not_deductible', canParent: true, canRename: true, postable: true }),
+        row({ id: 'r7', number: '7000' }),
+        row({ id: 'f', number: '7250', parentId: 'r7', group: 'living_expense', taxTag: 'not_deductible', canRename: true, postable: true }),
         row({ id: 'l', number: '7990', parentId: 'r7', group: 'living_expense' }),
       ],
       tags: [],
       canEdit: true,
+      pageCustodialTypes: [],
     });
     expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([
       ['1000', false, null],
@@ -115,7 +125,7 @@ describe('listOf', () => {
 
 describe('isBare', () => {
   const groups = [acct({ id: 'g7', number: '7000', isGroup: true, postable: false })];
-  const none = { accounts: groups, tags: [] } satisfies CategoryList;
+  const none = { accounts: groups, tags: [], pageCustodialTypes: [] } satisfies CategoryList;
   it('is true for the groups alone and when only system rows sit under them', () => {
     expect(isBare(none)).toBe(true);
     const gain = acct({ id: 'g41', number: '4100', parentId: 'g7', systemKey: 'gain', group: 'income', canRename: false });
@@ -124,5 +134,46 @@ describe('isBare', () => {
   it('is false once any category exists', () => {
     const cat = acct({ id: 'c7250', number: '7250', parentId: 'g7', taxTag: 'not_deductible' });
     expect(isBare({ ...none, accounts: [...groups, cat] })).toBe(false);
+  });
+});
+
+describe('the add flow and the menu', () => {
+  const ledgerAdd = { ledger: true, custodialTypes: [], preselect: 'ledger' as const };
+  const l: CategoryList = {
+    accounts: [
+      acct({ id: 'a', number: '1000', name: 'Assets', class: 'asset', group: '', add: { ledger: true, custodialTypes: ['checking', 'brokerage'], preselect: 'ledger' }, canRename: false }),
+      acct({ id: 'c', number: '1100', name: 'Cash', class: 'asset', parentId: 'a', group: '', natureClass: 'cash', add: { ledger: true, custodialTypes: ['checking'], preselect: 'custodial' }, canRename: false }),
+      acct({ id: 'k', number: '1100-001', name: 'Safe', class: 'asset', parentId: 'c', group: '', natureClass: 'cash', add: ledgerAdd, canRename: true, canRemove: true }),
+      acct({ id: 'u', number: '1100-002', name: 'Bank Y', class: 'asset', parentId: 'c', group: '', add: null, canRename: false, custodial: { id: 'x', name: 'Bank Y', institution: 'Y', accountType: 'checking', numberLast4: null } }),
+      acct({ id: 'b', number: '1000-001', name: 'Boat', class: 'asset', parentId: 'a', group: '', add: ledgerAdd, canRename: true, inactive: true }),
+    ],
+    tags: [],
+    pageCustodialTypes: ['checking', 'savings'],
+  };
+  const row = (id: string) => l.accounts.find((a) => a.id === id)!;
+  it('the Under picker lists the rows the server says can hold another  [red if: a custodial sub-account is offered]', () => {
+    expect(underCandidates(l).map((a) => a.number)).toEqual(['1000', '1100', '1100-001', '1000-001']);
+  });
+  it('the held-at question is asked where a custodial type is offered, and the page offers its own list', () => {
+    expect(heldTypes(l, row('c'))).toEqual(['checking']);
+    expect(heldTypes(l, row('k'))).toEqual([]);
+    expect(heldTypes(l, null)).toEqual(['checking', 'savings']);
+  });
+  it('a path is the names above the account, joined by ›', () => {
+    expect(pathOf(l, row('k'))).toBe('Assets › Cash');
+    expect(pathOf(l, row('a'))).toBe('');
+  });
+  it('the counts line follows the class and place', () => {
+    expect(countsFor(row('c'))).toEqual({ kind: 'allocation', nature: 'cash' });
+    expect(countsFor(row('a'))).toEqual({ kind: 'outside' });
+    expect(countsFor(acct({ id: 'z', number: '2000', class: 'liability' }))).toEqual({ kind: 'liability' });
+    expect(countsFor(acct({ id: 'z', number: '3000', class: 'equity' }))).toEqual({ kind: 'equity' });
+    expect(countsFor(row('k'))).toEqual({ kind: 'allocation', nature: 'cash' });
+    expect(countsFor(acct({ id: 'z', number: '7000' }))).toBeNull();
+  });
+  it('menu reasons come from the rows under an account  [red if: the wrong reason is shown]', () => {
+    expect(menuReasons(l, row('k'))).toEqual({ remove: null, inactive: 'inactiveBalance' });
+    expect(menuReasons(l, row('b'))).toEqual({ remove: 'removeUsedInactive', inactive: null });
+    expect(menuReasons({ ...l, accounts: [...l.accounts, acct({ id: 'q', number: '1100-001-001', parentId: 'k', class: 'asset', group: '' })] }, row('k'))).toEqual({ remove: null, inactive: 'inactiveChildren' });
   });
 });

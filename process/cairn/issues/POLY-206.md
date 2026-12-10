@@ -10,7 +10,7 @@ labels: []
 priority: P2
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what POLY-65 built: balances and register links on the Chart of accounts tab, the account register page, the Balance sheet map tab, the Journal entries tab and the Journal ID entry popover. Read-only for all roles. Source: ARCH §2.4; DESIGN `styled-screens/general-ledger.html` and `account-register.html`; POLY-65's comment of 2026-10-02. Tier proposed: Standard (seceng), reads behind guards already built.
@@ -22,3 +22,9 @@ Split from POLY-65 (Principal, 2026-12-10). The General Ledger page beyond what 
 - [ ] The Balance sheet map and Journal entries tabs replace POLY-65's "Not available yet" placeholders, per DESIGN.
 - [ ] The entry popover shows a posted entry's category and tax treatment (moved here from POLY-65's criteria, 2026-12-10).
 - [ ] A non-member, an unknown entity and a locked seat get the same 404 on every new route.
+
+## Comments
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (ruling §7 and build review B2, 2026-12-10): the Balance sheet's equity section shows two computed lines beside posted equity: Retained earnings (income less expenses before the calendar year) and Net income (the year to date). No closing entry is posted (DECISIONS 2026-12-10; ARCH §2.4, §3.2). POLY-210 ruled it and did not build it; it is built with this issue's Balance sheet.

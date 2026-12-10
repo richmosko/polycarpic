@@ -287,7 +287,7 @@
 
   {#if tab === 'review'}
     <div class="card" id="review-panel" role="tabpanel" tabindex="-1" aria-labelledby="tab-review" aria-busy={loading ? 'true' : undefined} style="padding:0">
-      <div class="card-head card-head-inset"><span class="card-sub">Imported bank transactions wait here as drafts until a manager or owner posts them to the ledger.</span></div>
+      <div class="card-head card-head-inset"><span class="card-sub">Imported bank transactions wait here as drafts until a manager or owner posts them to the ledger. Each is posted to a category: an income or expense account in the General Ledger.</span></div>
       <div class="txn-body">
         {#if broken}
           {@render loadFailed('transactions waiting for review')}

@@ -45,7 +45,7 @@ export const count = (db: string, sql: string): number => Number(one(db, sql));
 
 /** POLY-65: a category made through the product route (POST …/categories) under the group with this system_key; returns its account id. */
 export async function categoryOf(db: string, e: string, handle: string, groupKey: string, name: string, taxTag: string): Promise<string> {
-  const r = await api('POST', `/api/v1/entities/${e}/categories`, { handle, body: { parentId: acct(db, e, groupKey).id, name, taxTag } });
+  const r = await api('POST', `/api/v1/entities/${e}/accounts`, { handle, body: { parentId: acct(db, e, groupKey).id, name, taxTag } });
   expect(r.status, r.text).toBe(201);
   return r.body.id;
 }

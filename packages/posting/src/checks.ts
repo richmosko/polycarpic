@@ -44,11 +44,18 @@ export interface ManagerLine {
 }
 export type LineDTO = ManagerLine & { path: string | null; number: string | null; taxTag: string | null };
 
+/** Why a row with no saved draft proposes nothing when a rule or the bank's category points at an account made inactive (POLY-210 §3, §8). */
+export interface NoneQuiet {
+  source: 'rule' | 'provider_category';
+  number: string;
+  name: string;
+}
+
 export type Proposal =
   | { kind: 'rule'; ruleId: string; ruleVersion: number; accountId: string; path: string; number: string; taxTag: string | null }
   | { kind: 'provider_category'; mapId: string; mapVersion: number; accountId: string; path: string; number: string; taxTag: string | null }
   | { kind: 'saved'; draftVersion: number; lines: LineDTO[] }
-  | { kind: 'none' };
+  | { kind: 'none'; quiet: NoneQuiet | null };
 
 export interface RuleRef {
   ruleId: string;
@@ -317,7 +324,7 @@ export const PASS_TEXT: Record<Gate, (c: TextContext) => string> = {
 const listed = (n: readonly number[]): string => (n.length <= 1 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
 
 const CANNOT_POST = "Can’t be posted yet.";
-const UNSUPPORTED: Record<string, string> = { crypto_wallet: 'a crypto wallet', tax_authority: 'a tax authority account' };
+const UNSUPPORTED: Record<string, string> = { crypto_wallet: 'a crypto exchange', tax_authority: 'a tax authority account' };
 
 /** The failing line of a check, keyed by its code. */
 export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => string> = {

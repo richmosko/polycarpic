@@ -68,7 +68,7 @@ describe('what a viewer is not told to do', () => {
     }
   });
   it('no suggestion: every role reads "No category yet" and why, by whether the bank sent a category  [red if: the reason is dropped, or says the bank sent none when it did]', () => {
-    const bare: ReviewRow = { ...split, draftVersion: 0, proposal: { kind: 'none' }, bankCategory: null };
+    const bare: ReviewRow = { ...split, draftVersion: 0, proposal: { kind: 'none', quiet: null }, bankCategory: null };
     for (const manager of [true, false]) {
       const t = rowText(bare, manager);
       expect(t).toContain('No category yet');

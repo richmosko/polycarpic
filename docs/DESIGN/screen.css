@@ -3082,7 +3082,7 @@ ol.backup-codes { margin-top: 0; }
 .cat-row { display: grid; grid-template-columns: 10ch minmax(0, 1fr) minmax(160px, 260px) 148px; align-items: center; gap: 12px; min-height: 44px; padding: 6px 16px 6px 24px; border-top: 1px solid var(--border); font-size: 14px; }
 .cat-row:first-child { border-top: none; }
 .cat-head { min-height: 36px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
-.cat-num { color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cat-num { color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; justify-self: start; }
 .cat-name { min-width: 0; overflow-wrap: anywhere; }
 .cat-group { background: var(--muted); }
 .cat-group .cat-name { font-family: var(--font-heading); font-weight: 600; }
@@ -3115,6 +3115,7 @@ ol.backup-codes { margin-top: 0; }
 .cat-dialog .tag-choice { margin-bottom: 0; }
 .cat-dialog .tag-choice-lead { margin: 0 0 8px; }
 .cat-dialog .cat-fixed-note { margin: 0 0 10px; font-size: 13px; }
+.cat-dialog .tag-category-note { margin: 0 0 8px; }
 .cat-dialog .cat-fixed-note strong { font-weight: 600; }
 .tag-only { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .tag-only .card-title { font-size: 15px; margin: 0; }
@@ -3131,7 +3132,7 @@ ol.backup-codes { margin-top: 0; }
 .select.combo.is-placeholder .combo-value { color: var(--muted-foreground); }
 .select.combo[aria-invalid="true"] { border-color: var(--destructive); }
 .combo-chev { flex: none; color: var(--muted-foreground); }
-.combo-num { flex: none; min-width: 5ch; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.combo-num { flex: none; min-width: 9ch; text-align: left; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
 .combo-value .combo-opt-path { color: var(--muted-foreground); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .combo-pop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; padding: 8px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--popover-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px oklch(0 0 0 / 20%); }
 .field .combo-pop { top: 68px; }
@@ -3163,6 +3164,29 @@ ol.backup-codes { margin-top: 0; }
 .bank-foot { margin: 12px 0 0; max-width: 680px; }
 .cat-empty { padding: 24px; }
 .cat-empty .card-sub { margin: 4px 0 0; }
+/* A row's actions menu (Add account under it, Rename, Make inactive or active, Remove). An action the account can't take stays listed, in muted ink, with its reason under it. */
+.cat-menu { position: relative; display: inline-flex; }
+.cat-row-menu { width: 288px; top: calc(100% + 4px); text-align: left; white-space: normal; }
+.cat-row-menu .popover-item { align-items: flex-start; }
+.cat-row-menu .popover-item .icon { margin-top: 2px; }
+.cat-row-menu .popover-item[aria-disabled="true"] { opacity: 1; color: var(--muted-foreground); }
+.menu-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.menu-reason { font-size: 12px; line-height: 1.35; color: var(--muted-foreground); }
+/* An inactive account: muted ink and an Inactive badge; it keeps its place in number order. */
+.cat-row.is-inactive .cat-name, .cat-row.is-inactive .cat-num { color: var(--muted-foreground); }
+.cat-inactive { margin-left: 6px; vertical-align: 1px; }
+/* Add an account: the held-at question, and the line saying where the account counts. */
+.cat-dialog .held-choice { margin-bottom: 6px; }
+.cat-dialog .held-next { margin: 0 0 4px; }
+.cat-dialog .held-loan { margin: 6px 0 16px; }
+.cat-dialog .held-loan strong { color: var(--foreground); font-weight: 600; }
+.cat-dialog #ac-card-help, .cat-dialog #ac-wallet-help { margin: 0 0 8px; }
+.place-note { display: flex; align-items: flex-start; gap: 8px; margin: -4px 0 16px; font-size: 13px; color: var(--muted-foreground); }
+.place-note .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.cat-dialog .dialog-body { margin: 0 0 16px; font-size: 14px; }
+.cat-dialog .in-uses { margin: 0 0 16px; }
+.cat-dialog .in-uses p { margin: 0; }
+.cat-dialog .in-uses p + p { margin-top: 6px; }
 @media (max-width: 760px) {
   .cat-head, .bank-head { display: none; }
   .cat-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num name act" ". tag act"; row-gap: 4px; padding: 10px 12px 10px 16px; }

@@ -1,0 +1,3 @@
+DROP INDEX "ledger_account_entity_nature_key";--> statement-breakpoint
+ALTER TABLE "ledger_account" ADD COLUMN "inactive_at" timestamp with time zone;--> statement-breakpoint
+CREATE UNIQUE INDEX "ledger_account_entity_nature_key" ON "ledger_account" USING btree ("entity_id","nature_class") WHERE "ledger_account"."custodial_account_id" IS NULL AND "ledger_account"."nature_class" IS NOT NULL AND "ledger_account"."system_key" IS NOT NULL;

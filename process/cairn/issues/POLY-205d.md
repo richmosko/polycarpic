@@ -2,7 +2,7 @@
 id: POLY-205d
 title: Build: ops
 status: done
-milestone: null
+milestone: POLY-M2
 parent: POLY-205
 blocked_by: []
 assignee: devops-engineer
@@ -19,7 +19,7 @@ labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 init-keyring, provision placeholders, compose mounts, allowlist and lint, status line, INFRA; ruling §7, §8, §12.

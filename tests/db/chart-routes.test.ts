@@ -1,4 +1,4 @@
-// POLY-65f row 8: the four new routes through the real hooks and the real database (ruling §8, §10.8, Addenda 4 and 7; S19-S22, S30, S37, S38).
+// POLY-65f row 8, moved by POLY-210 from …/categories to …/accounts (ruling §8): the routes through the real hooks and the real database (ruling §8, §10.8, Addenda 4 and 7; S19-S22, S30, S37, S38).
 // Answers and codes come from the ruling: 201 {id,number}, 200 {id}, refusals {code} with invalid 400, not_found 404, duplicate 409,
 // bad_parent / bad_tag / bad_name / range_full 422, stale 409. A viewer's write, a non-member, an unknown or malformed entity and a foreign
 // account id are one identical 404 (S22, S38). Each case names its mutant.
@@ -21,10 +21,10 @@ const send = (w: World, who: As, method: 'POST' | 'PATCH' | 'PUT', tail: string,
 const NOT_FOUND = refused(404, 'not_found');
 const group = (w: World, key: string) => acct(db, w.e, key);
 const addCat = (w: World, who: As, o: { parentId?: string; name?: string; taxTag?: string } = {}) =>
-  send(w, who, 'POST', '/categories', { parentId: o.parentId ?? group(w, 'deductible_expense').id, name: o.name ?? 'Charity', taxTag: o.taxTag ?? 'charitable' });
+  send(w, who, 'POST', '/accounts', { parentId: o.parentId ?? group(w, 'deductible_expense').id, name: o.name ?? 'Charity', taxTag: o.taxTag ?? 'charitable' });
 const A = 'ZZ'; // letters-only run id for names: digits in a name break exact text matches elsewhere
 
-describe('POST …/categories', () => {
+describe('POST …/accounts', () => {
   // Mutants: the number not computed by the server; the answer shape; the audit missing; a manager refused.
   it('a manager adds a category: 201 {id, number}, the number is the server\'s, the row is a tagged category with no system_key, and one audit event', async () => {
     const w = await world(db);
@@ -33,7 +33,7 @@ describe('POST …/categories', () => {
     expect(Object.keys(a.body).sort()).toEqual(['id', 'number']);
     expect(a.body.number).toBe(`${Number(group(w, 'deductible_expense').number) + 50}`);
     expect(rowsOf(db, `SELECT name, coalesce(tax_tag, ''), coalesce(system_key, ''), parent_id = '${group(w, 'deductible_expense').id}' FROM public.ledger_account WHERE id = '${a.body.id}'`)).toEqual([['Charity', 'charitable', '', 't']]);
-    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE kind = 'category.created' AND payload->>'account_id' = '${a.body.id}'`)).toBe(1);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE kind = 'account.created' AND payload->>'account_id' = '${a.body.id}'`)).toBe(1);
   });
   // Mutants (S22): a viewer's write answered 403 (an oracle of the role), a non-member answered differently, the write happening anyway.
   it('a viewer, a non-member, an unknown entity and a malformed id all answer one identical 404 not_found, and nothing is written', async () => {
@@ -41,10 +41,10 @@ describe('POST …/categories', () => {
     const before = count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`);
     const body = { parentId: group(w, 'deductible_expense').id, name: 'Nope', taxTag: 'charitable' };
     const answers = [
-      await send(w, 'viewer', 'POST', '/categories', body),
-      await send(w, 'outsider', 'POST', '/categories', body),
-      await api('POST', `/api/v1/entities/00000000-0000-4000-8000-00000000dead/categories`, { handle: w.owner.handle, body }),
-      await api('POST', `/api/v1/entities/not-a-uuid/categories`, { handle: w.owner.handle, body }),
+      await send(w, 'viewer', 'POST', '/accounts', body),
+      await send(w, 'outsider', 'POST', '/accounts', body),
+      await api('POST', `/api/v1/entities/00000000-0000-4000-8000-00000000dead/accounts`, { handle: w.owner.handle, body }),
+      await api('POST', `/api/v1/entities/not-a-uuid/accounts`, { handle: w.owner.handle, body }),
     ];
     for (const a of answers) expect(refusal(a)).toEqual(NOT_FOUND);
     expect(new Set(answers.map((a) => a.text)).size, 'byte-identical bodies').toBe(1);
@@ -62,11 +62,11 @@ describe('POST …/categories', () => {
   ])('%s -> %i %s, nothing written', async (_l, patch, status, code) => {
     const w = await world(db);
     const before = count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`);
-    const a = await send(w, 'manager', 'POST', '/categories', { parentId: group(w, 'deductible_expense').id, name: 'Okay', taxTag: 'charitable', ...(patch as object) });
+    const a = await send(w, 'manager', 'POST', '/accounts', { parentId: group(w, 'deductible_expense').id, name: 'Okay', taxTag: 'charitable', ...(patch as object) });
     expect(refusal(a)).toEqual(refused(status as number, code as string));
     expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}'`)).toBe(before);
   });
-  it.each(['assets', 'suspense', 'st_gain', 'cash'])('bad_parent: the system account %s is not a parent -> 422', async (key) => {
+  it.each(['suspense', 'st_gain', 'cash_in_transit', 'opening_balance_equity'])('bad_parent: the closed system account %s is not a parent -> 422', async (key) => {
     const w = await world(db);
     const a = await addCat(w, 'manager', { parentId: acct(db, w.e, key).id });
     expect(refusal(a)).toEqual(refused(422, 'bad_parent'));
@@ -89,20 +89,20 @@ describe('POST …/categories', () => {
   });
 });
 
-describe('PATCH …/categories/{accountId}', () => {
+describe('PATCH …/accounts/{accountId}', () => {
   it('a manager renames a category: 200 {id}; the audit event carries the id only; a viewer gets 404', async () => {
     const w = await world(db);
     const made = await addCat(w, 'manager', { name: `Before${A}` });
-    const a = await send(w, 'manager', 'PATCH', `/categories/${made.body.id}`, { name: `After${A}` });
+    const a = await send(w, 'manager', 'PATCH', `/accounts/${made.body.id}`, { name: `After${A}` });
     expect([a.status, a.body], a.text).toEqual([200, { id: made.body.id }]);
     expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${made.body.id}'`)).toBe(`After${A}`);
-    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE kind = 'category.renamed' AND payload::text NOT LIKE '%After%' AND payload->>'account_id' = '${made.body.id}'`)).toBe(1);
-    expect(refusal(await send(w, 'viewer', 'PATCH', `/categories/${made.body.id}`, { name: 'x' }))).toEqual(NOT_FOUND);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE kind = 'account.renamed' AND payload::text NOT LIKE '%After%' AND payload->>'account_id' = '${made.body.id}'`)).toBe(1);
+    expect(refusal(await send(w, 'viewer', 'PATCH', `/accounts/${made.body.id}`, { name: 'x' }))).toEqual(NOT_FOUND);
   });
   // Mutant: a system account (or a custodial sub-account) renamed through the category route.
-  it.each(['income', 'st_gain', 'suspense', 'cash'])('the system account %s is not renamable: 422 bad_parent', async (key) => {
+  it.each(['income', 'st_gain', 'suspense', 'cash'])('the system account %s is not renamable: 422 not_editable', async (key) => {
     const w = await world(db);
-    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/${acct(db, w.e, key).id}`, { name: 'Renamed' }))).toEqual(refused(422, 'bad_parent'));
+    expect(refusal(await send(w, 'manager', 'PATCH', `/accounts/${acct(db, w.e, key).id}`, { name: 'Renamed' }))).toEqual(refused(422, 'not_editable'));
     expect(one(db, `SELECT name FROM public.ledger_account WHERE id = '${acct(db, w.e, key).id}'`)).not.toBe('Renamed');
   });
   it('a rename into a sibling clash is 409 duplicate; a foreign or malformed account id is the 404', async () => {
@@ -110,26 +110,26 @@ describe('PATCH …/categories/{accountId}', () => {
     const other = await world(db);
     await addCat(w, 'manager', { name: 'One' });
     const two = await addCat(w, 'manager', { name: 'Two' });
-    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/${two.body.id}`, { name: 'ONE' }))).toEqual(refused(409, 'duplicate'));
+    expect(refusal(await send(w, 'manager', 'PATCH', `/accounts/${two.body.id}`, { name: 'ONE' }))).toEqual(refused(409, 'duplicate'));
     const theirs = await addCat(other, 'owner', { name: 'Theirs' });
-    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/${theirs.body.id}`, { name: 'x' }))).toEqual(NOT_FOUND);
-    expect(refusal(await send(w, 'manager', 'PATCH', `/categories/not-a-uuid`, { name: 'x' }))).toEqual(NOT_FOUND);
+    expect(refusal(await send(w, 'manager', 'PATCH', `/accounts/${theirs.body.id}`, { name: 'x' }))).toEqual(NOT_FOUND);
+    expect(refusal(await send(w, 'manager', 'PATCH', `/accounts/not-a-uuid`, { name: 'x' }))).toEqual(NOT_FOUND);
   });
 });
 
 describe('GET …/chart (Addendum 7: ChartTree)', () => {
   // Mutants: not every account a row; roots missing; not in number order (text, C collation); flags true outside the four groups.
-  it('one row per account in number order, roots included; the edit flags are false everywhere outside the four groups', async () => {
+  it('one row per account in number order, roots included; a system row has no edit flags (canRename, canRemove, canDeactivate false)', async () => {
     const w = await world(db);
     const a = await get(w, 'manager', '/chart');
     expect(a.status, a.text).toBe(200);
-    expect(Object.keys(a.body).sort()).toEqual(['accounts', 'canEdit', 'tags']);
+    expect(Object.keys(a.body).sort()).toEqual(['accounts', 'canEdit', 'pageCustodialTypes', 'tags']);
     const accounts: any[] = a.body.accounts;
     const dbRows = rowsOf(db, `SELECT id, number FROM public.ledger_account WHERE entity_id = '${w.e}' ORDER BY number COLLATE "C"`);
     expect(accounts.map((r) => [r.id, r.number])).toEqual(dbRows);
     for (const r of accounts) {
-      expect(Object.keys(r).sort(), r.number).toEqual(['canParent', 'canRename', 'class', 'custodial', 'depth', 'group', 'id', 'name', 'natureClass', 'number', 'parentId', 'postable', 'taxTag']);
-      if (r.group === null) expect([r.canParent, r.canRename], `${r.number} outside the groups`).toEqual([false, false].map((x, i) => (i === 0 && ['4000', '5000', '6000', '7000'].includes(r.number) ? true : x)));
+      expect(Object.keys(r).sort(), r.number).toEqual(['add', 'canDeactivate', 'canReactivate', 'canRemove', 'canRename', 'class', 'custodial', 'depth', 'group', 'id', 'inactive', 'name', 'natureClass', 'number', 'parentId', 'postable', 'taxTag']);
+      if (r.id === acct(db, w.e, 'suspense').id || r.parentId === null) expect([r.canRename, r.canRemove, r.canDeactivate], `${r.number} is kept by the books`).toEqual([false, false, false]);
     }
     expect(accounts.filter((r) => r.parentId === null).map((r) => r.number)).toEqual(['1000', '2000', '3000', '4000', '5000', '6000', '7000']);
     expect(a.body.canEdit).toBe(true);
@@ -149,7 +149,10 @@ describe('GET …/chart (Addendum 7: ChartTree)', () => {
     const m = await get(w, 'manager', '/chart');
     const v = await get(w, 'viewer', '/chart');
     expect(v.status).toBe(200);
-    expect(v.body.accounts).toEqual(m.body.accounts);
+    // POLY-210 §8: the hints (add and the four flags) say what this caller's write would do, so a viewer's are off; everything else is the manager's.
+    const hint = ({ add, canRename, canDeactivate, canReactivate, canRemove, ...rest }: any) => rest;
+    expect(v.body.accounts.map(hint)).toEqual(m.body.accounts.map(hint));
+    expect(v.body.accounts.every((r: any) => r.add === null && !r.canRename && !r.canDeactivate && !r.canReactivate && !r.canRemove)).toBe(true);
     expect(v.body.tags).toEqual(m.body.tags);
     expect([m.body.canEdit, v.body.canEdit]).toEqual([true, false]);
     expect(JSON.stringify(v.body)).not.toMatch(/number_mask|numberMask|created_by|actor/i);
@@ -188,7 +191,7 @@ describe('GET and PUT …/provider-categories', () => {
     expect(g.body.items.map((i: any) => [i.provider, i.providerCategory, i.waiting, i.map !== null])).toEqual([['fake', 'FOOD_AND_DRINK_GROCERIES', 1, true], ['fake', 'TRAVEL_FLIGHTS', 2, false]]);
     const mapped = g.body.items[0].map;
     expect(Object.keys(mapped).sort()).toEqual(['account', 'mapId', 'mapVersion']);
-    expect(Object.keys(mapped.account).sort()).toEqual(['id', 'number', 'path', 'taxTag']);
+    expect(Object.keys(mapped.account).sort()).toEqual(['id', 'inactive', 'number', 'path', 'taxTag']);
     expect([mapped.account.id, mapped.account.taxTag, mapped.mapVersion]).toEqual([account, 'not_deductible', 1]);
     const v = await get(w, 'viewer', '/provider-categories');
     expect(v.body.items).toEqual(g.body.items);
@@ -275,7 +278,7 @@ describe('GET and PUT …/provider-categories', () => {
   // Addendum 9: an own account that takes no postings is 422 bad_account, with no map row and no audit event; a foreign or unknown account is the 404.
   it.each([['a group (living_expense)', 'living_expense'], ['a group (deductible_expense)', 'deductible_expense'], ['7990 legacy_expenses', 'legacy_expenses'], ['an asset root', 'assets'], ['an asset account that is not a category (cash)', 'cash'], ['st_gain', 'st_gain']])('mapping to %s is 422 bad_account and writes nothing', async (_l, key) => {
     const w = await world(db);
-    if (key === 'legacy_expenses') must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, system_key) VALUES ('${w.e}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', 'legacy_expenses')`, db);
+    if (key === 'legacy_expenses') must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, system_key) VALUES ('${w.e}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', '${acct(db, w.e, 'living_expense').id}', 'legacy_expenses')` /* under 7000, as the migration leaves it (B1) */, db);
     const auditBefore = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
     const a = await put(w, 'manager', { accountId: acct(db, w.e, key).id });
     expect(refusal(a)).toEqual(refused(422, 'bad_account'));

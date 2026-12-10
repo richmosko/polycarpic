@@ -2,7 +2,7 @@
 id: POLY-205a
 title: Plan: architect
 status: done
-milestone: null
+milestone: POLY-M2
 parent: POLY-205
 blocked_by: []
 assignee: architect
@@ -19,7 +19,7 @@ labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Inventory, the ruling (written once, after the lead picks the open questions), the build review and the ARCH pass.

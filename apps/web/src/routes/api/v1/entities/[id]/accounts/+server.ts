@@ -1,10 +1,10 @@
-// An entity's categories (POLY-65 ruling §8): the add command for a manager or owner. The server computes the
-// number. A viewer, a non-member and an unknown entity or parent all answer `not_found` (S22); any other failure is a logged 500.
+// An entity's accounts (POLY-210 ruling §8): the add command for a manager or owner. The server derives the class, the side and the number. A viewer,
+// a non-member and an unknown entity or parent all answer `not_found` (S22); any other failure is a logged 500.
 import { createLogger } from '@poly/config/log';
 import { withSession } from '@poly/db';
-import { createCategory, LedgerInputError, LedgerRefused } from '@poly/ledger';
+import { createAccount, LedgerInputError, LedgerRefused } from '@poly/ledger';
 import { readBody, refuse, reply, withHandle } from '../../../../../../lib/api/respond.ts';
-import { categoryMade, createCategoryBody, entityParams } from '../../../../../../lib/api/schemas.ts';
+import { accountMade, createAccountBody, entityParams } from '../../../../../../lib/api/schemas.ts';
 import { limit } from '../../../../../../lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
@@ -17,14 +17,14 @@ const entityOf = (params: { id?: string }): string | null => {
 
 export const POST: RequestHandler = ({ locals, params, request }) =>
   withHandle(locals, async (handle) => {
-    const body = await readBody(request, createCategoryBody);
-    limit('category', locals, request);
+    const body = await readBody(request, createAccountBody);
+    limit('account', locals, request);
     const entityId = entityOf(params);
     if (!entityId) return refuse(404, 'not_found');
     try {
-      const made = await withSession(handle, (tx) => createCategory(tx, entityId, body));
-      log.info('category.created', { outcome: 'ok', entity_id: entityId });
-      return reply(201, categoryMade.parse(made));
+      const made = await withSession(handle, (tx) => createAccount(tx, entityId, body));
+      log.info('account.created', { outcome: 'ok', entity_id: entityId });
+      return reply(201, accountMade.parse(made));
     } catch (e) {
       if (e instanceof LedgerRefused) return refuse(404, 'not_found');
       if (e instanceof LedgerInputError) {

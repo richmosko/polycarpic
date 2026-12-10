@@ -3,7 +3,7 @@
 /** A decimal as text: `^-?\d{1,16}(\.\d{1,4})?$`. Never a JS number. */
 export type Decimal = string;
 
-export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale';
+export type LedgerInputCode = 'bad_id' | 'too_few_lines' | 'unbalanced' | 'bad_amount' | 'bad_date' | 'too_many_lines' | 'already_corrected' | 'is_reversal' | 'bad_custodial' | 'bad_text' | 'bad_parent' | 'bad_tag' | 'range_full' | 'bad_name' | 'duplicate' | 'stale' | 'not_editable' | 'has_children' | 'has_balance' | 'in_use';
 export class LedgerInputError extends Error {
   code: LedgerInputCode;
   constructor(code: LedgerInputCode, message: string) {

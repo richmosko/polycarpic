@@ -73,3 +73,21 @@ From seceng's POLY-194 build review (2026-12-09, `process/cairn/reviews/POLY-194
 ### @team-lead — 2026-12-10
 
 From POLY-65: the suggestion order (rule, then bank category, then none) is decided in two places, suggestAccount in packages/posting/src/rules.ts and the proposal chain in packages/posting/src/list.ts. qa's fault had to swap both before tests/db/posting-list.test.ts went red. One of them should own the order.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (ruling §6.5, 2026-12-10): the custodial account type's label became "Crypto exchange" (the Principal: a self-held wallet is not custodial), but the stored key stays `crypto_wallet`. Rename the key: the CHECK on `custodial_account.account_type`, `ACCOUNT_TYPES`, posting's `AccountType`, and the OpenAPI enum. Also: an existing sub-account still named "<institution> crypto wallet" keeps that name and gets no mask when a sibling exchange is added later.
+
+From POLY-210 (design hand-off Q4): no screen lists or deletes rules, so an account a rule points at can never be removed, only made inactive. A rules management screen is needed.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (seceng, 2026-12-10): fault injection found two row-level-security policies whose weakening no test turned red, because a trigger refuses first (`ledger_account_journal_delete`, and `ledger_account_insert` from 0034). POLY-210 adds one exact `pg_policies` pin over every policy on `ledger_account` and the three journal tables. Extend the same whole-table pin to every table under row-level security in `public`, each shown red on a weakened policy.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (seceng, 2026-12-10, optional hardening): `suggestAccount` (`packages/posting/src/rules.ts`) takes the first bank-category map that matches and only then checks that its account takes postings. No foreign map can be loaded today (`categoryMapsOf` filters on the entity, with row-level security underneath), but if one ever were, it would hide the entity's own mapping. Filter on the postable set inside the find, in both places that decide the order (`rules.ts` and `list.ts`), with a unit test.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (seceng's build review, 2026-12-10): migration 0052 replaced `app.refuse_journal_row` and its first draft dropped 0042's chain-head rules; only behaviour tests caught it. Add a catalog pin that each guard function's source (`pg_proc.prosrc`) still carries every ruled refusal message, so a later `CREATE OR REPLACE` cannot drop a branch unseen. Cover at least `refuse_journal_row`, `refuse_journal_statement`, `ledger_account_shape`, `journal_line_postable` and `check_import_entry`.

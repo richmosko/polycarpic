@@ -1,0 +1,161 @@
+// POLY-210g §10.9, §8, §6: the ChartTree the Chart of accounts tab draws. Each row's `add` object (what Add account offers there), the five flags, and
+// pageCustodialTypes. The flags are hints the server computes, and every write re-checks them: here each flag is held to what its write does.
+// Red today: ChartRow still carries canParent and no `add`, `inactive` or lifecycle flags.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { must } from './helpers/pg';
+import { ID, ledgerFixture, postEntry, type LedgerFx } from './helpers/ledger';
+import { acct, entityOfType } from './helpers/chart';
+import { createAccount, plant, plantBypass } from './helpers/account';
+
+let f: LedgerFx;
+let L: any;
+beforeAll(async () => { f = await ledgerFixture(); L = await import('../../packages/ledger/src/chart.ts'); });
+afterAll(async () => { await f?.close(); });
+
+const O = ID.owner;
+const ent = () => entityOfType(f, O, 'trust');
+const tree = (e: string, uid = O) => f.tenant(uid, (tx) => L.chartTree(tx, e)) as Promise<{ accounts: any[]; pageCustodialTypes: string[]; canEdit: boolean; tags: unknown[] }>;
+const rowOf = (t: { accounts: any[] }, id: string) => t.accounts.find((r) => r.id === id)!;
+const sorted = (x: string[]) => [...x].sort();
+const use = (e: string, account: string, amount = '1.0000') => f.tenant(O, (tx) => postEntry(f, tx, e, [{ account, amount }, { account: acct(f.db, e, 'suspense').id, amount: `-${amount}` }]));
+
+describe('the add object for every kind of row (ruling §6 table)', () => {
+  const want: [string, string[], 'custodial' | 'ledger'][] = [
+    ['cash', ['checking', 'savings', 'brokerage'], 'custodial'],
+    ['alternative', ['crypto_wallet'], 'ledger'],
+    ['fixed_income', ['brokerage'], 'ledger'],
+    ['marketable', ['brokerage'], 'ledger'],
+    ['credit_cards', ['credit_card'], 'custodial'],
+    ['assets', ['checking', 'savings', 'brokerage', 'crypto_wallet'], 'ledger'],
+    ['liabilities', ['credit_card'], 'ledger'],
+    // anywhere else: the held-at question is skipped and the ledger form opens
+    ['equity', [], 'ledger'], ['income', [], 'ledger'], ['deductible_expense', [], 'ledger'],
+  ];
+  // Mutants: Cash offering every type; Credit cards preselecting the ledger form; Alternative preselecting yes; a root offering none.
+  it.each(want)('under %s: ledger form open, custodial types %j, preselect %s', async (key, types, pre) => {
+    const e = await ent();
+    const r = rowOf(await tree(e), acct(f.db, e, key).id);
+    expect(r.add).not.toBeNull();
+    expect(r.add.ledger).toBe(true);
+    expect(sorted(r.add.custodialTypes)).toEqual(sorted(types));
+    expect(r.add.preselect).toBe(pre);
+  });
+  it('a hand-added asset, loan and category take the ledger form only', async () => {
+    const e = await ent();
+    const boat = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
+    const cat = plant(f.db, e, { number: '6050', parent: acct(f.db, e, 'deductible_expense').id, tag: 'charitable' });
+    const t = await tree(e);
+    for (const id of [boat, cat]) expect([rowOf(t, id).add?.ledger, rowOf(t, id).add?.custodialTypes, rowOf(t, id).add?.preselect]).toEqual([true, [], 'ledger']);
+  });
+  // Mutant: an offer under an account that refuses a child (a closed system account, a custodial sub-account, an inactive account, legacy_expenses): the button would lead to bad_parent.
+  it.each(['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain'])('under the closed system account %s nothing can be added: add is null', async (key) => {
+    const e = await ent();
+    expect(rowOf(await tree(e), acct(f.db, e, key).id).add).toBeNull();
+  });
+  it('under a custodial sub-account, an inactive account and legacy_expenses nothing can be added', async () => {
+    const e = await ent();
+    const chk = await f.tenant(O, async (tx) => (await import('../../packages/ledger/src/index.ts')).createCustodialAccount(tx, { entityId: e, name: 'n', institution: 'Bank', accountType: 'checking' }));
+    const sub = must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${(chk as any).id}'`, f.db).rows[0]![0]!;
+    const off = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
+    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${off}'`, f.db);
+    // legacy_expenses as a root: the root itself and a row under it both offer nothing (P2). The migrated shape (under 7000) is the next case.
+    const legacy = plantBypass(f.db, e, { number: '7990', parent: null, cls: 'expense', key: 'legacy_expenses', name: 'Uncategorized expenses' });
+    const underLegacy = plantBypass(f.db, e, { number: '7990-001', parent: legacy, cls: 'expense', name: 'Old row' });
+    const t = await tree(e);
+    for (const [what, id] of [['custodial sub-account', sub], ['inactive account', off], ['legacy_expenses', legacy], ['a row under legacy_expenses', underLegacy]]) expect(rowOf(t, id!).add, what).toBeNull();
+  });
+  // Architect's B1: migration 0050 (l.573-576) leaves the old Expenses root as 7990 legacy_expenses UNDER 7000, not as a root, so the walk to the root says living_expense.
+  // The add hint must come from the ancestors (as the write's own check does), or the tree offers Add and the write answers bad_parent.
+  it('7990 legacy_expenses under 7000, as the migration leaves it: nothing can be added on it or on a row under it, and the write agrees', async () => {
+    const e = await ent();
+    const legacy = plantBypass(f.db, e, { number: '7990', parent: acct(f.db, e, 'living_expense').id, cls: 'expense', key: 'legacy_expenses', name: 'Uncategorized expenses' });
+    const under = plantBypass(f.db, e, { number: '7990-001', parent: legacy, cls: 'expense', name: 'Old row' });
+    const t = await tree(e);
+    for (const [what, id] of [['7990 itself', legacy], ['a row under 7990', under]]) expect(rowOf(t, id!).add, what).toBeNull();
+    // control: its sibling group row and a plain account under 7000's other rows still offer Add, so the null is not a blanket
+    expect(rowOf(t, acct(f.db, e, 'living_expense').id).add).not.toBeNull();
+    for (const [what, id] of [['7990 itself', legacy], ['a row under 7990', under]]) {
+      const x = await f.tenant(O, (tx) => createAccount(tx, e, { parentId: id!, name: 'Nope' })).then(() => null, (err: any) => err.code ?? String(err.message));
+      expect(x, what).toBe('bad_parent');
+    }
+  });
+  // Ruling §8 and §10.9 at 884aa5fe: each flag says what this caller's write would do, and a viewer's writes are all refused.
+  it('a viewer sees add null, all four flags false and no custodial types; otherwise the tree is the manager\'s', async () => {
+    const e = f.S.entity;
+    const m = await tree(e); const v = await tree(e, ID.viewer);
+    expect(v.canEdit).toBe(false);
+    expect(v.pageCustodialTypes).toEqual([]);
+    expect(v.accounts.map((r) => r.add)).toEqual(m.accounts.map(() => null));
+    for (const r of v.accounts) expect([r.canRename, r.canRemove, r.canDeactivate, r.canReactivate]).toEqual([false, false, false, false]);
+    expect(v.accounts.map((r) => r.id)).toEqual(m.accounts.map((r) => r.id));
+  });
+  // Mutant: tax_authority offered on the Chart (it makes no ledger account, so the Chart would show nothing new).
+  it('pageCustodialTypes is every type but tax_authority', async () => {
+    const e = await ent();
+    expect(sorted((await tree(e)).pageCustodialTypes)).toEqual(sorted(['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card']));
+  });
+  it('no add object offers tax_authority anywhere', async () => {
+    const e = await ent();
+    expect(JSON.stringify((await tree(e)).accounts.map((r) => r.add))).not.toContain('tax_authority');
+  });
+});
+
+describe('the flags are the server\'s hints and equal what the write does', () => {
+  /** Runs `fn` as the owner in a transaction that is always rolled back; resolves to null if it succeeded, else the error code. */
+  const attempt = async (fn: (tx: any) => Promise<unknown>): Promise<string | null> => {
+    const STOP = new Error('rollback');
+    let code: string | null = 'unset';
+    await f.tenant(O, async (tx) => {
+      try { await fn(tx); code = null; throw STOP; } catch (x: any) { if (x !== STOP) code = String(x.code ?? x.message); throw x; }
+    }).catch(() => {});
+    return code;
+  };
+  const world = async () => {
+    const e = await ent();
+    const unused = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
+    const usedBoat = plant(f.db, e, { number: '1000-002', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
+    await use(e, usedBoat);
+    const loan = plant(f.db, e, { number: '2000-001', parent: acct(f.db, e, 'liabilities').id, cls: 'liability' });
+    plant(f.db, e, { number: '2000-001-001', parent: loan, cls: 'liability' });
+    const cat = plant(f.db, e, { number: '6050', parent: acct(f.db, e, 'deductible_expense').id, tag: 'charitable' });
+    await use(e, cat);
+    const gone = plant(f.db, e, { number: '1000-003', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
+    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${gone}'`, f.db);
+    return { e, unused, usedBoat, loan, cat, gone };
+  };
+  // Mutants: a flag computed from the row alone and not from its balance or children; canRename on a system row; canReactivate on an active row.
+  it('the expected flags for each kind of row', async () => {
+    const { e, unused, usedBoat, loan, cat, gone } = await world();
+    const t = await tree(e);
+    const flags = (id: string) => { const r = rowOf(t, id); return [r.canRename, r.canDeactivate, r.canReactivate, r.canRemove, r.inactive]; };
+    expect(flags(unused)).toEqual([true, true, false, true, false]);
+    expect(flags(usedBoat)).toEqual([true, false, false, false, false]); // a balance blocks inactive; a line blocks remove
+    expect(flags(loan)).toEqual([true, false, false, false, false]); // an active child blocks both
+    expect(flags(cat)).toEqual([true, true, false, false, false]); // a category goes inactive at any balance; a used one is not removed
+    expect(flags(gone)).toEqual([true, false, true, true, true]);
+    for (const k of ['suspense', 'cash', 'assets', 'income']) expect(flags(acct(f.db, e, k).id), k).toEqual([false, false, false, false, false]);
+  });
+  it('every flag equals what its write does: true flags succeed, false flags are refused', async () => {
+    const w = await world();
+    const t = await tree(w.e);
+    for (const id of [w.unused, w.usedBoat, w.loan, w.cat, w.gone]) {
+      const r = rowOf(t, id);
+      if (!r.inactive) expect((await attempt((tx) => f.q(tx, `UPDATE public.ledger_account SET inactive_at = now() WHERE id = $1`, [id]))) === null, `canDeactivate on ${r.number}`).toBe(r.canDeactivate);
+      if (r.inactive) expect((await attempt((tx) => f.q(tx, `UPDATE public.ledger_account SET inactive_at = NULL WHERE id = $1`, [id]))) === null, `canReactivate on ${r.number}`).toBe(r.canReactivate);
+      expect((await attempt((tx) => f.q(tx, `SELECT app.remove_ledger_account($1, $2)`, [w.e, id]))) === null, `canRemove on ${r.number}`).toBe(r.canRemove);
+      expect((await attempt((tx) => f.q(tx, `UPDATE public.ledger_account SET name = name || ' x' WHERE id = $1 AND system_key IS NULL AND custodial_account_id IS NULL`, [id]))) === null, `canRename on ${r.number}`).toBe(r.canRename);
+    }
+  });
+});
+
+describe('the read stays cheap (ruling §8, unmeasured until now)', () => {
+  // Measured on a Person (the template entity): the whole tree with its flags in one read. Limit 200 ms, median of five.
+  it('chartTree on a person entity takes under 200 ms (median of five)', async () => {
+    const e = await entityOfType(f, O, 'person');
+    await tree(e);
+    const ms: number[] = [];
+    for (let i = 0; i < 5; i++) { const t0 = performance.now(); await tree(e); ms.push(performance.now() - t0); }
+    ms.sort((a, b) => a - b);
+    expect(ms[2]!, ms.map((x) => x.toFixed(0)).join(' ')).toBeLessThan(200);
+  });
+});

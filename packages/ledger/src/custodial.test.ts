@@ -47,7 +47,7 @@ describe('rollUp on the drawn #no-prices figures', () => {
   it('type groups come in the fixed order, a type with no account draws none, and the card group has market and book but no cash', () => {
     const t = rollUp(drawn()).byType;
     // labels are ruled in addendum 2: display text, exported as TYPE_GROUP_LABELS
-    expect(t.map((g) => g.label)).toEqual(['Checking', 'Savings', 'Brokerage', 'Crypto wallets', 'Credit cards']);
+    expect(t.map((g) => g.label)).toEqual(['Checking', 'Savings', 'Brokerage', 'Crypto exchanges', 'Credit cards']);
     expect(t.map((g) => [g.key, g.count, g.market, g.book, g.cash])).toEqual([
       ['checking', 1, '17634.7500', '17634.7500', '17634.7500'],
       ['savings', 1, '1000.0000', '1000.0000', '1000.0000'],
@@ -86,7 +86,7 @@ describe('rollUp on the drawn #no-prices figures', () => {
     expect([allCash.owed, allCash.net, allCash.netOf]).toEqual([null, null, 'market']);
   });
   it('TYPE_GROUP_LABELS holds exactly the five texts, and no tax_authority', () => {
-    expect(TYPE_GROUP_LABELS).toEqual({ checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto wallets', credit_card: 'Credit cards' });
+    expect(TYPE_GROUP_LABELS).toEqual({ checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto exchanges', credit_card: 'Credit cards' });
   });
   // arch-ruling Addendum 3 item 4 (supersedes Addendum 1 item 6): over no asset items the four totals are zero, not null
   it('no items: count 0, four zero totals, owed and net null, netOf market, no groups [red if: a total is null, or the some-guard stays]', () => {

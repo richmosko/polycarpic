@@ -9,11 +9,20 @@
 
   let {
     entity,
+    types,
+    typeHelp,
+    fromChart = false,
     returnFocus,
     onadded,
     onclose,
   }: {
     entity: { id: string; name: string };
+    /** The account types offered; every type when omitted, so Custodial Accounts' own dialog is unchanged. */
+    types?: readonly string[];
+    /** One line under the type field that says why only these types are offered (the chart's Add account). */
+    typeHelp?: string;
+    /** Opened from the chart: the two lines that name Custodial Accounts' page say instead where the account lands. */
+    fromChart?: boolean;
     returnFocus: () => HTMLElement | null;
     /** The account was made and the page read again; the new account's name. */
     onadded: (name: string) => void;
@@ -23,6 +32,7 @@
   // Fixed at opening.
   // svelte-ignore state_referenced_locally
   const where = entity;
+  const options = $derived(types ? ACCOUNT_TYPE_OPTIONS.filter(([k]) => types.includes(k)) : ACCOUNT_TYPE_OPTIONS);
   let v = $state<Values>({ name: '', institution: '', accountType: '', numberLast4: '' });
   let errors = $state<Partial<Record<Field, string>>>({});
   let warned = $state<WarnField[]>([]);
@@ -86,7 +96,7 @@
   {#if shown(f)}<p id="{ids[f]}-err" class="text-destructive text-xs">{shown(f)}</p>{/if}
 {/snippet}
 
-<Modal title={C.title} subtitle={C.subtitle(where.name)} {returnFocus} {onclose}>
+<Modal title={C.title} subtitle={fromChart ? C.chartSubtitle(where.name) : C.subtitle(where.name)} {returnFocus} {onclose}>
   <form method="post" novalidate onsubmit={submit} class="flex flex-col gap-4">
     {#if refusal}
       <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
@@ -107,16 +117,16 @@
       <label for={ids.institution} class="font-medium">{C.labels.institution}</label>
       <input id={ids.institution} class={field} type="text" autocomplete="off" bind:value={v.institution} oninput={() => edit('institution')} disabled={busy} aria-invalid={shown('institution') ? 'true' : undefined} aria-describedby="{ids.institution}-help{shown('institution') ? ` ${ids.institution}-err` : ''}" />
       {@render err('institution')}
-      <p id="{ids.institution}-help" class={help}>{C.help.institution}</p>
+      <p id="{ids.institution}-help" class={help}>{fromChart ? C.chartInstitutionHelp : C.help.institution}</p>
     </div>
     <div class="flex flex-col gap-1">
       <label for={ids.accountType} class="font-medium">{C.labels.accountType}</label>
       <select id={ids.accountType} class={field} bind:value={v.accountType} onchange={() => edit('accountType')} disabled={busy} aria-invalid={shown('accountType') ? 'true' : undefined} aria-describedby="{ids.accountType}-help{shown('accountType') ? ` ${ids.accountType}-err` : ''}">
         <option value="">{C.typePlaceholder}</option>
-        {#each ACCOUNT_TYPE_OPTIONS as [value, label] (value)}<option {value}>{label}</option>{/each}
+        {#each options as [value, label] (value)}<option {value}>{label}</option>{/each}
       </select>
       {@render err('accountType')}
-      <p id="{ids.accountType}-help" class={help}>{C.help.accountType}</p>
+      <p id="{ids.accountType}-help" class={help}>{typeHelp ?? C.help.accountType}</p>
     </div>
     <div class="flex flex-col gap-1">
       <label for={ids.numberLast4} class="font-medium">{C.labels.numberLast4} <span class="text-muted-foreground font-normal">{C.optional}</span></label>

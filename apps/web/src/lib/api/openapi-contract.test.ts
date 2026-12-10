@@ -26,8 +26,9 @@ const onDisk = (): string[] =>
     return exportedMethods(readFileSync(f, 'utf8')).map((m) => `${m} ${path}`);
   }).sort();
 
-// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6), and POLY-191's four (ruling §5, addendum 7), and POLY-110's two (export and re-check, ruling R6, R7).
+// Part 1's six, and POLY-174's ten (ruling R3 and addendum A1), and POLY-64's two (ruling §6), and POLY-191's four (ruling §5, addendum 7), and POLY-110's two (export and re-check, ruling R6, R7), and POLY-210's three (accounts replace categories, ruling §8).
 const WANT = [
+  'DELETE /api/v1/entities/{id}/accounts/{accountId}',
   'DELETE /api/v1/entities/{id}/connections/{cid}',
   'DELETE /api/v1/entities/{id}/members/{userId}',
   'DELETE /api/v1/entities/{id}/rules/{ruleId}',
@@ -42,11 +43,11 @@ const WANT = [
   'GET /api/v1/health',
   'GET /api/v1/me/notices',
   'GET /api/v1/me/offers',
-  'PATCH /api/v1/entities/{id}/categories/{accountId}',
+  'PATCH /api/v1/entities/{id}/accounts/{accountId}',
   'PATCH /api/v1/entities/{id}/members/{userId}',
   'PATCH /api/v1/entities/{id}/provider-accounts/{pa}',
   'POST /api/v1/entities',
-  'POST /api/v1/entities/{id}/categories',
+  'POST /api/v1/entities/{id}/accounts',
   'POST /api/v1/entities/{id}/connections',
   'POST /api/v1/entities/{id}/custodial-accounts',
   'POST /api/v1/entities/{id}/drafts/post',

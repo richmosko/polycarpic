@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { PickerItem } from '../../../lib/categories/CategoryPicker.svelte';
-  import BankView from '../../../lib/categories/BankView.svelte';
-  import type { BankList } from '../../../lib/categories/bank';
-  import { GROUP_NAMES } from '../../../lib/categories/copy';
-  import { TXN_SECTIONS } from '../../../lib/categories/sections';
+  import type { PickerItem } from '../../../lib/accounts/CategoryPicker.svelte';
+  import BankView from '../../../lib/accounts/BankView.svelte';
+  import type { BankList } from '../../../lib/accounts/bank';
+  import { GROUP_NAMES } from '../../../lib/accounts/copy';
+  import { TXN_SECTIONS } from '../../../lib/accounts/sections';
   import SectionNav from '../../../lib/connections/SectionNav.svelte';
   import EmptyState from '../../../lib/shell/EmptyState.svelte';
   import type { ChartTree } from '@poly/ledger/chart';

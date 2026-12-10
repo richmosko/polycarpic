@@ -1,8 +1,8 @@
 // The chart and category screens' data: the wire types are `@poly/ledger/chart`'s (ruling Addendum 7 (a)); the screens' row adds what the tree decides.
 
-import type { ChartRow, ChartTree, GroupKey, TaxTagRow } from '@poly/ledger/chart';
+import type { ChartRow, ChartTree, CustodialType, GroupKey, TaxTagRow } from '@poly/ledger/chart';
 
-export type { ChartRow, GroupKey };
+export type { ChartRow, CustodialType, GroupKey };
 export type ChartTreeDTO = ChartTree;
 export type TaxTag = TaxTagRow;
 
@@ -16,4 +16,4 @@ export type CategoryAccount = Omit<ChartRow, 'group'> & {
   systemKey?: string | null;
 };
 
-export type CategoryList = { accounts: CategoryAccount[]; tags: TaxTag[] };
+export type CategoryList = { accounts: CategoryAccount[]; tags: TaxTag[]; pageCustodialTypes: CustodialType[] };

@@ -1,7 +1,7 @@
 // The For review and Posted lists (POLY-191 ruling §4, D34, D54; seceng P1). A read and nothing else: no statement here writes, and none
 // names raw_transaction_payload (D21). Everything is read under the caller's own session and row-level security.
 import { sql, type Tx } from '@poly/db';
-import { accountPaths, entrySummaries, lockedLegAccounts, postableAccounts } from '@poly/ledger';
+import { accountPaths, entrySummaries, inactiveAccounts, lockedLegAccounts, postableAccounts } from '@poly/ledger';
 import {
   decimalOf,
   type AccountType,
@@ -15,6 +15,7 @@ import {
   type PostableAccount,
   type PostedBy,
   type PostedRow,
+  type NoneQuiet,
   type Proposal,
   type ReviewList,
   type ReviewRow,
@@ -120,6 +121,8 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
   const raws = (await tx.execute<RawRead>(rawRead(sql`r.entity_id = ${entityId}::uuid AND r.status = 'unposted'`, FOR_REVIEW_ORDER, FOR_REVIEW_LIMIT))).rows;
   if (raws.length === 0) return [];
   const postableIds = new Set(postable.map((a) => a.id));
+  const inactive = await inactiveAccounts(tx, entityId);
+  const inactiveIds = new Set(inactive.keys());
   const rules = await rulesOf(tx, entityId);
   const maps = await categoryMapsOf(tx, entityId);
   const byId = new Map(postable.map((a) => [a.id, a]));
@@ -150,13 +153,20 @@ async function forReviewRows(tx: Tx, entityId: string, postable: readonly Postab
     const ruleAccount = rule ? byId.get(rule.accountId) : undefined;
     const bankCategory = r.provider_category === null ? null : { text: r.provider_category, mapped: maps.some((m) => m.provider === r.provider && m.providerCategory === r.provider_category && postableIds.has(m.accountId)) };
     const stored = r.draft_id === null ? undefined : saved.get(r.draft_id);
+    // A row with no saved draft that proposes nothing says why when a rule, else the bank's mapping, points at an inactive account.
+    const quietOf = (row: RawRead): NoneQuiet | null => {
+      const ruleHit = suggest(rules, row.payee, inactiveIds);
+      if (ruleHit) return { source: 'rule', ...inactive.get(ruleHit.accountId)! };
+      const mapHit = maps.find((m) => m.provider === row.provider && m.providerCategory === row.provider_category && inactiveIds.has(m.accountId));
+      return mapHit ? { source: 'provider_category', ...inactive.get(mapHit.accountId)! } : null;
+    };
     const proposal: Proposal = stored
       ? { kind: 'saved', draftVersion: r.version!, lines: stored.map(withPath) }
       : rule
         ? { kind: 'rule', ruleId: rule.ruleId, ruleVersion: rule.ruleVersion, accountId: rule.accountId, path: rule.path, number: ruleAccount?.number ?? '', taxTag: ruleAccount?.taxTag ?? null }
         : bankHit
           ? { kind: 'provider_category', mapId: bankHit.mapId, mapVersion: bankHit.mapVersion, accountId: bankHit.accountId, path: bankAccount?.path ?? '', number: bankAccount?.number ?? '', taxTag: bankAccount?.taxTag ?? null }
-          : { kind: 'none' };
+          : { kind: 'none', quiet: quietOf(r) };
     const lines = stored ?? (rule ? [impliedLine(amount, rule.accountId)] : bankHit ? [impliedLine(amount, bankHit.accountId)] : []);
     const ready = evaluate({
       rows: [{ amount: r.amount, currency: r.currency, postedDate: r.posted_date, posted: false, blocked: blockedOf(r.account_type, leg), bankAccountId: leg }],

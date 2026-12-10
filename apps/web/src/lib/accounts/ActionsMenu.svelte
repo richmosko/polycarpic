@@ -1,0 +1,87 @@
+<script lang="ts">
+  // The actions menu of an account the manager may change (chart-of-accounts.html #menu, #menu-used, #menu-balance, #menu-parent, #menu-inactive).
+  // An action the account can't take stays listed and reachable by keyboard, aria-disabled, with its reason under it (the page picks the words from the rows under it).
+  import { DropdownMenu } from 'bits-ui';
+  import MenuAction from '../entities/MenuAction.svelte';
+  import Icon from '../shell/Icon.svelte';
+  import { MENU_COPY as M } from './copy-manage';
+  import type { CategoryAccount, CategoryList } from './types';
+  import { menuReasons } from './view';
+
+  let {
+    list,
+    account,
+    onadd,
+    onrename,
+    oninactive,
+    onactive,
+    onremove,
+  }: {
+    list: CategoryList;
+    account: CategoryAccount;
+    onadd: () => void;
+    onrename: () => void;
+    oninactive: () => void;
+    onactive: () => void;
+    onremove: () => void;
+  } = $props();
+
+  const reasons = $derived(menuReasons(list, account));
+  const label = $derived(`${account.number} ${account.name}`);
+  const uid = $derived(`am-${account.id}`);
+  const offActive = $derived(!account.canReactivate);
+  const offInactive = $derived(reasons.inactive !== null);
+  const offRemove = $derived(reasons.remove !== null);
+  const canAdd = $derived(!account.inactive && account.add !== null);
+  /** A dialog takes the focus; the menu must not take it back to its trigger as it closes. */
+  let chose = false;
+
+  const item = 'flex cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] outline-none data-highlighted:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+  const why = 'text-muted-foreground m-0 px-2 pt-0.5 pb-1.5 text-xs';
+  function pick(go: () => void, unavailable = false) {
+    if (unavailable) return;
+    chose = true;
+    go();
+  }
+</script>
+
+<DropdownMenu.Root>
+  <DropdownMenu.Trigger id="{uid}-btn" aria-label={M.trigger(label)} title={M.tooltip} class="hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring inline-flex size-7 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none">
+    <Icon name="more" class="size-4" />
+  </DropdownMenu.Trigger>
+  <DropdownMenu.Portal>
+    <DropdownMenu.Content
+      align="end"
+      sideOffset={4}
+      onCloseAutoFocus={(e) => {
+        if (chose) e.preventDefault();
+        chose = false;
+      }}
+      class="bg-popover text-popover-foreground border-popover-border z-40 w-[288px] max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 text-left shadow-lg"
+    >
+      {#if canAdd}
+        <DropdownMenu.Item onSelect={() => pick(onadd)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="plus" class="text-muted-foreground size-4 shrink-0" />{M.addUnder}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+      {/if}
+      <DropdownMenu.Item onSelect={() => pick(onrename)} class={item}>
+        {#snippet child({ props })}<MenuAction item={props} unavailable={false} reasonId=""><Icon name="pencil" class="text-muted-foreground size-4 shrink-0" />{M.rename}</MenuAction>{/snippet}
+      </DropdownMenu.Item>
+      <DropdownMenu.Separator class="bg-border my-1 h-px" />
+      {#if account.inactive}
+        <DropdownMenu.Item closeOnSelect={!offActive} onSelect={() => pick(onactive, offActive)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={offActive} reasonId="{uid}-active-why"><Icon name="archive-restore" class="text-muted-foreground size-4 shrink-0" />{M.makeActive}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+      {:else}
+        <DropdownMenu.Item closeOnSelect={!offInactive} onSelect={() => pick(oninactive, offInactive)} class={item}>
+          {#snippet child({ props })}<MenuAction item={props} unavailable={offInactive} reasonId="{uid}-inactive-why"><Icon name="archive" class="text-muted-foreground size-4 shrink-0" />{M.makeInactive}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+        {#if reasons.inactive}<p id="{uid}-inactive-why" class={why}>{M[reasons.inactive]}</p>{/if}
+      {/if}
+        <DropdownMenu.Item closeOnSelect={!offRemove} onSelect={() => pick(onremove, offRemove)} class="{item} text-destructive">
+          {#snippet child({ props })}<MenuAction item={props} unavailable={offRemove} reasonId="{uid}-remove-why"><Icon name="trash" class="size-4 shrink-0" />{M.remove}</MenuAction>{/snippet}
+        </DropdownMenu.Item>
+        {#if reasons.remove}<p id="{uid}-remove-why" class={why}>{M[reasons.remove]}</p>{/if}
+    </DropdownMenu.Content>
+  </DropdownMenu.Portal>
+</DropdownMenu.Root>

@@ -8,7 +8,7 @@ target_tag: null
 ga: false
 ---
 
-**Layers:** L0 platform, L1 identity & tenancy, L6 app shell (docs/ARCH §2.1, §11).
+**Layers:** L0 platform, L1 identity & tenancy, L7 app shell (docs/ARCH §2.1, §11).
 
 **Definition of done:** a user signs in (BetterAuth, one OAuth provider + email), creates an entity, and grants another user a viewer membership. The RLS battery is green in CI, including the inversion self-test and the pool-reuse test. Migrations apply in CI and on staging through the real runner as `poly_migrator`. The app shell renders DESIGN tokens. The second-step gate holds, with first enrolment anchored on the account email; a held raise promotes on enrolment; a two-owner entity's gated actions are refused until POLY-1.0 ships the approval flow (decomposition 2026-11-08).
 

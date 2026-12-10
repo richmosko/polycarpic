@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Rename category (categories.html #rename and #rename-duplicate): the name only; number, parent and tax treatment are read-only.
+  // Rename account (chart-of-accounts.html #rename, #rename-duplicate, #rename-account): the name only; number, parent and tax treatment are read-only.
   import { invalidateAll } from '$app/navigation';
   import Icon from '../shell/Icon.svelte';
   import Frame from '../connections/Frame.svelte';
-  import { renameCategory } from './api';
-  import { CAT_COPY as C, tagName } from './copy';
+  import { renameAccount } from './api';
+  import { ACCT_COPY as C, tagName } from './copy';
   import type { CategoryAccount } from './types';
   import { nameFault } from './view';
 
@@ -32,6 +32,7 @@
   let nameError = $state<string | null>(null);
   let notSaved = $state<string | null>(null);
   let busy = $state(false);
+  const notSavedLead = $derived(notSaved === C.notEditableRename ? C.notRenamed : 'Not saved.');
   let box = $state<HTMLElement | null>(null);
   const faults = { empty: C.nameEmpty, long: C.nameLong, chars: C.nameChars } as const;
 
@@ -45,7 +46,7 @@
       return document.getElementById('rn-name')?.focus();
     }
     busy = true;
-    const a = await renameCategory(where.id, acct.id, name.normalize('NFC').trim());
+    const a = await renameAccount(where.id, acct.id, name.normalize('NFC').trim());
     busy = false;
     if (a.ok) {
       await invalidateAll();
@@ -55,6 +56,7 @@
     if (a.code === 'sign_in') return location.assign('/sign-in');
     if (a.code === 'duplicate') nameError = C.nameTaken(acct.number, name.trim(), parent?.number ?? '', parent?.name ?? '');
     else if (a.code === 'bad_name') nameError = C.nameChars;
+    else if (a.code === 'not_editable') notSaved = C.notEditableRename;
     else notSaved = a.code === 'not_found' ? C.forbidden(where.name) : C.badParent;
     if (notSaved) queueMicrotask(() => box?.focus());
   }
@@ -67,7 +69,7 @@
     {#if notSaved}
       <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
         <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
-        <p class="m-0"><strong>Not saved.</strong> {notSaved}</p>
+        <p class="m-0"><strong>{notSavedLead}</strong> {notSaved}</p>
       </div>
     {/if}
     <div class="flex flex-col gap-1">

@@ -98,6 +98,8 @@ export const ledgerAccount = pgTable(
     taxTag: text('tax_tag'),
     // POLY-65 ruling §1: a seeded account's stable handle, set at INSERT by the seed and the migration alone. Code finds seeded accounts by it, never by digits.
     systemKey: text('system_key'),
+    // POLY-210 ruling §1, §4: null means active. Written only through the ledger_account_45_lifecycle trigger (0052), which stamps statement_timestamp().
+    inactiveAt: tstz('inactive_at'),
   },
   (t) => [
     unique('ledger_account_entity_id_id_key').on(t.entityId, t.id),
@@ -115,7 +117,8 @@ export const ledgerAccount = pgTable(
     check('ledger_account_nature_asset_check', sql`${t.natureClass} IS NULL OR ${t.class} = 'asset'`),
     unique('ledger_account_entity_id_system_key_key').on(t.entityId, t.systemKey),
     uniqueIndex('ledger_account_custodial_nature_key').on(t.custodialAccountId, t.natureClass).where(sql`${t.custodialAccountId} IS NOT NULL AND ${t.natureClass} IS NOT NULL`),
-    uniqueIndex('ledger_account_entity_nature_key').on(t.entityId, t.natureClass).where(sql`${t.custodialAccountId} IS NULL AND ${t.natureClass} IS NOT NULL`),
+    // POLY-210 K10: narrowed to the nature parents (a system_key), so a hand-added nature account (cash on hand) is not blocked.
+    uniqueIndex('ledger_account_entity_nature_key').on(t.entityId, t.natureClass).where(sql`${t.custodialAccountId} IS NULL AND ${t.natureClass} IS NOT NULL AND ${t.systemKey} IS NOT NULL`),
   ],
 ).enableRLS();
 

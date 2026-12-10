@@ -5,7 +5,7 @@ export const ACCOUNT_TYPE_OPTIONS = [
   ['checking', 'Checking'],
   ['savings', 'Savings'],
   ['brokerage', 'Brokerage'],
-  ['crypto_wallet', 'Crypto wallet'],
+  ['crypto_wallet', 'Crypto exchange'],
   ['credit_card', 'Credit card'],
   ['tax_authority', 'Tax authority (estimated tax paid)'],
 ] as const;
@@ -23,6 +23,9 @@ export const CREATE_COPY = {
   title: 'New custodial account',
   subtitle: (entity: string) =>
     `An account a bank, brokerage or card issuer holds for ${entity}. It gets a card on this page and its own accounts in the General Ledger, and a connection’s account can import into it.`,
+  chartSubtitle: (entity: string) =>
+    `An account a bank, brokerage or card issuer holds for ${entity}. It gets a card on Custodial Accounts and its own accounts here, placed by its type, and a connection’s account can import into it.`,
+  chartInstitutionHelp: 'The bank, brokerage or card issuer that holds it, for example Bank Y. Custodial Accounts groups accounts by it.',
   intro: 'A custodial account is an account a bank, brokerage or card issuer holds for this entity. Each gets a card here, and a connection’s account imports into it.',
   open: 'New account',
   submit: 'Add account',

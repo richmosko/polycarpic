@@ -16,7 +16,7 @@ const BANK = 'FOOD_AND_DRINK_GROCERIES';
 type Map = { mapId: string; mapVersion: number; account: string };
 const put = (w: World, accountId: string | null, mapVersion?: number) => api('PUT', `/api/v1/entities/${w.e}/provider-categories`, { handle: w.manager.handle, body: { provider: 'fake', providerCategory: BANK, accountId, ...(mapVersion === undefined ? {} : { mapVersion }) } });
 async function category(w: World, name: string): Promise<string> {
-  const a = await api('POST', `/api/v1/entities/${w.e}/categories`, { handle: w.manager.handle, body: { parentId: acct(db, w.e, 'living_expense').id, name, taxTag: 'not_deductible' } });
+  const a = await api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: acct(db, w.e, 'living_expense').id, name, taxTag: 'not_deductible' } });
   expect(a.status, a.text).toBe(201);
   return a.body.id as string;
 }

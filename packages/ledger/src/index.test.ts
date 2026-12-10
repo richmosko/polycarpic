@@ -34,8 +34,11 @@ test('the export list is exactly the ruled one', () => {
       'GROUP_KEYS',
       'chartTree',
       'cleanAccountName',
-      'createCategory',
-      'renameCategory',
+      'createAccount',
+      'renameAccount',
+      'setAccountInactive',
+      'removeAccount',
+      'inactiveAccounts', // POLY-210 ruling §8: accounts anywhere (replaces createCategory and renameCategory)
       // POLY-110 ruling R10 (architect, the surface): the export module's nine
       'buildExport',
       'completeExport',

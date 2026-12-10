@@ -29,9 +29,26 @@ export interface ChartRow {
   natureClass: string | null;
   custodial: ChartCustodial | null;
   postable: boolean;
-  /** False on every row that is not a category or a group root. */
-  canParent: boolean;
+  /** Made inactive (POLY-210 §4): it takes no new postings, and every account under it is inactive as well. */
+  inactive: boolean;
+  /** What a manager may add under this row; null when nothing can be added (§6, §8). */
+  add: ChartAdd | null;
+  /** True exactly for an account of the chart's own making (no system_key, no custodial), active or inactive. */
   canRename: boolean;
+  canDeactivate: boolean;
+  canReactivate: boolean;
+  canRemove: boolean;
+}
+
+/** The custodial account types as stored (the stored key `crypto_wallet` is labelled "Crypto exchange"). */
+export const CUSTODIAL_TYPES = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card', 'tax_authority'] as const;
+export type CustodialType = (typeof CUSTODIAL_TYPES)[number];
+
+/** `ledger` is true on every row that takes children: the ledger form is the "No" branch of the held-at question. */
+export interface ChartAdd {
+  ledger: boolean;
+  custodialTypes: CustodialType[];
+  preselect: 'custodial' | 'ledger';
 }
 
 export interface TaxTagRow {
@@ -43,23 +60,27 @@ export interface ChartTree {
   accounts: ChartRow[];
   tags: TaxTagRow[];
   canEdit: boolean;
+  /** The types the page-level Add account offers: every type but tax_authority. */
+  pageCustodialTypes: CustodialType[];
 }
 
-/** `POST …/categories` answers 201 with this; `PATCH …/categories/{accountId}` answers 200 `{ id }`. */
-export interface CategoryMade {
+/** `POST …/accounts` answers 201 with this; `PATCH …/accounts/{accountId}` answers 200 `{ id }`. */
+export interface AccountMade {
   id: string;
   number: string;
 }
 
-/** The refusal codes of the category routes, as the body's `code` (invalid 400, not_found 404, duplicate 409, the rest 422). */
-export const CATEGORY_REFUSALS = ['invalid', 'not_found', 'duplicate', 'bad_parent', 'bad_tag', 'bad_name', 'range_full'] as const;
-export type CategoryRefusal = (typeof CATEGORY_REFUSALS)[number];
+/** The refusal codes of the account routes, as the body's `code` (invalid 400, not_found 404, duplicate, has_children and in_use 409, the rest 422). */
+export const ACCOUNT_REFUSALS = ['invalid', 'not_found', 'duplicate', 'bad_parent', 'bad_tag', 'bad_name', 'range_full', 'not_editable', 'has_children', 'has_balance', 'in_use'] as const;
+export type AccountRefusal = (typeof ACCOUNT_REFUSALS)[number];
 
 export interface ProviderCategoryAccount {
   id: string;
   number: string;
   path: string;
   taxTag: string | null;
+  /** Made inactive: a map to it suggests nothing until the account is active again. */
+  inactive: boolean;
 }
 
 /** One distinct (provider, category text) the entity's bank rows carry, or a mapped pair none carries any more. */

@@ -2,7 +2,7 @@
 id: POLY-205g
 title: Build: tests
 status: done
-milestone: null
+milestone: POLY-M2
 parent: POLY-205
 blocked_by: []
 assignee: qa-engineer
@@ -19,7 +19,7 @@ labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 The red set in ruling §12, harness updates, mutation check, criteria ticked.

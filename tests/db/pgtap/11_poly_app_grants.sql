@@ -50,7 +50,7 @@ INSERT INTO want_col VALUES
   ('public.journal_line','fx_rate','INSERT'), ('public.journal_line','memo','INSERT'), ('public.ledger_account','entity_id','INSERT'),
   ('public.ledger_account','number','INSERT'), ('public.ledger_account','name','INSERT'), ('public.ledger_account','parent_id','INSERT'),
   ('public.ledger_account','class','INSERT'), ('public.ledger_account','normal_side','INSERT'), ('public.ledger_account','currency','INSERT'),
-  ('public.ledger_account','name','UPDATE'),
+  ('public.ledger_account','name','UPDATE'), ('public.ledger_account','inactive_at','UPDATE'),
   -- POLY-108 (seceng S0.5, S3): ledger_account INSERT gains exactly three columns (7 -> 10), UPDATE stays name and parent_id; custodial_account takes 5 INSERT and name UPDATE.
   ('public.ledger_account','nature_class','INSERT'), ('public.ledger_account','custodial_account_id','INSERT'), ('public.ledger_account','tax_tag','INSERT'),
   ('public.custodial_account','entity_id','INSERT'), ('public.custodial_account','name','INSERT'), ('public.custodial_account','institution','INSERT'),
@@ -162,7 +162,9 @@ INSERT INTO want_fn VALUES ('app.current_user_id()'), ('app.current_session_id()
   -- POLY-110 J4: the three export definers
   ('app.begin_export(uuid)'), ('app.complete_export(uuid,text,bigint)'), ('app.recheck_export(uuid,bigint,text)'),
   -- POLY-194 (ruling 1.3): the user's unlink
-  ('app.unlink_connection(uuid,uuid)');
+  ('app.unlink_connection(uuid,uuid)'),
+  -- POLY-210 (ruling §5): the one definer that removes an unused hand-added account
+  ('app.remove_ledger_account(uuid,uuid)');
 CREATE FUNCTION pg_temp.fn_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
     SELECT p.oid::regprocedure::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -180,7 +182,7 @@ SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY tabl
 SELECT is((SELECT array_agg(DISTINCT table_schema||'.'||table_name ORDER BY table_schema||'.'||table_name) FROM information_schema.role_column_grants WHERE grantee='poly_app' AND table_schema||'.'||table_name NOT IN ('app.credential_public_key','public.audit_event','public.custodial_account','public.entity','public.entity_journal_counter','public.journal_line','public.ledger_account','public.membership','public.notification','app.tx_identity','drizzle.__drizzle_migrations','public.import_batch','public.provider_account','public.raw_transaction','public.raw_transaction_payload','public.tax_tag')),
   ARRAY['public.draft','public.draft_line','public.entity_type','public.invitation','public.journal_chain','public.journal_entry','public.provider_category_map','public.provider_connection','public.rule'], 'granted: column grants beyond the table-level ones are on entity_type, invitation, journal_entry and provider_connection (POLY-64) only (no BetterAuth table, no email_challenge)');
 SELECT is((SELECT array_agg(DISTINCT routine_schema||'.'||routine_name ORDER BY routine_schema||'.'||routine_name) FROM information_schema.routine_privileges WHERE grantee='poly_app'),
-  ARRAY['app.accept_offer','app.begin_export','app.complete_export','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.mint_job_grant','app.my_entity_members','app.my_locked_count','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.own_person_present','app.owner_count','app.recent_auth_ok','app.recheck_export','app.revoke_my_session','app.role_entities','app.seat_locked_self','app.second_step_required','app.unlink_connection','app.visible_entities','app.withdraw_invitation'],
+  ARRAY['app.accept_offer','app.begin_export','app.complete_export','app.current_session_id','app.current_user_id','app.decline_offer','app.enter_session','app.entity_invitations','app.has_role','app.issue_invitation','app.issue_offer','app.mint_job_grant','app.my_entity_members','app.my_locked_count','app.my_notices','app.my_offer_by_token','app.my_offers','app.my_second_step','app.my_sessions','app.own_person_present','app.owner_count','app.recent_auth_ok','app.recheck_export','app.remove_ledger_account','app.revoke_my_session','app.role_entities','app.seat_locked_self','app.second_step_required','app.unlink_connection','app.visible_entities','app.withdraw_invitation'],
   'granted: routine_privileges lists exactly these functions (POLY-174 adds nine)');
 SELECT is((SELECT array_agg(schemaname||'.'||tablename||' '||policyname ORDER BY 1) FROM pg_policies WHERE 'poly_app' = ANY (roles) AND tablename IN ('email_challenge','session','user','account','verification','two_factor','passkey','session_handle','sign_in_record','second_step_streak')), NULL::text[],
   'no policy naming poly_app on email_challenge or any BetterAuth table (email_challenge_own is dropped)');

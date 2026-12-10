@@ -16,7 +16,7 @@ const TYPE_WORD: Record<AccountType, string> = {
   checking: 'checking',
   savings: 'savings',
   brokerage: 'brokerage',
-  crypto_wallet: 'crypto wallet',
+  crypto_wallet: 'crypto exchange',
   credit_card: 'credit card',
   tax_authority: 'tax authority',
 };
@@ -337,7 +337,7 @@ function group(key: string, label: string, members: CustodialItem[]): Group {
 }
 
 const TYPE_ORDER: AccountType[] = ['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card'];
-export const TYPE_GROUP_LABELS: Readonly<Record<string, string>> = { checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto wallets', credit_card: 'Credit cards' };
+export const TYPE_GROUP_LABELS: Readonly<Record<string, string>> = { checking: 'Checking', savings: 'Savings', brokerage: 'Brokerage', crypto_wallet: 'Crypto exchanges', credit_card: 'Credit cards' };
 
 /** The screen's groups and totals from the items. Pure. */
 export function rollUp(items: CustodialItem[]): { byInstitution: Group[]; byType: Group[]; totals: Totals } {

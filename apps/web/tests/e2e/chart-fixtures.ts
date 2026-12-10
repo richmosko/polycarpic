@@ -18,6 +18,8 @@ export function seedChartUsers(o: { db: string; hash: string; must: Must }): Cha
 /** The bank categories seeded on `person`: mapped (with its account's number and name), unmapped with waiting rows, and the ids the spec needs. */
 export type SeededChart = {
   person: string; trust: string;
+  /** POLY-210: a bare Business (the base chart only) the accounts.spec.ts cases add to, remove from and make inactive in; no other spec reads it. */
+  accounts: string;
   mapped: { bank: string; number: string; name: string; waiting: number };
   unmapped: { bank: string; waiting: number };
   /** A bank category kept for the rapid-save case (map, remap, clear, map again without a reload): never touched by another case. */
@@ -41,7 +43,9 @@ export async function seedChart(o: { db: string; must: Must; asUserSql: (uid: st
   asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'trust'), 'Chart Trust', 'trust_grantor');`);
   const person = one(`SELECT id FROM public.entity WHERE name = 'Chart Person'`);
   const trust = one(`SELECT id FROM public.entity WHERE name = 'Chart Trust'`);
-  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${trust}', '${u.viewer}', 'viewer'), ('${person}', '${u.viewer}', 'viewer')`, db);
+  asOwner(`INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Accounts Co', 'business_c_corp');`);
+  const accounts = one(`SELECT id FROM public.entity WHERE name = 'Accounts Co'`);
+  must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${trust}', '${u.viewer}', 'viewer'), ('${person}', '${u.viewer}', 'viewer'), ('${accounts}', '${u.viewer}', 'viewer')`, db);
 
   const checking = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: person, name: 'Chart Checking', institution: 'Bank Y', accountType: 'checking' })).id);
   const card = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: person, name: 'Chart Visa', institution: 'Bank Y', accountType: 'credit_card' })).id);
@@ -69,7 +73,7 @@ export async function seedChart(o: { db: string; must: Must; asUserSql: (uid: st
   const [, otherNumber, otherName] = pick('Restaurants') as [string, string, string];
   asOwner(`INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id) VALUES ('${person}', 'fake', '${BANK.mapped}', '${mappedId}');`);
   return {
-    person, trust,
+    person, trust, accounts,
     mapped: { bank: BANK.mapped, number: mappedNumber, name: mappedName, waiting: 2 },
     unmapped: { bank: BANK.unmapped, waiting: 1 },
     rapid: { bank: BANK.rapid },

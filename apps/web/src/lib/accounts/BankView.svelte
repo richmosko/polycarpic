@@ -5,7 +5,8 @@
   import Icon from '../shell/Icon.svelte';
   import { withEntity } from '../shell/shell-data';
   import { keyOf, MAP_CAP, putMapping, versionFor, type BankItem, type BankList } from './bank';
-  import { BANK_COPY as B, CAT_COPY as C } from './copy';
+  import { BANK_COPY as B } from './copy';
+  import { INACTIVE_COPY as I } from './copy-manage';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
 
   let { list, entity, accounts, providers = {} }: { list: BankList | null; entity: { id: string; name: string }; accounts: PickerItem[]; providers?: Record<string, string> } = $props();
@@ -51,6 +52,17 @@
   const th = 'px-3 py-2 text-left font-medium';
 </script>
 
+{#snippet inactiveNote(a: { number: string; path: string })}
+  {@const nm = `${a.number} ${a.path.split(' › ').at(-1)}`}
+  <p class="text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+    <span class="font-mono">{a.number}</span><span>{a.path.split(' › ').at(-1)}</span>
+    <span class="border-border rounded-full border px-1.5" title={I.badgeTip}>{I.badge}</span>
+  </p>
+  <p class="text-muted-foreground mt-1 flex items-start gap-1 text-xs" data-testid="bank-inactive">
+    <Icon name="info" class="mt-0.5 size-3.5 shrink-0" /><span>{nm} {B.inactive}<a class="underline" href={withEntity('/general-ledger', page.data.current ?? null)}>{B.inactiveLink}</a>.</span>
+  </p>
+{/snippet}
+
 <section class="flex flex-col gap-4" aria-labelledby="bank-h">
   <h2 id="bank-h" class="font-heading text-lg font-semibold">Bank categories</h2>
   {#if list}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm">{B.line(entity.name)}</p>{/if}
@@ -60,7 +72,7 @@
   <div class="border-border bg-card overflow-visible rounded-xl border">
     {#if !list}
       <div role="status" aria-busy="true" class="flex flex-col gap-3 p-4" data-testid="loading">
-        <span class="sr-only">{C.loading}</span>
+        <span class="sr-only">{B.loading}</span>
         {#each [0, 1, 2, 3] as n (n)}<div class="bg-muted h-6 animate-pulse rounded"></div>{/each}
       </div>
     {:else if items.length === 0}
@@ -102,10 +114,15 @@
                     </div>
                     {#if s?.saved}<span class="text-muted-foreground inline-flex items-center gap-1 text-xs" role="status"><Icon name="check" class="size-3.5" />{B.saved}</span>{/if}
                   </div>
+                  {#if it.map?.account?.inactive}{@render inactiveNote(it.map.account)}{/if}
                   {#if s?.stale}<p role="status" class="text-muted-foreground mt-1 flex items-center gap-1 text-xs"><Icon name="info" class="size-3.5 shrink-0" />{B.stale}</p>{/if}
                   {#if s?.failed}<p role="alert" class="text-destructive mt-1 text-xs">{s.tried !== undefined ? B.badAccount(s.tried, was(it)) : s.noAnswer ? B.failedNoAnswer(was(it)) : B.failedError(was(it))}</p>{/if}
                 {:else if it.map?.account}
-                  <span class="font-mono text-muted-foreground">{it.map.account.number}</span> {it.map.account.path.split(' › ').at(-1)}
+                  {#if it.map.account.inactive}
+                    {@render inactiveNote(it.map.account)}
+                  {:else}
+                    <span class="font-mono text-muted-foreground">{it.map.account.number}</span> {it.map.account.path.split(' › ').at(-1)}
+                  {/if}
                 {:else}
                   <span class="text-muted-foreground">{B.notMapped}</span>
                 {/if}

@@ -78,7 +78,9 @@ WITH logins AS (
          ('app.verify_targets()', 'poly_verify', 'poly_worker'), ('app.verify_chain(uuid)', 'poly_verify', 'poly_worker'),
          -- POLY-110: the export's three poly_app definers and the worker's mail-name read
          ('app.begin_export(uuid)', 'poly_govern', 'poly_app'), ('app.complete_export(uuid,text,bigint)', 'poly_govern', 'poly_app'),
-         ('app.recheck_export(uuid,bigint,text)', 'poly_verify', 'poly_app'), ('app.export_mail_actor(uuid)', 'poly_govern', 'poly_worker')
+         ('app.recheck_export(uuid,bigint,text)', 'poly_verify', 'poly_app'), ('app.export_mail_actor(uuid)', 'poly_govern', 'poly_worker'),
+         -- POLY-210: the one account-removal path, a poly_journal definer that poly_app alone executes
+         ('app.remove_ledger_account(uuid,uuid)', 'poly_journal', 'poly_app')
 ), cnt(k, n) AS (
   -- Lines 19, 22, 23, 24: what a missed run leaves behind. A count over a table that is missing is 0 here; line 1 names the missing table.
   -- The text of each count is run through query_to_xml (the gate runs as a superuser) so a missing table is a FAIL line, not a failed script.
@@ -114,9 +116,11 @@ WITH logins AS (
          ('app.audit_credential_key_replaced()', 'poly_govern'),
          -- POLY-65: the chart template writer, the journal line's postability check, and the category and bank-category audits
          ('app.apply_chart_template(uuid,text)', 'poly_journal'), ('app.seed_chart()', 'poly_journal'), ('app.journal_line_postable()', 'poly_journal'),
-         ('app.audit_provider_category_map()', 'poly_govern'), ('app.audit_category_change()', 'poly_govern')
+         ('app.audit_provider_category_map()', 'poly_govern'), ('app.audit_account_change()', 'poly_govern'),
+         -- POLY-210: the lifecycle trigger and the one remove path
+         ('app.ledger_account_lifecycle()', 'poly_journal')
 ), app_execute(sig) AS (
-  VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
+  VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.remove_ledger_account(uuid,uuid)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
          ('app.enter_session(text)'), ('app.my_sessions()'), ('app.recent_auth_ok()'),
          ('app.revoke_my_session(uuid)'), ('app.my_second_step()'), ('app.my_entity_members()'),

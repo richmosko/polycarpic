@@ -36,16 +36,17 @@ test.describe('an owner reads and edits the chart', () => {
     expect(numbers).toEqual([...numbers].sort());
     for (const n of ['1000', '4000', '5000', '6000', '7000']) expect(numbers).toContain(n);
   });
-  test('Add category under a group: the POST answers 201 and the new row appears  [red if: the POST is not made, or the list is not re-read]', async ({ page }) => {
+  test('Add account under a group: the POST …/accounts answers 201 and the new row appears, with no held-at question  [red if: the POST is not made, or the list is not re-read, or a category is asked about an institution]', async ({ page }) => {
     const { person, total } = ids();
     await open(page, person);
-    const posts = sent(page, person, 'POST', 'categories');
+    const posts = sent(page, person, 'POST', 'accounts');
     const NAME = `Added ${tag()}`;
-    await page.getByRole('button', { name: /^Add a category under 6000 / }).click();
+    await page.getByRole('button', { name: /^Add an account under 6000 / }).click();
     const d = SEL.dialog(page);
+    await expect(d.getByText('Is it held at a bank, brokerage or other financial institution?')).toHaveCount(0); // a category is never held at an institution
     await d.getByLabel(/^name/i).fill(NAME);
     await d.getByRole('radio').first().check(); // the deductible group offers several treatments: the person picks one
-    await d.getByRole('button', { name: /^add category$/i }).click();
+    await d.getByRole('button', { name: /^add account$/i }).click();
     await expect.poll(() => posts).toEqual([201]);
     await expect(SEL.table(page).getByText(NAME, { exact: true })).toBeVisible();
     expect((await SEL.numbers(page)).length).toBe(total + 1);
@@ -53,42 +54,45 @@ test.describe('an owner reads and edits the chart', () => {
   test('a same-name sibling is refused in place: 409, the dialog stays and says why  [red if: the refusal is swallowed, or the dialog closes]', async ({ page }) => {
     const { person } = ids();
     await open(page, person);
-    const posts = sent(page, person, 'POST', 'categories');
-    await page.getByRole('button', { name: /^Add a category under 7000 / }).click();
+    const posts = sent(page, person, 'POST', 'accounts');
+    await page.getByRole('button', { name: /^Add an account under 7000 / }).click();
     const d = SEL.dialog(page);
     await d.getByLabel(/^name/i).fill('Entertainment'); // a category already directly under 7000
-    await d.getByRole('button', { name: /^add category$/i }).click();
+    await d.getByRole('button', { name: /^add account$/i }).click();
     await expect.poll(() => posts).toEqual([409]);
     await expect(d).toBeVisible();
-    await expect(d.getByRole('alert')).toContainText(/already/i);
+    await expect(d.getByRole('alert')).toContainText('is already under 7000');
   });
-  test('Rename a category: the PATCH answers 200 and the row shows the new name  [red if: the name is not re-read]', async ({ page }) => {
+  test('Rename an account: the PATCH …/accounts answers 200 and the row shows the new name  [red if: the name is not re-read]', async ({ page }) => {
     const { person } = ids();
     await open(page, person);
-    const patches = sent(page, person, 'PATCH', 'categories');
+    const patches = sent(page, person, 'PATCH', 'accounts');
     const NAME = `Renamed ${tag()}`;
-    await page.getByRole('button', { name: /^Rename 7265 / }).click();
+    await page.getByRole('button', { name: /^Actions for 7265 / }).click();
+    await page.getByRole('menuitem', { name: /^rename$/i }).click();
     const d = SEL.dialog(page);
     await d.getByLabel(/^name/i).fill(NAME);
     await d.getByRole('button', { name: /^save name$/i }).click();
     await expect.poll(() => patches).toEqual([200]);
     await expect(SEL.table(page).getByText(NAME, { exact: true })).toBeVisible();
   });
-  test('the intro ends with the Custodial Accounts sentence and link, and no control edits an asset, liability or equity row  [red if: a system row is editable]', async ({ page }) => {
+  test('the page line says a manager adds an account anywhere and links Custodial Accounts; the old "can\'t be added or renamed here yet" sentence is gone  [red if: the withdrawn sentence stays]', async ({ page }) => {
     await open(page, ids().person);
-    await expect(page.getByText(/Assets, liabilities and equity can.t be added or renamed here yet; bank, brokerage and card accounts are added on/)).toBeVisible();
+    await expect(page.getByText(/A manager or owner adds an account anywhere in it\./)).toBeVisible();
+    await expect(page.getByText(/can.t be added or renamed here yet/)).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Custodial Accounts' }).first()).toBeVisible();
-    for (const n of ['1000', '1200', '2000', '3000']) await expect(page.getByRole('button', { name: new RegExp(`^Rename ${n} `) })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Add an account under 1000 / })).toBeVisible();
+    for (const n of ['1000', '1200', '2000', '3000']) await expect(page.getByRole('button', { name: new RegExp(`^Actions for ${n} `) })).toHaveCount(0); // a class row or system row has no actions menu
   });
 });
 
 test.describe('a viewer reads and cannot edit', () => {
   test.use(state('viewer'));
-  test('the same rows, no Add category and no Rename, and the viewer note  [red if: a control is hidden by CSS only for some, or offered]', async ({ page }) => {
+  test('the same rows, no Add account and no actions menu, and the viewer note  [red if: a control is hidden by CSS only for some, or offered]', async ({ page }) => {
     await open(page, ids().person);
     await expect(page.getByText(/You can view .*chart of accounts/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Add a category/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Rename / })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Add an account/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
     expect((await SEL.numbers(page)).length).toBeGreaterThanOrEqual(ids().total);
   });
   test('a Trust shows its four groups with no category under them  [red if: the empty state is blank]', async ({ page }) => {

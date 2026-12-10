@@ -1,5 +1,5 @@
 // What the For review list shows and allows, from the rows alone (DESIGN § Reviewing and posting imported drafts).
-import { tagName } from '../categories/copy';
+import { tagName } from '../accounts/copy';
 import { shortDate } from './format';
 import { cents, money, signed } from './money';
 import type { PostedRow, ReviewRow, RuleRef, Side } from './types';
@@ -49,9 +49,9 @@ export const postLabel = (row: ReviewRow) => `Post ${rowName(row)}, ${amountText
 export const ruleName = (rule: RuleRef) => rule.displayName ?? rule.pattern;
 export const ruleTag = (rule: RuleRef) => `Rule: ${rule.displayName ?? `“${rule.pattern}”`}`;
 
-/** "a crypto wallet": the account types whose transactions have no bank line. Null for any other. */
+/** "a crypto exchange": the account types whose transactions have no bank line. Null for any other. */
 export function unsupportedKind(row: ReviewRow): string | null {
-  if (row.source.accountType === 'crypto_wallet') return 'a crypto wallet';
+  if (row.source.accountType === 'crypto_wallet') return 'a crypto exchange';
   return row.source.accountType === 'tax_authority' ? 'a tax authority account' : null;
 }
 

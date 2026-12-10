@@ -1,12 +1,12 @@
-// Categories (POLY-65 ruling §2, §8, Addenda 1 to 3): a manager adds and renames a category under Income and the three expense groups, and any
-// member reads the list. Every function runs on the caller's transaction as the signed-in user (poly_app). The database decides who may write
-// and what shape a row has (ledger_account_30_shape); the refusals here are the clear messages sent before a statement is, and the codes the
-// routes map. The number is computed here, with the parent row locked.
+// Accounts (POLY-210 ruling §2, §4, §5, §8; POLY-65 Addenda 1 to 3): a manager adds, renames, makes inactive and removes an account anywhere the chart
+// allows, and any member reads the tree. Every function runs on the caller's transaction as the signed-in user (poly_app). The database decides who
+// may write and what shape a row has (ledger_account_30_shape, ledger_account_45_lifecycle, app.remove_ledger_account); the refusals here are the
+// clear codes sent before a statement is, and the codes the routes map. The number is computed here, with the parent row locked.
 import { sql, type Tx } from '@poly/db';
 import { LedgerInputError, LedgerRefused } from './errors.ts';
 import { guarded, nextChildNumber, refused } from './internal.ts';
 
-import { GROUP_KEYS, type ChartRow, type ChartTree, type GroupKey } from './chart-types.ts';
+import { CUSTODIAL_TYPES, GROUP_KEYS, type ChartAdd, type ChartRow, type ChartTree, type CustodialType, type GroupKey } from './chart-types.ts';
 import { postableAccounts } from './reads.ts';
 
 export { GROUP_KEYS };
@@ -16,6 +16,8 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 /** The database's character class for stored names (ledger_account_name_text_check), plus the C0/C1 controls. */
 const NAME_CONTROLS = /[\u0001-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
 const FOUR = /^[1-7][0-9]{3}$/;
+/** Accounts the system posts to by key: nothing is added under them (R5). */
+const CLOSED_KEYS: readonly string[] = ['suspense', 'cash_in_transit', 'opening_balance_equity', 'st_gain', 'lt_gain'];
 
 /** NFC-normalized and trimmed, 1 to 120 characters, no control or bidirectional character. */
 export function cleanAccountName(name: unknown): string {
@@ -27,7 +29,7 @@ export function cleanAccountName(name: unknown): string {
   return n;
 }
 
-type PgErr = { code?: unknown; constraint?: unknown; cause?: unknown };
+type PgErr = { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
 function pgError(e: unknown): PgErr | null {
   for (let x = e as PgErr | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as PgErr | undefined, i++) {
     if (typeof x.code === 'string') return x;
@@ -36,7 +38,7 @@ function pgError(e: unknown): PgErr | null {
 }
 const isDuplicateName = (e: unknown): boolean => {
   const p = pgError(e);
-  return p?.code === '23505' && p.constraint === 'ledger_account_category_name_key';
+  return p?.code === '23505' && p.constraint === 'ledger_account_sibling_name_key';
 };
 
 type ParentRow = {
@@ -45,27 +47,34 @@ type ParentRow = {
   system_key: string | null;
   tax_tag: string | null;
   custodial_account_id: string | null;
-  /** The system_key of the group root this parent reaches, and how many steps up it is (0 = the parent is the root). */
+  class: ChartRow['class'];
+  nature_class: string | null;
+  inactive: boolean;
+  /** The system_key of the root this parent reaches, and how many steps up it is (0 = the parent is the root). */
   root_key: string | null;
   steps: number;
+  legacy: boolean;
 };
 
 /** Lock the parent and read where it sits. A parent that is not there or not visible is `not_found`. */
 async function lockParent(tx: Tx, entityId: string, parentId: string): Promise<ParentRow> {
   const locked = await tx.execute<{ id: string }>(sql`
-    SELECT a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${parentId}::uuid FOR UPDATE`);
+    SELECT a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${parentId}::uuid FOR NO KEY UPDATE`);
   if (locked.rows.length === 0) throw new LedgerRefused();
   const res = await tx.execute<ParentRow>(sql`
     WITH RECURSIVE up AS (
-      SELECT a.id, a.number, a.system_key, a.tax_tag, a.custodial_account_id, a.parent_id, 0 AS steps
+      SELECT a.id, a.number, a.system_key, a.tax_tag, a.custodial_account_id, a.class, a.nature_class, a.inactive_at, a.parent_id, 0 AS steps
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${parentId}::uuid
       UNION ALL
-      SELECT p.id, p.number, p.system_key, p.tax_tag, p.custodial_account_id, p.parent_id, up.steps + 1
+      SELECT p.id, p.number, p.system_key, p.tax_tag, p.custodial_account_id, p.class, p.nature_class, p.inactive_at, p.parent_id, up.steps + 1
         FROM public.ledger_account p JOIN up ON p.id = up.parent_id WHERE p.entity_id = ${entityId}::uuid AND up.steps < 12)
     SELECT (SELECT u.id FROM up u WHERE u.steps = 0) AS id, (SELECT u.number FROM up u WHERE u.steps = 0) AS number,
            (SELECT u.system_key FROM up u WHERE u.steps = 0) AS system_key, (SELECT u.tax_tag FROM up u WHERE u.steps = 0) AS tax_tag,
            (SELECT u.custodial_account_id FROM up u WHERE u.steps = 0) AS custodial_account_id,
-           (SELECT u.system_key FROM up u WHERE u.parent_id IS NULL) AS root_key, (SELECT u.steps FROM up u WHERE u.parent_id IS NULL) AS steps`);
+           (SELECT u.class FROM up u WHERE u.steps = 0) AS class, (SELECT u.nature_class FROM up u WHERE u.steps = 0) AS nature_class,
+           (SELECT u.inactive_at IS NOT NULL FROM up u WHERE u.steps = 0) AS inactive,
+           (SELECT u.system_key FROM up u WHERE u.parent_id IS NULL) AS root_key, (SELECT u.steps FROM up u WHERE u.parent_id IS NULL) AS steps,
+           coalesce((SELECT bool_or(u.system_key = 'legacy_expenses') FROM up u), false) AS legacy`);
   const r = res.rows[0];
   if (!r || r.id === null) throw new LedgerRefused();
   return r;
@@ -88,7 +97,7 @@ function pick(candidates: number[], children: number[], used: Set<string>): numb
 /**
  * The number of a new category (Addendum 2). Directly under a group root `N000`: a multiple of 50 from N050 to N950, `N000-NNN` when full.
  * Under a level-1 category `P`: `P+1` to `P+49`, `P-NNN` when full. Anywhere deeper: `P-NNN`. Past `-999`: `range_full`. The level is read from
- * the parent chain, never from the digits. Call with the parent locked.
+ * the parent chain, never from the digits. Call with the parent locked, and only under a category group.
  */
 async function nextCategoryNumber(tx: Tx, entityId: string, parent: ParentRow): Promise<string> {
   const level1 = parent.steps === 0 && parent.system_key !== null;
@@ -111,70 +120,155 @@ async function nextCategoryNumber(tx: Tx, entityId: string, parent: ParentRow): 
   return nextChildNumber(tx, entityId, parent.number);
 }
 
-export interface CreateCategoryInput {
+export interface CreateAccountInput {
   parentId: string;
   name: string;
-  taxTag: string;
+  /** Required under a category group, refused anywhere else. */
+  taxTag?: string;
 }
 
-/** Add a category: the server picks the number. Refusals: `bad_parent`, `bad_tag`, `range_full`, `bad_name`, `duplicate`; an unseen parent is `not_found`. */
-export async function createCategory(tx: Tx, entityId: string, i: CreateCategoryInput): Promise<{ id: string; number: string }> {
+/**
+ * Add an account anywhere the chart takes one (ruling §2): the server derives the class, the normal side, the nature class and the number.
+ * Refusals: `bad_parent` (a closed, custodial, inactive or legacy parent), `bad_tag`, `range_full`, `bad_name`, `duplicate`; an unseen parent is `not_found`.
+ */
+export async function createAccount(tx: Tx, entityId: string, i: CreateAccountInput): Promise<{ id: string; number: string }> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
   if (typeof i.parentId !== 'string' || !UUID.test(i.parentId)) throw new LedgerInputError('bad_id', 'parentId is not a uuid');
-  if (typeof i.taxTag !== 'string') throw new LedgerInputError('bad_tag', 'taxTag is text');
+  if (i.taxTag !== undefined && typeof i.taxTag !== 'string') throw new LedgerInputError('bad_tag', 'taxTag is text');
   const name = cleanAccountName(i.name);
   return guarded(async () => {
     const parent = await lockParent(tx, entityId, i.parentId);
-    const isGroup = parent.steps === 0 && parent.system_key !== null && (GROUP_KEYS as readonly string[]).includes(parent.system_key);
-    const isCategory = parent.system_key === null && parent.tax_tag !== null && parent.custodial_account_id === null;
-    if (!(isGroup || isCategory) || parent.root_key === null || !(GROUP_KEYS as readonly string[]).includes(parent.root_key)) {
-      throw new LedgerInputError('bad_parent', 'a category goes under Income or one of the expense groups, or under a category of one');
+    if (parent.custodial_account_id !== null || (parent.system_key !== null && CLOSED_KEYS.includes(parent.system_key)) || parent.legacy || parent.inactive) {
+      throw new LedgerInputError('bad_parent', 'nothing can be added under this account');
     }
-    const tag = await tx.execute<{ chart_group: string }>(sql`SELECT t.chart_group FROM public.tax_tag t WHERE t.code = ${i.taxTag}`);
-    if (tag.rows[0]?.chart_group !== parent.root_key) throw new LedgerInputError('bad_tag', 'the tax tag does not belong to the parent\'s group');
-    const number = await nextCategoryNumber(tx, entityId, parent);
-    const income = parent.root_key === 'income';
+    const grouped = parent.root_key !== null && (GROUP_KEYS as readonly string[]).includes(parent.root_key);
+    if (grouped) {
+      if (i.taxTag === undefined) throw new LedgerInputError('bad_tag', 'an account under a category group needs a tax tag');
+      const tag = await tx.execute<{ chart_group: string }>(sql`SELECT t.chart_group FROM public.tax_tag t WHERE t.code = ${i.taxTag}`);
+      if (tag.rows[0]?.chart_group !== parent.root_key) throw new LedgerInputError('bad_tag', 'the tax tag does not belong to the parent\'s group');
+    } else if (i.taxTag !== undefined) {
+      throw new LedgerInputError('bad_tag', 'a tax tag belongs only under a category group');
+    }
+    const number = grouped ? await nextCategoryNumber(tx, entityId, parent) : await nextChildNumber(tx, entityId, parent.number);
+    const side = parent.class === 'asset' || parent.class === 'expense' ? 'debit' : 'credit';
     try {
       const res = await tx.execute<{ id: string }>(sql`
-        INSERT INTO public.ledger_account (entity_id, number, name, parent_id, class, normal_side, currency, tax_tag)
-        VALUES (${entityId}::uuid, ${number}, ${name}, ${parent.id}::uuid, ${income ? 'income' : 'expense'}, ${income ? 'credit' : 'debit'}, 'USD', ${i.taxTag})
+        INSERT INTO public.ledger_account (entity_id, number, name, parent_id, class, normal_side, currency, nature_class, tax_tag)
+        VALUES (${entityId}::uuid, ${number}, ${name}, ${parent.id}::uuid, ${parent.class}, ${side}, 'USD', ${parent.nature_class}, ${i.taxTag ?? null})
         RETURNING id`);
       return { id: res.rows[0]!.id, number };
     } catch (e) {
-      if (isDuplicateName(e)) throw new LedgerInputError('duplicate', 'a category of that name is already under this parent');
+      if (isDuplicateName(e)) throw new LedgerInputError('duplicate', 'an account of that name is already under this parent');
       throw e;
     }
   });
 }
 
-/** Rename a category. Only an account with a tax tag and no system_key is one; any other account is `bad_parent`. */
-export async function renameCategory(tx: Tx, entityId: string, accountId: string, rawName: string): Promise<void> {
+/** Rename an account of the chart's own making (no system_key, no custodial), active or inactive; any other account is `not_editable`. */
+export async function renameAccount(tx: Tx, entityId: string, accountId: string, rawName: string): Promise<void> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
   if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerInputError('bad_id', 'accountId is not a uuid');
   const name = cleanAccountName(rawName);
   return guarded(async () => {
-    const found = await tx.execute<{ tax_tag: string | null; system_key: string | null; custodial_account_id: string | null }>(sql`
-      SELECT a.tax_tag, a.system_key, a.custodial_account_id FROM public.ledger_account a
-       WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR UPDATE`);
+    const found = await tx.execute<{ system_key: string | null; custodial_account_id: string | null }>(sql`
+      SELECT a.system_key, a.custodial_account_id FROM public.ledger_account a
+       WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
     const a = found.rows[0];
     if (!a) throw new LedgerRefused();
-    if (a.tax_tag === null || a.system_key !== null || a.custodial_account_id !== null) {
-      throw new LedgerInputError('bad_parent', 'only a category can be renamed');
-    }
+    if (a.system_key !== null || a.custodial_account_id !== null) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
     try {
       await tx.execute(sql`UPDATE public.ledger_account SET name = ${name} WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
     } catch (e) {
-      if (isDuplicateName(e)) throw new LedgerInputError('duplicate', 'a category of that name is already under this parent');
+      if (isDuplicateName(e)) throw new LedgerInputError('duplicate', 'an account of that name is already under this parent');
       if (refused(e)) throw new LedgerRefused();
       throw e;
     }
   });
 }
 
+const messageOf = (e: unknown, sqlstate: string): string | null => {
+  for (let x = e as PgErr | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as PgErr | undefined, i++) {
+    if (x.code === sqlstate && typeof x.message === 'string') return x.message;
+  }
+  return null;
+};
+
 /**
- * The whole chart as the Chart of accounts tab draws it (POLY-65 Addendum 7): every account of the entity, roots included, flat and in number
- * order (text order is tree order), with its class, group, tag, custodial marker and the three flags. Any member reads it; a non-member, a
- * malformed id and an unknown entity are one refusal (S38). It runs as the caller under RLS and filters `entity_id` itself.
+ * Make an account inactive, or active again (ruling §4). The database holds every rule (ledger_account_45_lifecycle): `not_editable` (a system or
+ * custodial account), `has_children` (an active child), `has_balance` (a balance-sheet account that holds a balance). An unseen account, or a
+ * caller who is not a manager, is `not_found`.
+ */
+export async function setAccountInactive(tx: Tx, entityId: string, accountId: string, inactive: boolean): Promise<void> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+  if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerInputError('bad_id', 'accountId is not a uuid');
+  return guarded(async () => {
+    const found = await tx.execute<{ id: string }>(sql`
+      SELECT a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.id = ${accountId}::uuid FOR NO KEY UPDATE`);
+    if (found.rows.length === 0) throw new LedgerRefused();
+    try {
+      const res = await tx.execute(sql`
+        UPDATE public.ledger_account SET inactive_at = ${inactive ? sql`statement_timestamp()` : sql`NULL`}
+         WHERE entity_id = ${entityId}::uuid AND id = ${accountId}::uuid`);
+      if (res.rowCount === 0) throw new LedgerRefused();
+    } catch (e) {
+      const m = messageOf(e, '23514');
+      if (m !== null) {
+        if (m.endsWith('is a system or custodial account; it cannot be made inactive')) throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+        if (m.endsWith('has active sub-accounts; it cannot be made inactive')) throw new LedgerInputError('has_children', 'an account under it is still active');
+        if (m.endsWith('holds a balance; it cannot be made inactive')) throw new LedgerInputError('has_balance', 'the account holds a balance');
+      }
+      throw e;
+    }
+  });
+}
+
+/**
+ * Remove an account nothing has ever used (ruling §5). `not_editable` for a system or custodial account; `has_children` and `in_use` when a
+ * foreign key holds the row; an unseen account, or a caller who is not a manager, is `not_found`.
+ */
+export async function removeAccount(tx: Tx, entityId: string, accountId: string): Promise<void> {
+  if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerInputError('bad_id', 'entityId is not a uuid');
+  if (typeof accountId !== 'string' || !UUID.test(accountId)) throw new LedgerInputError('bad_id', 'accountId is not a uuid');
+  return guarded(async () => {
+    try {
+      await tx.execute(sql`SELECT app.remove_ledger_account(${entityId}::uuid, ${accountId}::uuid)`);
+    } catch (e) {
+      if (messageOf(e, '23514')?.endsWith('is a system or custodial account; it cannot be removed')) {
+        throw new LedgerInputError('not_editable', 'this account is kept by the books or belongs to a custodial account');
+      }
+      const p = pgError(e);
+      if (p?.code === '23503') {
+        if (p.constraint === 'ledger_account_parent_fk') throw new LedgerInputError('has_children', 'an account sits under it');
+        if (p.constraint === 'journal_line_account_fk' || p.constraint === 'draft_line_account_fk' || p.constraint === 'rule_offset_account_fk'
+          || p.constraint === 'provider_category_map_account_fk') {
+          throw new LedgerInputError('in_use', 'the account has been used');
+        }
+      }
+      throw e;
+    }
+  });
+}
+
+/** What Add account offers under a row (ruling §6.2). `null` at the call site means nothing can be added. */
+function addFor(systemKey: string | null): ChartAdd {
+  const ledger = true;
+  switch (systemKey) {
+    case 'cash': return { ledger, custodialTypes: ['checking', 'savings', 'brokerage'], preselect: 'custodial' };
+    case 'alternative': return { ledger, custodialTypes: ['crypto_wallet'], preselect: 'ledger' };
+    case 'fixed_income':
+    case 'marketable': return { ledger, custodialTypes: ['brokerage'], preselect: 'ledger' };
+    case 'credit_cards': return { ledger, custodialTypes: ['credit_card'], preselect: 'custodial' };
+    case 'assets': return { ledger, custodialTypes: ['checking', 'savings', 'brokerage', 'crypto_wallet'], preselect: 'ledger' };
+    case 'liabilities': return { ledger, custodialTypes: ['credit_card'], preselect: 'ledger' };
+    default: return { ledger, custodialTypes: [], preselect: 'ledger' };
+  }
+}
+
+/**
+ * The whole chart as the Chart of accounts tab draws it (POLY-65 Addendum 7, POLY-210 §8): every account of the entity, roots included, flat and in
+ * number order (text order is tree order), with its class, group, tag, custodial marker, state and the flags. The flags are hints a manager's
+ * screen draws; every write re-checks them. Any member reads the tree; a non-member, a malformed id and an unknown entity are one refusal (S38).
+ * It runs as the caller under RLS and filters `entity_id` itself.
  */
 export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
   if (typeof entityId !== 'string' || !UUID.test(entityId)) throw new LedgerRefused();
@@ -182,36 +276,77 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
     sql`SELECT coalesce(app.has_role(${entityId}::uuid, 'viewer'), false) AS member, coalesce(app.has_role(${entityId}::uuid, 'manager'), false) AS manager`,
   );
   if (!role.rows[0]?.member) throw new LedgerRefused();
+  const manager = role.rows[0].manager;
   const rows = await tx.execute<{
     id: string; number: string; name: string; parent_id: string | null; depth: number; class: ChartRow['class']; tax_tag: string | null;
-    nature_class: string | null; system_key: string | null; group_key: string | null;
+    nature_class: string | null; system_key: string | null; group_key: string | null; root_key: string | null; inactive: boolean; legacy: boolean;
     c_id: string | null; c_name: string | null; c_institution: string | null; c_type: string | null; c_mask: string | null;
   }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name, a.parent_id, 0 AS depth, a.class, a.tax_tag, a.nature_class, a.system_key, a.custodial_account_id,
+      SELECT a.id, a.number, a.name, a.parent_id, 0 AS depth, a.class, a.tax_tag, a.nature_class, a.system_key, a.custodial_account_id, a.inactive_at,
+             a.system_key AS root_key, a.system_key = 'legacy_expenses' AS legacy,
              CASE WHEN a.system_key IN ('income', 'investment_expense', 'deductible_expense', 'living_expense') THEN a.system_key END AS group_key
         FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
-      SELECT c.id, c.number, c.name, c.parent_id, tree.depth + 1, c.class, c.tax_tag, c.nature_class, c.system_key, c.custodial_account_id, tree.group_key
+      SELECT c.id, c.number, c.name, c.parent_id, tree.depth + 1, c.class, c.tax_tag, c.nature_class, c.system_key, c.custodial_account_id, c.inactive_at,
+             tree.root_key, tree.legacy OR c.system_key = 'legacy_expenses', tree.group_key
         FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
-    SELECT t.id, t.number, t.name, t.parent_id, t.depth, t.class, t.tax_tag, t.nature_class, t.system_key, t.group_key,
+    SELECT t.id, t.number, t.name, t.parent_id, t.depth, t.class, t.tax_tag, t.nature_class, t.system_key, t.group_key, t.root_key, t.legacy,
+           t.inactive_at IS NOT NULL AS inactive,
            k.id AS c_id, k.name AS c_name, k.institution AS c_institution, k.account_type AS c_type, k.number_mask AS c_mask
       FROM tree t LEFT JOIN public.custodial_account k ON k.entity_id = ${entityId}::uuid AND k.id = t.custodial_account_id
      ORDER BY t.number COLLATE "C"`);
   if (rows.rows.length === 0) throw new Error('chart tree: a member sees an entity with no accounts');
   const tags = await tx.execute<{ code: string; chart_group: string }>(sql`SELECT t.code, t.chart_group FROM public.tax_tag t ORDER BY t.chart_group, t.code`);
   const postable = new Set((await postableAccounts(tx, entityId)).map((p) => p.id));
+
+  // The hints that need the journal and the tables that point at an account: a manager's screen only, one query per kind for the whole tree.
+  const balanceHeld = new Set<string>();
+  const used = new Set<string>();
+  if (manager) {
+    const bal = await tx.execute<{ id: string }>(sql`
+      WITH RECURSIVE d(root, id) AS (
+        SELECT a.id, a.id FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid
+        UNION ALL
+        SELECT d.root, c.id FROM d JOIN public.ledger_account c ON c.entity_id = ${entityId}::uuid AND c.parent_id = d.id)
+      SELECT d.root AS id FROM d JOIN public.journal_line l ON l.entity_id = ${entityId}::uuid AND l.account_id = d.id
+       GROUP BY d.root HAVING sum(l.base_amount) <> 0`);
+    for (const r of bal.rows) balanceHeld.add(r.id);
+    const refs = await tx.execute<{ id: string }>(sql`
+      SELECT a.id FROM public.ledger_account a
+       WHERE a.entity_id = ${entityId}::uuid AND (
+             EXISTS (SELECT 1 FROM public.journal_line l WHERE l.entity_id = a.entity_id AND l.account_id = a.id)
+          OR EXISTS (SELECT 1 FROM public.draft_line d WHERE d.entity_id = a.entity_id AND d.account_id = a.id)
+          OR EXISTS (SELECT 1 FROM public.rule r WHERE r.entity_id = a.entity_id AND r.offset_account_id = a.id)
+          OR EXISTS (SELECT 1 FROM public.provider_category_map m WHERE m.entity_id = a.entity_id AND m.account_id = a.id))`);
+    for (const r of refs.rows) used.add(r.id);
+  }
+  const hasChild = new Set<string>();
+  const hasActiveChild = new Set<string>();
+  for (const r of rows.rows) {
+    if (r.parent_id !== null) {
+      hasChild.add(r.parent_id);
+      if (!r.inactive) hasActiveChild.add(r.parent_id);
+    }
+  }
+
   const accounts: ChartRow[] = rows.rows.map((r) => {
-    const category = r.group_key !== null && r.parent_id !== null && r.system_key === null && r.tax_tag !== null;
-    const groupRoot = r.group_key !== null && r.parent_id === null;
+    const own = r.system_key === null && r.c_id === null;
+    const closed = r.c_id !== null || (r.system_key !== null && CLOSED_KEYS.includes(r.system_key)) || r.legacy || r.inactive;
+    const category = r.class === 'income' || r.class === 'expense';
     return {
       id: r.id, number: r.number, name: r.name, parentId: r.parent_id, depth: r.depth, class: r.class,
       group: r.group_key as ChartRow['group'], taxTag: r.tax_tag, natureClass: r.nature_class,
       custodial: r.c_id === null ? null : { id: r.c_id, name: r.c_name!, institution: r.c_institution!, accountType: r.c_type!, numberLast4: r.c_mask },
       postable: postable.has(r.id),
-      canParent: groupRoot || (category && postable.has(r.id)),
-      canRename: category && postable.has(r.id),
+      inactive: r.inactive,
+      add: manager && !closed ? addFor(r.system_key) : null,
+      canRename: manager && own,
+      canDeactivate: manager && own && !r.inactive && !hasActiveChild.has(r.id) && (category || !balanceHeld.has(r.id)),
+      canReactivate: manager && own && r.inactive,
+      canRemove: manager && own && !hasChild.has(r.id) && !used.has(r.id),
     };
   });
-  return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: role.rows[0]!.manager };
+  const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];
+  return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes };
 }

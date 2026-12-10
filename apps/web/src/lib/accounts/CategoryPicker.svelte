@@ -6,7 +6,7 @@
   // The one searchable category combobox (spec "The category picker"): a search field over a listbox; each option shows the check when chosen,
   // the number, the name, its group path and its tax treatment. Arrow keys move, Enter chooses, Esc closes. Plain text only: bank-supplied text never reaches here.
   import Icon from '../shell/Icon.svelte';
-  import { CAT_COPY, PICKER_COPY, tagName } from './copy';
+  import { ACCT_COPY, PICKER_COPY, tagName } from './copy';
   import { searchAccounts } from './view';
 
   let {
@@ -14,8 +14,10 @@
     value,
     onchoose,
     label,
+    listLabel = label,
     placeholder = PICKER_COPY.placeholder,
     clearLabel,
+    inline = false,
     disabled = false,
     invalid = false,
     describedby,
@@ -25,9 +27,13 @@
     value: string | null;
     onchoose: (id: string | null) => void;
     label: string;
+    /** The listbox's own name when it differs from the button's ("Search accounts"). */
+    listLabel?: string;
     placeholder?: string;
     /** When given, the list opens with this option, which chooses nothing ("Not mapped: suggest nothing"). */
     clearLabel?: string;
+    /** The list opens in the flow instead of floating, for a picker inside a scrolling dialog body that would clip it. */
+    inline?: boolean;
     disabled?: boolean;
     invalid?: boolean;
     describedby?: string;
@@ -99,7 +105,7 @@
     <Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />
   </button>
   {#if open}
-    <div class="border-border bg-card absolute z-30 mt-1 w-full max-w-[calc(100vw-3rem)] rounded-md md:min-w-[22rem] border shadow-lg" role="presentation">
+    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} mt-1 w-full max-w-[calc(100vw-3rem)] rounded-md md:min-w-[22rem] border shadow-lg" role="presentation">
       <input
         bind:this={search}
         bind:value={query}
@@ -113,7 +119,7 @@
         aria-activedescendant="{id}-opt-{active}"
         class="border-border w-full border-b bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
       />
-      <ul id="{id}-list" role="listbox" aria-label={label} class="max-h-64 overflow-y-auto py-1">
+      <ul id="{id}-list" role="listbox" aria-label={listLabel} class="max-h-64 overflow-y-auto py-1">
         {#if clearLabel}
           <li role="option" id="{id}-opt-0" aria-selected={value === null} class:bg-accent={active === 0}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(0)} onmousemove={() => (active = 0)}>{clearLabel}</button>
@@ -124,7 +130,7 @@
           <li role="option" id="{id}-opt-{idx}" aria-selected={it.id === value} class:bg-accent={active === idx}>
             <button type="button" tabindex="-1" class={row} onclick={() => choose(idx)} onmousemove={() => (active = idx)}>
               <span class="w-4 shrink-0">{#if it.id === value}<Icon name="check" class="size-4" />{/if}</span>
-              <span class="text-muted-foreground font-mono">{it.number}</span>
+              <span class="text-muted-foreground w-24 shrink-0 text-left font-mono">{it.number}</span>
               <span class="min-w-0 flex-1">
                 <span class="block">{it.name}</span>
                 {#if it.path}<span class="text-muted-foreground block text-xs">{it.path}</span>{/if}
@@ -133,7 +139,7 @@
             </button>
           </li>
         {/each}
-        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{CAT_COPY.noMatch(query)}</li>{/if}
+        {#if shown.length === 0}<li class="text-muted-foreground px-3 py-2 text-sm">{ACCT_COPY.noMatch(query)}</li>{/if}
       </ul>
     </div>
   {/if}

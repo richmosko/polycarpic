@@ -40,10 +40,10 @@ const list = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uui
 /** Every account of the entity with its path. */
 const tree = (entityId: string) => sql`
   WITH RECURSIVE tree AS (
-    SELECT a.id, a.number, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key
+    SELECT a.id, a.number, a.name::text AS path, a.class, a.nature_class, a.custodial_account_id, a.tax_tag, a.parent_id, a.system_key, a.inactive_at
       FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
     UNION ALL
-    SELECT c.id, c.number, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key
+    SELECT c.id, c.number, tree.path || ' › ' || c.name, c.class, c.nature_class, c.custodial_account_id, c.tax_tag, c.parent_id, c.system_key, c.inactive_at
       FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id
      WHERE c.entity_id = ${entityId}::uuid
   )`;
@@ -63,9 +63,9 @@ export async function accountPaths(tx: Tx, entityId: string, accountIds: readonl
 export async function postableAccounts(tx: Tx, entityId: string): Promise<PostableAccount[]> {
   const res = await tx.execute<{ id: string; number: string; path: string; class: PostableAccount['class']; tax_tag: string | null }>(sql`${tree(entityId)}
     SELECT id, number, path, class, tax_tag FROM tree
-     WHERE custodial_account_id IS NULL AND parent_id IS NOT NULL
+     WHERE custodial_account_id IS NULL AND parent_id IS NOT NULL AND inactive_at IS NULL
        AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
-         OR (class = 'asset' AND nature_class IS NULL AND (system_key IS NULL OR system_key = 'suspense')))
+         OR (class IN ('asset', 'liability', 'equity') AND (system_key IS NULL OR system_key = 'suspense')))
      ORDER BY number COLLATE "C"`);
   return res.rows.map((r) => ({ id: r.id, number: r.number, path: r.path, class: r.class, taxTag: r.tax_tag }));
 }
@@ -114,4 +114,15 @@ export async function entrySummaries(tx: Tx, entityId: string, entryIds: readonl
     createdAt: e.created_at,
     lines: byEntry.get(e.id) ?? [],
   }));
+}
+
+/**
+ * The entity's inactive accounts that are not custodial and not system accounts, by id, with the number and name the screen's quiet line names
+ * (POLY-210 ruling §3, §8). The list reads it to say why a row proposes nothing.
+ */
+export async function inactiveAccounts(tx: Tx, entityId: string): Promise<Map<string, { number: string; name: string }>> {
+  const res = await tx.execute<{ id: string; number: string; name: string }>(sql`
+    SELECT a.id, a.number, a.name FROM public.ledger_account a
+     WHERE a.entity_id = ${entityId}::uuid AND a.inactive_at IS NOT NULL AND a.system_key IS NULL AND a.custodial_account_id IS NULL`);
+  return new Map(res.rows.map((r) => [r.id, { number: r.number, name: r.name }]));
 }

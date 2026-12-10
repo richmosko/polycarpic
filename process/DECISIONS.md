@@ -1440,3 +1440,22 @@ Add new decisions ABOVE this comment, newest first.
 **Alternatives considered:** keep the full treatment for every loop (the cost above); drop reviews on ordinary features altogether (a Standard loop keeps one reviewer, and seceng's review still follows the diff, not the tier).
 **Approved by:** the Principal, 2026-12-09 (direction and the tier of each open POLY-M2 issue, recorded in `process/cairn/milestones/POLY-M2.md`).
 **Supersedes:** the `gate=full` local gate of POLY-143 (the gate class now decides only whether one dispatched run precedes the PR).
+
+### 2026-12-10 — The General Ledger is the base; the layer order becomes eight layers (POLY-210)
+**Decision:** Everything is built on the General Ledger. Transaction import and custodial accounts are a convenience on top of it, never a requirement. The layer order is L0 Platform, L1 Identity, L2 Reference data, L3 Books (ledger, securities), L4 Sources (import and adapters), L5 Posting, L6 Insight, L7 Delivery (ARCH §2.1). A manager adds an account by hand in any class, and the database guard on accounts refuses only what would break the books.
+**Why:** Some banks have no aggregator, and a loan, cash in a safe, a boat or a payable never has a feed. A ledger that depends on import for its accounts cannot hold them.
+**Alternatives considered:** keeping import below the books (the order as built); widening the three-shape account guard of POLY-65 case by case (each new kind of account would need a ruling).
+**Approved by:** the Principal, 2026-12-10.
+**Supersedes:** kickoff §2.6, which placed import as the lowest non-infrastructure layer. The kickoff record is not edited. The change is a relabelling: no package's allowed imports change.
+
+### 2026-12-10 — The Principal's decisions on accounts added by hand (POLY-210)
+**Decision:** (1) Manual journal entries are their own loop, POLY-211, straight after POLY-210 and ahead of POLY-63. (2) An account nothing has ever used can be removed; an asset, liability or equity account can be made inactive only at a zero balance, an income or expense account at any time. (3) Move and renumber are filed (POLY-212). (4) No tax tags outside income and expense accounts; an account's tax status is a tax wrapper on the custodial account (POLY-207). (5) Cash on hand counts in Allocation's Cash, and a crypto wallet the owner holds counts under Alternative; neither is a custodial account. (6) A feed linked to a hand-added account starts at a date the manager picks (filed on POLY-77). (7) Names are unique among siblings only. (8) One "Add account" control everywhere asks "Is it held at a bank, brokerage or other financial institution?"; Yes opens the custodial dialog, No adds a plain account, under Credit cards too. (9) On the General Ledger page the word is "account"; Transactions keeps "category". (10) The custodial type is labelled "Crypto exchange".
+**Why:** Each keeps the ledger general. The Credit cards refusal first ruled was withdrawn because it guarded a user's mistake and not the books. A wallet the owner holds is not held at an institution; an exchange is.
+**Alternatives considered:** recorded with each question on `process/cairn/issues/POLY-210.md` and in the inventory's §9.
+**Approved by:** the Principal, 2026-12-10.
+
+### 2026-12-10 — Income and expenses reach equity on read; no closing entries are posted (POLY-210)
+**Decision:** The balance sheet computes Retained earnings (everything before the calendar year) and Net income (the year to date) when it is drawn. No closing entry is posted (ARCH §3.2; ruling §7).
+**Why:** A posted yearly close would add a system-made entry to every entity's hash chain and needs period locking, which is deferred. An income or expense account therefore never returns to zero, which is why such an account may be made inactive at any balance.
+**Alternatives considered:** posted year-end closing entries.
+**Approved by:** the architect's ruling, put to the Principal on 2026-12-10 after they asked about closing entries; they raised no objection. POLY-211 carries a criterion to bring it back to them if manual entries change the answer.

@@ -2,7 +2,7 @@
 id: POLY-205f
 title: Build: frontend
 status: done
-milestone: null
+milestone: POLY-M2
 parent: POLY-205
 blocked_by: []
 assignee: frontend-lead
@@ -19,7 +19,7 @@ labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 The switched-off page state and the key_unavailable attention text from ux-205's design; ruling §6, §12.

@@ -1,10 +1,10 @@
 // Pure logic of the category screens: list order, indent, the add dialog's checks, the picker's search and the tags a parent allows.
-import type { CategoryAccount, CategoryList, ChartTreeDTO, GroupKey, TaxTag } from './types';
+import type { CategoryAccount, CategoryList, ChartTreeDTO, CustodialType, GroupKey, TaxTag } from './types';
 
 const ROOT_GROUP: Record<string, GroupKey> = { '4000': 'income', '5000': 'investment_expense', '6000': 'deductible_expense', '7000': 'living_expense' };
 
 /**
- * The wire chart as the screens read it. The four group roots (4000 to 7000) are the rows that take Add category; a read-only income or expense row
+ * The wire chart as the screens read it. The four group roots (4000 to 7000) are shaded rows; a read-only income or expense row
  * with a tax treatment is 4100 or 4200 (kept up by lot sales), and one with none is 7990 (the legacy bucket).
  */
 export function listOf(dto: ChartTreeDTO): CategoryList {
@@ -15,7 +15,7 @@ export function listOf(dto: ChartTreeDTO): CategoryList {
     const systemKey = inGroup && !a.canRename ? (a.taxTag === null ? 'legacy_expenses' : 'gain') : null;
     return { ...a, group: a.group ?? '', systemKey };
   });
-  return { accounts, tags: dto.tags };
+  return { accounts, tags: dto.tags, pageCustodialTypes: dto.pageCustodialTypes };
 }
 
 /** Text order of the number is tree order (ruling Addendum 2): `-` sorts below every digit, so a plain code-unit compare is right. */
@@ -71,3 +71,38 @@ export function searchAccounts<T extends { number: string; name: string }>(items
   };
   return [...items].filter(hit).sort(byNumber);
 }
+
+/** The names of the accounts above one, joined by " › " ("Assets › Cash and cash equivalents"); empty for a root. */
+export function pathOf(list: CategoryList, a: CategoryAccount): string {
+  const byId = new Map(list.accounts.map((x) => [x.id, x]));
+  const names: string[] = [];
+  for (let p = a.parentId ? byId.get(a.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) names.unshift(p.name);
+  return names.join(' › ');
+}
+
+/** Every account that can hold another, as the server says (§8 `add.ledger`): never a custodial sub-account, an inactive account or one the books post to by its role. */
+export const underCandidates = (list: CategoryList): CategoryAccount[] => list.accounts.filter((a) => a.add?.ledger);
+
+export type CountsKind = { kind: 'allocation'; nature: string } | { kind: 'outside' } | { kind: 'liability' } | { kind: 'equity' } | null;
+
+/** The line under Under (spec "Where it counts"): by the class and place of the account chosen. Income and expense accounts carry none. */
+export function countsFor(parent: CategoryAccount | null): CountsKind {
+  if (!parent) return null;
+  if (parent.class === 'asset') return parent.natureClass ? { kind: 'allocation', nature: parent.natureClass } : { kind: 'outside' };
+  if (parent.class === 'liability') return { kind: 'liability' };
+  if (parent.class === 'equity') return { kind: 'equity' };
+  return null;
+}
+
+export type MenuKey = 'removeChildren' | 'removeUsed' | 'removeUsedInactive' | 'inactiveChildren' | 'inactiveBalance';
+
+/** Which reason an unavailable action gets: the server says what each row can take, and the page picks the words from the rows under it (spec "The actions menu"). */
+export function menuReasons(list: CategoryList, a: CategoryAccount): { remove: MenuKey | null; inactive: MenuKey | null } {
+  const children = list.accounts.filter((c) => c.parentId === a.id);
+  const remove = a.canRemove ? null : children.length > 0 ? 'removeChildren' : a.inactive ? 'removeUsedInactive' : 'removeUsed';
+  const inactive = a.inactive || a.canDeactivate ? null : children.some((c) => !c.inactive) ? 'inactiveChildren' : 'inactiveBalance';
+  return { remove, inactive };
+}
+
+/** The held-at question is asked when the row (or the page) offers a custodial type; from any other row the answer is No. */
+export const heldTypes = (list: CategoryList, row: CategoryAccount | null): CustodialType[] => (row ? (row.add?.custodialTypes ?? []) : list.pageCustodialTypes);
