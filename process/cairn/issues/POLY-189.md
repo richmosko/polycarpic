@@ -10,7 +10,7 @@ labels: [ledger, db, security]
 priority: P2
 pr: null
 created: 2026-12-04
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Follow-ups from the POLY-107 loop (ledger core), none blocking at merge. Sources: `process/cairn/reviews/POLY-107/security-review.md` and `arch-ruling.md` §8.
@@ -69,3 +69,7 @@ From POLY-200's measurement (2026-12-09, `process/cairn/reviews/POLY-200/hot-pat
 ### @team-lead — 2026-12-09
 
 From seceng's POLY-194 build review (2026-12-09, `process/cairn/reviews/POLY-194/security-review.md` A1; the architect's review, advisory 7, says the same). Project-wide and older than POLY-194: `infra/postgres/gate-check.sql`'s `trig` list accepts only `tgenabled = 'O'`, so no deploy-gate step looks at any ENABLE ALWAYS trigger. A dropped one fails the catalog tests and drill DR9, but a live `DISABLE TRIGGER` on an ALWAYS guard shows only at the next drill. Candidate for this loop: a gate-check step asserting `tgenabled = 'A'` for every entry of the drill's `LEDGER_TRIGGERS`, read from one shared list.
+
+### @team-lead — 2026-12-10
+
+From POLY-65: the suggestion order (rule, then bank category, then none) is decided in two places, suggestAccount in packages/posting/src/rules.ts and the proposal chain in packages/posting/src/list.ts. qa's fault had to swap both before tests/db/posting-list.test.ts went red. One of them should own the order.
