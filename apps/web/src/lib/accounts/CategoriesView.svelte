@@ -9,7 +9,7 @@
   import ActionsMenu from './ActionsMenu.svelte';
   import AddDialog from './AddDialog.svelte';
   import { ACCT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
-  import { CUSTODIAL_ADDED, INACTIVE_COPY as I, TYPE_HELP } from './copy-manage';
+  import { CUSTODIAL_ADDED, INACTIVE_COPY as I, TYPE_HELP, TYPE_HELP_GENERAL } from './copy-manage';
   import InactiveDialog from './InactiveDialog.svelte';
   import RemoveDialog from './RemoveDialog.svelte';
   import RenameDialog from './RenameDialog.svelte';
@@ -50,7 +50,7 @@
     adding = null;
   }
   const typeHelp = (row: CategoryAccount | null): string | undefined =>
-    row?.number === '1200' || row?.number === '1300' ? TYPE_HELP.oneBrokerage : row?.number === '1400' ? TYPE_HELP.crypto : row?.number === '2000' || row?.number === '2100' ? TYPE_HELP.card : undefined;
+    row?.number === '1200' || row?.number === '1300' ? TYPE_HELP.oneBrokerage : row?.number === '1400' ? TYPE_HELP.crypto : row?.number === '2000' || row?.number === '2100' ? TYPE_HELP.card : row ? TYPE_HELP_GENERAL.row : TYPE_HELP_GENERAL.page;
   // The toast names the sub-account the chart made, found once the chart is read again: the custodial account's id is not in the answer.
   $effect(() => {
     const p = pending;

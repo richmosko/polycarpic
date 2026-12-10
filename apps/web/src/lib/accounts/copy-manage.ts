@@ -32,6 +32,12 @@ export const TYPE_HELP = {
   card: 'Only a credit card from here: money owed, under 2100 Credit cards. A loan or a mortgage is added under 2000 Liabilities instead.',
 } as const;
 
+/** The Account type help of the custodial dialog reached from the chart where no row-specific line applies (it offers no tax authority type). */
+export const TYPE_HELP_GENERAL = {
+  page: 'Sets where it sits in the General Ledger. A credit card is money owed.',
+  row: 'Sets where it sits in the General Ledger.',
+} as const;
+
 export const COUNTS_COPY = {
   allocation: (name: string) => `Counts in Allocation as ${name}.`,
   outside: 'Outside Allocation, which shows cash and investments only. A home, a vehicle or money owed to you goes here.',
