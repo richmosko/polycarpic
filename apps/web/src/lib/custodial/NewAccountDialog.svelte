@@ -5,7 +5,7 @@
   import { send } from '../entities/api';
   import Modal from '../entities/Modal.svelte';
   import Icon from '../shell/Icon.svelte';
-  import { ACCOUNT_TYPE_OPTIONS, CREATE_COPY as C, bodyOf, check, numberWarnings, type Field, type Values } from './create';
+  import { ACCOUNT_TYPE_OPTIONS, CREATE_COPY as C, bodyOf, numberWarnings, validateCreate, type Field, type Values } from './create';
 
   let {
     entity,
@@ -45,12 +45,12 @@
     e.preventDefault();
     if (busy) return;
     refusal = null;
-    errors = check(v);
+    errors = validateCreate(v) ?? {};
     const bad = order.filter((f) => errors[f]);
     if (bad.length) return focusFirst(bad);
     // Asked once per text: confirming sends, and nothing is sent twice.
     if (Object.keys(warned).length === 0) {
-      const w = numberWarnings(v, where.name);
+      const w = numberWarnings(v);
       if (Object.keys(w).length) {
         warned = w;
         return focusFirst(order.filter((f) => f === 'name' || f === 'institution').filter((f) => w[f as 'name' | 'institution']));
@@ -85,8 +85,8 @@
       <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
         <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
         <div>
-          <p class="m-0 font-semibold">{refusal === 'refused' ? C.refused.title(where.name) : C.failed.title}</p>
-          <p class="text-muted-foreground m-0">{refusal === 'refused' ? C.refused.body : C.failed.body}</p>
+          <p class="m-0 font-semibold">{refusal === 'refused' ? C.notFoundTitle(where.name) : C.failedTitle}</p>
+          <p class="text-muted-foreground m-0">{refusal === 'refused' ? C.notFound : C.failed}</p>
         </div>
       </div>
     {/if}
@@ -120,7 +120,7 @@
     </div>
     <div class="flex justify-end gap-2">
       <button type="button" disabled={busy} class="hover:bg-accent focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50" onclick={onclose}>{C.cancel}</button>
-      <button type="submit" disabled={busy} aria-busy={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50">{busy ? C.saving : Object.keys(warned).length ? C.confirmAnyway : C.submit}</button>
+      <button type="submit" disabled={busy} aria-busy={busy ? 'true' : undefined} class="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50">{busy ? C.saving : Object.keys(warned).length ? C.saveAnyway : C.submit}</button>
     </div>
   </form>
 </Modal>

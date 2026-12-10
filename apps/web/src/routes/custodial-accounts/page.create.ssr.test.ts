@@ -3,6 +3,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('$app/state', () => ({ page: { url: new URL('http://x/custodial-accounts'), data: {} } }));
+vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn() }));
 import Page from './+page.svelte';
 
 const totals = { count: 0, market: null, book: '0.0000', cash: '0.0000', unrealized: null, owed: null, net: null, netOf: 'book' };

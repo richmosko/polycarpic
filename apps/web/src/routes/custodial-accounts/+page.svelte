@@ -30,7 +30,7 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
   <p class="text-muted-foreground m-0 text-[13px]">{CREATE_COPY.intro}</p>
-  {#if data.canManage && data.entity}
+  {#if data.canManage}
     <button
       type="button"
       bind:this={opener}
@@ -42,8 +42,8 @@
   {/if}
 </div>
 
-{#if creating && data.entity}
-  <NewAccountDialog entity={data.entity} returnFocus={() => opener} onadded={(n) => (added = n)} onclose={() => (creating = false)} />
+{#if creating && data.entityId}
+  <NewAccountDialog entity={{ id: data.entityId, name: data.entity?.name ?? 'this entity' }} returnFocus={() => opener} onadded={(n) => (added = n)} onclose={() => (creating = false)} />
 {/if}
 {#if added}
   <div role="status" class="bg-card text-card-foreground border-border fixed right-4 bottom-4 z-30 flex max-w-sm items-start gap-3 rounded-lg border px-4 py-3 text-[13px] shadow-lg">

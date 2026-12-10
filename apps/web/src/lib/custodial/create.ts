@@ -14,7 +14,7 @@ export type Field = 'name' | 'institution' | 'accountType' | 'numberLast4';
 export type Values = { name: string; institution: string; accountType: string; numberLast4: string };
 
 /** SECURITY R-41, outcome B (warn): 7 or more decimal digits in a row in a free-text field. `\p{Nd}` counts full-width and other script digits too. */
-export const looksLikeAccountNumber = (s: string): boolean => /\p{Nd}{7,}/u.test(s);
+export const hasLongDigitRun = (s: string): boolean => /\p{Nd}{7,}/u.test(s);
 
 const LAST4 = /^[0-9A-Za-z]{4}$/;
 
@@ -27,7 +27,6 @@ export const CREATE_COPY = {
   submit: 'Add account',
   saving: 'Adding…',
   cancel: 'Cancel',
-  confirmAnyway: 'Save anyway',
   labels: { name: 'Account name', institution: 'Institution', accountType: 'Account type', numberLast4: 'Last 4 of the account number' },
   optional: '(optional)',
   typePlaceholder: 'Choose a type',
@@ -37,39 +36,42 @@ export const CREATE_COPY = {
     accountType: 'Sets where it sits in the General Ledger. A credit card is money owed; a tax authority account holds the estimated tax this entity has paid to the IRS or a state.',
     numberLast4: 'Four letters or digits, as your statements show them. It is shown as ··1234 to tell accounts apart, and a connection’s account ending the same way starts on this one.',
   },
-  errors: {
-    name: 'Enter a name for the account.',
-    institution: 'Enter the bank, brokerage or card issuer that holds it.',
-    accountType: 'Choose the account type.',
-    numberLast4: 'Enter exactly 4 letters or digits, or leave this empty.',
-  },
-  number: {
-    name: (entity: string) =>
-      `Take the account number out of the name. Every member of ${entity} sees this name, so a full account number here would be shown to all of them. Put its last 4 in the field below.`,
-    institution: (entity: string) =>
-      `Take the account number out of the institution. Every member of ${entity} sees it, so a full account number here would be shown to all of them. Put its last 4 in the field below.`,
-  },
-  refused: { title: (entity: string) => `You can’t add accounts to ${entity} now`, body: 'Your role on this entity may have changed, or you are no longer a member. Nothing was saved. Close this; the page shows what you can do now.' },
-  failed: { title: 'Couldn’t add the account', body: 'Nothing was saved. Try again.' },
+  nameEmpty: 'Enter a name for the account.',
+  institutionEmpty: 'Enter the bank, brokerage or card issuer that holds it.',
+  typeEmpty: 'Choose the account type.',
+  last4Bad: 'Enter exactly 4 letters or digits, or leave this empty.',
+  saveAnyway: 'Save anyway',
+  /** R-41 outcome B: a warning, not a refusal. It says what was seen, who sees the field, and where the last 4 goes. */
+  numberWarn: (field: 'name' | 'institution'): string =>
+    field === 'name'
+      ? 'This looks like a full account number. Every member of this entity sees the name, so a full account number here would be shown to all of them. Put its last 4 in the field below, or choose Save anyway.'
+      : 'This looks like a full account number. Every member of this entity sees the institution, so a full account number here would be shown to all of them. Put its last 4 in the field below, or choose Save anyway.',
+  notFoundTitle: (entity: string): string => `You can’t add accounts to ${entity} now`,
+  notFound: 'Your role on this entity may have changed, or you are no longer a member. Nothing was saved. Close this; the page shows what you can do now.',
+  failedTitle: 'Couldn’t add the account',
+  failed: 'Nothing was saved. Try again.',
+  tooLong: 'Use 80 characters or fewer.',
   added: (name: string) => `${name} added. A connection’s account can now import into it.`,
   openConnections: 'Open Connections',
 } as const;
 
 /** Name and institution are trimmed before the check; an empty last 4 is left out of the body. */
-export function check(v: Values): Partial<Record<Field, string>> {
+export function validateCreate(v: Values): Partial<Record<Field, string>> | null {
   const e: Partial<Record<Field, string>> = {};
-  if (v.name.trim() === '') e.name = CREATE_COPY.errors.name;
-  if (v.institution.trim() === '') e.institution = CREATE_COPY.errors.institution;
-  if (!ACCOUNT_TYPE_OPTIONS.some(([k]) => k === v.accountType)) e.accountType = CREATE_COPY.errors.accountType;
-  if (v.numberLast4 !== '' && !LAST4.test(v.numberLast4)) e.numberLast4 = CREATE_COPY.errors.numberLast4;
-  return e;
+  if (v.name.trim() === '') e.name = CREATE_COPY.nameEmpty;
+  else if (v.name.trim().length > 80) e.name = CREATE_COPY.tooLong;
+  if (v.institution.trim() === '') e.institution = CREATE_COPY.institutionEmpty;
+  else if (v.institution.trim().length > 80) e.institution = CREATE_COPY.tooLong;
+  if (!ACCOUNT_TYPE_OPTIONS.some(([k]) => k === v.accountType)) e.accountType = CREATE_COPY.typeEmpty;
+  if (v.numberLast4 !== '' && !LAST4.test(v.numberLast4)) e.numberLast4 = CREATE_COPY.last4Bad;
+  return Object.keys(e).length ? e : null;
 }
 
 /** The R-41 warnings the values draw, by field. */
-export function numberWarnings(v: Values, entity: string): Partial<Record<'name' | 'institution', string>> {
+export function numberWarnings(v: Values): Partial<Record<'name' | 'institution', string>> {
   const w: Partial<Record<'name' | 'institution', string>> = {};
-  if (looksLikeAccountNumber(v.name)) w.name = CREATE_COPY.number.name(entity);
-  if (looksLikeAccountNumber(v.institution)) w.institution = CREATE_COPY.number.institution(entity);
+  if (hasLongDigitRun(v.name)) w.name = CREATE_COPY.numberWarn('name');
+  if (hasLongDigitRun(v.institution)) w.institution = CREATE_COPY.numberWarn('institution');
   return w;
 }
 
