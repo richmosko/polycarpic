@@ -31,7 +31,7 @@ export const GET: RequestHandler = ({ locals, params }) =>
 export const PUT: RequestHandler = ({ locals, params, request }) =>
   withHandle(locals, async (handle) => {
     const body = await readBody(request, putProviderCategoryBody);
-    limit('map', locals, request);
+    limit('bank_category', locals, request);
     const entityId = entityOf(params);
     if (!entityId) return refuse(404, 'not_found');
     try {
