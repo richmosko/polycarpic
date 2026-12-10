@@ -70,7 +70,6 @@
 | 7260 | Restaurants | 7250 |
 | 7265 | Coffee shops | 7250 |
 | 7270 | Alcohol and bars | 7250 |
-| 7275 | Meal delivery (drawn as 7271; moved to the 5-step) | 7250 |
 | 7300 | Gifts & Donations | 7000 |
 | 7305 | Gifts given **+** | 7300 |
 | 7310 | Non-deductible donations **+** | 7300 |
@@ -94,7 +93,7 @@
 | 7605 | Air travel | 7600 |
 | 7610 | Lodging | 7600 |
 
-**Counts.** Income 13, 5000 has 10, 6000 has 7, 7000 has 42: 72 rows in all. The Person template has no level-3 rows.
+**Counts.** Income 13, 5000 has 10, 6000 has 7, 7000 has 41: 71 rows in all. The Person template has no level-3 rows.
 
 **Not added.**
 - "Personal care" as a child: the parent 7500 Personal Care is the category itself.
