@@ -5,10 +5,11 @@
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, setJournal } from './helpers/api';
 import { must } from './helpers/pg';
-import { openSuper } from './helpers/ledger';
+import { expectRefused, ledgerFixture, openSuper, runAs, type LedgerFx } from './helpers/ledger';
 import { BASE_NUMBERS } from './helpers/chart';
 import { bankRow } from './helpers/locked';
 
@@ -139,7 +140,7 @@ describe('0049 + 0050 over planted rows', () => {
   });
   // S2 / ruling §3 step 6: planted-red when FORCE is left off.
   it('FORCE and ENABLE row security are on for ledger_account, entity and every table the loop creates (S2)', () => {
-    const bad = must(`SELECT relname FROM pg_class WHERE relname IN ('ledger_account','entity','tax_tag','chart_template','chart_template_account','chart_template_for_type','provider_category_map')
+    const bad = must(`SELECT relname FROM pg_class WHERE relname IN ('ledger_account','entity','entity_type','entity_write_seq','tax_tag','chart_template','chart_template_account','chart_template_for_type','provider_category_map')
       AND NOT (relrowsecurity AND relforcerowsecurity)`, w.db).rows;
     expect(bad).toEqual([]);
     expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname IN ('tax_tag','chart_template','chart_template_account','chart_template_for_type','provider_category_map')`)).toBe(5);
@@ -175,4 +176,80 @@ describe('S3: the guard counts every row, including a tombstone, and names the c
     expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname = 'tax_tag'`)).toBe(0);
     expect(must(`SELECT relname FROM pg_class WHERE relname IN ('ledger_account','entity') AND NOT relforcerowsecurity`, w.db).rows).toEqual([]);
   }, 120_000);
+});
+
+// ---------------------------------------------------------------------------------------------------- S1, S34, S35, S36 (conditions 2fecd870 §12)
+const FORCED = ['public.ledger_account', 'public.entity', 'public.entity_type', 'app.entity_write_seq', 'public.tax_tag', 'public.chart_template', 'public.chart_template_account', 'public.chart_template_for_type', 'public.provider_category_map'];
+const forcedBad = (db: string) => must(`SELECT t FROM unnest(ARRAY['${FORCED.join("','")}']) t WHERE to_regclass(t) IS NULL OR NOT (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = to_regclass(t))`, db).rows.map((r) => r[0]);
+const file0050 = (dir: string) => join(dir, readdirSync(dir).find((x) => /^0050_.*\.sql$/.test(x))!);
+
+describe('S1 + S36: a postcondition failure rolls everything back (an entity missing one base row)', () => {
+  // Mutant: the count check not raising (the S4 count would then pass over a short chart); a half-applied 0049/0050.
+  it('Suspense deleted from the Business before the run: the run fails P0001, nothing is renumbered, FORCE is on, neither tag is recorded', async () => {
+    const w = await at0048();
+    must(`DELETE FROM public.ledger_account WHERE entity_id = '${B}' AND number = '19'`, w.db);
+    const before = numbers(w.db, P);
+    const journal = n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`);
+    const r = w.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toContain('P0001');
+    expect(numbers(w.db, P)).toEqual(before);
+    expect(n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`)).toBe(journal);
+    expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname = 'tax_tag'`)).toBe(0);
+    expect(must(`SELECT relname FROM pg_class WHERE relname IN ('ledger_account','entity','entity_type','entity_write_seq') AND NOT relforcerowsecurity`, w.db).rows).toEqual([]);
+  }, 120_000);
+});
+
+describe('S34: a missing FORCE line fails the migration', () => {
+  // Mutant: the last check absent, so a dropped FORCE statement ships. Planted by deleting one FORCE line from a copy of 0050.
+  it.each(['public.entity_type', 'app.entity_write_seq', 'public.provider_category_map'])('0050 without the FORCE line for %s fails P0001 "N tables are not forced"', async (table) => {
+    const w = await at0048();
+    const path = file0050(w.dir);
+    const sql = readFileSync(path, 'utf8');
+    const re = new RegExp(`ALTER TABLE (ONLY )?${table.replace('.', '\\.')} FORCE ROW LEVEL SECURITY;(--> statement-breakpoint)?`, 'gi');
+    expect((sql.match(re) ?? []).length, `0050 holds a FORCE line for ${table} (the plant needs one to remove)`).toBeGreaterThan(0);
+    writeFileSync(path, sql.replace(re, ''));
+    const r = w.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err + r.out).toContain('P0001');
+    expect(r.err + r.out).toMatch(/chart rules: \d+ tables are not forced/);
+  }, 120_000);
+});
+
+describe('S33 + S35 + S36 on a migrated database', () => {
+  let f: LedgerFx;
+  beforeAll(async () => { f = await ledgerFixture(); });
+  afterAll(async () => { await f?.close(); });
+  it('all nine tables are RLS-enabled and forced', () => { expect(forcedBad(f.db)).toEqual([]); });
+  // Mutant: apply_chart_template reachable by a login role or by the owner after 0050 (S36 EXECUTE), or not a definer with an empty search_path.
+  it('app.apply_chart_template(uuid,text): owner poly_journal, definer, search_path empty, EXECUTE held by no role', () => {
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, coalesce(proconfig::text,'') FROM pg_proc WHERE oid = 'app.apply_chart_template(uuid,text)'::regprocedure`, f.db).rows[0])
+      .toEqual(['poly_journal', 't', '{search_path=""}']);
+    for (const role of ['poly_owner', 'poly_app', 'poly_worker', 'poly_govern', 'poly_auth', 'poly_operator', 'poly_backup', 'poly_migrator'])
+      expect(must(`SELECT has_function_privilege('${role}', 'app.apply_chart_template(uuid,text)', 'EXECUTE')`, f.db).rows[0]![0], role).toBe('f');
+  });
+  it('definers.json records apply_chart_template with owner poly_journal and execute []', () => {
+    const j = JSON.parse(readFileSync(join(__dirname, '../../packages/db/sql/definers.json'), 'utf8')) as { function: string; owner: string; execute: string[] }[];
+    expect(j.find((d) => d.function.replace(/\s/g, '') === 'app.apply_chart_template(uuid,text)')).toMatchObject({ owner: 'poly_journal', execute: [] });
+  });
+  it('gate-check.sql lists the nine forced tables and the five new definers', () => {
+    const g = readFileSync(join(__dirname, '../../infra/postgres/gate-check.sql'), 'utf8');
+    for (const t of FORCED) expect(g, t).toContain(t);
+    for (const d of ['app.apply_chart_template(uuid,text)', 'app.seed_chart()', 'app.journal_line_postable()', 'app.audit_provider_category_map()', 'app.audit_category_change()']) expect(g.replace(/\s/g, ''), d).toContain(d);
+  });
+  // Mutant: an unknown template inserts nothing silently; an unresolved parent_number inserts a stray root (S36).
+  it('an unknown template raises 22023 "chart template nope does not exist"', () => {
+    expectRefused(runAs(f.db, null, `SELECT app.apply_chart_template('${f.S.entity}', 'nope');`), '22023', 'chart template nope does not exist');
+  });
+  it('a template row whose parent resolves to nothing raises 23514 "chart template % row % has no parent" and inserts nothing', () => {
+    const e = must(`SELECT id FROM public.entity WHERE id <> '${f.S.entity}' AND purged_at IS NULL LIMIT 1`, f.db).rows[0]![0]!;
+    const before = n(f.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}'`);
+    const r = runAs(f.db, null, `BEGIN;
+      INSERT INTO public.chart_template (key) VALUES ('qa_orphan');
+      INSERT INTO public.chart_template_account (template_key, number, name, parent_number, class, normal_side, tax_tag) VALUES ('qa_orphan', '6050', 'Orphan', '6999', 'expense', 'debit', 'charitable');
+      SELECT app.apply_chart_template('${e}', 'qa_orphan');
+      ROLLBACK;`);
+    expectRefused(r, '23514', /^chart template qa_orphan row .+ has no parent$/);
+    expect(n(f.db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${e}'`)).toBe(before);
+  });
 });

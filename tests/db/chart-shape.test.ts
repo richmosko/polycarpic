@@ -174,7 +174,7 @@ describe('S6, S8: the trigger and the parent lock', () => {
     const c = await ins(ID.owner, e, { number: `${Number(ded.number) + 50}`, parent: ded.id, tag: 'charitable' });
     const r = runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${liv.id}' WHERE id = '${c}';`);
     expect(r.ok).toBe(false);
-    expect(r.sqlstate).toBe('23514'); // (wording gap: the ruling names no text for the widened lock; sqlstate pinned)
+    expectRefused(r, '23514', new RegExp(`^ledger account ${c} carries a tax tag; its parent cannot change$`)); // Addendum 5 item 1
     // passing case: an untagged system row is not covered by this trigger (the REVOKE covers poly_app); a no-op parent write passes
     const ok = runAs(f.db, null, `UPDATE public.ledger_account SET parent_id = '${ded.id}' WHERE id = '${c}';`);
     expect(ok.ok, ok.err).toBe(true);
@@ -209,8 +209,8 @@ describe('S10: one liability per custodial', () => {
     const c1 = mkCustodial(e, 'c1'); const c2 = mkCustodial(e, 'c2');
     expect(liab(e, c1, cc.id, '2100-001').ok).toBe(true);
     expect(liab(e, c2, cc.id, '2100-002').ok).toBe(true);
-    const idx = must(`SELECT indexname FROM pg_indexes WHERE tablename = 'ledger_account' AND indexdef ILIKE '%custodial_account_id%' AND indexdef ILIKE '%liability%' AND indexdef ILIKE '%UNIQUE%'`, f.db).rows[0]?.[0];
-    expect(idx, 'a partial unique index on custodial_account_id where class = liability').toBeTruthy();
+    const idx = 'ledger_account_custodial_liability_key'; // Addendum 5 item 2
+    expect(must(`SELECT indexdef FROM pg_indexes WHERE indexname = '${idx}'`, f.db).rows[0]![0]).toMatch(/UNIQUE.*\(custodial_account_id\).*liability/);
     const r = liab(e, c1, cc.id, '2100-003');
     expectRefused(r, '23505', `duplicate key value violates unique constraint "${idx}"`);
   });
