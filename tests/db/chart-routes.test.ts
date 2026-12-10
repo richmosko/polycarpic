@@ -278,7 +278,7 @@ describe('GET and PUT …/provider-categories', () => {
   // Addendum 9: an own account that takes no postings is 422 bad_account, with no map row and no audit event; a foreign or unknown account is the 404.
   it.each([['a group (living_expense)', 'living_expense'], ['a group (deductible_expense)', 'deductible_expense'], ['7990 legacy_expenses', 'legacy_expenses'], ['an asset root', 'assets'], ['an asset account that is not a category (cash)', 'cash'], ['st_gain', 'st_gain']])('mapping to %s is 422 bad_account and writes nothing', async (_l, key) => {
     const w = await world(db);
-    if (key === 'legacy_expenses') must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, system_key) VALUES ('${w.e}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', 'legacy_expenses')`, db);
+    if (key === 'legacy_expenses') must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, system_key) VALUES ('${w.e}', '7990', 'Uncategorized expenses', 'expense', 'debit', 'USD', '${acct(db, w.e, 'living_expense').id}', 'legacy_expenses')` /* under 7000, as the migration leaves it (B1) */, db);
     const auditBefore = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
     const a = await put(w, 'manager', { accountId: acct(db, w.e, key).id });
     expect(refusal(a)).toEqual(refused(422, 'bad_account'));

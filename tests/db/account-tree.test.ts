@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, ledgerFixture, postEntry, type LedgerFx } from './helpers/ledger';
 import { acct, entityOfType } from './helpers/chart';
-import { plant, plantBypass } from './helpers/account';
+import { createAccount, plant, plantBypass } from './helpers/account';
 
 let f: LedgerFx;
 let L: any;
@@ -58,11 +58,26 @@ describe('the add object for every kind of row (ruling §6 table)', () => {
     const sub = must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${(chk as any).id}'`, f.db).rows[0]![0]!;
     const off = plant(f.db, e, { number: '1000-001', parent: acct(f.db, e, 'assets').id, cls: 'asset' });
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${off}'`, f.db);
-    // legacy_expenses is a root of a migrated chart (a fresh entity has none): the root itself and a row under it both offer nothing (P2)
+    // legacy_expenses as a root: the root itself and a row under it both offer nothing (P2). The migrated shape (under 7000) is the next case.
     const legacy = plantBypass(f.db, e, { number: '7990', parent: null, cls: 'expense', key: 'legacy_expenses', name: 'Uncategorized expenses' });
     const underLegacy = plantBypass(f.db, e, { number: '7990-001', parent: legacy, cls: 'expense', name: 'Old row' });
     const t = await tree(e);
     for (const [what, id] of [['custodial sub-account', sub], ['inactive account', off], ['legacy_expenses', legacy], ['a row under legacy_expenses', underLegacy]]) expect(rowOf(t, id!).add, what).toBeNull();
+  });
+  // Architect's B1: migration 0050 (l.573-576) leaves the old Expenses root as 7990 legacy_expenses UNDER 7000, not as a root, so the walk to the root says living_expense.
+  // The add hint must come from the ancestors (as the write's own check does), or the tree offers Add and the write answers bad_parent.
+  it('7990 legacy_expenses under 7000, as the migration leaves it: nothing can be added on it or on a row under it, and the write agrees', async () => {
+    const e = await ent();
+    const legacy = plantBypass(f.db, e, { number: '7990', parent: acct(f.db, e, 'living_expense').id, cls: 'expense', key: 'legacy_expenses', name: 'Uncategorized expenses' });
+    const under = plantBypass(f.db, e, { number: '7990-001', parent: legacy, cls: 'expense', name: 'Old row' });
+    const t = await tree(e);
+    for (const [what, id] of [['7990 itself', legacy], ['a row under 7990', under]]) expect(rowOf(t, id!).add, what).toBeNull();
+    // control: its sibling group row and a plain account under 7000's other rows still offer Add, so the null is not a blanket
+    expect(rowOf(t, acct(f.db, e, 'living_expense').id).add).not.toBeNull();
+    for (const [what, id] of [['7990 itself', legacy], ['a row under 7990', under]]) {
+      const x = await f.tenant(O, (tx) => createAccount(tx, e, { parentId: id!, name: 'Nope' })).then(() => null, (err: any) => err.code ?? String(err.message));
+      expect(x, what).toBe('bad_parent');
+    }
   });
   // Ruling §8 and §10.9 at 884aa5fe: each flag says what this caller's write would do, and a viewer's writes are all refused.
   it('a viewer sees add null, all four flags false and no custodial types; otherwise the tree is the manager\'s', async () => {
