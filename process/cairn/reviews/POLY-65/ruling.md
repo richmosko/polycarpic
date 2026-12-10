@@ -436,7 +436,10 @@ This consolidates point 2 of Addendum 3, continued, and replaces it where the tw
 
 1. **The widened parent lock.** `app.refuse_custodial_reparent()` (0036) keeps its existing raise for nature and custodial accounts. It adds a second raise for a parent change on an account whose `OLD.tax_tag IS NOT NULL`: SQLSTATE 23514, message `ledger account % carries a tax tag; its parent cannot change` (the `%` is `OLD.id`). Where both conditions hold, the custodial raise comes first.
 2. **The one-liability-per-custodial index** (§1) is named `ledger_account_custodial_liability_key`.
-3. **What the shape guard's `poly_app` branch admits.** This replaces §4's `poly_app` bullet. `ledger_account_30_shape` admits exactly the shapes below; any other `poly_app` INSERT is refused 42501 with the row-policy text (S7). The `system_key` refusal (S9) is unchanged.
+
+## Addendum 6: what the shape guard admits, and the existing insert paths
+
+This replaces §4's `poly_app` bullet. `ledger_account_30_shape` admits exactly the shapes below; any other `poly_app` INSERT is refused 42501 with the row-policy text (S7). The `system_key` refusal (S9) is unchanged.
    - Shapes (a) and (b) carry no tax tag, no `system_key`, and a number of the form `P-NNN` under their parent. The assets root `1000` and the nature parents are not groups, so Addendum 2's 50-step does not apply to them.
 
    | Shape | Product path (`packages/ledger/src/custodial.ts`) | Must hold |
