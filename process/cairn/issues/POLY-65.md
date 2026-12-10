@@ -24,7 +24,7 @@ PRD §4 Story 3: categories and tax-treatment tags on posted transactions, and t
 - [ ] Every category carries one tax tag from the system list that is valid for its group, fixed at creation; the database refuses a wrong-group tag, an untagged category, and a second liability account on one custodial (ruling §4; decision 8; lead's call (a)).
 - [ ] Roots and groups cannot be posted to; a rule pointing at an old root suggests nothing (ruling §6; lead's call (b)).
 - [ ] Import stores the bank's category in its own bounded, filtered column, outside the dedup hash; a manager maps a bank category to a category; the suggestion order is rule, then bank category, then none, and the review shows the source (ruling §7; comment 2026-12-06).
-- [ ] A posted transaction shows its category and tax tag (ruling §8; PRD §5 FR; POLY-M2 definition of done).
+- [ ] A posted transaction shows each line's category, number and tax tag on Transactions' Posted tab (ruling §8; PRD §5 FR; POLY-M2 definition of done). The Journal ID entry popover is not in this loop: it comes with the General Ledger screens issue, which shows the same fields there.
 - [ ] The blocked-card case has design text (comment 2026-12-06).
 - [ ] `import_batch.needs_category` is dropped (ruling §1).
 - [ ] ARCH §2.4, §3.2 and §3.6 match the build, and journal lines carry no category or tag column (decision 2).
