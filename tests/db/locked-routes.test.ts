@@ -153,6 +153,10 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
       // a valid header line, so the answer under test is the lock's and not the body check's (the route checks the body shape first)
       'POST /export/recheck': (id: string) => ({ format: 'polycarpic.export', format_version: 1, entity: { id, type: 'trust', name: 'x' }, exported_at: '2026-01-01T00:00:00.000000Z', marker: '1',
         head: { journal_number: '1', entry_hash: 'a'.repeat(64), alg_version: 1 }, head_reason: null, tables: ['public.journal_entry'], counts: { 'public.journal_entry': 1 }, rows: 1 }),
+      // POLY-65: a valid body for each new write, so the answer under test is the lock's and not the body check's
+      'POST /categories': { parentId: books.cash, name: 'Locked probe', taxTag: 'charitable' },
+      'PATCH /categories/[accountId]': { name: 'Locked probe' },
+      'PUT /provider-categories': { provider: 'fake', providerCategory: 'LOCKED_PROBE', accountId: books.income },
       'POST /drafts/post': { rows: [row], lines: [line] },
       'POST /drafts/post-selected': { rows: [{ ...row, basis: { kind: 'saved', line } }] },
       'PUT /drafts/[rawTransactionId]': { draftVersion: 1, lines: null, memo: null },
@@ -161,8 +165,11 @@ describe('T13: a locked id answers exactly as an id the user never held', () => 
 
   it('every entities/[id] route and method from the manifest: identical status and body, never a 500, nothing written [red if: a route reads a locked entity without RLS, or answers it differently]', async () => {
     expect(API.length).toBeGreaterThanOrEqual(11);
+    // POLY-65 Addendum 8: the sweep must reach the chart read, the category writes and the bank-category map, and the Rules page
+    for (const r of ['/chart', '/categories', '/categories/[accountId]', '/provider-categories']) expect(API, r).toContain(`/api/v1/entities/[id]${r}`);
+    expect(PAGES, 'the Rules page is swept').toContain('/transactions/rules');
     const rule = val(db, `SELECT id FROM public.rule WHERE entity_id = '${entity}'`);
-    const fill = (route: string, id: string) => route.replace('[id]', id).replace('[pa]', books.providerAccount).replace('[userId]', founder).replace('[rawTransactionId]', books.raw).replace('[ruleId]', rule);
+    const fill = (route: string, id: string) => route.replace('[id]', id).replace('[pa]', books.providerAccount).replace('[userId]', founder).replace('[rawTransactionId]', books.raw).replace('[ruleId]', rule).replace('[accountId]', books.income);
     const snapshot = () => val(db, `SELECT (SELECT count(*) FROM public.audit_event) || '|' || (SELECT count(*) FROM public.custodial_account) || '|' || (SELECT count(*) FROM public.journal_entry) || '|' || (SELECT count(*) FROM public.invitation) || '|' || (SELECT count(*) FROM public.rule) || '|' || (SELECT string_agg(version::text, ',' ORDER BY id) FROM public.draft)`);
     const before = snapshot();
     let asked = 0;
