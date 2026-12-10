@@ -62,11 +62,15 @@ describe('the add object for every kind of row (ruling §6 table)', () => {
     const t = await tree(e);
     for (const id of [sub, off, legacy]) expect(rowOf(t, id).add, id).toBeNull();
   });
-  it('a viewer sees add as the manager does, and canEdit false (the screen hides what canEdit says)', async () => {
+  // Ruling §8 and §10.9 at 884aa5fe: each flag says what this caller's write would do, and a viewer's writes are all refused.
+  it('a viewer sees add null, all four flags false and no custodial types; otherwise the tree is the manager\'s', async () => {
     const e = f.S.entity;
     const m = await tree(e); const v = await tree(e, ID.viewer);
     expect(v.canEdit).toBe(false);
-    expect(v.accounts.map((r) => r.add)).toEqual(m.accounts.map((r) => r.add));
+    expect(v.pageCustodialTypes).toEqual([]);
+    expect(v.accounts.map((r) => r.add)).toEqual(m.accounts.map(() => null));
+    for (const r of v.accounts) expect([r.canRename, r.canRemove, r.canDeactivate, r.canReactivate]).toEqual([false, false, false, false]);
+    expect(v.accounts.map((r) => r.id)).toEqual(m.accounts.map((r) => r.id));
   });
   // Mutant: tax_authority offered on the Chart (it makes no ledger account, so the Chart would show nothing new).
   it('pageCustodialTypes is every type but tax_authority', async () => {

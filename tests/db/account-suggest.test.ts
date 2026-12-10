@@ -29,9 +29,9 @@ async function ruleOf(w: World, pattern: string, account: string, kind: 'equals'
   return asUser(w.manager, (q) => q(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [w.e, kind, pattern, account, source.id]).then((x) => x[0].id as string));
 }
 const BANK = 'SUGGEST_ORDER_CATEGORY';
-async function setup() {
+async function setup(tag = '') {
   const w = await world(db);
-  const gone = plantCategory(db, w.e, 'living_expense', 'Soon inactive', 'not_deductible');
+  const gone = plantCategory(db, w.e, 'living_expense', `Soon inactive${tag}`, 'not_deductible');
   const bankTarget = plantCategory(db, w.e, 'living_expense', 'Bank Target', 'not_deductible');
   const weak = plantCategory(db, w.e, 'living_expense', 'Weaker Rule Target', 'not_deductible');
   const map = await api('PUT', `/api/v1/entities/${w.e}/provider-categories`, { handle: w.manager.handle, body: { provider: 'fake', providerCategory: BANK, accountId: bankTarget } });
@@ -171,14 +171,25 @@ describe('quiet reasons (ruling §8, §10.9): why a suggestion went quiet', () =
     expect(p).toMatchObject({ kind: 'rule', ruleId: weakRule, accountId: weak });
     expect(p.quiet).toBeUndefined();
   });
-  it('another entity\'s inactive account never appears: a same-payee rule there leaves this entity quiet-free', async () => {
-    const { w } = await setup();
-    const other = await setup();
-    await ruleOf(other.w, 'shared payee', other.gone, 'equals');
+  // The reader is a manager of BOTH entities, so RLS alone cannot hide the other one: only the entity filter in inactiveAccounts and in the rule read can.
+  it('another entity\'s inactive account, name and rule never appear for a reader who manages both; quiet stays null', async () => {
+    const { w } = await setup(' (mine)');
+    const other = await setup(' (theirs)');
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${other.w.e}', '${w.manager.id}', 'manager')`, db);
+    const theirRule = await ruleOf(other.w, 'shared payee', other.gone, 'equals');
     inactivate(other.gone);
     const r = raw(w, { payee: 'Shared Payee', providerCategory: 'NOT_MAPPED_ANYWHERE' });
-    expect(rowOf(await load(w), r).proposal).toEqual({ kind: 'none', quiet: null });
-    expect(JSON.stringify(await load(w))).not.toContain('Soon inactive');
+    const list = await load(w);
+    expect(rowOf(list, r).proposal).toEqual({ kind: 'none', quiet: null });
+    const text = JSON.stringify(list);
+    for (const leak of [other.gone, theirRule, 'Soon inactive (theirs)']) expect(text).not.toContain(leak);
+  });
+  it('twin: the reader\'s own inactive rule account is named in quiet with its number', async () => {
+    const { w, gone } = await setup(' (mine)');
+    await ruleOf(w, 'shared payee', gone, 'equals');
+    inactivate(gone);
+    const r = raw(w, { payee: 'Shared Payee', providerCategory: 'NOT_MAPPED_ANYWHERE' });
+    expect(rowOf(await load(w), r).proposal).toEqual({ kind: 'none', quiet: { source: 'rule', ...numName(gone) } });
   });
 });
 
