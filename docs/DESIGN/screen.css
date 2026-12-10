@@ -3178,6 +3178,9 @@ ol.backup-codes { margin-top: 0; }
 /* Add an account: the held-at question, and the line saying where the account counts. */
 .cat-dialog .held-choice { margin-bottom: 6px; }
 .cat-dialog .held-next { margin: 0 0 4px; }
+.cat-dialog .held-loan { margin: 6px 0 16px; }
+.cat-dialog .held-loan strong { color: var(--foreground); font-weight: 600; }
+.cat-dialog #ac-card-help { margin: 0 0 4px; }
 .place-note { display: flex; align-items: flex-start; gap: 8px; margin: -4px 0 16px; font-size: 13px; color: var(--muted-foreground); }
 .place-note .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
 .cat-dialog .dialog-body { margin: 0 0 16px; font-size: 14px; }
