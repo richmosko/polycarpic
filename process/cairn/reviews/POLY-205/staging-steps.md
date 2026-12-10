@@ -8,13 +8,13 @@ Every command is complete. `P` = the Principal runs it (it changes the box or ma
    `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo polycarpic-ops list-secrets --staging'`
    Expect `worker credential_keyring set 0440 root:10102 44` (the 44-byte placeholder) and no `web credential_public_key` row.
 
-1. **P**: install the reviewed ops bundle from a checkout of branch `feature/poly-205-credential-key-pair`, clean, on the commit the lead names (`git rev-parse HEAD` printed by the lead). Not with `--commit`: that refuses a commit that is not on `origin/main`.
+1. **P**: install the reviewed ops bundle from the main checkout, on branch `feature/poly-205-credential-key-pair`, clean. First check the commit: `git -C /Users/mosko/Projects/polycarpic rev-parse HEAD` must print the sha the lead states beside this step at hand-over. Not with `--commit`: that refuses a commit that is not on `origin/main`.
    `infra/ops/install.sh polyops@staging.polycarpic.com --ssh-key ~/.ssh/polycarpic_ed25519`
    Wait for it to finish (it prints the bundle id `git-<12 hex>` and exits 0). Run twice it changes nothing.
 
 2. **P**: make the pair. It asks nothing and prints no key.
    `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo polycarpic-ops init-keyring --staging'`
-   Expect: `written: /etc/polycarpic/staging-secrets/worker/credential_keyring (worker, 0440 root:10102)`, `written: /etc/polycarpic/staging-secrets/web/credential_public_key (web, 0440 root:10101)`, then `init-keyring: key_id k1, fingerprint <16 hex>; run: sudo polycarpic-ops restart --staging worker web`. Exit 1 with a fixed text means a file it does not recognise: stop and tell the lead (nothing was changed).
+   Expect: `written: /etc/polycarpic/staging-secrets/worker/credential_keyring (worker, 0440 root:10102)`, `written: /etc/polycarpic/staging-secrets/web/credential_public_key (web, 0440 root:10101)`, then `init-keyring: key_id k1, fingerprint <16 hex>; run: sudo polycarpic-ops restart --staging worker web`. Exit 1 with a fixed text means a file it does not recognise, or a valid public line in web's file that is not the keyring's newest key: stop and tell the lead (nothing was changed).
    Do not run the restart yet: the running containers are the old release and the web file is not mounted by them.
 
 3. **L**: read back.
@@ -45,7 +45,7 @@ Every command is complete. `P` = the Principal runs it (it changes the box or ma
 
 **A box without the pair** (for the record): the deploy and the config check pass because the files hold `none`, web and worker log `unset`, the page shows the switched-off state, link answers 503 `link_unavailable`, and `status` shows `WARN keypair ... off: links switched off; run init-keyring`.
 
-**RB-4, the keyring lost while web's public line is still valid:** `init-keyring` refuses on the mismatch. Write `none` over web's file first, then run it again: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo sh -c "printf none\\n > /etc/polycarpic/staging-secrets/web/credential_public_key"'` (keeps owner and mode), then `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo polycarpic-ops init-keyring --staging'`. Every connection must then be linked again.
+**RB-4, the keyring lost while web's public line is still valid:** `init-keyring` refuses on the mismatch. Write `none` over web's file first, then run it again: `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo sh -c "printf none\\n > /etc/polycarpic/staging-secrets/web/credential_public_key"'` (keeps owner and mode), then `ssh -i ~/.ssh/polycarpic_ed25519 polyops@staging.polycarpic.com 'sudo polycarpic-ops init-keyring --staging'`. Every connection must then be linked again. On the next worker start `credential_keys.published` is logged at warn with `replaced` k1 and `flagged` above 0; that is expected here, unlike in step 5.
 
 **If step 4 happens before step 2**: the deploy's config check fails on the missing web file and the digest is quarantined for good; a re-release is needed. Hence the order.
 
