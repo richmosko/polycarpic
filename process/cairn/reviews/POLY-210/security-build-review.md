@@ -53,3 +53,19 @@ I compared each body with its latest earlier definition by a script over the mig
 - **The two read fields** (`ProviderCategoryAccount.inactive`, `none.quiet`): entity-filtered reads; the both-entities test at `account-suggest` l.175 with its twin at l.187 (fixed as advised).
 - **gate-check.sql and definers.json:** `remove_ledger_account` (owner `poly_journal`, execute `poly_app`), `ledger_account_lifecycle` and `audit_account_change` are listed; `audit_category_change` is removed. `restore-lib.sh` `LEDGER_TRIGGERS` carries the new triggers.
 - **SECURITY 1.48.0 names checked against the build:** migrations 0051 and 0052, `ledger_account_45_lifecycle`, `app.remove_ledger_account`, `ledger_account_sibling_name_key`, the `account.*` kinds, the `account` bucket, the `accounts` routes and each 23514 text all match. C-95's "Tested by" now names the account-* test files (this commit).
+
+## Addendum: the C1 fix at ebae93b8
+
+**C1 met; the wider change is confirmed.** I read `git diff 189a2d77..ebae93b8 -- packages/ledger/src/chart.ts`. `FOR NO KEY UPDATE` conflicts with `NO KEY UPDATE`, `UPDATE` and `SHARE`, and not with `KEY SHARE`. So it still serialises every account write against every other account write, and it stops blocking only the FK checks that posted lines make.
+
+| Lock | What it is there for | Still serialised? |
+|---|---|---|
+| `lockParent`, add (l.62) | Two adds under one parent taking the same next number | Yes. Both take `NO KEY UPDATE` on the parent, so the second waits and then reads the first's child in a new statement. The unique number index backs it. `custodial.ts` `lockParents` (l.47, `FOR UPDATE`) conflicts with it too, so a custodial sub-account and cash on hand under 1100 never share a number. |
+| same | An add racing make-inactive of the parent (ruling §4, P4 and L2) | Yes. The inactive pre-lock and its UPDATE take `NO KEY UPDATE`. Inactive first: the add waits, then P4 reads the stamp and refuses. Add first: the change waits, then L2 sees the active child and refuses. |
+| same | An add racing remove of the parent | Yes. The DELETE takes `FOR UPDATE`, which conflicts with both the parent lock and the child's FK `KEY SHARE`. Add first: the removal gets 23503 on `ledger_account_parent_fk`, which is `has_children`. Remove first: the add's lock finds no row, which is 404. |
+| `renameAccount` (l.175) | Rename racing rename, remove or inactive on one row | Yes. All of those take `NO KEY UPDATE` or `FOR UPDATE`. Duplicate names stay with `ledger_account_sibling_name_key`. |
+| `setAccountInactive` (l.206) | C1 | The deadlock is gone. A posting's line FK `KEY SHARE` no longer waits on the pre-lock, so only the counter orders the two (K3.3), and qa's race through `setAccountInactive` (189a2d77) is green. |
+
+No K-condition named an app-side lock mode. K3.3's counter lock and K6.3's DELETE-versus-FK serialisation are in the database and unchanged. Ruling §4 still says "locks its parent `FOR UPDATE`"; the argument holds with `NO KEY UPDATE`. That wording is the architect's to align, not a security gap.
+
+**B1 (legacy flag in the tree):** the flag is now carried down the CTE from any `legacy_expenses` ancestor, which matches P2 in the shape guard. It is a hint only; the database refuses regardless.
