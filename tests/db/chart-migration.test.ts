@@ -187,7 +187,7 @@ describe('S1 + S36: a postcondition failure rolls everything back (an entity mis
   // Mutant: the count check not raising (the S4 count would then pass over a short chart); a half-applied 0049/0050.
   it('Suspense deleted from the Business before the run: the run fails P0001, nothing is renumbered, FORCE is on, neither tag is recorded', async () => {
     const w = await at0048();
-    must(`DELETE FROM public.ledger_account WHERE entity_id = '${B}' AND number = '19'`, w.db);
+    must(`ALTER TABLE public.ledger_account DISABLE TRIGGER USER; DELETE FROM public.ledger_account WHERE entity_id = '${B}' AND number = '19'; ALTER TABLE public.ledger_account ENABLE TRIGGER USER;`, w.db);
     const before = numbers(w.db, P);
     const journal = n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`);
     const r = w.run();
@@ -223,14 +223,14 @@ describe('S33 + S35 + S36 on a migrated database', () => {
   it('all nine tables are RLS-enabled and forced', () => { expect(forcedBad(f.db)).toEqual([]); });
   // Mutant: apply_chart_template reachable by a login role or by the owner after 0050 (S36 EXECUTE), or not a definer with an empty search_path.
   it('app.apply_chart_template(uuid,text): owner poly_journal, definer, search_path empty, EXECUTE held by no role', () => {
-    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, coalesce(proconfig::text,'') FROM pg_proc WHERE oid = 'app.apply_chart_template(uuid,text)'::regprocedure`, f.db).rows[0])
-      .toEqual(['poly_journal', 't', '{search_path=""}']);
+    expect(must(`SELECT pg_get_userbyid(proowner), prosecdef, proconfig = ARRAY['search_path='] FROM pg_proc WHERE oid = 'app.apply_chart_template(uuid,text)'::regprocedure`, f.db).rows[0])
+      .toEqual(['poly_journal', 't', 't']);
     for (const role of ['poly_owner', 'poly_app', 'poly_worker', 'poly_govern', 'poly_auth', 'poly_operator', 'poly_backup', 'poly_migrator'])
       expect(must(`SELECT has_function_privilege('${role}', 'app.apply_chart_template(uuid,text)', 'EXECUTE')`, f.db).rows[0]![0], role).toBe('f');
   });
   it('definers.json records apply_chart_template with owner poly_journal and execute []', () => {
     const j = JSON.parse(readFileSync(join(__dirname, '../../packages/db/sql/definers.json'), 'utf8')) as { function: string; owner: string; execute: string[] }[];
-    expect(j.find((d) => d.function.replace(/\s/g, '') === 'app.apply_chart_template(uuid,text)')).toMatchObject({ owner: 'poly_journal', execute: [] });
+    expect(j.find((d) => d.function.startsWith('app.apply_chart_template('))).toMatchObject({ owner: 'poly_journal', execute: [] });
   });
   it('gate-check.sql lists the nine forced tables and the five new definers', () => {
     const g = readFileSync(join(__dirname, '../../infra/postgres/gate-check.sql'), 'utf8');

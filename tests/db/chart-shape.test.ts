@@ -34,7 +34,7 @@ describe('the poly_app branch (S7): what a manager may insert', () => {
   it('a tagged expense under a group root at N050 is accepted, with a null system_key', async () => {
     const { e, ded } = await world();
     const id = await ins(ID.owner, e, { number: `${Number(ded.number) + 50}`, parent: ded.id, tag: 'charitable' });
-    expect(must(`SELECT coalesce(system_key,'') FROM public.ledger_account WHERE id = '${id}'`, f.db).rows[0]![0]).toBe('');
+    expect(must(`SELECT system_key IS NULL FROM public.ledger_account WHERE id = '${id}'`, f.db).rows[0]![0]).toBe('t');
   });
   // Mutant: the tag/group check missing or reading the wrong group. P5: 23514 and the ruled message.
   it('a tag from another group is refused 23514 "ledger account % tax tag % does not belong to its group"', async () => {

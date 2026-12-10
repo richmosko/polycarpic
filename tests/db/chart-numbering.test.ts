@@ -13,7 +13,7 @@ afterAll(async () => { await f?.close(); });
 const TAG = 'charitable'; // valid under deductible_expense
 const make = (e: string, parentId: string, name: string) => f.tenant(ID.owner, (tx) => createCategory(tx, e, { parentId, name, taxTag: TAG }));
 const numberOfId = (id: string) => must(`SELECT number FROM public.ledger_account WHERE id = '${id}'`, f.db).rows[0]![0]!;
-const del = (id: string) => must(`DELETE FROM public.ledger_account WHERE id = '${id}'`, f.db);
+const del = (id: string) => must(`ALTER TABLE public.ledger_account DISABLE TRIGGER USER; DELETE FROM public.ledger_account WHERE id = '${id}'; ALTER TABLE public.ledger_account ENABLE TRIGGER USER;`, f.db);
 async function group(): Promise<{ e: string; root: string; base: number }> {
   const e = await entityOfType(f, ID.owner, 'trust');
   return { e, root: acct(f.db, e, 'deductible_expense').id, base: Number(acct(f.db, e, 'deductible_expense').number) };
