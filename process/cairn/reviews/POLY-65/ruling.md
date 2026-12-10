@@ -502,3 +502,19 @@ This replaces §4's `poly_app` bullet. `ledger_account_30_shape` admits exactly 
 **(d) Tests (§10.8).**
 - `…/chart`: the role matrix; one row per account, in number order; the custodial marker on every row of a custodial account and on no other row; the flags false on every row outside the four groups.
 - A viewer's `ChartTree` holds no field a viewer could not already read (`ledger_account`, and `custodial_account` without its key columns).
+
+**(e) State walk, design @ 5449d4f7.** It replaces the categories and bank rows of Addendum 3's table.
+
+| Drawn state | Route and data source |
+|---|---|
+| chart-of-accounts `loading`, `list`, `empty`, `viewer`, `empty-viewer`, `tax-treatments` | `GET …/chart` → `ChartTree`. The custodial badge is `custodial.name`. The class headings come from the roots' rows. |
+| `add`, `add-under`, `add-income`, `add-tag`, `add-parent-search`, `add-parent-none` | `ChartTree` with no extra call. The Under picker lists rows with `canParent`; the tags offered match the parent's `group`. |
+| `add-saving`, `added`, `add-duplicate`, `add-refused`, `add-name-missing`, `add-name-chars` | `POST …/categories`. `add-name-chars` is the client check on the S11 character class, and `bad_name` from the server is its fallback. The other states map as in Addendum 3. |
+| `rename`, `rename-duplicate`, `rename-chars` | `PATCH …/categories/{accountId}`, mapped as the add states are. |
+| `map-placeholder`, `journal-placeholder` | Static; no data. They are the General Ledger issue's tabs. |
+| rules `bank`, `bank-viewer`, `bank-empty`, `bank-map` | `GET …/provider-categories` (Addendum 4). The display form of the category follows S17. |
+| `bank-saved`, `bank-save-error`, `bank-save-failed` | `PUT …/provider-categories`. `bank-saved` is 200. `bank-save-error` is any 5xx. `bank-save-failed` is no answer (a network error or a timeout). |
+
+**One state is not drawn.** `PUT` answers `409 stale` when the row changed since the page loaded: another manager mapped, remapped or cleared it. That includes a first map with no `mapVersion` when a map row now exists, which is the 23505 on `(entity_id, provider, provider_category)`. ux owes that state. Until it is drawn, the client reloads the list.
+
+Every field the designer listed (all accounts; class, number, name, parent; the custodial name for sub-accounts; no rename on asset, liability or equity rows) is in `ChartTree`. The brokerage's `1100-003` is what `subAccountPlan` gives.
