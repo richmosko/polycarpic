@@ -144,3 +144,19 @@ Tests that plant their fault inside the test, with a passing twin, show it thems
   - **Unit (`rate-limit.test.ts`):** pin `POSTING_PER_ACCOUNT.category` and `.bank_category` at 60. The 61st `take` in one window is refused, and the 181st from one address across accounts is refused too.
   - **Route:** one handler per bucket answers `429 too_many` once its limiter is spent, and writes nothing. Use the injected clock or a pre-spent limiter, not 61 live requests.
   - This stays a should-fix, not a must-fix.
+
+## Addendum 11 (b3d38780): how S4 and S36 are proved. Confirmed
+
+- **S36: failing closed on the shape guard is an acceptable proof.**
+  - **What S36 asked.** A skip by `system_key` must never let a short chart through. What the plant now shows: a missing base child (Suspense, or Opening Balance Equity) is re-added under a parent id that is never inserted. The shape guard refuses it with 23514 `ledger account % parent is not visible`, and the whole run rolls back.
+  - **Why that is enough.** That is S6's fail-closed walk doing its job, and the outcome S36 needs: no migration with a missing base row.
+  - **Conditions on the test:**
+    - it asserts that exact message and SQLSTATE, not a bare 23514;
+    - it keeps S1's checks: numbers unchanged, no tracking rows, FORCE on.
+  - **Why this is no defect.** `apply_chart_template` does not resolve a skipped parent to the existing row. That only matters when a base row is missing. A new entity never skips anything, and in the migration the refusal is the safe outcome.
+- **S4: still proved by its own check.** The new plant deletes the old `3` and `31` together. `apply` re-adds both whole, and the run reaches the count check, which fails with P0001 "hold an account count other than before plus the seeded rows". This is the S4 check firing on a planted fault. The test asserts the full message text. If the plant cannot delete the pair, qa reports it and the first plant stands, as Addendum 11 says.
+- **"Each base account exactly once" as an unplanted backstop: acceptable.**
+  - No data can reach it. `ledger_account`'s unique `(entity_id, system_key)` makes "more than once" impossible, and `apply` either restores a missing row or raises, so "less than once" cannot reach the check.
+  - The architect records that reason in Addendum 11, so the gap is ruled, not silent.
+  - **Recommended, not must-fix:** add it to M3 as item 8, using the file-copy plant `chart-migration` already uses for S34. In a copy of 0050, make `apply_chart_template` skip the `suspense` row without re-adding it. The run must then fail on `… do not hold each base account exactly once`.
+- **M2** (exact messages on the l.165 and l.188 plants) carries over to the new assertions: the full text, never the echoed SQL.
