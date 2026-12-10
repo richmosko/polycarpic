@@ -14,7 +14,20 @@ created: 2026-09-27
 updated: 2026-12-09
 ---
 
-PRD §4 Story 3. Depends on the import adapter issue. Source: docs/PRD/index.html
+PRD §4 Story 3: categories and tax-treatment tags on posted transactions, and the bank's category as a second suggestion source. Ruling: `process/cairn/reviews/POLY-65/ruling.md`.
+
+## Acceptance criteria
+
+- [ ] The chart uses four-digit numbers, and live entities are renumbered in one migration with a postcondition; an export taken before the migration still rechecks `unchanged` (ruling §3; decision 5).
+- [ ] New entities are seeded from templates held as data: Person and Household get the Person template the Principal approved; Trust, Business, Holding and user-defined types get the bare groups (ruling §5; decision 7).
+- [ ] A manager adds a category under Income or one of the three expense groups, and renames one; the server assigns the number by the numbering rule; a viewer reads only; a non-member gets 404 (ruling §2, §8; decisions 4, 6).
+- [ ] Every category carries one tax tag from the system list that is valid for its group, fixed at creation; the database refuses a wrong-group tag, an untagged category, and a second liability account on one custodial (ruling §4; decision 8; lead's call (a)).
+- [ ] Roots and groups cannot be posted to; a rule pointing at an old root suggests nothing (ruling §6; lead's call (b)).
+- [ ] Import stores the bank's category in its own bounded, filtered column, outside the dedup hash; a manager maps a bank category to a category; the suggestion order is rule, then bank category, then none, and the review shows the source (ruling §7; comment 2026-12-06).
+- [ ] A posted transaction shows its category and tax tag (ruling §8; PRD §5 FR; POLY-M2 definition of done).
+- [ ] The blocked-card case has design text (comment 2026-12-06).
+- [ ] `import_batch.needs_category` is dropped (ruling §1).
+- [ ] ARCH §2.4, §3.2 and §3.6 match the build, and journal lines carry no category or tag column (decision 2).
 
 ## Comments
 
