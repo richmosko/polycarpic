@@ -204,7 +204,7 @@
     <label class="rule-create">
       <input type="checkbox" class="rule-create-box" bind:checked={createRule} disabled={locked} />
       <span>
-        <span class="rule-create-label">Always use {chosenPath} for “{first.payee}”</span>
+        <span class="rule-create-label">Always use {chosenPath?.split(' › ').at(-1)} for “{first.payee}”</span>
         <span class="rule-create-help"
           >{#if first.bankCategory}A rule for this payee, on any of {entity}’s accounts. It comes before the bank’s category.{:else}Matches transactions from exactly this payee, as the bank names it, on any of {entity}’s accounts. Other transactions from this payee waiting for review pick it up too, and
           you can still change any of them.{/if}</span

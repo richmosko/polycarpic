@@ -61,7 +61,7 @@
     {:else}
       <table class="w-full text-sm" data-testid="bank-table" aria-label="The bank’s categories and the category each suggests">
         <thead class="text-muted-foreground border-border border-b text-xs max-md:sr-only">
-          <tr><th scope="col" class={th}>{B.colBank}</th><th scope="col" class={th}>{B.colWaiting}</th><th scope="col" class={th}>{B.colSuggest}</th></tr>
+          <tr><th scope="col" class={th}>{B.colBank}</th><th scope="col" class={th}>{B.colWaiting}</th><th scope="col" class={th}>{canEdit ? B.colSuggest : 'Suggests'}</th></tr>
         </thead>
         <tbody>
           {#each items as it (keyOf(it))}
@@ -92,10 +92,10 @@
                     </div>
                     {#if s?.saved}<span class="text-muted-foreground inline-flex items-center gap-1 text-xs" role="status"><Icon name="check" class="size-3.5" />{B.saved}</span>{/if}
                   </div>
-                  {#if s?.stale}<p role="status" class="text-muted-foreground mt-1 text-xs">{B.stale}</p>{/if}
+                  {#if s?.stale}<p role="status" class="text-muted-foreground mt-1 flex items-center gap-1 text-xs"><Icon name="info" class="size-3.5 shrink-0" />{B.stale}</p>{/if}
                   {#if s?.failed}<p role="alert" class="text-destructive mt-1 text-xs">{s.tried !== undefined ? B.badAccount(s.tried, was(it)) : s.noAnswer ? B.failedNoAnswer(was(it)) : B.failedError(was(it))}</p>{/if}
                 {:else if it.map?.account}
-                  <span class="font-mono text-muted-foreground">{it.map.account.number}</span> {it.map.account.path}
+                  <span class="font-mono text-muted-foreground">{it.map.account.number}</span> {it.map.account.path.split(' › ').at(-1)}
                 {:else}
                   <span class="text-muted-foreground">{B.notMapped}</span>
                 {/if}

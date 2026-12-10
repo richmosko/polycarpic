@@ -72,7 +72,7 @@
     else if (e.key === 'Enter') (e.preventDefault(), choose(active));
     else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), close());
   }
-  const row = 'flex w-full items-baseline gap-2 px-3 py-2 text-left text-sm';
+  const row = 'flex w-full items-baseline gap-2 px-3 py-2 text-left text-sm max-md:flex-wrap';
 </script>
 
 <div class="relative">
@@ -129,7 +129,7 @@
                 <span class="block">{it.name}</span>
                 {#if it.path}<span class="text-muted-foreground block text-xs">{it.path}</span>{/if}
               </span>
-              {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs">{tagName(it.tag)}</span>{/if}
+              {#if it.tag}<span class="text-muted-foreground shrink-0 text-xs max-md:basis-full max-md:pl-6">{tagName(it.tag)}</span>{/if}
             </button>
           </li>
         {/each}

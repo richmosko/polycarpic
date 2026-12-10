@@ -58,7 +58,12 @@
   function refuse(a: Extract<CategoryAnswer, { ok: false }>) {
     if (a.code === 'sign_in') return location.assign('/sign-in');
     if (a.code === 'not_found') closedOut = true;
-    else if (a.code === 'duplicate') nameError = C.nameTaken(parent?.number ?? '', name.trim(), parent?.number ?? '', parent?.name ?? '');
+    else if (a.code === 'duplicate') {
+      const want = name.trim().toLowerCase();
+      const same = all.accounts.find((x) => x.group === parent?.group && x.name.toLowerCase() === want);
+      const up = same ? all.accounts.find((x) => x.id === same.parentId) : parent;
+      nameError = C.nameTaken(same?.number ?? '', same?.name ?? name.trim(), up?.number ?? '', up?.name ?? '');
+    }
     else if (a.code === 'bad_name') nameError = C.nameChars;
     else if (a.code === 'range_full') notAdded = C.rangeFull(`${parent?.number ?? ''} ${parent?.name ?? ''}`);
     else if (a.code === 'bad_parent') notAdded = C.badParent;
