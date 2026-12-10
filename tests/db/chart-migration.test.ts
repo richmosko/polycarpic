@@ -170,7 +170,7 @@ describe('S3: the guard counts every row, including a tombstone, and names the c
     const r = w.run();
     expect(r.code).not.toBe(0);
     expect(r.err + r.out).toContain('P0001');
-    expect(r.err + r.out).toMatch(/1/);
+    expect(r.err + r.out).toContain('chart renumbering: 1 accounts hold a number outside the old chart');
     expect(numbers(w.db, P)).toEqual(before);
     expect(n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`)).toBe(journal);
     expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname = 'tax_tag'`)).toBe(0);
@@ -193,6 +193,7 @@ describe('S1 + S36: a postcondition failure rolls everything back (an entity mis
     const r = w.run();
     expect(r.code).not.toBe(0);
     expect(r.err + r.out).toContain('P0001');
+    expect(r.err + r.out).toContain('chart renumbering: 1 live entities do not hold each base account exactly once');
     expect(numbers(w.db, P)).toEqual(before);
     expect(n(w.db, `SELECT count(*) FROM drizzle.__drizzle_migrations`)).toBe(journal);
     expect(n(w.db, `SELECT count(*) FROM pg_class WHERE relname = 'tax_tag'`)).toBe(0);

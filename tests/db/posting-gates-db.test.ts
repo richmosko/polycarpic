@@ -33,6 +33,25 @@ describe('a correct hand-written import entry commits (the positive case of ever
   });
 });
 
+// POLY-65 M1 (security build review): check_import_entry's P1 branch. The manual line trigger admits five system accounts, but an IMPORTED entry's non-custodial
+// line must sit on a category, Suspense or another plain asset. Mutant: the P1 branch of check_import_entry absent or widened to the manual allowlist.
+describe('an imported entry refuses a line on an account that takes no import postings (POLY-65 P1)', () => {
+  const NO_POST = re('journal line posts to account %, which takes no postings');
+  it.each(['cash_in_transit', 'opening_balance_equity', 'st_gain', 'living_expense'])('a manager line on %s is 23514 with the ruled text and the bank row stays unposted', async (key) => {
+    const r = raw(w);
+    const target = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = '${key}'`);
+    await refusedAt(handPost(w, w.manager, [r], legs(w, r, target)), '23514', NO_POST);
+    expect(statusOf(db, r.id)).toBe('unposted');
+  });
+  it('the same entry on a category and on Suspense commits  [the passing cases beside every refusal]', async () => {
+    for (const offset of [w.expenses, w.suspense]) {
+      const r = raw(w);
+      await handPost(w, w.manager, [r], legs(w, r, offset));
+      expect(statusOf(db, r.id)).toBe('posted');
+    }
+  });
+});
+
 // POLY-109 H10: the hash chain is written by a deferred trigger beside these gates, so an entry a gate refuses leaves no link behind.
 describe('an import entry the database refuses leaves no chain row (POLY-109)', () => {
   it('a wrong bank amount commits no link and moves no head; the correct entry adds one link  [red if: the chain row outlives a refused commit]', async () => {
