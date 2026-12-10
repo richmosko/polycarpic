@@ -106,3 +106,17 @@ Principal's decisions, 2026-12-10, after seeing the built Chart on staging and t
 - **Credit cards take both answers.** Under Credit cards the held-at question is asked as everywhere else: Yes (preselected there) makes a custodial account, No makes a plain hand-added liability. The ruling's refusal of a non-custodial child under Credit cards is withdrawn: it guards against a user's mistake, not against anything that breaks the books, and the requirement is that the guard protects integrity only. The help text says a card from an issuer is Yes even when it will be entered by hand.
 - **The question reads** "Is it held at a bank, brokerage or other financial institution?" (the Principal's wording; "institution" is the key word).
 - **On the General Ledger page the word is "account", never "category"**; account numbers are left-aligned. Transactions keeps "category" and says once that a category is an income or expense account.
+
+### @architect — 2026-12-10
+
+Ruling closed: read `process/cairn/reviews/POLY-210/ruling.md` @ 8a2db42c (seceng's K1–K12 @ f1dd6f29 folded in; design @ e2aaa1e3 in §9).
+
+- Guard (§2): integrity for every inserter (class, normal side, tag under a group and only there, no child under a custodial sub-account or a closed system account, nature by place); the three-shape allow-list is gone. A hand-added liability under Credit cards is admitted (Principal, a6bd3d54).
+- Postable (§3): one predicate in `postableAccounts`, `check_import_entry` P1 and `journal_line_12_postable`; hand-added liabilities, equity and cash on hand become postable; inactive and untagged-under-a-group accounts take no postings; reversals exempt. A rule on an unpostable account drops out before ranking.
+- Inactive (§4): balance-sheet accounts at a zero balance over the account and its descendants, every date; income and expense at any time (income and expense never close to zero, §7); no active child; stamped by the server; serialised against postings by the entity's journal counter lock.
+- Remove (§5): unused only, through the definer `app.remove_ledger_account`; the foreign keys refuse a used account.
+- Add (§6): one Add account, the held-at question first; Yes opens the custodial dialog with types by place; tax authority not offered from the Chart.
+- Equity (§7): retained earnings and net income computed on read; no closing entries.
+- Routes (§8): `…/accounts` POST/PATCH/DELETE replace the categories writes; audit `account.*`.
+- Layers (§11): relabelling only.
+Tests: §10, red first (qa).
