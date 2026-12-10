@@ -78,3 +78,7 @@ Principal's decision, 2026-12-10 (inventory Q5): cash on hand counts in Allocati
 ### @team-lead — 2026-12-10
 
 Principal's decision, 2026-12-10 (inventory Q6): when a hand-added custodial account is linked to a feed, the manager picks a start date; rows the feed delivers from before it are kept but never offered for posting. Not built in POLY-210; the lead files it with the feed work.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q7): a hand-added account's name is unique among its siblings only, with no warning for the same name elsewhere. The path shown with the name tells them apart.
