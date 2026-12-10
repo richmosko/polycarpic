@@ -1,7 +1,7 @@
 ---
 id: POLY-210
 title: Manual accounts anywhere
-status: todo
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-65]
@@ -48,3 +48,7 @@ Also from the architect's POLY-65 build review (7963f24f): sibling-only name uni
 ### @team-lead — 2026-12-10
 
 From POLY-65's close: seceng's count query for untagged accounts under category groups has not been run on staging (the lead had no operator key loaded at merge, 2026-12-10). Run it before this loop's ruling. POLY-65's three-shape insert guard is the interim this issue replaces.
+
+### @team-lead — 2026-12-10
+
+Feature started. Branch: `feature/poly-210-manual-accounts-anywhere`. First stage is the inventory only (architect, read-only); the ruling waits for the Principal's decisions, the estimate, and the staging read-back of POLY-65's migration with seceng's count query.
