@@ -10,6 +10,7 @@ import { REAL_MIGRATIONS, freshDb, journalOf, migrateCli, setJournal } from './h
 import { must } from './helpers/pg';
 import { openSuper } from './helpers/ledger';
 import { BASE_NUMBERS } from './helpers/chart';
+import { bankRow } from './helpers/locked';
 
 const U = '00000000-0000-4000-8000-000000065001';
 const P = '00000000-0000-4000-8000-000000065011'; // a Person: gets the person template
@@ -18,7 +19,6 @@ const T = '00000000-0000-4000-8000-000000065013'; // a tombstone
 /** Ruling §3's map of the old seeded numbers. 5 is Q1's row and is asserted apart. */
 const MAP: Record<string, string> = { '1': '1000', '11': '1100', '12': '1200', '13': '1300', '14': '1400', '15': '1500', '19': '1900', '2': '2000', '21': '2100', '3': '3000', '31': '3100', '4': '4000', '41': '4100', '42': '4200' };
 const SEED = `
-INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'Seed Owner', 'seed.owner65@qa.test');
 INSERT INTO public.entity (id, type_id, name, tax_classification, founding_owner_user_id) VALUES
   ('${P}', (SELECT id FROM public.entity_type WHERE system_key = 'person'), 'Plant Person', 'individual', '${U}'),
   ('${B}', (SELECT id FROM public.entity_type WHERE system_key = 'business'), 'Plant Business', 'business_pass_through', '${U}'),
@@ -41,7 +41,9 @@ async function at0048(after = ''): Promise<World> {
   setJournal(dir, upTo);
   const first = migrateCli(db, dir);
   expect(first.code, first.err + first.out).toBe(0);
-  must(`${SEED}\n${after}`, db);
+  must(`INSERT INTO public."user" (id, name, email) VALUES ('${U}', 'Seed Owner', 'seed.owner65@qa.test');
+BEGIN; INSERT INTO public.two_factor (secret, backup_codes, user_id, verified) VALUES ('s', 'b', '${U}', true); UPDATE public."user" SET two_factor_enabled = true WHERE id = '${U}'; COMMIT;
+BEGIN; INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');\n${SEED}\n${after}\nCOMMIT;`, db); // a real marker: entity triggers seat the owner, make the counter and seed the old chart
   const ids: Record<string, string> = {};
   const cust = (e: string, name: string, type: string) => one(db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${e}', '${name}', 'Bank Y', '${type}') RETURNING id`);
   const c1 = cust(P, 'Checking', 'checking');
@@ -50,16 +52,22 @@ async function at0048(after = ''): Promise<World> {
     VALUES ('${P}', '11-001', 'Checking', 'asset', 'debit', 'USD', '${idOf(db, P, '11')}', 'cash', '${c1}') RETURNING id`);
   ids.card = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, custodial_account_id)
     VALUES ('${P}', '21-001', 'Card', 'liability', 'credit', 'USD', '${idOf(db, P, '21')}', '${c2}') RETURNING id`);
-  ids.rule = one(db, `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id) VALUES ('${P}', 'contains', 'acme', '${idOf(db, P, '4')}') RETURNING id`);
+  const conn = one(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${P}', 'fake', 'aggregator', '${U}') RETURNING id`);
+  const src = bankRow(db, P, conn).raw;
+  const rtx = await openSuper(db, U); // the rule trigger is ENABLE ALWAYS and wants a signed-in user
+  ids.rule = (await rtx.q(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'contains', 'acme', $2, $3) RETURNING id`, [P, idOf(db, P, '4'), src]))[0].id;
+  await rtx.commit(); await rtx.end();
   // posted lines on the old roots 4 (income) and 5 (expenses), through the journal's own tables with a session marker
   const post = async (e: string, root: string, amt: string, desc: string) => {
-    const tx = await openSuper(db, U);
-    const entry = (await tx.q(`INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ($1, '2026-01-15', $2) RETURNING id`, [e, desc]))[0].id;
     const cash = idOf(db, e, '11');
     const legs = root === '4' ? [[cash, amt], [idOf(db, e, '4'), `-${amt}`]] : [[idOf(db, e, '5'), amt], [cash, `-${amt}`]];
-    let k = 0;
-    for (const [a, v] of legs) await tx.q(`INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) VALUES ($1, $2, $3, $4, 'USD', $5, $5)`, [entry, e, ++k, a, v]);
-    await tx.commit(); await tx.end();
+    // replica mode: the journal's marker, chain and balance triggers are skipped, so the planted entry is a bare old-style row (the lines are what the migration must leave alone)
+    const entry = must(`BEGIN;
+      INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');
+      WITH en AS (INSERT INTO public.journal_entry (entity_id, posting_date, description) VALUES ('${e}', '2026-01-15', '${desc}') RETURNING id),
+      l1 AS (INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) SELECT id, '${e}', 1, '${legs[0]![0]}', 'USD', ${legs[0]![1]}, ${legs[0]![1]} FROM en),
+      l2 AS (INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount) SELECT id, '${e}', 2, '${legs[1]![0]}', 'USD', ${legs[1]![1]}, ${legs[1]![1]} FROM en)
+      SELECT id FROM en; COMMIT;`, db).rows[0]![0]!;
     return entry as string;
   };
   ids.entryIncome = await post(P, '4', '100.00', 'qa on old 4');
@@ -78,7 +86,7 @@ describe('0049 + 0050 over planted rows', () => {
   beforeAll(async () => {
     w = await at0048();
     before = numbers(w.db, P);
-    beforeSeq = n(w.db, `SELECT write_seq FROM app.entity_write_seq WHERE entity_id = '${P}'`);
+    beforeSeq = n(w.db, `SELECT seq FROM app.entity_write_seq WHERE entity_id = '${P}'`);
     r = w.run();
   }, 120_000);
 
@@ -138,7 +146,7 @@ describe('0049 + 0050 over planted rows', () => {
   });
   // ruling §3 step 3: one UPDATE bumps write_seq once; the migration changed this entity's rows so the seq moved.
   it('write_seq moved for the entity whose rows changed (S4)', () => {
-    expect(n(w.db, `SELECT write_seq FROM app.entity_write_seq WHERE entity_id = '${P}'`)).toBeGreaterThan(beforeSeq);
+    expect(n(w.db, `SELECT seq FROM app.entity_write_seq WHERE entity_id = '${P}'`)).toBeGreaterThan(beforeSeq);
   });
   // §1: the number CHECK is validated and refuses the old forms from now on.
   it('the number CHECK is validated and every number matches it', () => {
