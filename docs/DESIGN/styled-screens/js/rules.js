@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['bank', 'bank-viewer', 'bank-empty', 'bank-map', 'bank-saved', 'bank-save-failed', 'bank-save-error'];
+  var states = ['bank', 'bank-viewer', 'bank-empty', 'bank-map', 'bank-saved', 'bank-stale', 'bank-stale-cleared', 'bank-save-failed', 'bank-save-error'];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'bank';
