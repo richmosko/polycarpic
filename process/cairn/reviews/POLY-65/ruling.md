@@ -248,3 +248,31 @@ This closes the lead's call (a) in the database, not only in the app.
 **(b) §6, postable parents.** Every tagged category is postable, parents included. A category never becomes unpostable because it gains a child; a rule pointing at it keeps suggesting. There is a test under §10.5.
 
 **(c) The General Ledger subnav.** frontend-lead (POLY-65e) builds the General Ledger subnav shell in this loop, holding Categories and Bank categories, on the page that is an EmptyState today. The General Ledger screens issue later adds its tabs to the same shell.
+
+## Addendum 2: numbering under a group (replaces §2's group bullets)
+
+**Level 1: a category directly under a group root `N000`.**
+- It takes a multiple of 50 from `N050` to `N950`: 19 clean numbers. The template uses up to 12 of them; the rest are for parents a user adds later.
+- **For a new one:** the next multiple of 50 above the highest existing level-1 number. When that passes `N950`, the lowest free multiple of 50. When none is free, `N000-NNN`.
+
+**Level 2: a child of a level-1 category `P`.**
+- It takes a number from `P+1` to `P+49`: 49 clean numbers.
+- **Template children** are numbered from `P+5` in steps of 5 (9 per parent) where they fit, and in steps of 1 where a parent has more than 9.
+- **For a new one:** the next integer above the highest existing child. When that passes `P+49`, the lowest free one. When none is free, `P-NNN`.
+
+**Level 3 and below, and every non-group parent** (custodial nature parents included): `P-NNN` only, unchanged from §2, with `range_full` past 999.
+
+**Why this keeps text order equal to tree order.**
+- A level-1 number is a multiple of 50, and all of its children lie strictly between it and the next multiple of 50.
+- Every suffix form `X-NNN` sorts directly after `X`, because `-` sorts below every digit.
+- So no number placed under one parent can sort inside another parent's block.
+
+**Other rules.**
+- "Free" means unused anywhere in the entity.
+- The hierarchy stays `parent_id` only. The level is read from the parent chain, never from the digits.
+- The seeded `4100` and `4200` are level-1 numbers, so they fit.
+
+**Tests (§10.3, replaces the group items).**
+- The 50-step for level 1, its wrap to the lowest free and its suffix fallback.
+- The next free child up to `P+49`, its wrap and its suffix fallback.
+- Text order equals tree order, over a generated tree with 19 full level-1 parents, each holding 49 children and suffix children.
