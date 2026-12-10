@@ -1,7 +1,7 @@
 ---
 id: POLY-65
 title: Transaction categorization + tax-treatment tagging
-status: backlog
+status: in-progress
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-191]
@@ -10,7 +10,7 @@ labels: []
 priority: null
 pr: null
 created: 2026-09-27
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 PRD §4 Story 3. Depends on the import adapter issue. Source: docs/PRD/index.html
@@ -42,3 +42,7 @@ Scope note for this issue's ruling (Principal, 2026-12-08: "will we be able to t
 3. **The tag vocabulary.** ARCH lists only `st_gain` and `lt_gain` ("widened by the tax work"). The list needs at least ordinary income, and a decision on the cases where book and tax differ: IRA distributions, dividends and gains inside an IRA, and the non-taxable part of a conversion when the IRA holds after-tax basis.
 
 Nothing in PRD or ARCH specifies any of this today. POLY-66 reads whatever this ruling produces (note there).
+
+### @team-lead — 2026-12-09
+
+Feature started. Branch: `feature/poly-65-categorization-tax-tagging`. Tier: Full (architect, seceng), confirmed by the Principal 2026-12-10.
