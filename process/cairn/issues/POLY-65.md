@@ -1,7 +1,7 @@
 ---
 id: POLY-65
 title: Transaction categorization + tax-treatment tagging
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-191]
@@ -103,3 +103,7 @@ Principal's grant, 2026-12-10: "merge when it's done". The lead merges this loop
 ### @team-lead — 2026-12-10
 
 PR opened: https://github.com/richmosko/polycarpic/pull/216. Awaiting Validate.
+
+### @team-lead — 2026-12-10
+
+Validate passed; merging via PR #216. Closing.

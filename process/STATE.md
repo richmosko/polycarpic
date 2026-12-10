@@ -15,7 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**POLY-65 (Transaction categorization + tax-treatment tagging)** — milestone `POLY-M2`, branch `feature/poly-65-categorization-tax-tagging`, started 2026-12-10, Full tier (architect, seceng). Goal: categories and tax-treatment tags on posted lines, the bank's category as a second suggestion source, and the General Ledger's chart and register screens. Status: In Review, PR [#216](https://github.com/richmosko/polycarpic/pull/216).
+_None. POLY-65 (Transaction categorization + tax-treatment tagging) merged 2026-12-10 via PR [#216](https://github.com/richmosko/polycarpic/pull/216) — ARCH 1.54.0, SECURITY 1.47.0, migrations 0049 and 0050; follow-ups on POLY-206, POLY-207, POLY-208, POLY-209, POLY-210, POLY-189, POLY-188, POLY-197 and POLY-113._
+
+- **Next:** POLY-210 (Manual accounts anywhere, with the eight-layer order), on the Principal's word.
 
 - **Last merged:** POLY-192 (Custodial account create control) merged 2026-12-10 via PR [#214](https://github.com/richmosko/polycarpic/pull/214) — DESIGN 0.41.0, SECURITY 1.46.1 (R-41: warn, the Principal's decision); the staging page check for POLY-205 and POLY-194 passed on it 2026-12-10; follow-ups on POLY-204 and POLY-188.
 
