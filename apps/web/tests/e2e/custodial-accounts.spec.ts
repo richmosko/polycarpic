@@ -37,7 +37,7 @@ test.describe('#empty and #empty-viewer', () => {
     test('an entity holding only a tax authority reads as empty  [red if: tax authorities count toward the page]', async ({ page }) => {
       await open(page, ids().taxOnly);
       await expect(page.getByText(EMPTY_OWNER)).toBeVisible();
-      await expect(page.getByText('IRS')).toHaveCount(0);
+      await expect(page.getByText('IRS', { exact: true })).toHaveCount(0);
     });
   });
   test.describe('a viewer', () => {

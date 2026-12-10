@@ -252,13 +252,16 @@ for (const key of ['owner', 'viewer'] as const) {
   const f = await enrolTotp(`conn-${key}@e2e.test`);
   writeFileSync(join(here, '.auth', `conn-${key}.json`), JSON.stringify(state(f.verified)));
 }
-writeSecret('connections.json', seedConn({ db, must, asUserSql, users: connUsers }));
+const connSeed = seedConn({ db, must, asUserSql, users: connUsers });
 // The custodial accounts and their opening entries go through the ledger package in the owner's session, as the app writes them.
 const dbStart = await import('@poly/db/startup');
 dbStart.configure({ app: dbEnv('poly_app', db), auth: dbEnv('poly_auth', db), worker: dbEnv('poly_worker', db), max: 2 });
 const dbIndex = await import('@poly/db');
 const { tenantBy } = await import('../../../../tests/db/helpers/handle.ts');
 const ledger = await import('@poly/ledger');
+// POLY-192: Conn Co holds one custodial account (the map-step specs choose among accounts); Bare Co holds none and nothing creates one (the no-custodial-account states).
+await tenantBy(dbIndex as never, db)(connUsers.owner, (tx: any) => ledger.createCustodialAccount(tx, { entityId: connSeed.entity, name: 'Conn Checking', institution: 'Conn Bank', accountType: 'checking' }));
+writeSecret('connections.json', connSeed);
 writeSecret('custodial.json', await seedCustodial({ db, must, asUserSql, users: custUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('export.json', await seedExport({ db, must, asUserSql, users: exportUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));
 writeSecret('review.json', await seedReview({ db, must, asUserSql, users: reviewUsers, tenant: tenantBy(dbIndex as never, db), L: ledger }));

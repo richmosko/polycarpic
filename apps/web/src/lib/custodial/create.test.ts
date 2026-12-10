@@ -73,7 +73,7 @@ describe('R-41 is B (warn): a run of 7 or more digits', () => {
     expect(check({ ...ok, institution: 'Bank 12345678' })).toEqual({});
   });
   it('the warning names which field holds the number: name, institution, or both  [red if: the title does not follow the fields]', () => {
-    const t = CREATE_COPY.warnTitle;
+    const t = CREATE_COPY.warn.title;
     expect(new Set([t(['name']), t(['institution']), t(['name', 'institution'])]).size).toBe(3);
     expect(CREATE_COPY.saveAnyway).toBe('Save anyway');
   });
