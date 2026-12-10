@@ -1,7 +1,7 @@
 ---
 id: POLY-205
 title: Provision the credential key pair
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: []
@@ -47,3 +47,7 @@ Two risk acceptances by the Principal on 2026-12-09, from `process/cairn/reviews
 ### @team-lead — 2026-12-09
 
 PR opened: https://github.com/richmosko/polycarpic/pull/213. Awaiting Validate. Not to be merged before the staging box has the pair (staging-steps.md steps 1 to 3).
+
+### @team-lead — 2026-12-09
+
+Validate passed (CI run 48436539414 green on 43f9acf5, 14 jobs; both build reviews at 0 blocking); merging via PR #213 on the Principal's word. Closing. The Principal installed the ops bundle and ran `init-keyring --staging` before the merge: `status` on the box shows `OK keypair staging k1`. The seventh criterion, the staging check of ruling §10, is run after the deploy and recorded here.
