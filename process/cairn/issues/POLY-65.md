@@ -1,7 +1,7 @@
 ---
 id: POLY-65
 title: Transaction categorization + tax-treatment tagging
-status: in-progress
+status: in-review
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-191]
@@ -9,9 +9,9 @@ assignee: null
 estimate.cost_usd: "165.00"
 labels: []
 priority: null
-pr: null
+pr: https://github.com/richmosko/polycarpic/pull/216
 created: 2026-09-27
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 PRD §4 Story 3: categories and tax-treatment tags on posted transactions, and the bank's category as a second suggestion source. Ruling: `process/cairn/reviews/POLY-65/ruling.md`.
@@ -99,3 +99,7 @@ Frozen set before this change: ruling c303192a, conditions 2fecd870, design fe91
 ### @team-lead — 2026-12-09
 
 Principal's grant, 2026-12-10: "merge when it's done". The lead merges this loop's PR once the gate, the architect's and seceng's build reviews, the designer's comparison, the lead's browser check and green CI on the PR's head are all in. The grant covers this loop only. Any risk acceptance still goes to the Principal first.
+
+### @team-lead — 2026-12-10
+
+PR opened: https://github.com/richmosko/polycarpic/pull/216. Awaiting Validate.
