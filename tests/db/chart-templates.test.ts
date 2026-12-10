@@ -139,4 +139,34 @@ describe('S6: the seed works for every inserter and fails closed', () => {
     expectRefused(r, '23514', /^ledger account .+ tax tag interest does not belong to its group$/);
     expect(count(e)).toBe(before);
   });
+
+  // Seceng pin review item 20 (backend-65 0049): the key format CHECKs. Mutants: no CHECK; a CHECK on one of the two columns only; the bounds off by one.
+  it.each([['Upper', 'Upper'], ['a space', 'has space'], ['one character', 'a'], ['41 characters', `a${'b'.repeat(40)}`], ['a leading digit', '1abc']])
+  ('chart_template.key: %s is refused 23514 on chart_template_key_check', (_l, key) => {
+    expectRefused(runAs(f.db, null, `INSERT INTO public.chart_template (key) VALUES ('${key}');`), '23514',
+      'new row for relation "chart_template" violates check constraint "chart_template_key_check"', key);
+  });
+  it('chart_template_account.template_key is refused 23514 on chart_template_account_template_key_check, before the foreign key', () => {
+    expectRefused(runAs(f.db, null, `INSERT INTO public.chart_template_account (template_key, number, name, parent_number, class, normal_side, tax_tag) VALUES ('Bad Key', '6050', 'x', '6000', 'expense', 'debit', 'charitable');`), '23514',
+      'new row for relation "chart_template_account" violates check constraint "chart_template_account_template_key_check"');
+  });
+  it('the passing keys: 2 and 40 characters, lower case, digits and underscores, in both tables', () => {
+    for (const key of ['ab', `a${'b'.repeat(39)}`, 'qa_key_9']) {
+      const r = runAs(f.db, null, `BEGIN; INSERT INTO public.chart_template (key) VALUES ('${key}');
+        INSERT INTO public.chart_template_account (template_key, number, name, parent_number, class, normal_side, tax_tag) VALUES ('${key}', '6050', 'ok', '6000', 'expense', 'debit', 'charitable'); ROLLBACK;`);
+      expect(r.ok, `${key}: ${r.err}`).toBe(true);
+    }
+  });
+  // Seceng items 22 to 30: tax_tag is a public vocabulary (no tenant data), so every session reads it; its columns are exactly (code, chart_group).
+  it('tax_tag has exactly the columns code and chart_group', () => {
+    expect(must(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tax_tag' ORDER BY column_name`, f.db).rows).toEqual([['chart_group'], ['code']]);
+  });
+  it('an outsider and a session with no identity marker both read all of tax_tag (positive pin: the matrix no longer probes the outsider here)', async () => {
+    const total = Number(must(`SELECT count(*) FROM public.tax_tag`, f.db).rows[0]![0]);
+    expect(total).toBeGreaterThan(5);
+    const outsider = await f.tenant(ID.outsider, (tx) => f.q(tx, `SELECT count(*)::int AS c FROM public.tax_tag`));
+    expect(outsider[0].c).toBe(total);
+    const bare = runAs(f.db, 'poly_app', `SELECT count(*) FROM public.tax_tag;`);
+    expect([bare.ok, bare.out.trim()], bare.err).toEqual([true, String(total)]);
+  });
 });

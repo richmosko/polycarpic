@@ -35,7 +35,7 @@ async function load(w: World, as: As, o: { posted?: string; entity?: string | nu
 }
 describe('a card without exactly one liability account (addendum 12, seceng condition 4 b, c, d)', () => {
   for (const liabilities of [2, 0] as const) {
-    it(`${liabilities} liability accounts: loads unmapped_account, no locked leg, and the dialog post answers 422 G5 with nothing written [red if: the web lookup returns one of them]`, async () => {
+    it(`${liabilities} liability accounts: loads card_account_missing, no locked leg, and the dialog post answers 422 G5 with nothing written [red if: the web lookup returns one of them]`, async () => {
       const { lockedLegAccounts } = await import('../../packages/ledger/src/index.ts');
       const w = await world(db);
       const card = await cardWith(w, liabilities);
