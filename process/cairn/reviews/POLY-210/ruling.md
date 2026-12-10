@@ -18,7 +18,7 @@ Two migrations in the repo's pair pattern:
 | Object | Change |
 |---|---|
 | `ledger_account.inactive_at` | New column, `timestamptz` NULL. A null value means active. Only `poly_app` may write it (`GRANT UPDATE (inactive_at)`), and only through the trigger in §4. `poly_journal` gets `SELECT (inactive_at)`. It goes into `packages/ledger/export/lists.json` under `public.ledger_account` (l.119). |
-| `ledger_account_entity_nature_key` (`0035_custodial_tables.sql:25`; `schema/ledger.ts:118`) | **Dropped.** It allowed one non-custodial nature account per entity, and the nature parent already uses that slot, so cash on hand (Q5) could never exist. The nature parents stay unique through `(entity_id, system_key)` (`0049:68`). Nothing reads "the one non-custodial nature account": `lockParents` reads by `system_key` (`custodial.ts:42–51`), `natureTotals` sums every account carrying the class (`custodial.ts:264–275`), and `lockedLegAccounts` and G5 read by `custodial_account_id`. |
+| `ledger_account_entity_nature_key` (`0035_custodial_tables.sql:25`; `schema/ledger.ts:118`) | **Narrowed** (K10) by adding `AND system_key IS NOT NULL` to its WHERE. It still guarantees one nature parent per class, and it stops blocking cash on hand (Q5). Nothing reads "the one non-custodial nature account": `lockParents` reads by `system_key` (`custodial.ts:42–51`), `natureTotals` sums every account carrying the class (`custodial.ts:264–275`), and `lockedLegAccounts` and G5 read by `custodial_account_id`. The builder re-checks this at the build sha. |
 | `ledger_account_category_name_key` (`0050:150–151`) | **Replaced** by `ledger_account_sibling_name_key` on `(entity_id, parent_id, lower(name)) WHERE system_key IS NULL AND custodial_account_id IS NULL` (Q7). The new index is a superset of the old one. The rows it newly covers (other assets and the untagged children of 7990) number 0 on staging (read-back). A clash in live data makes 0052 fail and roll back, which is the intended safe outcome. `chart.ts:39` names the new index. |
 | No `retained_earnings` account | Nothing is added. See §7. |
 
@@ -38,17 +38,15 @@ The three-shape allow-list (`0050:221–273`) is replaced by the rules below.
 | R2. The normal side follows the class: asset and expense debit; liability, equity and income credit. | `ledger account % normal side does not follow its class` |
 | R3. A non-system account whose root is one of the four category groups carries a tax tag. This closes seceng's condition at INSERT; staging holds 0 such untagged rows. | `ledger account % under a category group needs a tax tag` |
 | R4. A tag is valid for its group. This is unchanged (`0050:274–279`). With R3 it also means no tag outside the four groups (Q4). | unchanged |
+| R5. No child under a custodial sub-account (K5), and none under `suspense`, `cash_in_transit`, `opening_balance_equity`, `st_gain` or `lt_gain`. Under `credit_cards`, only a custodial card's liability is allowed (K1.5). | `ledger account % cannot sit under account %` |
+| R6. Nature (K1.6). A row with no custodial carries `nature_class` equal to the class of the nature parent it sits under, directly or through other accounts, or null when it sits under none. Every descendant of a nature-classed account carries the same class. | `ledger account % nature class does not match its place in the chart` |
 
 **`poly_app` only**, each 42501 with the row-policy text:
 - P1. `system_key` is null, `parent_id` is set, and the parent is visible. This is unchanged.
-- P2. The parent is not a **closed** account: `system_key` is not in (`cash_in_transit`, `suspense`, `opening_balance_equity`, `st_gain`, `lt_gain`, `legacy_expenses`).
-- P3. The parent is not a custodial sub-account. Custodial accounts are leaves.
+- P2. No new account anywhere under `legacy_expenses` (K1.3). R5 covers the other closed accounts for every inserter.
 - P4. The parent is not inactive.
-- P5. A row with `custodial_account_id` set keeps shape (a) of POLY-65 Addendum 6 exactly: the nature parent, the card's liability under `credit_cards` for a `credit_card` only, `P-NNN`.
-- P6. A row with no custodial:
-  - may not sit directly under `credit_cards` (see §6.3);
-  - carries `nature_class` equal to the nearest ancestor that is a nature parent (`cash`, `fixed_income`, `marketable`, `alternative`), or null when it has none (Q5);
-  - carries currency `USD`.
+- P5. A row with `custodial_account_id` set keeps shape (a) of POLY-65 Addendum 6 exactly (K4): the nature parent, the card's liability under `credit_cards` for a `credit_card` only, `P-NNN`, no tag.
+- P6. The currency is `USD`.
 - P7. The number:
   - under the four groups, as today (POLY-65 Addendum 2);
   - everywhere else, `P-NNN`.
@@ -77,10 +75,16 @@ What changes from today:
 - **An inactive account is unpostable.**
 
 **`journal_line_12_postable`, rewritten (definer, `poly_journal`, `ENABLE ALWAYS`).** On top of today's `system_key` refusal (`0050:377`), it refuses a line on:
-- an account whose `inactive_at` is set: 23514 `journal line posts to account %, which is inactive`;
-- an income or expense account with a null `tax_tag`: 23514, today's text `journal line posts to account %, which takes no postings`. This closes seceng's POLY-65 condition for every inserter, with 0 rows affected on staging.
+- an account whose `inactive_at` is set;
+- an untagged, non-system, non-custodial account whose root is a category group or `legacy_expenses`.
 
-The reversal exemption (`0050:379–382`) covers all three refusals. A replacement entry is not exempt.
+All refusals use one text, today's: 23514 `journal line posts to account %, which takes no postings` (K2.1). This closes seceng's POLY-65 condition for every inserter.
+
+The reversal exemption (`0050:379–382`) covers every refusal. A replacement entry is not exempt.
+
+**Postcondition in 0052 (K2.4).** The recursive count of inventory §10.3 must be 0, or the migration raises P0001 and rolls back. It runs with FORCE row-level security off on `ledger_account`, inside the same window as POLY-65's 0050 (`NO FORCE`, then the count, then `FORCE` on the next statement), so the owner reads every row. Staging reads 0 today.
+
+**Parity (K2.3).** Over one fixture chart holding every shape, the accounts `postableAccounts` returns equal the accounts on which an imported entry commits.
 
 **Readers that follow the predicate with no change of their own:**
 - G2 (`checks.ts:249–257`);
@@ -98,11 +102,11 @@ The reversal exemption (`0050:379–382`) covers all three refusals. A replaceme
 | L1. Not a system account and not a custodial sub-account. A custodial account's ledger accounts follow the custodial: making one inactive on its own would block its imports through G5. | all | `ledger account % is a system or custodial account; it cannot be made inactive` |
 | L2. No active child. Children go inactive first, so every descendant of an inactive account is inactive. | all | `ledger account % has active sub-accounts; it cannot be made inactive` |
 | L3. A zero balance: the sum of `base_amount` over **every** line on the account and its descendants, whatever the `posting_date`. | asset, liability, equity only | `ledger account % holds a balance; it cannot be made inactive` |
-| L4. The value is stamped: going from null to set writes `now()` whatever the client sent; going from set to null is allowed (reactivation, no condition); going from set to set keeps the old value. | all | — |
+| L4. The value is stamped: going from null to set writes `statement_timestamp()` whatever the client sent (K3.2); going from set to null is allowed (reactivation, no condition); going from set to set keeps the old value. | all | — |
 
 **Why the category exception is right.** Income and expense are never closed to equity by an entry (§7), so a used category never returns to zero. Q2's zero-balance rule could never let one go inactive. Its history still counts in Net income and Retained earnings.
 
-**Race with a posting (unmeasured).** L3 first runs `SELECT … FROM public.entity_journal_counter WHERE entity_id = … FOR UPDATE` and only then sums the lines, in a separate statement:
+**Race with a posting (unmeasured).** This is the equivalent K3.3 allows; seceng confirms it. It is chosen over `FOR SHARE` on the account row because `poly_journal` holds no UPDATE privilege on `ledger_account`, and a row lock on every line insert is wider than one lock per change of state. L3 first runs `SELECT … FROM public.entity_journal_counter WHERE entity_id = … FOR UPDATE` and only then sums the lines, in a separate statement:
 - `poly_journal` holds `UPDATE (last_number)` and an update policy (`0034:41, 46`), so it may take the lock.
 - A posting holds that counter row until its commit (ARCH l.621).
 - **Posting first, inactive second:** the trigger waits for the posting to commit, and its sum then sees the committed line.
@@ -118,7 +122,9 @@ The reversal exemption (`0050:379–382`) covers all three refusals. A replaceme
 
 | Step | Detail |
 |---|---|
-| Who | `app.has_role(p_entity, 'manager')`, else 42501 with the row-policy text (a viewer or non-member gets the route's 404). |
+| Form | This is the definer alternative K6.1 allows. It is chosen so that `poly_app` holds no DELETE on a journal-family table. |
+| Who | `app.has_role(p_entity, 'manager')`. A viewer, a non-member, and an account that is missing or belongs to another entity all get the same 42501 with the row-policy text, which the route answers as 404 `not_found` (K6.1, K7). |
+| Foreign keys | A catalog test pins every FK that references `ledger_account` as NO ACTION or RESTRICT (K6.2). |
 | What | The row is locked `FOR UPDATE`. A system or custodial account is refused 23514 `ledger account % is a system or custodial account; it cannot be removed`. |
 | Unused | Then `DELETE`. Any reference makes the DELETE fail 23503 through the existing foreign keys: `journal_line_account_fk`, `draft_line_account_fk`, `rule_offset_account_fk`, `provider_category_map_account_fk`, `ledger_account_parent_fk`. Posted lines are append-only, so "ever posted" equals "has a line now". |
 | Delete guard | `app.refuse_journal_statement()` and `app.refuse_journal_row()` (`0034:64–93`) admit a DELETE on `ledger_account` by `current_user = 'poly_journal'` of a row with `system_key` and `custodial_account_id` both null. `poly_journal` gets `DELETE` on `ledger_account` and a delete policy with the same predicate. No other `poly_journal` definer issues a DELETE (seceng confirms by catalog pin). |
@@ -143,7 +149,7 @@ The reversal exemption (`0050:379–382`) covers all three refusals. A replaceme
    | Anywhere else | none: the question is skipped and the ledger form opens | — |
 
    **Tax authority** is never offered from the Chart. It makes no ledger account (`custodial.ts:107–108`), so the Chart would show nothing new. It stays on Custodial Accounts.
-3. **No "No" under Credit cards.** A card made outside a custodial can never be linked to a feed, because linking maps onto a custodial (`packages/import/src/link.ts:141–146`). It would also sit outside the owed total (`custodial.ts:363–368`). P6 refuses it in the database too. This narrows the Q8 text, which says No stays available under Cash; it says nothing for cards. **The lead confirms.**
+3. **No "No" under Credit cards.** A card made outside a custodial can never be linked to a feed, because linking maps onto a custodial (`packages/import/src/link.ts:141–146`). It would also sit outside the owed total (`custodial.ts:363–368`). R5 refuses it in the database too, for every inserter. This narrows the Q8 text, which says No stays available under Cash; it says nothing for cards. **The lead confirms.**
 4. **The ledger form.** It asks for the parent (preset from the row clicked), the name, and the tax treatment when the parent is in a category group. The server derives the class, the normal side, the nature class and the number.
 
 ## 7. How a year's income and expenses reach equity
@@ -165,9 +171,9 @@ The reversal exemption (`0050:379–382`) covers all three refusals. A replaceme
 
 | Route | Body / result |
 |---|---|
-| `POST /api/v1/entities/{id}/accounts` | `{ parentId, name, taxTag? }` → `201 { id, number }`. `taxTag` is required under a category group and refused elsewhere. Refusals: `bad_parent` 422 (P2–P6, a closed, custodial, inactive or card parent), `bad_tag` 422, `bad_name` 422, `duplicate` 409 (23505 on `ledger_account_sibling_name_key` only), `range_full` 422, `invalid` 400. |
+| `POST /api/v1/entities/{id}/accounts` | `{ parentId, name, taxTag? }` → `201 { id, number }`. `taxTag` is required under a category group and refused elsewhere. Refusals: `bad_parent` 422 (R5, P2, P4: a closed, custodial, inactive, legacy or card parent), `bad_tag` 422, `bad_name` 422, `duplicate` 409 (23505 on `ledger_account_sibling_name_key` only), `range_full` 422, `invalid` 400. |
 | `PATCH /api/v1/entities/{id}/accounts/{accountId}` | Exactly one of `{ name }` or `{ inactive: boolean }` → `200 { id }`. Rename applies to an account with no `system_key` and no custodial, active or inactive; otherwise `not_editable` 422. Inactive refusals: `not_editable` (L1), `has_children` (L2), `has_balance` (L3), each 422. |
-| `DELETE /api/v1/entities/{id}/accounts/{accountId}` | `204`. Refusals: `not_editable` 422 (system or custodial), `has_children` 422 (23503 on `ledger_account_parent_fk`), `in_use` 422 (23503 on any of the other four foreign keys, mapped by constraint name; any other error is a 500). |
+| `DELETE /api/v1/entities/{id}/accounts/{accountId}` | `204`. Refusals: `not_editable` 422 (system or custodial); `has_children` 409 (23503 on `ledger_account_parent_fk`); `in_use` 409 (23503 on one of the other four named foreign keys, K6.3). Any other error is a 500. |
 | `POST` and `PATCH …/categories` | **Removed.** The frontend moves to `…/accounts`. `createCategory` and `renameCategory` become `createAccount` and `renameAccount` in `packages/ledger/src/chart.ts`. |
 
 The rate bucket `category` (`apps/web/src/lib/server/rate-limit.ts:12`) is renamed `account` and covers the three writes, at 60 per account per minute (seceng confirms).
@@ -187,10 +193,10 @@ canRename: boolean; canDeactivate: boolean; canReactivate: boolean; canRemove: b
 At household scale that is one query per kind for the whole tree. **(unmeasured)**: qa times it on persona 1, under 200 ms.
 
 **Audit.** One family replaces `category.*`. Old rows keep their kinds. Written by `app.audit_account_change()`, the successor of `audit_category_change` (`0050:704–738`), for non-system, non-custodial rows at trigger depth 1:
-- `account.created` `{ account_id, parent_id, class, tax_tag }`
+- `account.created` `{ account_id, parent_id, number, class, tax_tag }`
 - `account.renamed` `{ account_id }`
-- `account.deactivated` / `account.reactivated` `{ account_id }`
-- `account.removed` `{ account_id, parent_id }`, written by the remove function before its DELETE
+- `account.inactivated` / `account.reactivated` `{ account_id }` (K3.5)
+- `account.removed` `{ account_id, parent_id, number, class, tax_tag }`, written by the remove function in the same transaction, before its DELETE (K6.5)
 
 No name text goes into an audit payload. seceng confirms the payloads.
 
@@ -201,7 +207,7 @@ These come from ux-210's hand-off. This ruling is not closed until that hand-off
 ## 10. Tests (qa writes them red first; each refusal asserts SQLSTATE and message, and each guard has a passing case)
 
 1. **Shape, every inserter:** R1, R2, R3 and R4, each refused as `poly_app` and as the superuser, each with a passing twin. The existing S7 invoker pin stays (`chart-shape-catalog.test.ts`).
-2. **Shape, `poly_app`:** P2 under each of the six closed keys; P3 under a custodial sub-account; P4 under an inactive parent; P5's seven wrong custodial shapes (`chart-custodial-shapes.test.ts:56–92`, kept where still wrong); P6 under `credit_cards`, a wrong nature under `cash`, a nature on a root asset, a non-USD currency; P7's forms.
+2. **Shape, `poly_app`:** R5 under each closed key, under a custodial sub-account and (non-custodial) under `credit_cards`, as `poly_app` and as `poly_journal`; R6 wrong nature under `cash` and a nature on a root asset; P2 under `legacy_expenses`; P4 under an inactive parent; P5's seven wrong custodial shapes (`chart-custodial-shapes.test.ts:56–92`, kept where still wrong); P6 a non-USD currency; P7's forms.
 3. **Passing cases through `createAccount` as `poly_app`:** cash on hand under 1100 (nature `cash`, `1100-NNN`, postable, in `natureTotals`); a boat under 1000 (no nature, outside `natureTotals`); a loan under 2000; a payable under the loan; an equity draw under 3000; a category. Two concurrent adds under one parent both succeed with different numbers.
 4. **Sibling names:** a same-name sibling of any class in another case gives 23505 on `ledger_account_sibling_name_key` and `duplicate`; the same name under another parent passes. A migration test plants a clash and asserts that 0052 rolls back.
 5. **Postable, three places agreeing:** each admitted and each excluded kind, through `postableAccounts`, through an imported Post (P1) and through a raw `postEntry`. This covers an inactive account, an untagged expense under a group (planted by the superuser), a loan, cash on hand, Suspense, a nature parent, Opening Balance Equity and Cash in Transit. The reversal exemption covers the inactive and untagged cases. A replacement is refused.
@@ -213,7 +219,7 @@ These come from ux-210's hand-off. This ruling is not closed until that hand-off
 11. **Layers:** `tests/layers/auth-service.test.ts:16, 19` reads layer 7, and `scripts/layers/check.mjs` passes on the renumbered `layers.json`.
 12. **Export:** `lists.json` carries `inactive_at`; the catalog-derived export test passes.
 
-New `tests/db` files get `DB_AREAS` entries (`tests/ci/db-areas.test.ts`). The `tests/db/pgtap/11_poly_app_grants.sql` pins update for `UPDATE (inactive_at)` and the new EXECUTE.
+New `tests/db` files get `DB_AREAS` entries (`tests/ci/db-areas.test.ts`). The `tests/db/pgtap/11_poly_app_grants.sql` pins update: `poly_app`'s UPDATE columns on `ledger_account` are exactly `{name, inactive_at}` and `poly_worker`'s none (K3.1), plus the new EXECUTE. Every security test is shown red on its own fault before it counts (K12).
 
 ## 11. Layer order (decision 2): a relabelling
 
