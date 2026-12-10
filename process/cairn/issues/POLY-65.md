@@ -89,3 +89,9 @@ Lead's calls under the loop (reversible by the Principal): (a) this loop lets a 
 Principal's decision 10, 2026-12-10: **the Person template is nested.** Under 7000 the top level is the Principal's own list, modelled on ten years of their records: Auto & Transport; Bills & Utilities; Cash & ATM; Entertainment; Food, Dining, & Alcohol; Gifts & Donations; Health & Fitness; Home; Misc.; Personal Care; Shopping; Travel. Rental under 5000 and Medical under 6000 nest the same way. A parent category can be posted to. Deductible items stay in 6000. The children's names are not settled.
 
 Lead's calls on the architect's template questions (reversible by the Principal): the old Expenses root is kept unpostable as "Uncategorized expenses" and 5000 is created fresh; the state income tax refund is left out of the template; income tax payments are not categories and post to Suspense until the tax accounts exist; bond premium amortization sits under Income.
+
+### @team-lead — 2026-12-09
+
+Principal's decision 11, 2026-12-10: **placement.** Categories is not a page of its own: it is the General Ledger's Chart of accounts tab, the full tree of all five classes, with add and rename on the income and expense rows. This loop builds that tab without balances or register links; those, the Balance sheet map and Journal entries stay with the General Ledger screens issue and fill in the same page. Bank categories moves beside rules: a Rules page under Transactions, as its first section; the rule list itself is POLY-197.
+
+Frozen set before this change: ruling c303192a, conditions 2fecd870, design fe9193f2.
