@@ -3,13 +3,13 @@ kind: review
 issue: POLY-65
 sub-issue: POLY-65b
 author: seceng
-base: ceb23c13
+base: 538d5e28
 ---
-# POLY-65 security conditions (against the data-side ruling)
+# POLY-65 security conditions (against the data-side ruling and Addendum 1)
 
 Read at ceb23c13: POLY-65 (body and the team-lead comments of 2026-12-10), `ruling.md`; SECURITY §4.2, §4.2.1, T-06, T-109, C-92, R-41, the T3 row of §5; migrations 0033, 0034, 0036, 0037, 0038, 0039, 0040, 0044; `packages/db/src/migrate.ts`; `packages/import/src/ingest.ts`, `packages/import/package.json`, `packages/posting/package.json`, `packages/posting/src/text.ts`, `checks.ts`; `packages/ledger/src/reads.ts`, `custodial.ts`; `packages/tenancy/permission-matrix.json`; `apps/web/src/routes/api/v1/entities/[id]/provider-accounts/[pa]/+server.ts`; `apps/web/src/lib/api/schemas.ts`; `tests/db/posting-list.test.ts`.
 
-Addendum 1 (538d5e28) read too: the sibling-name index and "every tagged category is postable" agree with S7 and S12; `duplicate` reveals only a name a manager already reads. Line numbers below are ruling lines, unchanged by the addendum.
+Written against the ruling at 538d5e28, Addendum 1 included, and the design at fdaa0df4 (`categories.html`). Addendum 1: the sibling-name index and "every tagged category is postable" agree with S7 and S12; `duplicate` reveals only a name a manager already reads. Line numbers below are ruling lines, unchanged by the addendum.
 
 Convention: "refused with `X` (SQLSTATE)" means the test asserts both the SQLSTATE and the exact message. Every refusal test has a passing case beside it: the same statement on a row the guard lets through succeeds. Each security test is shown red on its fault before it counts. Where a condition disagrees with the ruling, the ruling line is named and the point goes to the lead (list at the end); nothing here is settled with the architect directly.
 
@@ -57,6 +57,8 @@ Convention: "refused with `X` (SQLSTATE)" means the test asserts both the SQLSTA
 - **S15. Outside the identity.** Not in `dedupHash`, not in the ordinal key (ruling §7, §10.6). The re-import with a changed category leaves the row unchanged (ruling §7 l.150).
 - **S16. The payload stays unread.** The adapter supplies `providerCategory` as its own `RawTxn` field; no code reads `raw_transaction_payload` to get it, the fake and persona adapters included. The canary test (`tests/db/posting-list.test.ts` l.347, whose payload carries `category: canary`) stays as it is and stays green; the persona category strings are not the canary.
 - **S17. Rendering.** `providerCategory` reaches viewers in the review row and the provider-categories list, like `payee`. It is rendered as a text node only (no `{@html}`, no `innerHTML`, never inside an attribute that is a URL), and an export or CSV that carries it escapes a leading formula character as payee is escaped. No log line carries it (C-33: opaque ids only), the route logs included.
+  - **The design's display form** (fdaa0df4, `#bank`: "Food and drink › Groceries" for a code like `FOOD_AND_DRINK_GROCERIES`). Whatever builds that form reads only the stored, cleaned column and emits text: a split on `_` and a case change, or a lookup in a table of known provider codes that is our own data. An unknown code shows the stored text as it is, never a blank and never a guessed parent. No transform may reintroduce a character the cleaner removed (a test feeds a code holding each cleaned-out character's escape sequence and asserts the output). "from Plaid" comes from our provider id, never from bank text.
+  - The design shows viewers the bank's category and the category it suggests (`#bank-viewer`), which matches the matrix row of S23. The same screen shows categories such as "Medical › Pharmacies and supplements": the reason S21 keeps this text out of `audit_event`.
 
 ## 5. New tables and grants
 
