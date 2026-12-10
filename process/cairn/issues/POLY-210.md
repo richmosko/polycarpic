@@ -74,3 +74,7 @@ Principal's decision, 2026-12-10 (inventory Q4): no tax tags outside income and 
 ### @team-lead — 2026-12-10
 
 Principal's decision, 2026-12-10 (inventory Q5): cash on hand counts in Allocation's Cash. A hand-added account may sit under a nature parent and carry that nature class with no custodial account. Boats, vehicles and real estate stay outside Allocation as personal-use property.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q6): when a hand-added custodial account is linked to a feed, the manager picks a start date; rows the feed delivers from before it are kept but never offered for posting. Not built in POLY-210; the lead files it with the feed work.
