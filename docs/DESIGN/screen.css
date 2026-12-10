@@ -3172,3 +3172,23 @@ ol.backup-codes { margin-top: 0; }
   .combo-opt-tag { grid-column: 3; }
   .bank-map .combo-pop { left: 0; right: 0; width: auto; }
 }
+/* Category and tax treatment on review rows, the review dialog, Posted and the entry popover. */
+.acct-tag-line { display: block; margin-top: 1px; font-size: 11px; color: var(--muted-foreground); }
+.draft-offset .acct-tag-line { margin-left: calc(2.5ch + 8px); }
+.rule-tag.is-bank .icon { color: var(--muted-foreground); }
+.ml-note.ml-source > span { display: flex; flex-direction: column; gap: 6px; }
+.source-line { display: flex; align-items: flex-start; gap: 6px; color: var(--muted-foreground); }
+.source-line .icon { flex: none; margin-top: 2px; }
+.source-line strong { color: var(--foreground); font-weight: 600; }
+.source-tag { font-size: 12px; color: var(--muted-foreground); }
+.ml-acct .combo-field { display: block; position: relative; }
+.ml-acct .combo-pop { min-width: 540px; }
+.trail-acct { display: flex; flex-direction: column; min-width: 0; }
+.state[data-in="entry-popover"] { position: relative; }
+.je-popover.posted-pop { position: absolute; top: 232px; right: 96px; z-index: 5; }
+@media (max-width: 760px) {
+  .ml-acct .combo-pop { min-width: 0; }
+  .je-popover.posted-pop { position: static; margin-top: 16px; }
+}
+/* A category path wraps rather than cut off its leaf, which names the category. */
+.draft-offset-acct .acct-path, .posted-acct .acct-path { white-space: normal; overflow: visible; }
