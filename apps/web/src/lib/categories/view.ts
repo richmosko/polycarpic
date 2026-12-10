@@ -1,13 +1,20 @@
 // Pure logic of the category screens: list order, indent, the add dialog's checks, the picker's search and the tags a parent allows.
-import type { CategoryAccount, CategoryList, CategoryListDTO, TaxTag } from './types';
+import type { CategoryAccount, CategoryList, ChartTreeDTO, GroupKey, TaxTag } from './types';
 
-/** The group roots are not rows on the wire; the screens draw them as shaded rows, so they are added here. A read-only account with no tax treatment is the legacy bucket. */
-export function listOf(dto: CategoryListDTO): CategoryList {
-  const accounts: CategoryAccount[] = [];
-  for (const g of dto.groups) {
-    accounts.push({ id: g.id, number: g.number, name: g.name, parentId: null, taxTag: null, postable: false, group: g.key, canParent: true, canRename: false, isGroup: true });
-    for (const a of g.accounts) accounts.push({ ...a, group: g.key, systemKey: a.canRename ? null : a.taxTag === null ? 'legacy_expenses' : 'gain' });
-  }
+const ROOT_GROUP: Record<string, GroupKey> = { '4000': 'income', '5000': 'investment_expense', '6000': 'deductible_expense', '7000': 'living_expense' };
+
+/**
+ * The wire chart as the screens read it. The four group roots (4000 to 7000) are the rows that take Add category; a read-only income or expense row
+ * with a tax treatment is 4100 or 4200 (kept up by lot sales), and one with none is 7990 (the legacy bucket).
+ */
+export function listOf(dto: ChartTreeDTO): CategoryList {
+  const accounts = dto.accounts.map((a): CategoryAccount => {
+    const key = a.parentId === null && (a.class === 'income' || a.class === 'expense') ? ROOT_GROUP[a.number] : undefined;
+    if (key) return { ...a, group: key, isGroup: true };
+    const inGroup = a.group !== null;
+    const systemKey = inGroup && !a.canRename ? (a.taxTag === null ? 'legacy_expenses' : 'gain') : null;
+    return { ...a, group: a.group ?? '', systemKey };
+  });
   return { accounts, tags: dto.tags };
 }
 
@@ -16,15 +23,15 @@ export const byNumber = (a: { number: string }, b: { number: string }): number =
 
 export type Row = CategoryAccount & { depth: number };
 
-/** Rows in number order, each with its depth below the group (a level-1 category is 0). */
+/** Rows in number order, each with its depth below its root (an account directly under a root is 0). */
 export function rowsOf(list: CategoryList): Row[] {
   const byId = new Map(list.accounts.map((a) => [a.id, a]));
   const depthOf = (a: CategoryAccount): number => {
     let d = 0;
-    for (let p = a.parentId ? byId.get(a.parentId) : undefined; p && !p.isGroup; p = p.parentId ? byId.get(p.parentId) : undefined) d++;
+    for (let p = a.parentId ? byId.get(a.parentId) : undefined; p && p.parentId !== null; p = byId.get(p.parentId)) d++;
     return d;
   };
-  return [...list.accounts].sort(byNumber).map((a) => ({ ...a, depth: a.isGroup ? 0 : depthOf(a) }));
+  return [...list.accounts].sort(byNumber).map((a) => ({ ...a, depth: depthOf(a) }));
 }
 
 /** Whether a group has any category under it. */

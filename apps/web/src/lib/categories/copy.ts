@@ -59,13 +59,13 @@ export const tagName = (code: string | null): string | null => (code === null ? 
 export const tagGloss = (code: string): string => TAG_GLOSS[code] ?? '';
 
 export const CAT_COPY = {
-  pageLine: (entity: string) => `Categories are the income and expense accounts in ${entity}'s books. Each has a number, which keeps this list in order, and a tax treatment.`,
+  pageLine: (entity: string) => `Every account in ${entity}'s books, in number order. Categories are the income and expense accounts: each has a tax treatment, and a manager or owner adds and renames them. Assets, liabilities and equity come from Custodial Accounts and the books themselves, so they are read-only here.`,
   add: 'Add category',
   rename: (label: string) => `Rename ${label}`,
-  empty: (entity: string) => `${entity} starts with the four groups below and no categories. Categories are the income and expense accounts its transactions are sorted into.`,
+  empty: (entity: string) => `Every account in ${entity}'s books, in number order. Its categories, the income and expense accounts transactions are sorted into, start empty: add them under the four groups.`,
   emptyGroup: 'No categories yet. Add one to sort transactions into it.',
   emptyGroupViewer: 'No categories yet. A manager or owner adds them.',
-  viewer: (entity: string) => `You can view ${entity}'s categories. A manager or owner adds and renames them.`,
+  viewer: (entity: string) => `You can view ${entity}'s chart of accounts. A manager or owner adds and renames its categories.`,
   loading: 'Loading categories',
   lockedGains: "Kept up by the books from your lot sales; it can't be renamed.",
   lockedLegacy: "Holds expenses posted before categories existed. Nothing new posts here, and it can't be renamed.",

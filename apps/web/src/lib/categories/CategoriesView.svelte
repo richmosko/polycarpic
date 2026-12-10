@@ -11,7 +11,7 @@
 
   const canManage = $derived(canEdit);
   const rows = $derived(list ? rowsOf(list) : []);
-  const bare = $derived(list ? !list.accounts.some((a) => !a.isGroup && a.taxTag !== null) : false);
+  const bare = $derived(list ? !list.accounts.some((a) => a.group !== '' && !a.isGroup) : false);
   const groups = $derived(list ? list.accounts.filter((a) => a.isGroup).sort((a, b) => (a.number < b.number ? -1 : 1)) : []);
 
   let adding = $state<{ parentId: string | null } | null>(null);
@@ -34,14 +34,14 @@
 <section class="flex flex-col gap-4" aria-labelledby="cat-h">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <h2 id="cat-h" class="sr-only">Categories</h2>
-    {#if list}<p class="text-muted-foreground m-0 max-w-[60ch] text-sm">{C.pageLine(entity.name)}</p>{/if}
+    {#if list && !bare}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm">{C.pageLine(entity.name)}</p>{/if}
+    {#if list && bare}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm" data-testid="bare-note">{C.empty(entity.name)}</p>{/if}
     {#if canManage && list}
       <button type="button" aria-haspopup="dialog" class="bg-primary text-primary-foreground {btn}" onclick={(e) => open(e, () => (adding = { parentId: null }))}><Icon name="plus" class="size-4" />{C.add}</button>
     {/if}
   </div>
 
   {#if list && !canManage}<p class="text-muted-foreground m-0 text-sm" data-testid="viewer-note">{C.viewer(entity.name)}</p>{/if}
-  {#if list && bare}<p class="m-0 text-sm" data-testid="bare-note">{C.empty(entity.name)}</p>{/if}
   {#if toast}<p role="status" class="m-0 text-sm">{toast}</p>{/if}
 
   <div class="border-border bg-card overflow-hidden rounded-xl border">
@@ -53,20 +53,21 @@
     {:else}
       <table class="w-full text-sm" data-testid="category-table">
         <thead class="text-muted-foreground border-border border-b text-left text-xs">
-          <tr><th scope="col" class="px-4 py-2 font-medium">Number</th><th scope="col" class="px-2 py-2 font-medium">Category</th><th scope="col" class="px-2 py-2 font-medium">Tax treatment</th><th scope="col" class="w-px px-4 py-2"><span class="sr-only">Actions</span></th></tr>
+          <tr><th scope="col" class="px-4 py-2 font-medium">Number</th><th scope="col" class="px-2 py-2 font-medium">Account</th><th scope="col" class="px-2 py-2 font-medium">Tax treatment</th><th scope="col" class="w-px px-4 py-2"><span class="sr-only">Actions</span></th></tr>
         </thead>
         <tbody>
           {#each rows as r (r.id)}
             {@const note = lock(r)}
-            <tr class="border-border border-b last:border-b-0 {r.isGroup ? 'bg-muted/50 font-medium' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive,#16a34a)_12%,var(--card))]' : ''}">
+            <tr class="border-border border-b last:border-b-0 {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive,#16a34a)_12%,var(--card))]' : ''}">
               <td class="text-muted-foreground px-4 py-2 font-mono">{r.number}</td>
-              <td class="px-2 py-2" style:padding-left="{r.isGroup ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
+              <td class="px-2 py-2" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
                 {r.name}
+                {#if r.custodial}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal"><Icon name="landmark" class="size-3" />{r.custodial.name}</span>{/if}
                 {#if note}<span class="text-muted-foreground ml-1 inline-flex align-middle" title={note}><Icon name="lock" class="size-3.5" /><span class="sr-only">{note}</span></span>{/if}
                 {#if r.isGroup && !groupHasChildren(list, r.group)}<span class="text-muted-foreground block text-xs font-normal">{canManage ? C.emptyGroup : C.emptyGroupViewer}</span>{/if}
               </td>
               <td class="px-2 py-2">
-                {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
+                {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
               <td class="px-4 py-2 text-right whitespace-nowrap">
                 {#if canManage && r.isGroup}

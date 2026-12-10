@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { listOf, nameFault, rowsOf, searchAccounts, startingTag, tagsFor } from './view';
-import type { CategoryAccount, CategoryList } from './types';
+import type { CategoryAccount, CategoryList, ChartRow } from './types';
 
 const acct = (o: Partial<CategoryAccount> & { id: string; number: string }): CategoryAccount => ({
   name: o.id,
   parentId: null,
+  depth: 0,
+  class: 'expense',
   taxTag: null,
+  natureClass: null,
+  custodial: null,
   postable: true,
   group: 'living_expense',
   canParent: true,
@@ -29,16 +33,16 @@ const list: CategoryList = {
 };
 
 describe('rowsOf', () => {
-  it('sorts by number text, a suffix directly after its parent, and gives each row its depth', () => {
+  it('sorts by number text, a suffix directly after its parent, and gives each row its depth below its root', () => {
     expect(rowsOf(list).map((r) => [r.number, r.depth])).toEqual([['7000', 0], ['7250', 0], ['7250-001', 1], ['7255', 1], ['7300', 0]]);
   });
 });
 
 describe('tags', () => {
-  it('offers only the group\'s treatments', () => {
+  it("offers only the group's treatments", () => {
     expect(tagsFor(list.tags, 'deductible_expense').map((t) => t.code)).toEqual(['charitable', 'medical']);
   });
-  it('starts on the only treatment of a group, or the parent\'s, else none', () => {
+  it("starts on the only treatment of a group, or the parent's, else none", () => {
     expect(startingTag(acct({ id: 'g', number: '7000', group: 'living_expense' }), list.tags)).toBe('not_deductible');
     expect(startingTag(acct({ id: 'p', number: '6050', group: 'deductible_expense', taxTag: 'medical' }), list.tags)).toBe('medical');
     expect(startingTag(acct({ id: 'g6', number: '6000', group: 'deductible_expense' }), list.tags)).toBeNull();
@@ -67,24 +71,44 @@ describe('searchAccounts', () => {
 });
 
 describe('listOf', () => {
-  it('draws each group root as a shaded row ahead of its accounts and marks the read-only legacy bucket', () => {
+  const row = (o: Partial<ChartRow> & { id: string; number: string }): ChartRow => ({
+    name: o.id,
+    parentId: null,
+    depth: 0,
+    class: 'expense',
+    group: null,
+    taxTag: null,
+    natureClass: null,
+    custodial: null,
+    postable: false,
+    canParent: false,
+    canRename: false,
+    ...o,
+  });
+  it('marks the four group roots, the lot-sale gains, the legacy bucket, and leaves the other classes as plain read-only rows', () => {
     const l = listOf({
-      groups: [
-        {
-          key: 'living_expense',
-          id: 'g7',
-          number: '7000',
-          name: 'Non-deductible living expenses',
-          accounts: [
-            { id: 'a', number: '7250', name: 'Food', parentId: 'g7', taxTag: 'not_deductible', postable: true, canParent: true, canRename: true, depth: 1 },
-            { id: 'l', number: '7990', name: 'Uncategorized expenses', parentId: 'g7', taxTag: null, postable: false, canParent: false, canRename: false, depth: 1 },
-          ],
-        },
+      accounts: [
+        row({ id: 'r1', number: '1000', class: 'asset' }),
+        row({ id: 'a1', number: '1100-001', class: 'asset', parentId: 'r1', depth: 1, custodial: { id: 'c', name: 'Primary Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: null } }),
+        row({ id: 'r4', number: '4000', class: 'income', canParent: true }),
+        row({ id: 'g', number: '4100', class: 'income', parentId: 'r4', group: 'income', taxTag: 'st_gain' }),
+        row({ id: 'r7', number: '7000', canParent: true }),
+        row({ id: 'f', number: '7250', parentId: 'r7', group: 'living_expense', taxTag: 'not_deductible', canParent: true, canRename: true, postable: true }),
+        row({ id: 'l', number: '7990', parentId: 'r7', group: 'living_expense' }),
       ],
       tags: [],
       canEdit: true,
     });
-    expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([['7000', true, null], ['7250', false, null], ['7990', false, 'legacy_expenses']]);
-    expect(rowsOf(l).map((r) => r.depth)).toEqual([0, 0, 0]);
+    expect(l.accounts.map((a) => [a.number, a.isGroup ?? false, a.systemKey ?? null])).toEqual([
+      ['1000', false, null],
+      ['1100-001', false, null],
+      ['4000', true, null],
+      ['4100', false, 'gain'],
+      ['7000', true, null],
+      ['7250', false, null],
+      ['7990', false, 'legacy_expenses'],
+    ]);
+    expect(l.accounts.find((a) => a.number === '1100-001')?.group).toBe('');
+    expect(rowsOf(l).map((r) => r.depth)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 });
