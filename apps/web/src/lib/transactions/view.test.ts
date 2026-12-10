@@ -113,9 +113,9 @@ describe('the dialog', () => {
   it('a rule row opens passing all six  [red if: the opening line is on the wrong side]', () => {
     expect(gates([row()]).map((g) => g.pass)).toEqual([true, true, true, true, true, true]);
   });
-  it('a row with no account fails G2 with where the money came from  [red if: the fix line drifts]', () => {
+  it('a row with no category fails G2 with what the money was for  [red if: the fix line drifts]', () => {
     const g2 = gates([row({ amount: '1500.00', proposal: { kind: 'none' }, rule: null })])[1]!;
-    expect(g2.fix).toBe('Line 2 needs an account. Choose where this $1,500.00 came from.');
+    expect(g2.fix).toBe('Line 2 needs a category. Choose what this $1,500.00 was for.');
   });
   it('an amount is dollars and cents above $0.00  [red if: an exponent, a third place or zero is read]', () => {
     expect(typedCents('1,500.00')).toBe(150000n);
