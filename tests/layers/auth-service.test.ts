@@ -13,10 +13,10 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = 
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 describe('layers.json', () => {
-  it('auth-app is apps/auth, layer 6, allowing config, config/log, db/startup, auth [red if: the key is absent or wider]', () => {
+  it('auth-app is apps/auth, layer 7 (POLY-210: Delivery), allowing config, config/log, db/startup, auth [red if: the key is absent or wider]', () => {
     const a = layers.packages['auth-app'];
     expect(a.dir).toBe('apps/auth');
-    expect(a.layer).toBe(6);
+    expect(a.layer).toBe(7);
     expect([...a.allow].sort()).toEqual(['auth', 'config', 'config/log', 'db/startup', 'mail']); // POLY-137 R1.1
   });
   it('packages/auth gains the subpath ./web; web allows auth/web and no longer auth [red if: web may still import the root]', () => {

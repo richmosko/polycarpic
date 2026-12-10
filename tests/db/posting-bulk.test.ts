@@ -415,7 +415,7 @@ describe('rate limits (D42, D45, D52; addendum 8 per-address table; RR2)', () =>
   });
   it('the category routes: 60 calls in a minute pass the limit, the 61st by the same account is 429 too_many', async () => {
     const w = await world(db);
-    const add = () => api('POST', `/api/v1/entities/${w.e}/categories`, { handle: w.manager.handle, body: { parentId: MISSING, name: 'Rate', taxTag: 'not_deductible' } });
+    const add = () => api('POST', `/api/v1/entities/${w.e}/accounts`, { handle: w.manager.handle, body: { parentId: MISSING, name: 'Rate', taxTag: 'not_deductible' } });
     await aligned();
     expect(await times(60, add), 'refused calls count too').toEqual([404]);
     expect(refusal(await add())).toEqual(refused(429, 'too_many'));

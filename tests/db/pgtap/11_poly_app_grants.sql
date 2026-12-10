@@ -162,7 +162,9 @@ INSERT INTO want_fn VALUES ('app.current_user_id()'), ('app.current_session_id()
   -- POLY-110 J4: the three export definers
   ('app.begin_export(uuid)'), ('app.complete_export(uuid,text,bigint)'), ('app.recheck_export(uuid,bigint,text)'),
   -- POLY-194 (ruling 1.3): the user's unlink
-  ('app.unlink_connection(uuid,uuid)');
+  ('app.unlink_connection(uuid,uuid)'),
+  -- POLY-210 (ruling §5): the one definer that removes an unused hand-added account
+  ('app.remove_ledger_account(uuid,uuid)');
 CREATE FUNCTION pg_temp.fn_extra() RETURNS text[] LANGUAGE sql AS $f$
   SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM (
     SELECT p.oid::regprocedure::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace

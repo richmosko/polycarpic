@@ -53,42 +53,48 @@ describe('(a) custodial sub-accounts: createCustodialAccount and subAccountFor',
   });
 });
 
-describe('the seven wrong shapes are refused 42501 with the row policy text', () => {
-  // Each refusal sits beside the passing cases above. Mutant for every row: a guard that checks one column and lets the others through.
+describe('the seven wrong shapes of POLY-65 Addendum 6, sorted by POLY-210 (ruling §2, §10.2)', () => {
+  // Still wrong, 42501 with the row policy text (P5, K4): shapes 4 and 5. Newly admitted: shape 3 (a hand-added liability under Credit cards, account-guard-app).
+  // Now wrong for a different reason, 23514 for every inserter: shapes 1 and 2 (R6 nature), 6 (R4 tag), 7 (R5 closed parent).
   const refused = async (label: string, fn: () => Promise<unknown>) => {
     const x = await fail(fn());
     expect([x.code, x.message], label).toEqual(['42501', RLS]);
   };
-  it('an asset with no custodial under a nature parent', async () => {
+  const refused23514 = async (label: string, fn: () => Promise<unknown>, msg: RegExp) => {
+    const x = await fail(fn());
+    expect(x.code, label).toBe('23514');
+    expect(x.message, label).toMatch(msg);
+  };
+  it('shape 1, an asset with no custodial and no nature under a nature parent: refused 23514 (R6)', async () => {
     const e = await ent();
-    await refused('shape 1', () => raw(e, { number: '1100-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'cash').id }));
+    await refused23514('shape 1', () => raw(e, { number: '1100-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'cash').id }), /^ledger account .+ nature class does not match its place in the chart$/);
   });
-  it('an asset under 1000 with a nature class and no custodial', async () => {
+  it('shape 2, an asset under 1000 with a nature class and no custodial: refused 23514 (R6)', async () => {
     const e = await ent();
-    await refused('shape 2', () => raw(e, { number: '1000-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'assets').id, nature: 'cash' }));
+    await refused23514('shape 2', () => raw(e, { number: '1000-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'assets').id, nature: 'cash' }), /^ledger account .+ nature class does not match its place in the chart$/);
   });
-  it('a liability with no custodial', async () => {
+  it('shape 3, a liability with no custodial under Credit cards, is now admitted (the Principal, a6bd3d54)', async () => {
     const e = await ent();
-    await refused('shape 3', () => raw(e, { number: '2100-001', cls: 'liability', side: 'credit', parent: acct(f.db, e, 'credit_cards').id }));
+    await raw(e, { number: '2100-001', cls: 'liability', side: 'credit', parent: acct(f.db, e, 'credit_cards').id });
   });
-  it('a liability under 2100 for a checking custodial', async () => {
+  it('shape 4, a liability under 2100 for a checking custodial: still refused 42501', async () => {
     const e = await ent();
     const { id } = await mk(e, 'checking');
     await refused('shape 4', () => raw(e, { number: '2100-001', cls: 'liability', side: 'credit', parent: acct(f.db, e, 'credit_cards').id, cust: id }));
   });
-  it('an expense with a custodial', async () => {
+  it('shape 5, an expense with a custodial: still refused 42501', async () => {
     const e = await ent();
     const { id } = await mk(e, 'checking');
     const g = acct(f.db, e, 'deductible_expense');
     await refused('shape 5', () => raw(e, { number: `${Number(g.number) + 50}`, cls: 'expense', side: 'debit', parent: g.id, cust: id, tag: 'charitable' }));
   });
-  it('an other asset carrying a tax tag', async () => {
+  it('shape 6, an asset carrying a tax tag: refused 23514 (R4)', async () => {
     const e = await ent();
-    await refused('shape 6', () => raw(e, { number: '1000-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'assets').id, tag: 'charitable' }));
+    await refused23514('shape 6', () => raw(e, { number: '1000-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'assets').id, tag: 'charitable' }), /^ledger account .+ tax tag charitable does not belong to its group$/);
   });
-  it('an other asset under 1500 (Cash in Transit)', async () => {
+  it('shape 7, an asset under 1500 (Cash in Transit): refused 23514 (R5)', async () => {
     const e = await ent();
-    await refused('shape 7', () => raw(e, { number: '1500-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'cash_in_transit').id }));
+    await refused23514('shape 7', () => raw(e, { number: '1500-001', cls: 'asset', side: 'debit', parent: acct(f.db, e, 'cash_in_transit').id }), /^ledger account .+ cannot sit under account .+$/);
   });
   // The passing case for the raw route: the same statement shape with the right columns is accepted (a marketable sub-account of a brokerage).
   it('the same raw statement with the right shape passes: nature marketable, brokerage custodial, parent marketable, 1300-001', async () => {

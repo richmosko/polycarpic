@@ -41,6 +41,17 @@ export const plant = (db: string, e: string, o: Ins): string => {
   return must(`INSERT INTO public.ledger_account (${m.map(([c]) => c).join(', ')}) VALUES (${m.map(([, v]) => lit(v)).join(', ')}) RETURNING id`, db).rows[0]![0]!;
 };
 
+/**
+ * Superuser FIXTURE only: a row the new guard refuses, planted with ledger_account_30_shape disabled for the one statement (an old row, a bad seed). The
+ * trigger is re-enabled ALWAYS in the same transaction. Returns the new id.
+ */
+export const plantBypass = (db: string, e: string, o: Ins): string => {
+  const m = cols(e, o);
+  return must(`BEGIN; ALTER TABLE public.ledger_account DISABLE TRIGGER ledger_account_30_shape;
+    INSERT INTO public.ledger_account (${m.map(([c]) => c).join(', ')}) VALUES (${m.map(([, v]) => lit(v)).join(', ')}) RETURNING id;
+    ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_30_shape; COMMIT;`, db).rows[0]![0]!;
+};
+
 /** createAccount of @poly/ledger (ruling §8 POST …/accounts): (tx, entityId, { parentId, name, taxTag? }) -> { id, number }; refusals are LedgerInputError codes. */
 export async function createAccount(tx: Tx, entity: string, i: { parentId: string; name: string; taxTag?: string }): Promise<{ id: string; number: string }> {
   const m: any = await import('../../../packages/ledger/src/index.ts');

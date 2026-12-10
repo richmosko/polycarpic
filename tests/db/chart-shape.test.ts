@@ -43,30 +43,34 @@ describe('the poly_app branch (S7): what a manager may insert', () => {
     expect(x.code).toBe('23514');
     expect(x.message).toMatch(/^ledger account .+ tax tag ordinary_income does not belong to its group$/);
   });
-  // Mutants: the missing-tag refusal absent; a root parent allowed; message other than the row policy's own text (an existence oracle).
-  it.each([
-    ['no tag', (n: string, p: string) => ({ number: n, parent: p, tag: null })],
-    ['no parent', (n: string) => ({ number: n, parent: null, tag: 'charitable' })],
-    ['an asset with no custodial', (n: string, p: string) => ({ number: n, parent: p, tag: 'charitable', cls: 'asset' })],
-    ['a nature class', (n: string, p: string) => ({ number: n, parent: p, tag: 'charitable', nature: 'cash' })],
-  ])('%s is refused 42501 with the row policy text', async (_l, mk) => {
+  // Mutants: the missing-tag refusal absent (R3, now 23514 for every inserter); a root parent allowed; a message other than the row policy's own text.
+  it('an untagged category under a group is refused 23514 "under a category group needs a tax tag" (R3)', async () => {
     const { e, ded } = await world();
-    const x = await fail(ins(ID.owner, e, mk(`${Number(ded.number) + 50}`, ded.id) as Ins));
+    const x = await fail(ins(ID.owner, e, { number: `${Number(ded.number) + 50}`, parent: ded.id, tag: null }));
+    expect([x.code, /^ledger account .+ under a category group needs a tax tag$/.test(x.message)]).toEqual(['23514', true]);
+  });
+  it('a category with no parent is refused 42501 with the row policy text', async () => {
+    const { e } = await world();
+    const x = await fail(ins(ID.owner, e, { number: '6050', parent: null, tag: 'charitable' }));
     expect([x.code, x.message]).toEqual(['42501', RLS]);
   });
+  // POLY-65's "an asset with no custodial" and "a nature class" refusals moved: an asset anywhere is admitted (account-guard-app), and an asset or a
+  // nature class under a group breaks R1 / the class CHECK for every inserter (account-guard-all).
   // Mutant: poly_app allowed to name system_key (S9): refused by the column grant first.
   it('naming system_key in the INSERT is refused 42501 "permission denied for table ledger_account"', async () => {
     const { e, ded } = await world();
     const x = await fail(ins(ID.owner, e, { number: `${Number(ded.number) + 50}`, parent: ded.id, tag: 'charitable', key: 'suspense' }));
     expect([x.code, x.message]).toEqual(['42501', PERM]);
   });
-  // Mutant: a category under a system account (Suspense, st_gain, a custodial nature parent) is allowed.
-  it.each(['suspense', 'st_gain', 'cash', 'credit_cards'])('a parent that is the system account %s is refused 42501 (row policy text)', async (key) => {
-    const { e } = await world();
-    const p = acct(f.db, e, key);
-    const x = await fail(ins(ID.owner, e, { number: `${p.number}-001`, parent: p.id, tag: 'charitable' }));
-    expect([x.code, x.message]).toEqual(['42501', RLS]);
-  });
+  // Mutant: a category under a system account (Suspense, st_gain) is allowed: R5, 23514 for every inserter. Under a nature parent or the cards parent the
+  // category's class differs from its parent's: R1.
+  it.each([['suspense', /cannot sit under account/], ['st_gain', /cannot sit under account/], ['cash', /class expense differs from its parent's class asset$/], ['credit_cards', /class expense differs from its parent's class liability$/]])(
+    'a category under the system account %s is refused 23514', async (key, msg) => {
+      const { e } = await world();
+      const p = acct(f.db, e, key as string);
+      const x = await fail(ins(ID.owner, e, { number: `${p.number}-001`, parent: p.id, tag: 'charitable' }));
+      expect([x.code, (msg as RegExp).test(x.message)]).toEqual(['23514', true]);
+    });
   // Mutant: the walk is an existence oracle: a parent in another entity answers differently from a non-member's refusal (S7).
   it("a parent in another entity is refused with the same text as a plain refusal", async () => {
     const { e, ded } = await world();
@@ -179,9 +183,9 @@ describe('S6, S8: the trigger and the parent lock', () => {
 describe('S9: column grants, pinned exactly', () => {
   const cols = (role: string, p: string) => must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
     AND has_column_privilege('${role}', 'public.ledger_account', attname, '${p}') ORDER BY 1`, f.db).rows.map((r) => r[0]);
-  it('poly_app INSERT is unchanged (no system_key); UPDATE is exactly (name)', () => {
+  it('poly_app INSERT is unchanged (no system_key); UPDATE is exactly (inactive_at, name) (K3.1)', () => {
     expect(cols('poly_app', 'INSERT')).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']);
-    expect(cols('poly_app', 'UPDATE')).toEqual(['name']);
+    expect(cols('poly_app', 'UPDATE')).toEqual(['inactive_at', 'name']);
   });
   it('poly_worker has no INSERT or UPDATE on ledger_account columns, and no grant on tax_tag (P7)', () => {
     for (const p of ['INSERT', 'UPDATE']) expect(cols('poly_worker', p), p).toEqual([]);
@@ -214,11 +218,11 @@ describe('S10: one liability per custodial', () => {
 describe('Addendum 1(a): sibling names among categories; P6 the name text check', () => {
   const mk = (e: string, parent: string, no: string, name: string) => runAs(f.db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag) VALUES ('${e}', '${no}', '${name}', 'expense', 'debit', 'USD', '${parent}', 'charitable');`);
   // Mutants: case-sensitive index; the index spanning parents or entities; custodial siblings (unmasked, share names) swept in.
-  it('a same-name sibling in another case is refused 23505 on ledger_account_category_name_key; another parent and another entity pass', async () => {
+  it('a same-name sibling in another case is refused 23505 on ledger_account_sibling_name_key; another parent and another entity pass', async () => {
     const { e, ded } = await world();
     const P = Number(ded.number);
     expect(mk(e, ded.id, `${P + 50}`, 'Groceries').ok).toBe(true);
-    expectRefused(mk(e, ded.id, `${P + 100}`, 'GROCERIES'), '23505', 'duplicate key value violates unique constraint "ledger_account_category_name_key"');
+    expectRefused(mk(e, ded.id, `${P + 100}`, 'GROCERIES'), '23505', 'duplicate key value violates unique constraint "ledger_account_sibling_name_key"');
     const child = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND number = '${P + 50}'`, f.db).rows[0]![0]!;
     expect(mk(e, child, `${P + 51}`, 'Groceries').ok, 'same name under another parent').toBe(true);
     const w2 = await world();
@@ -230,7 +234,7 @@ describe('Addendum 1(a): sibling names among categories; P6 the name text check'
     await ins(ID.owner, e, { number: `${P + 50}`, name: 'One', parent: ded.id, tag: 'charitable' });
     const two = await ins(ID.owner, e, { number: `${P + 100}`, name: 'Two', parent: ded.id, tag: 'charitable' });
     const x = await fail(upd(ID.owner, `UPDATE public.ledger_account SET name = 'one' WHERE id = $1`, [two]));
-    expect([x.code, x.constraint]).toEqual(['23505', 'ledger_account_category_name_key']);
+    expect([x.code, x.constraint]).toEqual(['23505', 'ledger_account_sibling_name_key']);
     await upd(ID.owner, `UPDATE public.ledger_account SET name = 'Three' WHERE id = $1`, [two]);
   });
   // P6: the same character class as draft_memo_text_check, NOT VALID (existing rows are not swept).
