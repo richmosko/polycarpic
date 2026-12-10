@@ -84,3 +84,7 @@ From POLY-210 (Principal's decisions, 2026-12-10; inventory §3 and §8):
 - **Feed start date.** A custodial account added by hand can be linked to a feed later. At linking the manager picks a start date; rows the feed delivers from before it are kept but never offered for posting, so hand entries are not counted twice.
 - **Two feeds on one custodial account** are refused.
 - **Loan and mortgage custodial types.** Until they exist, a loan is added by hand as a plain liability under POLY-210.
+
+### @team-lead — 2026-12-10
+
+Principal, 2026-12-10: the loan and mortgage custodial types noted above are to be built before the production launch.

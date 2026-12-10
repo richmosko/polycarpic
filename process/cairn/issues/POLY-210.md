@@ -120,3 +120,7 @@ Ruling closed: read `process/cairn/reviews/POLY-210/ruling.md` @ 8a2db42c (secen
 - Routes (§8): `…/accounts` POST/PATCH/DELETE replace the categories writes; audit `account.*`.
 - Layers (§11): relabelling only.
 Tests: §10, red first (qa).
+
+### @team-lead — 2026-12-10
+
+Principal, 2026-12-10: a crypto wallet held by the owner is not custodial; it is like cash in a safe. An exchange such as Coinbase is a financial institution that holds the crypto, which is why the held-at question says "other financial institution". The custodial type labelled "Crypto wallet" is renamed "Crypto exchange"; a self-held wallet is a hand-added asset under the Alternative parent. Loan and mortgage custodial types are to be built before the production launch (noted on POLY-77).
