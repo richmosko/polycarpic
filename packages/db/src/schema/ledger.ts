@@ -104,6 +104,8 @@ export const ledgerAccount = pgTable(
     unique('ledger_account_entity_id_number_key').on(t.entityId, t.number),
     foreignKey({ name: 'ledger_account_parent_fk', columns: [t.entityId, t.parentId], foreignColumns: [t.entityId, t.id] }),
     check('ledger_account_number_check', sql`char_length(${t.number}) BETWEEN 1 AND 20`),
+    // POLY-65: the chart's number form, 1000 to 7999 with -NNN suffixes (0050; the length check above stays as the outer bound).
+    check('ledger_account_number_form_check', sql`${t.number} ~ '^[1-7][0-9]{3}(-[0-9]{3})*$'`),
     check('ledger_account_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 120`),
     check('ledger_account_class_check', sql`${t.class} IN ('asset','liability','equity','income','expense')`),
     check('ledger_account_normal_side_check', sql`${t.normalSide} IN ('debit','credit')`),

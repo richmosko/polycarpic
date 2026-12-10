@@ -575,7 +575,7 @@ BEGIN
     parent_id = (SELECT r.id FROM public.ledger_account r WHERE r.entity_id = a.entity_id AND r.system_key = 'living_expense')
    WHERE a.system_key = 'legacy_expenses' AND a.parent_id IS NULL;
 
-  ALTER TABLE public.ledger_account ADD CONSTRAINT ledger_account_number_check2
+  ALTER TABLE public.ledger_account ADD CONSTRAINT ledger_account_number_form_check
     CHECK (number ~ '^[1-7][0-9]{3}(-[0-9]{3})*$') NOT VALID;
 
   -- S4: the postcondition, over every live entity. Each check raises with its own message.
@@ -613,7 +613,7 @@ BEGIN
   SELECT count(*) INTO v_n FROM jsonb_each_text(v_seq) AS b (entity_id, seq)
    WHERE NOT EXISTS (SELECT 1 FROM app.entity_write_seq s WHERE s.entity_id = b.entity_id::uuid AND s.seq > b.seq::bigint);
   IF v_n > 0 THEN RAISE EXCEPTION 'chart renumbering: the write sequence did not move for % live entities', v_n USING ERRCODE = 'P0001'; END IF;
-  ALTER TABLE public.ledger_account VALIDATE CONSTRAINT ledger_account_number_check2;
+  ALTER TABLE public.ledger_account VALIDATE CONSTRAINT ledger_account_number_form_check;
 END
 $mig$;--> statement-breakpoint
 ALTER TABLE public.ledger_account FORCE ROW LEVEL SECURITY;--> statement-breakpoint

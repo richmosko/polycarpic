@@ -2752,6 +2752,10 @@
           "name": "ledger_account_number_check",
           "value": "char_length(\"ledger_account\".\"number\") BETWEEN 1 AND 20"
         },
+        "ledger_account_number_form_check": {
+          "name": "ledger_account_number_form_check",
+          "value": "\"ledger_account\".\"number\" ~ '^[1-7][0-9]{3}(-[0-9]{3})*$'"
+        },
         "ledger_account_name_check": {
           "name": "ledger_account_name_check",
           "value": "char_length(\"ledger_account\".\"name\") BETWEEN 1 AND 120"

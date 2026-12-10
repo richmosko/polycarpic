@@ -104,20 +104,29 @@ export async function setBankCategory(tx: Tx, entityId: string, i: SetBankCatego
   const cur = current.rows[0];
   if (i.accountId === null) {
     if (!cur) return null;
-    if (i.mapVersion !== undefined && i.mapVersion !== cur.version) throw new BankCategoryStale();
+    // Addendum 7 (e): a save that does not name the version it read never overwrites an existing map.
+    if (i.mapVersion !== cur.version) throw new BankCategoryStale();
     await tx.execute(sql`DELETE FROM public.provider_category_map WHERE id = ${cur.id}::uuid AND entity_id = ${entityId}::uuid`);
     return null;
   }
   if (cur) {
-    if (i.mapVersion !== undefined && i.mapVersion !== cur.version) throw new BankCategoryStale();
+    if (i.mapVersion !== cur.version) throw new BankCategoryStale();
     if (cur.account_id === i.accountId.toLowerCase()) return { mapId: cur.id, mapVersion: cur.version };
     const res = await tx.execute<{ version: number }>(sql`
       UPDATE public.provider_category_map SET account_id = ${i.accountId}::uuid WHERE id = ${cur.id}::uuid AND entity_id = ${entityId}::uuid RETURNING version`);
     return { mapId: cur.id, mapVersion: res.rows[0]!.version };
   }
   if (i.mapVersion !== undefined) throw new BankCategoryStale();
-  const res = await tx.execute<{ id: string; version: number }>(sql`
-    INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id)
-    VALUES (${entityId}::uuid, ${i.provider}, ${i.providerCategory}, ${i.accountId}::uuid) RETURNING id, version`);
+  let res: { rows: { id: string; version: number }[] };
+  try {
+    res = await tx.execute<{ id: string; version: number }>(sql`
+      INSERT INTO public.provider_category_map (entity_id, provider, provider_category, account_id)
+      VALUES (${entityId}::uuid, ${i.provider}, ${i.providerCategory}, ${i.accountId}::uuid) RETURNING id, version`);
+  } catch (e) {
+    // Two first maps at once: the loser hit the pair's unique key, which Addendum 7 (e) answers as stale.
+    for (let c = e as { code?: unknown; constraint?: unknown; cause?: unknown } | undefined, d = 0; c && typeof c === 'object' && d < 5; c = c.cause as typeof c, d++)
+      if (c.code === '23505' && c.constraint === 'provider_category_map_entity_provider_category_key') throw new BankCategoryStale();
+    throw e;
+  }
   return { mapId: res.rows[0]!.id, mapVersion: res.rows[0]!.version };
 }

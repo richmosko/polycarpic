@@ -68,7 +68,8 @@ export interface ProviderCategoryItem {
   providerCategory: string;
   /** Unposted rows that carry the pair. */
   waiting: number;
-  map: { mapId: string; mapVersion: number; account: ProviderCategoryAccount } | null;
+  /** `account` is null when the mapped account is no longer in the tree. */
+  map: { mapId: string; mapVersion: number; account: ProviderCategoryAccount | null } | null;
 }
 
 export interface ProviderCategoryList {
