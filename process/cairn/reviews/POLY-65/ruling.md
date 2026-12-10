@@ -382,3 +382,52 @@ The `added` toast example and that sentence need ux's correction. The data is no
 7. **`canParent`** is true for the four group roots and for postable categories, and false for everything else (`4100`, `4200`, `7990`, non-categories). This corrects the walk table above, which said "false when `system_key` is set" and so would have excluded the roots. `bad_parent` remains the server's refusal.
 
 **Open until the lead names it:** point 11, one-click Post on a row suggested by the bank's category (with seceng).
+
+## Addendum 4: the card's blocked reason, and the DTO shapes frontend builds to
+
+This consolidates point 2 of Addendum 3, continued, and replaces it where the two differ.
+
+**(A) `card_account_missing`** (gate G5) means a row whose custodial is a `credit_card` with no liability account, or more than one.
+- **Computed** in `blockedOf` (`packages/posting/src/list.ts:39–42`): `accountType === 'credit_card' && leg === null` → `card_account_missing`.
+  - `leg` comes from `lockedLegAccounts` (`packages/ledger/src/reads.ts:73–86`, the liability count at l.79–81).
+  - A tax authority and a crypto wallet stay `unsupported_account`: they have no bank line by design, not a missing one.
+  - `unmapped_account` stays for a row with no custodial.
+  - `Blocked` (`checks.ts:63`) and `CHECK_CODES` gain the code.
+  - The G5 evaluator (`checks.ts:256–260`) takes each row's `blocked` in place of `mapped: boolean`, so `list.ts:151` and `write.ts:129` pass `blocked`.
+- **DB.** `app.check_import_entry` (0040 l.43–52) splits its raise. A missing custodial stays `raw transaction % has no custodial account`. A card with ≠1 liability account becomes 23514 `raw transaction % has no card account`. `errors.ts:41` maps each to its own code.
+- **Test row (§10.5).** A card custodial with its liability account removed (fixture as owner), or a second one planted by the owner with the index dropped in the fixture:
+  - the list shows `blocked: 'card_account_missing'`;
+  - a post is refused G5 `card_account_missing` by the server, and 23514 `has no card account` by the database when the app check is bypassed;
+  - a draft save on that row succeeds;
+  - an unlinked account still answers `unmapped_account`.
+
+**(B) DTO shapes.**
+- **Browser-safe types.** They live in a new subpath, `@poly/ledger/categories`, which holds types and pure helpers only, with no `@poly/db` import. Add it to `layers.json` `ledger.subpaths` and to `web.allow`. The posting types stay in `@poly/posting/checks`.
+- **`CategoryList`:**
+  ```
+  { groups: { key: 'income'|'investment_expense'|'deductible_expense'|'living_expense'; id; number; name;
+               accounts: { id; number; name; parentId; taxTag: string|null; postable: boolean;
+                           canParent: boolean; canRename: boolean; depth: 1|2|3… }[] }[];
+    tags: { code: string; chartGroup: string }[];
+    canEdit: boolean }
+  ```
+  - `accounts` are flat per group, in number order, with `parentId` giving the tree.
+  - The group root itself is the group's `id`, `number` and `name`, not a row.
+- **POST and PATCH categories.**
+  - Success: `201 { id, number }` and `200 { id }`.
+  - Refusals: `{ code }`, with `invalid` 400, `not_found` 404, `duplicate` 409, `bad_parent` 422, `bad_tag` 422, `bad_name` 422 and `range_full` 422.
+  - These are added to `STATUS` in `apps/web/src/lib/api/posting.ts` or to a sibling for ledger routes.
+- **`GET provider-categories`:**
+  ```
+  { items: { provider; providerCategory; waiting: number;
+             map: { mapId; mapVersion; account: { id; number; path; taxTag } } | null }[]; canEdit: boolean }
+  ```
+- **`PUT provider-categories`.** The request is `{ provider, providerCategory, accountId: string|null, mapVersion?: number }`. The answer is `200 { mapId, mapVersion }`, or `200 {}` on clear. A version mismatch is `409 { code: 'stale' }`.
+- **Drafts.** Addendum 3's `suggestion` and `bank` names are withdrawn: `ReviewRow.bank` already exists (`checks.ts:99`). In their place:
+  - `Proposal` gains `{ kind: 'provider_category'; mapId; mapVersion; accountId; path; number; taxTag }`;
+  - `kind: 'rule'` gains `number` and `taxTag`;
+  - `ReviewRow` gains `bankCategory: { text: string; mapped: boolean } | null`, where null means the bank sent none;
+  - `PostableAccount` gains `number` (already present) and `taxTag`.
+
+  The post basis for a bank-suggested row is S27's `{ kind: 'provider_category', mapId, mapVersion, accountId }`.
+- **`PostedRow.lines`** and the entry popover's lines gain `number` and `taxTag`.
