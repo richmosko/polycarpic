@@ -83,3 +83,7 @@ From POLY-210 (design hand-off Q4): no screen lists or deletes rules, so an acco
 ### @team-lead — 2026-12-10
 
 From POLY-210 (seceng, 2026-12-10): fault injection found two row-level-security policies whose weakening no test turned red, because a trigger refuses first (`ledger_account_journal_delete`, and `ledger_account_insert` from 0034). POLY-210 adds one exact `pg_policies` pin over every policy on `ledger_account` and the three journal tables. Extend the same whole-table pin to every table under row-level security in `public`, each shown red on a weakened policy.
+
+### @team-lead — 2026-12-10
+
+From POLY-210 (seceng, 2026-12-10, optional hardening): `suggestAccount` (`packages/posting/src/rules.ts`) takes the first bank-category map that matches and only then checks that its account takes postings. No foreign map can be loaded today (`categoryMapsOf` filters on the entity, with row-level security underneath), but if one ever were, it would hide the entity's own mapping. Filter on the postable set inside the find, in both places that decide the order (`rules.ts` and `list.ts`), with a unit test.
