@@ -684,7 +684,6 @@
                 "properties": {
                   "name": {
                     "maxLength": 400,
-                    "minLength": 1,
                     "type": "string"
                   },
                   "parentId": {
@@ -1215,7 +1214,6 @@
                 "properties": {
                   "name": {
                     "maxLength": 400,
-                    "minLength": 1,
                     "type": "string"
                   }
                 },
@@ -3619,13 +3617,13 @@
                   "institution": {
                     "maxLength": 80,
                     "minLength": 1,
-                    "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
+                    "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*$",
                     "type": "string"
                   },
                   "name": {
                     "maxLength": 80,
                     "minLength": 1,
-                    "pattern": "^[^\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]*$",
+                    "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*$",
                     "type": "string"
                   },
                   "numberLast4": {
