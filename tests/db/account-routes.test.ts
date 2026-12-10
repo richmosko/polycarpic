@@ -232,8 +232,7 @@ describe('a manager of both entities cannot reach one entity\'s account through 
     const answers = [await send(w, 'manager', 'PATCH', `/accounts/${theirs}`, { name: 'x' }), await send(w, 'manager', 'PATCH', `/accounts/${theirs}`, { inactive: true }), await send(w, 'manager', 'DELETE', `/accounts/${theirs}`)];
     for (const a of answers) expect(refusal(a)).toEqual(NOT_FOUND);
     const child = await add(w, 'manager', theirs, 'Sneaky');
-    expect([child.status, child.body.code]).not.toEqual([201, undefined]);
-    expect(child.status).toBeGreaterThanOrEqual(400);
+    expect(refusal(child)).toEqual(NOT_FOUND); // an unseen parent, exactly: not a created row, not a database error
     expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE id = '${theirs}' AND name = 'Theirs' AND inactive_at IS NULL`)).toBe(1);
     expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE entity_id = '${w.e}' AND name = 'Sneaky'`)).toBe(0);
   });
