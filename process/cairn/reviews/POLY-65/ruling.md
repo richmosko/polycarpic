@@ -304,3 +304,55 @@ This closes the lead's call (a) in the database, not only in the app.
     - `category.created`: `{ account_id, parent_id, tax_tag }`;
     - `category.renamed`: `{ account_id }`.
 - **The rest of the conditions (S1–S23)** bind the build as written: migration atomicity and the FORCE window, the widened postcondition, the definer allowlist, the grants table, 404 answers, and the permission-matrix probe rewrite. Their tests join §10.
+
+## Addendum 3: the screen-to-route walk (design @ 038fbcbf, fdaa0df4), the guards, and qa's single test list
+
+This is the last addendum. Any later change goes through the lead.
+
+**Pages.** Every page loads through `+page.server.ts`, because `@poly/posting` is server-only (`layers.json` → `serverOnly`).
+- `/general-ledger` becomes the subnav shell. Its Ledger item keeps today's EmptyState until the General Ledger screens issue lands.
+- `/general-ledger/categories` holds Categories; `/general-ledger/bank-categories` holds Bank categories.
+
+| Drawn state | Route and data source |
+|---|---|
+| `loading`, `list`, `empty` (bare groups), `viewer`, `empty-viewer`, `tax-treatments` | `GET …/categories` → `CategoryList`. Each account gains `group` (the root's `system_key`), `canParent` and `canRename` (both false when `system_key` is set). `tags[]` gives each tag's `chartGroup`. The glosses are ux text keyed by tag code. |
+| `add`, `add-under`, `add-income`, `add-tag`, `add-parent-search`, `add-parent-none` | `CategoryList` with no extra call. The Under picker lists `canParent` rows. The tags offered are those whose `chartGroup` equals the chosen parent's `group`. The search runs on the client. |
+| `add-saving`, `added`, `add-duplicate`, `add-refused`, `add-name-missing` | `POST …/categories`. `added` names the returned `number`. `add-duplicate` is the 23505 → `duplicate` refusal of Addendum 1. `add-refused` covers `range_full`, `bad_parent`, `bad_tag` and a 404. `add-name-missing` is the client-side check, with `bad_name` from the server as its fallback. |
+| `rename`, `rename-duplicate` | `PATCH …/categories/{accountId}`, with the same `duplicate` mapping. |
+| `bank`, `bank-viewer`, `bank-empty`, `bank-map`, `bank-saved` | `GET` and `PUT …/provider-categories`. **This replaces §8's GET:** it lists every distinct `(provider, providerCategory)` across all of the entity's raw rows, not only unposted ones, with `waiting` (the unposted count), plus the mapped account's `{ id, number, path, taxTag }`, `mapId` and `version`. Viewers get the same fields, so they need no account list. A full scan per entity is (unmeasured) acceptable at single-household scale; qa times it on the persona-1 fixture. |
+| import-review `#sources`, `#suggest-bank`, `#suggest-none` | `GET …/drafts`. `suggestion` gains `{ accountId, number, path, taxTag, source, ruleId?, rulePayee? }`. Each row also carries `bank: { providerCategory, mapped: boolean } \| null`. `mapped: false` is "not mapped"; a null `bank` is "the bank sent none". A mapped account that is not postable counts as not mapped. |
+| `#account-search` | The existing manager `accounts` list from `postableAccounts`, with `number` and `taxTag` added to `PostableAccount`. |
+| `#blocked-card` | Existing: `blocked: 'unmapped_account'` (`list.ts:41`, `checks.ts:258`). Saving a draft on a blocked row is allowed; qa asserts it, and I have not checked it. |
+| `#posted-tab`, `#entry-popover` | `EntrySummary` lines gain `number` and `taxTag` (§8). A null `taxTag` is "not a category" (Suspense, a transfer leg). A split's treatments are read from its lines. |
+
+**One point for the lead.** The design text says that a new category gets "the next free number in its group in steps of ten (7910 after 7900)". Addendum 2 governs:
+- level 1: the next multiple of 50;
+- under a level-1 parent `P`: the next number above its highest child (`7901` under `7900`);
+- deeper: `P-NNN`.
+
+The `added` toast example and that sentence need ux's correction. The data is not affected.
+
+**Standing guards this design trips**, each found by grep at 038fbcbf:
+- `tests/db/locked-routes.test.ts` enumerates every page and every `api/v1/entities/[id]` route. The two pages and the four new handlers join its sweep automatically and must answer the per-entity lock as the others do.
+- `layers.json`:
+  - `ledger` may not import `posting`, so category CRUD and `CategoryList` live in `packages/ledger`;
+  - `provider_category_map` and `suggestAccount` live in `packages/posting`;
+  - `text.ts` moving to `import` is allowed (posting allows import).
+- `layers.json` `journalSql`: only `packages/ledger` touches journal tables. The `EntrySummary` additions stay there.
+- `packages/db/sql/definers.json` gains `apply_chart_template` (S20) and the definer `journal_line_12_postable` function. `tests/layers/revoked-names.test.ts`-style pins update with them.
+- `packages/ledger/export/lists.json` and its catalog-derived test cover `provider_category_map`, the dropped `needs_category`, and the new columns `system_key` and `provider_category`.
+- `packages/tenancy/permission-matrix.json`: the probes at l.172 and l.326 are rewritten (S23), and the new rows are added.
+- `tests/ci/db-areas.test.ts`: every new `tests/db` file gets a `DB_AREAS` entry.
+- Not a guard but stale after the move: `infra/ci/check-bidi.mjs` keeps its own list; whether it scans `packages/import/src/text.ts`'s regex has not been checked.
+
+**qa's single test list = §10 as amended by Addenda 1 and 2, plus every test line of S1–S26 (`security-conditions.md` @ 60be8081), keyed by S-number.** Where they meet:
+
+| §10 item | Changed by |
+|---|---|
+| §10.1 (migration) | S1 atomic rollback; S2 FORCE planted red; S3 guard over all rows; S4 the four widened postcondition checks, each triggered; S5 the export taken through the real route |
+| §10.2 (seed) | S6 child-before-parent template and an invisible parent; S20 definer EXECUTE list and unknown key; S26 depth and seeded order |
+| §10.3 (numbering) | S25 the number-form refusals and passing cases |
+| §10.4 (shape) | S7 `prosecdef = false` pin, 42501 text; S8 `parent_id` revoke on root, group, `system_key` row and category; S9 `system_key` column grants; S10 the index name in the message; S11 the name CHECK and `custodialText` |
+| §10.5 (postable) | S12 every excluded account at the DB, plus the five admitted ones; S24 the reversal and replacement tests and the trigger catalog pins |
+| §10.6 (provider category) | S14 code-point parity, and every cleaned character through ingest; S16 the payload canary stays green; S17 text-only rendering and no log line |
+| §10.8 (routes) | S19 cap 500 and `mapId`; S21 exact payload keys and the canary absent from `audit_event`; S22 404, strict zod and rate limit; S23 matrix probes |
