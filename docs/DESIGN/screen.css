@@ -3157,6 +3157,7 @@ ol.backup-codes { margin-top: 0; }
 .bank-map .combo-pop { top: calc(38px + 4px); left: auto; width: max(100%, 380px); }
 .bank-stale { display: inline-flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 12px; }
 .bank-stale .icon { flex: none; margin-top: 2px; }
+.bank-name { overflow-wrap: anywhere; }
 .bank-failed { margin: 0; font-size: 12px; }
 .bank-saved { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--positive); }
 .bank-foot { margin: 12px 0 0; max-width: 680px; }
