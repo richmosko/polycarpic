@@ -1,7 +1,7 @@
 ---
 id: POLY-210e
 title: Build: guard, routes, layers
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-210
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-210/**, process/cairn/issues/POLY-210.md, pnp
 stage: execute
 estimate.cost_usd: "30.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "7.5202"
+actual.tokens: 49057703
+actual.gate_cycles: 5
+actual.wall_clock: 494
+ratio: "0.25"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-10

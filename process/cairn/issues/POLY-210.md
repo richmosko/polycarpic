@@ -128,3 +128,7 @@ Principal, 2026-12-10: a crypto wallet held by the owner is not custodial; it is
 ### @team-lead — 2026-12-10
 
 PR opened: https://github.com/richmosko/polycarpic/pull/218. Final gate green on 823fa16d (db 4121/0/1, e2e 363/0/0); architect approve, seceng pass, design sign-off. Awaiting CI and the Principal's word to merge.
+
+### @team-lead — 2026-12-10
+
+The Principal's decision, 2026-12-10: PR #218's CI `db` job was cancelled at its 15-minute cap (no test failed). Raise the cap to 25 minutes in this PR; splitting the job is filed on POLY-187. The lead's miss: the local suite time was not read against POLY-65's CI time (14:32) before the PR opened.

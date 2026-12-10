@@ -1,7 +1,7 @@
 ---
 id: POLY-210b
 title: Plan: seceng conditions and reviews
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-210
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-210/**, process/cairn/issues/POLY-210.md, doc
 stage: plan
 estimate.cost_usd: "18.00"
 estimate.gate_cycles: 3
-labels: []
+actual.cost_usd: "7.1874"
+actual.tokens: 18425559
+actual.gate_cycles: 5
+actual.wall_clock: 497
+ratio: "0.40"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-10

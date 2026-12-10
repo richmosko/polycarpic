@@ -1,7 +1,7 @@
 ---
 id: POLY-210g
 title: Validate: red tests and gate
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-210
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [process/cairn/reviews/POLY-210/**, process/cairn/issues/POLY-210.md, pnp
 stage: execute
 estimate.cost_usd: "25.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "17.4537"
+actual.tokens: 109145876
+actual.gate_cycles: 9
+actual.wall_clock: 531
+ratio: "0.70"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-10
