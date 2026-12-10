@@ -50,7 +50,6 @@ test.describe('a manager adds an account anywhere', () => {
     const d = SEL.dialog(page);
     await expect(d.getByRole('radio', { name: /^Yes/ })).toBeChecked();
     await d.getByRole('radio', { name: /^No/ }).check();
-    await d.getByRole('button', { name: /^continue$/i }).click();
     const NAME = `Cash in the safe ${tag()}`;
     await d.getByLabel(/^name/i).fill(NAME);
     await expect(d.getByText('Counts in Allocation as Cash and cash equivalents.')).toBeVisible();
@@ -66,7 +65,6 @@ test.describe('a manager adds an account anywhere', () => {
     await addUnder(page, /^Add an account under 1000 /).click();
     const d = SEL.dialog(page);
     await d.getByRole('radio', { name: /^No/ }).check();
-    await d.getByRole('button', { name: /^continue$/i }).click();
     await d.getByLabel(/^name/i).fill(`Boat ${tag()}`);
     await expect(d.getByText('Outside Allocation, which shows cash and investments only. A home, a vehicle or money owed to you goes here.')).toBeVisible();
     await expect(d.getByText(/tax treatment/i)).toHaveCount(0);
@@ -80,7 +78,6 @@ test.describe('a manager adds an account anywhere', () => {
     const d = SEL.dialog(page);
     await expect(d.getByText('A card from an issuer is Yes, even if you will enter it by hand.')).toBeVisible();
     await d.getByRole('radio', { name: /^No/ }).check();
-    await d.getByRole('button', { name: /^continue$/i }).click();
     await d.getByLabel(/^name/i).fill(`Car loan ${tag()}`);
     await expect(d.getByText('Money owed: a loan, a mortgage or a bill to pay.')).toBeVisible();
     await d.getByRole('button', { name: /^add account$/i }).click();
@@ -94,7 +91,6 @@ test.describe('a manager adds an account anywhere', () => {
     const d = SEL.dialog(page);
     await expect(d.getByRole('radio', { name: /^Yes/ })).toBeChecked();
     await d.getByRole('radio', { name: /^No/ }).check();
-    await d.getByRole('button', { name: /^continue$/i }).click();
     await d.getByLabel(/^name/i).fill(`Store card ${tag()}`);
     await d.getByRole('button', { name: /^add account$/i }).click();
     await expect.poll(() => posts).toEqual([201]);
@@ -108,7 +104,7 @@ test.describe('a manager adds an account anywhere', () => {
     await d.getByRole('button', { name: /^continue$/i }).click();
     await expect(d.getByRole('heading', { name: /new custodial account/i })).toBeVisible();
     const types = await d.getByLabel(/^account type/i).locator('option').allTextContents();
-    expect(types.map((t) => t.trim()).filter(Boolean).sort()).toEqual(['Brokerage', 'Checking', 'Savings']);
+    expect(types.map((t) => t.trim()).filter((t) => t && !/^choose a type$/i.test(t)).sort()).toEqual(['Brokerage', 'Checking', 'Savings']);
   });
   test('Yes under Alternative offers only a crypto exchange; the page button offers every type but Tax authority  [red if: tax authority is offered on the Chart]', async ({ page }) => {
     await open(page, ids().accounts);
@@ -117,7 +113,7 @@ test.describe('a manager adds an account anywhere', () => {
     await expect(d.getByText('A crypto wallet you hold yourself is No; an exchange such as Coinbase is Yes.')).toBeVisible();
     await d.getByRole('radio', { name: /^Yes/ }).check();
     await d.getByRole('button', { name: /^continue$/i }).click();
-    expect((await d.getByLabel(/^account type/i).locator('option').allTextContents()).map((t) => t.trim()).filter(Boolean)).toEqual(['Crypto exchange']);
+    expect((await d.getByLabel(/^account type/i).locator('option').allTextContents()).map((t) => t.trim()).filter((t) => t && !/^choose a type$/i.test(t))).toEqual(['Crypto exchange']);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /^Add account$/ }).first().click();
     d = SEL.dialog(page);
@@ -135,7 +131,6 @@ test.describe('a manager adds an account anywhere', () => {
       await addUnder(page, /^Add an account under 1000 /).click();
       const d = SEL.dialog(page);
       await d.getByRole('radio', { name: /^No/ }).check();
-      await d.getByRole('button', { name: /^continue$/i }).click();
       await d.getByLabel(/^name/i).fill(expected === 201 ? NAME : NAME.toUpperCase());
       await d.getByRole('button', { name: /^add account$/i }).click();
       await expect.poll(() => posts).toEqual([expected]);
@@ -150,7 +145,6 @@ test.describe('a manager adds an account anywhere', () => {
     await addUnder(page, /^Add an account under 1000 /).click();
     const d = SEL.dialog(page);
     await d.getByRole('radio', { name: /^No/ }).check();
-    await d.getByRole('button', { name: /^continue$/i }).click();
     await d.getByRole('button', { name: /^add account$/i }).click();
     await expect(d.getByText('Enter a name for the account.')).toBeVisible();
   });
@@ -162,7 +156,6 @@ test.describe('make inactive, make active, remove', () => {
     await addUnder(page, parent).click();
     const d = SEL.dialog(page);
     await d.getByRole('radio', { name: /^No/ }).check();
-    await d.getByRole('button', { name: /^continue$/i }).click();
     await d.getByLabel(/^name/i).fill(name);
     await d.getByRole('button', { name: /^add account$/i }).click();
     await expect(SEL.table(page).getByText(name, { exact: true })).toBeVisible();
@@ -180,8 +173,8 @@ test.describe('make inactive, make active, remove', () => {
     await expect(d.getByText('An inactive account stays in the chart, its register, reports and exports, with its past entries unchanged.', { exact: false })).toBeVisible();
     await d.getByRole('button', { name: /^make inactive$/i }).click();
     await expect.poll(() => patches).toEqual([200]);
-    await expect(SEL.toast(page)).toContainText(new RegExp(`^1000-\\d{3} ${NAME} is inactive\\. It's out of the account lists and takes no new entries\\.$`));
-    await expect(SEL.table(page).getByRole('row', { name: new RegExp(NAME) }).getByText('Inactive', { exact: true })).toBeVisible();
+    await expect(SEL.toast(page)).toContainText(new RegExp(`^1000-\\d{3} ${NAME} is inactive\\. It[’']s out of the account lists and takes no new entries\\.$`));
+    await expect(SEL.table(page).getByRole('row', { name: new RegExp(NAME) }).getByText(/^Inactive\b/).first()).toBeVisible();
     await page.getByRole('button', { name: new RegExp(`^Actions for 1000-\\d{3} ${NAME}`) }).click();
     await page.getByRole('menuitem', { name: /^make active$/i }).click();
     await expect.poll(() => patches).toEqual([200, 200]);
@@ -242,8 +235,8 @@ test.describe('Custodial Accounts keeps every type', () => {
   test('the New custodial account dialog on its own page still offers all six types, Tax authority included  [red if: the types prop narrows the default]', async ({ page }) => {
     await page.goto(`${base}/custodial-accounts?entity=${ids().accounts}`);
     await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: /new custodial account|add account/i }).first().click();
-    const types = (await SEL.dialog(page).getByLabel(/^account type/i).locator('option').allTextContents()).map((t) => t.trim()).filter(Boolean);
+    await page.getByRole('button', { name: /^new account$/i }).first().click();
+    const types = (await SEL.dialog(page).getByLabel(/^account type/i).locator('option').allTextContents()).map((t) => t.trim()).filter((t) => t && !/^choose a type$/i.test(t));
     expect(types.length).toBe(6);
     expect(types.join('|')).toMatch(/tax authority/i);
   });

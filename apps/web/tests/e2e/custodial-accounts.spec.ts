@@ -97,8 +97,8 @@ for (const who of ['owner', 'viewer'] as const) {
       await open(page, ids().full);
       await page.getByRole('radio', { name: 'Account type' }).or(page.getByRole('button', { name: 'Account type' })).first().click();
       await expect(page.getByRole('heading', { level: 2, name: /^Checking/ })).toBeVisible();
-      const types = (await page.getByRole('heading', { level: 2 }).allTextContents()).map((h) => h.trim().split(/\s+\d/)[0]).filter((h) => /^(Checking|Savings|Brokerage|Crypto wallets|Credit cards)$/.test(h!));
-      expect(types).toEqual(['Checking', 'Brokerage', 'Crypto wallets', 'Credit cards']);
+      const types = (await page.getByRole('heading', { level: 2 }).allTextContents()).map((h) => h.trim().split(/\s+\d/)[0]).filter((h) => /^(Checking|Savings|Brokerage|Crypto exchanges|Credit cards)$/.test(h!));
+      expect(types).toEqual(['Checking', 'Brokerage', 'Crypto exchanges', 'Credit cards']);
       const cookie = (await page.context().cookies()).find((c) => c.name === 'custodial:group');
       expect(cookie?.value).toBe('type');
       expect(cookie?.path).toBe('/');
