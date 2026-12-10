@@ -56,3 +56,9 @@ Feature started. Branch: `feature/poly-210-manual-accounts-anywhere`. First stag
 ### @team-lead — 2026-12-10
 
 Principal's decision, 2026-12-10 (inventory Q1): manual journal entries are not built in POLY-210. They get their own Full loop straight after POLY-210, ahead of POLY-63. POLY-210 ships hand-added accounts that stay at zero until that loop lands; the lead files the issue with the other filed-not-built items.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q2): remove an account only when nothing has ever used it; make inactive only at a zero balance for balance-sheet accounts (assets, liabilities, equity); an income or expense category may be made inactive at any time. The category exception is the lead's refinement of the architect's option (b); the architect confirms it in the ruling.
+
+The Principal asked whether a closing-entries process would zero the income and expense accounts anyway. ARCH describes no closing entries to equity: "period close" (§4.5, POLY-113) is the tax true-up, and §3.2 l.611 leaves period locking as a later seam. The architect states in the ruling how the year's income and expense reach equity (computed on read, or posted), so the inactive rule is written against the actual design.
