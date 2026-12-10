@@ -463,3 +463,42 @@ This replaces §4's `poly_app` bullet. `ledger_account_30_shape` admits exactly 
      - an expense with a custodial;
      - an other asset carrying a tax tag;
      - an other asset under `1500` (Cash in Transit).
+
+## Addendum 7: the Chart of accounts tab and the Rules page (Principal's decision 11)
+
+**(a) The read is `ChartTree`.** It replaces `CategoryList` (§8, Addendum 3, Addendum 4 (B)). It is ARCH §2.4's DTO, built now without balances.
+- **Route:** `GET /api/v1/entities/{id}/chart`, viewer and up. A non-member or an unknown entity gets 404 `not_found`.
+- **Shape:**
+  ```
+  ChartTree = { accounts: ChartRow[]; tags: { code; chartGroup }[]; canEdit: boolean }
+  ChartRow  = { id; number; name; parentId: string|null; depth; class: 'asset'|'liability'|'equity'|'income'|'expense';
+                group: 'income'|'investment_expense'|'deductible_expense'|'living_expense'|null;
+                taxTag: string|null; natureClass: string|null;
+                custodial: { id; name; institution; accountType; numberLast4: string|null } | null;
+                postable: boolean; canParent: boolean; canRename: boolean }
+  ```
+- **Rows:**
+  - `accounts` holds every account of the entity, roots included, flat and in number order, which is tree order. `parentId` gives the tree. The seven roots (1000–7000) are rows.
+  - `group` is set only on rows under the four category groups.
+  - `custodial` is the custodial marker.
+- **Edit flags:** `canParent` and `canRename` are false on every row that is not a category or a group root. Rows of class asset, liability and equity are read-only in this tab.
+- **Balances later.** The General Ledger screens issue adds `balance` (and the register link, keyed by `id`) to `ChartRow` without replacing anything.
+- **Code:** `chartTree(tx, entityId)` lives in `packages/ledger`. Types go in the browser-safe subpath `@poly/ledger/chart`, which replaces Addendum 4's `@poly/ledger/categories`.
+
+**(b) Routes.**
+- **Writes are unchanged:** `POST …/categories` and `PATCH …/categories/{accountId}` (§8, Addendum 4); `GET` and `PUT …/provider-categories` (Addendum 4).
+- **Pages:**
+  - `/general-ledger` holds a tab row with Chart of accounts only, the default; the URL hash carries the tab, per ARCH §2.4.
+  - `/transactions/rules` holds the Rules page. Bank categories is its first section, and POLY-197 adds the rule list below it.
+  - Both pages load through `+page.server.ts`.
+
+**(c) What changes in the earlier walk.**
+- Withdrawn: Addendum 1 (c)'s subnav shell, and Addendum 3's pages `/general-ledger/categories` and `/general-ledger/bank-categories`.
+- Addendum 3's Categories state rows now read `ChartTree`; its Bank categories state rows are served on `/transactions/rules`.
+- Addendum 4 (B)'s `CategoryList` and its subpath are replaced by (a). Everything else in Addendum 4 stands.
+- `locked-routes.test.ts` sweeps `/transactions/rules` and `…/chart` automatically.
+- The state walk for the redrawn screens follows when the design sha lands.
+
+**(d) Tests (§10.8).**
+- `…/chart`: the role matrix; one row per account, in number order; the custodial marker on every row of a custodial account and on no other row; the flags false on every row outside the four groups.
+- A viewer's `ChartTree` holds no field a viewer could not already read (`ledger_account`, and `custodial_account` without its key columns).
