@@ -89,3 +89,13 @@ Principal's decision, 2026-12-10 (inventory Q7): a hand-added account's name is 
 Principal's decision, 2026-12-10 (inventory Q8): the Chart's "Add account" is available everywhere and can create a custodial account too, in this form. Its first question is whether the account is held at a bank, brokerage or card issuer. Yes opens the existing custodial create dialog (the same component and the same route; the type places the ledger accounts). No lets the manager pick the parent and name the account. Adding from under Cash or the cards parent preselects yes, with no still available (cash on hand). One creation path for custodial accounts remains underneath. The form is the lead's, read from `apps/web/src/lib/custodial/NewAccountDialog.svelte` and `packages/ledger/src/custodial.ts`; the designer and the architect test it in the design and the ruling.
 
 All eight inventory questions are now decided.
+
+### @team-lead — 2026-12-10
+
+Staging read-back of POLY-65's migration, 2026-12-10 17:05Z, by the lead over SSH with the Principal's go-ahead, read-only (`default_transaction_read_only=on`).
+- Deploy log: 7a437711 (PR #216) `migrated` 09:21Z and `healthy` 09:22Z; 66725324 (PR #217) healthy 11:11Z. `polycarpic-ops status`: GREEN, ledger "4 entities verified".
+- `drizzle.__drizzle_migrations`: 51 rows; the tree holds 51 files.
+- `ledger_account`: 290 rows over 4 entities; 285 numbers are four digits and 5 are four digits with a sub-number (the custodial sub-accounts); none in the old form. 221 accounts carry a tax tag; `tax_tag` holds 20 rows.
+- seceng's query (untagged children of `legacy_expenses`): 0. The architect's recursive query (untagged, non-system, non-custodial rows under any category group or `legacy_expenses`; inventory §10.3): 0.
+- Limit of this check: staging holds 0 journal entries and 0 lines, so the renumbering ran over accounts only; "posted lines survive the renumber" rests on the tests, not on staging. 60 raw rows are unposted and none carries a bank category (they were imported before POLY-65).
+The condition for starting the ruling is met.

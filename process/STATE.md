@@ -15,9 +15,9 @@
 
 A feature = one cairn issue = one PR = one Implement→Validate loop. Exists only during Implement phase. This is a pointer — the issue file (`process/cairn/issues/<ID>.md`) is the record.
 
-**POLY-210 (Manual accounts anywhere)** — milestone `POLY-M2`, branch `feature/poly-210-manual-accounts-anywhere`, started 2026-12-10, Full tier (architect, seceng). Goal: a manager adds an account by hand anywhere in the chart, the interim three-shape guard is replaced by one that protects integrity only, and ARCH takes the eight-layer order. Status: In Progress (inventory; the ruling waits for the staging read-back of POLY-65's migration).
+**POLY-210 (Manual accounts anywhere)** — milestone `POLY-M2`, branch `feature/poly-210-manual-accounts-anywhere`, started 2026-12-10, Full tier (architect, seceng). Goal: a manager adds an account by hand anywhere in the chart, the interim three-shape guard is replaced by one that protects integrity only, and ARCH takes the eight-layer order. Status: In Progress (design and ruling; the Principal's eight decisions are on the issue).
 
-- **Last merged:** POLY-65 (Transaction categorization + tax-treatment tagging) merged 2026-12-10 via PR [#216](https://github.com/richmosko/polycarpic/pull/216) — ARCH 1.54.0, SECURITY 1.47.0, migrations 0049 and 0050; follow-ups recorded via PR [#217](https://github.com/richmosko/polycarpic/pull/217); staging not yet read back.
+- **Last merged:** POLY-65 (Transaction categorization + tax-treatment tagging) merged 2026-12-10 via PR [#216](https://github.com/richmosko/polycarpic/pull/216) — ARCH 1.54.0, SECURITY 1.47.0, migrations 0049 and 0050; follow-ups recorded via PR [#217](https://github.com/richmosko/polycarpic/pull/217); read back on staging 2026-12-10 (66725324, 51 migrations; detail on POLY-210).
 
 - **Before that:** POLY-192 (Custodial account create control) merged 2026-12-10 via PR [#214](https://github.com/richmosko/polycarpic/pull/214) — DESIGN 0.41.0, SECURITY 1.46.1 (R-41: warn, the Principal's decision); the staging page check for POLY-205 and POLY-194 passed on it 2026-12-10; follow-ups on POLY-204 and POLY-188.
 
