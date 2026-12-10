@@ -63,7 +63,7 @@ describe('POST …/accounts', () => {
   });
   it.each([
     ['bad_name: empty', { name: '' }, 422, 'bad_name'],
-    ['bad_name: a bidi override', { name: 'a‮b' }, 422, 'bad_name'],
+    ['bad_name: a bidi override', { name: 'a\u202eb' }, 422, 'bad_name'],
     ['bad_tag: a tag outside the groups (Q4)', { taxTag: 'charitable' }, 422, 'bad_tag'],
     ['invalid: parentId is not a uuid', { parentId: 'not-a-uuid' }, 400, 'invalid'],
     ['invalid: an unknown key (strict body)', { extra: 1 }, 400, 'invalid'],

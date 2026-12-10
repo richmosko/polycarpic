@@ -127,7 +127,7 @@ describe('refusals, one code each (ruling §8); each beside a passing case above
   it('bad_name: empty, 121 characters, a bidi override', async () => {
     const e = await ent();
     const p = acct(f.db, e, 'assets').id;
-    for (const n of ['', 'n'.repeat(121), 'a‮b']) expect(await codeOf(add(e, p, n)), JSON.stringify(n)).toBe('bad_name');
+    for (const n of ['', 'n'.repeat(121), 'a\u202eb']) expect(await codeOf(add(e, p, n)), JSON.stringify(n)).toBe('bad_name');
   });
 });
 
