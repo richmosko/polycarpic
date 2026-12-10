@@ -1,7 +1,7 @@
 ---
 id: POLY-210
 title: Manual accounts anywhere
-status: in-review
+status: done
 milestone: POLY-M2
 parent: null
 blocked_by: [POLY-65]
@@ -132,3 +132,7 @@ PR opened: https://github.com/richmosko/polycarpic/pull/218. Final gate green on
 ### @team-lead — 2026-12-10
 
 The Principal's decision, 2026-12-10: PR #218's CI `db` job was cancelled at its 15-minute cap (no test failed). Raise the cap to 25 minutes in this PR; splitting the job is filed on POLY-187. The lead's miss: the local suite time was not read against POLY-65's CI time (14:32) before the PR opened.
+
+### @team-lead — 2026-12-10
+
+Validate passed (architect approve, seceng pass, design sign-off; CI run 48642353397 green on 3c6d383d); merging via PR #218 on the Principal's word. Closing.
