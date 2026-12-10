@@ -52,24 +52,24 @@
       </div>
     {:else}
       <table class="w-full text-sm" data-testid="category-table">
-        <thead class="text-muted-foreground border-border border-b text-left text-xs">
+        <thead class="text-muted-foreground border-border border-b text-left text-xs max-md:sr-only">
           <tr><th scope="col" class="px-4 py-2 font-medium">Number</th><th scope="col" class="px-2 py-2 font-medium">Account</th><th scope="col" class="px-2 py-2 font-medium">Tax treatment</th><th scope="col" class="w-px px-4 py-2"><span class="sr-only">Actions</span></th></tr>
         </thead>
         <tbody>
           {#each rows as r (r.id)}
             {@const note = lock(r)}
-            <tr class="border-border border-b last:border-b-0 {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}">
-              <td class="text-muted-foreground px-4 py-2 font-mono">{r.number}</td>
-              <td class="px-2 py-2" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
+            <tr class="border-border border-b last:border-b-0 max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)_auto] max-md:items-start {r.parentId === null ? 'bg-muted/50 font-medium' : ''} {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''} {marked === r.id ? 'bg-[color-mix(in_srgb,var(--positive)_12%,var(--card))]' : ''}">
+              <td class="text-muted-foreground px-4 py-2 font-mono whitespace-nowrap max-md:px-3 max-md:col-start-1 max-md:row-start-1">{r.number}</td>
+              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-1" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
                 {r.name}
                 {#if r.custodial}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal"><Icon name="landmark" class="size-3" />{r.custodial.name}</span>{/if}
                 {#if note}<span class="text-muted-foreground ml-1 inline-flex align-middle" title={note}><Icon name="lock" class="size-3.5" /><span class="sr-only">{note}</span></span>{/if}
                 {#if r.isGroup && !groupHasChildren(list, r.group)}<span class="text-muted-foreground block text-xs font-normal">{canManage ? C.emptyGroup : C.emptyGroupViewer}</span>{/if}
               </td>
-              <td class="px-2 py-2">
+              <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:empty:hidden">
                 {#if r.taxTag}<span class="border-border text-muted-foreground inline-block rounded-full border px-2 py-0.5 text-xs">{tagName(r.taxTag)}</span>{:else if r.group !== '' && !r.isGroup}<span class="text-muted-foreground" aria-label="No tax treatment">–</span>{/if}
               </td>
-              <td class="px-4 py-2 text-right whitespace-nowrap">
+              <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:row-span-2 max-md:px-2">
                 {#if canManage && r.isGroup}
                   <button type="button" aria-haspopup="dialog" class="{btn} max-md:px-1.5" aria-label="{C.add} under {r.number} {r.name}" onclick={(e) => open(e, () => (adding = { parentId: r.id }))}><Icon name="plus" class="size-4" /><span class="max-md:sr-only">{C.add}</span></button>
                 {:else if canManage && r.canRename}

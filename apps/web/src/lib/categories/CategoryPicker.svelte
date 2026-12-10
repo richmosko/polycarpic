@@ -97,7 +97,7 @@
     <Icon name="check" class="size-4 opacity-0" />
   </button>
   {#if open}
-    <div class="border-border bg-card absolute z-30 mt-1 w-full min-w-64 rounded-md border shadow-lg" role="presentation">
+    <div class="border-border bg-card absolute z-30 mt-1 w-full min-w-[min(22rem,90vw)] rounded-md border shadow-lg" role="presentation">
       <input
         bind:this={search}
         bind:value={query}
