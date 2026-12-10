@@ -154,7 +154,9 @@ describe('the delete policy of poly_journal is a guard of its own (K6.1, seceng 
     const s = await openSuper(db, uid);
     try {
       await s.q('SET LOCAL ROLE poly_journal');
-      return await s.q(`DELETE FROM public.ledger_account WHERE id = $1 RETURNING id`, [id]).then((x) => ({ rows: x.length, err: null as string | null }), (e: any) => ({ rows: -1, err: `${e.code} ${e.message}` }));
+      const r = await s.q(`DELETE FROM public.ledger_account WHERE id = $1 RETURNING id`, [id]).then((x) => ({ rows: x.length, err: null as string | null }), (e: any) => ({ rows: -1, err: `${e.code} ${e.message}` }));
+      if (r.err === null) await s.commit();
+      return r;
     } finally { await s.end(); }
   };
   // Mutant: the policy loses its has_role test. The row then reaches refuse_journal_row, which refuses with its own error, so the viewer's attempt is no longer a silent 0 rows.

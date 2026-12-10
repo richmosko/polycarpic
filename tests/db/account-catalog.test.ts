@@ -61,6 +61,45 @@ describe('write_seq and the export (K3.5, §10.12)', () => {
   });
 });
 
+// Seceng's ruling on shadowed guards (F05, F06): a policy a trigger answers before can only be proved by the catalog. The whole set is compared, so a new or loosened policy fails too.
+describe('the policies on the ledger tables, whole (K3, K6.1)', () => {
+  // Mutants: has_role dropped from ledger_account_journal_delete (F05); ledger_account_insert's manager changed to viewer (F06); any policy added, widened or removed.
+  it('pg_policies for ledger_account, journal_entry, journal_line and entity_journal_counter is exactly this set', () => {
+    const got = q(`SELECT tablename || ' | ' || policyname || ' | ' || cmd || ' | ' || roles::text || ' | ' || permissive || ' | ' || coalesce(qual, '') || ' | ' || coalesce(with_check, '')
+      FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('ledger_account', 'journal_entry', 'journal_line', 'entity_journal_counter') ORDER BY tablename COLLATE "C", policyname COLLATE "C"`).map((r) => r[0]);
+    expect(got).toEqual([
+      'entity_journal_counter | counter_govern_select | SELECT | {poly_govern} | PERMISSIVE | true | ',
+      'entity_journal_counter | counter_journal_insert | INSERT | {poly_journal} | PERMISSIVE |  | ((last_number = 0) AND (head_number = 0) AND (head_hash = sha256((convert_to(\'polycarpic.ledger.chain.seed.v1\'::text, \'UTF8\'::name) || uuid_send(entity_id)))))',
+      'entity_journal_counter | counter_journal_select | SELECT | {poly_journal} | PERMISSIVE | true | ',
+      'entity_journal_counter | counter_journal_update | UPDATE | {poly_journal} | PERMISSIVE | true | true',
+      'entity_journal_counter | counter_purge_delete | DELETE | {poly_purge} | PERMISSIVE | true | ',
+      'entity_journal_counter | counter_purge_select | SELECT | {poly_purge} | PERMISSIVE | true | ',
+      'entity_journal_counter | counter_verify_select | SELECT | {poly_verify} | PERMISSIVE | true | ',
+      'entity_journal_counter | entity_journal_counter_select | SELECT | {poly_app} | PERMISSIVE | (entity_id = ANY (( SELECT app.visible_entities() AS visible_entities)::uuid[])) | ',
+      'journal_entry | journal_entry_insert | INSERT | {poly_app} | PERMISSIVE |  | app.has_role(entity_id, \'manager\'::text)',
+      'journal_entry | journal_entry_journal_select | SELECT | {poly_journal} | PERMISSIVE | true | ',
+      'journal_entry | journal_entry_purge_delete | DELETE | {poly_purge} | PERMISSIVE | true | ',
+      'journal_entry | journal_entry_purge_select | SELECT | {poly_purge} | PERMISSIVE | true | ',
+      'journal_entry | journal_entry_select | SELECT | {poly_app} | PERMISSIVE | (entity_id = ANY (( SELECT app.visible_entities() AS visible_entities)::uuid[])) | ',
+      'journal_entry | journal_entry_verify_select | SELECT | {poly_verify} | PERMISSIVE | true | ',
+      'journal_line | journal_line_insert | INSERT | {poly_app} | PERMISSIVE |  | app.has_role(entity_id, \'manager\'::text)',
+      'journal_line | journal_line_journal_select | SELECT | {poly_journal} | PERMISSIVE | true | ',
+      'journal_line | journal_line_purge_delete | DELETE | {poly_purge} | PERMISSIVE | true | ',
+      'journal_line | journal_line_purge_select | SELECT | {poly_purge} | PERMISSIVE | true | ',
+      'journal_line | journal_line_select | SELECT | {poly_app} | PERMISSIVE | (entity_id = ANY (( SELECT app.visible_entities() AS visible_entities)::uuid[])) | ',
+      'journal_line | journal_line_verify_select | SELECT | {poly_verify} | PERMISSIVE | true | ',
+      'ledger_account | ledger_account_insert | INSERT | {poly_app} | PERMISSIVE |  | app.has_role(entity_id, \'manager\'::text)',
+      'ledger_account | ledger_account_journal_delete | DELETE | {poly_journal} | PERMISSIVE | ((system_key IS NULL) AND (custodial_account_id IS NULL) AND app.has_role(entity_id, \'manager\'::text)) | ',
+      'ledger_account | ledger_account_journal_select | SELECT | {poly_journal} | PERMISSIVE | true | ',
+      'ledger_account | ledger_account_purge_delete | DELETE | {poly_purge} | PERMISSIVE | true | ',
+      'ledger_account | ledger_account_purge_select | SELECT | {poly_purge} | PERMISSIVE | true | ',
+      'ledger_account | ledger_account_seed_insert | INSERT | {poly_journal} | PERMISSIVE |  | true',
+      'ledger_account | ledger_account_select | SELECT | {poly_app} | PERMISSIVE | (entity_id = ANY (( SELECT app.visible_entities() AS visible_entities)::uuid[])) | ',
+      'ledger_account | ledger_account_update | UPDATE | {poly_app} | PERMISSIVE | app.has_role(entity_id, \'manager\'::text) | app.has_role(entity_id, \'manager\'::text)',
+    ]);
+  });
+});
+
 describe('the audit trigger (K8)', () => {
   it('app.audit_account_change exists, audit_category_change is gone, and the trigger is on ledger_account', () => {
     expect(q(`SELECT to_regprocedure('app.audit_account_change()') IS NOT NULL, to_regprocedure('app.audit_category_change()') IS NULL`)).toEqual([['t', 't']]);
