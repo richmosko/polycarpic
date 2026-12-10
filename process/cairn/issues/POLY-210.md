@@ -99,3 +99,10 @@ Staging read-back of POLY-65's migration, 2026-12-10 17:05Z, by the lead over SS
 - seceng's query (untagged children of `legacy_expenses`): 0. The architect's recursive query (untagged, non-system, non-custodial rows under any category group or `legacy_expenses`; inventory §10.3): 0.
 - Limit of this check: staging holds 0 journal entries and 0 lines, so the renumbering ran over accounts only; "posted lines survive the renumber" rests on the tests, not on staging. 60 raw rows are unposted and none carries a bank category (they were imported before POLY-65).
 The condition for starting the ruling is met.
+
+### @team-lead — 2026-12-10
+
+Principal's decisions, 2026-12-10, after seeing the built Chart on staging and the POLY-210 design:
+- **Credit cards take both answers.** Under Credit cards the held-at question is asked as everywhere else: Yes (preselected there) makes a custodial account, No makes a plain hand-added liability. The ruling's refusal of a non-custodial child under Credit cards is withdrawn: it guards against a user's mistake, not against anything that breaks the books, and the requirement is that the guard protects integrity only. The help text says a card from an issuer is Yes even when it will be entered by hand.
+- **The question reads** "Is it held at a bank, brokerage or other financial institution?" (the Principal's wording; "institution" is the key word).
+- **On the General Ledger page the word is "account", never "category"**; account numbers are left-aligned. Transactions keeps "category" and says once that a category is an income or expense account.
