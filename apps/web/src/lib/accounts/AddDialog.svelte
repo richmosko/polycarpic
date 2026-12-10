@@ -147,7 +147,7 @@
         </div>
         <div class="flex flex-col gap-1">
           <span id="cat-under-label" class="font-medium">{C.underLabel}</span>
-          <CategoryPicker id="cat-under" label={C.underLabel} listLabel={C.pickerLabel} {items} value={under} onchoose={(v) => (under = v)} disabled={busy} placeholder={C.underPlaceholder} />
+          <CategoryPicker id="cat-under" label={C.underLabel} listLabel={C.pickerLabel} {items} value={under} onchoose={(v) => (under = v)} disabled={busy} placeholder={C.underPlaceholder} inline />
           <p class="text-muted-foreground text-xs">{C.underHelp}</p>
           {#if counts}
             <p class="text-muted-foreground m-0 flex items-start gap-1.5 text-xs" data-testid="counts-line">

@@ -17,6 +17,7 @@
     listLabel = label,
     placeholder = PICKER_COPY.placeholder,
     clearLabel,
+    inline = false,
     disabled = false,
     invalid = false,
     describedby,
@@ -31,6 +32,8 @@
     placeholder?: string;
     /** When given, the list opens with this option, which chooses nothing ("Not mapped: suggest nothing"). */
     clearLabel?: string;
+    /** The list opens in the flow instead of floating, for a picker inside a scrolling dialog body that would clip it. */
+    inline?: boolean;
     disabled?: boolean;
     invalid?: boolean;
     describedby?: string;
@@ -102,7 +105,7 @@
     <Icon name="chevronDown" class="text-muted-foreground size-4 shrink-0" />
   </button>
   {#if open}
-    <div class="border-border bg-card absolute z-30 mt-1 w-full max-w-[calc(100vw-3rem)] rounded-md md:min-w-[22rem] border shadow-lg" role="presentation">
+    <div class="border-border bg-card {inline ? '' : 'absolute z-30'} mt-1 w-full max-w-[calc(100vw-3rem)] rounded-md md:min-w-[22rem] border shadow-lg" role="presentation">
       <input
         bind:this={search}
         bind:value={query}
