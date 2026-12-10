@@ -59,7 +59,8 @@ export const tagName = (code: string | null): string | null => (code === null ? 
 export const tagGloss = (code: string): string => TAG_GLOSS[code] ?? '';
 
 export const CAT_COPY = {
-  pageLine: (entity: string) => `Every account in ${entity}'s books, in number order. Categories are the income and expense accounts: each has a tax treatment, and a manager or owner adds and renames them. Assets, liabilities and equity come from Custodial Accounts and the books themselves, so they are read-only here.`,
+  pageLine: (entity: string) => `Every account in ${entity}'s books, in number order. Categories are the income and expense accounts: each has a tax treatment, and a manager or owner adds and renames them. Assets, liabilities and equity can't be added or renamed here yet; bank, brokerage and card accounts are added on `,
+  pageLink: 'Custodial Accounts',
   add: 'Add category',
   rename: (label: string) => `Rename ${label}`,
   empty: (entity: string) => `Every account in ${entity}'s books, in number order. Its categories, the income and expense accounts transactions are sorted into, start empty: add them under the four groups.`,

@@ -2,7 +2,7 @@
   // Add a category (the Add states of categories.html). One POST; the server picks the number. The tax treatment is fixed at INSERT, so the dialog says so.
   import { invalidateAll } from '$app/navigation';
   import Icon from '../shell/Icon.svelte';
-  import Modal from '../entities/Modal.svelte';
+  import Frame from '../connections/Frame.svelte';
   import { addCategory, type CategoryAnswer } from './api';
   import { CAT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
@@ -90,15 +90,15 @@
   const btn = 'rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
 </script>
 
-<Modal title={C.addTitle} subtitle={C.addSub(where.name)} {returnFocus} {onclose}>
+<Frame title={C.addTitle} wide busy={busy} {returnFocus} {onclose}>
+  <p class="text-muted-foreground mb-3 text-sm">{C.addSub(where.name)}</p>
   {#if closedOut}
     <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
       <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
       <p class="m-0"><strong>{C.notAdded}</strong> {C.forbidden(where.name)}</p>
     </div>
-    <div class="mt-4 flex justify-end"><button type="button" class="{btn} hover:bg-accent" onclick={onclose}>{C.close}</button></div>
   {:else}
-    <form method="post" novalidate onsubmit={submit} class="flex flex-col gap-4">
+    <form id="cat-add-form" method="post" novalidate onsubmit={submit} class="flex flex-col gap-4">
       {#if notAdded}
         <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
           <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
@@ -118,11 +118,14 @@
       </div>
       <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={busy}>
         <legend class="font-medium">Tax treatment</legend>
-        <p class="text-muted-foreground flex items-start gap-1.5 text-xs"><Icon name="lock" class="mt-0.5 size-3.5 shrink-0" /><span><strong>{C.taxLocked}</strong>{C.taxLockedRest}</span></p>
+        <p class="bg-muted text-muted-foreground flex items-start gap-1.5 rounded-md px-3 py-2 text-xs"><Icon name="lock" class="mt-0.5 size-3.5 shrink-0" /><span><strong>{C.taxLocked}</strong>{C.taxLockedRest}</span></p>
         {#if parent}
           {#if offered.length === 1}
-            <p class="text-sm"><strong>{tagName(offered[0]!.code)}</strong> <span class="text-muted-foreground">{tagGloss(offered[0]!.code)}</span></p>
-            <p class="text-muted-foreground text-xs">{C.taxOnly(groupLabel)}</p>
+            <div class="border-border rounded-md border px-3 py-2">
+              <p class="m-0 text-sm font-semibold">{tagName(offered[0]!.code)}</p>
+              <p class="text-muted-foreground m-0 text-xs">{tagGloss(offered[0]!.code)}</p>
+              <p class="text-muted-foreground m-0 mt-1 text-xs">{C.taxOnly(groupLabel)}</p>
+            </div>
           {:else}
             <p class="text-muted-foreground text-xs">{C.taxFits(groupLabel)}{#if parent.taxTag && !parent.isGroup} {C.taxStart}{/if}</p>
             {#each offered as t (t.code)}
@@ -134,12 +137,16 @@
           {/if}
         {/if}
       </fieldset>
-      {#if parent}<p class="text-muted-foreground text-xs">{C.numberLine(`${parent.number} ${parent.name}`)}</p>{/if}
-      <div class="flex items-center justify-end gap-3">
-        {#if !tag}<span class="text-muted-foreground mr-auto text-xs">{C.taxChoose}</span>{/if}
-        <button type="button" disabled={busy} class="{btn} hover:bg-accent" onclick={onclose}>{C.cancel}</button>
-        <button type="submit" disabled={busy || !tag || !parent} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{busy ? C.saving : C.submit}</button>
-      </div>
+      {#if parent}<div class="flex flex-col gap-1"><span class="font-medium">Number</span><p class="text-muted-foreground m-0 text-xs">{C.numberLine(`${parent.number} ${parent.name}`)}</p></div>{/if}
     </form>
   {/if}
-</Modal>
+  {#snippet footer()}
+    {#if closedOut}
+      <button type="button" class="{btn} hover:bg-accent" onclick={onclose}>{C.close}</button>
+    {:else}
+      {#if !tag}<span class="text-muted-foreground mr-auto text-xs">{C.taxChoose}</span>{/if}
+      <button type="button" disabled={busy} class="{btn} hover:bg-accent" onclick={onclose}>{C.cancel}</button>
+      <button type="submit" form="cat-add-form" disabled={busy || !tag || !parent} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{busy ? C.saving : C.submit}</button>
+    {/if}
+  {/snippet}
+</Frame>

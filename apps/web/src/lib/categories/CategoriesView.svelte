@@ -1,6 +1,8 @@
 <script lang="ts">
   // General Ledger › Categories (categories.html: loading, list, empty, viewer, empty-viewer, tax-treatments, add and rename dialogs).
+  import { page } from '$app/state';
   import Icon from '../shell/Icon.svelte';
+  import { withEntity } from '../shell/shell-data';
   import AddDialog from './AddDialog.svelte';
   import { CAT_COPY as C, GROUP_NAMES, tagGloss, tagName } from './copy';
   import RenameDialog from './RenameDialog.svelte';
@@ -34,7 +36,7 @@
 <section class="flex flex-col gap-4" aria-labelledby="cat-h">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <h2 id="cat-h" class="sr-only">Categories</h2>
-    {#if list && !bare}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm">{C.pageLine(entity.name)}</p>{/if}
+    {#if list && !bare}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm">{C.pageLine(entity.name)}<a class="underline" href={withEntity('/custodial-accounts', page.data.current ?? null)}>{C.pageLink}</a>.</p>{/if}
     {#if list && bare}<p class="text-muted-foreground m-0 max-w-[70ch] text-sm" data-testid="bare-note">{C.empty(entity.name)}</p>{/if}
     {#if canManage && list}
       <button type="button" aria-haspopup="dialog" class="bg-primary text-primary-foreground {btn} max-md:w-full max-md:justify-center" onclick={(e) => open(e, () => (adding = { parentId: null }))}><Icon name="plus" class="size-4" />{C.add}</button>
@@ -63,7 +65,6 @@
               <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-1 {r.group === '' && r.parentId !== null ? 'text-muted-foreground' : ''}" style:padding-left="{r.parentId === null ? 0.5 : 0.5 + (r.depth + 1) * 1.25}rem">
                 {r.name}
                 {#if r.custodial}<span class="border-border text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs font-normal"><Icon name="landmark" class="size-3" />{r.custodial.name}</span>{/if}
-                {#if note}<span class="text-muted-foreground ml-1 inline-flex align-middle" title={note}><Icon name="lock" class="size-3.5" /><span class="sr-only">{note}</span></span>{/if}
                 {#if r.isGroup && !groupHasChildren(list, r.group)}<span class="text-muted-foreground block text-xs font-normal">{canManage ? C.emptyGroup : C.emptyGroupViewer}</span>{/if}
               </td>
               <td class="px-2 py-2 max-md:col-start-2 max-md:row-start-2 max-md:pt-0 max-md:empty:hidden">
@@ -72,6 +73,8 @@
               <td class="px-4 py-2 text-right whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:row-span-2 max-md:px-2">
                 {#if canManage && r.isGroup}
                   <button type="button" aria-haspopup="dialog" class="{btn} max-md:px-1.5" aria-label="{C.add} under {r.number} {r.name}" onclick={(e) => open(e, () => (adding = { parentId: r.id }))}><Icon name="plus" class="size-4" /><span class="max-md:sr-only">{C.add}</span></button>
+                {:else if note}
+                  <span class="text-muted-foreground inline-flex px-2" title={note}><Icon name="lock" class="size-4" /><span class="sr-only">{note}</span></span>
                 {:else if canManage && r.canRename}
                   <button type="button" aria-haspopup="dialog" class={btn} aria-label={C.rename(`${r.number} ${r.name}`)} title="Rename" onclick={(e) => open(e, () => (renaming = r))}><Icon name="pencil" class="size-4" /></button>
                 {/if}
@@ -85,7 +88,7 @@
 
   {#if list}
     <details class="border-border bg-card rounded-xl border px-4 py-3 text-sm">
-      <summary class="cursor-pointer font-medium">{C.disclosure}</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden"><Icon name="info" class="size-4" />{C.disclosure}</summary>
       <p class="text-muted-foreground mt-2">{C.disclosureIntro}</p>
       {#each groups as g (g.id)}
         <h3 class="mt-3 text-sm font-semibold">{GROUP_NAMES[g.group] ?? `${g.number} ${g.name}`}</h3>

@@ -2,7 +2,7 @@
   // Rename category (categories.html #rename and #rename-duplicate): the name only; number, parent and tax treatment are read-only.
   import { invalidateAll } from '$app/navigation';
   import Icon from '../shell/Icon.svelte';
-  import Modal from '../entities/Modal.svelte';
+  import Frame from '../connections/Frame.svelte';
   import { renameCategory } from './api';
   import { CAT_COPY as C, tagName } from './copy';
   import type { CategoryAccount } from './types';
@@ -62,8 +62,8 @@
   const btn = 'rounded-md px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
 </script>
 
-<Modal title={C.renameTitle} {returnFocus} {onclose}>
-  <form method="post" novalidate onsubmit={submit} class="flex flex-col gap-4">
+<Frame title={C.renameTitle} busy={busy} {returnFocus} {onclose}>
+  <form id="cat-rename-form" method="post" novalidate onsubmit={submit} class="flex flex-col gap-4">
     {#if notSaved}
       <div bind:this={box} role="alert" tabindex="-1" class="border-border flex items-start gap-2 rounded-md border px-3 py-2.5 text-[13px] outline-none">
         <Icon name="alert" class="mt-0.5 size-4 shrink-0" />
@@ -81,9 +81,9 @@
       {#if parent}<dt class="text-muted-foreground">Under</dt><dd class="m-0">{parent.number} {parent.name}</dd>{/if}
     </dl>
     {#if acct.taxTag}<p class="text-muted-foreground flex items-center gap-1.5 text-xs"><Icon name="lock" class="size-3.5" />{C.taxReadOnly(tagName(acct.taxTag) ?? '')}</p>{/if}
-    <div class="flex justify-end gap-2">
-      <button type="button" disabled={busy} class="{btn} hover:bg-accent" onclick={onclose}>{C.cancel}</button>
-      <button type="submit" disabled={busy} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{busy ? 'Saving…' : C.renameSubmit}</button>
-    </div>
   </form>
-</Modal>
+  {#snippet footer()}
+    <button type="button" disabled={busy} class="{btn} hover:bg-accent" onclick={onclose}>{C.cancel}</button>
+    <button type="submit" form="cat-rename-form" disabled={busy} aria-busy={busy ? 'true' : undefined} class="{btn} bg-primary text-primary-foreground focus-visible:ring-offset-2">{busy ? 'Saving…' : C.renameSubmit}</button>
+  {/snippet}
+</Frame>
