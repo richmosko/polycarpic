@@ -360,9 +360,9 @@ The `added` toast example and that sentence need ux's correction. The data is no
 ### Addendum 3, continued: design @ a4c4e050, the Person template, and ux's open points 1–7 and 9
 
 **The Person template.** The template rows are `process/cairn/reviews/POLY-65/person-template.md`, which is data, not prose:
-- 72 rows: number, name, parent number and tag;
+- 71 rows: number, name, parent number and tag;
 - the tree drawn at a4c4e050, plus the rows the lead placed;
-- Meal delivery at `7275`, the 5-step, not the drawn `7271`.
+- Meal delivery is not a template row: the design's `7271` is the example of a category a manager adds.
 
 `chart_template_account` for `person` equals that file, and §10.2 tests that equality. Template rows are inserted parent-first (S6), at two levels below the groups.
 
