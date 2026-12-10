@@ -191,6 +191,34 @@ test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
       expect(seen).toEqual([]);
     });
   }
+  // seceng review B2: the first press shows the warning and the button becomes Save anyway in place; a second press a moment later is a reflex, not a confirmation.
+  for (const how of ['second click', 'second Enter'] as const)
+    test(`${how} within 150 ms of Add account shows the warning and sends nothing; a later, separate press of Save anyway sends exactly one POST  [red if: the second press lands on Save anyway and saves]`, async ({ page }) => {
+      const entity = ids().create.entity;
+      const NAME = `Checking 1234567 ${tag()}`;
+      const seen = posts(page, entity);
+      const d = await openDialog(page, entity);
+      await fill(d, NAME);
+      if (how === 'second click') {
+        await d.getByRole('button', { name: CREATE_COPY.submit }).click();
+        const next = d.getByRole('button', { name: CREATE_COPY.saveAnyway });
+        await next.waitFor();
+        await page.waitForTimeout(100);
+        await next.click({ force: true, noWaitAfter: true }); // aimed at where the button now is, as a quick second click would be
+      } else {
+        await d.getByRole('button', { name: CREATE_COPY.submit }).focus();
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(100);
+        await page.keyboard.press('Enter'); // a held or repeated Enter lands on whatever has focus
+      }
+      await expect(d.getByRole('alert').getByText(CREATE_COPY.warnTitle(['name']))).toBeVisible();
+      await page.waitForTimeout(1000); // past the confirm delay: a stray second press has had its chance
+      expect(seen, `a ${how} confirmed the warning`).toEqual([]);
+      await d.getByRole('button', { name: CREATE_COPY.saveAnyway }).click();
+      await expect.poll(() => seen.length).toBe(1);
+      await expect(page.getByRole('main').getByText(NAME, { exact: true })).toHaveCount(1);
+      expect(seen).toHaveLength(1);
+    });
   test('editing the number out removes the box and brings Add account back; the other messages come first  [red if: the box stays, or shows over an invalid field]', async ({ page }) => {
     const entity = ids().create.entity;
     const seen = posts(page, entity);
