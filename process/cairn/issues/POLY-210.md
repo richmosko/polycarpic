@@ -27,3 +27,14 @@ POLY-65 ships an interim guard that admits exactly three account shapes for the 
 - [ ] Whether tax tags apply outside income and expenses is ruled.
 - [ ] The PRD states the principle and the requirement (product-manager), and ARCH's layer order reflects it.
 - [ ] The add, edit and remove states are designed first (ux-designer).
+
+## Comments
+
+### @team-lead — 2026-12-09
+
+Principal's decisions, 2026-12-10.
+
+1. Approved: this issue runs as the next loop after POLY-65, ahead of POLY-63. POLY-65's three-shape insert guard is an interim and is replaced here.
+2. Approved: the layer order changes to eight layers, applied in this issue. L0 Platform, L1 Identity, L2 Reference data, L3 Books (ledger, securities), L4 Sources (import and adapters), L5 Posting, L6 Insight, L7 Delivery. The Principal's principle: everything is built on the General Ledger, which sits on the app infrastructure; import and aggregators supplement it from above and are never required.
+
+The architect's read (branch at 39525fb8): the change is a relabelling. The ledger and securities import nothing from import; import already points at Books (`provider_account.custodial_account_id`); refdata depends on db alone and gets its own layer below Books because securities consumes it. To change: `layers.json` layer names and numbers; `tests/layers/auth-service.test.ts` (pins auth-app to layer 6); ARCH §2.1's diagram and its "Why import sits below the books" paragraph; the layer numbers in ARCH's roadmap table and the milestone files; a `process/DECISIONS.md` entry correcting kickoff §2.6's "lowest non-infrastructure layer" (the kickoff record is not edited); the PRD's statement of the principle.
