@@ -124,6 +124,26 @@ No blocking points. P1 to P7 and the §8 answer are folded as written (ruling Ad
 
 Not reviewed here: the design commit 038fbcbf (suggestion source, category on Posted, blocked card). It goes in the build review.
 
+## 10. One-click Post on a bank-suggested row (design a4c4e050, `import-review.html` `#suggest-bank`)
+
+Allowed, with S27 and S28 (lead's confirmation). This file is the source for this point; the ruling's last addendum (61e9d5e0) does not carry it. The guard is the one a rule row already has in `confirmRow` (`packages/posting/src/write.ts`): the server posts only what the page showed (D36, D37).
+
+- **S27. The basis and the recheck.** A bank-suggested row's basis is `{ kind: 'provider_category', mapId, mapVersion, accountId }`. At Post the server runs `suggestAccount` again on the row as stored. If any of the following holds, it answers `changed` and writes nothing:
+  - the source is no longer `provider_category` (a rule now matches, or there is no suggestion);
+  - the mapping's `id` or `version` differs, or it was cleared;
+  - the suggested account differs;
+  - the account is no longer postable.
+  Then it posts the implied line, which passes G2 at the server and S12 in the database like any line. A stored draft line still wins: a row with saved lines posts on the `saved` basis, never on this one.
+- **S28. Post selected.** If bank-suggested rows can be selected, each selected row goes through S27; a mixed selection that fails on one row answers `changed` for that row, as a rule row does today.
+- **Tests** (qa, red first; each refusal asserts the code and that no `journal_entry`, `journal_line` or draft change was written):
+  - between page load and Post: a remap to another account, a clear, a new rule that matches the payee, and the mapped account made unpostable each answer `changed`;
+  - a basis naming another entity's map id, or a forged `mapVersion`, answers `changed`, the same answer as a stale version, so it says nothing about the other entity;
+  - an unchanged row posts with the mapped account, and the entry is the one the row showed;
+  - S28: Post selected with one stale bank-suggested row among valid ones answers as today's rule-row case does;
+  - a viewer's Post is the existing 404 `not_found`.
+
+**S29. The bidi checker after the move (P2).** `infra/ci/check-bidi.mjs` reads every file `git ls-files` lists, with no path list or allowlist, so the cleaner is scanned in `packages/import` as it was in `packages/posting`. No test, lint rule or `layers.json` entry names `packages/posting/src/text.ts` (searched at 892a4436), so the move breaks no path-bound check. The checker refuses only U+202A to U+202E and U+2066 to U+2069 as literals, and the cleaner writes every code point as an escape; the S14 pinning test, not the checker, keeps the cleaner's set equal to the database CHECK.
+
 ## Points for the lead to pick
 
 - **P1** (ruling §6 l.142): add the database postability check of S12. Recommend yes.
