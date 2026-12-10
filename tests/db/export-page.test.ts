@@ -126,7 +126,7 @@ describe('R8 card counts are current, over the derived list', () => {
     const d = await load({ handle: w.owner.handle, current: w.e, switcher: [entry(w.e, 'owner')], entity: w.e });
     const text = JSON.stringify(d);
     const count = (t: string) => Number(sql(`SELECT count(*) FROM ${t} WHERE entity_id = '${w.e}'`, db).rows[0]![0]);
-    const total = ['public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account', 'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account', 'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule'].reduce((n, t) => n + count(t), 0);
+    const total = ['public.journal_entry', 'public.journal_line', 'public.journal_chain', 'public.entity_journal_counter', 'public.ledger_account', 'public.custodial_account', 'public.raw_transaction', 'public.raw_transaction_payload', 'public.import_batch', 'public.provider_account', 'public.provider_connection', 'public.draft', 'public.draft_line', 'public.rule', 'public.provider_category_map'].reduce((n, t) => n + count(t), 0);
     for (const n of [count('public.ledger_account'), count('public.journal_entry'), count('public.raw_transaction'), count('public.draft'), total]) expect(text, `the count ${n}`).toContain(String(n));
   });
 });
