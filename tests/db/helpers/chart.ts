@@ -37,12 +37,14 @@ export function subtree(db: string, entity: string, key: string): string[][] {
 
 /** A scratch entity of the given entity_type.system_key ('person', 'household', 'trust', 'business', 'holding'), made through poly_app as owner. */
 let typedN = 0;
+/** Classification each system type accepts (0003 entity rule); types not listed take none. */
+const CLASSIFICATION: Record<string, string> = { person: 'individual', household: 'parent_joint_filers', trust: 'trust_grantor', business: 'business_c_corp' };
 export async function entityOfType(f: LedgerFx, owner: string, systemKey: string): Promise<string> {
   if (systemKey === 'business') return scratchEntity(f, owner);
   const name = `qa-chart-${systemKey}-${++typedN}`;
   return f.tenant(owner, async (tx) => {
     await f.q(tx, `INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = $1), $2, $3)`,
-      [systemKey, name, systemKey === 'business' ? 'business_c_corp' : 'individual']);
+      [systemKey, name, CLASSIFICATION[systemKey] ?? null]);
     return (await f.q(tx, `SELECT id FROM public.entity WHERE name = $1`, [name]))[0].id as string;
   });
 }
