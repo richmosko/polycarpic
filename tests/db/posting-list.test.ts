@@ -228,8 +228,8 @@ describe('what a row proposes', () => {
       expect(rowOf(review, both).bankCategory, `${as}: the bank's category is still shown`).toEqual({ text: bank, mapped: true });
       expect(rowOf(review, bankOnly).proposal, `${as}: bank category second`).toMatchObject({ kind: 'provider_category', mapId: map.body.mapId, mapVersion: map.body.mapVersion, accountId: target });
       expect(rowOf(review, bankOnly).rule, as).toBeNull();
-      expect(rowOf(review, neither).proposal, `${as}: none`).toEqual({ kind: 'none' });
-      expect(rowOf(review, unmapped).proposal, `${as}: an unmapped bank category proposes nothing`).toEqual({ kind: 'none' });
+      expect(rowOf(review, neither).proposal, `${as}: none`).toEqual({ kind: 'none', quiet: null });
+      expect(rowOf(review, unmapped).proposal, `${as}: an unmapped bank category proposes nothing`).toEqual({ kind: 'none', quiet: null });
       expect(rowOf(review, unmapped).bankCategory, as).toEqual({ text: 'NOT_MAPPED_ANYWHERE', mapped: false });
     }
     expect(rowOf(await load(w, 'manager'), bankOnly).ready, 'a mapped row is ready to post').toBe(true);
@@ -255,7 +255,7 @@ describe('what a row proposes', () => {
     const literal = raw(w, { payee: 'x A+.*(B|C)[ y' }), plain = raw(w, { payee: 'aaab' }), dots = raw(w, { payee: 'end .* here' }), percent = raw(w, { payee: 'sale 5%_% off' });
     const review = await load(w, 'manager');
     expect(rowOf(review, literal).proposal.accountId, 'the longer literal pattern').toBe(w.expenses);
-    expect(rowOf(review, plain).proposal).toEqual({ kind: 'none' });
+    expect(rowOf(review, plain).proposal).toEqual({ kind: 'none', quiet: null });
     expect(rowOf(review, dots).proposal.accountId).toBe(w.income);
     expect(rowOf(review, percent).proposal.accountId).toBe(w.suspense);
   });
@@ -264,7 +264,7 @@ describe('what a row proposes', () => {
     const fifteen = acct(db, w.e, 'cash_in_transit').id;
     const r = raw(w);
     await ruleOf(w, 'office supply co.', fifteen);
-    expect(rowOf(await load(w, 'manager'), r).proposal).toEqual({ kind: 'none' });
+    expect(rowOf(await load(w, 'manager'), r).proposal).toEqual({ kind: 'none', quiet: null });
   });
   it('a saved draft shows its lines over the rule and still names the rule; a revert goes back to the rule (D44, D46)', async () => {
     const w = await world(db);

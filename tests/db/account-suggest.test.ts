@@ -42,6 +42,7 @@ const inactivate = (id: string) => must(`UPDATE public.ledger_account SET inacti
 const byRule = (r: Raw, ruleId: string, accountId: string) => ({ ...rowRef(r), basis: { kind: 'rule', ruleId, ruleVersion: 1, accountId } });
 const byBank = (r: Raw, m: { mapId: string; mapVersion: number }, accountId: string) => ({ ...rowRef(r), basis: { kind: 'provider_category', mapId: m.mapId, mapVersion: m.mapVersion, accountId } });
 const results = (a: { status: number; body: any; text: string }): string[] => { expect(a.status, a.text).toBe(200); return a.body.results.map((x: any) => x.status); };
+const numName = (id: string) => { const r = must(`SELECT number, name FROM public.ledger_account WHERE id = '${id}'`, db).rows[0]!; return { number: r[0]!, name: r[1]! }; };
 const untouched = (w: World, r: Raw) => expect([statusOf(db, r.id), entriesOf(db, w.e)]).toEqual(['unposted', 0]);
 
 describe('a rule on an inactive account falls through to the bank category', () => {
@@ -102,7 +103,7 @@ describe('the quiet text applies only when every step yields nothing', () => {
     const r = raw(w, { payee: 'Lonely Payee', providerCategory: 'NOT_MAPPED_ANYWHERE' });
     inactivate(gone);
     const row = rowOf(await load(w), r);
-    expect(row.proposal).toEqual({ kind: 'none' });
+    expect(row.proposal).toEqual({ kind: 'none', quiet: { source: 'rule', ...numName(gone) } });
     expect(row.rule).toBeNull();
     expect(results(await postSelected(w, w.manager, [byRule(r, ruleId, gone)]))).toEqual(['changed']);
     untouched(w, r);
@@ -112,7 +113,7 @@ describe('the quiet text applies only when every step yields nothing', () => {
     const r = raw(w, { payee: 'Nobody Known', providerCategory: BANK });
     inactivate(bankTarget);
     const row = rowOf(await load(w), r);
-    expect(row.proposal).toEqual({ kind: 'none' });
+    expect(row.proposal).toEqual({ kind: 'none', quiet: { source: 'provider_category', ...numName(bankTarget) } });
     expect(row.bankCategory).toEqual({ text: BANK, mapped: false });
   });
 });
@@ -129,5 +130,69 @@ describe('the two decision places read one predicate (rules.ts and list.ts)', ()
     const maps = [{ mapId: 'm', mapVersion: 1, provider: 'fake', providerCategory: 'C', accountId: 'live' }];
     expect(m.suggestAccount([top], maps, { payee: 'Acme', provider: 'fake', providerCategory: 'C' }, new Set(['live']))).toMatchObject({ source: 'provider_category', accountId: 'live' });
     expect(m.suggestAccount([top, low], maps, { payee: 'Acme', provider: 'fake', providerCategory: 'C' }, new Set(['live']))).toMatchObject({ source: 'rule', ruleId: 'b' });
+  });
+});
+
+describe('quiet reasons (ruling §8, §10.9): why a suggestion went quiet', () => {
+  // Mutants: quiet absent; the source read from the wrong place; the account's path used instead of its own name; a rule that is not the best-ranked one named.
+  it('nothing quiet: a row with no rule and no mapping has none with quiet null', async () => {
+    const { w } = await setup();
+    const r = raw(w, { payee: 'Nobody Known', providerCategory: 'NOT_MAPPED_ANYWHERE' });
+    expect(rowOf(await load(w), r).proposal).toEqual({ kind: 'none', quiet: null });
+  });
+  it('no rule, the bank mapping hits an inactive account: quiet.source provider_category with that account\'s number and name', async () => {
+    const { w, bankTarget } = await setup();
+    const r = raw(w, { payee: 'Nobody Known', providerCategory: BANK });
+    inactivate(bankTarget);
+    expect(rowOf(await load(w), r).proposal).toEqual({ kind: 'none', quiet: { source: 'provider_category', ...numName(bankTarget) } });
+  });
+  it('both apply (the rule and the mapping are on inactive accounts): the rule is the reason', async () => {
+    const { w, gone, bankTarget } = await setup();
+    await ruleOf(w, 'order rule payee', gone, 'equals');
+    const r = raw(w, { payee: 'Order Rule Payee', providerCategory: BANK });
+    inactivate(gone); inactivate(bankTarget);
+    expect(rowOf(await load(w), r).proposal).toEqual({ kind: 'none', quiet: { source: 'rule', ...numName(gone) } });
+  });
+  it('the best-ranked inactive rule is the one named (equals beats contains)', async () => {
+    const { w, gone, weak } = await setup();
+    await ruleOf(w, 'order rule payee', gone, 'equals');
+    await ruleOf(w, 'rule payee', weak, 'contains');
+    const r = raw(w, { payee: 'Order Rule Payee' });
+    inactivate(gone); inactivate(weak);
+    expect(rowOf(await load(w), r).proposal).toEqual({ kind: 'none', quiet: { source: 'rule', ...numName(gone) } });
+  });
+  it('a weaker active rule gives that rule\'s proposal and no quiet', async () => {
+    const { w, gone, weak } = await setup();
+    await ruleOf(w, 'order rule payee', gone, 'equals');
+    const weakRule = await ruleOf(w, 'rule payee', weak, 'contains');
+    const r = raw(w, { payee: 'Order Rule Payee' });
+    inactivate(gone);
+    const p = rowOf(await load(w), r).proposal;
+    expect(p).toMatchObject({ kind: 'rule', ruleId: weakRule, accountId: weak });
+    expect(p.quiet).toBeUndefined();
+  });
+  it('another entity\'s inactive account never appears: a same-payee rule there leaves this entity quiet-free', async () => {
+    const { w } = await setup();
+    const other = await setup();
+    await ruleOf(other.w, 'shared payee', other.gone, 'equals');
+    inactivate(other.gone);
+    const r = raw(w, { payee: 'Shared Payee', providerCategory: 'NOT_MAPPED_ANYWHERE' });
+    expect(rowOf(await load(w), r).proposal).toEqual({ kind: 'none', quiet: null });
+    expect(JSON.stringify(await load(w))).not.toContain('Soon inactive');
+  });
+});
+
+describe('Bank categories: a row mapped to an inactive account says so', () => {
+  const get = (w: World) => api('GET', `/api/v1/entities/${w.e}/provider-categories`, { handle: w.manager.handle });
+  it('account.inactive is false while the mapped account is active and true once it is inactive; another entity\'s list never carries it', async () => {
+    const { w, bankTarget } = await setup();
+    raw(w, { providerCategory: BANK });
+    const before = (await get(w)).body.items.find((i: any) => i.providerCategory === BANK);
+    expect(before.map.account.inactive).toBe(false);
+    inactivate(bankTarget);
+    const after = (await get(w)).body.items.find((i: any) => i.providerCategory === BANK);
+    expect([after.map.account.inactive, after.map.account.id]).toEqual([true, bankTarget]);
+    const other = await world(db);
+    expect((await get(other)).text).not.toContain(bankTarget);
   });
 });
