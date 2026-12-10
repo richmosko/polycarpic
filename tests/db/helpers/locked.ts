@@ -3,6 +3,7 @@
 //  - Expected SQLSTATEs and messages are the ruling's, written here once; a test never copies a builder's output.
 //  - The reset member is made by the operator path (app.reset_second_step as poly_operator). The locked-only member (no MFA method,
 //    shared seat, no reset row) has no real path today, so it is a superuser fixture with triggers off.
+import { acct, plantCategory } from './chart';
 import { expect } from 'vitest';
 // It imports nothing that reaches packages/tenancy: locked-routes is in the `ops` area (tests/ci/db-filter-imports).
 import { ENTER_SESSION, sessionWithHandle } from './handle';
@@ -150,9 +151,8 @@ export type Books = { custodial: string; connection: string; providerAccount: st
  * enrolled owner: journal rows, drafts and rules are written through poly_app by them, the rest as superuser.
  */
 export async function seedBooks(db: string, entity: string, owner: string): Promise<Books> {
-  const account = (n: string) => val(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND number = '${n}'`);
-  const cash = account('11');
-  const income = account('4');
+  const cash = acct(db, entity, 'suspense').id; // a postable asset: the nature parent and the roots take no postings (POLY-65 P1)
+  const income = plantCategory(db, entity, 'income', 'qa income', 'ordinary_income');
   const custodial = val(db, `INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${entity}', 'qa checking', 'Bank Q', 'checking') RETURNING id`);
   const connection = val(db, `INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${entity}', 'fake', 'aggregator', '${owner}') RETURNING id`);
   const { providerAccount, batch, raw } = bankRow(db, entity, connection);

@@ -37,7 +37,8 @@ function at0034(plant: string) {
   const first = migrateCli(db, dir);
   expect(first.code, first.err + first.out).toBe(0);
   must(`BEGIN; SET LOCAL session_replication_role = replica;\n${SEED}\n${plant}\nCOMMIT;`, db);
-  setJournal(dir, full);
+  // POLY-65: this file tests 0035/0036 only; later migrations (the renumbering of 0049/0050) are tested in chart-migration
+  setJournal(dir, { ...full, entries: full.entries.filter((e: { tag: string }) => e.tag < '0037') });
   return { db, run: () => migrateCli(db, dir) };
 }
 const n = (db: string, sql: string) => Number(must(sql, db).rows[0]![0]);

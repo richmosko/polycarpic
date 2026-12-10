@@ -1,6 +1,7 @@
 // POLY-191f: what the Transactions page load returns (`data.review`), on a real database as the signed-in member.
 // Fields and formats: ruling §4, §6, §6a, addenda 1 (RR1, RR6), 3, 4 (P1), 7, 8; seceng D21, D26, D31, D34, D37, D54, D57,
 // tests 1, 9, 10, 47. Titles end [red if: <wrong build>].
+import { acct } from './helpers/chart';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
@@ -148,13 +149,13 @@ describe('For review', () => {
     expect(Date.parse(row.bank.importedAt)).toBe(Math.floor(Number(one(db, `SELECT extract(epoch FROM started_at) * 1000 FROM public.import_batch WHERE id = '${w.batch}'`))));
     expect(JSON.stringify(review)).not.toContain('CANARY-RAW-MEMO');
   });
-  it('postable accounts reach a manager and not a viewer; the three seeded ones, as paths (RR1) [red if: 15, 31, 41, 42 or a bank account is offered]', async () => {
+  it('postable accounts reach a manager and not a viewer; Suspense and the two categories the world made, as paths with number and tax tag (RR1) [red if: Cash in Transit, opening equity, a gain account, a root or a bank account is offered]', async () => {
     const w = await world(db);
     const seen = (await load(w, 'manager')).accounts;
     expect([...seen].sort((a: any, b: any) => a.number.localeCompare(b.number))).toEqual([
-      { id: w.suspense, number: '19', path: 'Assets › Suspense', class: 'asset' },
-      { id: w.income, number: '4', path: 'Income', class: 'income' },
-      { id: w.expenses, number: '5', path: 'Expenses', class: 'expense' },
+      { id: w.suspense, number: acct(db, w.e, 'suspense').number, path: `${acct(db, w.e, 'assets').name} › Suspense`, class: 'asset', taxTag: null },
+      { id: w.income, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.income}'`), path: `${acct(db, w.e, 'income').name} › Wages`, class: 'income', taxTag: 'ordinary_income' },
+      { id: w.expenses, number: one(db, `SELECT number FROM public.ledger_account WHERE id = '${w.expenses}'`), path: `${acct(db, w.e, 'living_expense').name} › Groceries`, class: 'expense', taxTag: 'not_deductible' },
     ]);
     const viewer = await load(w, 'viewer');
     expect([viewer.accounts, viewer.canPost]).toEqual([[], false]);
@@ -230,7 +231,7 @@ describe('what a row proposes', () => {
   });
   it('a rule whose account is not postable suggests nothing (RR1)', async () => {
     const w = await world(db);
-    const fifteen = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND number = '15'`);
+    const fifteen = acct(db, w.e, 'cash_in_transit').id;
     const r = raw(w);
     await ruleOf(w, 'office supply co.', fifteen);
     expect(rowOf(await load(w, 'manager'), r).proposal).toEqual({ kind: 'none' });
@@ -497,3 +498,4 @@ describe('a card and a savings account name their own locked account', () => {
     expect(rowOf(await load(w, 'manager'), r).proposal.lines[0]).toMatchObject({ side: 'credit', amount: '25.00', path: 'Income' });
   });
 });
+

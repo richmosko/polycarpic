@@ -138,7 +138,7 @@ export async function seedPosting(s: Seeder): Promise<Posting> {
   const raw_no_draft = seedRaw(s.db, s.entity, s.connection, s.batch, s.account, s.hash + 1)!;
   return s.tenant(s.writer, async (tx) => {
     const draft = (await s.q(tx, `INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ($1, $2) RETURNING id`, [s.entity, raw]))[0].id;
-    const account = (await s.q(tx, `SELECT id FROM public.ledger_account WHERE entity_id = $1 AND number = '5'`, [s.entity]))[0].id;
+    const account = (await s.q(tx, `SELECT id FROM public.ledger_account WHERE entity_id = $1 AND system_key = 'suspense'`, [s.entity]))[0].id;
     await s.q(tx, `INSERT INTO public.draft_line (entity_id, draft_id, line_no, account_id, side, amount) VALUES ($1, $2, 1, $3, 'debit', 1)`, [s.entity, draft, account]);
     const rule = (await s.q(tx, `INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ($1, 'equals', 'matrix payee', $2, $3) RETURNING id`, [s.entity, account, raw]))[0].id;
     return { draft, rule, account, raw, raw_no_draft };

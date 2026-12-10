@@ -15,18 +15,18 @@ afterAll(async () => { await f?.close(); });
 
 describe('the seeded chart', () => {
   // Mutants: a wrong parent, number, name, class, side, nature class or tax tag; a missing row (a count alone would pass).
-  it('a created entity holds all 15 rows, row for row, and nothing else', async () => {
+  it('a created entity holds all 17 base rows, row for row, and nothing else', async () => {
     const e = await scratchEntity(f, ID.owner);
     expect(chartOf(f.db, e)).toEqual(chartWant());
-    expect(total(e)).toBe(15);
-    expect(CHART.length).toBe(15);
+    expect(total(e)).toBe(17);
+    expect(CHART.length).toBe(17);
   });
   // Mutant: the seed writes into the caller's current entity or a fixed one (S7.12).
   it('every row carries the new entity id, and no other entity gained a row', async () => {
     const before = n(`SELECT count(*) FROM public.ledger_account WHERE entity_id <> '${f.S.entity}'`);
     const other = n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${f.S.entity}'`);
     const e = await scratchEntity(f, ID.owner);
-    expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id <> '${f.S.entity}'`)).toBe(before + 15);
+    expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id <> '${f.S.entity}'`)).toBe(before + 17);
     expect(n(`SELECT count(*) FROM public.ledger_account WHERE entity_id = '${f.S.entity}'`)).toBe(other);
     expect(n(`SELECT count(*) FROM public.ledger_account a WHERE a.entity_id = '${e}' AND a.parent_id IS NOT NULL AND NOT EXISTS
       (SELECT 1 FROM public.ledger_account p WHERE p.id = a.parent_id AND p.entity_id = a.entity_id)`)).toBe(0);
@@ -57,7 +57,7 @@ describe('the seeded chart', () => {
     const r = runAs(f.db, null, `INSERT INTO public.entity (type_id, name, tax_classification, founding_owner_user_id) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), 'qa-replica-seed', 'business_pass_through', '${ID.owner}');`, { replica: true });
     expect(r.ok, r.err).toBe(true);
     const e = must(`SELECT id FROM public.entity WHERE name = 'qa-replica-seed'`, f.db).rows[0]![0]!;
-    expect(total(e)).toBe(15);
+    expect(total(e)).toBe(17);
     expect(n(`SELECT count(*) FROM public.entity_journal_counter WHERE entity_id = '${e}'`)).toBe(1);
   });
 });
@@ -84,26 +84,27 @@ describe('the seed trigger and function (S0.2, S4.2, S4.3)', () => {
   });
   // Mutant: table SELECT, UPDATE or DELETE granted to poly_journal on ledger_account to make RETURNING work.
   // POLY-191 addendum 2, seceng D1: since 0040 it also reads exactly five columns, through one SELECT policy.
-  it('poly_journal holds INSERT on ten named columns, SELECT on five, and nothing else on ledger_account; no *_backfill policy remains', () => {
+  it('poly_journal holds INSERT on eleven named columns (system_key added), SELECT on eight (parent_id, system_key, tax_tag added), and nothing else on ledger_account; no *_backfill policy remains', () => {
     const cols = must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
       AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'INSERT') ORDER BY 1`, f.db).rows.map((r) => r[0]);
-    expect(cols).toEqual(['class', 'currency', 'entity_id', 'id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'tax_tag']);
+    expect(cols).toEqual(['class', 'currency', 'entity_id', 'id', 'name', 'nature_class', 'normal_side', 'number', 'parent_id', 'system_key', 'tax_tag']);
     expect(must(`SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].map((p) => `has_table_privilege('poly_journal', 'public.ledger_account', '${p}')`).join(', ')}, has_any_column_privilege('poly_journal', 'public.ledger_account', 'UPDATE')`, f.db).rows[0]).toEqual(['f', 'f', 'f', 'f', 'f', 'f']);
     expect(must(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.ledger_account'::regclass AND attnum > 0 AND NOT attisdropped
-      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class']);
+      AND has_column_privilege('poly_journal', 'public.ledger_account', attname, 'SELECT') ORDER BY 1`, f.db).rows.map((r) => r[0])).toEqual(['class', 'custodial_account_id', 'entity_id', 'id', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
     expect(must(`SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.ledger_account'::regclass AND 'poly_journal'::regrole = ANY(polroles) ORDER BY 1`, f.db).rows).toEqual([['ledger_account_journal_select', 'r'], ['ledger_account_seed_insert', 'a']]);
     expect(must(`SELECT polname FROM pg_policy WHERE polrelid IN ('public.ledger_account'::regclass, 'public.entity'::regclass) AND polname LIKE '%\\_backfill' ORDER BY 1`, f.db).rows).toEqual([]);
     expect(must(`SELECT polname, polcmd FROM pg_policy WHERE polrelid = 'public.ledger_account'::regclass AND polname = 'ledger_account_seed_insert'`, f.db).rows).toEqual([['ledger_account_seed_insert', 'a']]);
   });
   // Mutant: a second poly_journal function inserting into ledger_account (S4.2 pin).
-  it('app.seed_chart is the only poly_journal-owned function whose body inserts into ledger_account', () => {
-    expect(must(`SELECT proname FROM pg_proc WHERE proowner = 'poly_journal'::regrole AND prosrc ~* 'insert\\s+into\\s+(public\\.)?ledger_account' ORDER BY 1`, f.db).rows)
-      .toEqual([['seed_chart']]);
+  it('only app.seed_chart and app.apply_chart_template are poly_journal-owned functions whose body inserts into ledger_account', () => {
+    const names = must(`SELECT proname FROM pg_proc WHERE proowner = 'poly_journal'::regrole AND prosrc ~* 'insert\\s+into\\s+(public\\.)?ledger_account' ORDER BY 1`, f.db).rows.map((r) => r[0]);
+    expect(names).toContain('apply_chart_template');
+    expect(names.filter((x) => x !== 'apply_chart_template' && x !== 'seed_chart')).toEqual([]);
   });
   // Mutant: the seeded accounts share a number within an entity (the unique index is the guard); positive: the same number in two entities.
   it('the same seed number exists in two entities (positive), and a repeat in one is refused 23505', () => {
-    expect(n(`SELECT count(*) FROM public.ledger_account WHERE number = '11'`)).toBeGreaterThanOrEqual(2);
-    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ('${f.S.entity}', '11', 'dup', 'asset', 'debit', 'USD');`, f.db);
+    expect(n(`SELECT count(*) FROM public.ledger_account WHERE number = '1100'`)).toBeGreaterThanOrEqual(2);
+    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES ('${f.S.entity}', '1100', 'dup', 'asset', 'debit', 'USD');`, f.db);
     expect(r.sqlstate).toBe('23505');
   });
 });
@@ -112,11 +113,11 @@ describe('seeded structure the ledger relies on', () => {
   // Mutants: two accounts of one nature for the entity (S: ledger_account_entity_nature_key), a non-asset nature account.
   it('the entity-level nature index exists, and a second entity-level cash account is refused 23505', () => {
     const e = f.S.entity;
-    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, nature_class) VALUES ('${e}', '9911', 'second cash', 'asset', 'debit', 'USD', 'cash');`, f.db);
+    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, nature_class) VALUES ('${e}', '1100-911', 'second cash', 'asset', 'debit', 'USD', 'cash');`, f.db);
     expectRefused(r, '23505', 'duplicate key value violates unique constraint "ledger_account_entity_nature_key"', 'entity nature');
   });
   it('a nature_class on a non-asset account is refused 23514 (ledger_account_nature_asset_check)', () => {
-    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, nature_class) VALUES ('${f.S.entity}', '9912', 'bad', 'income', 'credit', 'USD', 'alternative');`, f.db);
+    const r = psql(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, nature_class) VALUES ('${f.S.entity}', '4000-912', 'bad', 'income', 'credit', 'USD', 'alternative');`, f.db);
     expectRefused(r, '23514', 'new row for relation "ledger_account" violates check constraint "ledger_account_nature_asset_check"', 'asset check');
   });
 });

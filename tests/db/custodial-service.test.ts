@@ -4,6 +4,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { must } from './helpers/pg';
 import { ID, ledgerFixture, scratchEntity, type LedgerFx } from './helpers/ledger';
+import { BASE_NUMBERS, acct, plantCategory } from './helpers/chart';
+/** Seeded numbers come from the ruling's map (BASE_NUMBERS), never re-pinned as literals in the cases. */
+const NB = (key: string): string => BASE_NUMBERS[key]![0];
 
 let f: LedgerFx;
 let L: any; // typeof import('../../packages/ledger/src/index.ts'), loose until the build lands
@@ -30,11 +33,11 @@ afterAll(async () => { await f?.close(); });
 describe('createCustodialAccount: the exact sub-accounts per type (O6, item 5)', () => {
   // Mutant: "at least" checks; a brokerage that also makes marketable accounts up front; tax_authority with accounts.
   it.each([
-    ['checking', 'Bank Y checking', [['11-001', 'Bank Y checking', '11', 'asset', 'debit', 'cash', 'USD']]],
-    ['savings', 'Bank Y savings', [['11-001', 'Bank Y savings', '11', 'asset', 'debit', 'cash', 'USD']]],
-    ['brokerage', 'Bank Y brokerage', [['11-001', 'Bank Y brokerage', '11', 'asset', 'debit', 'cash', 'USD']]],
-    ['crypto_wallet', 'Bank Y crypto wallet', [['14-001', 'Bank Y crypto wallet', '14', 'asset', 'debit', 'alternative', 'USD']]],
-    ['credit_card', 'Bank Y credit card', [['21-001', 'Bank Y credit card', '21', 'liability', 'credit', null, 'USD']]],
+    ['checking', 'Bank Y checking', [[`${NB('cash')}-001`, 'Bank Y checking', NB('cash'), 'asset', 'debit', 'cash', 'USD']]],
+    ['savings', 'Bank Y savings', [[`${NB('cash')}-001`, 'Bank Y savings', NB('cash'), 'asset', 'debit', 'cash', 'USD']]],
+    ['brokerage', 'Bank Y brokerage', [[`${NB('cash')}-001`, 'Bank Y brokerage', NB('cash'), 'asset', 'debit', 'cash', 'USD']]],
+    ['crypto_wallet', 'Bank Y crypto wallet', [[`${NB('alternative')}-001`, 'Bank Y crypto wallet', NB('alternative'), 'asset', 'debit', 'alternative', 'USD']]],
+    ['credit_card', 'Bank Y credit card', [[`${NB('credit_cards')}-001`, 'Bank Y credit card', NB('credit_cards'), 'liability', 'credit', null, 'USD']]],
     ['tax_authority', '', []],
   ])('%s', async (type, _base, want) => {
     const e = await ent();
@@ -70,12 +73,12 @@ describe('sibling masks (O6 naming, items 3 and 4)', () => {
     const b = await mk(O, e, { numberLast4: '2222' });
     expect(nameOf(a.id, 'cash')).toBe('Bank Y checking ··1111');
     expect(nameOf(b.id, 'cash')).toBe('Bank Y checking ··2222');
-    expect(subs(b.id)[0]![0]).toBe('11-002');
+    expect(subs(b.id)[0]![0]).toBe(`${NB('cash')}-002`);
     const c = await mk(O, e, { numberLast4: '3333' });
     expect(nameOf(a.id, 'cash')).toBe('Bank Y checking ··1111');
     expect(nameOf(b.id, 'cash')).toBe('Bank Y checking ··2222');
     expect(nameOf(c.id, 'cash')).toBe('Bank Y checking ··3333');
-    expect(subs(c.id)[0]![0]).toBe('11-003');
+    expect(subs(c.id)[0]![0]).toBe(`${NB('cash')}-003`);
   });
   // Mutants: type not in the sibling key; institution not in the key.
   it('checking plus savings at one institution, and two checkings at two institutions: no masks', async () => {
@@ -194,7 +197,7 @@ describe('concurrency (item 12, A1)', () => {
     });
     const [a, b] = await Promise.all([t1, t2]);
     expect(secondDone, 'the second create finished before the first committed: no lock').toBeGreaterThanOrEqual(firstCommitted);
-    expect([subs(a.id)[0]![0], subs(b.id)[0]![0]].sort()).toEqual(['11-001', '11-002']);
+    expect([subs(a.id)[0]![0], subs(b.id)[0]![0]].sort()).toEqual([`${NB('cash')}-001`, `${NB('cash')}-002`]);
     expect(nameOf(a.id, 'cash')).toBe('Bank Y checking ··1111');
     expect(nameOf(b.id, 'cash')).toBe('Bank Y checking ··2222');
   });
@@ -231,7 +234,7 @@ describe('subAccountFor and createOtherAsset', () => {
     const b = await f.tenant(O, (tx) => L.subAccountFor(tx, id, 'marketable'));
     expect(a).toBe(b);
     expect(rows(`SELECT number, name, class, normal_side, nature_class, parent_id, custodial_account_id FROM public.ledger_account WHERE id = '${a}'`))
-      .toEqual([['13-001', 'Custodian X brokerage', 'asset', 'debit', 'marketable', seeded(e, '13'), id]]);
+      .toEqual([[`${NB('marketable')}-001`, 'Custodian X brokerage', 'asset', 'debit', 'marketable', acct(f.db, e, 'marketable').id, id]]);
     // the cash sub-account made at create is returned, not duplicated
     const cash = await f.tenant(O, (tx) => L.subAccountFor(tx, id, 'cash'));
     expect(cash).toBe(one(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${id}' AND nature_class = 'cash'`));
@@ -249,8 +252,8 @@ describe('subAccountFor and createOtherAsset', () => {
     const e = await ent();
     const a = await f.tenant(O, (tx) => L.createOtherAsset(tx, e, 'House on Elm'));
     const b = await f.tenant(O, (tx) => L.createOtherAsset(tx, e, 'Cabin'));
-    expect(rows(`SELECT number, name, class, normal_side, nature_class IS NULL, custodial_account_id IS NULL, parent_id = '${seeded(e, '1')}' FROM public.ledger_account WHERE id IN ('${a}', '${b}') ORDER BY number`))
-      .toEqual([['1-001', 'House on Elm', 'asset', 'debit', 't', 't', 't'], ['1-002', 'Cabin', 'asset', 'debit', 't', 't', 't']]);
+    expect(rows(`SELECT number, name, class, normal_side, nature_class IS NULL, custodial_account_id IS NULL, parent_id = '${acct(f.db, e, 'assets').id}' FROM public.ledger_account WHERE id IN ('${a}', '${b}') ORDER BY number`))
+      .toEqual([[`${NB('assets')}-001`, 'House on Elm', 'asset', 'debit', 't', 't', 't'], [`${NB('assets')}-002`, 'Cabin', 'asset', 'debit', 't', 't', 't']]);
   });
 });
 
@@ -274,8 +277,8 @@ describe('custodialSummary and natureTotals (items 6, 9, 10, 11)', () => {
     chkCash = one(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${chk}' AND nature_class = 'cash'`);
     cardAcc = one(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${card}'`);
     house = await f.tenant(O, (tx) => L.createOtherAsset(tx, e, 'House'));
-    const eq = seeded(e, '31');
-    const exp = seeded(e, '5');
+    const eq = acct(f.db, e, 'opening_balance_equity').id;
+    const exp = plantCategory(f.db, e, 'living_expense', 'qa expense', 'not_deductible');
     await post('2026-01-10', [[broCash, '1000.0000'], [eq, '-1000.0000']]);
     await post('2026-01-11', [[broMkt, '2500.0000'], [eq, '-2500.0000']]);
     await post('2026-01-12', [[chkCash, '100.0000'], [eq, '-100.0000']]);
@@ -340,6 +343,6 @@ describe('custodialSummary and natureTotals (items 6, 9, 10, 11)', () => {
     expect(total).toBe(3480_0000n);
     const bal = await f.tenant(V, (tx) => L.balances(tx, e, '2026-06-30'));
     expect(bal.find((x: any) => x.accountId === house)?.balance).toBe('9000.0000');
-    expect(rows(`SELECT nature_class IS NULL, custodial_account_id IS NULL, parent_id = '${seeded(e, '1')}' FROM public.ledger_account WHERE id = '${house}'`)).toEqual([['t', 't', 't']]);
+    expect(rows(`SELECT nature_class IS NULL, custodial_account_id IS NULL, parent_id = '${acct(f.db, e, 'assets').id}' FROM public.ledger_account WHERE id = '${house}'`)).toEqual([['t', 't', 't']]);
   });
 });

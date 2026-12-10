@@ -27,7 +27,7 @@ export async function seedExport(o: { db: string; must: Must; asUserSql: (uid: s
   must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${co}', '${u.coowner}', 'owner'), ('${co}', '${u.manager}', 'manager'), ('${co}', '${u.viewer}', 'viewer')`, db);
   const checking = await tenant(u.owner, async (tx) => (await L.createCustodialAccount(tx, { entityId: co, name: 'Harbor Checking', institution: 'Bank Y', accountType: 'checking', numberLast4: '4242' })).id);
   const cash = must(`SELECT id FROM public.ledger_account WHERE custodial_account_id = '${checking}' AND nature_class = 'cash'`, db).rows[0]![0]!;
-  const obe = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${co}' AND number = '31'`, db).rows[0]![0]!;
+  const obe = must(`SELECT id FROM public.ledger_account WHERE entity_id = '${co}' AND system_key = 'opening_balance_equity'`, db).rows[0]![0]!;
   for (const [date, amount] of [['2026-01-15', '2500.00'], ['2026-02-15', '310.40'], ['2026-03-15', '75.25']] as const)
     await tenant(u.owner, (tx) =>
       L.postEntry(tx, {

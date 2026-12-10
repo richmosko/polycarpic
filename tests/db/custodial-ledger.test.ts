@@ -12,13 +12,15 @@ const one = (sql: string): string => sup(sql).rows[0]![0]!;
 let k = 0;
 const custodial = (entity = E, name = `c${++k}`, type = 'checking'): string =>
   one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${entity}', '${name}', 'Bank Y', '${type}') RETURNING id`);
-const numberOf = (): string => `9${String(++k).padStart(3, '0')}`;
+const numberOf = (): string => `7${String(++k).padStart(3, '0')}`; // valid under the number CHECK; superuser inserts are not bound by the shape guard's number form
 /** Superuser insert of one ledger account; `extra` columns as [name, sqlLiteral] pairs. */
 const acct = (entity: string, o: { cls?: string; side?: string; parent?: string | null; nature?: string | null; cust?: string | null; tag?: string | null; name?: string } = {}): string =>
   one(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id, tax_tag)
     VALUES ('${entity}', '${numberOf()}', '${o.name ?? 'qa acct'}', '${o.cls ?? 'asset'}', '${o.side ?? 'debit'}', 'USD',
     ${o.parent ? `'${o.parent}'` : 'NULL'}, ${o.nature ? `'${o.nature}'` : 'NULL'}, ${o.cust ? `'${o.cust}'` : 'NULL'}, ${o.tag ? `'${o.tag}'` : 'NULL'}) RETURNING id`);
-const parentNo = (entity: string, no: string): string => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND number = '${no}'`);
+/** The seeded account by system_key (POLY-65): the old seeded numbers the cases wrote map to keys, never to re-pinned four-digit literals. */
+const KEY: Record<string, string> = { '1': 'assets', '11': 'cash', '12': 'fixed_income', '13': 'marketable', '14': 'alternative', '21': 'credit_cards' };
+const parentNo = (entity: string, no: string): string => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${entity}' AND system_key = '${KEY[no] ?? no}'`);
 const cashParent = (entity = E) => parentNo(entity, '11');
 
 beforeAll(async () => {

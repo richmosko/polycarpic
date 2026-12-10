@@ -55,10 +55,15 @@ export async function fail(p: Promise<unknown>): Promise<Fail> {
 }
 
 /** Superuser: two accounts (asset "cash", income "sales") for an entity, in USD. Returns their ids. */
-export function seedAccounts(db: string, entity: string, tag = ''): { cash: string; sales: string } {
+let seedN = 100;
+export function seedAccounts(db: string, entity: string, _tag = ''): { cash: string; sales: string } {
+  // POLY-65: the base chart owns 1000 and 4000 and every number matches ^[1-7][0-9]{3}(-[0-9]{3})*$, so a fixture account takes a unique
+  // suffix form under those roots' numbers. `_tag` is kept for the callers; uniqueness now comes from a counter. No parent, no tag:
+  // fixtures insert as the superuser, which the shape guard's poly_app branch does not bind, and the numbers are never read back.
+  const n = String(++seedN % 900 + 100);
   const one = (number: string, name: string, cls: string, side: string) =>
     must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency)
-      VALUES ('${entity}', '${number}${tag}', '${name}', '${cls}', '${side}', 'USD') RETURNING id`, db).rows[0][0];
+      VALUES ('${entity}', '${number}-${n}', '${name}', '${cls}', '${side}', 'USD') RETURNING id`, db).rows[0][0];
   return { cash: one('1000', 'Cash', 'asset', 'debit'), sales: one('4000', 'Sales', 'income', 'credit') };
 }
 

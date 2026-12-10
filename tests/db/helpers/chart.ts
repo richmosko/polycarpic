@@ -57,3 +57,15 @@ export async function createCategory(tx: Tx, entity: string, i: { parentId: stri
   const m: any = await import('../../../packages/ledger/src/index.ts');
   return m.createCategory(tx, entity, i);
 }
+
+/**
+ * Superuser FIXTURE only (never the product path): a category of the group `groupKey`, numbered the next multiple of 50 above the
+ * highest level-1 number. For fixtures that need a postable account without a session; use createCategory/categoryOf to test the product.
+ */
+export function plantCategory(db: string, entity: string, groupKey: string, name: string, taxTag: string): string {
+  const g = acct(db, entity, groupKey);
+  const top = Number(must(`SELECT coalesce(max(number::int), ${Number(g.number)}) FROM public.ledger_account WHERE entity_id = '${entity}' AND parent_id = '${g.id}' AND number ~ '^[0-9]+$' AND number::int % 50 = 0`, db).rows[0]![0]);
+  const cls = groupKey === 'income' ? 'income' : 'expense';
+  return must(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
+    VALUES ('${entity}', '${top + 50}', '${name}', '${cls}', '${cls === 'income' ? 'credit' : 'debit'}', 'USD', '${g.id}', '${taxTag}') RETURNING id`, db).rows[0]![0]!;
+}

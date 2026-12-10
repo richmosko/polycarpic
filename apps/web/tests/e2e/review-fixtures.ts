@@ -41,7 +41,7 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
     const connection = one(`INSERT INTO public.provider_connection (entity_id, provider, source_type, linked_by_user_id) VALUES ('${id}', 'fake', 'aggregator', '${writer}') RETURNING id`);
     const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${id}', '${connection}', 'e2e-${id}', 'Primary Checking', '${custodial}') RETURNING id`);
     const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${id}', '${connection}', 'done', '2026-01-01', '2026-01-31', now()) RETURNING id`);
-    const expenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND number = '5'`);
+    const expenses = await tenant(writer, async (tx) => (await L.createCategory(tx, id, { parentId: one(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND system_key = 'living_expense'`), name: 'Office supplies', taxTag: 'not_deductible' })).id);
     const raw = (payee: string, amount: string, date: string, n = 0) =>
       one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
         VALUES ('${id}', '${connection}', '${batch}', '${account}', '${date}', ${amount}, 'USD', '${payee}', sha256(convert_to('${id}|${payee}|${amount}|${date}|${n}', 'UTF8'))) RETURNING id`);
@@ -71,8 +71,7 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   // Foreign Trust: a bank transaction with a saved line, one a rule fills, and one its owner posts in the spec (through the app's own
   // route: the posting package is server only).
   const foreign = await entity('Foreign Trust');
-  asOwner(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-    SELECT entity_id, number || '9', 'XCANARY-ACCOUNT', class, normal_side, currency, id FROM public.ledger_account WHERE entity_id = '${foreign.id}' AND number = '5';`);
+  await tenant(u.owner, (tx) => L.createCategory(tx, foreign.id, { parentId: one(`SELECT id FROM public.ledger_account WHERE entity_id = '${foreign.id}' AND system_key = 'living_expense'`), name: 'XCANARY-ACCOUNT', taxTag: 'not_deductible' }));
   const account = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${foreign.id}' AND name = 'XCANARY-ACCOUNT'`);
   const drafted = foreign.raw('XCANARY-DRAFTED', '-11.00', '2026-01-12');
   asOwner(`INSERT INTO public.draft (entity_id, raw_transaction_id) VALUES ('${foreign.id}', '${drafted}');
@@ -81,7 +80,7 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   asOwner(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${foreign.id}', 'equals', 'xcanary-ruled', '${account}', '${ruled}');`);
   const rule = one(`SELECT id FROM public.rule WHERE entity_id = '${foreign.id}'`);
   const posted = foreign.raw('XCANARY-POSTED', '-13.00', '2026-01-12');
-  const loneExpenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${lones.id}' AND number = '5'`);
+  const loneExpenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${lones.id}' AND system_key = 'living_expense'`);
   const notHers = must(`SELECT id FROM public.ledger_account WHERE entity_id <> '${lones.id}'`, db).rows.map((r) => r[0]!);
   return {
     loneExpenses, notHers,

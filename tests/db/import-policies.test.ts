@@ -4,6 +4,7 @@
 // RC1, RC3, RC11, RC13 (W18); arch-ruling.md 1.2 and 8.1. Titles end [red if: <wrong build>]. Every refusal asserts SQLSTATE and message and
 // sits beside a positive case; every "reads 0 rows" runs over seeded rows with a positive control.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { plantCategory } from './helpers/chart';
 import { tx } from './helpers/auth-tx';
 import { asWorker, enter, marked, seedGrant } from './helpers/job';
 import { ID, importFixture, must, psql, scratchEntity, seedAccount, seedBatch, seedConnection, seedRaw, type ImportFx } from './helpers/import';
@@ -64,15 +65,15 @@ const wq = (tx: any, text: string, v: unknown[] = []) => f.q(tx, text, v);
 async function postedRow(): Promise<string> {
   connect(db); // handPost writes through the app pool of helpers/posting.ts
   const custodial = one(`INSERT INTO public.custodial_account (entity_id, name, institution, account_type) VALUES ('${E}', 'freeze', 'Bank Y', 'checking') RETURNING id`);
-  const chart = (no: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${E}' AND number = '${no}'`);
+  const chart = (key: string) => one(`SELECT id FROM public.ledger_account WHERE entity_id = '${E}' AND system_key = '${key}'`);
   const cash = one(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, nature_class, custodial_account_id)
-    VALUES ('${E}', '9001', 'freeze cash', 'asset', 'debit', 'USD', '${chart('11')}', 'cash', '${custodial}') RETURNING id`);
+    VALUES ('${E}', '1100-901', 'freeze cash', 'asset', 'debit', 'USD', '${chart('cash')}', 'cash', '${custodial}') RETURNING id`);
   const account = seedAccount(db, E, C2, 'freeze-1');
   must(`UPDATE public.provider_account SET custodial_account_id = '${custodial}' WHERE id = '${account}'`, db);
   const id = seedRaw(db, E, C2, B2, account, 0x7b)!;
   const [date, amount] = must(`SELECT posted_date::text, amount::text FROM public.raw_transaction WHERE id = '${id}'`, db).rows[0] as [string, string];
   const manager = { id: M, handle: sessionWithHandle(db, M).handle, name: 'manager' };
-  await handPost({ db, e: E } as World, manager, [{ id, date, amount, payee: '' }], [{ account: cash, amount }, { account: chart('5'), amount: amount.startsWith('-') ? amount.slice(1) : `-${amount}` }]);
+  await handPost({ db, e: E } as World, manager, [{ id, date, amount, payee: '' }], [{ account: cash, amount }, { account: plantCategory(db, E, 'living_expense', 'freeze expense', 'not_deductible'), amount: amount.startsWith('-') ? amount.slice(1) : `-${amount}` }]);
   expect(one(`SELECT status FROM public.raw_transaction WHERE id = '${id}'`), 'the fixture is posted').toBe('posted');
   return id;
 }

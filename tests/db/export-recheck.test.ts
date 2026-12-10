@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { must as sql } from './helpers/sql';
 import { api, connect, disconnect } from './helpers/web-api';
-import { asUser, legs, raw, rowsOf } from './helpers/posting';
+import { asUser, categoryOf, legs, raw, rowsOf } from './helpers/posting';
 import { postEntry } from '../../packages/ledger/src/index.ts';
 import { chainOf, expectedChain, tamper } from './helpers/chain';
 import { lockOnly, sharedEntity, type Shared } from './helpers/locked';
@@ -34,10 +34,11 @@ async function chained(n: number): Promise<{ e: string; chain: ReturnType<typeof
   const made = await api('POST', '/api/v1/entities', { handle: x.w.owner.handle, body: { name: `recheck ${++tag}`, type: 'trust', taxClassification: 'trust_grantor' } });
   expect(made.status, made.text).toBe(201);
   const e: string = made.body.id;
-  const acct = (num: string) => rowsOf(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND number = '${num}'`)[0]![0]!;
+  const expense = await categoryOf(db, e, x.w.owner.handle, 'living_expense', 'Groceries', 'not_deductible');
+  const income = await categoryOf(db, e, x.w.owner.handle, 'income', 'Wages', 'ordinary_income');
   for (let i = 0; i < n; i++) {
     await asUser(x.w.owner, (_q, tx) => postEntry(tx, { entityId: e, postingDate: '2026-02-04', description: `recheck ${tag} entry ${i + 1}`,
-      lines: [{ accountId: acct('5'), currency: 'USD', nativeAmount: `${i + 1}.0000`, baseAmount: `${i + 1}.0000` }, { accountId: acct('4'), currency: 'USD', nativeAmount: `-${i + 1}.0000`, baseAmount: `-${i + 1}.0000` }] }));
+      lines: [{ accountId: expense, currency: 'USD', nativeAmount: `${i + 1}.0000`, baseAmount: `${i + 1}.0000` }, { accountId: income, currency: 'USD', nativeAmount: `-${i + 1}.0000`, baseAmount: `-${i + 1}.0000` }] }));
   }
   const chain = chainOf(db, e);
   expect(chain).toHaveLength(n);

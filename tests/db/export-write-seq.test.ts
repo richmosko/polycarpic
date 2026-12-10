@@ -138,7 +138,7 @@ describe('R4 each exported table: insert, update, delete bump once per statement
   });
   it('a statement across two entities bumps both (each at least once)', () => {
     const [a0, b0] = [seq(x.w.e), seq(x.b.e)];
-    sql(`UPDATE public.ledger_account SET name = name WHERE entity_id IN ('${x.w.e}', '${x.b.e}') AND number = '4'`, db);
+    sql(`UPDATE public.ledger_account SET name = name WHERE entity_id IN ('${x.w.e}', '${x.b.e}') AND system_key = 'income'`, db);
     expect([seq(x.w.e) - a0 >= 1n, seq(x.b.e) - b0 >= 1n]).toEqual([true, true]);
   });
   it('A4.1 one statement inserting three import_batch rows moves the sequence by exactly 1: statement-level, not row-level  [red: a row-level trigger moves it by 3]', () => {

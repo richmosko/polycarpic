@@ -1,23 +1,29 @@
 // POLY-108 test seam: the ruled chart (arch-ruling.md 1.3) and small helpers shared by the custodial files.
 import { must } from './pg';
 
-/** The 15 seeded rows, row for row: [number, name, class, normal_side, parent number, nature_class, tax_tag]. */
+/**
+ * The 17 base rows of a new entity, row for row (POLY-65 ruling §3, §5): [number, name, class, normal_side, parent number, nature_class, tax_tag].
+ * Numbers are the ruling's map. The names of 5000/6000/7000 are ux-designer's and are not in the ruling: they follow the architect's draft
+ * (temp/poly-65-person-template.md) and are the one place to confirm with ux.
+ */
 export const CHART: ReadonlyArray<[string, string, string, string, string | null, string | null, string | null]> = [
-  ['1', 'Assets', 'asset', 'debit', null, null, null],
-  ['11', 'Cash and cash equivalents', 'asset', 'debit', '1', 'cash', null],
-  ['12', 'Fixed income securities', 'asset', 'debit', '1', 'fixed_income', null],
-  ['13', 'Marketable securities', 'asset', 'debit', '1', 'marketable', null],
-  ['14', 'Alternative investment assets', 'asset', 'debit', '1', 'alternative', null],
-  ['15', 'Cash in Transit', 'asset', 'debit', '1', null, null],
-  ['19', 'Suspense', 'asset', 'debit', '1', null, null],
-  ['2', 'Liabilities', 'liability', 'credit', null, null, null],
-  ['21', 'Credit cards', 'liability', 'credit', '2', null, null],
-  ['3', 'Equity', 'equity', 'credit', null, null, null],
-  ['31', 'Opening Balance Equity', 'equity', 'credit', '3', null, null],
-  ['4', 'Income', 'income', 'credit', null, null, null],
-  ['41', 'Realized gains, short-term', 'income', 'credit', '4', null, 'st_gain'],
-  ['42', 'Realized gains, long-term', 'income', 'credit', '4', null, 'lt_gain'],
-  ['5', 'Expenses', 'expense', 'debit', null, null, null],
+  ['1000', 'Assets', 'asset', 'debit', null, null, null],
+  ['1100', 'Cash and cash equivalents', 'asset', 'debit', '1000', 'cash', null],
+  ['1200', 'Fixed income securities', 'asset', 'debit', '1000', 'fixed_income', null],
+  ['1300', 'Marketable securities', 'asset', 'debit', '1000', 'marketable', null],
+  ['1400', 'Alternative investment assets', 'asset', 'debit', '1000', 'alternative', null],
+  ['1500', 'Cash in Transit', 'asset', 'debit', '1000', null, null],
+  ['1900', 'Suspense', 'asset', 'debit', '1000', null, null],
+  ['2000', 'Liabilities', 'liability', 'credit', null, null, null],
+  ['2100', 'Credit cards', 'liability', 'credit', '2000', null, null],
+  ['3000', 'Equity', 'equity', 'credit', null, null, null],
+  ['3100', 'Opening Balance Equity', 'equity', 'credit', '3000', null, null],
+  ['4000', 'Income', 'income', 'credit', null, null, null],
+  ['4100', 'Realized gains, short-term', 'income', 'credit', '4000', null, 'st_gain'],
+  ['4200', 'Realized gains, long-term', 'income', 'credit', '4000', null, 'lt_gain'],
+  ['5000', 'Investment and income-producing expenses', 'expense', 'debit', null, null, null],
+  ['6000', 'Deductible personal and itemized expenses', 'expense', 'debit', null, null, null],
+  ['7000', 'Non-deductible living expenses', 'expense', 'debit', null, null, null],
 ];
 
 /** The entity's seeded chart as superuser: [number, name, class, normal_side, parent number, nature_class, tax_tag, currency], by number. */

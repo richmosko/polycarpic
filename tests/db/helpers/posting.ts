@@ -15,6 +15,7 @@ import { clientOf } from '../../../packages/db/src/auth.ts';
 import { withSession } from '../../../packages/db/src/index.ts';
 import { postEntry } from '../../../packages/ledger/src/index.ts';
 import { must } from './sql';
+import { acct } from './chart';
 import { api, signedIn, type Answer } from './web-api';
 
 export type User = { id: string; handle: string; name: string };
@@ -28,7 +29,7 @@ export type World = {
   /** The checking custodial account and its locked (cash) ledger account. */
   custodial: string;
   cash: string;
-  /** Seeded chart, postable: `4`, `5`, `19`. */
+  /** Postable accounts: two categories made through the product route (an Income one and a living-expense one), and Suspense found by system_key. */
   income: string;
   expenses: string;
   suspense: string;
@@ -42,6 +43,12 @@ export const rowsOf = (db: string, sql: string): string[][] => must(sql, db).row
 export const one = (db: string, sql: string): string => must(sql, db).rows[0]![0]!;
 export const count = (db: string, sql: string): number => Number(one(db, sql));
 
+/** POLY-65: a category made through the product route (POST …/categories) under the group with this system_key; returns its account id. */
+export async function categoryOf(db: string, e: string, handle: string, groupKey: string, name: string, taxTag: string): Promise<string> {
+  const r = await api('POST', `/api/v1/entities/${e}/categories`, { handle, body: { parentId: acct(db, e, groupKey).id, name, taxTag } });
+  expect(r.status, r.text).toBe(201);
+  return r.body.id;
+}
 /** The ledger account of the entity's seeded chart with this number. */
 export const accountNo = (db: string, e: string, number: string): string => one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${e}' AND number = '${number}'`);
 
@@ -97,7 +104,7 @@ export async function world(db: string): Promise<World> {
     VALUES ('${e}', '${connection}', 'done', DATE '2026-01-01', DATE '2026-01-31', now()) RETURNING id`);
   return {
     db, e, owner, manager, viewer, outsider, custodial: chk.custodial, cash: chk.account!,
-    income: accountNo(db, e, '4'), expenses: accountNo(db, e, '5'), suspense: accountNo(db, e, '19'),
+    income: await categoryOf(db, e, owner.handle, 'income', 'Wages', 'ordinary_income'), expenses: await categoryOf(db, e, owner.handle, 'living_expense', 'Groceries', 'not_deductible'), suspense: acct(db, e, 'suspense').id,
     connection, providerAccount, batch,
   };
 }
