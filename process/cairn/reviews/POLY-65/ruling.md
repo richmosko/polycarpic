@@ -518,3 +518,21 @@ This replaces §4's `poly_app` bullet. `ledger_account_30_shape` admits exactly 
 **One state is not drawn.** `PUT` answers `409 stale` when the row changed since the page loaded: another manager mapped, remapped or cleared it. That includes a first map with no `mapVersion` when a map row now exists, which is the 23505 on `(entity_id, provider, provider_category)`. ux owes that state. Until it is drawn, the client reloads the list.
 
 Every field the designer listed (all accounts; class, number, name, parent; the custodial name for sub-accounts; no rename on asset, liability or equity rows) is in `ChartTree`. The brokerage's `1100-003` is what `subAccountPlan` gives.
+
+## Addendum 8: the walk of the decision-11 redraw (design @ 5449d4f7), the subnav, and the guards
+
+- **States.** Addendum 7 (e) at 21165f2b maps every state, and this addendum adopts that table as written. The 23 chart-of-accounts states read `GET …/chart` and write through `POST` and `PATCH …/categories`. The 7 rules states read and write `…/provider-categories`.
+- **The placeholder tabs.** `map-placeholder` and `journal-placeholder` are static and carry no data or route. They are the General Ledger screens issue's tabs.
+- **One state is owed.** The `409 stale` answer of `PUT …/provider-categories` has no drawn state (Addendum 7 (e)). Until it is drawn, the client reloads the list.
+- **ChartTree.** The design asks `ChartTree` for nothing Addendum 7 (a) does not give: every account with its class, number, name and parent, the custodial name for the badge, and `canRename` false on asset, liability and equity rows.
+- **The Transactions | Rules subnav.**
+  - It sits on `/transactions` and `/transactions/rules`. It is two links to fixed paths, using the same pattern as `apps/web/src/lib/connections/SectionNav.svelte`.
+  - Generalise that component to take its sections as a prop, and use it for both rows rather than writing a second copy.
+  - The sidebar's Transactions item stays current on `/transactions/rules`, because `inSection` (`Sidebar.svelte:81`) matches the section prefix. An e2e test asserts it.
+  - It needs no data.
+- **Guards the moved pages trip.**
+  - `tests/db/locked-routes.test.ts` sweeps the new page `/transactions/rules` and the route `…/chart`. Both answer the per-entity lock as their neighbours do.
+  - `layers.json` `serverOnly`: `/transactions/rules` loads `@poly/posting` in `+page.server.ts` only. `/general-ledger` loads `@poly/ledger` server-side, and its browser imports are types from `@poly/ledger/chart`.
+  - `layers.json` `ledger.subpaths` and `web.allow` gain `./chart` / `ledger/chart` (Addendum 7).
+  - e2e specs that read the Transactions page's header or first heading (`apps/web/tests/e2e/transactions.spec.ts`, `shell-geometry.spec.ts:46`) are checked against the subnav row in the same commit as it. qa owns them.
+  - `tests/ci/db-areas.test.ts` needs an entry for each new `tests/db` file.
