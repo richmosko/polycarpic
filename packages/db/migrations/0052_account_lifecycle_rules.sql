@@ -461,7 +461,29 @@ CREATE OR REPLACE FUNCTION app.refuse_journal_row() RETURNS trigger
       RAISE EXCEPTION 'journal rows are append-only' USING ERRCODE = '42501';
     END IF;
     IF TG_TABLE_NAME = 'entity_journal_counter' AND current_user = 'poly_journal' THEN
-      IF NEW.entity_id IS DISTINCT FROM OLD.entity_id OR NEW.last_number IS DISTINCT FROM OLD.last_number + 1 THEN
+      -- 0042's body, unchanged: the seed of a counter that predates the chain, then last_number and the head moving by one together.
+      IF OLD.head_hash IS NULL THEN
+        IF NEW.entity_id IS DISTINCT FROM OLD.entity_id OR NEW.last_number IS DISTINCT FROM OLD.last_number
+           OR NEW.head_number IS DISTINCT FROM OLD.head_number
+           OR NEW.head_hash IS DISTINCT FROM pg_catalog.sha256(pg_catalog.convert_to('polycarpic.ledger.chain.seed.v1', 'UTF8') || pg_catalog.uuid_send(OLD.entity_id)) THEN
+          RAISE EXCEPTION 'journal chain seed is fixed' USING ERRCODE = '42501';
+        END IF;
+        RETURN NEW;
+      END IF;
+      IF NEW.entity_id IS DISTINCT FROM OLD.entity_id
+         OR (NEW.last_number IS DISTINCT FROM OLD.last_number AND NEW.last_number IS DISTINCT FROM OLD.last_number + 1) THEN
+        RAISE EXCEPTION 'journal counter moves by one' USING ERRCODE = '42501';
+      END IF;
+      IF NEW.head_number IS DISTINCT FROM OLD.head_number AND NEW.head_number IS DISTINCT FROM OLD.head_number + 1 THEN
+        RAISE EXCEPTION 'journal chain head moves by one' USING ERRCODE = '42501';
+      END IF;
+      IF (NEW.head_hash IS DISTINCT FROM OLD.head_hash) <> (NEW.head_number IS DISTINCT FROM OLD.head_number) THEN
+        RAISE EXCEPTION 'journal chain head hash moves with its number' USING ERRCODE = '42501';
+      END IF;
+      IF NEW.head_number > NEW.last_number THEN
+        RAISE EXCEPTION 'journal chain head is past the last number' USING ERRCODE = '42501';
+      END IF;
+      IF (NEW.last_number IS DISTINCT FROM OLD.last_number) = (NEW.head_number IS DISTINCT FROM OLD.head_number) THEN
         RAISE EXCEPTION 'journal counter moves by one' USING ERRCODE = '42501';
       END IF;
       RETURN NEW;
