@@ -170,9 +170,9 @@ describe('the footer hint for lines with no category', () => {
   const hint = (lines: ReturnType<typeof emptyLine>[]) => postHint({ rows: [bare], lines, gates: [], ticked: false });
   const amt = (l: ReturnType<typeof emptyLine>, v: string) => ((l.debit = v), l);
   it('names the line and what to choose, by how many are empty  [red if: the amount or the line number is wrong, or the list reads with an Oxford comma]', () => {
-    expect(hint([amt(emptyLine(), '61.08')])).toBe('Line 2 needs a category. Choose what this $61.08 was for.');
-    expect(hint([amt({ ...emptyLine(), account: 'exp' }, '40.00'), amt(emptyLine(), '21.08')])).toBe('Line 3 needs a category. Choose what its $21.08 was for.');
-    expect(hint([emptyLine(), emptyLine()])).toBe('Lines 2 and 3 need a category. Choose what each was for.');
-    expect(hint([emptyLine(), { ...emptyLine(), account: 'exp' }, emptyLine(), emptyLine()])).toBe('Lines 2, 4 and 5 need a category. Choose what each was for.');
+    expect(hint([amt(emptyLine(), '61.08')])).toBe('Choose a category for line 2 to post.');
+    expect(hint([amt({ ...emptyLine(), account: 'exp' }, '40.00'), amt(emptyLine(), '21.08')])).toBe('Choose a category for line 3 to post.');
+    expect(hint([emptyLine(), emptyLine()])).toBe('Choose a category for lines 2 and 3 to post.');
+    expect(hint([emptyLine(), { ...emptyLine(), account: 'exp' }, emptyLine(), emptyLine()])).toBe('Choose a category for lines 2, 4 and 5 to post.');
   });
 });

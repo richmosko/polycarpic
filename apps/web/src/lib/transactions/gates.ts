@@ -46,22 +46,13 @@ export function gatesFor({ rows, lines, accounts, entity, role, refusal }: GateI
   });
 }
 
-const listed = (n: number[]) => (n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`);
+const listed = (n: number[]) => (n.length === 1 ? `${n[0]}` : n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`);
 
 /** The footer's hint, which is also why Post is disabled. */
 export function postHint({ rows, lines, gates, ticked }: { rows: ReviewRow[]; lines: EditLine[]; gates: Gate[]; ticked: boolean }): string {
   const failing = (id: GateId) => gates.find((g) => g.gate === id && !g.pass);
   const missing = lines.flatMap((l, i) => (l.account === '' ? [rows.length + i + 1] : []));
-  if (missing.length === 1) {
-    const only = lines.findIndex((l) => l.account === '');
-    if (rows.length === 1 && lines.length === 1) {
-      const a = cents(rows[0]!.amount);
-      return `Line ${missing[0]} needs a category. Choose what this ${money(a)} was for.`;
-    }
-    const own = lineCents(lines[only]!);
-    return own === null ? `Line ${missing[0]} needs a category.` : `Line ${missing[0]} needs a category. Choose what its ${money(own)} was for.`;
-  }
-  if (missing.length) return `Lines ${listed(missing)} need a category. Choose what each was for.`;
+  if (missing.length) return `Choose a category for ${missing.length === 1 ? 'line' : 'lines'} ${listed(missing)} to post.`;
   if (failing('G1')) return 'Debits and credits must match to post.';
   if (rows.some((r) => /^0(\.0+)?$/.test(r.amount))) return '$0.00 from the bank, so it can’t be posted.';
   const first = gates.find((g) => !g.pass);
