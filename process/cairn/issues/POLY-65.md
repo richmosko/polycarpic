@@ -46,3 +46,16 @@ Nothing in PRD or ARCH specifies any of this today. POLY-66 reads whatever this 
 ### @team-lead — 2026-12-09
 
 Feature started. Branch: `feature/poly-65-categorization-tax-tagging`. Tier: Full (architect, seceng), confirmed by the Principal 2026-12-10.
+
+### @team-lead — 2026-12-09
+
+Principal's decisions, 2026-12-10 (before the ruling; the architect's inventory is the basis):
+
+1. **Split approved.** This issue keeps categories, tax tags and the bank's category. General Ledger screens, the tax wrapper with taxable events, and rule auto-post become their own issues (filed with the ruling).
+2. **Category = account; the tax tag is fixed on the account.** No category or tag column on `journal_line`; ARCH §3.2 is corrected.
+3. **No Draws branch for living costs.** All spending stays in the income statement. Equity keeps draws and distributions for money paid out to an owner.
+4. **Three top-level expense groups:** 5000 Investment and income-producing expenses; 6000 Deductible personal and itemized expenses; 7000 Non-deductible living expenses.
+5. **Four-digit account numbers, in this loop.** Only the leading digit is strict (1 Assets, 2 Liabilities, 3 Equity, 4 Income, 5/6/7 the expense groups). Hierarchy comes from the parent link, never from the digits. Template accounts use ranges with gaps. Existing entities are renumbered in the same migration as the new seed.
+6. **Numbers for accounts added later:** directly under a top-level group, the next free four-digit number in that group's range (steps of ten; the suffix when the range is full); beneath a category or for a custodian's sub-account, the parent's number plus a suffix (7100-001, 1100-001).
+
+Not decided yet: chart templates per entity type (the Principal wants them; scope open), the tag vocabulary, how a card's liability account is identified, and what happens to existing rules that point at the old roots.
