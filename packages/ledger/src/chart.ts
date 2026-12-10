@@ -347,6 +347,6 @@ export async function chartTree(tx: Tx, entityId: string): Promise<ChartTree> {
       canRemove: manager && own && !hasChild.has(r.id) && !used.has(r.id),
     };
   });
-  const pageCustodialTypes: CustodialType[] = CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority');
+  const pageCustodialTypes: CustodialType[] = manager ? CUSTODIAL_TYPES.filter((t) => t !== 'tax_authority') : [];
   return { accounts, tags: tags.rows.map((t) => ({ code: t.code, chartGroup: t.chart_group })), canEdit: manager, pageCustodialTypes };
 }
