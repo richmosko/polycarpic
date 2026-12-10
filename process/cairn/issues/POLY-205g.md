@@ -1,7 +1,7 @@
 ---
 id: POLY-205g
 title: Build: tests
-status: todo
+status: done
 milestone: null
 parent: POLY-205
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [tests/**, apps/web/tests/**, apps/web/src/**/*.test.ts, packages/**/*.te
 stage: execute
 estimate.cost_usd: "50.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "9.5694"
+actual.tokens: 59300714
+actual.gate_cycles: 8
+actual.wall_clock: 83
+ratio: "0.19"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09

@@ -1,7 +1,7 @@
 ---
 id: POLY-205e
 title: Build: backend
-status: todo
+status: done
 milestone: null
 parent: POLY-205
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [packages/**, apps/worker/**, apps/web/src/routes/api/**, apps/web/src/li
 stage: execute
 estimate.cost_usd: "60.00"
 estimate.gate_cycles: 4
-labels: []
+actual.cost_usd: "4.4201"
+actual.tokens: 28764786
+actual.gate_cycles: 5
+actual.wall_clock: 61
+ratio: "0.07"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09

@@ -1,7 +1,7 @@
 ---
 id: POLY-205f
 title: Build: frontend
-status: todo
+status: done
 milestone: null
 parent: POLY-205
 blocked_by: []
@@ -10,7 +10,12 @@ paths: [apps/web/src/lib/connections/**, apps/web/src/routes/custodial-accounts/
 stage: execute
 estimate.cost_usd: "20.00"
 estimate.gate_cycles: 2
-labels: []
+actual.cost_usd: "2.1222"
+actual.tokens: 12053322
+actual.gate_cycles: 4
+actual.wall_clock: 59
+ratio: "0.11"
+labels: [bloat]
 priority: null
 pr: null
 created: 2026-12-09
