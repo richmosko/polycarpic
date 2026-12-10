@@ -7,7 +7,7 @@ parent: POLY-192
 blocked_by: []
 assignee: ux-designer
 paths: [docs/DESIGN/**, process/cairn/reviews/POLY-192/**]
-stage: build
+stage: plan
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
 labels: []

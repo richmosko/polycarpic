@@ -7,7 +7,7 @@ parent: POLY-192
 blocked_by: []
 assignee: seceng
 paths: [docs/SECURITY/**, process/cairn/reviews/POLY-192/**, .gitleaksignore]
-stage: build
+stage: plan
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
 labels: []

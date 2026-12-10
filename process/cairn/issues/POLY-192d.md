@@ -7,7 +7,7 @@ parent: POLY-192
 blocked_by: []
 assignee: qa-engineer
 paths: [apps/web/**, tests/**, packages/**, infra/ci/**, process/cairn/reviews/POLY-192/**, process/cairn/issues/POLY-192.md]
-stage: build
+stage: execute
 estimate.cost_usd: "10.00"
 estimate.gate_cycles: 2
 labels: []

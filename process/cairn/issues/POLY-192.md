@@ -7,7 +7,6 @@ parent: null
 blocked_by: [POLY-108]
 assignee: null
 paths: [apps/web/**, docs/**, tests/**, packages/**, process/cairn/reviews/POLY-192/**]
-stage: build
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 3
 labels: []
