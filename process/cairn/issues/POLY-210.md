@@ -20,14 +20,14 @@ POLY-65 ships an interim guard that admits exactly three account shapes for the 
 
 ## Acceptance criteria
 
-- [ ] A manager adds an account under any branch of the chart from the Chart of accounts tab; a viewer cannot; non-members get 404.
-- [ ] The database guard protects integrity (class and normal side, a valid tax tag where one applies, no tampering with an account a custodial record owns) and admits everything else. Each refusal has a test asserting SQLSTATE and message, and each guard a passing case.
-- [ ] The ruling says how a hand-added account relates to a custodial one: whether a manual bank account can later be linked to a feed, and how the same account is kept from existing twice.
-- [ ] The ruling says how entries reach an account with no feed (manual journal entry, file import POLY-77), and files what is missing.
-- [ ] A manager can hide or remove an unused account; the ruling says what is allowed once entries exist. Move and renumber are ruled in or filed.
-- [ ] Whether tax tags apply outside income and expenses is ruled.
-- [ ] The PRD states the principle and the requirement (product-manager), and ARCH's layer order reflects it.
-- [ ] The add, edit and remove states are designed first (ux-designer).
+- [x] A manager adds an account under any branch of the chart from the Chart of accounts tab; a viewer cannot; non-members get 404. Proof: tests/db/account-routes.test.ts (manager 201 on POST; viewer, non-member and unknown entity each 404, both-entities twins), account-add.test.ts, account-tree.test.ts (`add` per row kind, viewer null); e2e apps/web/tests/e2e/accounts.spec.ts (manager adds under every branch; viewer sees no Add account or actions menu).
+- [x] The database guard protects integrity (class and normal side, a valid tax tag where one applies, no tampering with an account a custodial record owns) and admits everything else. Each refusal has a test asserting SQLSTATE and message, and each guard a passing case. Proof: tests/db/account-guard-all.test.ts and account-guard-app.test.ts (R1-R6, P2-P7: SQLSTATE and message per refusal, a passing twin per guard), account-catalog.test.ts (policy and function pins), the 23-fault table (temp hand-off, F05/F06 shadowed and proved by the catalog pin).
+- [x] The ruling says how a hand-added account relates to a custodial one: whether a manual bank account can later be linked to a feed, and how the same account is kept from existing twice. Proof: ruling §6 and the Principal's Q6 decision (comment of 2026-12-10: a hand-added custodial account links to a feed later with a start date; not built here); how the same account is kept from existing twice is in §6 (read there; no separate test of mine).
+- [x] The ruling says how entries reach an account with no feed (manual journal entry, file import POLY-77), and files what is missing. Proof: the Principal's Q1 decision (comment of 2026-12-10): manual journal entries are their own Full loop straight after POLY-210; K11 (no manual-entry route here) is met in security-build-review.md; file import is POLY-77.
+- [x] A manager can hide or remove an unused account; the ruling says what is allowed once entries exist. Move and renumber are ruled in or filed. Proof: tests/db/account-inactive.test.ts and account-inactive-race.test.ts (L1-L4, both race orders, C1 no deadlock), account-remove.test.ts (definer, delete policy, in_use), account-routes.test.ts l.138 and l.180; e2e accounts.spec.ts (Make inactive, Make active, Remove, the two refusal texts); the Principal's Q2 and Q3 decisions rule what is allowed once entries exist and file move and renumber.
+- [x] Whether tax tags apply outside income and expenses is ruled. Proof: the Principal's Q4 decision (no tax tags outside income and expense; a tax wrapper is filed with POLY-66) and ruling §2 R3; tests/db/account-guard-all.test.ts (R3 tag refusals with a passing twin).
+- [x] The PRD states the principle and the requirement (product-manager), and ARCH's layer order reflects it. Proof: docs/PRD (the manual-accounts requirement, product-manager), ARCH eight-layer order; tests/layers/layer-order.test.ts and the layers check pass in a clean clone.
+- [x] The add, edit and remove states are designed first (ux-designer). Proof: DESIGN §5.21 and styled-screens/chart-of-accounts.html (ux-designer, first); e2e accounts.spec.ts asserts the drawn texts for the add, edit and remove states.
 
 ## Comments
 
