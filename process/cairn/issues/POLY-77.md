@@ -10,7 +10,7 @@ labels: [import]
 priority: null
 pr: null
 created: 2026-09-28
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 ARCH OQ-7. PRD goal 1 (100% of one entity's transactions through import → draft → confirm) needs a real data path; no backlog story covered one. Scope settled by the data-source ruling (2026-11-06): GA needs the credential-free CSV/OFX file import working end to end; a direct free API and Plaid follow, SimpleFIN only if a custodial needs it. Each adapter implements the ImportAdapter interface from POLY-64 (ARCH §2.3).
@@ -73,3 +73,7 @@ Carried from POLY-205 (seceng, `process/cairn/reviews/POLY-205/security-conditio
 ### @team-lead — 2026-12-09
 
 From POLY-205's staging read-back (2026-12-10): with the new ops bundle, `provision-check` on the box reports `FAIL H6` because the prod secrets root lacks `web/credential_public_key` and `worker/credential_keyring`. Nothing runs `provision-check` (no deploy, unit, timer or status item), and prod is not deployed. `provision --stage host` writes both as `none` when prod is provisioned; until then the FAIL stands. Not fixed by hand, by the lead's call: a hand-written command on the prod secrets root for a check nothing acts on.
+
+### @team-lead — 2026-12-10
+
+From POLY-65: the Rules page shows a bank's category code as sent (for example FOOD_AND_DRINK_GROCERIES); DESIGN states the page shows no display label for a provider's code. A code to label map belongs with each real adapter.
