@@ -107,7 +107,7 @@ export const CAT_COPY = {
 
 export const BANK_COPY = {
   line: (entity: string) =>
-    `Banks send their own category with many transactions. Map one to a category of ${entity}’s and For review suggests it for that bank’s transactions, naming the bank’s category as the source. A rule for the payee comes first.`,
+    `Banks send their own category with many transactions. Map a bank’s category to one of ${entity}’s categories, and For review suggests that category for its transactions, naming the bank’s category as the source. A rule for the payee comes first.`,
   colBank: "The bank’s category",
   colWaiting: 'In For review',
   colSuggest: 'Suggest this category',

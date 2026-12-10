@@ -60,7 +60,7 @@
     if (a.code === 'not_found') closedOut = true;
     else if (a.code === 'duplicate') {
       const want = name.trim().toLowerCase();
-      const same = all.accounts.find((x) => x.group === parent?.group && x.name.toLowerCase() === want);
+      const same = all.accounts.find((x) => x.parentId === parent?.id && x.name.toLowerCase() === want);
       const up = same ? all.accounts.find((x) => x.id === same.parentId) : parent;
       nameError = C.nameTaken(same?.number ?? '', same?.name ?? name.trim(), up?.number ?? '', up?.name ?? '');
     }

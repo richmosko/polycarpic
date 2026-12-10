@@ -54,7 +54,7 @@ describe('nameFault', () => {
     expect(nameFault('  ')).toBe('empty');
     expect(nameFault('x'.repeat(121))).toBe('long');
     expect(nameFault('x'.repeat(120))).toBeNull();
-    expect(nameFault('a‮b')).toBe('chars');
+    expect(nameFault('a\u202Eb')).toBe('chars');
     expect(nameFault('a\u0007b')).toBe('chars');
     expect(nameFault('Food, Dining, & Alcohol')).toBeNull();
   });

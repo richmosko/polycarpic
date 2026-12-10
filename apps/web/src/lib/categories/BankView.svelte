@@ -8,7 +8,7 @@
   import { BANK_COPY as B, CAT_COPY as C } from './copy';
   import CategoryPicker, { type PickerItem } from './CategoryPicker.svelte';
 
-  let { list, entity, accounts }: { list: BankList | null; entity: { id: string; name: string }; accounts: PickerItem[] } = $props();
+  let { list, entity, accounts, providers = {} }: { list: BankList | null; entity: { id: string; name: string }; accounts: PickerItem[]; providers?: Record<string, string> } = $props();
 
   type Row = { saved?: boolean; stale?: boolean; failed?: boolean; noAnswer?: boolean; busy?: boolean; tried?: string };
   const was = (it: BankItem) => (it.map?.account ? `${it.map.account.number} ${accounts.find((a) => a.id === it.map?.account?.id)?.name ?? ''}`.trim() : 'nothing');
@@ -70,7 +70,7 @@
               <th scope="row" class="px-3 py-2 text-left font-normal max-md:block max-md:p-0">
                 <!-- Bank text is plain text, from the cleaned column; an unknown value is shown as stored. -->
                 <span class="block">{it.providerCategory}</span>
-                <span class="text-muted-foreground block text-xs">{B.from(it.provider)}</span>
+                <span class="text-muted-foreground block text-xs">{B.from(providers[it.provider] ?? it.provider)}</span>
               </th>
               <td class="px-3 py-2 max-md:block max-md:p-0">
                 {#if it.waiting > 0}<a class="underline" href={withEntity('/transactions', page.data.current ?? null)}>{B.waiting(it.waiting)}</a>{:else}<span class="text-muted-foreground">{B.waiting(0)}</span>{/if}

@@ -48,7 +48,7 @@
     {#if failedFor === data.entityId}
       <p role="alert" class="text-sm"><strong>Couldn’t load the bank categories.</strong> Nothing was changed. Reload the page to try again.</p>
     {:else}
-      <BankView list={current?.list ?? null} entity={{ id: data.entityId, name: data.entityName }} accounts={current?.accounts ?? []} />
+      <BankView list={current?.list ?? null} entity={{ id: data.entityId, name: data.entityName }} accounts={current?.accounts ?? []} providers={data.providers} />
     {/if}
   {/key}
 {/if}
