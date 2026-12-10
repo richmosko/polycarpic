@@ -20,9 +20,13 @@ function entitySql(name: string, body: string): string {
   return `DO $seed$ DECLARE e uuid; cash uuid; sales uuid; fees uuid; en uuid; rv uuid; rp uuid; BEGIN
   INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), '${U}', NULL, 'session');
   INSERT INTO public.entity (type_id, name, tax_classification) VALUES ((SELECT id FROM public.entity_type WHERE system_key = 'business'), '${name}', 'business_pass_through') RETURNING id INTO e;
-  INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES (e, '1000', 'Cash', 'asset', 'debit', 'USD') RETURNING id INTO cash;
-  INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES (e, '4000', 'Sales', 'income', 'credit', 'USD') RETURNING id INTO sales;
-  INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency) VALUES (e, '5000', 'Fees', 'expense', 'debit', 'USD') RETURNING id INTO fees;
+  -- the entity trigger seeds the base chart; cash is its Suspense (an asset that takes postings), Sales and Fees are categories under the income and
+  -- investment-expense groups (a group root takes no postings), each with a tag valid for its group
+  SELECT id INTO cash FROM public.ledger_account WHERE entity_id = e AND system_key = 'suspense';
+  INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
+    VALUES (e, '4050', 'Sales', 'income', 'credit', 'USD', (SELECT id FROM public.ledger_account WHERE entity_id = e AND system_key = 'income'), 'ordinary_income') RETURNING id INTO sales;
+  INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag)
+    VALUES (e, '5050', 'Fees', 'expense', 'debit', 'USD', (SELECT id FROM public.ledger_account WHERE entity_id = e AND system_key = 'investment_expense'), 'business_expense') RETURNING id INTO fees;
   ${body}
 END $seed$`;
 }
