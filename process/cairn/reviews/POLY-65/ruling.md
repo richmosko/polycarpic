@@ -536,3 +536,9 @@ Every field the designer listed (all accounts; class, number, name, parent; the 
   - `layers.json` `ledger.subpaths` and `web.allow` gain `./chart` / `ledger/chart` (Addendum 7).
   - e2e specs that read the Transactions page's header or first heading (`apps/web/tests/e2e/transactions.spec.ts`, `shell-geometry.spec.ts:46`) are checked against the subnav row in the same commit as it. qa owns them.
   - `tests/ci/db-areas.test.ts` needs an entry for each new `tests/db` file.
+
+## Addendum 9: mapping a bank category to an account that cannot take postings
+
+- `PUT …/provider-categories` with an `accountId` that is the entity's but cannot take postings answers `422 { code: 'bad_account' }` and writes no map row and no audit event. That covers a root, a group, a nature parent, 7990, and any account that is not a category.
+- An `accountId` that is not the entity's account, or does not exist, answers `404 { code: 'not_found' }`, as on the category routes.
+- The check runs in the same transaction as the write, and a test asserts the status and code for a group root (5000), for 7990, and for an asset account.
