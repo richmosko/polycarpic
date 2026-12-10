@@ -1,8 +1,8 @@
 // Bank categories (ruling Addendum 4 (B)): the wire shapes and the one PUT. Browser-safe. Bank-supplied text is plain text only, never markup.
-import type { ProviderCategoryAccount, ProviderCategoryItem } from '@poly/ledger/chart';
+import type { ProviderCategoryItem } from '@poly/ledger/chart';
 
 /** The wire item; a mapping whose account no longer takes postings comes with no account, and reads as Not mapped (the version is still the one to send). */
-export type BankItem = Omit<ProviderCategoryItem, 'map'> & { map: { mapId: string; mapVersion: number; account: ProviderCategoryAccount | null } | null };
+export type BankItem = ProviderCategoryItem;
 export type BankList = { items: BankItem[]; canEdit: boolean };
 
 export type MapAnswer =
