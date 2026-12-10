@@ -30,3 +30,7 @@ A manager or above creates a custodial account (name, institution, kind) from th
 ### @team-lead — 2026-12-09
 
 Feature started. Branch: `feature/poly-192-custodial-account-create`. Standard tier. Started on the Principal's word of 2026-12-10 (drive to completion and merge) because POLY-205's staging check cannot map an account: staging has no custodial account and no page control makes one. R-41 stays the Principal's: the 2026-12-04 decision (no refusing rule) stands in the build unless the Principal changes it; the question is put again at this loop.
+
+### @team-lead — 2026-12-09
+
+R-41 decided by the Principal, 2026-12-10: **B, warn**. When a name or institution holds 7 or more digits in a row, the page shows the message and asks "Save anyway?"; the person may save, and the server accepts as today. The Principal's reason: a rare case, and the person typing accepts the responsibility. Put to the Principal with seceng's and the lead's recommendation of A (refuse) and its cost stated. R-41 stays an accepted risk with the warning added to its controls (security-conditions.md §1, outcome B).
