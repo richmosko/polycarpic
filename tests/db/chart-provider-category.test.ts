@@ -34,7 +34,6 @@ describe('raw_transaction.provider_category (§1, S14)', () => {
   });
   // Mutant: the DB class narrower than the cleaner's (a bank string then aborts a whole import) or wider (control text stored).
   it('S14 parity: the database refuses exactly the code points cleanBankText removes (U+0001 to U+3000 and the bidi ranges), accepts the rest', () => {
-    const { e } = bank();
     const removed = new Set<number>();
     for (let cp = 1; cp <= 0x3000; cp++) {
       if (cp >= 0xd800 && cp <= 0xdfff) continue;
@@ -42,24 +41,21 @@ describe('raw_transaction.provider_category (§1, S14)', () => {
       if (cleanBankText(s, 100) !== s.normalize('NFC')) removed.add(cp);
     }
     expect(removed.size, 'the cleaner removes something').toBeGreaterThan(30);
-    const c = must(`SELECT id FROM public.provider_connection WHERE entity_id = '${e}' LIMIT 1`, f.db).rows[0]![0]!;
-    const pa = must(`SELECT id FROM public.provider_account WHERE entity_id = '${e}' LIMIT 1`, f.db).rows[0]![0]!;
-    const b = must(`SELECT id FROM public.import_batch WHERE entity_id = '${e}' LIMIT 1`, f.db).rows[0]![0]!;
-    must(`CREATE TABLE IF NOT EXISTS public.qa_cp_refused (cp int)`, f.db);
-    must(`TRUNCATE public.qa_cp_refused`, f.db);
-    must(`DO $do$ DECLARE cp int; BEGIN
-      FOR cp IN 1..12288 LOOP
-        CONTINUE WHEN cp BETWEEN 55296 AND 57343;
-        BEGIN
-          INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, provider_category, dedup_hash)
-          VALUES ('${e}', '${c}', '${b}', '${pa}', DATE '2026-01-05', -1, 'USD', 'P', 'a' || chr(cp) || 'b', sha256(convert_to(gen_random_uuid()::text, 'UTF8')));
-        EXCEPTION WHEN check_violation THEN INSERT INTO public.qa_cp_refused VALUES (cp); END;
-      END LOOP; END $do$`, f.db);
-    const refused = new Set(must(`SELECT cp FROM public.qa_cp_refused`, f.db).rows.map((r) => Number(r[0])));
-    must(`DROP TABLE public.qa_cp_refused`, f.db);
+    // The database side is the table's own CHECK expressions on provider_category, read from the catalog and evaluated over every code point in one statement
+    // (a row is refused when a CHECK is FALSE). One INSERT per code point cost 140 s on a loaded runner; this is the same refusal rule without the inserts.
+    const checks = n(`SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.raw_transaction'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) ~ 'provider_category'`);
+    expect(checks, 'the column has its CHECKs').toBeGreaterThanOrEqual(2);
+    const refused = new Set(must(`DO $do$ DECLARE d text; ex text; BEGIN
+      CREATE TEMP TABLE qa_cp_refused (cp int);
+      FOR d IN SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.raw_transaction'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) ~ 'provider_category' LOOP
+        ex := regexp_replace(d, '^CHECK \\((.*)\\)( NOT VALID)?$', '\\1');
+        ex := regexp_replace(ex, '\\mprovider_category\\M', '(''a'' || chr(cp) || ''b'')', 'g');
+        EXECUTE format('INSERT INTO qa_cp_refused SELECT cp FROM generate_series(1, 12288) cp WHERE cp NOT BETWEEN 55296 AND 57343 AND (%s) IS FALSE', ex);
+      END LOOP; END $do$;
+      SELECT DISTINCT cp FROM qa_cp_refused ORDER BY cp`, f.db).rows.map((r) => Number(r[0])));
     expect([...refused].filter((x) => !removed.has(x)), 'refused by the database but kept by the cleaner').toEqual([]);
     expect([...removed].filter((x) => !refused.has(x)), 'removed by the cleaner but accepted by the database').toEqual([]);
-  }, 120_000);
+  }, 30_000);
   // S14/§1: the grant is INSERT-only for the two writers and SELECT for the app (a viewer reads it like payee).
   it('poly_app and poly_worker may INSERT the column; neither may UPDATE it; poly_journal has no INSERT; poly_app can SELECT it', () => {
     const p = (role: string, priv: string) => must(`SELECT has_column_privilege('${role}', 'public.raw_transaction', 'provider_category', '${priv}')`, f.db).rows[0]![0];
