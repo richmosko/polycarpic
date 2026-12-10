@@ -12,7 +12,7 @@ vi.mock('../../packages/config/src/log.ts', async (orig) => {
 
 import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/sql';
-import { asUser, count, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, postSelected, providerAccountOf, raw, removeRule, rowRef, rowsOf, save, statusOf, world, type Line, type Raw, type User, type World } from './helpers/posting';
+import { asUser, cardWith, count, custodialOf, debit, draftLines, draftOf, entriesOf, entry, one, post, postSelected, providerAccountOf, raw, removeRule, rowRef, rowsOf, save, statusOf, world, type Line, type Raw, type User, type World } from './helpers/posting';
 import { api, connect, disconnect, refusal, refused } from './helpers/web-api';
 
 let db: string;
@@ -126,6 +126,21 @@ describe('a saved split, an unfinished line and a failed gate need review (decis
     for (const x of got) expect(Object.keys(x).filter((k) => !['rawTransactionId', 'status', 'gate', 'code'].includes(k))).toEqual([]);
     expect(entriesOf(db, w.e)).toBe(0);
     expect(count(db, `SELECT count(*) FROM public.draft_line WHERE entity_id = '${w.e}'`), 'the saved lines stand').toBe(4);
+  });
+});
+
+describe('a card with no liability account in Post selected needs review as card_account_missing (POLY-65 Addendum 4 (A))', () => {
+  it('0 and 2 liability accounts: the code is card_account_missing, not unmapped_account; nothing is written [red if: the card reuses the unlinked code]', async () => {
+    const w = await world(db);
+    const rule = await ruleOf(w);
+    const none = await cardWith(w, 0), two = await cardWith(w, 2);
+    const got = results(await postSelected(w, w.manager, [byRule(none.r, rule), byRule(two.r, rule)]));
+    expect(got).toEqual([
+      { rawTransactionId: none.r.id, status: 'needs_review', gate: 'G5', code: 'card_account_missing' },
+      { rawTransactionId: two.r.id, status: 'needs_review', gate: 'G5', code: 'card_account_missing' },
+    ]);
+    untouched(none.r);
+    untouched(two.r);
   });
 });
 

@@ -40,11 +40,14 @@ describe('a card without exactly one liability account (addendum 12, seceng cond
       const w = await world(db);
       const card = await cardWith(w, liabilities);
       const row = rowOf(await load(w, 'manager'), card.r);
-      expect([row.blocked, row.ready, row.lockedAccount]).toEqual(['unmapped_account', false, null]);
+      expect([row.blocked, row.ready, row.lockedAccount]).toEqual(['card_account_missing', false, null]); // POLY-65 Addendum 4 (A): a card, not an unlinked row
       expect(await asUser(w.manager, async (_q, tx) => (await lockedLegAccounts(tx, w.e, [card.custodial])).get(card.custodial) ?? null)).toBeNull();
       const a = await post(w, w.manager, { rows: [rowRef(card.r)], lines: [debit(w.expenses, '12.00')] });
       expect([a.status, a.body], a.text).toEqual([422, { code: 'gate_failed', gate: 'G5' }]);
       expect([draftOf(db, card.r.id), count(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${w.e}'`), one(db, `SELECT status FROM public.raw_transaction WHERE id = '${card.r.id}'`)]).toEqual([null, 0, 'unposted']);
+      // Addendum 4 (A): saving a draft on the blocked row still succeeds (the blocked card offers it)
+      const saved = await save(w, w.manager, card.r, { draftVersion: 0, lines: [debit(w.expenses, '12.00')], memo: null });
+      expect(saved.status, saved.text).toBe(200);
     });
   }
   it('exactly one: loads with that account as the locked leg and posts [red if: every card is held back]', async () => {

@@ -103,7 +103,8 @@ describe('a card has a locked leg only when it has exactly one liability account
   const noLeg = async (r: Awaited<ReturnType<typeof cardWith>>['r'], lines: { account: string; amount: string }[]) => {
     const before = entries();
     const f = await fail(handPost(w, w.manager, [r], lines));
-    expect([f.code, f.message]).toEqual(['23514', `raw transaction ${r.id} has no custodial account`]);
+    // POLY-65 Addendum 4 (A): a card with no liability account, or more than one, has its own raise; "no custodial account" is for an unlinked row only
+    expect([f.code, f.message]).toEqual(['23514', `raw transaction ${r.id} has no card account`]);
     expect([statusOf(db, r.id), draftOf(db, r.id), entries()]).toEqual(['unposted', null, before]);
   };
   it('(a) two liability accounts: a bank line on the first and a bank line on the second are both refused [red if: the lookup picks one by LIMIT 1 or by order, or matches either]', async () => {
