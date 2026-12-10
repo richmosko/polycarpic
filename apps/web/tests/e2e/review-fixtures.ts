@@ -17,7 +17,7 @@ export function seedReviewUsers(o: { db: string; hash: string; must: Must }): Re
 
 /** `secrets`: every string of Foreign Trust that no non-member may be sent; `foreignPosted`: its posted bank transaction. */
 export type SeededReview = { books: string; bulk: string; looks: string; db: string; foreign: string; foreignPosted: string; foreignAccount: string; secrets: string[];
-  /** `lone`'s Person's Expenses account, and every account of every other entity seeded by now. */
+  /** `lone`'s Person's Office supplies category (a postable account the list sends; the group root is not), and every account of every other entity seeded by now. */
   loneExpenses: string; notHers: string[] };
 export const BULK_ROWS = 201; // three parts: 100, 100, 1
 
@@ -42,11 +42,13 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
     const account = one(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name, custodial_account_id) VALUES ('${id}', '${connection}', 'e2e-${id}', 'Primary Checking', '${custodial}') RETURNING id`);
     const batch = one(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${id}', '${connection}', 'done', '2026-01-01', '2026-01-31', now()) RETURNING id`);
     const expenses = await tenant(writer, async (tx) => (await L.createCategory(tx, id, { parentId: one(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND system_key = 'living_expense'`), name: 'Office supplies', taxTag: 'not_deductible' })).id);
+    // an income category, so a credit has somewhere to go (the base chart's Income group takes no postings itself)
+    await tenant(writer, async (tx) => L.createCategory(tx, id, { parentId: one(`SELECT id FROM public.ledger_account WHERE entity_id = '${id}' AND system_key = 'income'`), name: 'Consulting income', taxTag: 'ordinary_income' }));
     const raw = (payee: string, amount: string, date: string, n = 0) =>
       one(`INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, dedup_hash)
         VALUES ('${id}', '${connection}', '${batch}', '${account}', '${date}', ${amount}, 'USD', '${payee}', sha256(convert_to('${id}|${payee}|${amount}|${date}|${n}', 'UTF8'))) RETURNING id`);
-    const rule = (pattern: string, source: string) =>
-      asOwner(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${id}', 'equals', '${pattern}', '${expenses}', '${source}');`);
+    const rule = (pattern: string, source: string, offset: string = expenses) =>
+      asOwner(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${id}', 'equals', '${pattern}', '${offset}', '${source}');`);
     return { id, raw, rule, connection, batch, account };
   };
 
@@ -54,6 +56,8 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   books.rule('office supply co.', books.raw('Office Supply Co.', '-84.20', '2026-01-12'));
   books.rule('blue bottle coffee', books.raw('Blue Bottle Coffee', '-6.50', '2026-01-12'));
   books.rule('philz coffee', books.raw('Philz Coffee', '-4.25', '2026-01-12'));
+  // ruling §3 (lead's call b): a rule whose target is a group root stops suggesting; its row is bare
+  books.rule('root rule co.', books.raw('Root Rule Co.', '-3.00', '2026-01-10'), one(`SELECT id FROM public.ledger_account WHERE entity_id = '${books.id}' AND system_key = 'living_expense'`));
   books.raw('Stripe Payout', '1500.00', '2026-01-11');
   books.raw('Amazon', '-42.18', '2026-01-11');
 
@@ -80,7 +84,7 @@ export async function seedReview(o: { db: string; must: Must; asUserSql: (uid: s
   asOwner(`INSERT INTO public.rule (entity_id, match_kind, pattern, offset_account_id, source_raw_transaction_id) VALUES ('${foreign.id}', 'equals', 'xcanary-ruled', '${account}', '${ruled}');`);
   const rule = one(`SELECT id FROM public.rule WHERE entity_id = '${foreign.id}'`);
   const posted = foreign.raw('XCANARY-POSTED', '-13.00', '2026-01-12');
-  const loneExpenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${lones.id}' AND system_key = 'living_expense'`);
+  const loneExpenses = one(`SELECT id FROM public.ledger_account WHERE entity_id = '${lones.id}' AND name = 'Office supplies'`);
   const notHers = must(`SELECT id FROM public.ledger_account WHERE entity_id <> '${lones.id}'`, db).rows.map((r) => r[0]!);
   return {
     loneExpenses, notHers,

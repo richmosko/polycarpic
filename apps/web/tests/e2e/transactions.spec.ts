@@ -9,6 +9,13 @@ const state = (who: 'owner' | 'viewer' | 'lone' | 'nobody') => ({ storageState: 
 const ids = () => seed<SeededReview>('review.json');
 const M = '−'; // the minus sign of a drawn amount
 const D = '·';
+/** The books' rule target: a category, shown as its group and name (the group root itself takes no postings). */
+const EXPENSES = 'Non-deductible living expenses › Office supplies';
+/** Choose a line's account in the searchable category picker (the control is a combobox button, not a select). */
+const chooseAccount = async (page: Page, line: number, option: RegExp) => {
+  await dialog(page).getByRole('combobox', { name: `Account, line ${line}` }).click();
+  await page.getByRole('option', { name: option }).click();
+};
 
 async function open(page: Page, entity: string): Promise<void> {
   await page.goto(`${base}/transactions?entity=${entity}`);
@@ -44,22 +51,25 @@ test.describe('an owner reviews and posts', () => {
   test('the list: both tabs with counts, the gloss, newest bank date first, a rule row offers Post and a bare row does not', async ({ page }) => {
     await open(page, ids().books);
     await expect(tab(page, 'For review')).toHaveAttribute('aria-selected', 'true');
-    await expect(tab(page, 'For review')).toContainText('5');
+    await expect(tab(page, 'For review')).toContainText('6');
     await expect(tab(page, 'Posted')).toContainText('0');
     await expect(page.getByText('Imported bank transactions wait here as drafts until a manager or owner posts them to the ledger.')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'Select all 5' })).toBeVisible();
-    await expect(button(page, `Post Jan 12 ${D} Office Supply Co., ${M}$84.20 to Expenses`)).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Select all 6' })).toBeVisible();
+    await expect(button(page, `Post Jan 12 ${D} Office Supply Co., ${M}$84.20 to ${EXPENSES}`)).toBeVisible();
     await expect(button(page, `Review Jan 11 ${D} Stripe Payout, +$1,500.00`)).toBeVisible();
     await expect(button(page, new RegExp(`^Post Jan 11 ${D} Stripe Payout`))).toHaveCount(0);
-    await expect(page.getByText('No rule matched. Choose one when you review.').first()).toBeVisible();
+    await expect(page.getByText('No suggestion: no rule for this payee, and the bank sent no category.').first()).toBeVisible();
+    // a rule that points at a group root stops suggesting: its row is bare (Review, no Post) and says so
+    await expect(button(page, new RegExp(`^Post Jan 10 ${D} Root Rule Co\\.`))).toHaveCount(0);
+    await expect(button(page, `Review Jan 10 ${D} Root Rule Co., ${M}$3.00`)).toBeVisible();
   });
 
   test('inline Post: the toast names the Journal ID, the row leaves and the counts move', async ({ page }) => {
     await open(page, ids().books);
-    await button(page, `Post Jan 12 ${D} Office Supply Co., ${M}$84.20 to Expenses`).click();
+    await button(page, `Post Jan 12 ${D} Office Supply Co., ${M}$84.20 to ${EXPENSES}`).click();
     await expect(page.getByText(new RegExp(`Posted as JE-\\d{6} ${D} Office Supply Co\\. ${M}\\$84\\.20`))).toBeVisible();
     await expect(button(page, `Review Jan 12 ${D} Office Supply Co., ${M}$84.20`)).toHaveCount(0);
-    await expect(tab(page, 'For review')).toContainText('4');
+    await expect(tab(page, 'For review')).toContainText('5');
     await expect(tab(page, 'Posted')).toContainText('1');
     await tab(page, 'Posted').click();
     await expect(page.getByText('Office Supply Co.').first()).toBeVisible();
@@ -70,7 +80,7 @@ test.describe('an owner reviews and posts', () => {
     await open(page, ids().books);
     await button(page, `Review Jan 11 ${D} Amazon, ${M}$42.18`).click();
     await expect(dialog(page).getByText('Review and post')).toBeVisible();
-    await dialog(page).getByRole('combobox', { name: 'Account, line 2' }).selectOption({ label: 'Assets › Suspense' });
+    await chooseAccount(page, 2, /^1900 Suspense/);
     await dialog(page).getByRole('textbox', { name: 'Debit, line 2' }).fill('40.00');
     await expect(dialog(page).getByRole('button', { name: 'Post', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await expect(dialog(page).getByText('Debits and credits must match to post.')).toBeVisible();
@@ -84,8 +94,8 @@ test.describe('an owner reviews and posts', () => {
   test('the dialog posts a new payee and makes its rule', async ({ page }) => {
     await open(page, ids().books);
     await button(page, `Review Jan 11 ${D} Stripe Payout, +$1,500.00`).click();
-    await dialog(page).getByRole('combobox', { name: 'Account, line 2' }).selectOption({ label: 'Income' });
-    await dialog(page).getByRole('checkbox', { name: 'Always use Income for “Stripe Payout”' }).check();
+    await chooseAccount(page, 2, /Consulting income/);
+    await dialog(page).getByRole('checkbox', { name: /^Always use .*Consulting income.* for “Stripe Payout”/ }).check();
     await dialog(page).getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page.getByText(new RegExp(`Posted as JE-\\d{6} ${D} Stripe Payout \\+\\$1,500\\.00`))).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
