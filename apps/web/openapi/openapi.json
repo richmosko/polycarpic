@@ -129,7 +129,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -184,7 +188,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -419,7 +427,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -474,7 +486,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -529,7 +545,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -584,7 +604,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -639,7 +663,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -662,7 +690,7 @@
         "summary": "Create an entity; the caller becomes its founder and owner"
       }
     },
-    "/api/v1/entities/{id}/categories": {
+    "/api/v1/entities/{id}/accounts": {
       "post": {
         "parameters": [
           {
@@ -698,8 +726,7 @@
                 },
                 "required": [
                   "parentId",
-                  "name",
-                  "taxTag"
+                  "name"
                 ],
                 "type": "object"
               }
@@ -774,7 +801,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -829,7 +860,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -884,7 +919,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -939,7 +978,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -994,7 +1037,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1006,7 +1053,7 @@
                 }
               }
             },
-            "description": "duplicate or stale"
+            "description": "duplicate, stale, has_children or in_use"
           },
           "415": {
             "content": {
@@ -1049,7 +1096,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1104,7 +1155,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1116,7 +1171,7 @@
                 }
               }
             },
-            "description": "bad_parent, bad_tag, bad_name, range_full or bad_account"
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
           },
           "429": {
             "content": {
@@ -1159,7 +1214,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1179,11 +1238,11 @@
             "session": []
           }
         ],
-        "summary": "Add a category under Income, an expense group or a category of one; the server picks its number (managers and owners)"
+        "summary": "Add an account anywhere the chart takes one; the server derives its class, side and number; a tax tag is required under a category group (managers and owners)"
       }
     },
-    "/api/v1/entities/{id}/categories/{accountId}": {
-      "patch": {
+    "/api/v1/entities/{id}/accounts/{accountId}": {
+      "delete": {
         "parameters": [
           {
             "in": "path",
@@ -1206,47 +1265,9 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "name": {
-                    "maxLength": 400,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "id": {
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Renamed"
+          "204": {
+            "description": "Removed"
           },
           "400": {
             "content": {
@@ -1289,7 +1310,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1344,7 +1369,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1399,7 +1428,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1454,7 +1487,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1509,7 +1546,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1521,7 +1562,7 @@
                 }
               }
             },
-            "description": "duplicate or stale"
+            "description": "duplicate, stale, has_children or in_use"
           },
           "415": {
             "content": {
@@ -1564,7 +1605,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1619,7 +1664,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1631,7 +1680,7 @@
                 }
               }
             },
-            "description": "bad_parent, bad_tag, bad_name, range_full or bad_account"
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
           },
           "429": {
             "content": {
@@ -1674,7 +1723,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1694,7 +1747,568 @@
             "session": []
           }
         ],
-        "summary": "Rename a category (managers and owners)"
+        "summary": "Remove an account nothing has used (managers and owners)"
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "maxLength": 400,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "inactive": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "inactive"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Changed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "invalid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unauthenticated: no live session"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "cross_origin (a missing or foreign Origin) or second_step_required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "not_found: no such entity, parent or account, or the caller may not write here"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "duplicate, stale, has_children or in_use"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "unsupported_media_type: the body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unauthenticated",
+                        "second_step_required",
+                        "step_up_required",
+                        "cross_origin",
+                        "unsupported_media_type",
+                        "invalid",
+                        "not_found",
+                        "name_taken",
+                        "multi_owner",
+                        "founder",
+                        "last_owner",
+                        "already_member",
+                        "not_higher",
+                        "send_limit",
+                        "too_many",
+                        "link_unavailable",
+                        "forbidden",
+                        "already_posted",
+                        "stale",
+                        "changed",
+                        "needs_review",
+                        "gate_failed",
+                        "invalid_account",
+                        "bad_account",
+                        "rule_not_possible",
+                        "rule_limit_reached",
+                        "rule_exists",
+                        "export_too_large",
+                        "too_large",
+                        "bad_parent",
+                        "bad_tag",
+                        "bad_name",
+                        "range_full",
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "too_many"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Rename an account, or make it inactive or active again; exactly one of name or inactive (managers and owners)"
       }
     },
     "/api/v1/entities/{id}/chart": {
@@ -1722,7 +2336,55 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
-                          "canParent": {
+                          "add": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "custodialTypes": {
+                                    "items": {
+                                      "enum": [
+                                        "checking",
+                                        "savings",
+                                        "brokerage",
+                                        "crypto_wallet",
+                                        "credit_card",
+                                        "tax_authority"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "ledger": {
+                                    "type": "boolean"
+                                  },
+                                  "preselect": {
+                                    "enum": [
+                                      "custodial",
+                                      "ledger"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "ledger",
+                                  "custodialTypes",
+                                  "preselect"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "canDeactivate": {
+                            "type": "boolean"
+                          },
+                          "canReactivate": {
+                            "type": "boolean"
+                          },
+                          "canRemove": {
                             "type": "boolean"
                           },
                           "canRename": {
@@ -1804,6 +2466,9 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                             "type": "string"
                           },
+                          "inactive": {
+                            "type": "boolean"
+                          },
                           "name": {
                             "type": "string"
                           },
@@ -1850,8 +2515,12 @@
                           "natureClass",
                           "custodial",
                           "postable",
-                          "canParent",
-                          "canRename"
+                          "inactive",
+                          "add",
+                          "canRename",
+                          "canDeactivate",
+                          "canReactivate",
+                          "canRemove"
                         ],
                         "type": "object"
                       },
@@ -1859,6 +2528,20 @@
                     },
                     "canEdit": {
                       "type": "boolean"
+                    },
+                    "pageCustodialTypes": {
+                      "items": {
+                        "enum": [
+                          "checking",
+                          "savings",
+                          "brokerage",
+                          "crypto_wallet",
+                          "credit_card",
+                          "tax_authority"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
                     },
                     "tags": {
                       "items": {
@@ -1883,7 +2566,8 @@
                   "required": [
                     "accounts",
                     "tags",
-                    "canEdit"
+                    "canEdit",
+                    "pageCustodialTypes"
                   ],
                   "type": "object"
                 }
@@ -1932,7 +2616,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -1987,7 +2675,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2042,7 +2734,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2363,7 +3059,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2418,7 +3118,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2473,7 +3177,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2666,7 +3374,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2721,7 +3433,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2776,7 +3492,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2831,7 +3551,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2886,7 +3610,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2941,7 +3669,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -2996,7 +3728,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3111,7 +3847,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3166,7 +3906,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3221,7 +3965,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3276,7 +4024,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3452,7 +4204,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3507,7 +4263,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3562,7 +4322,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3705,7 +4469,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3760,7 +4528,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3815,7 +4587,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3870,7 +4646,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -3925,7 +4705,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -4256,7 +5040,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -4311,7 +5099,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -4366,7 +5158,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -4421,7 +5217,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -4476,7 +5276,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -4531,7 +5335,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -4586,7 +5394,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     },
@@ -4652,7 +5464,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5016,7 +5832,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5071,7 +5891,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5126,7 +5950,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5181,7 +6009,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5236,7 +6068,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5291,7 +6127,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5484,7 +6324,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5539,7 +6383,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5594,7 +6442,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5649,7 +6501,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5704,7 +6560,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5759,7 +6619,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5814,7 +6678,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5869,7 +6737,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -5951,7 +6823,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6006,7 +6882,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6061,7 +6941,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6116,7 +7000,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6171,7 +7059,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6226,7 +7118,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6489,7 +7385,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6544,7 +7444,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6599,7 +7503,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6654,7 +7562,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6709,7 +7621,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6764,7 +7680,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6819,7 +7739,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -6978,7 +7902,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7033,7 +7961,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7088,7 +8020,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7214,7 +8150,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7269,7 +8209,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7324,7 +8268,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7379,7 +8327,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7434,7 +8386,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7489,7 +8445,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7544,7 +8504,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7668,7 +8632,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7723,7 +8691,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7778,7 +8750,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7898,7 +8874,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -7953,7 +8933,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8008,7 +8992,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8063,7 +9051,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8118,7 +9110,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8286,7 +9282,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8341,7 +9341,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8396,7 +9400,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8451,7 +9459,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8506,7 +9518,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8561,7 +9577,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8690,7 +9710,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8745,7 +9769,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8800,7 +9828,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8855,7 +9887,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8910,7 +9946,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -8965,7 +10005,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9020,7 +10064,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9194,7 +10242,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9249,7 +10301,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9304,7 +10360,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9359,7 +10419,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9414,7 +10478,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9469,7 +10537,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9658,7 +10730,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9713,7 +10789,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9768,7 +10848,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9925,7 +11009,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -9980,7 +11068,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10035,7 +11127,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10090,7 +11186,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10145,7 +11245,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10157,7 +11261,7 @@
                 }
               }
             },
-            "description": "duplicate or stale"
+            "description": "duplicate, stale, has_children or in_use"
           },
           "415": {
             "content": {
@@ -10200,7 +11304,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10255,7 +11363,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10267,7 +11379,7 @@
                 }
               }
             },
-            "description": "bad_parent, bad_tag, bad_name, range_full or bad_account"
+            "description": "bad_parent, bad_tag, bad_name, range_full, not_editable or has_balance"
           },
           "429": {
             "content": {
@@ -10310,7 +11422,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10402,7 +11518,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10457,7 +11577,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10512,7 +11636,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10567,7 +11695,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10622,7 +11754,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10677,7 +11813,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10732,7 +11872,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10860,7 +12004,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10915,7 +12063,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -10970,7 +12122,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11025,7 +12181,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11165,7 +12325,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11220,7 +12384,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11316,7 +12484,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11371,7 +12543,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11426,7 +12602,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11481,7 +12661,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11621,7 +12805,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11676,7 +12864,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11804,7 +12996,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11859,7 +13055,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11914,7 +13114,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -11969,7 +13173,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12024,7 +13232,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12079,7 +13291,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12201,7 +13417,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12256,7 +13476,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12311,7 +13535,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12366,7 +13594,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12421,7 +13653,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12476,7 +13712,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12570,7 +13810,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12625,7 +13869,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12680,7 +13928,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12735,7 +13987,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12790,7 +14046,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }
@@ -12845,7 +14105,11 @@
                         "bad_tag",
                         "bad_name",
                         "range_full",
-                        "duplicate"
+                        "duplicate",
+                        "not_editable",
+                        "has_children",
+                        "has_balance",
+                        "in_use"
                       ],
                       "type": "string"
                     }

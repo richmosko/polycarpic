@@ -114,9 +114,11 @@ WITH logins AS (
          ('app.audit_credential_key_replaced()', 'poly_govern'),
          -- POLY-65: the chart template writer, the journal line's postability check, and the category and bank-category audits
          ('app.apply_chart_template(uuid,text)', 'poly_journal'), ('app.seed_chart()', 'poly_journal'), ('app.journal_line_postable()', 'poly_journal'),
-         ('app.audit_provider_category_map()', 'poly_govern'), ('app.audit_category_change()', 'poly_govern')
+         ('app.audit_provider_category_map()', 'poly_govern'), ('app.audit_account_change()', 'poly_govern'),
+         -- POLY-210: the lifecycle trigger and the one remove path
+         ('app.ledger_account_lifecycle()', 'poly_journal'), ('app.remove_ledger_account(uuid,uuid)', 'poly_journal')
 ), app_execute(sig) AS (
-  VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
+  VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'), ('app.remove_ledger_account(uuid,uuid)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),
          ('app.enter_session(text)'), ('app.my_sessions()'), ('app.recent_auth_ok()'),
          ('app.revoke_my_session(uuid)'), ('app.my_second_step()'), ('app.my_entity_members()'),
