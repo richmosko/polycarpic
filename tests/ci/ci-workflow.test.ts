@@ -59,8 +59,8 @@ describe('ci.yml: hardening every job (S96-3..7)', () => {
       for (const [k, v] of Object.entries(j.permissions!)) expect(['contents', 'actions'], `${id}.${k}`).toContain(k), expect(v).toBe('read');
     }
   });
-  it('timeouts: lint 10, unit 15, e2e 15, db 15, image 20, others 5', () => {
-    const t = { lint: 10, unit: 15, e2e: 15, db: 15, image: 20, changes: 5, guard: 5, app: 5 } as Record<string, number>;
+  it('timeouts: lint 10, unit 15, e2e 15, db 25, image 20, others 5', () => {
+    const t = { lint: 10, unit: 15, e2e: 15, db: 25, image: 20, changes: 5, guard: 5, app: 5 } as Record<string, number>;
     for (const [id, m] of Object.entries(t)) expect(w.jobs[id]!['timeout-minutes'], id).toBe(m);
   });
   it('no write scope, id-token, or attest anywhere in ci.yml (S96-8)  [red if: image job gains id-token/packages]', () => {
