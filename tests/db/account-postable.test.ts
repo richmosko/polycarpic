@@ -5,19 +5,18 @@
 // One table of kinds says what each place must answer. K2.3's parity: product == imported for every kind; raw differs only by the listed exceptions.
 // Red today: hand-added liabilities, equity and cash on hand are refused everywhere; inactive_at does not exist.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cloneMigrated } from './helpers/api';
 import { must } from './helpers/pg';
 import { ID, fail, ledgerFixture, openSuper, postEntry, type LedgerFx } from './helpers/ledger';
 import { acct, entityOfType } from './helpers/chart';
 import { plant, plantBypass } from './helpers/account';
-import { credit, debit, post, raw, rowRef, world as apiWorld, type World } from './helpers/posting';
 import { connect, disconnect } from './helpers/web-api';
+import { credit, debit, handPost, legs, post, raw, rowRef, world as apiWorld, type World } from './helpers/posting';
 
 let f: LedgerFx;
 let L: any;
 let db: string;
-beforeAll(async () => { f = await ledgerFixture(); L = await import('../../packages/ledger/src/index.ts'); db = cloneMigrated(); connect(db); });
-afterAll(async () => { await f?.close(); disconnect(); });
+beforeAll(async () => { f = await ledgerFixture(); L = await import('../../packages/ledger/src/index.ts'); db = f.db; connect(db); }); // one database: the API world lives in the fixture's; connect points the helpers' @poly/db copy at it
+afterAll(async () => { await f?.close(); await disconnect(); });
 
 const NO_POST = /^journal line posts to account .+, which takes no postings$/;
 type Kind = { name: string; make: (d: string, e: string) => string; product: boolean; imported: boolean; raw: boolean };
@@ -78,7 +77,7 @@ describe('the three places agree on every kind of account (K2.3)', () => {
     const id = wids.get(k.name)!;
     const a = await post(w, w.manager, { rows: [rowRef(r)], lines: [debit(id, '84.20')] });
     if (k.imported) expect(a.status, a.text).toBe(200);
-    else expect([a.status, a.body?.code], a.text).toEqual([422, 'gate_failed']);
+    else expect([a.status, a.body?.code], a.text).toEqual([422, 'invalid_account']); // the product list answers first
   });
   // Mutant: the custodial sub-account is postable by raw line 12 but never by import or the product list (K11: nothing in this loop widens that).
   it('a custodial sub-account is not an imported Post target and not in the product list', async () => {
@@ -86,7 +85,16 @@ describe('the three places agree on every kind of account (K2.3)', () => {
     const chk = await (async () => { const { custodialOf } = await import('./helpers/posting'); return custodialOf(db, w.e, w.manager.handle, 'checking'); })();
     expect(chk.account).toBeTruthy();
     const a = await post(w, w.manager, { rows: [rowRef(r)], lines: [credit(chk.account!, '84.20')] });
-    expect([a.status, a.body?.code]).toEqual([422, 'gate_failed']);
+    expect([a.status, a.body?.code]).toEqual([422, 'invalid_account']);
+  });
+  // The imported-entry rule (P1 of check_import_entry) is the third place. The product list answers before it on the route, so it is reached by hand lines through poly_app:
+  // no application gate runs, the database alone decides. Mutant: P1 admits an inactive or untagged account the list refuses.
+  it.each(KINDS.map((k) => [k.name, k] as const))('hand lines on %s as an imported entry: P1 admits only the imported kinds', async (_n, k) => {
+    const r = raw(w);
+    const id = wids.get(k.name)!;
+    const go = () => handPost(w, w.manager, [r], legs(w, r, id));
+    if (k.imported) await go();
+    else { const x = await go().then(() => null, (e: any) => ({ code: String(e.code ?? e.cause?.code), message: String(e.cause?.message ?? e.message) })); expect([x?.code, NO_POST.test(x?.message ?? '')], k.name).toEqual(['23514', true]); }
   });
 });
 

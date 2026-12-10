@@ -8,7 +8,7 @@ import { acct } from './helpers/chart';
 import { RLS, plant } from './helpers/account';
 import { asUser, count, handPost, legs, one, raw, world, type User, type World } from './helpers/posting';
 import { must } from './helpers/pg';
-import { runAs } from './helpers/ledger';
+import { openSuper, runAs } from './helpers/ledger';
 import { connect, disconnect } from './helpers/web-api';
 
 let db: string;
@@ -146,5 +146,34 @@ describe('the delete guard is narrow (catalog)', () => {
     expect(count(db, `SELECT count(*) FROM public.ledger_account WHERE system_key = 'suspense'`)).toBeGreaterThan(0);
     const w = must(`SELECT count(*) FROM public.ledger_account WHERE system_key = 'suspense' AND entity_id IN (SELECT id FROM public.entity)`, db).rows[0]![0];
     expect(Number(w)).toBe(count(db, `SELECT count(*) FROM public.entity WHERE purged_at IS NULL`));
+  });
+});
+
+describe('the delete policy of poly_journal is a guard of its own (K6.1, seceng rider: the manager check in the delete path as depth)', () => {
+  const del = async (uid: string, id: string) => {
+    const s = await openSuper(db, uid);
+    try {
+      await s.q('SET LOCAL ROLE poly_journal');
+      return await s.q(`DELETE FROM public.ledger_account WHERE id = $1 RETURNING id`, [id]).then((x) => ({ rows: x.length, err: null as string | null }), (e: any) => ({ rows: -1, err: `${e.code} ${e.message}` }));
+    } finally { await s.end(); }
+  };
+  // Mutant: the policy loses its has_role test. The row then reaches refuse_journal_row, which refuses with its own error, so the viewer's attempt is no longer a silent 0 rows.
+  it('a viewer session deleting through poly_journal sees no row (the policy hides it): zero rows, no error, the account stays', async () => {
+    const w = await world(db);
+    const id = hand(w, 'assets', '1000-001');
+    expect(await del(w.viewer.id, id)).toEqual({ rows: 0, err: null });
+    expect(exists(id)).toBe(true);
+  });
+  it('twin: a manager session deletes the same row through the same path', async () => {
+    const w = await world(db);
+    const id = hand(w, 'assets', '1000-001');
+    expect(await del(w.manager.id, id)).toEqual({ rows: 1, err: null });
+    expect(exists(id)).toBe(false);
+  });
+  it('the policy does not reach a system account: even a manager session sees zero rows for it', async () => {
+    const w = await world(db);
+    const sys = acct(db, w.e, 'suspense').id;
+    expect(await del(w.manager.id, sys)).toEqual({ rows: 0, err: null });
+    expect(exists(sys)).toBe(true);
   });
 });
