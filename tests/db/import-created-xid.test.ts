@@ -1,6 +1,10 @@
 // POLY-194f seam slice: ruling.md §1.1-1.3 and §7 T1, T2, T15 (security-conditions N12-N14, N26). Titles end [red if: <wrong build>].
 // created_xid is the one mint witness: xmin moves on every UPDATE of the row, created_xid never does.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from './helpers/pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fakePublic, publishKey } from './helpers/credential-keys';
 import { ID, importFixture, must, seedConnection, type ImportFx } from './helpers/import';
 import { failOf, openSuper } from './helpers/ledger';
 import { enrolAgain } from './helpers/locked';
@@ -17,6 +21,7 @@ beforeAll(async () => {
   db = f.db;
   ({ withSession } = (await import('../../packages/db/src/index.ts')) as any);
   E = f.S.entity;
+  await publishKey(db, 'k1', fakePublic()); // POLY-205: mint_job_grant refuses an unpublished key_id
 });
 afterAll(async () => { await f?.close(); });
 
@@ -97,11 +102,14 @@ describe('T2: no login role writes created_xid; poly_authz holds exactly the rul
     for (const r of ['poly_app', 'poly_auth', 'poly_worker', 'poly_operator', 'poly_migrator', 'poly_authz'])
       for (const p of ['INSERT', 'UPDATE']) expect(q(`SELECT has_column_privilege('${r}', 'public.provider_connection', 'created_xid', '${p}')`)[0]![0], `${r} ${p}`).toBe('f');
   });
-  it('poly_authz SELECT is exactly the ten ruled columns and UPDATE exactly the six, over every column of the table [red if: a table-level SELECT returns, or a column falls outside the list]', () => {
+  it('poly_authz SELECT is exactly the ten ruled columns and UPDATE exactly the grant of 0046 plus link_health (POLY-205), over every column of the table [red if: a table-level SELECT returns, or a column falls outside the list]', () => {
     const cols = (p: string) => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('poly_authz', 'public.provider_connection', a.attname, '${p}') ORDER BY a.attname COLLATE "C"`).map((r) => r[0]!);
     expect(cols('SELECT')).toEqual(['created_at', 'created_xid', 'entity_id', 'id', 'link_health', 'linked_by_user_id', 'provider', 'source_type', 'state', 'unlinked_at']);
-    expect(cols('UPDATE')).toEqual(['alg_version', 'ciphertext', 'enc', 'key_id', 'state', 'unlinked_at']);
+    // derived from the migration that granted them, not typed: 0046's GRANT UPDATE (...) on provider_connection to poly_authz, plus the one column 0048 adds
+    const m046 = readFileSync(join(ROOT, 'packages', 'db', 'migrations', '0046_connection_unlink_rules.sql'), 'utf8');
+    const held = /GRANT UPDATE \(([^)]*)\) ON public\.provider_connection TO poly_authz/.exec(m046)![1]!.split(',').map((c) => c.trim());
+    expect(cols('UPDATE')).toEqual([...held, 'link_health'].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)));
   });
   it('poly_govern reads exactly id, entity_id and provider; poly_app never reads created_xid (the worker table-wide read is unchanged); no login role holds DELETE [red if: the audit trigger reads more, or a grant is wider]', () => {
     const cols = (r: string, p: string) => q(`SELECT a.attname FROM pg_attribute a WHERE a.attrelid = 'public.provider_connection'::regclass AND a.attnum > 0 AND NOT a.attisdropped

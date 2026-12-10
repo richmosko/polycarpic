@@ -78,3 +78,61 @@ test.describe('the map step', () => {
       await expect(page.getByText('Not tracked', { exact: true })).toHaveCount(before.untracked);
     });
 });
+
+// POLY-205 §6.5, DESIGN 5.19 "Switched off", KP21. The seam: serve.ts seeds the worker's published key k1 (no worker runs here), and the GET reads it on every request, so this spec
+// retires that row as the superuser and puts it back in `finally`. The page's linkOn is then false with web's own key file unchanged. This file's tests run one after another in one
+// worker, and no other spec uses New connection, so the toggle reaches no other test.
+test.describe('switched off (the key is not published)', () => {
+  const sql = async (statement: string) => {
+    const s = seed<{ db: string; testServer: unknown }>('seeds.json');
+    process.env.POLY_TEST_SERVER = JSON.stringify(s.testServer);
+    const { must } = await import('../../../../tests/db/helpers/sql.ts');
+    return must(statement, s.db);
+  };
+  const OFF = "UPDATE app.credential_public_key SET retired_at = now() WHERE key_id = 'k1'";
+  const ON = "UPDATE app.credential_public_key SET retired_at = NULL WHERE key_id = 'k1'";
+  // Review B1 (044face7): with the key off, Unlink must still reach Confirm it's you when the last check is stale, because the page read the second-step state for an
+  // unlinkable connection. The page load itself asks for nothing; the step-up request starts only from the dialog.
+  test.describe('owner, stale step-up', () => {
+    test.use(state('owner'));
+    test('B1: with the key off and the last check an hour old, Unlink opens Confirm it\'s you; loading the page made no step-up request  [red if: the page does not read the second-step state with linking off, so Unlink cannot ask]', async ({ page }) => {
+      const { entity, linked } = ids();
+      const requests: string[] = [];
+      page.on('request', (r) => { if (/step-up|second-step|reauth/.test(new URL(r.url()).pathname) && r.method() !== 'GET') requests.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+      expect((await sql(OFF)).ok).toBe(true);
+      try {
+        await sql(`BEGIN; SET LOCAL session_replication_role = replica; UPDATE public.session SET recent_auth_at = now() - interval '1 hour' WHERE user_id = (SELECT id FROM public."user" WHERE email = 'conn-owner@e2e.test'); COMMIT;`);
+        await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+        await expect(page.locator('.conn-linkoff').first(), 'the fault fired: linking is off').toBeVisible();
+        await expect(page.getByRole('button', { name: /New connection/ })).toHaveCount(0);
+        expect(requests, 'page load made no step-up request').toEqual([]);
+        await card(page, linked).getByRole('button', { name: /Unlink/ }).click();
+        await page.getByRole('dialog').getByRole('button', { name: /^Unlink/ }).click();
+        await expect(page.getByRole('dialog', { name: /confirm it's you/i })).toBeVisible();
+      } finally { await sql(ON); }
+    });
+  });
+  for (const who of ['owner', 'viewer'] as const) {
+    test.describe(who, () => {
+      test.use(state(who));
+      test(`${who}: #link-off shows and New connection is absent, before any dialog or step-up request; with the key back the button returns  [red if: the page draws New connection with the key off, or asks for a step-up]`, async ({ page }) => {
+        const { entity } = ids();
+        const stepUp: string[] = [];
+        page.on('request', (r) => { if (/step-up|second-step/.test(new URL(r.url()).pathname) && r.method() !== 'GET') stepUp.push(r.url()); });
+        expect((await sql(OFF)).ok).toBe(true);
+        try {
+          await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+          await expect(page.locator('.conn-linkoff').first()).toBeVisible();
+          await expect(page.locator('.conn-linkoff').getByText(/Connecting is switched off on this server/)).toBeVisible();
+          if (who === 'owner') await expect(page.locator('section#link-off')).toBeVisible(); // DESIGN 5.19: #link-off is the owner/manager-with-connections form
+          await expect(page.getByRole('button', { name: /New connection/ })).toHaveCount(0);
+          expect(await page.locator('body').innerText()).not.toMatch(/k1|credential_public_key|CREDENTIAL_|keyring/);
+          expect(stepUp, 'no step-up request was made').toEqual([]);
+        } finally { await sql(ON); }
+        await page.goto(`${base}/custodial-accounts/connections?entity=${entity}`);
+        await expect(page.locator('.conn-linkoff')).toHaveCount(0);
+        if (who === 'owner') await expect(page.getByRole('button', { name: 'New connection' }).first()).toBeVisible();
+      });
+    });
+  }
+});

@@ -62,9 +62,10 @@ STAGING_SERVICES="postgres web worker migrate operator auth"
 # service/file pairs generated here (32 random bytes, base64, written once, never overwritten).
 PROD_GENERATED="postgres/db_superuser_password web/db_password_app auth/db_password_auth auth/auth_secret worker/db_password_worker migrate/db_password_migrator operator/db_password_operator backup/db_password_backup"
 STAGING_GENERATED="postgres/db_superuser_password web/db_password_app auth/db_password_auth auth/auth_secret worker/db_password_worker migrate/db_password_migrator operator/db_password_operator"
-# The sign-in providers' files (POLY-88 R9), in both trees: each holds `none` (provider off) until set-secret writes the real value.
+# The sign-in providers' files (POLY-88 R9) and the two halves of the credential key pair (POLY-205), in both trees: each holds `none` (off) until
+# set-secret (a provider's value) or init-keyring (the pair) writes the real one.
 # Compose mounts them, so they must exist before a release that names them runs. An existing file is never overwritten.
-PROVIDER_OFF_FILES="auth/oauth_google_client_id auth/oauth_google_secret auth/oauth_github_client_id auth/oauth_github_secret web/oauth_google_client_id web/oauth_github_client_id"
+PROVIDER_OFF_FILES="auth/oauth_google_client_id auth/oauth_google_secret auth/oauth_github_client_id auth/oauth_github_secret web/oauth_google_client_id web/oauth_github_client_id web/credential_public_key worker/credential_keyring"
 
 # ---------------------------------------------------------------- file helpers
 

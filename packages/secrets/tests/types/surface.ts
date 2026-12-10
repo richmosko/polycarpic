@@ -40,3 +40,18 @@ export const k = o.keyring;
 export const b = o.binding;
 // @ts-expect-error alg_version is the literal 1
 export const badAlg: Sealed = { ...sealed, alg_version: 2 };
+
+// POLY-205 §3: ./open gains KeyringUnreadable and loadPublicKeys; the index gains neither.
+import { KeyringUnreadable, loadPublicKeys } from '../../src/open.ts';
+// @ts-expect-error the index exports no `loadPublicKeys`
+import { loadPublicKeys as indexLoadPublicKeys } from '../../src/index.ts';
+// @ts-expect-error the index exports no `KeyringUnreadable`
+import { KeyringUnreadable as indexKeyringUnreadable } from '../../src/index.ts';
+export const keepOpen = [indexLoadPublicKeys, indexKeyringUnreadable];
+export const unreadable: Error = new KeyringUnreadable();
+// the result is public keys only: {key_id, publicKey}, nothing else
+export const publicOnly: Promise<ReadonlyArray<{ readonly key_id: string; readonly publicKey: Uint8Array }>> = loadPublicKeys();
+export const publicWithPath: Promise<ReadonlyArray<{ readonly key_id: string; readonly publicKey: Uint8Array }>> = loadPublicKeys('/x');
+declare const first: Awaited<typeof publicOnly>[number];
+// @ts-expect-error a returned public key carries no private member
+export const noScalar = first.scalar;

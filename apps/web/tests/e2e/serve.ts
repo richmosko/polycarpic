@@ -42,7 +42,8 @@ writeFileSync(secretFile, 'e2e-auth-secret-0123456789abcdef0123456789abcdef\n');
 const authPort = port + 1000; // the sign-in service's one listener (POLY-153 R9: the internal /session listener is gone)
 // POLY-194f: the key that protects provider sign-ins (a public key only: web seals to it and never opens), so linking is switched on for connections.spec.ts.
 const linkKeyFile = join(dirname(secretFile), 'credential_public_key');
-writeFileSync(linkKeyFile, `k1 ${generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64url')}\n`);
+const linkPublic = generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' }).subarray(-32); // generated at run time; nothing key-like is tracked (KP20)
+writeFileSync(linkKeyFile, `k1 ${linkPublic.toString('base64url')}\n`);
 const common = { APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: origin };
 // Web holds no auth secret (R1.3) and no address of the service's internal listener (POLY-153 R9).
 const appEnv = { ...dbEnv('poly_app', db), ...common, AUTH_PUBLIC_PORT: String(authPort) };
@@ -58,6 +59,8 @@ const sent: { email: string; code: string }[] = [];
 const auth = await e2eAuth(db, origin, 'e2e-auth-secret-0123456789abcdef0123456789abcdef', async (m) => { sent.push(m); });
 const { close } = auth;
 const hash = await auth.hash(PASSWORD);
+// POLY-205 (ruling §12): no worker runs here, so k1 is seeded as the superuser, as the worker's publish leaves it. Link refuses a key that is not published; connections.spec.ts retires and restores this row to see the switched-off page.
+must(`INSERT INTO app.credential_public_key (key_id, public_key) VALUES ('k1', decode('${linkPublic.toString('hex')}', 'hex'))`, db);
 const id = must(`INSERT INTO public."user" (name, email, email_verified) VALUES ('${NAME}', '${EMAIL}', true) RETURNING id`, db).rows[0]![0];
 must(`INSERT INTO public.account (account_id, provider_id, user_id, password) VALUES ('${id}', 'credential', '${id}', '${hash}')`, db);
 const signed = await auth.signIn(EMAIL, PASSWORD);

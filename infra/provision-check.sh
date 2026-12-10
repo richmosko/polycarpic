@@ -60,7 +60,7 @@ HOST_ONLY="heartbeat_url=host github_read_token=host"
 files_for() {
   local pair
   case "$1" in
-    postgres) echo db_superuser_password ;; web) echo "db_password_app plaid_secret oauth_google_client_id oauth_github_client_id" ;;
+    postgres) echo db_superuser_password ;; web) echo "db_password_app plaid_secret oauth_google_client_id oauth_github_client_id credential_public_key" ;;
     auth) echo "db_password_auth auth_secret resend_api_key oauth_google_client_id oauth_google_secret oauth_github_client_id oauth_github_secret" ;; worker) echo "db_password_worker credential_keyring resend_api_key" ;;
     migrate) echo db_password_migrator ;; operator) echo db_password_operator ;; backup) echo db_password_backup ;;
     uploader) echo backup_store_credential ;; caddy) echo staging_basic_auth ;;
@@ -180,7 +180,7 @@ secret_root() { # root services
     # quarantined for good, so its absence fails here, before the deploy timer is started again (INFRA 8.14).
     # shellcheck disable=SC2046
     for f in $(files_for "$svc"); do
-      case "$f" in oauth_*) [ -f "$d$f" ] || h6="$h6 $d$f is missing;" ;; esac
+      case "$f" in oauth_* | credential_public_key | credential_keyring) [ -f "$d$f" ] || h6="$h6 $d$f is missing;" ;; esac
     done
   done
 }
@@ -202,7 +202,7 @@ dups=$(awk '{ c[$1]++; p[$1] = p[$1] " " $2 } END { for (h in c) if (c[h] > 1) p
 all_off() { # paths...: every one is a sign-in provider's file holding `none`, which is "off" and not a secret (POLY-88 R9)
   local f
   for f in "$@"; do
-    case "$(basename "$f")" in oauth_google_client_id | oauth_google_secret | oauth_github_client_id | oauth_github_secret) ;; *) return 1 ;; esac
+    case "$(basename "$f")" in oauth_google_client_id | oauth_google_secret | oauth_github_client_id | oauth_github_secret | credential_public_key | credential_keyring) ;; *) return 1 ;; esac
     grep -qx none "$f" 2> /dev/null || return 1
     [ "$(wc -c < "$f")" -le 5 ] || return 1
   done

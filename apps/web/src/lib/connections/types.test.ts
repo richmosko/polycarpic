@@ -7,7 +7,7 @@ const conn = (over: Record<string, unknown> = {}) => ({
   id: ID, provider: 'fake', providerName: 'Fake source', sourceType: 'aggregator', linkHealth: 'ok', state: 'linked', linkedAt: '2026-12-01T10:00:00Z', unlinkedAt: null,
   linkedByMe: true, canUnlink: true, accounts: [{ id: ID, name: 'Checking', numberMask: '0001', tracked: true, custodialAccountId: null }], running: false, lastBatch: null, forReview: 0, ...over,
 });
-const reply = (over: Record<string, unknown> = {}) => ({ canLink: true, canMap: true, providers: [{ id: 'fake', name: 'Fake source', description: 'd', group: 'Test data' }], connections: [conn()], ...over });
+const reply = (over: Record<string, unknown> = {}) => ({ canLink: true, canMap: true, linkOn: true, providers: [{ id: 'fake', name: 'Fake source', description: 'd', group: 'Test data' }], connections: [conn()], ...over });
 
 describe('parseConnections', () => {
   it('reads the reply and copies nothing it does not draw [red if: an unknown key reaches the page]', () => {

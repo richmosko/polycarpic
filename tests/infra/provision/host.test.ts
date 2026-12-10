@@ -421,8 +421,8 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
   const PROD_GEN = ['postgres/db_superuser_password', 'web/db_password_app', 'auth/db_password_auth', 'auth/auth_secret', 'worker/db_password_worker', 'migrate/db_password_migrator', 'operator/db_password_operator', 'backup/db_password_backup'];
   const STAGING_GEN = ['postgres/db_superuser_password', 'web/db_password_app', 'auth/db_password_auth', 'auth/auth_secret', 'worker/db_password_worker', 'migrate/db_password_migrator', 'operator/db_password_operator'];
 
-  // POLY-88 R9: the provider files provision writes as `none` (off), in both roots. They are not generated secrets: four bytes each, alike.
-  const NONE_FILES = ['auth/oauth_google_client_id', 'auth/oauth_google_secret', 'auth/oauth_github_client_id', 'auth/oauth_github_secret', 'web/oauth_google_client_id', 'web/oauth_github_client_id'];
+  // POLY-88 R9, POLY-205: the provider files and the two halves of the key pair, which provision writes as `none` (off), in both roots. They are not generated secrets: four bytes each, alike.
+  const NONE_FILES = ['auth/oauth_google_client_id', 'auth/oauth_google_secret', 'auth/oauth_github_client_id', 'auth/oauth_github_secret', 'web/oauth_google_client_id', 'web/oauth_github_client_id', 'web/credential_public_key', 'worker/credential_keyring'];
   const BOTH_NONE = ['secrets', 'staging-secrets'].flatMap((root) => NONE_FILES.map((p) => `${root}/${p}`));
 
   it('POLY-88 R9: every provider file is written as exactly `none`, 0440 root:<its service gid>, in both roots  [red if: a file is missing (the next deploy is quarantined), or holds anything else]', () => {
@@ -472,7 +472,7 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
     const compose = [...files('prod.yml'), ...files('staging.yml'), ...files('edge.yml')].map((p) => p.replace('/etc/polycarpic/', ''));
     const generated = [...PROD_GEN.map((p) => `secrets/${p}`), ...STAGING_GEN.map((p) => `staging-secrets/${p}`), ...BOTH_NONE];
     for (const g of generated) expect(compose, `generated ${g} is not a compose file: path`).toContain(g);
-    const later = ['web/plaid_secret', 'auth/resend_api_key', 'worker/resend_api_key', 'worker/credential_keyring', 'uploader/backup_store_credential', 'host/heartbeat_url', 'caddy/staging_basic_auth'];
+    const later = ['web/plaid_secret', 'auth/resend_api_key', 'worker/resend_api_key', 'worker/credential_keyring', 'web/credential_public_key', 'uploader/backup_store_credential', 'host/heartbeat_url', 'caddy/staging_basic_auth'];
     const rest = compose.filter((p) => !generated.includes(p));
     expect(rest.map((p) => p.replace(/^(staging-)?secrets\//, '')).filter((p) => !later.includes(p))).toEqual([]); // a new compose secret must be generated or named here
     const r = run(`ls /etc/polycarpic/secrets/*/ /etc/polycarpic/staging-secrets/*/ | grep -c .`, { image: HOST });
@@ -556,7 +556,7 @@ ${OWNERS(`${target}/`)} > /tmp/before; ${HOSTRUN} > /tmp/o 2>&1${rc}; ${OWNERS(`
   });
 
   it('R10: no generated secret appears in the stage output, the fakes\' argv log, /var/log or any file outside its own path', () => {
-    const r = run(`${ENTER} ${HOSTRUN} > /tmp/o 2>&1; find /etc/polycarpic/secrets /etc/polycarpic/staging-secrets -type f ! -name "oauth_*" -exec cat {} + > /dev/shm/values; grep -rlF -f /dev/shm/values /etc /var /srv /home /root /tmp /opt --exclude-dir=secrets --exclude-dir=staging-secrets 2>/dev/null; echo done`);
+    const r = run(`${ENTER} ${HOSTRUN} > /tmp/o 2>&1; find /etc/polycarpic/secrets /etc/polycarpic/staging-secrets -type f -exec cat {} + | grep -vxe none -e "" > /dev/shm/values; grep -rlF -f /dev/shm/values /etc /var /srv /home /root /tmp /opt --exclude-dir=secrets --exclude-dir=staging-secrets 2>/dev/null; echo done`);
     expect(r.out.trim()).toBe('done');
   });
 });

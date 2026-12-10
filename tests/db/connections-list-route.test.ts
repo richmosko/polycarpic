@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { base, harness, type WebApi, type World } from './helpers/connections';
 import { must } from './helpers/sql';
+import { publishKeys } from './helpers/credential-keys';
 import { seedAccount, seedBatch, seedRaw } from './helpers/import';
 import { refusal, refused } from './helpers/web-api';
 import { LINKABLE_PROVIDERS } from '../../packages/import/src/adapters.ts';
@@ -12,7 +13,7 @@ const H = harness();
 beforeAll(async () => { await H.init(); });
 afterAll(async () => { await H.close(); });
 const NF = refused(404, 'not_found');
-const TOP = ['canLink', 'canMap', 'connections', 'providers'];
+const TOP = ['canLink', 'canMap', 'connections', 'linkOn', 'providers']; // POLY-205 §6.3 adds linkOn
 const CONN = ['accounts', 'canUnlink', 'forReview', 'id', 'lastBatch', 'linkHealth', 'linkedAt', 'linkedByMe', 'provider', 'providerName', 'running', 'sourceType', 'state', 'unlinkedAt'];
 const ACCT = ['custodialAccountId', 'id', 'name', 'numberMask', 'tracked'];
 const BATCH = ['duplicate', 'finishedAt', 'inserted', 'startedAt', 'status'];
@@ -110,5 +111,67 @@ describe('T13: the list', () => {
     expect(refusal(await list(w, t.owner, zero))).toEqual(NF);
     expect(refusal(await list(w, t.owner, 'not-a-uuid'))).toEqual(NF);
     expect((await w.api('GET', base(t.e))).status, 'signed out').toBe(401);
+  });
+});
+
+// POLY-205 §6.3, §9, KP17: `linkOn` is one boolean on every answer the GET gives, for every role: true only when the file's key is the worker's published, unretired key.
+// The reason is never in the answer. A non-member still gets 404 and no linkOn. A flagged connection shows the §9 link_health value.
+describe('POLY-205: linkOn and key_unavailable', () => {
+  const states: [string, (w0: typeof H) => Promise<void>, string | null | undefined, boolean][] = [
+    ['ok', async () => {}, undefined, true],
+    ['unset', async () => {}, null, false],
+    ['none', async () => {}, 'none\n', false],
+    ['unpublished', async () => {}, `k7 ${'A'.repeat(42)}Q\n`, false],
+    ['mismatch', async () => {}, `k1 ${Buffer.alloc(32, 5).toString('base64url')}\n`, false],
+    ['retired', async () => { await publishKeys(H.db, [], []); }, undefined, false],
+  ];
+  it.each(states)('%s: linkOn is %s for the owner, a manager and a viewer alike, the body has no reason [red if: linkOn is missing, role-dependent, or true on a bad key]', async (name, prep, line, want) => {
+    const w0 = await H.web();
+    const t = await H.world(w0);
+    try {
+      await prep(H);
+      const w = await H.web('development', { line });
+      for (const who of [t.owner, t.manager, t.viewer] as const) {
+        const r = await list(w, who, t.e);
+        expect(r.status, r.text).toBe(200);
+        expect(r.body.linkOn, `${name}: ${who === t.owner ? 'owner' : who === t.manager ? 'manager' : 'viewer'}`).toBe(want);
+        expect(typeof r.body.linkOn).toBe('boolean');
+        expect(r.text).not.toMatch(/unpublished|mismatch|retired|unset|key_state|"state":"/);
+      }
+    } finally { await H.republish(); }
+  });
+  it('a non-member still gets 404 not_found and no linkOn, with the key on or off [red if: linkOn reaches a caller the GET refuses]', async () => {
+    for (const line of [undefined, null] as const) {
+      const w = await H.web('development', { line });
+      const t = await H.world(w);
+      const r = await list(w, t.outsider, t.e);
+      expect(refusal(r)).toEqual(NF);
+      expect(r.text).not.toContain('linkOn');
+    }
+  });
+  it('with the key off the owner still sees connections, accounts and canMap (only linking is off), and linkOn follows a publish without a restart [red if: linkOn hides the list, or is cached]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    await publishKeys(H.db, [], []);
+    try {
+      const r = await list(w, t.owner, t.e);
+      expect(r.body.linkOn).toBe(false);
+      expect(r.body.connections.map((x: any) => x.id)).toEqual([c]);
+      expect(r.body.canMap).toBe(true);
+    } finally { await H.republish(); }
+    expect((await list(w, t.owner, t.e)).body.linkOn, 'no restart').toBe(true);
+  });
+  it('a connection the publish flagged answers linkHealth key_unavailable; the same connection shows ok again once the key returns [red if: the value is not carried, or a replace is restored]', async () => {
+    const w = await H.web();
+    const t = await H.world(w);
+    const c = await linkAs(w, t.manager, t);
+    const grantKey = must(`SELECT key_id FROM app.job_grant WHERE connection_id = '${c}'`, H.db).rows[0]![0]!;
+    expect(grantKey).toBe('k1');
+    await publishKeys(H.db, [], []);
+    try {
+      expect((await list(w, t.owner, t.e)).body.connections[0].linkHealth).toBe('key_unavailable');
+    } finally { await H.republish(); }
+    expect((await list(w, t.owner, t.e)).body.connections[0].linkHealth, 'un-retired with the same bytes').toBe('ok');
   });
 });

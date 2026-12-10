@@ -14,7 +14,7 @@ def refused_by(name):
     """The tool that writes this name when set-secret must not (provision, init-keyring, staging-auth), else None."""
     if name == "db_superuser_password" or name.startswith("db_password_") or name == "auth_secret":
         return "provision"
-    if name == "credential_keyring":
+    if name in ("credential_keyring", "credential_public_key"):
         return "init-keyring"
     if name == "staging_basic_auth":
         return "staging-auth"

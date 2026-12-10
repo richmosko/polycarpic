@@ -90,13 +90,14 @@ describe('S11.1 / S13.11: structure', () => {
   });
 });
 
-describe('S8: the eight error classes', () => {
+describe('S8: the nine error classes (POLY-205 adds KeyringUnreadable)', () => {
   const classes = {
     BindingInvalid: index.BindingInvalid,
     PlaintextInvalid: index.PlaintextInvalid,
     PublicKeyInvalid: index.PublicKeyInvalid,
     KeyringInvalid: open.KeyringInvalid,
     KeyringMissing: open.KeyringMissing,
+    KeyringUnreadable: open.KeyringUnreadable,
     OpenFailed: open.OpenFailed,
     SealedInvalid: open.SealedInvalid,
     UnknownKeyId: open.UnknownKeyId,
@@ -107,7 +108,8 @@ describe('S8: the eight error classes', () => {
       expect(Object.getPrototypeOf(cls)).toBe(Error);
       expect(cls.prototype).toBeInstanceOf(Error);
     }
-    expect(new Set(Object.values(classes)).size).toBe(8);
+    expect(new Set(Object.values(classes)).size).toBe(Object.keys(classes).length);
+    expect(Object.keys(classes)).toHaveLength(9);
   });
   it('errors.ts is where they live: the index and ./open re-export the same class objects', () => {
     for (const [name, cls] of Object.entries(classes)) expect((errors as Record<string, unknown>)[name], name).toBe(cls);

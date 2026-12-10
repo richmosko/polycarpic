@@ -5,7 +5,7 @@
   import { btnGhost, card, result, resultBody, resultTitle, tone } from '../export/styles';
   // The ghost button in destructive ink (DESIGN `.conn-unlink`): its own string, since btnGhost's text colour would win over a second one.
   const btnGhostDestructive = 'text-destructive hover:bg-accent focus-visible:ring-ring inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11';
-  import { countLine, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingSlowLine, waitingLine } from './copy';
+  import { countLine, NO_CUSTODIAL, NO_CUSTODIAL_RECORD, UNMAPPED_ACT, UNMAPPED_REST, unmappedHead, attention, badgeOf, failedSync, NOT_SYNCED, kindOf, lastSyncHead, maskOf, metaLine, OTHERS_UNLINK, resultParts, stillWaitingLine, syncingLine, trackedLine, unlinkedHead, unlinkingLine, unlinkingOffLine, unlinkingSlowLine, waitingLine } from './copy';
   import type { Connection, Target } from './types';
 
   let {
@@ -17,6 +17,7 @@
     targets,
     now,
     slow = false,
+    linkOn = true,
     onchange,
     onunlink,
   }: {
@@ -29,6 +30,7 @@
     now: Date;
     /** The page has stopped re-reading and the revoke is still not done. */
     slow?: boolean;
+    linkOn?: boolean;
     onchange: (e: MouseEvent) => void;
     onunlink: (e: MouseEvent) => void;
   } = $props();
@@ -75,7 +77,7 @@
   {#if warn}
     <div role="note" class="{result} {tone.caution} mt-3">
       <Icon name="alert" class="icon size-5" /><p class={resultTitle}>{warn.title}</p>
-      <div class={resultBody}><p>{warn.body}</p></div>
+      <div class={resultBody}>{#each warn.body.split('\n\n') as para (para)}<p>{para}</p>{/each}</div>
     </div>
   {:else if failed}
     <div role="note" class="{result} {tone.bad} mt-3">
@@ -85,7 +87,7 @@
   {/if}
 
   {#if c.state === 'unlinking'}
-    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{slow ? unlinkingSlowLine(c.providerName) : unlinkingLine(c.providerName)}</p>
+    <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal"><Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{!linkOn ? unlinkingOffLine(c.providerName) : slow ? unlinkingSlowLine(c.providerName) : unlinkingLine(c.providerName)}</p>
   {:else if c.state === 'unlinked'}
     <p class="text-muted-foreground m-0 mt-3 text-[13px] leading-normal">
       <Icon name="unlink" class="mr-1 inline size-3.5 align-[-3px]" />{unlinkedHead}{#if c.forReview > 0}: <a class={link} href={reviewHref}>{stillWaitingLine(c.forReview)}</a>{:else}.{/if}

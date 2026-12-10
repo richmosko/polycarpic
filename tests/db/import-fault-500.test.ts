@@ -2,6 +2,7 @@
 // refusal with a logged 500, never `not_found`. Today both routes turn every 42501 and 23503 into 404 and log nothing.
 // One fault test per route, each with its twins. The fault is a revoked grant, shown to be really gone before the request (so a pass cannot be a fault that never fired).
 // The harness answers a thrown error through the real handleError (helpers/web-api.ts), as Kit does, and captures web's own log lines through the REAL logger (helpers/web-log.ts).
+import { publishKey } from './helpers/credential-keys';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +38,7 @@ beforeAll(async () => {
   const pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
   const file = join(tmp, 'key');
   writeFileSync(file, `k1 ${b64(pub)}\n`);
+  await publishKey(db, 'k1', pub); // POLY-205: link refuses a key the worker has not published, so the 500 path needs the key published
   Object.assign(process.env, dbEnv('poly_app', db), { APP_ENV: 'development', TLS_MODE: 'private-ca', PUBLIC_ORIGIN: 'http://localhost:5173', CREDENTIAL_PUBLIC_KEY_FILE: file });
   vi.resetModules();
   w = await import('./helpers/web-api');

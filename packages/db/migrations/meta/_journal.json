@@ -330,6 +330,20 @@
       "when": 1796843420614,
       "tag": "0046_connection_unlink_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796857121992,
+      "tag": "0047_credential_public_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796857125845,
+      "tag": "0048_credential_public_key_rules",
+      "breakpoints": true
     }
   ]
 }

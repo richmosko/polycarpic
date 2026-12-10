@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, vi } from 'vitest';
 import { cloneMigrated, dbEnv } from './api';
+import { publishKey } from './credential-keys';
 import { must } from './sql';
 
 export type WebApi = typeof import('./web-api');
@@ -28,13 +29,18 @@ export function harness() {
       const kp = (await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits'])) as CryptoKeyPair;
       const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey));
       pair = { scalar: pkcs8.slice(pkcs8.length - 32), publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)) };
+      await publishKey(db, 'k1', pair.publicKey); // POLY-205: the worker's publish, so the page reads linkOn true and link accepts the file's key
     },
     /** A fresh web-api in `appEnv` with a valid recipient key. */
-    async web(appEnv: 'development' | 'staging' | 'production' = 'development'): Promise<WebApi> {
+    async web(appEnv: 'development' | 'staging' | 'production' = 'development', o: { line?: string | null } = {}): Promise<WebApi> {
       if (cur) await cur.disconnect();
-      const p = join(tmp, `key${n++}`);
-      writeFileSync(p, `k1 ${b64(pair.publicKey)}\n`);
-      process.env.CREDENTIAL_PUBLIC_KEY_FILE = p;
+      // POLY-205: `o.line` is the key file's content (null: the variable is unset); the default is the pair's key, which init() published as k1.
+      if (o.line === null) delete process.env.CREDENTIAL_PUBLIC_KEY_FILE;
+      else {
+        const p = join(tmp, `key${n++}`);
+        writeFileSync(p, o.line ?? `k1 ${b64(pair.publicKey)}\n`);
+        process.env.CREDENTIAL_PUBLIC_KEY_FILE = p;
+      }
       delete process.env.CLAUDE_CODE_MESSAGING_TOKEN; // the agent's own session token must not trip the config's secret_in_env check
       const live = appEnv === 'development' ? { PUBLIC_ORIGIN: 'http://localhost:5173' } : { PUBLIC_ORIGIN: 'https://app.qa.test', PLAID_ENV: appEnv === 'production' ? 'production' : 'sandbox' };
       delete process.env.PLAID_ENV;
@@ -46,6 +52,10 @@ export function harness() {
       cur.connect(db);
       return cur;
     },
+    /** The pair's public line under `keyId` (the key file's content). */
+    line(keyId = 'k1'): string { return `${keyId} ${b64(pair.publicKey)}\n`; },
+    /** Republish the pair's key as k1 (puts the worker's set back after a test changed it). */
+    async republish(): Promise<void> { await publishKey(db, 'k1', pair.publicKey); },
     /** A keyring file holding the private scalar of the recipient key, for opening a stored grant. */
     ring(): string {
       const p = join(tmp, `ring${n++}`);

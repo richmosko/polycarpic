@@ -2981,6 +2981,9 @@ ol.backup-codes { margin-top: 0; }
 .conn-pagehead .card-sub { max-width: 640px; margin: 0; }
 .conn-pagehead .btn { flex: none; }
 .conn-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+/* The switched-off note (linkOn false): between the page head and the list, the same gap as between cards. */
+.conn-linkoff { margin: 0 0 12px; }
+.conn-linkoff .check-result-body { max-width: 72ch; }
 .conn-list > .card { margin: 0; }
 .conn-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .conn-title { display: flex; align-items: center; gap: 12px; min-width: 0; }

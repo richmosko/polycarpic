@@ -119,6 +119,7 @@ export const connectionView = z.strictObject({
 export const connectionsPageBody = z.strictObject({
   canLink: z.boolean(),
   canMap: z.boolean(),
+  linkOn: z.boolean(),
   providers: z.strictObject({ id: z.string(), name: z.string(), description: z.string(), group: z.enum(['bank', 'file', 'test']) }).array(),
   connections: connectionView.array(),
 });

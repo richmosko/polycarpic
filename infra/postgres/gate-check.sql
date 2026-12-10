@@ -57,6 +57,8 @@ WITH logins AS (
          ('app.mint_job_grant(uuid,bytea,bytea,bytea,text,integer)', 'poly_authz', 'poly_app'), -- POLY-64 (seceng add1dc63)
          -- POLY-194: a user's unlink, and the worker's finish
          ('app.unlink_connection(uuid,uuid)', 'poly_authz', 'poly_app'), ('app.finish_unlink()', 'poly_authz', 'poly_worker'),
+         -- POLY-205: the worker's publish of its public keys
+         ('app.publish_credential_keys(text[],bytea[])', 'poly_authz', 'poly_worker'),
          ('app.method_held(text,uuid)', 'poly_govern', 'poly_auth'), ('app.cancel_method_hold(text)', 'poly_govern', 'poly_auth'),
          ('app.claim_mail()', 'poly_govern', 'poly_worker'), ('app.arm_hold_cancel(uuid,bytea)', 'poly_govern', 'poly_worker'),
          ('app.mail_sent(uuid)', 'poly_govern', 'poly_worker'), ('app.mail_failed(uuid,integer)', 'poly_govern', 'poly_worker'),
@@ -103,7 +105,9 @@ WITH logins AS (
          ('app.create_write_seq()', 'poly_journal'), ('app.bump_write_seq()', 'poly_journal'),
          ('app.refuse_open_export()', 'poly_govern'),
          -- POLY-194: the connection's state audit and the re-stamp audit
-         ('app.audit_connection_state()', 'poly_govern'), ('app.audit_connection_request()', 'poly_govern')
+         ('app.audit_connection_state()', 'poly_govern'), ('app.audit_connection_request()', 'poly_govern'),
+         -- POLY-205: the key replacement's audit
+         ('app.audit_credential_key_replaced()', 'poly_govern')
 ), app_execute(sig) AS (
   VALUES ('app.current_user_id()'), ('app.current_session_id()'), ('app.has_role(uuid,text)'),
          ('app.visible_entities()'), ('app.owner_count(uuid)'), ('app.second_step_required()'),

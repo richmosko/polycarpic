@@ -10,7 +10,8 @@ const FORM = /^([a-z0-9][a-z0-9-]{0,31}) ([A-Za-z0-9_-]{43})$/;
 
 /** RC10b: one line, a 43-character canonical base64url key of exactly 32 bytes, not all zero. */
 export function parseRecipient(raw: string | undefined): RecipientState {
-  if (raw === undefined || raw === '') return { state: 'unset' };
+  // `none` is the ops tool's off switch (ruling §2): the exact value, nothing near it.
+  if (raw === undefined || raw === '' || raw === 'none') return { state: 'unset' };
   if (typeof raw !== 'string') return { state: 'invalid' };
   const m = FORM.exec(raw);
   if (!m) return { state: 'invalid' };

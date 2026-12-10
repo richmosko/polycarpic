@@ -20,7 +20,7 @@ export type Connection = {
   forReview: number;
 };
 export type Provider = { id: string; name: string; description?: string; group?: string };
-export type ConnectionsView = { canLink: boolean; canMap: boolean; providers: Provider[]; connections: Connection[] };
+export type ConnectionsView = { canLink: boolean; canMap: boolean; linkOn: boolean; providers: Provider[]; connections: Connection[] };
 
 /** A custodial account the mapping selects offer: the page's own list, never a typed one. */
 export type Target = { id: string; name: string; mask: string | null };
@@ -84,9 +84,9 @@ function provider(v: unknown): Provider | null {
 /** The reply as the page draws it, or null when any part of it is not the shape above. */
 export function parseConnections(data: unknown): ConnectionsView | null {
   const o = obj(data);
-  if (!o || !bool(o.canLink) || !bool(o.canMap) || !Array.isArray(o.providers) || !Array.isArray(o.connections)) return null;
+  if (!o || !bool(o.canLink) || !bool(o.canMap) || !bool(o.linkOn) || !Array.isArray(o.providers) || !Array.isArray(o.connections)) return null;
   const providers = o.providers.map(provider);
   const connections = o.connections.map(connection);
   if (providers.includes(null) || connections.includes(null)) return null;
-  return { canLink: o.canLink, canMap: o.canMap, providers: providers as Provider[], connections: connections as Connection[] };
+  return { canLink: o.canLink, canMap: o.canMap, linkOn: o.linkOn, providers: providers as Provider[], connections: connections as Connection[] };
 }

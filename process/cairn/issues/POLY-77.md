@@ -61,3 +61,15 @@ Correction to the note above, and one more from POLY-194 (2026-12-09). (1) The l
 ### @team-lead — 2026-12-09
 
 From POLY-194's build reviews (2026-12-09), for the first real provider: (1) seceng A4: `revokeConnection` builds the sealed credential with `alg_version: 1` hard-coded instead of the stored value; harmless while no credential exists, wrong once one does. (2) Architect: a slow provider revoke holds the job's transaction open; measure it and decide whether the provider call moves outside the transaction.
+
+### @team-lead — 2026-12-09
+
+From POLY-205's ruling (architect, 2026-12-09, `process/cairn/reviews/POLY-205/ruling.md` @ beb45d0a). A connection whose grant names a replaced or retired credential key is marked `key_unavailable`. Unlinking it can never finish: `app.finish_unlink` runs only under the `connection_revoke` job, and that job starts by opening the grant, which can no longer be opened. The architect's path for this issue: `app.unlink_connection` (the user's session and step-up) takes a `key_unavailable` connection straight to `unlinked` with no provider revoke. It needs seceng's ruling and the Principal's acceptance before a real provider, because the token at the provider is then never revoked by Polycarpic; the page must tell the user to remove the access at the provider themselves. With only test-data providers there is nothing to revoke.
+
+### @team-lead — 2026-12-09
+
+Carried from POLY-205 (seceng, `process/cairn/reviews/POLY-205/security-conditions.md` §2, 2026-12-09), each before this issue seals a real credential: (1) P3, a question for the Principal: an offline copy of the keyring's private half, made once by a `keyring-export` that shows it only on an interactive terminal (about 0.25 loop-day), or none, in which case a lost disk means every connection is re-linked. (2) Key rotation tooling (`init-keyring` appending `k2` and keeping the old line), built together with the fingerprint each grant was sealed to, which also lets a restart clear `key_unavailable` after a malicious replace (the stronger form of P2, which the Principal accepted without it on 2026-12-09).
+
+### @team-lead — 2026-12-09
+
+From POLY-205's staging read-back (2026-12-10): with the new ops bundle, `provision-check` on the box reports `FAIL H6` because the prod secrets root lacks `web/credential_public_key` and `worker/credential_keyring`. Nothing runs `provision-check` (no deploy, unit, timer or status item), and prod is not deployed. `provision --stage host` writes both as `none` when prod is provisioned; until then the FAIL stands. Not fixed by hand, by the lead's call: a hand-written command on the prod secrets root for a check nothing acts on.

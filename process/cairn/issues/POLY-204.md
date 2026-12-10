@@ -34,3 +34,7 @@ From the architect's POLY-194 build review (2026-12-09, `process/cairn/reviews/P
 ### @team-lead — 2026-12-09
 
 From POLY-194's live compare (2026-12-09; architect, ruling b018af35). Discovered provider accounts are tracked by default (`0037`: `tracked boolean DEFAULT true`; `linkFake` inserts without naming it), so an account imports before the user has chosen anything. POLY-194 made "Skip for now" send tracked:false for every account; what is left is a connect dialog closed mid-way, and accounts discovered later. The better form, to build in this issue and in any case before POLY-77's first real provider: not tracked until the user chooses. It touches a one-line ALTER DEFAULT migration, the drizzle schema, and about nine test fixtures or helpers that insert accounts and then poll (import, posting and export helpers, `locked.ts`, `review-fixtures.ts`); existing rows keep their value. Acceptance: a linked connection whose dialog was closed without Save or Skip imports nothing.
+
+### @team-lead — 2026-12-09
+
+Confirmed by the Principal on 2026-12-09: "not tracked until the user chooses" stays on this issue; it was not added to POLY-194 or POLY-205.

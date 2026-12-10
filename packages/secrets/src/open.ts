@@ -1,12 +1,13 @@
 import { encodeAad, isKeyId, validateBinding } from './aad.ts';
 import { OpenFailed, SealedInvalid, UnknownKeyId } from './errors.ts';
-import { type Keyring, readKeyring } from './keyring.ts';
+import { type Keyring, readKeyring, type PublicKeyEntry } from './keyring.ts';
 import { INFO, suite } from './suite.ts';
 import type { Binding, Opener, Sealed } from './types.ts';
 
 export {
   KeyringInvalid,
   KeyringMissing,
+  KeyringUnreadable,
   OpenFailed,
   SealedInvalid,
   UnknownKeyId,
@@ -88,4 +89,14 @@ export async function open<R>(
   keyringPath?: string,
 ): Promise<R> {
   return (await createOpener(binding, keyringPath)).use(sealed, fn);
+}
+
+/**
+ * The public half of every key in the keyring, in file order, and nothing else. It keeps no reference to the Keyring.
+ * Throws exactly what `readKeyring` throws (KeyringMissing, KeyringUnreadable, KeyringInvalid).
+ */
+export async function loadPublicKeys(
+  path: string = KEYRING_PATH,
+): Promise<ReadonlyArray<PublicKeyEntry>> {
+  return (await readKeyring(path, true)).publicKeys();
 }

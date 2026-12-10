@@ -26,7 +26,8 @@
         "db_password_app",
         "plaid_secret",
         "oauth_google_client_id",
-        "oauth_github_client_id"
+        "oauth_github_client_id",
+        "credential_public_key"
       ],
       "auth": [
         "db_password_auth",
@@ -63,7 +64,8 @@
         "db_password_app",
         "plaid_secret",
         "oauth_google_client_id",
-        "oauth_github_client_id"
+        "oauth_github_client_id",
+        "credential_public_key"
       ],
       "auth": [
         "db_password_auth",

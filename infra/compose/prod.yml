@@ -57,11 +57,13 @@ services:
       DATABASE_PASSWORD_FILE: /run/secrets/db_password_app
       OAUTH_GOOGLE_CLIENT_ID_FILE: /run/secrets/oauth_google_client_id
       OAUTH_GITHUB_CLIENT_ID_FILE: /run/secrets/oauth_github_client_id
+      CREDENTIAL_PUBLIC_KEY_FILE: /run/secrets/credential_public_key
     secrets:
       - {source: db_password_app__web, target: db_password_app}
       - {source: plaid_secret__web, target: plaid_secret}
       - {source: oauth_google_client_id__web, target: oauth_google_client_id}
       - {source: oauth_github_client_id__web, target: oauth_github_client_id}
+      - {source: credential_public_key__web, target: credential_public_key}
     networks:
       default: {}
       edge-prod:
@@ -267,6 +269,7 @@ secrets:
   plaid_secret__web: {file: /etc/polycarpic/secrets/web/plaid_secret}
   oauth_google_client_id__web: {file: /etc/polycarpic/secrets/web/oauth_google_client_id}
   oauth_github_client_id__web: {file: /etc/polycarpic/secrets/web/oauth_github_client_id}
+  credential_public_key__web: {file: /etc/polycarpic/secrets/web/credential_public_key}
   db_password_auth__auth: {file: /etc/polycarpic/secrets/auth/db_password_auth}
   auth_secret__auth: {file: /etc/polycarpic/secrets/auth/auth_secret}
   resend_api_key__auth: {file: /etc/polycarpic/secrets/auth/resend_api_key}
