@@ -76,3 +76,12 @@
   - `SectionNav` is generalised (Addendum 8);
   - the stale state re-reads through `invalidateAll` (`BankView.svelte:29–31`).
 - **ARCH:** §3.2 and §3.6 describe the build. The only gap is should-fix 3.
+
+## Follow-ups to file
+
+- **Shared subnav location (P3):** move `apps/web/src/lib/connections/SectionNav.svelte` to `apps/web/src/lib/shell/`, since Transactions and Custodial Accounts both use it. This is a web tidy-up and fits a web tidy-ups umbrella.
+- **Postability for untagged legacy children (P3):**
+  - `journal_line_12_postable` admits untagged `7990-NNN` accounts that `postableAccounts` and `check_import_entry` refuse.
+  - The fix is to align the DB trigger with the app predicate.
+  - This fits POLY-210 (Manual accounts anywhere), which reworks postability.
+- **Unseen bank categories (P3):** decide whether `PUT …/provider-categories` may map a `(provider, providerCategory)` pair that no raw row of the entity has carried. Today it can, bounded by the 500-row cap and the manager role. This fits POLY-197 (the Rules page's rule list).
