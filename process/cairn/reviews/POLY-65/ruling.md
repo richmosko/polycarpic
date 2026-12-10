@@ -356,3 +356,29 @@ The `added` toast example and that sentence need ux's correction. The data is no
 | §10.5 (postable) | S12 every excluded account at the DB, plus the five admitted ones; S24 the reversal and replacement tests and the trigger catalog pins |
 | §10.6 (provider category) | S14 code-point parity, and every cleaned character through ingest; S16 the payload canary stays green; S17 text-only rendering and no log line |
 | §10.8 (routes) | S19 cap 500 and `mapId`; S21 exact payload keys and the canary absent from `audit_event`; S22 404, strict zod and rate limit; S23 matrix probes |
+
+### Addendum 3, continued: design @ a4c4e050, the Person template, and ux's open points 1–7 and 9
+
+**The Person template.** The template rows are `process/cairn/reviews/POLY-65/person-template.md`, which is data, not prose:
+- 72 rows: number, name, parent number and tag;
+- the tree drawn at a4c4e050, plus the rows the lead placed;
+- Meal delivery at `7275`, the 5-step, not the drawn `7271`.
+
+`chart_template_account` for `person` equals that file, and §10.2 tests that equality. Template rows are inserted parent-first (S6), at two levels below the groups.
+
+**7990 "Uncategorized expenses"** (Q1-B; name per ux point 9) is a level-1 row that is not a multiple of 50. The migration places it, as the owner, and the `poly_app` number-form branch never sees it. Level-1 numbering for users therefore reads "the highest existing level-1 multiple of 50", which ignores `7990`.
+
+**ux open points (temp file @ a4c4e050).**
+1. **Row texts.** These are ux's wording. frontend (65e) and qa (65f) change the built POLY-191 texts and the e2e selectors in the same commit.
+2. **A distinct blocked reason** for a card custodial with no liability account, or more than one: `card_account_missing` (gate G5).
+   - **App:** `blockedOf` (`list.ts:41`) returns it when the row's custodial has `account_type = 'credit_card'` and `lockedLegAccounts` gave null. `unmapped_account` stays for a row with no custodial.
+   - **DB:** `app.check_import_entry`, which this loop already edits for P1, splits its G5 raise into `raw transaction % has no custodial account` and `raw transaction % has no card account`, both 23514.
+   - **Mapping:** `packages/ledger/src/errors.ts` maps the new message to `card_account_missing`, and `packages/posting` adds it to the codes in `checks.ts`.
+   - **Tests:** each reason with SQLSTATE and message; a saved draft on a blocked card row succeeds.
+3. **The "no suggestion" reason** comes from each row's `bank: { providerCategory, mapped } | null` (above); the client does not need the map.
+4. **The institution on the source line** comes from the row's existing `source`; no change.
+5. **Rename shows exactly when `canRename`.** For categories that equals `postable`. `4100`, `4200` and `7990` are both unrenamable and unpostable. The lock text tells them apart by `taxTag` (null on `7990`).
+6. **`waiting`** is the count of unposted raw rows per pair. A mapped pair with none waiting returns `waiting: 0`.
+7. **`canParent`** is true for the four group roots and for postable categories, and false for everything else (`4100`, `4200`, `7990`, non-categories). This corrects the walk table above, which said "false when `system_key` is set" and so would have excluded the roots. `bad_parent` remains the server's refusal.
+
+**Open until the lead names it:** point 11, one-click Post on a row suggested by the bank's category (with seceng).
