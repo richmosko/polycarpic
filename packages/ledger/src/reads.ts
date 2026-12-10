@@ -115,3 +115,14 @@ export async function entrySummaries(tx: Tx, entityId: string, entryIds: readonl
     lines: byEntry.get(e.id) ?? [],
   }));
 }
+
+/**
+ * The entity's inactive accounts that are not custodial and not system accounts, by id, with the number and name the screen's quiet line names
+ * (POLY-210 ruling §3, §8). The list reads it to say why a row proposes nothing.
+ */
+export async function inactiveAccounts(tx: Tx, entityId: string): Promise<Map<string, { number: string; name: string }>> {
+  const res = await tx.execute<{ id: string; number: string; name: string }>(sql`
+    SELECT a.id, a.number, a.name FROM public.ledger_account a
+     WHERE a.entity_id = ${entityId}::uuid AND a.inactive_at IS NOT NULL AND a.system_key IS NULL AND a.custodial_account_id IS NULL`);
+  return new Map(res.rows.map((r) => [r.id, { number: r.number, name: r.name }]));
+}

@@ -79,6 +79,8 @@ export interface ProviderCategoryAccount {
   number: string;
   path: string;
   taxTag: string | null;
+  /** Made inactive: a map to it suggests nothing until the account is active again. */
+  inactive: boolean;
 }
 
 /** One distinct (provider, category text) the entity's bank rows carry, or a mapped pair none carries any more. */

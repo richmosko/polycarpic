@@ -335,7 +335,7 @@ export const providerCategoryList = z.strictObject({
         .strictObject({
           mapId: z.uuid(),
           mapVersion: z.int(),
-          account: z.strictObject({ id: z.uuid(), number: z.string(), path: z.string(), taxTag: z.string().nullable() }).nullable(),
+          account: z.strictObject({ id: z.uuid(), number: z.string(), path: z.string(), taxTag: z.string().nullable(), inactive: z.boolean() }).nullable(),
         })
         .nullable(),
     }),

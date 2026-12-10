@@ -32,7 +32,7 @@ export interface BankCategoryItem {
   /** Unposted transactions that carry the category. */
   waiting: number;
   /** The mapping, or null when the pair is unmapped. */
-  map: { mapId: string; mapVersion: number; account: { id: string; number: string; path: string; taxTag: string | null } | null } | null;
+  map: { mapId: string; mapVersion: number; account: { id: string; number: string; path: string; taxTag: string | null; inactive: boolean } | null } | null;
 }
 export interface BankCategoryList {
   items: BankCategoryItem[];
@@ -55,13 +55,13 @@ export async function bankCategories(tx: Tx, entityId: string): Promise<BankCate
      GROUP BY n.provider, r.provider_category`);
   const maps = await tx.execute<{ id: string; provider: string; provider_category: string; account_id: string; version: number }>(sql`
     SELECT m.id, m.provider, m.provider_category, m.account_id, m.version FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid`);
-  const paths = await tx.execute<{ id: string; number: string; path: string; tax_tag: string | null }>(sql`
+  const paths = await tx.execute<{ id: string; number: string; path: string; tax_tag: string | null; inactive: boolean }>(sql`
     WITH RECURSIVE tree AS (
-      SELECT a.id, a.number, a.name::text AS path, a.tax_tag FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
+      SELECT a.id, a.number, a.name::text AS path, a.tax_tag, a.inactive_at IS NOT NULL AS inactive FROM public.ledger_account a WHERE a.entity_id = ${entityId}::uuid AND a.parent_id IS NULL
       UNION ALL
-      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.tax_tag FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
-    SELECT id, number, path, tax_tag FROM tree WHERE id IN (SELECT m.account_id FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid)`);
-  const accountOf = new Map(paths.rows.map((a) => [a.id, { id: a.id, number: a.number, path: a.path, taxTag: a.tax_tag }]));
+      SELECT c.id, c.number, tree.path || ' › ' || c.name, c.tax_tag, c.inactive_at IS NOT NULL FROM public.ledger_account c JOIN tree ON c.parent_id = tree.id WHERE c.entity_id = ${entityId}::uuid)
+    SELECT id, number, path, tax_tag, inactive FROM tree WHERE id IN (SELECT m.account_id FROM public.provider_category_map m WHERE m.entity_id = ${entityId}::uuid)`);
+  const accountOf = new Map(paths.rows.map((a) => [a.id, { id: a.id, number: a.number, path: a.path, taxTag: a.tax_tag, inactive: a.inactive }]));
   const key = (provider: string, category: string): string => JSON.stringify([provider, category]);
   const mapOf = new Map(maps.rows.map((m) => [key(m.provider, m.provider_category), m]));
   const rows = new Map<string, BankCategoryItem>();

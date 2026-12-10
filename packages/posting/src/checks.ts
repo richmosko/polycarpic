@@ -44,11 +44,18 @@ export interface ManagerLine {
 }
 export type LineDTO = ManagerLine & { path: string | null; number: string | null; taxTag: string | null };
 
+/** Why a row with no saved draft proposes nothing when a rule or the bank's category points at an account made inactive (POLY-210 §3, §8). */
+export interface NoneQuiet {
+  source: 'rule' | 'provider_category';
+  number: string;
+  name: string;
+}
+
 export type Proposal =
   | { kind: 'rule'; ruleId: string; ruleVersion: number; accountId: string; path: string; number: string; taxTag: string | null }
   | { kind: 'provider_category'; mapId: string; mapVersion: number; accountId: string; path: string; number: string; taxTag: string | null }
   | { kind: 'saved'; draftVersion: number; lines: LineDTO[] }
-  | { kind: 'none' };
+  | { kind: 'none'; quiet: NoneQuiet | null };
 
 export interface RuleRef {
   ruleId: string;
