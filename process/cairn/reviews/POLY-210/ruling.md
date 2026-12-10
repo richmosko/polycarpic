@@ -153,10 +153,10 @@ The quiet text the design draws applies only when every step yields nothing. A t
    | Clicked under | Types offered | Yes preselected |
    |---|---|---|
    | Cash (`cash`) | checking, savings, brokerage | yes (No stays available: cash on hand) |
-   | Alternative (`alternative`) | crypto wallet | no |
+   | Alternative (`alternative`) | crypto exchange (`crypto_wallet`) | no |
    | Fixed income, Marketable (`fixed_income`, `marketable`) | brokerage. Its cash account appears under Cash, and its securities account on the first holding (`subAccountPlan`, `custodial.ts:97–110`); the design says so | no |
    | Credit cards (`credit_cards`) | credit card | yes (No stays available: a plain hand-added liability, §6.3) |
-   | Assets root | checking, savings, brokerage, crypto wallet | no |
+   | Assets root | checking, savings, brokerage, crypto exchange | no |
    | Liabilities root | credit card | no |
    | Page-level button | every type except tax authority | no |
    | Anywhere else | none: the question is skipped and the ledger form opens | — |
@@ -200,7 +200,7 @@ The quiet text the design draws applies only when every step yields nothing. A t
 
 | Route | Body / result |
 |---|---|
-| `POST /api/v1/entities/{id}/accounts` | `{ parentId, name, taxTag? }` → `201 { id, number }`. `taxTag` is required under a category group and refused elsewhere. Refusals: `bad_parent` 422 (R5, P2, P4: a closed, custodial, inactive, legacy or card parent), `bad_tag` 422, `bad_name` 422, `duplicate` 409 (23505 on `ledger_account_sibling_name_key` only), `range_full` 422, `invalid` 400. |
+| `POST /api/v1/entities/{id}/accounts` | `{ parentId, name, taxTag? }` → `201 { id, number }`. `taxTag` is required under a category group and refused elsewhere. Refusals: `bad_parent` 422 (R5, P2, P4: a closed, custodial, inactive or legacy parent), `bad_tag` 422, `bad_name` 422, `duplicate` 409 (23505 on `ledger_account_sibling_name_key` only), `range_full` 422, `invalid` 400. |
 | `PATCH /api/v1/entities/{id}/accounts/{accountId}` | Exactly one of `{ name }` or `{ inactive: boolean }` → `200 { id }`. Rename applies to an account with no `system_key` and no custodial, active or inactive; otherwise `not_editable` 422. Inactive refusals: `not_editable` (L1), `has_children` (L2), `has_balance` (L3), each 422. |
 | `DELETE /api/v1/entities/{id}/accounts/{accountId}` | `204`. Refusals: `not_editable` 422 (system or custodial); `has_children` 409 (23503 on `ledger_account_parent_fk`); `in_use` 409 (23503 on one of the other four named foreign keys, K6.3). Any other error is a 500. |
 | `POST` and `PATCH …/categories` | **Removed.** The frontend moves to `…/accounts`. `createCategory` and `renameCategory` become `createAccount` and `renameAccount` in `packages/ledger/src/chart.ts`. |

@@ -8,7 +8,7 @@ target_tag: null
 ga: false
 ---
 
-**Layers:** L4 posting (matching, reconciliation), L6 reconciliation screens (docs/ARCH §2.1, §11).
+**Layers:** L5 posting (matching, reconciliation), L7 reconciliation screens (docs/ARCH §2.1, §11).
 
 **Definition of done:** the couple persona's transfers match. Cash in Transit nets to zero, and aged items show on the exceptions report. Custodial reconciliation compares the GL balance against the reported balance.
 
