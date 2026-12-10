@@ -1,7 +1,7 @@
 ---
 id: POLY-65d
 title: Build: chart, tags and import
-status: todo
+status: done
 milestone: POLY-M2
 parent: POLY-65
 blocked_by: []
@@ -10,11 +10,16 @@ paths: [process/cairn/reviews/POLY-65/**, process/cairn/issues/POLY-65.md, pnpm-
 stage: execute
 estimate.cost_usd: "45.00"
 estimate.gate_cycles: 4
+actual.cost_usd: "19.1089"
+actual.tokens: 116986220
+actual.gate_cycles: 4
+actual.wall_clock: 225
+ratio: "0.42"
 labels: []
 priority: null
 pr: null
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 Backend build per the ruling: renumbering and template seed, category create and rename, tag list, provider category column and mapping, suggestion order.
