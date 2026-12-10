@@ -20,7 +20,7 @@ function bank(e = f.S.entity) {
   const pa = must(`INSERT INTO public.provider_account (entity_id, connection_id, provider_account_ref, name) VALUES ('${e}', '${c}', 'pc-${++tag}', 'Acct') RETURNING id`, f.db).rows[0]![0]!;
   const b = must(`INSERT INTO public.import_batch (entity_id, connection_id, status, range_from, range_to, finished_at) VALUES ('${e}', '${c}', 'done', DATE '2026-01-01', DATE '2026-01-31', now()) RETURNING id`, f.db).rows[0]![0]!;
   const ins = (cat: string | null) => runAs(f.db, null, `INSERT INTO public.raw_transaction (entity_id, connection_id, batch_id, provider_account_id, posted_date, amount, currency, payee, provider_category, dedup_hash)
-    VALUES ('${e}', '${c}', '${b}', '${pa}', DATE '2026-01-05', -1, 'USD', 'P', ${cat === null ? 'NULL' : `E'${cat.replace(/\\/g, '\\\\').replace(/'/g, "''").replace(/[\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}'`}, sha256(convert_to(gen_random_uuid()::text, 'UTF8')));`);
+    VALUES ('${e}', '${c}', '${b}', '${pa}', DATE '2026-01-05', -1, 'USD', 'P', ${cat === null ? 'NULL' : `E'${cat.replace(/\\/g, '\\\\').replace(/'/g, "''").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}'`}, sha256(convert_to(gen_random_uuid()::text, 'UTF8')));`);
   return { e, ins };
 }
 

@@ -242,8 +242,8 @@ describe('Addendum 1(a): sibling names among categories; P6 the name text check'
   it('a name with a bidi override or a control character is refused 23514 on ledger_account_name_text_check; a plain name passes', async () => {
     const { e, ded } = await world();
     const P = Number(ded.number);
-    for (const [i, bad] of ['a‮b', 'a\u0007b', 'a؜b', 'a‎b'].entries()) {
-      const r = runAs(f.db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag) VALUES ('${e}', '${P + 50 * (i + 1)}', E'${bad.replace(/[\u0000-\u001f؜‎‮]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}', 'expense', 'debit', 'USD', '${ded.id}', 'charitable');`);
+    for (const [i, bad] of ['a\u202eb', 'a\u0007b', 'a\u061cb', 'a\u200eb'].entries()) {
+      const r = runAs(f.db, null, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id, tax_tag) VALUES ('${e}', '${P + 50 * (i + 1)}', E'${bad.replace(/[\u0000-\u001f\u061c\u200e\u202e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}', 'expense', 'debit', 'USD', '${ded.id}', 'charitable');`);
       expectRefused(r, '23514', /violates check constraint "ledger_account_name_text_check"/, JSON.stringify(bad));
     }
     expect(mk(e, ded.id, `${P + 300}`, 'Plain name').ok).toBe(true);

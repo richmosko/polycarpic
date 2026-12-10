@@ -53,7 +53,7 @@ describe('POST …/categories', () => {
   it.each([
     ['bad_name: empty', { name: '' }, 422, 'bad_name'],
     ['bad_name: 121 characters', { name: 'n'.repeat(121) }, 422, 'bad_name'],
-    ['bad_name: a bidi override', { name: 'a‮b' }, 422, 'bad_name'],
+    ['bad_name: a bidi override', { name: 'a\u202eb' }, 422, 'bad_name'],
     ['bad_tag: a tag of another group', { taxTag: 'interest' }, 422, 'bad_tag'],
     ['bad_tag: an unknown tag', { taxTag: 'made_up' }, 422, 'bad_tag'],
     ['invalid: parentId is not a uuid', { parentId: 'not-a-uuid' }, 400, 'invalid'],

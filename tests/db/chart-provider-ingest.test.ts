@@ -53,8 +53,8 @@ describe('what ingest stores', () => {
       txn({ providerTxnId: 'a', providerCategory: '  FOOD_AND_DRINK_GROCERIES  ' }),
       txn({ providerTxnId: 'b', providerCategory: '' }),
       txn({ providerTxnId: 'c' }),
-      txn({ providerTxnId: 'd', providerCategory: '‮\u0007' }),
-      txn({ providerTxnId: 'e', providerCategory: 'A\u0007B‮C' }),
+      txn({ providerTxnId: 'd', providerCategory: '\u202e\u0007' }),
+      txn({ providerTxnId: 'e', providerCategory: 'A\u0007B\u202eC' }),
       txn({ providerTxnId: 'f', providerCategory: long }),
     ]);
     expect(cats(a.t.connectionId)).toEqual(['FOOD_AND_DRINK_GROCERIES', null, null, null, 'ABC', 'L'.repeat(100)]);
