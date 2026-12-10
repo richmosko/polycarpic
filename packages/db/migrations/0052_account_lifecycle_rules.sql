@@ -1,6 +1,8 @@
 -- POLY-210 ruling §1-§5, §8: accounts anywhere. The shape guard is rewritten (integrity rules for every inserter, a few signed-in-user rules),
 -- the sibling-name index widens, and (below) the postable rule, inactive, remove and audit follow.
 
+GRANT CREATE ON SCHEMA app TO poly_journal, poly_govern;--> statement-breakpoint
+
 -- (1) poly_journal reads what the guard and the lifecycle trigger read.
 GRANT SELECT (inactive_at) ON public.ledger_account TO poly_journal;--> statement-breakpoint
 -- Only poly_app writes the column, and only through the ledger_account_45_lifecycle trigger (K3.1).
@@ -397,9 +399,11 @@ GRANT EXECUTE ON FUNCTION app.ledger_account_lifecycle() TO poly_owner;--> state
 
 -- (6) Remove (ruling §5): the one DELETE path on ledger_account. poly_app holds no DELETE; this definer deletes an account that is neither a system
 -- nor a custodial account, and any reference makes the DELETE fail 23503 through the existing foreign keys.
+SET ROLE poly_owner;--> statement-breakpoint
 GRANT DELETE ON public.ledger_account TO poly_journal;--> statement-breakpoint
 CREATE POLICY ledger_account_journal_delete ON public.ledger_account FOR DELETE TO poly_journal
   USING (system_key IS NULL AND custodial_account_id IS NULL AND app.has_role(entity_id, 'manager'));--> statement-breakpoint
+SET ROLE poly_journal;--> statement-breakpoint
 CREATE FUNCTION app.remove_ledger_account(p_entity uuid, p_account uuid) RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = ''
@@ -530,3 +534,5 @@ ALTER TABLE public.ledger_account ENABLE ALWAYS TRIGGER ledger_account_50_audit_
 SET ROLE poly_govern;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION app.audit_account_change() FROM poly_owner;--> statement-breakpoint
 SET ROLE poly_owner;--> statement-breakpoint
+
+REVOKE CREATE ON SCHEMA app FROM poly_journal, poly_govern;
