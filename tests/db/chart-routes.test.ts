@@ -236,19 +236,25 @@ describe('GET and PUT …/provider-categories', () => {
     expect([cleared.status, cleared.body], cleared.text).toEqual([200, {}]);
     expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
   });
-  it.each([['a group root', 'income'], ['Suspense\'s parent, the assets root', 'assets'], ['st_gain', 'st_gain']])('mapping to %s (not postable) is refused and writes nothing', async (_l, key) => {
+  // Addendum 9: an own account that takes no postings is 422 bad_account, with no map row and no audit event; a foreign or unknown account is the 404.
+  it.each([['a group (living_expense)', 'living_expense'], ['a group (deductible_expense)', 'deductible_expense'], ['7990 legacy_expenses', 'legacy_expenses'], ['an asset root', 'assets'], ['an asset account that is not a category (cash)', 'cash'], ['st_gain', 'st_gain']])('mapping to %s is 422 bad_account and writes nothing', async (_l, key) => {
     const w = await world(db);
+    const auditBefore = count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`);
     const a = await put(w, 'manager', { accountId: acct(db, w.e, key).id });
-    expect(a.status, a.text).toBeGreaterThanOrEqual(400); // the ruling names no code for this refusal (reported); a 4xx and no row is what is pinned
-    expect(a.status).toBeLessThan(500);
+    expect(refusal(a)).toEqual(refused(422, 'bad_account'));
     expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
+    expect(count(db, `SELECT count(*) FROM public.audit_event WHERE entity_id = '${w.e}'`)).toBe(auditBefore);
   });
-  it('an unknown key in the body is 400 invalid (strict); an account of another entity writes nothing', async () => {
+  it('the passing case: a postable category maps (200), so bad_account is not a blanket refusal', async () => {
+    const w = await world(db);
+    expect((await put(w, 'manager', { accountId: await cat(w) })).status).toBe(200);
+  });
+  it('an unknown key in the body is 400 invalid (strict); a foreign or unknown account is 404 not_found and writes nothing', async () => {
     const w = await world(db);
     const other = await world(db);
     expect(refusal(await put(w, 'manager', { accountId: await cat(w), extra: { surprise: 1 } }))).toEqual(refused(400, 'invalid'));
-    const foreign = await put(w, 'manager', { accountId: group(other, 'living_expense').id });
-    expect(foreign.status).toBeGreaterThanOrEqual(400);
+    expect(refusal(await put(w, 'manager', { accountId: group(other, 'living_expense').id }))).toEqual(NOT_FOUND);
+    expect(refusal(await put(w, 'manager', { accountId: '00000000-0000-4000-8000-00000000beef' }))).toEqual(NOT_FOUND);
     expect(count(db, `SELECT count(*) FROM public.provider_category_map WHERE entity_id = '${w.e}'`)).toBe(0);
   });
   // S21 end to end: the route's mapping leaves no bank text in the audit log.
