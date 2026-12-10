@@ -70,3 +70,7 @@ Principal's decision, 2026-12-10 (inventory Q3): move and renumber are not built
 ### @team-lead — 2026-12-10
 
 Principal's decision, 2026-12-10 (inventory Q4): no tax tags outside income and expense accounts. An account's tax status (IRA, Roth, HSA) is a tax wrapper on the custodial account, filed with POLY-66.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q5): cash on hand counts in Allocation's Cash. A hand-added account may sit under a nature parent and carry that nature class with no custodial account. Boats, vehicles and real estate stay outside Allocation as personal-use property.
