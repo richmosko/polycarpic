@@ -5,6 +5,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { base, seed, stampStepUp, test } from './support.ts';
 import type { SeededConn } from './connections-fixtures.ts';
+import { CREATE_COPY } from '../../src/lib/custodial/create.ts'; // the words, from the one source the dialog renders from
 
 const ids = () => seed<SeededConn>('connections.json');
 const SEL = {
@@ -38,5 +39,186 @@ test.describe('create then map', () => {
     await page.getByRole('button', { name: /Change accounts/ }).first().click();
     const option = page.getByRole('dialog').locator('select').first().getByRole('option', { name: new RegExp(NAME) });
     await expect(option).toHaveCount(1);
+  });
+});
+
+const POST_URL = (entity: string) => new RegExp(`/api/v1/entities/${entity}/custodial-accounts$`);
+async function openDialog(page: Page, entity: string) {
+  await stampStepUp('conn-owner@e2e.test');
+  await page.goto(`${base}/custodial-accounts?entity=${entity}`);
+  await page.waitForLoadState('networkidle');
+  await SEL.open(page).click();
+  return SEL.dialog(page);
+}
+async function fill(d: Locator, name: string, o: { institution?: string; last4?: string } = {}) {
+  await SEL.name(d).fill(name);
+  await SEL.institution(d).fill(o.institution ?? 'Test Bank');
+  await SEL.kind(d).selectOption({ index: 1 });
+  if (o.last4 !== undefined) await d.getByLabel(/^last 4/i).fill(o.last4);
+}
+const posts = (page: Page, entity: string) => {
+  const seen: unknown[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && POST_URL(entity).test(new URL(r.url()).pathname)) seen.push(r.postDataJSON()); });
+  return seen;
+};
+
+test.describe('the form as an owner', () => {
+  test.use({ storageState: 'tests/e2e/.auth/conn-owner.json' });
+  test('an empty submit shows each message under its field, sends nothing, and clears a message when its field is right  [red if: a message differs from CREATE_COPY, the POST is sent, or a message sticks]', async ({ page }) => {
+    const { entity } = ids();
+    const seen = posts(page, entity);
+    const d = await openDialog(page, entity);
+    await SEL.submit(d).click();
+    for (const m of [CREATE_COPY.nameEmpty, CREATE_COPY.institutionEmpty, CREATE_COPY.typeEmpty]) await expect(d.getByText(m)).toBeVisible();
+    await expect(SEL.name(d)).toHaveAttribute('aria-invalid', 'true');
+    await expect(SEL.name(d)).toBeFocused();
+    await SEL.name(d).fill('Main');
+    await SEL.submit(d).click();
+    await expect(d.getByText(CREATE_COPY.nameEmpty)).toHaveCount(0);
+    await d.getByLabel(/^last 4/i).fill('123');
+    await SEL.submit(d).click();
+    await expect(d.getByText(CREATE_COPY.last4Bad)).toBeVisible();
+    expect(seen).toEqual([]);
+  });
+  test('a pasted 16-digit last 4 is refused whole, not cut to 4, and the field keeps what was pasted  [red if: maxlength cuts it, or a request is sent]', async ({ page }) => {
+    const { entity } = ids();
+    const seen = posts(page, entity);
+    const d = await openDialog(page, entity);
+    await fill(d, 'Cut Test');
+    await d.getByLabel(/^last 4/i).fill('1234567890123456');
+    await expect(d.getByLabel(/^last 4/i)).toHaveValue('1234567890123456');
+    await SEL.submit(d).click();
+    await expect(d.getByText(CREATE_COPY.last4Bad)).toBeVisible();
+    expect(seen).toEqual([]);
+  });
+  test('an empty last 4 is left out of the body, not sent as ""; the body holds the three fields and nothing else  [red if: "" is sent or an extra key appears]', async ({ page }) => {
+    const { entity } = ids();
+    const seen = posts(page, entity);
+    const d = await openDialog(page, entity);
+    await fill(d, `Body ${Date.now()}`);
+    await SEL.submit(d).click();
+    await expect.poll(() => seen.length).toBe(1);
+    expect(Object.keys(seen[0] as object).sort()).toEqual(['accountType', 'institution', 'name']);
+  });
+  test('a double click sends one POST, the button reads Adding… and is busy meanwhile, and one row is made  [red if: two POSTs go or the button stays live]', async ({ page }) => {
+    const { entity } = ids();
+    const NAME = `Twice ${Date.now()}`;
+    const seen = posts(page, entity);
+    await page.route(POST_URL(entity), async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue(); });
+    const d = await openDialog(page, entity);
+    await fill(d, NAME);
+    await SEL.submit(d).dblclick();
+    await expect(d.getByRole('button', { name: /adding/i })).toHaveAttribute('aria-busy', 'true');
+    await expect(page.getByRole('main').getByText(NAME)).toHaveCount(1);
+    expect(seen).toHaveLength(1);
+  });
+  test('what was typed never reaches a URL, and the dialog closes after saving  [red if: a name, institution or last 4 is in a URL]', async ({ page }) => {
+    const { entity } = ids();
+    const urls: string[] = [];
+    page.on('request', (r) => urls.push(r.url()));
+    const d = await openDialog(page, entity);
+    const NAME = `Canary${Date.now()}`;
+    await fill(d, NAME, { institution: 'CanaryBank', last4: 'QZ42' });
+    await SEL.submit(d).click();
+    await expect(page.getByRole('main').getByText(NAME)).toBeVisible();
+    await expect(SEL.dialog(page)).toHaveCount(0);
+    for (const u of [...urls, page.url()]) for (const c of [NAME, 'CanaryBank', 'QZ42']) expect(u, c).not.toContain(c);
+  });
+  test('when the server answers not_found the dialog stays open, says so in the page words, and keeps the values  [red if: the server body is printed, the dialog closes, or the values are cleared]', async ({ page }) => {
+    const { entity } = ids();
+    await page.route(POST_URL(entity), (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"not_found"}' }));
+    const d = await openDialog(page, entity);
+    await fill(d, 'Kept Name');
+    await SEL.submit(d).click();
+    await expect(d.getByText(CREATE_COPY.notFound)).toBeVisible();
+    await expect(d.getByText('not_found')).toHaveCount(0);
+    await expect(SEL.name(d)).toHaveValue('Kept Name');
+  });
+  test('any other failure (a 500, then a 400 invalid) shows the one failed text and nothing from the body  [red if: the body or a field name is shown]', async ({ page }) => {
+    const { entity } = ids();
+    let n = 0;
+    await page.route(POST_URL(entity), (route) => {
+      n += 1;
+      return route.fulfill({ status: n === 1 ? 500 : 400, contentType: 'application/json', body: n === 1 ? '{"code":"boom","detail":"leak-me"}' : '{"code":"invalid"}' });
+    });
+    const d = await openDialog(page, entity);
+    await fill(d, 'Fails');
+    for (let i = 0; i < 2; i++) {
+      await SEL.submit(d).click();
+      await expect(d.getByText(CREATE_COPY.failed)).toBeVisible();
+      await expect(d.getByText(/leak-me|boom/)).toHaveCount(0);
+    }
+  });
+});
+
+// R-41 is B (warn), Principal 2026-12-10: at 7 digits in a row the page warns and asks "Save anyway?"; the server accepts. Each field alone, full-width digits count.
+test.describe('R-41: warn at 7 digits in a row, not at 6', () => {
+  test.use({ storageState: 'tests/e2e/.auth/conn-owner.json' });
+  const CASES: [string, 'name' | 'institution', string, boolean][] = [
+    ['6 digits in the name', 'name', 'Trust 201912', false],
+    ['7 digits in the name', 'name', 'Checking 1234567', true],
+    ['7 digits in the institution', 'institution', 'Bank 1234567', true],
+    ['7 full-width digits in the name', 'name', 'Acct １２３４５６７', true],
+  ];
+  for (const [label, field, value, warns] of CASES) {
+    test(`${label}: ${warns ? 'warns, and sends nothing until Save anyway?' : 'saves with no warning'}  [red if: the threshold, the field or the digit class is wrong, or the POST goes before the confirm]`, async ({ page }) => {
+      const { entity } = ids();
+      const seen = posts(page, entity);
+      const d = await openDialog(page, entity);
+      const tag = `${Date.now()}`;
+      await fill(d, field === 'name' ? `${value} ${tag}` : `N ${tag}`, { institution: field === 'institution' ? value : undefined });
+      await SEL.submit(d).click();
+      if (!warns) {
+        await expect.poll(() => seen.length).toBe(1);
+        await expect(d.getByRole('button', { name: /save anyway/i })).toHaveCount(0);
+        return;
+      }
+      await expect(d.getByText(CREATE_COPY.numberWarn(field))).toBeVisible();
+      await expect(d.getByRole('button', { name: /save anyway/i })).toBeVisible();
+      expect(seen).toEqual([]);
+    });
+  }
+  test('confirming Save anyway? sends exactly one POST and makes one row  [red if: confirm sends twice, or not at all]', async ({ page }) => {
+    const { entity } = ids();
+    const NAME = `Confirm 1234567 ${Date.now()}`;
+    const seen = posts(page, entity);
+    const d = await openDialog(page, entity);
+    await fill(d, NAME);
+    await SEL.submit(d).click();
+    await d.getByRole('button', { name: /save anyway/i }).click();
+    await expect(page.getByRole('main').getByText(NAME)).toHaveCount(1);
+    expect(seen).toHaveLength(1);
+  });
+  test('cancelling sends no POST and makes no row  [red if: Cancel saves]', async ({ page }) => {
+    const { entity } = ids();
+    const NAME = `Cancel 1234567 ${Date.now()}`;
+    const seen = posts(page, entity);
+    const d = await openDialog(page, entity);
+    await fill(d, NAME);
+    await SEL.submit(d).click();
+    await expect(d.getByRole('button', { name: /save anyway/i })).toBeVisible();
+    await d.getByRole('button', { name: /^cancel$/i }).click();
+    await page.waitForTimeout(500);
+    expect(seen).toEqual([]);
+    await page.reload();
+    await expect(page.getByText(NAME)).toHaveCount(0);
+  });
+});
+
+test.describe('the viewer', () => {
+  test.use({ storageState: 'tests/e2e/.auth/conn-viewer.json' });
+  test('has no New account button or dialog, and the API refuses a POST with 404 not_found and writes nothing  [red if: a control is drawn, or the viewer POST is not 404]', async ({ page }) => {
+    const { entity } = ids();
+    await page.goto(`${base}/custodial-accounts?entity=${entity}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('button', { name: /new account/i })).toHaveCount(0);
+    expect(await page.content()).not.toContain('New custodial account');
+    const url = `${base}/api/v1/entities/${entity}/custodial-accounts`;
+    const listed = async () => ((await (await page.request.get(url)).json()) as unknown[]).length;
+    const before = await listed();
+    const r = await page.request.post(url, { data: { name: 'Nope', institution: 'Nope', accountType: 'checking' }, headers: { origin: base } });
+    expect(r.status()).toBe(404);
+    expect(await r.text()).toBe('{"code":"not_found"}');
+    expect(await listed()).toBe(before);
   });
 });
