@@ -12,7 +12,7 @@ ga: false
 
 **Definition of done:** the fake persona 1 import lands raw rows (hash de-duped), and rules propose drafts. Confirming a draft posts a balanced entry, and posted rows reject UPDATE/DELETE at the DB. Corrections are reversal + new entry. Categories and tax-treatment tags apply. The per-entity dashboard renders the posted entries in under 2 s at single-household scale.
 
-**Stories:** POLY-107 (ledger core), POLY-108 (custodial accounts), POLY-130 (secrets seam: seal, open, bound opener; gap filed 2026-11-09), POLY-64, POLY-65, POLY-109 (hash chain + verifier), POLY-110 (export with ledger fingerprint), POLY-63 (in that order: the dashboard needs posted entries to show). With POLY-M1 this is the first Implement slice (Principal, 2026-11-06).
+**Stories:** POLY-107 (ledger core), POLY-108 (custodial accounts), POLY-130 (secrets seam: seal, open, bound opener; gap filed 2026-11-09), POLY-64, POLY-65, POLY-109 (hash chain + verifier), POLY-110 (export with ledger fingerprint), POLY-210 (manual accounts anywhere), POLY-211 (manual journal entry), POLY-63 (in that order: the dashboard needs posted entries to show; POLY-210 and POLY-211 run ahead of it so hand-added accounts carry balances, Principal 2026-12-10), POLY-206 (General Ledger screens). With POLY-M1 this is the first Implement slice (Principal, 2026-11-06).
 
 **Hash chain (Principal, 2026-11-07):** the per-entity ledger hash chain and its weekly verifier ship with the ledger (SECURITY C-24, docs/ARCH §3.2.9); its issue is POLY-109, and the export that carries the head is POLY-110.
 
@@ -27,6 +27,9 @@ ga: false
 | POLY-193 Link health and notifications | Full | architect, seceng | A new per-recipient table under row-level security, audit events and email |
 | POLY-198 Members list for every member | Full | architect, seceng | Reverses a rule SECURITY states (§4.2.1, C-15); small build |
 | POLY-189 + POLY-190 Ledger and drill follow-ups | Full | architect, seceng | One folded loop: triggers, timeouts and guards on ledger tables, and the drill's checks that read them |
+| POLY-210 Manual accounts anywhere | Full | architect, seceng | Replaces the account guard and the postable rule, adds a delete path and an inactive column |
+| POLY-211 Manual journal entry | Full | architect, seceng | A new write route onto the journal |
+| POLY-206 General Ledger screens | Standard | seceng | Read-only screens over ledger reads; the first register of an entity's lines |
 | POLY-63 Per-entity dashboard and search | Standard | seceng | Reads behind guards already built; the first page of an entity's data (404, never 403) |
 | POLY-192 Custodial account create control | Standard | seceng | A control over an API that exists; the R-41 decision is the Principal's |
 | POLY-201 Persona profiles and persona 1 | Standard | architect | Test-data generator; no guarded path changes |

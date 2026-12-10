@@ -6,6 +6,7 @@ milestone: POLY-M2
 parent: null
 blocked_by: [POLY-65]
 assignee: null
+estimate.cost_usd: "155.00"
 labels: []
 priority: P1
 pr: null

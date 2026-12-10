@@ -1,0 +1,26 @@
+---
+id: POLY-211
+title: Manual journal entry
+status: todo
+milestone: POLY-M2
+parent: null
+blocked_by: [POLY-210]
+assignee: null
+labels: []
+priority: P1
+pr: null
+created: 2026-12-10
+updated: 2026-12-10
+---
+
+A manager posts a journal entry by hand on any account that takes postings, so an account with no feed carries a balance: a boat, a loan, cash on hand, a payable. Runs as its own loop straight after POLY-210 and ahead of POLY-63 (Principal, 2026-12-10). Tier proposed: Full (architect, seceng): it is a new write route onto the journal. Design first. Source: POLY-210's inventory §4 (`postEntry` and `correctEntry` exist in `packages/ledger/src/index.ts` with every database guard; no route and no screen call them).
+
+## Acceptance criteria
+
+- [ ] A manager posts a balanced entry of 2 to 50 lines on accounts that take postings; a viewer and a non-member are refused, and each refusal test asserts the code and the message.
+- [ ] An opening balance is entered in one step and posts against Opening Balance Equity.
+- [ ] A posted entry can be corrected: a reversal and a new entry, never an edit (`correctEntry`).
+- [ ] The entry records who posted it, and the import gates that need a raw row are restated for an entry that has none (the ruling lists which hold and which do not apply).
+- [ ] An inactive account and an account the postable rule refuses take no hand-posted line; a reversal is exempt as it is for import.
+- [ ] The architect's ruling states how a year's income and expenses reach equity (computed on read, or posted closing entries) and brings the question to the Principal if it needs a decision (raised by the Principal on POLY-210, 2026-12-10).
+- [ ] The screens are designed by ux-designer before the build.
