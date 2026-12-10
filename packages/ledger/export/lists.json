@@ -129,7 +129,8 @@
       "nature_class",
       "custodial_account_id",
       "tax_tag",
-      "system_key"
+      "system_key",
+      "inactive_at"
     ],
     "public.provider_account": [
       "id",

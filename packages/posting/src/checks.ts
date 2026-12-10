@@ -317,7 +317,7 @@ export const PASS_TEXT: Record<Gate, (c: TextContext) => string> = {
 const listed = (n: readonly number[]): string => (n.length <= 1 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
 
 const CANNOT_POST = "Can’t be posted yet.";
-const UNSUPPORTED: Record<string, string> = { crypto_wallet: 'a crypto wallet', tax_authority: 'a tax authority account' };
+const UNSUPPORTED: Record<string, string> = { crypto_wallet: 'a crypto exchange', tax_authority: 'a tax authority account' };
 
 /** The failing line of a check, keyed by its code. */
 export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => string> = {

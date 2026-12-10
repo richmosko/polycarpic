@@ -214,6 +214,10 @@ export const ERROR_CODES = [
   'bad_name',
   'range_full',
   'duplicate',
+  'not_editable',
+  'has_children',
+  'has_balance',
+  'in_use',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Every error body: a code and nothing else. */
@@ -277,13 +281,15 @@ export const saveBody = z
   .refine((b) => !b.createRule || (b.lines?.length === 1 && b.lines[0]!.accountId !== null));
 
 export const draftParams = z.strictObject({ id: z.uuid(), rawTransactionId: z.uuid() });
-// Categories and bank categories (POLY-65 ruling §8, Addenda 1 to 3). Every body is strict; a name is cleaned and bounded by the ledger, so the
+// Accounts and bank categories (POLY-210 ruling §8, POLY-65 Addenda 1 to 3). Every body is strict; a name is cleaned and bounded by the ledger, so the
 // route only caps its size.
-export const categoryParams = z.strictObject({ id: z.uuid(), accountId: z.uuid() });
+export const accountParams = z.strictObject({ id: z.uuid(), accountId: z.uuid() });
 const TAX_TAG_CODE = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/);
-export const createCategoryBody = z.strictObject({ parentId: z.uuid(), name: z.string().max(400), taxTag: TAX_TAG_CODE });
-// The ledger owns the length rule: an empty name is `bad_name` (422), not a shape error.
-export const renameCategoryBody = z.strictObject({ name: z.string().max(400) });
+// taxTag is required under a category group and refused elsewhere: the ledger decides, so the body only bounds its shape.
+export const createAccountBody = z.strictObject({ parentId: z.uuid(), name: z.string().max(400), taxTag: TAX_TAG_CODE.optional() });
+// The ledger owns the length rule: an empty name is `bad_name` (422), not a shape error. Exactly one of a name or a state.
+export const patchAccountBody = z.union([z.strictObject({ name: z.string().max(400) }), z.strictObject({ inactive: z.boolean() })]);
+const custodialType = z.enum(['checking', 'savings', 'brokerage', 'crypto_wallet', 'credit_card', 'tax_authority']);
 const chartGroup = z.enum(['income', 'investment_expense', 'deductible_expense', 'living_expense']);
 const chartRow = z.strictObject({
   id: z.uuid(),
@@ -297,15 +303,20 @@ const chartRow = z.strictObject({
   natureClass: z.string().nullable(),
   custodial: z.strictObject({ id: z.uuid(), name: z.string(), institution: z.string(), accountType: z.string(), numberLast4: z.string().nullable() }).nullable(),
   postable: z.boolean(),
-  canParent: z.boolean(),
+  inactive: z.boolean(),
+  add: z.strictObject({ ledger: z.boolean(), custodialTypes: z.array(custodialType), preselect: z.enum(['custodial', 'ledger']) }).nullable(),
   canRename: z.boolean(),
+  canDeactivate: z.boolean(),
+  canReactivate: z.boolean(),
+  canRemove: z.boolean(),
 });
 export const chartTree = z.strictObject({
   accounts: z.array(chartRow),
   tags: z.array(z.strictObject({ code: z.string(), chartGroup: z.string() })),
   canEdit: z.boolean(),
+  pageCustodialTypes: z.array(custodialType),
 });
-export const categoryMade = z.strictObject({ id: z.uuid(), number: z.string() });
+export const accountMade = z.strictObject({ id: z.uuid(), number: z.string() });
 export const providerCategoryParams = entityParams;
 const providerId = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 export const putProviderCategoryBody = z.strictObject({
@@ -333,7 +344,7 @@ export const providerCategoryList = z.strictObject({
 });
 /** A set answers `{ mapId, mapVersion }`; a clear answers `{}`. */
 export const providerCategoryMapped = z.union([z.strictObject({ mapId: z.uuid(), mapVersion: z.int() }), z.strictObject({})]);
-export const categoryRenamed = z.strictObject({ id: z.uuid() });
+export const accountChanged = z.strictObject({ id: z.uuid() });
 
 export const ruleParams = z.strictObject({ id: z.uuid(), ruleId: z.uuid() });
 /** The rule's version travels as `?version=` (D52). */
