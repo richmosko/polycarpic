@@ -2,7 +2,7 @@
 // ?dark renders the page in the dark theme.
 (function () {
   if (/[?&]dark\b/.test(location.search)) document.documentElement.classList.add('dark');
-  var states = ['list', 'loading', 'viewer', 'empty', 'empty-viewer', 'tax-treatments', 'add', 'add-tag', 'add-income', 'add-under', 'add-parent-search', 'add-parent-none', 'add-name-missing', 'add-name-chars', 'rename-chars', 'add-duplicate', 'add-saving', 'add-refused', 'added', 'rename', 'rename-duplicate', 'bank', 'bank-viewer', 'bank-empty', 'bank-map', 'bank-saved'];
+  var states = ['list', 'loading', 'viewer', 'empty', 'empty-viewer', 'tax-treatments', 'add', 'add-tag', 'add-income', 'add-under', 'add-parent-search', 'add-parent-none', 'add-name-missing', 'add-name-chars', 'rename-chars', 'add-duplicate', 'add-saving', 'add-refused', 'added', 'rename', 'rename-duplicate', 'bank', 'bank-viewer', 'bank-empty', 'bank-map', 'bank-saved', 'bank-save-failed', 'bank-save-error'];
   var set = function () {
     var s = location.hash.slice(1);
     if (states.indexOf(s) < 0) s = 'list';
