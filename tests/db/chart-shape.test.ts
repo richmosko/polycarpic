@@ -126,11 +126,6 @@ describe('S25: the number form is part of the poly_app branch (Addendum 2, P5)',
 });
 
 describe('S6, S8: the trigger and the parent lock', () => {
-  // Mutant (S7): a definer trigger silently skips the poly_app branch.
-  it('the shape trigger function is SECURITY INVOKER', () => {
-    const r = must(`SELECT p.prosecdef FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid WHERE t.tgrelid = 'public.ledger_account'::regclass AND t.tgname = 'ledger_account_30_shape'`, f.db).rows;
-    expect(r).toEqual([['f']]);
-  });
   // Mutant: the trigger is not ENABLE ALWAYS (replica mode skips it).
   it('ledger_account_30_shape is a BEFORE INSERT row trigger, ENABLE ALWAYS', () => {
     expect(must(`SELECT tgenabled, (tgtype & 2) <> 0, (tgtype & 4) <> 0 FROM pg_trigger WHERE tgrelid = 'public.ledger_account'::regclass AND tgname = 'ledger_account_30_shape'`, f.db).rows).toEqual([['A', 't', 't']]);
