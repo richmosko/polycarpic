@@ -20,10 +20,10 @@ A manager or above creates a custodial account (name, institution, kind) from th
 
 ## Acceptance criteria
 
-- [ ] A manager or above creates a custodial account from the page; a viewer sees no create control.
-- [ ] The new account can be the target of a provider_account mapping.
-- [ ] The R-41 decision is recorded (refuse, warn or accept) by the Principal; if refusing, the message says why in plain words.
-- [ ] Empty, error and validation states are designed first (ux-designer).
+- [x] A manager or above creates a custodial account from the page; a viewer sees no create control. Proof: `apps/web/tests/e2e/custodial-create.spec.ts` (owner creates, POST 201, listed; viewer has no button or dialog and the API answers 404 `not_found` with nothing written); `apps/web/src/routes/custodial-accounts/page.create.ssr.test.ts` (no button, form or dialog text in a viewer's markup); `tests/db/custodial-create-form.test.ts` and `tests/db/custodial-api.test.ts` (manager and owner 201, viewer 404, no row).
+- [x] The new account can be the target of a provider_account mapping. Proof: `custodial-create.spec.ts` "create then map" (the account made through the page is an option in the connection's Change accounts); the Bare Co map-step test (an entity with no custodial account shows the note and Done).
+- [x] The R-41 decision is recorded (refuse, warn or accept) by the Principal; if refusing, the message says why in plain words. Recorded: the Principal chose B, warn, 2026-12-10 (the comment on this issue; SECURITY R-41, accepted with a page warning). Proof of the warning: `custodial-create.spec.ts` R-41 block (warns at 7 digits, not 6; each field; full-width digits; confirm sends one POST; cancel sends none; a second click or Enter within 150 ms does not confirm) and `tests/db/custodial-create-form.test.ts` (the API still accepts 7 or more digits).
+- [x] Empty, error and validation states are designed first (ux-designer). Designed in DESIGN section 5.5 (ux-192, 7f0bf19f to ed873cbc) before the build; the copy tests read every message from `CREATE_COPY` (`apps/web/src/lib/custodial/create.test.ts`, `custodial-create.spec.ts`).
 
 ## Comments
 
