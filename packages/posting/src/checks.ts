@@ -324,7 +324,7 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   unmapped_account: (_check, c) =>
     `${c.bankAccountName ?? ''} isn’t linked to an account in ${c.entityName}’s books yet. Link it on Custodial Accounts, then post.`,
   card_account_missing: (_check, c) =>
-    `${c.bankAccountName ?? ''} has no liability account in ${c.entityName}’s books, so nothing from this card can be posted. Its transactions wait here and nothing is lost. Whoever runs this Polycarpic server can add the account; you can save a draft meanwhile.`,
+    `${c.bankAccountName ?? ''} has no liability account in ${c.entityName}’s books, so nothing from this card can be posted. Its transactions wait here and nothing is lost. Whoever runs this Polycarpic server can add the account.`,
   unsupported_account: (_check, c) => {
     const kind = UNSUPPORTED[c.bankAccountType ?? ''];
     return kind ? `Transactions from ${kind} can’t be posted here.` : CANNOT_POST;
@@ -337,10 +337,12 @@ export const CHECK_TEXT: Record<CheckCode, (check: Check, c: TextContext) => str
   },
   no_account: (check, c) => {
     const n = check.lines ?? [];
-    if (n.length > 1) return `Lines ${listed(n)} need an account.`;
+    if (n.length === 2) return `Lines ${n[0]} and ${n[1]} need a category. Choose what each was for.`;
+    if (n.length > 2) return `Lines ${listed(n)} need a category. Choose what each was for.`;
     const line = c.lines[(n[0] ?? 0) - c.rows.length - 1];
-    const direction = netOf(c.rows) < 0n ? 'went to' : 'came from';
-    return `Line ${n[0]} needs an account. Choose where this ${money(line?.amount ?? '0')} ${direction}.`;
+    // "this" for a transaction with one line to fill, "its" when the dialog names lines among several (design spec, Categories and tax treatments).
+    const who = c.lines.length > 1 || c.rows.length > 1 ? 'its' : 'this';
+    return `Line ${n[0]} needs a category. Choose what ${who} ${money(line?.amount ?? '0')} was for.`;
   },
   invalid_account: (_check, c) => `That account isn’t in ${c.entityName}’s books. Choose another account.`,
   dates_differ: () => 'These transactions are from more than one bank date. Group transactions from one date at a time.',
