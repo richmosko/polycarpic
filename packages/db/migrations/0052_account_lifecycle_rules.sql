@@ -450,9 +450,11 @@ CREATE OR REPLACE FUNCTION app.refuse_journal_row() RETURNS trigger
   AS $fn$
   BEGIN
     IF TG_OP = 'DELETE' THEN
-      IF current_user = 'poly_purge'
-         AND EXISTS (SELECT 1 FROM public.entity e WHERE e.id = OLD.entity_id AND e.purged_at IS NOT NULL) THEN
-        RETURN OLD;
+      -- Nested on purpose: poly_journal holds no SELECT on entity, so the purge test must not be evaluated for it.
+      IF current_user = 'poly_purge' THEN
+        IF EXISTS (SELECT 1 FROM public.entity e WHERE e.id = OLD.entity_id AND e.purged_at IS NOT NULL) THEN
+          RETURN OLD;
+        END IF;
       END IF;
       -- Nested on purpose: OLD has no system_key on any other table, and has_role is for poly_journal alone.
       IF TG_TABLE_NAME = 'ledger_account' THEN
