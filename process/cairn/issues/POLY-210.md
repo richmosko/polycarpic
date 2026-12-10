@@ -38,3 +38,9 @@ Principal's decisions, 2026-12-10.
 2. Approved: the layer order changes to eight layers, applied in this issue. L0 Platform, L1 Identity, L2 Reference data, L3 Books (ledger, securities), L4 Sources (import and adapters), L5 Posting, L6 Insight, L7 Delivery. The Principal's principle: everything is built on the General Ledger, which sits on the app infrastructure; import and aggregators supplement it from above and are never required.
 
 The architect's read (branch at 39525fb8): the change is a relabelling. The ledger and securities import nothing from import; import already points at Books (`provider_account.custodial_account_id`); refdata depends on db alone and gets its own layer below Books because securities consumes it. To change: `layers.json` layer names and numbers; `tests/layers/auth-service.test.ts` (pins auth-app to layer 6); ARCH §2.1's diagram and its "Why import sits below the books" paragraph; the layer numbers in ARCH's roadmap table and the milestone files; a `process/DECISIONS.md` entry correcting kickoff §2.6's "lowest non-infrastructure layer" (the kickoff record is not edited); the PRD's statement of the principle.
+
+### @team-lead — 2026-12-09
+
+Condition from seceng's POLY-65 build review (process/cairn/reviews/POLY-65/security-build-review.md, last section, fbfa51b4): today the every-line posting trigger admits an untagged old child of 7990, while the app and the import check refuse it; no app path posts a non-imported line, so it is unreachable. This issue's ruling must refuse untagged accounts under the category groups at the database before any manual-entry route ships. The review file carries a staging count query (expected 0) to run first.
+
+Also from the architect's POLY-65 build review (7963f24f): sibling-only name uniqueness lets the same category name exist under a group and under one of its categories; decide here whether adding one warns.
