@@ -62,3 +62,7 @@ Principal's decision, 2026-12-10 (inventory Q1): manual journal entries are not 
 Principal's decision, 2026-12-10 (inventory Q2): remove an account only when nothing has ever used it; make inactive only at a zero balance for balance-sheet accounts (assets, liabilities, equity); an income or expense category may be made inactive at any time. The category exception is the lead's refinement of the architect's option (b); the architect confirms it in the ruling.
 
 The Principal asked whether a closing-entries process would zero the income and expense accounts anyway. ARCH describes no closing entries to equity: "period close" (§4.5, POLY-113) is the tax true-up, and §3.2 l.611 leaves period locking as a later seam. The architect states in the ruling how the year's income and expense reach equity (computed on read, or posted), so the inactive rule is written against the actual design.
+
+### @team-lead — 2026-12-10
+
+Principal's decision, 2026-12-10 (inventory Q3): move and renumber are not built in POLY-210; the lead files them. In this loop a misplaced account is corrected by removing it (when unused) and adding it again.
