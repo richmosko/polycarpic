@@ -141,7 +141,7 @@ export async function manualEntries(tx: Tx, entityId: string, o: { limit: number
     const cents = own.filter((l) => l.side === 'debit').reduce((n, l) => n + BigInt(l.amount.replace('.', '')), 0n);
     const trail = chain.rows
       .filter((c) => c.head === m.id)
-      .sort((a, b) => a.depth - b.depth || (a.role === b.role ? 0 : a.role === 'original' ? -1 : 1))
+      .sort((a, b) => a.depth - b.depth || (a.role === b.role ? 0 : a.role === 'reversal' ? -1 : 1))
       .map((c): TrailEntry => ({ journalNumber: c.journal_number, role: c.role, postingDate: c.posting_date, actorId: c.actor_id, postedAt: c.posted_at, lines: linesOf(c.id) }));
     const digits = cents.toString().padStart(3, '0');
     return {
