@@ -3,7 +3,7 @@
 //
 // Placement, stable and unmeasured (no per-file timing is kept in the tree):
 //   - a pinned file goes where PINS says (the auth row checks both of its files in one report, so they share a shard);
-//   - a SERIAL file alternates by its place in the SERIAL list, so each shard carries about half of the serial group
+//   - a SERIAL file alternates by its place in the SERIAL list, so each shard carries about a third of the serial group
 //     (the web-server files, which build and drive Chromium, are the slow part of it);
 //   - any other file goes by the first four bytes of the sha1 of its path, so adding a file never moves another.
 // A file is in exactly one shard by construction; tests/ci/db-shards.test.ts proves the partition against the disk.

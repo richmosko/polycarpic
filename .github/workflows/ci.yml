@@ -580,7 +580,7 @@ jobs:
 
   db:
     # POLY-214: three shards side by side, each with its own Postgres container; `needs.db.result` of the matrix is red
-    # when any shard is red or cancelled, so the `app` aggregate covers both. The split is infra/ci/db-shards.mjs.
+    # when any shard is red or cancelled, so the `app` aggregate covers all of them. The split is infra/ci/db-shards.mjs.
     name: db
     needs: changes
     if: needs.changes.outputs.db == 'true'
