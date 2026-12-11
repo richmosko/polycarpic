@@ -233,10 +233,10 @@ describe('SC4.10, Q1 pin, SC5, catalog', () => {
       await rawLine(q, w, id, 2, h.obe, NEG);
     });
   });
-  it('SC5: poly_journal holds exactly the ruled ledger_account column set (currency is 0053's); poly_app gains none', () => {
+  it('SC5: poly_journal holds exactly the ruled ledger_account column set (currency from 0053); poly_app gains none', () => {
     const cols = rowsOf(db, `SELECT column_name FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND grantee = 'poly_journal' AND privilege_type = 'SELECT' ORDER BY 1`).map((r) => r[0]);
-    // the grants of 0036, 0040, 0050 and 0052, plus 0053's currency, exactly (security-conditions §2; 0036:93 grants entity_id and number)
-    expect(cols).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'number', 'parent_id', 'system_key', 'tax_tag']);
+    // the grants standing after 0036 to 0052 plus 0053's currency, exactly. `number` is NOT held: 0036:93 granted it and 0036:133 revoked it again (read from the migrated database).
+    expect(cols).toEqual(['class', 'currency', 'custodial_account_id', 'entity_id', 'id', 'inactive_at', 'nature_class', 'parent_id', 'system_key', 'tax_tag']);
     // 0036:49 already grants poly_journal INSERT on currency; what 0053 must not add is any way to change it: nobody gets UPDATE on the column
     expect(rowsOf(db, `SELECT grantee FROM information_schema.column_privileges WHERE table_name = 'ledger_account' AND column_name = 'currency' AND privilege_type = 'UPDATE' AND grantee IN ('poly_journal', 'poly_app', 'poly_auth', 'poly_worker')`), 'no UPDATE on currency').toEqual([]);
   });

@@ -18,7 +18,7 @@
 // (Q1's pinned limit), so every existing fixture that posts an opening balance on a bank or card account without a marker keeps working
 // unchanged. No existing fixture changes.
 import { expect } from 'vitest';
-import { drizzle } from '../../../packages/db/node_modules/drizzle-orm/node-postgres';
+import { drizzle, NodePgTransaction } from '../../../packages/db/node_modules/drizzle-orm/node-postgres';
 import { pgmod } from './second-step';
 import { server } from './pg';
 import { api, type Answer } from './web-api';
@@ -243,6 +243,8 @@ export async function openPlanted(db: string, uid: string) {
   const q = async (text: string, values?: unknown[]) => (await c.query({ text, values, queryMode: 'extended' })).rows as any[];
   await q('BEGIN');
   await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [uid]);
-  const tx = drizzle(c) as any;
+  // A NodePgTransaction, as packages/db/src/context.ts builds it: the database object's transaction() would issue its own BEGIN and COMMIT and commit the planted rows.
+  const sess = (drizzle(c) as any)._.session;
+  const tx = new (NodePgTransaction as any)(sess.dialect, sess, sess.schema) as any;
   return { q, tx, end: async () => { await c.query('ROLLBACK').catch(() => {}); await c.end(); } };
 }

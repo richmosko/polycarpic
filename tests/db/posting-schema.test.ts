@@ -159,7 +159,7 @@ describe('who reaches the tables', () => {
       'public.journal_line SELECT',
       'public.ledger_account DELETE', // POLY-210 §4 (remove_ledger_account)
       'public.ledger_account INSERT(class,currency,entity_id,id,name,nature_class,normal_side,number,parent_id,system_key,tax_tag)',
-      'public.ledger_account SELECT(class,custodial_account_id,entity_id,id,inactive_at,nature_class,parent_id,system_key,tax_tag)', // POLY-65 P4/S6
+      'public.ledger_account SELECT(class,currency,custodial_account_id,entity_id,id,inactive_at,nature_class,parent_id,system_key,tax_tag)', // POLY-65 P4/S6
       'public.provider_account SELECT(custodial_account_id,entity_id,id)',
       'public.raw_transaction SELECT(amount,currency,entity_id,id,posted_date,provider_account_id,status)',
       'public.raw_transaction UPDATE(status)',

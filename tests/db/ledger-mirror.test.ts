@@ -30,7 +30,7 @@ async function reversal(tx: any, e: string, original: string, lines: L[], date =
 beforeAll(async () => { f = await ledgerFixture(); });
 afterAll(async () => { await f?.close(); });
 
-describe('the mirror check (X2): a reversal must mirror its original, refused at COMMIT', () => {
+describe('the mirror check (X2): a reversal must mirror its original (refused at the line insert since 0053 L1; the deferred check stays as the backstop)', () => {
   it('positive: the exact mirror, line by line in separate statements, commits (and memo is not compared)', async () => {
     const { e, a, original } = await setup();
     const id = await f.tenant(O, (tx) => reversal(tx, e, original, mirrorOf(a).map((l) => ({ ...l, memo: 'different memo' }))));
@@ -55,13 +55,13 @@ describe('the mirror check (X2): a reversal must mirror its original, refused at
     ['fx_rate differs (null against 1.0)', (a) => mirrorOf(a).map((l, i) => (i === 0 ? { ...l, fx: '1.0000000000' } : l))],
   ];
   for (const [label, mk] of cases) {
-    it(`refused 23514 "journal entry <id> does not mirror <original>" at commit: ${label}`, async () => {
+    it(`refused 23514 "journal entry <id> does not mirror <original>" at the line insert (ruling Addendum 1, SC2 L1): ${label}`, async () => {
       const { e, a, original } = await setup();
-      let id = '';
-      const r = await fail(f.tenant(O, async (tx) => { id = await reversal(tx, e, original, mk(a)); }));
+      const r = await fail(f.tenant(O, async (tx) => { await reversal(tx, e, original, mk(a)); }));
       expect(r.code).toBe('23514');
-      expect(r.message).toBe(`journal entry ${id} does not mirror ${original}`);
-      expect(Number(must(`SELECT count(*) FROM public.journal_entry WHERE id = '${id}'`, f.db).rows[0][0])).toBe(0);
+      const m = new RegExp(`^journal entry ([0-9a-f-]{36}) does not mirror ${original}$`).exec(r.message);
+      expect(m, `message was ${r.message}`).not.toBeNull();
+      expect(Number(must(`SELECT count(*) FROM public.journal_entry WHERE id = '${m![1]}'`, f.db).rows[0][0])).toBe(0);
     });
   }
   // Mutant: the mirror check not deferred: the reversal's lines do not exist when its entry row is inserted, so every correction would be refused (or the check passes on zero lines).

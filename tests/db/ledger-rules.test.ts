@@ -511,8 +511,8 @@ describe('replica mode: the entry triggers fire (ENABLE ALWAYS)', () => {
     const c = await replica();
     try {
       const id = (await c.q(ENTRY, [e, 9004, O, original]))[0].id;
-      await line(c, id, e, a.cash, 1, '-5.0000'); await line(c, id, e, a.sales, 2, '5.0000');
-      expect(await failOf(c.commit())).toMatchObject({ code: '23514', message: `journal entry ${id} does not mirror ${original}` });
+      // ruling Addendum 1 (SC2 L1): refused at the line insert, with the entry's id, not at commit
+      expect(await failOf(line(c, id, e, a.cash, 1, '-5.0000'))).toMatchObject({ code: '23514', message: `journal entry ${id} does not mirror ${original}` });
     } finally { await c.end(); }
     expect(Number(one(`SELECT count(*) FROM public.journal_entry WHERE entity_id = '${e}'`)[0])).toBe(1);
   });
