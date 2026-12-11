@@ -110,3 +110,18 @@ Against the ruling `ruling.md` @ `d62b25cc`, the inventory @ `d62b25cc`, the des
 ## 6. SECURITY after green (mine)
 
 §4.2.1 row text aligned with the ruling's matrix note; a control for the hand-entry rules at commit (0053, SC1–SC3); T-21/T-108's neighbours gain the early-fire case; Q1's outcome as the Principal rules it. Not before the build is green.
+
+## 7. Against the ruling's addendum 1 (`ruling.md` @ `fe853229`)
+
+All twelve conditions are met by the ruling as amended.
+- **SC1:** no ordering gets a line past `journal_line_13_manual`. A line cannot precede its entry: `journal_line_entry_fk` is not deferrable, and `poly_app` cannot choose an entry id (no INSERT grant on `id`). The marker cannot be set after the lines: the entry is insert-only. An early `_45` fire leaves O1 to refuse an entry with fewer than two lines, and L4 refuses any line after two.
+- **Fallback over 1.05:** it does not weaken the guard, provided three things hold, each checked in the build review:
+  1. `journal_line_open_entry`'s latest body is 0034's (no later replacement at `fe853229`), and the diff keeps both of its refusals.
+  2. The call is made on the path where the entry is found, before `RETURN NEW`.
+  3. The SC1/SC2/SC3 tests run unchanged against it and assert the same texts.
+- **SC7:** met without the request key: a double click or a double Enter posts once. What a person who retries after the no-answer text can still get wrong:
+  - **(a) A late commit.** The server can commit after the connection drops. A Posted check made in the meantime shows nothing, so the retry posts a second entry.
+  - **(b) A back-dated entry is not shown.** It can sort below the first 100 Posted rows.
+  - **(c) The reload fails.** Posted then shows the stale list.
+
+  The duplicate stays visible and attributed. It cannot be removed cleanly: there is no reverse-only action, so Correct entry must replace it with a balanced entry of its own. The request key (Q5) closes all three cases.
