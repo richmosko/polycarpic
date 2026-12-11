@@ -78,3 +78,24 @@ The Principal's notes on the screens (2026-12-11), verbatim in substance:
 For ux-designer: redraw 1, 2, 3, 5, 6 and update the spec. Apply DESIGN's casing rule to the title and give the exact string; say whether the Transactions button, "Correct entry" and the Posted row labels should follow so the term is used one way. Use the standard term with a plain gloss. Draw nothing for contra accounts yet; say what the per-line sentences ("What you own on X goes up") would say, wrongly, for a contra account such as accumulated depreciation. Keep the sentences unless a badge makes one redundant, and say which you chose and why. An inactive badge goes wherever an inactive account can still appear (an original line in a correction, the popovers, the picker's "why not listed" search). Report the changed texts and states with the sha.
 
 For the architect, facts from the tree as a note "Lead's question 1" appended to the ruling file, no ruling change yet: (a) where an account's normal balance comes from today (a column, or derived from class) and whether the DTOs the pages get carry it; (b) whether any contra concept exists in the schema, the chart templates or Add account, what normal balance the system assumes for an account such as accumulated depreciation under Assets or draws under Equity, and where that assumption is used (the opening balance's sign by class, the per-line sentences, any report); (c) what a contra flag would cost (schema, the 0051/0052 guards, Add account, the opening-balance sign rule) and whether it is this loop, POLY-212 or its own issue, with a recommendation; (d) which path a manager has today to give an asset account a credit balance.
+
+### @ux-designer — 2026-12-11
+
+The Principal's notes, the design answer (screens and spec in the same commit).
+**Changed texts.** Everything below is sentence case, the rule across the product.
+- Dialog title "New journal entry".
+- The Transactions button reads "New journal entry", and the chart menu item "New journal entry on this account".
+- The Posted source line and the popover trail label read "Manual journal entry"; Correct entry's subtitle reads "Manual journal entry · Sep 14 · …".
+- "Correct entry" keeps its name. It is the one action for every posted entry, imported ones included.
+- The plain-words disclosure gains: "Each account carries its normal balance, Dr or Cr: the side that raises it. What you own and what you spend are Dr; what you owe, what you earn and the owners' stake are Cr."
+- The normal-balance badge reads "Dr" or "Cr", with the title "Normal balance: debit. A debit raises it." (credit likewise).
+- Set opening balance gains a live line: "Opening balance $45,000.00 Dr, a debit balance, as an asset has." (for a liability: "…Cr, a credit balance, as a liability has.").
+**Badges.** The normal-balance badge sits on each line's chosen account, on each picker option, in Set opening balance's subtitle, on Correct opening balance's fixed account, and on every line of Correct entry (it is the same dialog). It is not on popover legs, which already carry the leg's DR or CR. The Inactive badge (the chart's) appears on an original's line in Correct entry (`#correct-inactive`), on a popover leg (`#popover-inactive`), and in the picker's "why not listed" text (`#picker-inactive`).
+**Sentences kept.** The badge says which side raises the account; the sentence says what this line does to it, in words. A household member checks the sentence, so the badge doesn't make it redundant.
+**Contra accounts (nothing drawn).** The class decides both the badge and the sentence. For a contra asset such as accumulated depreciation under Assets:
+- the badge would read Dr, wrongly, since its normal balance is Cr;
+- a credit line would say "What you own in Accumulated depreciation goes down by $X", which is true of net worth but reads as if the account shrinks while its own balance grows;
+- a debit would say "goes up", while the account's own balance falls;
+- Set opening balance would debit it, the wrong sign.
+Draws under Equity: the badge says Cr (it should be Dr), the sentence reads "goes down" for a debit (true of the stake), and no opening balance is offered on equity.
+So the sentences stay true of net worth, while the badge and the opening-balance sign are wrong. A contra flag would need to drive both. The sentence would then name the account's own balance, for example "Accumulated depreciation goes up by $X, lowering what you own".
