@@ -18,7 +18,7 @@ A manager posts a journal entry by hand on any account that takes postings, so a
 ## Acceptance criteria
 
 - [x] A manager posts a balanced entry of 2 to 50 lines on accounts that take postings; a viewer and a non-member are refused, and each refusal test asserts the code and the message. (proved: tests/db/manual-entry-routes.test.ts (thin slice, bounds, 403/404 code and text), journal-entry.spec.ts (post); a08a4dea)
-- [ ] An opening balance is entered in one step and posts against Opening Balance Equity.
+- [x] An opening balance is entered in one step and posts against Opening Balance Equity. (proved: manual-entry-routes.test.ts opening rows, manual-entry-guards.test.ts O1 and O2, journal-entry.spec.ts opening rows; 687242a7)
 - [x] A posted entry can be corrected: a reversal and a new entry, never an edit (`correctEntry`). (proved: manual-entry-routes.test.ts (correct, race, not_correctable), manual-entry-guards.test.ts (R1, S1); a08a4dea)
 - [x] The entry records who posted it, and the import gates that need a raw row are restated for an entry that has none (the ruling lists which hold and which do not apply). (proved: manual-entry-routes.test.ts (actor, step 5 gates), manual-entry-reads.test.ts (postedBy); a08a4dea)
 - [x] An inactive account and an account the postable rule refuses take no hand-posted line; a reversal is exempt as it is for import. (proved: manual-entry-guards.test.ts (L3, M1, inactive), manual-entry-disabled.test.ts (each guard alone), L1 rows for the reversal exemption; a08a4dea)
