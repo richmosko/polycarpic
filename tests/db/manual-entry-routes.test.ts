@@ -339,9 +339,12 @@ describe('rate limit and the log (SC9)', () => {
   it('the 61st request of a minute by one account is 429 too_many, on either route', async () => {
     const u = signedIn(db);
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
-    let last = 0;
-    for (let i = 0; i < 61; i++) last = (await postEntryRoute(w, u, body(pair(w.expenses, w.income, '1.00')))).status;
-    expect(last).toBe(429);
+    // a two-line body that passes the schema and that the ledger refuses without writing (422 unbalanced): each request counts, none writes
+    const unbalanced = body([line(w.expenses, 'debit', '1.00'), line(w.income, 'credit', '2.00')]);
+    const answers: number[] = [];
+    for (let i = 0; i < 61; i++) answers.push((await postEntryRoute(w, u, unbalanced)).status);
+    expect(answers.slice(0, 60).every((x) => x === 422), 'the first 60 are 422 unbalanced').toBe(true);
+    expect(answers[60]).toBe(429);
     expect(refusal(await correctRoute(w, u, '00000000-0000-4000-8000-00000000dead', body()))).toEqual(refused(429, 'too_many'));
   });
   it('a 201 logs journal.manual_posted with entity_id, kind, line_count and nothing else of the entry; a correction logs journal.manual_corrected with entity_id and kind', async () => {
