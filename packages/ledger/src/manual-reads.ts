@@ -5,8 +5,6 @@ import type { Decimal } from './errors.ts';
 import { UUID } from './entry-sql.ts';
 import type { AccountClass, EntryAccount, EntrySide, EntryTakes } from './chart-types.ts';
 
-const SECURITIES = sql`('fixed_income', 'marketable')`;
-
 /**
  * Every non-root account of the entity, in number order, with its class and whether a hand line may name it (`takes`, ruling §2.2). The order
  * of the answer: custodial, then inactive, then securities, then `yes` on the postable predicate, else `kept`.
@@ -24,7 +22,7 @@ export async function entryAccounts(tx: Tx, entityId: string): Promise<EntryAcco
     SELECT id, number, name, path, class, normal_side AS "normalSide",
            CASE WHEN custodial_account_id IS NOT NULL THEN 'custodial'
                 WHEN inactive_at IS NOT NULL THEN 'inactive'
-                WHEN nature_class IN ${SECURITIES} THEN 'securities'
+                WHEN nature_class IN ('fixed_income', 'marketable') THEN 'securities'
                 WHEN parent_id IS NOT NULL
                  AND ((class IN ('income', 'expense') AND system_key IS NULL AND tax_tag IS NOT NULL)
                    OR (class IN ('asset', 'liability', 'equity') AND (system_key IS NULL OR system_key = 'suspense'))) THEN 'yes'
