@@ -60,7 +60,7 @@
 
   const listed = $derived(offered(accounts).filter((a) => !stale.has(a.id)));
   const unlisted = $derived([...accounts.filter((a) => a.takes !== 'yes'), ...offered(accounts).filter((a) => stale.has(a.id)).map((a) => ({ ...a, takes: stale.get(a.id)! }))]);
-  const check = $derived(readiness({ date, description, lines }, today));
+  const check = $derived(readiness({ date, description, lines }, today, new Set(listed.map((a) => a.id))));
   const moved = $derived(fingerprint(`${date}|${description}`, lines) !== baseline);
   const entered = $derived(moved || (!correcting && lines.some((l) => l.account !== '' || l.debit !== '' || l.credit !== '' || l.memo !== '')));
   const closeOnly = $derived(refusal?.closeOnly === true);
@@ -159,11 +159,11 @@
       <div class="modal-layer">
         <div class="je-modal confirm-modal je-entry">
           <div class="je-modal-head">
-            <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct entry' : 'New entry'}</Dialog.Title>
+            <Dialog.Title class="je-modal-title" id="dlg-title">{correcting ? 'Correct entry' : 'New journal entry'}</Dialog.Title>
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={cancel}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Manual entry · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} ·
+            {#if original}Manual journal entry · {shortDate(original.postedDate)} · posted by {original.postedBy.kind === 'member' ? original.postedBy.name : original.postedBy.kind === 'former' ? 'A former member' : 'A manager'} ·
               <span class="cl-jid">Corrects {jid}</span>{:else}In {entity}’s books · <span class="cl-jid">Journal ID assigned at posting</span>{/if}
           </Dialog.Description>
           {#if refusal}

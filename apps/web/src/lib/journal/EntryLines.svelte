@@ -3,6 +3,8 @@
   import { tick } from 'svelte';
   import CategoryPicker, { type PickerItem } from '../accounts/CategoryPicker.svelte';
   import Icon from '../shell/Icon.svelte';
+  import InactiveBadge from './InactiveBadge.svelte';
+  import NormalBadge from './NormalBadge.svelte';
   import { badAmount, editLine, lineCents, sideOf, type EditLine } from '../transactions/edit';
   import { money } from '../transactions/money';
   import { balancingAmount, effectSentence, lineDone, MAX_LINES, started, textProblem, TEXT_PROBLEM, totals } from './model';
@@ -35,6 +37,11 @@
   const nothing = $derived(!lines.some(started));
   const full = $derived(lines.length >= MAX_LINES);
   const byId = $derived(new Map([...accounts, ...unlisted].map((a) => [a.id, a])));
+  const listedIds = $derived(new Set(accounts.map((a) => a.id)));
+  const asItem = (a: EntryAccount): PickerItem => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined });
+  /** A line's account that no longer takes entries: it stays on the line, marked, until another is chosen. */
+  const gone = (l: EditLine) => (l.account !== '' && !listedIds.has(l.account) ? (byId.get(l.account) ?? null) : null);
+  const goneHelp = (a: EntryAccount) => (a.takes === 'inactive' ? 'Inactive: it takes no new entries. Choose another account.' : 'Can’t take entries by hand. Choose another account.');
   const items = $derived<PickerItem[]>(accounts.map((a) => ({ id: a.id, number: a.number, name: a.name, path: a.path.split(' › ').slice(0, -1).join(' › ') || undefined })));
 
   let box = $state<HTMLElement | null>(null);
@@ -42,7 +49,7 @@
 
   const same = (a: EditLine, b: EditLine | undefined) => !!b && a.account === b.account && sideOf(a) === sideOf(b) && lineCents(a) === lineCents(b);
   const changed = (l: EditLine, i: number) => changedFrom !== undefined && !same(l, original[i]);
-  const bad = (l: EditLine, n: number) => badAmount(l) || refused?.line === n;
+  const bad = (l: EditLine, n: number) => badAmount(l) || refused?.line === n || gone(l) !== null;
   const folded = (l: EditLine, i: number) => lineDone(l) && !bad(l, i + 1) && textProblem(l.memo, false) === null && editing !== l.key;
 
   async function focusAccount(n: number) {
@@ -81,6 +88,7 @@
       <li><strong>Debit</strong> raises what you own (cash, a boat) and what you spend, and lowers what you owe.</li>
       <li><strong>Credit</strong> raises what you owe (a loan), what you earn and the owners’ stake, and lowers what you own.</li>
     </ul>
+    <p class="ml-gloss-nb">Each account carries its <strong>normal balance</strong>, Dr or Cr: the side that raises it. What you own and what you spend are Dr; what you owe, what you earn and the owners’ stake are Cr.</p>
     <p>Each line says, under it, what it does to its account.</p>
   </div>
 </details>
@@ -111,10 +119,15 @@
             value={line.account === '' ? null : line.account}
             onchoose={(id) => (line.account = id ?? '')}
             disabled={locked}
-            invalid={refused?.line === n}
+            invalid={refused?.line === n || !!gone(line)}
+            current={gone(line) ? asItem(gone(line)!) : null}
             foot="Not listed: bank, brokerage and card accounts, which their imports fill; inactive accounts; and accounts the books keep for themselves."
           >
             {#snippet empty(query)}{@render nothingFor(query)}{/snippet}
+            {#snippet badge(it)}
+              {@const a = byId.get(it.id)}
+              {#if a}{#if a.takes === 'inactive'}<InactiveBadge />{/if}<NormalBadge cls={a.class} />{/if}
+            {/snippet}
           </CategoryPicker>
         </span>
         <span role="cell" class="ml-memo" data-label="Line memo">
@@ -167,6 +180,8 @@
       {/if}
       {#if refused?.line === n}
         <div class="ml-note" role="row"><span role="cell">{refused.help}</span></div>
+      {:else if gone(line)}
+        <div class="ml-note" role="row"><span role="cell">{goneHelp(gone(line)!)}</span></div>
       {/if}
       {#if memoBad}
         <div class="ml-note" role="row"><span role="cell">{TEXT_PROBLEM[memoBad]}</span></div>
@@ -203,7 +218,7 @@
   {#if !hit}
     Nothing matches “{query}”. Search by an account’s name.
   {:else if hit.takes === 'inactive'}
-    Nothing to choose for “{query}”. {hit.number} {hit.name} is inactive, so it takes no new entries. Make it active on the <a class="underline" href="/general-ledger">Chart of accounts</a> to use it.
+    Nothing to choose for “{query}”. <span class="font-mono">{hit.number}</span> {hit.name} <InactiveBadge /> is inactive, so it takes no new entries. Make it active on the <a class="underline" href="/general-ledger">Chart of accounts</a> to use it.
   {:else if hit.takes === 'custodial'}
     Nothing to choose for “{query}”. {hit.name} takes its entries from its imports, on <a class="underline" href="/transactions">For review</a>.
   {:else if hit.takes === 'securities'}

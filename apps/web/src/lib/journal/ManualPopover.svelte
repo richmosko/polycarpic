@@ -2,6 +2,7 @@
   // The Journal ID of a hand entry on Posted, and its popover: the legs, the correction trail, and Correct entry for a manager (DESIGN § Journal entries by hand).
   import { Popover } from 'bits-ui';
   import AcctPath from '../transactions/AcctPath.svelte';
+  import InactiveBadge from './InactiveBadge.svelte';
   import { dateTime, shortDate } from '../transactions/format';
   import { cents, money } from '../transactions/money';
   import { journalId } from '../transactions/requests';
@@ -13,11 +14,14 @@
     open = $bindable(false),
     canPost,
     oncorrect,
+    inactive = new Set<string>(),
   }: {
     row: ManualRow;
     open?: boolean;
     canPost: boolean;
     oncorrect: (row: ManualRow) => void;
+    /** Accounts that are inactive now, so a leg on one carries the chart’s badge. */
+    inactive?: ReadonlySet<string>;
   } = $props();
 
   const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
@@ -28,7 +32,7 @@
   {#each list as leg, i (i)}
     <div class="trail-row" class:struck>
       <abbr class="leg-side" title={leg.side === 'debit' ? 'Debit' : 'Credit'}>{leg.side === 'debit' ? 'DR' : 'CR'}</abbr>
-      <AcctPath path={leg.path} />
+      <AcctPath path={leg.path} />{#if inactive.has(leg.accountId)}<InactiveBadge />{/if}
       <span>{money(cents(leg.amount))}</span>
     </div>
   {/each}
@@ -44,7 +48,7 @@
     </div>
     <div class="je-popover-body">
       <div class="correction-trail">
-        <div class="trail-label">Legs · {row.source === 'opening' ? 'Opening balance' : 'Manual entry'}</div>
+        <div class="trail-label">Legs · {row.source === 'opening' ? 'Opening balance' : 'Manual journal entry'}</div>
         {@render legs(row.lines)}
         {#each row.trail as t, i (t.journalNumber)}
           {#if t.role === 'original'}

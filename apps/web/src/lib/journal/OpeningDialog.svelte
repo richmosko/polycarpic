@@ -8,6 +8,7 @@
   import { fieldText, decimal, money, typedCents } from '../transactions/money';
   import { journalId } from '../transactions/requests';
   import { dateOk, localToday } from './model';
+  import NormalBadge from './NormalBadge.svelte';
   import { refusalOf, type JournalRefusal } from './refusals';
   import { sendCorrection, sendEntry, type JournalAnswer, type Summary } from './requests';
   import type { EntryClass, ManualRow } from './types';
@@ -53,7 +54,7 @@
   const canPost = $derived(valid && !locked && (!correcting || moved));
   const hint = $derived(!valid ? 'Enter the balance to post.' : correcting && !moved ? 'Change the balance or the date to post a correction.' : '');
   const shown = $derived(cents === null ? '—' : money(cents));
-  const accountLine = `${account.number} ${account.name}`;
+  const accountLine = $derived(`${account.number} ${account.name}`);
   // An asset is debited and Opening Balance Equity credited; a liability the other way round.
   const rows = $derived(
     asset
@@ -139,7 +140,7 @@
             <button class="icon-btn dialog-close" type="button" aria-label="Close" disabled={busy} onclick={leave}><span class="icon"><Icon name="x" class="" /></span></button>
           </div>
           <Dialog.Description class="je-modal-subtitle">
-            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}{accountLine} · {asset ? 'Assets' : 'Liabilities'}{/if}
+            {#if original}Opening balance · {shortDate(original.postedDate)} · posted by {posterName} · <span class="cl-jid">Corrects {jid}</span>{:else}<span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'} <NormalBadge cls={account.class} />{/if}
           </Dialog.Description>
           {#if refusal}
             <div class="post-refusal" role="alert"><span class="icon icon-sm"><Icon name="circle-alert" class="" /></span><span><strong>{refusal.lead}</strong> {refusal.text}</span></div>
@@ -156,6 +157,7 @@
               <span class="field-label" id="ob-acct-l">Account</span>
               <div class="input input-readonly" role="textbox" aria-readonly="true" aria-labelledby="ob-acct-l">
                 <span class="icon icon-sm"><Icon name="lock" class="" /></span><span class="combo-num mono">{account.number}</span> {account.name} · {asset ? 'Assets' : 'Liabilities'}
+                <NormalBadge cls={account.class} class="ml-1" />
               </div>
             </div>
           {/if}
@@ -175,6 +177,9 @@
             {:else}
               <div class="row-meta" id="ob-amt-help">{asset ? 'What it was worth on that date. For a home, a vehicle or a boat, what you could sell it for.' : 'What you owed on that date.'}</div>
             {/if}
+            <div class="ob-side" aria-live="polite">
+              Opening balance <strong class="mono">{shown}</strong> <NormalBadge cls={account.class} class="align-middle" />, a {asset ? 'debit' : 'credit'} balance, as {asset ? 'an asset' : 'a liability'} has.
+            </div>
           </div>
           <div class="field">
             <label for="ob-date">As of</label>

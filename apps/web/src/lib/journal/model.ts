@@ -38,6 +38,9 @@ export function dateOk(date: string, today: string): boolean {
   return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) && date <= today;
 }
 
+/** The side that raises an account: debit for assets and expenses, credit for the rest. */
+export const normalSide = (cls: EntryClass): Side => (cls === 'asset' || cls === 'expense' ? 'debit' : 'credit');
+
 /** What a line does to its account, in plain words, under it (DESIGN's table). */
 export function effectSentence(cls: EntryClass, side: Side, name: string, amount: bigint): string {
   const a = money(amount);
@@ -76,11 +79,13 @@ const lineList = (ns: number[]) => (ns.length === 1 ? `line ${ns[0]}` : `lines $
 export type Readiness = { ready: boolean; hint: string; debit: bigint; credit: bigint; nothing: boolean };
 
 /** Whether the entry can post, and the one hint that says what is missing (first match wins, as DESIGN lists them). */
-export function readiness(form: { date: string; description: string; lines: EditLine[] }, today: string): Readiness {
+export function readiness(form: { date: string; description: string; lines: EditLine[] }, today: string, allowed?: ReadonlySet<string>): Readiness {
   const { debit, credit } = totals(form.lines);
   const nothing = !form.lines.some(started);
   const at = (pick: (l: EditLine) => boolean) => form.lines.flatMap((l, i) => (pick(l) ? [i + 1] : []));
   const noAccount = at((l) => l.account === '');
+  // An account kept on a line that no longer takes entries (a correction's original line, an account made inactive since).
+  const gone = at((l) => l.account !== '' && !!allowed && !allowed.has(l.account));
   const noAmount = at((l) => l.account !== '' && textOf(l).trim() === '');
   const badAmounts = at((l) => badAmount(l));
   const badMemo = at((l) => textProblem(l.memo, false) !== null);
@@ -89,6 +94,7 @@ export function readiness(form: { date: string; description: string; lines: Edit
   const d = textProblem(form.description, true);
   if (d) return fail(d === 'empty' ? 'Enter a description to post.' : TEXT_PROBLEM[d]);
   if (form.lines.length < 2 || form.lines.length > MAX_LINES) return fail('An entry needs 2 to 50 lines to post.');
+  if (gone.length) return fail(`Choose another account for ${lineList(gone)} to post.`);
   if (noAccount.length) return fail(`Choose an account for ${lineList(noAccount)} to post.`);
   if (noAmount.length) return fail(`Enter an amount for ${lineList(noAmount)} to post.`);
   if (badAmounts.length) return fail(`Fix the amount on ${lineList(badAmounts)} to post.`);

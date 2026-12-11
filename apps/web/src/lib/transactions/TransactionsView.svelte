@@ -70,6 +70,7 @@
   let newButton = $state<HTMLButtonElement | null>(null);
   let handOpener: HTMLElement | null = null;
   const entryAccounts = $derived((data as { entryAccounts?: EntryAccount[] } | null)?.entryAccounts ?? []);
+  const inactive = $derived(new Set(entryAccounts.filter((a) => a.takes === 'inactive').map((a) => a.id)));
   let working = false;
   let root = $state<HTMLElement | null>(null);
   let focusAfter: string | null = null;
@@ -334,7 +335,7 @@
       {/each}
     </div>
     {#if canPost}
-      <button bind:this={newButton} class="btn btn-default btn-sm je-new" type="button" aria-haspopup="dialog" onclick={newEntry}><span class="icon icon-sm"><Icon name="plus" class="" /></span>New entry</button>
+      <button bind:this={newButton} class="btn btn-default btn-sm je-new" type="button" aria-haspopup="dialog" onclick={newEntry}><span class="icon icon-sm"><Icon name="plus" class="" /></span>New journal entry</button>
     {/if}
   </div>
 
@@ -501,7 +502,7 @@
             </div>
           {/each}
         {:else}
-          <PostedList rows={data.posted} total={data.counts.posted} {canPost} {marked} bind:opened oncorrect={correct} />
+          <PostedList rows={data.posted} total={data.counts.posted} {canPost} {marked} {inactive} bind:opened oncorrect={correct} />
         {/if}
       </div>
     </div>

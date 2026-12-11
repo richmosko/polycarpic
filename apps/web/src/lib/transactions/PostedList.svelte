@@ -17,6 +17,7 @@
     marked = null,
     opened = $bindable(null),
     oncorrect,
+    inactive = new Set<string>(),
   }: {
     rows: (PostedRow | ManualRow)[];
     total: number;
@@ -26,6 +27,8 @@
     /** The entry whose Journal ID popover is open. */
     opened?: string | null;
     oncorrect?: (row: ManualRow) => void;
+    /** Ids of the accounts that are inactive now. */
+    inactive?: ReadonlySet<string>;
   } = $props();
   const who = (by: PostedBy) => (by.kind === 'member' ? by.name : by.kind === 'former' ? 'A former member' : 'A manager');
   const isManual = (r: PostedRow | ManualRow): r is ManualRow => (r as { kind?: string }).kind === 'manual';
@@ -46,7 +49,7 @@
         <span role="cell" class="posted-date">{shortDate(row.postedDate)}</span>
         <span role="cell" class="posted-payee"
           >{row.description}{#if row.corrected}{' '}<span class="badge badge-corrected badge-sm"><span class="badge-dot"></span>Corrected</span>{/if}<span class="row-source"
-            ><span class="icon"><Icon name={row.source === 'opening' ? 'flag' : 'pen-line'} class="" /></span>{row.source === 'opening' ? 'Opening balance' : 'Manual entry'}</span
+            ><span class="icon"><Icon name={row.source === 'opening' ? 'flag' : 'pen-line'} class="" /></span>{row.source === 'opening' ? 'Opening balance' : 'Manual journal entry'}</span
           ></span
         >
         <span role="cell" class="posted-acct">
@@ -58,6 +61,7 @@
           <ManualPopover
             {row}
             {canPost}
+            {inactive}
             bind:open={() => opened === row.entryId, (v) => (opened = v ? row.entryId : opened === row.entryId ? null : opened)}
             oncorrect={(r) => oncorrect?.(r)}
           />
