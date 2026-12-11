@@ -108,12 +108,12 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(item).toContainText(/It has an opening balance, JE-\d{6}\. To change it, use Correct entry on that entry\./);
   });
 
-  test('a liability reads "Opening balance … Cr, a credit balance, as a liability has."', async ({ page }) => {
+  test('a liability reads "Normal balance Cr · What you owe on … starts at …"', async ({ page }) => {
     await open(page, '/general-ledger?');
     await page.getByRole('button', { name: /^Actions for .*Boat loan$/ }).click();
     await page.getByRole('menuitem', { name: 'Set opening balance' }).click();
     await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('9000.00');
-    await expect(dialog(page).getByText(/Opening balance \$9,000\.00 Cr, a credit balance, as a liability has\./)).toBeVisible();
+    await expect(dialog(page).getByText(/Normal balance Cr · What you owe on Boat loan starts at \$9,000\.00\./)).toBeVisible();
     await button(page, 'Cancel').click();
   });
 
