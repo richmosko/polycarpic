@@ -9,7 +9,7 @@
 // A file is in exactly one shard by construction; tests/ci/db-shards.test.ts proves the partition against the disk.
 import { createHash } from 'node:crypto';
 
-export const SHARD_COUNT = 2;
+export const SHARD_COUNT = 3;
 export const PINS = {
   'tests/db/auth-route-policy.test.ts': 1,
   'tests/db/auth-routing-pool.test.ts': 1,

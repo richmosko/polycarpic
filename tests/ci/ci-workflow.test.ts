@@ -2,8 +2,9 @@
 // Real `needs`/`skipped` semantics and Docker on the runner are proven by the branch dispatch runs (ruling §6), not here.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ROOT, needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
+import { ROOT, ci, needsOf, runBodies, steps, wf, wfText, type Job } from './helpers.ts';
 
 const w = wf('ci.yml');
 const NEW = ['changes', 'guard', 'lint', 'unit', 'e2e', 'db', 'image', 'backup', 'provision', 'deploy-real'];
@@ -155,9 +156,10 @@ describe('ci.yml: the work jobs (criteria 2, 5, 6, 10)', () => {
     const others = ['lint', 'unit', 'image', 'cairn'].map((id) => runOf(w.jobs[id]!)).join('\n');
     expect(others).not.toMatch(/tests\/db\/vitest/);
   });
-  it('db is a matrix of shards 1 and 2 (POLY-214): not fail-fast, each shard reads its number into the battery and uploads its own timing artifact  [red if: a shard is dropped, the battery lacks DB_SHARD, or two shards share an artifact name]', () => {
+  it('db is a matrix of shards 1..SHARD_COUNT (POLY-214): not fail-fast, each shard reads its number into the battery and uploads its own timing artifact  [red if: a shard is dropped, the battery lacks DB_SHARD, or two shards share an artifact name]', async () => {
     const j = w.jobs.db as { strategy?: { 'fail-fast'?: boolean; matrix?: { shard?: number[] } }; steps: { name?: string; run?: string; env?: Record<string, string>; with?: { name?: string } }[] };
-    expect(j.strategy?.matrix?.shard).toEqual([1, 2]);
+    const { SHARD_COUNT } = await import(pathToFileURL(ci('db-shards.mjs')).href);
+    expect(j.strategy?.matrix?.shard, 'the matrix list is 1..SHARD_COUNT (infra/ci/db-shards.mjs)').toEqual(Array.from({ length: SHARD_COUNT }, (_, i) => i + 1));
     expect(j.strategy?.['fail-fast']).toBe(false);
     const bat = j.steps.find((x) => /tests\/db\/vitest\.config\.ts/.test(x.run ?? ''))!;
     expect(bat.env?.DB_SHARD).toBe('${{ matrix.shard }}');

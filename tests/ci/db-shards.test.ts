@@ -11,26 +11,28 @@ const mod = async (): Promise<any> => import(pathToFileURL(ci('db-shards.mjs')).
 const serial = async (): Promise<string[]> => ((await import(pathToFileURL(join(ROOT, 'tests/db/vitest.config.ts')).href)) as { SERIAL: string[] }).SERIAL;
 const ENV = { DB_AUTH: 'true', DB_TENANCY: 'true', DB_MIGRATE: 'true', DB_OPS: 'true' };
 const select = (env: Record<string, string>) => node('changes.mjs', { args: ['--db-select'], env });
-const lines = (s: string) => s.split('\n').filter(Boolean);
+const count = async (): Promise<number> => (await mod()).SHARD_COUNT;
+const nums = async (): Promise<number[]> => Array.from({ length: await count() }, (_, i) => i + 1);
+const lines =(s: string) => s.split('\n').filter(Boolean);
 
 describe('db shards: a partition of tests/db', () => {
   it('every tests/db file is in exactly one shard, and the shard counts add up to the count on disk  [red for a file in none or in two]', async () => {
-    const { partition, SHARD_COUNT } = await mod();
+    const { partition } = await mod();
     const parts: string[][] = partition(FILES, await serial());
-    expect(parts.length).toBe(SHARD_COUNT);
+    expect(parts.length).toBe(await count());
     for (const f of FILES) expect(parts.filter((p) => p.includes(f)).length, f).toBe(1);
     expect(parts.reduce((n, p) => n + p.length, 0)).toBe(FILES.length);
     expect(parts.flat().sort()).toEqual(FILES);
   });
-  it('a full run through the selector prints each file once across the shards  [red if: the CLI drops, repeats or widens a file]', () => {
-    const got = [1, 2].map((n) => { const r = select({ ...ENV, DB_SHARD: String(n) }); expect(r.code, r.stderr).toBe(0); return lines(r.stdout); });
+  it('a full run through the selector prints each file once across the shards  [red if: the CLI drops, repeats or widens a file]', async () => {
+    const got = (await nums()).map((n) => { const r = select({ ...ENV, DB_SHARD: String(n) }); expect(r.code, r.stderr).toBe(0); return lines(r.stdout); });
     expect(got.flat().sort()).toEqual(FILES);
     expect(new Set(got.flat()).size).toBe(FILES.length);
   });
-  it('an area selection splits the same way: the shards together are the area\'s files, none twice', () => {
+  it('an area selection splits the same way: the shards together are the area\'s files, none twice', async () => {
     const env = { DB_AUTH: 'false', DB_TENANCY: 'false', DB_MIGRATE: 'true', DB_OPS: 'true' };
     const whole = lines(select(env).stdout);
-    const got = [1, 2].flatMap((n) => lines(select({ ...env, DB_SHARD: String(n) }).stdout));
+    const got = (await nums()).flatMap((n) => lines(select({ ...env, DB_SHARD: String(n) }).stdout));
     expect(got.sort()).toEqual([...whole].sort());
     expect(whole.length).toBeGreaterThan(0);
   });
@@ -38,7 +40,7 @@ describe('db shards: a partition of tests/db', () => {
     const { partition } = await mod();
     const ser = await serial();
     const parts: string[][] = partition(FILES, ser);
-    for (const p of parts) expect(p.length).toBeGreaterThan(FILES.length / 4);
+    for (const p of parts) expect(p.length).toBeGreaterThan(FILES.length / (2 * parts.length));
     for (const p of parts) { const n = p.filter((f) => ser.includes(f)).length; expect(n).toBeGreaterThan(0); expect(n).toBeLessThan(ser.length); }
   });
   it('the auth row\'s files share the shard that runs the auth-row step (shard 1)  [red if: a pin moves or a row file is added unpinned]', async () => {
@@ -57,8 +59,8 @@ describe('db shards: a partition of tests/db', () => {
     expect(withAll[shardOf(f, ser) - 1]).toContain(f);
     for (const g of FILES) expect(withAll[shardOf(g, ser) - 1], g).toContain(g);
   });
-  it('a shard number outside 1..SHARD_COUNT is refused, and no DB_SHARD still prints `all` for a full run (local commands unchanged)', () => {
-    for (const bad of ['0', '3', 'x', '']) expect(select({ ...ENV, DB_SHARD: bad }).code, JSON.stringify(bad)).toBe(1);
+  it('a shard number outside 1..SHARD_COUNT is refused, and no DB_SHARD still prints `all` for a full run (local commands unchanged)', async () => {
+    for (const bad of ['0', String((await count()) + 1), 'x', '']) expect(select({ ...ENV, DB_SHARD: bad }).code, JSON.stringify(bad)).toBe(1);
     const r = select(ENV);
     expect(r.code).toBe(0);
     expect(r.stdout.trim()).toBe('all');

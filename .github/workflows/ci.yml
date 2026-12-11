@@ -579,7 +579,7 @@ jobs:
           TURBO_RUNS_DIR: ${{ github.workspace }}/.turbo/runs
 
   db:
-    # POLY-214: two shards side by side, each with its own Postgres container; `needs.db.result` of the matrix is red
+    # POLY-214: three shards side by side, each with its own Postgres container; `needs.db.result` of the matrix is red
     # when any shard is red or cancelled, so the `app` aggregate covers both. The split is infra/ci/db-shards.mjs.
     name: db
     needs: changes
@@ -589,7 +589,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     permissions:
       contents: read
     steps:
