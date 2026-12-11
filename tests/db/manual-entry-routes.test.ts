@@ -371,7 +371,8 @@ describe('a seat or role lost between the checks and the insert (SC6)', () => {
     const ledger = (await import('../../packages/ledger/src/index.ts')) as any;
     try {
       await asUser(u, async (_q, tx) => {
-        const wrapped = new Proxy(tx, {
+        // `transaction` is wrapped too (seceng §7): steps 3 to 6 run in tx.transaction(...), and the callback's tx goes through the same proxy.
+        const wrap = (base: any): any => new Proxy(base, {
           get(t, k) {
             if (k === 'execute') {
               return async (...a: unknown[]) => {
@@ -379,10 +380,12 @@ describe('a seat or role lost between the checks and the insert (SC6)', () => {
                 return t.execute(...(a as [never]));
               };
             }
+            if (k === 'transaction') return (fn: (inner: unknown) => unknown, ...rest: unknown[]) => t.transaction((inner: unknown) => fn(wrap(inner)), ...rest);
             const v = t[k];
             return typeof v === 'function' ? v.bind(t) : v;
           },
         });
+        const wrapped = wrap(tx);
         return ledger.postManualEntry(wrapped, w.e, { postingDate: '2026-01-15', description: 'mid-request', lines: pair(w.expenses, w.income) });
       });
     } catch (e) {
