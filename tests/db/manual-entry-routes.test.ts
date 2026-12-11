@@ -72,6 +72,8 @@ describe('who may post, and the one 404 (SC6)', () => {
     must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${locked.id}', 'manager')`, db);
     lockOnly(db, locked.id);
     expect(one(db, `SELECT app.seat_locked('${w.e}', '${locked.id}')::text`), 'the fixture really locks the seat').toBe('true');
+    // seceng §7: and the entity is invisible to that user under row-level security, before any request
+    expect(await asUser(locked, async (q) => Number((await q(`SELECT count(*) AS n FROM public.entity WHERE id = $1`, [w.e]))[0].n)), 'the locked member sees no entity').toBe(0);
     const unknown = '00000000-0000-4000-8000-00000000dead';
     const answers = [
       await postEntryRoute(w, w.outsider, body()),
@@ -357,5 +359,58 @@ describe('rate limit and the log (SC9)', () => {
     const raw = rawLog();
     for (const s of ['77.31', '78.31', 'secretive', 'another secret', w.expenses, w.income, w.manager.name]) expect(raw, s).not.toContain(s);
     expect(webErrors()).toEqual([]);
+  });
+});
+
+// SC6 mid-request (seceng §7, ruled): a wrapper around the tx the writer already takes lets the writer's reads through, then changes the seat or the
+// role from a separate superuser connection just before the entry insert is forwarded. The stamp's 42501 row-policy refusal must come back as the
+// same error the route turns into its 404 (a seat locked: LedgerRefused) or its 403 (a role below manager: LedgerForbidden); never a 500 and never a row.
+describe('a seat or role lost between the checks and the insert (SC6)', () => {
+  const written = (): number => count(db, `SELECT count(*) FROM public.journal_entry WHERE entity_id = '${w.e}'`);
+  async function mid(u: World['manager'], mutate: () => void): Promise<unknown> {
+    const ledger = (await import('../../packages/ledger/src/index.ts')) as any;
+    try {
+      await asUser(u, async (_q, tx) => {
+        const wrapped = new Proxy(tx, {
+          get(t, k) {
+            if (k === 'execute') {
+              return async (...a: unknown[]) => {
+                if (JSON.stringify((a[0] as { queryChunks?: unknown }).queryChunks ?? '').includes('INSERT INTO public.journal_entry')) mutate();
+                return t.execute(...(a as [never]));
+              };
+            }
+            const v = t[k];
+            return typeof v === 'function' ? v.bind(t) : v;
+          },
+        });
+        return ledger.postManualEntry(wrapped, w.e, { postingDate: '2026-01-15', description: 'mid-request', lines: pair(w.expenses, w.income) });
+      });
+    } catch (e) {
+      return { error: e, ledger };
+    }
+    return null;
+  }
+  it('the seat locked mid-request: the writer answers LedgerRefused (the route\'s 404), nothing is written', async () => {
+    const u = signedIn(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
+    const before = written();
+    const r = (await mid(u, () => lockOnly(db, u.id))) as { error: unknown; ledger: any } | null;
+    expect(r, 'the writer must refuse').not.toBeNull();
+    expect(r!.error).toBeInstanceOf(r!.ledger.LedgerRefused);
+    expect(written()).toBe(before);
+  });
+  it('the role lowered to viewer mid-request: the writer answers LedgerForbidden (the route\'s 403), nothing is written', async () => {
+    const u = signedIn(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
+    const before = written();
+    const r = (await mid(u, () => { must(`UPDATE public.membership SET role = 'viewer' WHERE entity_id = '${w.e}' AND user_id = '${u.id}'`, db); })) as { error: unknown; ledger: any } | null;
+    expect(r, 'the writer must refuse').not.toBeNull();
+    expect(r!.error).toBeInstanceOf(r!.ledger.LedgerForbidden);
+    expect(written()).toBe(before);
+  });
+  it('control: with no change in between, the same wrapped call posts (the wrapper alone refuses nothing)', async () => {
+    const u = signedIn(db);
+    must(`INSERT INTO public.membership (entity_id, user_id, role) VALUES ('${w.e}', '${u.id}', 'manager')`, db);
+    expect(await mid(u, () => {})).toBeNull();
   });
 });

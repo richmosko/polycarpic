@@ -85,7 +85,7 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await dialog(page).getByRole('textbox', { name: 'Description' }).fill('Marina fees and dock repair, corrected');
     await expect(button(page, 'Post correction')).not.toHaveAttribute('aria-disabled', 'true');
     await button(page, 'Post correction').click();
-    await expect(page.getByText(/Posted as JE-\d{6}/)).toBeVisible();
+    await expect(page.getByText(/Corrected JE-\d{6}: reversed by JE-\d{6}, replaced by JE-\d{6}/)).toBeVisible();
     await tab(page, 'Posted').click();
     await expect(page.getByText('Marina fees and dock repair, corrected').first()).toBeVisible();
     await expect(page.getByText('Corrected', { exact: true }).first()).toBeVisible();
@@ -93,16 +93,18 @@ test.describe('an owner posts, sees, corrects and opens', () => {
     await expect(page.getByText(/Reversal of JE-\d{6}/)).toBeVisible();
   });
 
-  test('Set opening balance from the chart menu: an asset reads "Opening balance … Dr, a debit balance, as an asset has."; Post opening balance posts one row; the menu then offers no second one', async ({ page }) => {
+  test('Set opening balance from the chart menu: an asset reads "Opening balance … Dr, a debit balance, as an asset has."; Post opening balance posts one row; the menu then keeps it, aria-disabled, with the reason', async ({ page }) => {
     await open(page, '/general-ledger?');
     await page.getByRole('button', { name: /^Actions for .*Sailboat$/ }).click();
     await page.getByRole('menuitem', { name: 'Set opening balance' }).click();
     await dialog(page).getByRole('textbox', { name: 'Balance' }).fill('12500.00');
     await expect(dialog(page).getByText(/Opening balance \$12,500\.00 Dr, a debit balance, as an asset has\./)).toBeVisible();
     await button(page, 'Post opening balance').click();
-    await expect(page.getByText(/Posted as JE-\d{6} · Opening balance · Sailboat/)).toBeVisible();
+    await expect(page.getByText(/Opening balance posted as JE-\d{6} · Sailboat \$12,500\.00/)).toBeVisible();
     await page.getByRole('button', { name: /^Actions for .*Sailboat$/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Set opening balance' })).toHaveCount(0);
+    const item = page.getByRole('menuitem', { name: /Set opening balance/ });
+    await expect(item).toHaveAttribute('aria-disabled', 'true');
+    await expect(item).toContainText(/It has an opening balance, JE-\d{6}\. To change it, use Correct entry on that entry\./);
   });
 
   test('a liability reads "Opening balance … Cr, a credit balance, as a liability has."', async ({ page }) => {
