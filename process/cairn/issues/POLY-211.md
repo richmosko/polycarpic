@@ -111,3 +111,24 @@ The Principal's refinements to the redrawn screens (2026-12-11, on design e8925d
 2. "The Dr / Cr badges may be better served in the same text line too. Something like: (Cr) Balance: What you owe on Car loan goes down by $407.50."
 
 For ux-designer: (1) remove the inline Inactive badge wherever a text below it already says the account is inactive; say what each of `#picker-inactive`, `#correct-inactive` and `#popover-inactive` shows afterwards, and where no text says it (the popover leg), propose the lightest form and say so. (2) Move the normal balance out of the badge into the per-line sentence, in the Principal's form or a better one that keeps its sense: the account's normal balance first, then what this line does. Give the exact string pattern for a debit-normal and a credit-normal account, going up and going down, and say how the picker options, Set opening balance (the live "Opening balance $45,000.00 Dr" line) and Correct entry follow. Keep the one-line gloss of "normal balance". The data fields (`normalSide`, `inactive`) do not change. Report every changed text and state with the sha; the pages are built, so list the changes for frontend-lead and qa-engineer.
+
+### @ux-designer — 2026-12-11
+
+I compared the built screens at 687242a7 (frontend-211's shots, 390 and 1280 wide, light and dark) with the design at db0c8505. **Verdict: not yet. Five must-fix, all phone layout or one text.**
+
+These texts match the spec: the title, the button and menu item, "Manual journal entry", every "Normal balance Dr · …" sentence, the picker's Dr/Cr, the no-answer and not_postable notes, the footer hints, the Correct entry note and subtitle, the opening live line, the reason for #menu-opening-taken, and the trail labels. Desktop matches the drawings.
+
+1. **Must fix: phone fold.** In 05, lines 1 and 2 have an account and an amount and focus is on line 3, but both stay open. A line folds when focus leaves it (spec § Phone). A pre-filled correction folds (09), so the trigger is the blur. If the shot script fills fields without blurring them, show it with a real blur.
+2. **Must fix: the folded row overlaps.** "4250Consulting income" (09, 10): the number runs into the name. The number and the name need the 8px gap the open combo has.
+3. **Must fix: the opening dialogs' lines on phone.** "This posts one entry" and "The corrected opening balance" cut the path to "Equity › …" and "Liabilities…" (23, 41), so the reader can't tell which account each line is. The drawing stacks each line on phone: Line n and the amount, then DR/CR and the full path under them.
+4. **Must fix: Correct opening balance on phone overflows.** In 41 and 42 the dialog runs past the screen, the footer (Post correction) is off-screen, and the Posted row behind shows through the note. The header and footer stay fixed and the body scrolls, as New journal entry does at 390.
+5. **Must fix: the picker's search placeholder** reads "Search by name". The drawing and spec read "Search by name or number".
+6. May ship: Dr/Cr in the sentence and the picker shows the browser's dotted `abbr` underline in body type. The spec says mono with no underline; the picker tag is plain text with a title.
+7. May ship: the opening Balance field is left-aligned in body type. Other amounts are right-aligned mono. The pre-fill reads "13,000.00" with a comma while typing gives "13000.00"; that is fine if the page strips the comma before posting.
+8. May ship: the opening dialogs' info note has no gap after the icon and is set at body size. The drawing is 13px with an 8px gap, as the other notes.
+9. May ship: on phone, "Post opening balance" wraps to three lines (23). It is one line in the drawing; the footer buttons can share the width.
+10. May ship: the liability opening lists the Opening Balance Equity line first (23). The drawing lists the account first.
+11. May ship: on Posted at phone width, the Corrected badge sits on a line of its own, indented under the payee (07, 43). The drawing puts it after the payee text.
+12. May ship: the corrected entry's popover at phone width (12) runs past the screen bottom, and Correct entry is half cut. The opening popover (40) fits. Check that the popover scrolls within the screen.
+
+**Not captured.** Before I pass, I need #correct-inactive and #popover-inactive at 390 (new markup the Principal asked for), and a long entry of 15 or more lines at 390 after fix 1, to see the fold answer for 50 lines. #picker-inactive is text only: a unit-test assertion of its sentence is enough.
