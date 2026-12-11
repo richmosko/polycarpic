@@ -25,7 +25,7 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
           ? postManualEntry(tx, entityId, { postingDate: body.postingDate, description: body.description, lines: body.lines })
           : postOpeningBalance(tx, entityId, { accountId: body.accountId, postingDate: body.postingDate, amount: body.amount }),
       );
-      log.info('journal.manual_posted', { entity_id: entityId, kind: body.kind, line_count: body.kind === 'entry' ? body.lines.length : 2 });
+      log.info('journal.manual_posted', { entity_id: entityId, entry_kind: body.kind, line_count: body.kind === 'entry' ? body.lines.length : 2 });
       return reply(201, posted);
     } catch (e) {
       const answer = await answerJournalRefusal(e, handle, entityId);

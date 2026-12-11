@@ -20,7 +20,7 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
     const { id: entityId, entryId } = ids.data;
     try {
       const done = await withSession(handle, (tx) => correctManualEntry(tx, entityId, entryId, body));
-      log.info('journal.manual_corrected', { entity_id: entityId, kind: body.kind });
+      log.info('journal.manual_corrected', { entity_id: entityId, entry_kind: body.kind });
       return reply(201, done);
     } catch (e) {
       const answer = await answerJournalRefusal(e, handle, entityId, entryId);
