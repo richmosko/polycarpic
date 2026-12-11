@@ -10,7 +10,7 @@ labels: [ci, tooling]
 priority: P3
 pr: null
 created: 2026-12-03
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 Items moved out of POLY-184 when its scope was set (Principal, 2026-12-03): the local test harness, and the items left open. None blocks a feature. Evidence: `process/cairn/reviews/POLY-143/inventory-qa.md` and `inventory-devops.md`.
@@ -86,3 +86,7 @@ From POLY-65 (PR #216), four items. (1) The backup suite (tests/infra/vitest.bac
 ### @team-lead — 2026-12-10
 
 From POLY-210 (2026-12-10): the CI `db` job hit its 15-minute cap on PR #218 (cancelled with 152 parallel files passed, serial group not started; POLY-65's ran 14:32). The Principal raised the cap to 25 in that PR as a stopgap. Split the db battery into two parallel CI jobs (or shards) so each runs under 10 minutes, then bring the cap back down. Until then every PR's CI is bounded by this job.
+
+### @team-lead — 2026-12-11
+
+The db job split (the "same-day median" item under Left open and the comment of 2026-12-10) moved to its own issue, POLY-214, on the Principal's word (2026-12-11). The rest of this umbrella stays here.
