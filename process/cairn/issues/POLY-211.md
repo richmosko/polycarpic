@@ -103,3 +103,11 @@ So the sentences stay true of net worth, while the badge and the opening-balance
 ### @team-lead — 2026-12-11
 
 The Principal, 2026-12-11, on contra accounts: "agree with 1. and 2." to the lead's two-part recommendation. (1) This loop reads the Dr/Cr badge and the opening balance's sign from the stored `normal_side` (ruling Addendum 2, d8747ede). (2) Contra accounts are their own issue, POLY-215, to run before POLY-206. The other questions with the Principal (year-end on read, ruling Q1, Q3, Q5, the linked-account opening balance) are not decided by this answer.
+
+### @team-lead — 2026-12-11
+
+The Principal's refinements to the redrawn screens (2026-12-11, on design e8925d25):
+1. "Inactive is a big badge... and I just noticed that the text description states Inactive anyway below. So we can remove the inline badge."
+2. "The Dr / Cr badges may be better served in the same text line too. Something like: (Cr) Balance: What you owe on Car loan goes down by $407.50."
+
+For ux-designer: (1) remove the inline Inactive badge wherever a text below it already says the account is inactive; say what each of `#picker-inactive`, `#correct-inactive` and `#popover-inactive` shows afterwards, and where no text says it (the popover leg), propose the lightest form and say so. (2) Move the normal balance out of the badge into the per-line sentence, in the Principal's form or a better one that keeps its sense: the account's normal balance first, then what this line does. Give the exact string pattern for a debit-normal and a credit-normal account, going up and going down, and say how the picker options, Set opening balance (the live "Opening balance $45,000.00 Dr" line) and Correct entry follow. Keep the one-line gloss of "normal balance". The data fields (`normalSide`, `inactive`) do not change. Report every changed text and state with the sha; the pages are built, so list the changes for frontend-lead and qa-engineer.
