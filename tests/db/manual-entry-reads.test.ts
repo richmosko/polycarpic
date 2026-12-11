@@ -16,7 +16,7 @@ beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
   w = await world(db);
-  h = handAccounts(w);
+  h = await handAccounts(w);
 });
 afterAll(() => disconnect());
 
@@ -49,13 +49,9 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
     expect(rows.find((r) => r.id === h.root), 'a root').toBeUndefined();
     expect(new Set(rows.map((r) => r.class))).toEqual(new Set(['asset', 'liability', 'equity', 'income', 'expense']));
   });
-  it('takes, in the ruled order: custodial, inactive, securities, yes, kept', async () => {
+  it('takes, in the ruled order (custodial, inactive, securities, yes, kept): one row per account of the fixture (F4)', async () => {
     const by = new Map((await read()).map((r) => [r.id, r]));
-    expect(by.get(h.custodialCash)?.takes).toBe('custodial');
-    expect(by.get(h.inactive)?.takes).toBe('inactive');
-    expect(by.get(h.lots)?.takes).toBe('securities');
-    for (const id of [w.income, w.expenses, h.asset, h.liability, h.equity]) expect(by.get(id)?.takes, id).toBe('yes');
-    for (const id of [h.obe, h.cashInTransit, h.gains, h.gainsLoss]) expect(by.get(id)?.takes, id).toBe('kept');
+    for (const [id, takes] of Object.entries(h.expectTakes)) expect(by.get(id)?.takes, `${id} should be ${takes}`).toBe(takes);
   });
   it('PARITY: the `yes` set equals postableAccounts less the securities accounts (and a manual line commits on exactly them)', async () => {
     const { entryAccounts, postableAccounts } = (await import('../../packages/ledger/src/index.ts')) as any;
@@ -111,6 +107,29 @@ describe('chartTree additions: canEnter, opening, canOpen (§2.2)', () => {
   });
 });
 
+describe('unmarked fixtures beside a product opening (F5)', () => {
+  it('an unmarked 3100 entry on an account does not count as a live opening: opened() then commits; chartTree shows opening null and canOpen true before it; the unmarked entry is no ManualRow and not in manualEntryCount', async () => {
+    const x = await world(db);
+    const hx = await handAccounts(x);
+    const obe = hx.obe;
+    await asUser(x.manager, async (q) => {
+      const { rawEntry, rawLine } = await import('./helpers/manual');
+      const id = await rawEntry(q, x, null);
+      await rawLine(q, x, id, 1, hx.asset, '40.0000');
+      await rawLine(q, x, id, 2, obe, '-40.0000');
+    });
+    const { chartTree, manualEntryCount, manualEntries } = (await import('../../packages/ledger/src/index.ts')) as any;
+    const t = await asUser(x.manager, (_q, tx) => chartTree(tx, x.e));
+    const row = t.accounts.find((n: any) => n.id === hx.asset);
+    expect([row.opening, row.canOpen]).toEqual([null, true]);
+    expect(await asUser(x.manager, (_q, tx) => manualEntryCount(tx, x.e))).toBe(0);
+    expect(await asUser(x.manager, (_q, tx) => manualEntries(tx, x.e, { limit: 100 }))).toEqual([]);
+    expect(manualOf(await load(x, 'manager'))).toEqual([]);
+    await opened(x, hx.asset, '60.00');
+    expect(await asUser(x.manager, (_q, tx) => manualEntryCount(tx, x.e))).toBe(1);
+  });
+});
+
 describe('manualEntries / manualEntryCount (§2.2)', () => {
   it('live hand entries only: no reversal, nothing that has been reversed; newest date then highest number; limit and focus', async () => {
     const x = await world(db);
@@ -121,6 +140,7 @@ describe('manualEntries / manualEntryCount (§2.2)', () => {
     const { manualEntries, manualEntryCount } = (await import('../../packages/ledger/src/index.ts')) as any;
     const rows = await asUser(x.manager, (_q, tx) => manualEntries(tx, x.e, { limit: 100 }));
     expect(rows.map((r: any) => r.description)).toEqual(['b', 'a', 'c2']);
+    for (const r of rows) { expect(r).toHaveProperty('actorId'); expect(r).not.toHaveProperty('postedBy'); for (const t of r.trail) { expect(t).toHaveProperty('actorId'); expect(t).not.toHaveProperty('postedBy'); } }
     expect(rows.map((r: any) => r.entryId)).toEqual([b.entryId, a.entryId, fix.body.replacement.entryId]);
     expect(await asUser(x.manager, (_q, tx) => manualEntryCount(tx, x.e))).toBe(3);
     const one1 = await asUser(x.manager, (_q, tx) => manualEntries(tx, x.e, { limit: 1 }));
@@ -151,7 +171,7 @@ describe('the Posted list merges hand entries (§2.3)', () => {
   });
   it('an opening balance is a row with source "opening"', async () => {
     const x = await world(db);
-    const acc = handAccounts(x).asset;
+    const acc = (await handAccounts(x)).asset;
     await opened(x, acc, '12.50');
     const rows = manualOf(await load(x, 'manager'));
     expect(rows.map((m) => [m.source, m.amount])).toEqual([['opening', '12.50']]);

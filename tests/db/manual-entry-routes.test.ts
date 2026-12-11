@@ -8,7 +8,7 @@ import { must } from './helpers/pg';
 import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
 import { connect, disconnect, refusal, refused } from './helpers/web-api';
 import {
-  LONGEST_TEXT, OPENING_TEXT, asUser, rawEntry, rawLine, R, REVERSAL_TEXT, correctRoute, handAccounts, journalNumbers, line, opened, one, pair, postEntryRoute, posted, rowsOf, utcToday,
+  CORRECTED_201, LONGEST_TEXT, OPENING_TEXT, POSTED_201, Rb, asUser, rawEntry, rawLine, R, REVERSAL_TEXT, correctRoute, handAccounts, journalNumbers, line, opened, one, pair, postEntryRoute, posted, rowsOf, utcToday,
   type HandAccounts,
 } from './helpers/manual';
 
@@ -24,7 +24,7 @@ beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
   w = await world(db);
-  h = handAccounts(w);
+  h = await handAccounts(w);
 });
 afterAll(() => disconnect());
 
@@ -45,7 +45,7 @@ describe('POST …/journal-entries kind entry: the thin slice', () => {
   it('a manager posts a balanced two-line entry: 201 {entryId, journalNumber}, marker manual, debit positive, credit negative, actor the caller', async () => {
     const a = await post(body());
     expect(a.status, a.text).toBe(201);
-    expect(Object.keys(a.body).sort()).toEqual(['entryId', 'journalNumber']);
+    expect(a.body).toEqual(POSTED_201);
     expect(typeof a.body.journalNumber).toBe('string');
     expect(rowsOf(db, `SELECT source_ref, description, posting_date::text, actor_kind, actor_id FROM public.journal_entry WHERE id = '${a.body.entryId}'`))
       .toEqual([['manual', 'Boat repair', '2026-01-15', 'user', w.manager.id]]);
@@ -157,27 +157,29 @@ describe('account checks (step 5): the first failing line wins, and nothing is u
   const cases = (): [string, string, string][] => [
     ['a custodial account', h.custodialCash, 'not_postable'], ['3100', h.obe, 'not_postable'], ['Cash in Transit', h.cashInTransit, 'not_postable'],
     ['4100', h.gains, 'not_postable'], ['a root', h.root, 'not_postable'], ['an account under 1300', h.lots, 'not_postable'],
-    ['an inactive account', h.inactive, 'inactive_account'],
+    ['an inactive account', h.inactive, 'inactive_account'], ['a custodial card liability', h.cardLiability, 'not_postable'],
+    ['a nature parent (1100)', h.natureParent, 'not_postable'], ['7990', h.legacy7990, 'not_postable'], ['an untagged category', h.untagged, 'not_postable'],
+    ['an account under 1200', h.fixedIncomeChild, 'not_postable'],
   ];
   // Mutants: the line number missing or 0-based; extra keys in the body (account id, number, name); inactive answered as not_postable.
-  it.each([0, 1, 2, 3, 4, 5, 6])('case %i: on line 2 it is 422 {code, line: 2} and nothing else, nothing written', async (i) => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])('case %i: on line 2 it is 422 {code, line: 2} and nothing else, nothing written', async (i) => {
     const [name, account, code] = cases()[i]!;
     const before = journalNumbers(db, w.e);
     const a = await post(body([line(w.expenses, 'debit', '1.00'), line(account, 'credit', '1.00')]));
-    expect([name, a.status, a.body]).toEqual([name, 422, { code, line: 2 }]);
+    expect([name, { status: a.status, body: a.body }]).toEqual([name, code === 'inactive_account' ? Rb.inactive(2) : Rb.notPostable(2)]);
     expect(journalNumbers(db, w.e)).toEqual(before);
   });
   it('an inactive account before a not-postable one: line order wins, and inactive is checked first for the same line', async () => {
     const a = await post(body([line(h.inactive, 'debit', '1.00'), line(h.obe, 'credit', '1.00')]));
-    expect(a.body).toEqual({ code: 'inactive_account', line: 1 });
+    expect(a.body).toEqual(Rb.inactive(1).body);
     const b = await post(body([line(w.expenses, 'debit', '1.00'), line(h.obe, 'credit', '1.00'), line(h.inactive, 'credit', '1.00')]));
-    expect(b.body).toEqual({ code: 'not_postable', line: 2 });
+    expect(b.body).toEqual(Rb.notPostable(2).body);
   });
   it('an account of another entity and an unknown id are not_postable at their line, byte for byte alike (SC8)', async () => {
     const other = await world(db);
     const a = await post(body([line(w.expenses, 'debit', '1.00'), line(other.expenses, 'credit', '1.00')]));
     const b = await post(body([line(w.expenses, 'debit', '1.00'), line('00000000-0000-4000-8000-00000000beef', 'credit', '1.00')]));
-    expect(a.body).toEqual({ code: 'not_postable', line: 2 });
+    expect(a.body).toEqual(Rb.notPostable(2).body);
     expect(a.text).toBe(b.text);
   });
   it('every account kind the hand predicate admits posts: income, expense, asset, liability, equity, Suspense', async () => {
@@ -224,7 +226,7 @@ describe('Set opening balance (kind opening)', () => {
     const a = acctOf('1502', 'Skiff', 'asset', 'debit');
     const first = await post(opening(a));
     const second = await post(opening(a, '1.00'));
-    expect([second.status, second.body]).toEqual([409, { code: 'opening_exists', journalNumber: first.body.journalNumber }]);
+    expect({ status: second.status, body: second.body }).toEqual(Rb.openingExists(first.body.journalNumber));
   });
   it('two concurrent openings on one account: one 201 and one 409 opening_exists', async () => {
     const a = acctOf('1503', 'Dinghy', 'asset', 'debit');
@@ -248,7 +250,7 @@ describe('Set opening balance (kind opening)', () => {
     expect(live).toBe(1);
     const again = await post(opening(a, '3.00'));
     expect(again.status).toBe(409);
-    expect(again.body).toEqual({ code: 'opening_exists', journalNumber: c.body.replacement.journalNumber });
+    expect(again.body).toEqual(Rb.openingExists(c.body.replacement.journalNumber).body);
   });
 });
 
@@ -257,6 +259,7 @@ describe('POST …/journal-entries/{entryId}/correct', () => {
     const orig = await posted(w, pair(w.expenses, w.income, '10.00'), { description: 'first try' });
     const c = await correctRoute(w, w.manager, orig.entryId, body(pair(w.expenses, w.income, '12.00'), { description: 'second try', postingDate: '2026-02-01' }));
     expect(c.status, c.text).toBe(201);
+    expect(c.body).toEqual(CORRECTED_201);
     expect(Number(c.body.reversal.journalNumber)).toBe(Number(orig.journalNumber) + 1);
     expect(Number(c.body.replacement.journalNumber)).toBe(Number(orig.journalNumber) + 2);
     expect(rowsOf(db, `SELECT description, posting_date::text, coalesce(source_ref, ''), reverses_entry_id = '${orig.entryId}' FROM public.journal_entry WHERE id = '${c.body.reversal.entryId}'`))
@@ -268,11 +271,7 @@ describe('POST …/journal-entries/{entryId}/correct', () => {
     const orig = await posted(w, pair(w.expenses, w.income));
     await correctRoute(w, w.owner, orig.entryId, body());
     const again = await correctRoute(w, w.manager, orig.entryId, body());
-    expect(again.status).toBe(409);
-    expect(Object.keys(again.body).sort()).toEqual(['at', 'by', 'code']);
-    expect(again.body.code).toBe('already_corrected');
-    expect(again.body.by).toEqual({ kind: 'member', name: w.owner.name });
-    expect(again.body.at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    expect({ status: again.status, body: again.body }).toEqual(Rb.alreadyCorrected({ kind: 'member', name: w.owner.name }, expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)));
   });
   it('two concurrent corrects: one 201 and one 409 already_corrected (the 23505 path), one reversal written', async () => {
     const orig = await posted(w, pair(w.expenses, w.income));
@@ -288,7 +287,7 @@ describe('POST …/journal-entries/{entryId}/correct', () => {
     must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${acc}'`, db);
     const before = journalNumbers(db, w.e);
     const c = await correctRoute(w, w.manager, orig.entryId, body(pair(acc, w.income)));
-    expect(c.body).toEqual({ code: 'inactive_account', line: 1 });
+    expect(c.body).toEqual(Rb.inactive(1).body);
     expect(journalNumbers(db, w.e), 'both post or neither').toEqual(before);
   });
   it('a body that fails the shape is 400 invalid and leaves the original uncorrected', async () => {

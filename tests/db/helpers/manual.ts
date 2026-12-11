@@ -21,7 +21,7 @@ import { expect } from 'vitest';
 import { api, type Answer } from './web-api';
 import { acct } from './chart';
 import { must } from './sql';
-import { asUser, one, rowsOf, type Q, type User, type World } from './posting';
+import { asUser, custodialOf, one, rowsOf, type Q, type User, type World } from './posting';
 
 // ------------------------------------------------------------------ DTOs (ruling §2.2, §2.3)
 export type Side = 'debit' | 'credit';
@@ -53,6 +53,12 @@ export type ManualRow = {
   trail: TrailEntry[];
   corrected: boolean;
 };
+/** The LEDGER's own read (§2.2): actorId, never postedBy. Only @poly/posting turns actorId into postedBy; a viewer's page data holds neither (SC10). */
+export type LedgerTrailEntry = { journalNumber: string; role: 'original' | 'reversal'; postingDate: string; actorId: string; postedAt: string; lines: TrailLine[] };
+export type LedgerManualEntry = {
+  entryId: string; journalNumber: string; postingDate: string; description: string; source: 'entry' | 'opening';
+  amount: string; currency: string; actorId: string; postedAt: string; lines: TrailLine[]; trail: LedgerTrailEntry[];
+};
 export type CorrectBody =
   | { kind: 'entry'; postingDate: string; description: string; lines: ManualLine[] }
   | { kind: 'opening'; postingDate: string; amount: string };
@@ -63,7 +69,7 @@ export type PostBody =
 export const MANUAL_MAX_LINES = 50;
 export const LONGEST_TEXT = 500;
 
-// ------------------------------------------------------------------ exact texts (ruling §3 and Addendum 1; each raise is 23514)
+// ------------------------------------------------------------------ exact texts (ruling §3 and Addendum 1; each raise is 23514 except CHAINED)
 export const T = {
   S1: (e: string) => `journal entry ${e} does not keep the source of the entry it replaces`,
   R1: (e: string) => `journal entry ${e} replaces an entry that is not reversed`,
@@ -74,6 +80,7 @@ export const T = {
   O2: (account: string) => `ledger account ${account} already has an opening balance`,
   L0: (e: string) => `journal entry ${e} is a reversal and carries a hand-entry marker`,
   L1: (e: string, original: string) => `journal entry ${e} does not mirror ${original}`,
+  /** SQLSTATE 42501, not 23514 (0042). */
   CHAINED: (e: string) => `journal entry ${e} is chained`,
 } as const;
 /** 0053's functions, triggers and the texts its prosrc must carry (ruling §3, Addendum 1 SC1/SC3). */
@@ -102,6 +109,17 @@ export const R = {
   futureDate: { status: 422, body: { code: 'future_date' } },
   notCorrectable: { status: 422, body: { code: 'not_correctable' } },
 } as const;
+/** Answers that carry more than {code} (SC8, F1). Compare bodies whole with toEqual. */
+export const Rb = {
+  inactive: (line: number) => ({ status: 422, body: { code: 'inactive_account', line } }),
+  notPostable: (line: number) => ({ status: 422, body: { code: 'not_postable', line } }),
+  openingExists: (journalNumber: string) => ({ status: 409, body: { code: 'opening_exists', journalNumber } }),
+  alreadyCorrected: (by: PostedBy, at: string) => ({ status: 409, body: { code: 'already_corrected', by, at } }),
+  alreadyCorrectedBare: { status: 409, body: { code: 'already_corrected' } },
+} as const;
+const idsOf = { entryId: expect.any(String), journalNumber: expect.any(String) };
+export const POSTED_201 = idsOf;
+export const CORRECTED_201 = { reversal: idsOf, replacement: idsOf };
 export const REVERSAL_TEXT = (journalNumber: string): string => `Reversal of JE-${journalNumber.padStart(6, '0')}`;
 export const OPENING_TEXT = (accountName: string): string => `Opening balance · ${accountName}`;
 
@@ -120,58 +138,59 @@ export const pair = (debit: string, credit: string, amount = '10.00'): ManualLin
 export async function posted(w: World, lines: ManualLine[], o: { date?: string; description?: string; user?: User } = {}): Promise<{ entryId: string; journalNumber: string }> {
   const r = await postEntryRoute(w, o.user ?? w.manager, { kind: 'entry', postingDate: o.date ?? '2026-01-15', description: o.description ?? 'qa entry', lines });
   expect(r.status, r.text).toBe(201);
+  expect(r.body).toEqual(POSTED_201);
   return r.body;
 }
 export async function opened(w: World, accountId: string, amount = '100.00', date = '2026-01-01', user?: User): Promise<{ entryId: string; journalNumber: string }> {
   const r = await postEntryRoute(w, user ?? w.manager, { kind: 'opening', accountId, postingDate: date, amount });
   expect(r.status, r.text).toBe(201);
+  expect(r.body).toEqual(POSTED_201);
   return r.body;
 }
 
 // ------------------------------------------------------------------ accounts a hand line may or may not use (a world's chart)
-/** `ok` takes hand lines. Every other account is refused with not_postable, and `inactive` with inactive_account. */
+/** `ok` takes hand lines. Every other account is refused with not_postable, and `inactive` with inactive_account. `expectTakes` is the entryAccounts row for each (F4). */
 export type HandAccounts = {
   ok: [string, string];
-  asset: string;
-  liability: string;
-  equity: string;
-  custodialCash: string;
-  obe: string;
-  cashInTransit: string;
-  gains: string;
-  gainsLoss: string;
-  root: string;
-  lots: string;
-  inactive: string;
+  asset: string; liability: string; equity: string; suspense: string;
+  custodialCash: string; cardLiability: string; obe: string; cashInTransit: string; gains: string; gainsLoss: string; root: string;
+  lots: string; fixedIncomeChild: string; legacy7990: string; natureParent: string; untagged: string; inactive: string;
+  expectTakes: Record<string, 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept'>;
 };
-/** Superuser fixture: an asset, liability and equity account under their groups, an inactive account, and an account under 1300 (lots). */
-export function handAccounts(w: World): HandAccounts {
-  const mk = (parentKey: string, number: string, name: string, cls: string, side: string, nature = ''): string =>
-    one(
+/** Fixture (superuser rows, plus a custodial card through the product route): the accounts a wrong predicate would mishandle (SC4.2, F4). */
+export async function handAccounts(w: World): Promise<HandAccounts> {
+  const mk = (parentKey: string, number: string, name: string, cls: string, side: string, extra: Record<string, string> = {}): string => {
+    const cols = Object.keys(extra);
+    return one(
       w.db,
-      `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id${nature ? ', nature_class' : ''})
-       SELECT entity_id, '${number}', '${name}', '${cls}', '${side}', 'USD', id${nature ? `, '${nature}'` : ''} FROM public.ledger_account
+      `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id${cols.map((c) => ', ' + c).join('')})
+       SELECT entity_id, '${number}', '${name}', '${cls}', '${side}', 'USD', id${cols.map((c) => `, '${extra[c]}'`).join('')} FROM public.ledger_account
         WHERE entity_id = '${w.e}' AND system_key = '${parentKey}' RETURNING id`,
     );
+  };
   const asset = mk('assets', '1450', 'Boat', 'asset', 'debit');
   const liability = mk('liabilities', '2450', 'Boat loan', 'liability', 'credit');
   const equity = mk('equity', '3450', 'Partner capital', 'equity', 'credit');
-  const lots = mk('marketable', '1350', 'Brokerage lots', 'asset', 'debit', 'marketable');
+  const lots = mk('marketable', '1350', 'Brokerage lots', 'asset', 'debit', { nature_class: 'marketable' });
+  const fixedIncomeChild = mk('fixed_income', '1250', 'Treasury ladder', 'asset', 'debit', { nature_class: 'fixed_income' });
   const inactive = mk('assets', '1460', 'Closed safe', 'asset', 'debit');
   must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${inactive}'`, w.db);
+  const legacy7990 = mk('living_expense', '7990', 'Uncategorized expenses', 'expense', 'debit', { system_key: 'legacy_expenses' });
+  const untagged = mk('living_expense', '7950', 'Untagged', 'expense', 'debit');
+  const card = await custodialOf(w.db, w.e, w.owner.handle, 'credit_card', `QA Card ${Math.random().toString(36).slice(2, 6)}`);
+  const g = (k: string) => acct(w.db, w.e, k).id;
+  const out = {
+    ok: [w.income, w.expenses] as [string, string], asset, liability, equity, suspense: g('suspense'),
+    custodialCash: w.cash, cardLiability: card.account!, obe: g('opening_balance_equity'), cashInTransit: g('cash_in_transit'),
+    gains: g('st_gain'), gainsLoss: g('lt_gain'), root: g('assets'), lots, fixedIncomeChild, legacy7990, natureParent: g('cash'), untagged, inactive,
+  };
   return {
-    ok: [w.income, w.expenses],
-    asset,
-    liability,
-    equity,
-    custodialCash: w.cash,
-    obe: acct(w.db, w.e, 'opening_balance_equity').id,
-    cashInTransit: acct(w.db, w.e, 'cash_in_transit').id,
-    gains: acct(w.db, w.e, 'st_gain').id,
-    gainsLoss: acct(w.db, w.e, 'lt_gain').id,
-    root: acct(w.db, w.e, 'assets').id,
-    lots,
-    inactive,
+    ...out,
+    expectTakes: {
+      [w.income]: 'yes', [w.expenses]: 'yes', [asset]: 'yes', [liability]: 'yes', [equity]: 'yes', [out.suspense]: 'yes',
+      [out.custodialCash]: 'custodial', [out.cardLiability]: 'custodial', [inactive]: 'inactive', [lots]: 'securities', [fixedIncomeChild]: 'securities',
+      [out.obe]: 'kept', [out.cashInTransit]: 'kept', [out.gains]: 'kept', [out.gainsLoss]: 'kept', [legacy7990]: 'kept', [out.natureParent]: 'kept', [untagged]: 'kept',
+    },
   };
 }
 
@@ -179,11 +198,11 @@ export function handAccounts(w: World): HandAccounts {
 export { asUser, one, rowsOf };
 export type { Q };
 /** An entry inserted by raw SQL inside `asUser`; `marker` is the source_ref. Returns its id. */
-export async function rawEntry(q: Q, w: World, marker: string | null, o: { date?: string; replaces?: string; reverses?: string; description?: string } = {}): Promise<string> {
+export async function rawEntry(q: Q, w: World, marker: string | null, o: { date?: string | { utcPlus: number }; replaces?: string; reverses?: string; description?: string } = {}): Promise<string> {
   return (
     await q(
-      `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref, replaces_entry_id, reverses_entry_id) VALUES ($1, $2::date, $3, $4, $5, $6) RETURNING id`,
-      [w.e, o.date ?? '2026-01-15', o.description ?? 'qa raw', marker, o.replaces ?? null, o.reverses ?? null],
+      `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref, replaces_entry_id, reverses_entry_id) VALUES ($1, ${typeof o.date === 'object' ? `(statement_timestamp() AT TIME ZONE 'UTC')::date + ${Math.trunc(o.date.utcPlus)}` : '$2::date'}, $3, $4, $5, $6) RETURNING id`,
+      [w.e, typeof o.date === 'object' ? null : (o.date ?? '2026-01-15'), o.description ?? 'qa raw', marker, o.replaces ?? null, o.reverses ?? null],
     )
   )[0].id as string;
 }
@@ -192,6 +211,17 @@ export async function rawLine(q: Q, w: World, entry: string, n: number, accountI
     `INSERT INTO public.journal_line (entry_id, entity_id, line_no, account_id, currency, native_amount, base_amount, fx_rate) VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8::numeric)`,
     [entry, w.e, n, accountId, o.currency ?? 'USD', amount, o.base ?? amount, o.fx ?? null],
   );
+}
+/** Where a refusal came from (F6): 'insert' = a statement inside `fn` was refused; 'commit' = every statement passed and the commit was. */
+export async function refusedAt(u: User, fn: (q: Q) => Promise<unknown>): Promise<{ stage: 'insert' | 'commit'; code: string; message: string }> {
+  let reached = false;
+  try {
+    await asUser(u, async (q) => { await fn(q); reached = true; });
+  } catch (e: any) {
+    const x = e?.code ? e : (e?.cause ?? e);
+    return { stage: reached ? 'commit' : 'insert', code: String(x.code ?? ''), message: String(x.message ?? e) };
+  }
+  throw new Error('expected a refusal, but the statement and commit succeeded');
 }
 export const bodyOf = (db: string, fn: string): string => one(db, `SELECT prosrc FROM pg_proc WHERE oid = '${fn}'::regprocedure`);
 export const journalNumbers = (db: string, e: string): string[] =>

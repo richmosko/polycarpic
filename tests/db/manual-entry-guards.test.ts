@@ -12,7 +12,7 @@ import { must } from './helpers/pg';
 import { connect, disconnect } from './helpers/web-api';
 import { openSuper } from './helpers/ledger';
 import { world, type World } from './helpers/posting';
-import { MANUAL_FUNCTIONS, MANUAL_TRIGGERS, PROSRC_FRAGMENTS, T, asUser, bodyOf, handAccounts, one, rawEntry, rawLine, rowsOf, utcToday, type HandAccounts, type Q } from './helpers/manual';
+import { MANUAL_FUNCTIONS, MANUAL_TRIGGERS, PROSRC_FRAGMENTS, T, asUser, bodyOf, handAccounts, one, rawEntry, rawLine, refusedAt, rowsOf, type HandAccounts, type Q } from './helpers/manual';
 
 let db: string;
 let w: World;
@@ -21,17 +21,21 @@ beforeAll(async () => {
   db = cloneMigrated();
   connect(db);
   w = await world(db);
-  h = handAccounts(w);
+  h = await handAccounts(w);
+  OFF = [h.custodialCash, h.cardLiability, h.obe, h.cashInTransit, h.gains, h.gainsLoss, h.root, h.natureParent, h.legacy7990, h.untagged, h.lots, h.fixedIncomeChild];
 });
 afterAll(() => disconnect());
 
 type Fail = { code: string; message: string };
+/** Every account a hand line must be refused on (SC4.2, F4): custodial cash and card, 3100, Cash in Transit, 4100, 4200, a root, a nature parent, 7990, an untagged category, under 1200 and 1300. */
+let OFF: string[] = [];
 const fail = async (p: Promise<unknown>): Promise<Fail> => {
   try { await p; } catch (e: any) { const x = e?.code ? e : (e?.cause ?? e); return { code: String(x.code ?? ''), message: String(x.message ?? e) }; }
   throw new Error('expected a refusal, but the statement and commit succeeded');
 };
 const as = <T>(fn: (q: Q) => Promise<T>) => asUser(w.manager, (q) => fn(q));
 const refuse = (fn: (q: Q) => Promise<unknown>) => fail(as(fn));
+const at = (fn: (q: Q) => Promise<unknown>) => refusedAt(w.manager, fn);
 const D = '10.0000';
 const NEG = '-10.0000';
 /** A committed manual entry on two ok accounts: lines [expenses +10, income -10]. */
@@ -79,8 +83,7 @@ const superLine = (q: (t: string, v?: unknown[]) => Promise<any[]>, entry: strin
 
 describe('positive: the guards admit what the product writes', () => {
   it('a manual entry on every account kind a hand may use commits (income, expense, asset, liability, equity, Suspense)', async () => {
-    const susp = one(db, `SELECT id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'suspense'`);
-    for (const a of [w.income, w.expenses, h.asset, h.liability, h.equity, susp]) {
+    for (const a of [w.income, w.expenses, h.asset, h.liability, h.equity, h.suspense]) {
       const id = await as(async (q) => {
         const e = await rawEntry(q, w, 'manual');
         await rawLine(q, w, e, 1, a, D);
@@ -93,7 +96,7 @@ describe('positive: the guards admit what the product writes', () => {
   it('an opening balance commits on an asset (debit) and on a liability (credit), and dated today+1 (UTC) commits', async () => {
     await opening(h.asset);
     await as(async (q) => {
-      const id = await rawEntry(q, w, 'opening', { date: utcToday(db, 1) });
+      const id = await rawEntry(q, w, 'opening', { date: { utcPlus: 1 } });
       await rawLine(q, w, id, 1, h.obe, D);
       await rawLine(q, w, id, 2, h.liability, NEG);
     });
@@ -122,7 +125,7 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
     return { f, id };
   };
   it('M1: a custodial cash account, 3100, Cash in Transit, 4100, 4200, a root and an account under 1300 each refuse with the P1 text (F1, F2, F3)', async () => {
-    for (const a of [h.custodialCash, h.obe, h.cashInTransit, h.gains, h.gainsLoss, h.root, h.lots]) {
+    for (const a of OFF) {
       const { f, id } = await commitRefusal(async (q) => {
         const e = await superEntry(q, 'manual');
         await superLine(q, e, 1, a, D);
@@ -189,6 +192,17 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
       expect([name, f?.code, f?.message]).toEqual([name, '23514', T.O1(id)]);
     }
   });
+  it('L0 (entry-level backstop): a reversal marked manual, with its mirror lines, refuses at commit with the L0 text (B4)', async () => {
+    const orig = await committed();
+    let rev = '';
+    const f = await alone(['_13'], async (q) => {
+      rev = (await q(`INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref, reverses_entry_id) VALUES ($1, '2026-01-15', 'qa', 'manual', $2) RETURNING id`, [w.e, orig]))[0].id;
+      await superLine(q, rev, 1, w.expenses, NEG);
+      await superLine(q, rev, 2, w.income, D);
+      await q('SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE');
+    });
+    expect([f?.code, f?.message]).toEqual(['23514', T.L0(rev)]);
+  });
   it('O1 at once: an opening fired early over no lines is refused with the O1 text', async () => {
     const f = await alone([], async (q) => {
       await superEntry(q, 'opening');
@@ -201,12 +215,13 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
     const acct = (await as(async (q) => (await q(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
       SELECT entity_id, '1470', 'Gold', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = $1 AND system_key = 'assets' RETURNING id`, [w.e]))[0].id)) as string;
     await opening(acct);
-    const f = await refuse(async (q) => {
+    const f = await at(async (q) => {
       const id = await rawEntry(q, w, 'opening');
       await rawLine(q, w, id, 1, acct, '5.0000');
       await rawLine(q, w, id, 2, h.obe, '-5.0000');
     });
     expect([f.code, f.message]).toEqual(['23514', T.O2(acct)]);
+    expect(f.stage, 'where the refusal came from').toBe('commit');
   });
   it('O2 after a correction: opening, then reversal + opening replacement in one transaction commits; a NEW opening on the account is then refused (F4)', async () => {
     const acct = (await as(async (q) => (await q(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
@@ -218,12 +233,13 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
       await rawLine(q, w, r, 1, acct, '70.0000');
       await rawLine(q, w, r, 2, h.obe, '-70.0000');
     });
-    const f = await refuse(async (q) => {
+    const f = await at(async (q) => {
       const id = await rawEntry(q, w, 'opening');
       await rawLine(q, w, id, 1, acct, '1.0000');
       await rawLine(q, w, id, 2, h.obe, '-1.0000');
     });
     expect([f.code, f.message]).toEqual(['23514', T.O2(acct)]);
+    expect(f.stage, 'where the refusal came from').toBe('commit');
   });
   it('O2 race: two connections, one account; the second\'s entry insert waits on the counter lock and its commit is then refused', async () => {
     const acct = (await as(async (q) => (await q(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
@@ -281,7 +297,7 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
     return f;
   };
   it('L3: every account off the hand predicate is refused at its line with the M1 text; a good account admits (F1, F2, F7)', async () => {
-    for (const a of [h.custodialCash, h.obe, h.cashInTransit, h.gains, h.gainsLoss, h.root, h.lots, h.inactive]) {
+    for (const a of [...OFF, h.inactive]) {
       const f = await lineRefusal(async (q) => { const e = await superEntry(q, 'manual'); await superLine(q, e, 1, a, D); });
       expect([f?.code, f?.message], a).toEqual(['23514', T.M1(a)]);
     }
@@ -331,7 +347,7 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
     const cases: [string, string, string | null][] = [['unmarked of manual', man, null], ['manual of unmarked', plain, 'manual'], ['manual of opening', open, 'manual']];
     for (const [name, orig, marker] of cases) {
       let id = '';
-      const f = await refuse(async (q) => {
+      const f = await at(async (q) => {
         await reverse(q, orig);
         id = await rawEntry(q, w, marker, { replaces: orig });
         if (marker === 'manual' && orig === open) { await rawLine(q, w, id, 1, w.expenses, D); await rawLine(q, w, id, 2, w.income, NEG); }
@@ -343,13 +359,14 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
   it('R1: a manual replacement with no reversal is refused at commit, and with _45 fired early before the reversal it still is', async () => {
     const orig = await committed();
     let id = '';
-    const f = await refuse(async (q) => {
+    const f = await at(async (q) => {
       id = await rawEntry(q, w, 'manual', { replaces: orig });
       await rawLine(q, w, id, 1, w.expenses, D);
       await rawLine(q, w, id, 2, w.income, NEG);
     });
     expect([f.code, f.message]).toEqual(['23514', T.R1(id)]);
-    const g = await refuse(async (q) => {
+    expect(f.stage, 'where the refusal came from').toBe('commit');
+    const g = await at(async (q) => {
       id = await rawEntry(q, w, 'manual', { replaces: orig });
       await rawLine(q, w, id, 1, w.expenses, D);
       await rawLine(q, w, id, 2, w.income, NEG);
@@ -357,29 +374,32 @@ describe('journal_line_13_manual alone (the entry check dropped): each refusal c
       await reverse(q, orig);
     });
     expect([g.code, g.message]).toEqual(['23514', T.R1(id)]);
+    expect(g.stage, 'where the refusal came from').toBe('commit');
   });
 });
 
 describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () => {
   it('SC1: manual entry, _45 fired early, then a custodial/3100 pair: the first line is refused with the M1 text; the same with a EUR line gives the C1 text (F7)', async () => {
     let id = '';
-    const f = await refuse(async (q) => {
+    const f = await at(async (q) => {
       id = await rawEntry(q, w, 'manual');
       await q('SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE');
       await rawLine(q, w, id, 1, h.custodialCash, D);
       await rawLine(q, w, id, 2, h.obe, NEG);
     });
     expect([f.code, f.message]).toEqual(['23514', T.M1(h.custodialCash)]);
-    const g = await refuse(async (q) => {
+    expect(f.stage, 'where the refusal came from').toBe('insert');
+    const g = await at(async (q) => {
       id = await rawEntry(q, w, 'manual');
       await q('SET CONSTRAINTS public.journal_entry_45_manual IMMEDIATE');
       await rawLine(q, w, id, 1, w.expenses, D, { currency: 'EUR' });
     });
     expect([g.code, g.message]).toEqual(['23514', T.C1(id)]);
+    expect(g.stage, 'where the refusal came from').toBe('insert');
   });
   it('SC1: an opening with two valid lines fired early takes no third line (L4 text) (F8)', async () => {
     let id = '';
-    const f = await refuse(async (q) => {
+    const f = await at(async (q) => {
       id = await rawEntry(q, w, 'opening');
       await rawLine(q, w, id, 1, h.asset, '100.0000');
       await rawLine(q, w, id, 2, h.obe, '-100.0000');
@@ -387,21 +407,24 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
       await rawLine(q, w, id, 3, h.asset, '5.0000');
     });
     expect([f.code, f.message]).toEqual(['23514', T.O1(id)]);
+    expect(f.stage, 'where the refusal came from').toBe('insert');
   });
   it('SC1 order under ALL IMMEDIATE: a bad line is refused by _13 with the M1 text; a good line by the chain guard with "is chained" (42501)', async () => {
     let id = '';
-    const bad = await refuse(async (q) => {
+    const bad = await at(async (q) => {
       id = await rawEntry(q, w, 'manual');
       await q('SET CONSTRAINTS ALL IMMEDIATE');
       await rawLine(q, w, id, 1, h.custodialCash, D);
     });
     expect([bad.code, bad.message]).toEqual(['23514', T.M1(h.custodialCash)]);
-    const good = await refuse(async (q) => {
+    expect(bad.stage, 'where the refusal came from').toBe('insert');
+    const good = await at(async (q) => {
       id = await rawEntry(q, w, 'manual');
       await q('SET CONSTRAINTS ALL IMMEDIATE');
       await rawLine(q, w, id, 1, w.expenses, D);
     });
-    expect([good.code, good.message]).toEqual(['42501', T.CHAINED(id)]);
+    expect([good.code, good.message], 'the chain guard is 42501, not 23514').toEqual(['42501', T.CHAINED(id)]);
+    expect(good.stage, 'where the refusal came from').toBe('insert');
   });
   it('SC1: an early fire inside a rolled-back savepoint un-marks the check; with the line guard gone the bad pair is still refused at commit', async () => {
     let atCommit = false;
@@ -421,12 +444,13 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
   it('SC2: a reversal of a manual entry with its mirror lines, _30 fired early, then a custodial pair: the first extra line is refused with the L1 text (F9)', async () => {
     const orig = await committed();
     let rev = '';
-    const f = await refuse(async (q) => {
+    const f = await at(async (q) => {
       rev = await reverse(q, orig);
       await q('SET CONSTRAINTS public.journal_entry_30_mirror IMMEDIATE');
       await rawLine(q, w, rev, 3, h.custodialCash, D);
     });
     expect([f.code, f.message]).toEqual(['23514', T.L1(rev, orig)]);
+    expect(f.stage, 'where the refusal came from').toBe('insert');
   });
   it('SC2 positive: the reversal with exactly its mirror lines commits', async () => {
     const orig = await committed();
