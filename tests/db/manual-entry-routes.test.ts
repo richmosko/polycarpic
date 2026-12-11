@@ -132,6 +132,7 @@ describe('bounds and shape', () => {
     ['a control character', () => ({ description: 'a\u0007b' })],
     ['a bidi override', () => ({ description: 'a\u202eb' })],
     ['500 x U+0958 (grows under NFC) (SC9)', () => ({ description: '\u0958'.repeat(LONGEST_TEXT) })],
+    ['an empty memo (the page sends null, never "")', () => ({ lines: [line(w.expenses, 'debit', '1.00', ''), line(w.income, 'credit', '1.00')] })],
     ['a memo of 501', () => ({ lines: [line(w.expenses, 'debit', '1.00', 'm'.repeat(501)), line(w.income, 'credit', '1.00')] })],
     ['an amount of 0.00', () => ({ lines: pair(w.expenses, w.income, '0.00') })],
     ['an amount of three decimals', () => ({ lines: pair(w.expenses, w.income, '1.005') })],

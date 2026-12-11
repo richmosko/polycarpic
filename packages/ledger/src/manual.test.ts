@@ -30,6 +30,7 @@ describe('postManualEntry shape (step 1)', () => {
     ['a control character', { description: 'a\u0000b' }, 'bad_text'],
     ['a bidi control', { description: 'a⁧b' }, 'bad_text'],
     ['500 x U+0958 (NFC grows it)', { description: 'क़'.repeat(500) }, 'bad_text'],
+    ['an empty memo (null is the empty memo)', { lines: [L(A, 'debit', '1.00', ''), L(B, 'credit', '1.00')] }, 'bad_text'],
     ['a memo of 501', { lines: [L(A, 'debit', '1.00', 'm'.repeat(501)), L(B, 'credit', '1.00')] }, 'bad_text'],
   ])('%s is refused with %s before the database', async (_n, patch, c) => {
     expect(await code(post(patch))).toBe(c);

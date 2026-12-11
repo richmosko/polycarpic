@@ -53,6 +53,14 @@ describe('entryAccounts (§2.2): every non-root account with its class and why i
     const by = new Map((await read()).map((r) => [r.id, r]));
     for (const [id, takes] of Object.entries(h.expectTakes)) expect(by.get(id)?.takes, `${id} should be ${takes}`).toBe(takes);
   });
+  it('normalSide equals the stored column for every account (raw, as superuser), on entryAccounts and on chartTree rows (Addendum 2 test 1)', async () => {
+    const raw = new Map(rowsOf(db, `SELECT id, normal_side FROM public.ledger_account WHERE entity_id = '${w.e}'`).map((r) => [r[0]!, r[1]!]));
+    const { chartTree } = (await import('../../packages/ledger/src/index.ts')) as any;
+    const tree = await asUser(w.manager, (_q, tx) => chartTree(tx, w.e));
+    for (const r of await read()) expect(r.normalSide, `entryAccounts ${r.id}`).toBe(raw.get(r.id));
+    for (const r of tree.accounts) expect(r.normalSide, `chartTree ${r.id}`).toBe(raw.get(r.id));
+    expect(raw.size).toBeGreaterThan(10);
+  });
   it('PARITY: the `yes` set equals postableAccounts less the securities accounts (and a manual line commits on exactly them)', async () => {
     const { entryAccounts, postableAccounts } = (await import('../../packages/ledger/src/index.ts')) as any;
     const [yes, postable] = await asUser(w.manager, async (_q, tx) => [
@@ -151,6 +159,25 @@ describe('manualEntries / manualEntryCount (§2.2)', () => {
     expect(reversedFocus.map((r: any) => r.description), 'a reversed entry is not live: focus adds nothing').toEqual(['b']);
     const trail = rows[2].trail;
     expect(trail.map((t: any) => [t.role, t.journalNumber])).toEqual([['reversal', fix.body.reversal.journalNumber], ['original', c.journalNumber]]);
+  });
+});
+
+describe('lines carry normalSide and inactive (Addendum 2)', () => {
+  it('a leg on an account made inactive after posting reads inactive: true (manager and viewer), every line carries normalSide equal to the column', async () => {
+    const x = await world(db);
+    const hx = await handAccounts(x);
+    const acc = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT entity_id, '1530', 'Loft', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${x.e}' AND system_key = 'assets' RETURNING id`);
+    await posted(x, pair(acc, x.income));
+    must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${acc}'`, db);
+    for (const who of ['manager', 'viewer'] as const) {
+      const rows = manualOf(await load(x, who));
+      const lines = rows.flatMap((m) => m.lines);
+      expect(lines.find((l) => l.accountId === acc)?.inactive, who).toBe(true);
+      expect(lines.find((l) => l.accountId === x.income)?.inactive, who).toBe(false);
+      for (const l of lines) expect(l.normalSide).toBe(l.accountId === acc ? 'debit' : 'credit');
+    }
+    void hx;
   });
 });
 

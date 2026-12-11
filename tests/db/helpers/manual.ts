@@ -18,6 +18,9 @@
 // (Q1's pinned limit), so every existing fixture that posts an opening balance on a bank or card account without a marker keeps working
 // unchanged. No existing fixture changes.
 import { expect } from 'vitest';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { pgmod } from './second-step';
+import { server } from './pg';
 import { api, type Answer } from './web-api';
 import { acct } from './chart';
 import { must } from './sql';
@@ -32,10 +35,13 @@ export type EntryAccount = {
   name: string;
   path: string;
   class: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
+  /** Addendum 2: read from ledger_account.normal_side, never from class. */
+  normalSide: 'debit' | 'credit';
   takes: 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept';
 };
 export type PostedBy = { kind: 'member'; name: string } | { kind: 'former' } | { kind: 'manager' };
-export type TrailLine = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string };
+/** Addendum 2: normalSide (the column) and inactive (inactive_at IS NOT NULL at read time) on every line, a viewer's too. */
+export type TrailLine = { accountId: string; side: Side; amount: string; memo: string | null; path: string; number: string; normalSide: 'debit' | 'credit'; inactive: boolean };
 export type TrailEntry = { journalNumber: string; role: 'original' | 'reversal'; postingDate: string; postedBy: PostedBy; postedAt: string; lines: TrailLine[] };
 /** The Posted list's row for a hand entry (ruling §2.3). A viewer's postedBy is {kind:'manager'} and no actor id appears anywhere. */
 export type ManualRow = {
@@ -226,3 +232,17 @@ export async function refusedAt(u: User, fn: (q: Q) => Promise<unknown>): Promis
 export const bodyOf = (db: string, fn: string): string => one(db, `SELECT prosrc FROM pg_proc WHERE oid = '${fn}'::regprocedure`);
 export const journalNumbers = (db: string, e: string): string[] =>
   rowsOf(db, `SELECT journal_number::text FROM public.journal_entry WHERE entity_id = '${e}' ORDER BY journal_number`).map((r) => r[0]!);
+
+/**
+ * seceng §7 rule 1: ONE superuser transaction holding the marker, the DISABLE, the planted rows and the poly_app call. Never commits: `end()` rolls back
+ * (call it from `finally`). `tx` is a package Tx over the same connection, so a @poly/ledger writer sees the uncommitted planted account.
+ */
+export async function openPlanted(db: string, uid: string) {
+  const c = new pgmod.Client({ connectionString: server().superUrl.replace(/\/[^/]*$/, `/${db}`) });
+  await c.connect();
+  const q = async (text: string, values?: unknown[]) => (await c.query({ text, values, queryMode: 'extended' })).rows as any[];
+  await q('BEGIN');
+  await q(`INSERT INTO app.tx_identity (xid, user_id, session_id, kind) VALUES (pg_current_xact_id(), $1, NULL, 'session')`, [uid]);
+  const tx = drizzle(c) as any;
+  return { q, tx, end: async () => { await c.query('ROLLBACK').catch(() => {}); await c.end(); } };
+}
