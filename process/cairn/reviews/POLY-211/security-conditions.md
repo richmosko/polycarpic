@@ -142,3 +142,17 @@ All twelve conditions are met by the ruling as amended.
     3. An `afterAll` asserts `tgenabled = 'A'` for `ledger_account_30_shape` (and for `journal_line_13_manual`, pins-review F7), and that no asset or expense account has `normal_side = 'credit'`.
 - **Ruling tip `061abf5a`:** the conditions are still met. Its two backend points carry no security weight. The `Reversal of JE-…` text names only the caller's own entity's journal number. A memo of `""` is refused with 400 `invalid`, and its body is `{code}` alone (SC8).
 - **Addendum 3 (`ruling.md` @ `08d86a28`): the conditions are still met.** `entity_id`, `entry_kind` and `line_count` carry no amount, text, account or person, so SC9 holds. Who posted an entry is answered by the journal alone. `actor_id` is stamped by the database, and `created_at` and `journal_number` sit in the chained, append-only row. The log is only a timing signal, joined to the journal by entity and time, and attribution never depends on it.
+- **SC6, the mid-request lock: the substitute is accepted with a seam that needs no product hook.**
+  1. **Mapping unit test.** A 42501 raised after step 2, keyed on the SQLSTATE and never on the text (it can come from the stamp's `journal_entry` text or from `journal_line_10_open_entry`'s `journal_line` text), triggers the role re-read under RLS.
+     - No visible entity → 404, the body byte-identical to SC6's other 404s.
+     - A member below manager → 403 `forbidden`.
+     - Both outcomes are asserted.
+  2. **Database-level test at the package (qa's).** It passes the ledger function a wrapper around the `tx` it already takes as a parameter.
+     - The wrapper forwards the role read (step 2).
+     - On the next statement it first commits `app.seat_locked` for the caller from a separate superuser connection, then forwards.
+     - Under READ COMMITTED, that insert sees the lock and gets 42501.
+     - The test asserts the error the function throws is the one the mapping turns into 404. This is dependency injection in the test, not a hook in `apps/web` or `packages/*/src`.
+  - A test-only branch in product code is not acceptable.
+- **SC6, the locked-seat row that got 201.** That row is valid only once the fixture is shown to lock: before the request, `app.visible_entities()` read as that user excludes the entity.
+  - If the lock holds and the route still answers 201, that is a build failure and blocks the gate: step 2 must refuse a locked seat.
+  - If the fixture never locked, fix the fixture; the row stands as written.
