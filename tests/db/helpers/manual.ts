@@ -154,7 +154,7 @@ export type HandAccounts = {
   ok: [string, string];
   asset: string; liability: string; equity: string; suspense: string;
   custodialCash: string; cardLiability: string; obe: string; cashInTransit: string; gains: string; gainsLoss: string; root: string;
-  lots: string; fixedIncomeChild: string; legacy7990: string; natureParent: string; untagged: string; inactive: string;
+  lots: string; fixedIncomeChild: string; legacy7990: string; natureParent: string; inactive: string;
   expectTakes: Record<string, 'yes' | 'inactive' | 'custodial' | 'securities' | 'kept'>;
 };
 /** Fixture (superuser rows, plus a custodial card through the product route): the accounts a wrong predicate would mishandle (SC4.2, F4). */
@@ -176,20 +176,20 @@ export async function handAccounts(w: World): Promise<HandAccounts> {
   const inactive = mk('assets', '1460', 'Closed safe', 'asset', 'debit');
   must(`UPDATE public.ledger_account SET inactive_at = now() WHERE id = '${inactive}'`, w.db);
   const legacy7990 = mk('living_expense', '7990', 'Uncategorized expenses', 'expense', 'debit', { system_key: 'legacy_expenses' });
-  const untagged = mk('living_expense', '7950', 'Untagged', 'expense', 'debit');
+  // An untagged category under a group cannot exist: the shape guard refuses the row (23514 needs a tax tag), so SC4.2's "untagged" has no fixture.
   const card = await custodialOf(w.db, w.e, w.owner.handle, 'credit_card', `QA Card ${Math.random().toString(36).slice(2, 6)}`);
   const g = (k: string) => acct(w.db, w.e, k).id;
   const out = {
     ok: [w.income, w.expenses] as [string, string], asset, liability, equity, suspense: g('suspense'),
     custodialCash: w.cash, cardLiability: card.account!, obe: g('opening_balance_equity'), cashInTransit: g('cash_in_transit'),
-    gains: g('st_gain'), gainsLoss: g('lt_gain'), root: g('assets'), lots, fixedIncomeChild, legacy7990, natureParent: g('cash'), untagged, inactive,
+    gains: g('st_gain'), gainsLoss: g('lt_gain'), root: g('assets'), lots, fixedIncomeChild, legacy7990, natureParent: g('cash'), inactive,
   };
   return {
     ...out,
     expectTakes: {
       [w.income]: 'yes', [w.expenses]: 'yes', [asset]: 'yes', [liability]: 'yes', [equity]: 'yes', [out.suspense]: 'yes',
       [out.custodialCash]: 'custodial', [out.cardLiability]: 'custodial', [inactive]: 'inactive', [lots]: 'securities', [fixedIncomeChild]: 'securities',
-      [out.obe]: 'kept', [out.cashInTransit]: 'kept', [out.gains]: 'kept', [out.gainsLoss]: 'kept', [legacy7990]: 'kept', [out.natureParent]: 'kept', [untagged]: 'kept',
+      [out.obe]: 'kept', [out.cashInTransit]: 'kept', [out.gains]: 'kept', [out.gainsLoss]: 'kept', [legacy7990]: 'kept', [out.natureParent]: 'kept',
     },
   };
 }
@@ -201,7 +201,7 @@ export type { Q };
 export async function rawEntry(q: Q, w: World, marker: string | null, o: { date?: string | { utcPlus: number }; replaces?: string; reverses?: string; description?: string } = {}): Promise<string> {
   return (
     await q(
-      `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref, replaces_entry_id, reverses_entry_id) VALUES ($1, ${typeof o.date === 'object' ? `(statement_timestamp() AT TIME ZONE 'UTC')::date + ${Math.trunc(o.date.utcPlus)}` : '$2::date'}, $3, $4, $5, $6) RETURNING id`,
+      `INSERT INTO public.journal_entry (entity_id, posting_date, description, source_ref, replaces_entry_id, reverses_entry_id) VALUES ($1, COALESCE($2::date, (statement_timestamp() AT TIME ZONE 'UTC')::date + ${typeof o.date === 'object' ? Math.trunc(o.date.utcPlus) : 0}), $3, $4, $5, $6) RETURNING id`,
       [w.e, typeof o.date === 'object' ? null : (o.date ?? '2026-01-15'), o.description ?? 'qa raw', marker, o.replaces ?? null, o.reverses ?? null],
     )
   )[0].id as string;

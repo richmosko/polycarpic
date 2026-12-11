@@ -22,7 +22,7 @@ beforeAll(async () => {
   connect(db);
   w = await world(db);
   h = await handAccounts(w);
-  OFF = [h.custodialCash, h.cardLiability, h.obe, h.cashInTransit, h.gains, h.gainsLoss, h.root, h.natureParent, h.legacy7990, h.untagged, h.lots, h.fixedIncomeChild];
+  OFF = [h.custodialCash, h.cardLiability, h.obe, h.cashInTransit, h.gains, h.gainsLoss, h.root, h.natureParent, h.legacy7990, h.lots, h.fixedIncomeChild];
 });
 afterAll(() => disconnect());
 
@@ -212,8 +212,8 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
     expect(f?.message).toMatch(/^journal entry [0-9a-f-]{36} is not an opening balance$/);
   });
   it('O2: a second live opening on the same account (sequential) is refused with the account id', async () => {
-    const acct = (await as(async (q) => (await q(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-      SELECT entity_id, '1470', 'Gold', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = $1 AND system_key = 'assets' RETURNING id`, [w.e]))[0].id)) as string;
+    const acct = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT entity_id, '1470', 'Gold', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
     await opening(acct);
     const f = await at(async (q) => {
       const id = await rawEntry(q, w, 'opening');
@@ -224,8 +224,8 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
     expect(f.stage, 'where the refusal came from').toBe('commit');
   });
   it('O2 after a correction: opening, then reversal + opening replacement in one transaction commits; a NEW opening on the account is then refused (F4)', async () => {
-    const acct = (await as(async (q) => (await q(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-      SELECT entity_id, '1480', 'Silver', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = $1 AND system_key = 'assets' RETURNING id`, [w.e]))[0].id)) as string;
+    const acct = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT entity_id, '1480', 'Silver', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
     const first = await opening(acct, '50.0000');
     await as(async (q) => {
       await reverse(q, first);
@@ -242,8 +242,8 @@ describe('journal_entry_45_manual alone (the line guard dropped in the same tran
     expect(f.stage, 'where the refusal came from').toBe('commit');
   });
   it('O2 race: two connections, one account; the second\'s entry insert waits on the counter lock and its commit is then refused', async () => {
-    const acct = (await as(async (q) => (await q(`INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
-      SELECT entity_id, '1490', 'Bonds box', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = $1 AND system_key = 'assets' RETURNING id`, [w.e]))[0].id)) as string;
+    const acct = one(db, `INSERT INTO public.ledger_account (entity_id, number, name, class, normal_side, currency, parent_id)
+      SELECT entity_id, '1490', 'Bonds box', 'asset', 'debit', 'USD', id FROM public.ledger_account WHERE entity_id = '${w.e}' AND system_key = 'assets' RETURNING id`);
     const a = await openSuper(db, w.manager.id);
     const b = await openSuper(db, w.manager.id);
     try {
@@ -409,22 +409,20 @@ describe('SC1 to SC3: the early-fire bypass is closed (both guards live)', () =>
     expect([f.code, f.message]).toEqual(['23514', T.O1(id)]);
     expect(f.stage, 'where the refusal came from').toBe('insert');
   });
-  it('SC1 order under ALL IMMEDIATE: a bad line is refused by _13 with the M1 text; a good line by the chain guard with "is chained" (42501)', async () => {
+  it('SC1 order under ALL IMMEDIATE (two valid lines first, so the min-lines and balance checks pass): a bad line is refused by _13 with the M1 text; a good line by the chain guard with "is chained" (42501)', async () => {
     let id = '';
-    const bad = await at(async (q) => {
+    const prime = async (q: Q) => {
       id = await rawEntry(q, w, 'manual');
-      await q('SET CONSTRAINTS ALL IMMEDIATE');
-      await rawLine(q, w, id, 1, h.custodialCash, D);
-    });
-    expect([bad.code, bad.message]).toEqual(['23514', T.M1(h.custodialCash)]);
-    expect(bad.stage, 'where the refusal came from').toBe('insert');
-    const good = await at(async (q) => {
-      id = await rawEntry(q, w, 'manual');
-      await q('SET CONSTRAINTS ALL IMMEDIATE');
       await rawLine(q, w, id, 1, w.expenses, D);
-    });
+      await rawLine(q, w, id, 2, w.income, NEG);
+      await q('SET CONSTRAINTS ALL IMMEDIATE');
+    };
+    const bad = await at(async (q) => { await prime(q); await rawLine(q, w, id, 3, h.custodialCash, D); });
+    expect([bad.code, bad.message]).toEqual(['23514', T.M1(h.custodialCash)]);
+    expect(bad.stage).toBe('insert');
+    const good = await at(async (q) => { await prime(q); await rawLine(q, w, id, 3, w.expenses, D); });
     expect([good.code, good.message], 'the chain guard is 42501, not 23514').toEqual(['42501', T.CHAINED(id)]);
-    expect(good.stage, 'where the refusal came from').toBe('insert');
+    expect(good.stage).toBe('insert');
   });
   it('SC1: an early fire inside a rolled-back savepoint un-marks the check; with the line guard gone the bad pair is still refused at commit', async () => {
     let atCommit = false;

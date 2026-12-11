@@ -3,10 +3,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cloneMigrated } from './helpers/api';
 import { acct } from './helpers/chart';
-import { count, signedIn, world, type World } from './helpers/posting';
+import { count, world, type World } from './helpers/posting';
 import { must } from './helpers/pg';
 import { clearLog, logLines, rawLog, webErrors, logStream } from './helpers/web-log';
-import { connect, disconnect, refusal, refused } from './helpers/web-api';
+import { connect, disconnect, refusal, refused, signedIn } from './helpers/web-api';
 import {
   CORRECTED_201, LONGEST_TEXT, OPENING_TEXT, POSTED_201, Rb, asUser, rawEntry, rawLine, R, REVERSAL_TEXT, correctRoute, handAccounts, journalNumbers, line, opened, one, pair, postEntryRoute, posted, rowsOf, utcToday,
   type HandAccounts,
@@ -125,22 +125,22 @@ describe('bounds and shape', () => {
     if (code) expect(refusal(a)).toEqual(refused(status as number, code as string));
   });
   it.each([
-    ['not a calendar date', { postingDate: '2026-02-30' }],
-    ['a description of 501 characters', { description: 'x'.repeat(LONGEST_TEXT + 1) }],
-    ['whitespace only', { description: '   ' }],
-    ['an empty description', { description: '' }],
-    ['a control character', { description: 'a\u0007b' }],
-    ['a bidi override', { description: 'a\u202eb' }],
-    ['500 x U+0958 (grows under NFC) (SC9)', { description: '\u0958'.repeat(LONGEST_TEXT) }],
-    ['a memo of 501', { lines: [line(w.expenses, 'debit', '1.00', 'm'.repeat(501)), line(w.income, 'credit', '1.00')] }],
-    ['an amount of 0.00', { lines: pair(w.expenses, w.income, '0.00') }],
-    ['an amount of three decimals', { lines: pair(w.expenses, w.income, '1.005') }],
-    ['a negative amount', { lines: pair(w.expenses, w.income, '-1.00') }],
-    ['an unknown key (the marker is not the request\'s)', { sourceRef: 'manual' }],
-    ['a line with no side', { lines: [{ accountId: w.expenses, amount: '1.00', memo: null }, line(w.income, 'credit', '1.00')] }],
+    ['not a calendar date', () => ({ postingDate: '2026-02-30' })],
+    ['a description of 501 characters', () => ({ description: 'x'.repeat(LONGEST_TEXT + 1) })],
+    ['whitespace only', () => ({ description: '   ' })],
+    ['an empty description', () => ({ description: '' })],
+    ['a control character', () => ({ description: 'a\u0007b' })],
+    ['a bidi override', () => ({ description: 'a\u202eb' })],
+    ['500 x U+0958 (grows under NFC) (SC9)', () => ({ description: '\u0958'.repeat(LONGEST_TEXT) })],
+    ['a memo of 501', () => ({ lines: [line(w.expenses, 'debit', '1.00', 'm'.repeat(501)), line(w.income, 'credit', '1.00')] })],
+    ['an amount of 0.00', () => ({ lines: pair(w.expenses, w.income, '0.00') })],
+    ['an amount of three decimals', () => ({ lines: pair(w.expenses, w.income, '1.005') })],
+    ['a negative amount', () => ({ lines: pair(w.expenses, w.income, '-1.00') })],
+    ['an unknown key (the marker is not the request\'s)', () => ({ sourceRef: 'manual' })],
+    ['a line with no side', () => ({ lines: [{ accountId: w.expenses, amount: '1.00', memo: null }, line(w.income, 'credit', '1.00')] })],
   ])('%s is 400 invalid, and nothing is written', async (_n, patch) => {
     const before = entries();
-    const a = await post(body(pair(w.expenses, w.income), patch as Record<string, unknown>));
+    const a = await post(body(pair(w.expenses, w.income), (patch as () => Record<string, unknown>)()));
     expect(refusal(a)).toEqual(refused(400, 'invalid'));
     expect(entries()).toBe(before);
   });
@@ -158,11 +158,11 @@ describe('account checks (step 5): the first failing line wins, and nothing is u
     ['a custodial account', h.custodialCash, 'not_postable'], ['3100', h.obe, 'not_postable'], ['Cash in Transit', h.cashInTransit, 'not_postable'],
     ['4100', h.gains, 'not_postable'], ['a root', h.root, 'not_postable'], ['an account under 1300', h.lots, 'not_postable'],
     ['an inactive account', h.inactive, 'inactive_account'], ['a custodial card liability', h.cardLiability, 'not_postable'],
-    ['a nature parent (1100)', h.natureParent, 'not_postable'], ['7990', h.legacy7990, 'not_postable'], ['an untagged category', h.untagged, 'not_postable'],
+    ['a nature parent (1100)', h.natureParent, 'not_postable'], ['7990', h.legacy7990, 'not_postable'],
     ['an account under 1200', h.fixedIncomeChild, 'not_postable'],
   ];
   // Mutants: the line number missing or 0-based; extra keys in the body (account id, number, name); inactive answered as not_postable.
-  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])('case %i: on line 2 it is 422 {code, line: 2} and nothing else, nothing written', async (i) => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('case %i: on line 2 it is 422 {code, line: 2} and nothing else, nothing written', async (i) => {
     const [name, account, code] = cases()[i]!;
     const before = journalNumbers(db, w.e);
     const a = await post(body([line(w.expenses, 'debit', '1.00'), line(account, 'credit', '1.00')]));
