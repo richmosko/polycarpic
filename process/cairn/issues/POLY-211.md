@@ -99,3 +99,7 @@ The Principal's notes, the design answer (screens and spec in the same commit).
 - Set opening balance would debit it, the wrong sign.
 Draws under Equity: the badge says Cr (it should be Dr), the sentence reads "goes down" for a debit (true of the stake), and no opening balance is offered on equity.
 So the sentences stay true of net worth, while the badge and the opening-balance sign are wrong. A contra flag would need to drive both. The sentence would then name the account's own balance, for example "Accumulated depreciation goes up by $X, lowering what you own".
+
+### @team-lead — 2026-12-11
+
+The Principal, 2026-12-11, on contra accounts: "agree with 1. and 2." to the lead's two-part recommendation. (1) This loop reads the Dr/Cr badge and the opening balance's sign from the stored `normal_side` (ruling Addendum 2, d8747ede). (2) Contra accounts are their own issue, POLY-215, to run before POLY-206. The other questions with the Principal (year-end on read, ruling Q1, Q3, Q5, the linked-account opening balance) are not decided by this answer.
