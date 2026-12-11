@@ -125,3 +125,13 @@ All twelve conditions are met by the ruling as amended.
   - **(c) The reload fails.** Posted then shows the stale list.
 
   The duplicate stays visible and attributed. It cannot be removed cleanly: there is no reverse-only action, so Correct entry must replace it with a balanced entry of its own. The request key (Q5) closes all three cases.
+- **Addendum 2 (`ruling.md` @ `d8747ede`): the conditions are still met.**
+  - **The new fields disclose nothing new.** `normalSide` and `inactive` are facts every member already reads from the chart: the side follows the class, and the inactive flag is in §4.2.1's chart row. Neither carries an actor id (SC10). The error bodies are unchanged (SC8).
+  - **Signing from `normal_side` opens nothing.**
+    - The column is NOT NULL and fixed to the class by `ledger_account_30_shape` for every inserter.
+    - `poly_app` holds no UPDATE grant on it (only `name`, `parent_id`, `inactive_at`).
+    - O1/L4 never checked the opening's side, so the database's reach is unchanged.
+  - **Disabling the guard in a test is contained, if the helper meets three conditions.** It has none at `d8747ede`; these bind the one that lands.
+    1. `ALTER TABLE … DISABLE TRIGGER` runs as superuser inside an explicit `BEGIN`. The planted account and the `poly_app` call (`SET ROLE` plus a session marker) share that transaction. It always ends in `ROLLBACK` from a `finally`, and nothing is committed: the guard is BEFORE INSERT, so a committed credit-side asset would outlive the re-enable.
+    2. The test sits in the serial group. The ACCESS EXCLUSIVE lock would block parallel files; it would not leak to them.
+    3. An `afterAll` asserts `tgenabled = 'A'` for `ledger_account_30_shape` (and for `journal_line_13_manual`, pins-review F7), and that no asset or expense account has `normal_side = 'credit'`.
