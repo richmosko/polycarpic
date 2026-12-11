@@ -45,3 +45,35 @@ describe('the error classes (§2.1)', () => {
     expect(new l.LedgerForbidden().code).toBe('forbidden');
   });
 });
+
+// SC6 seam (ruling @ 48cf85c2): policyRefusal(tx, entityId, err) is keyed on SQLSTATE 42501, never on the text. The stub tx answers step 2's role read
+// ({member, manager}, as chart.ts and posting's roleOf read it) with the scenario's row.
+describe('policyRefusal (SC6)', () => {
+  const stub = (row: { member: boolean; manager: boolean } | null) => ({ execute: async () => ({ rows: row ? [row] : [] }) }) as never;
+  const err = (code: string, message = 'new row violates row-level security policy for table "journal_entry"') => Object.assign(new Error(message), { code });
+  const run = async (row: { member: boolean; manager: boolean } | null, e: unknown) => {
+    const { policyRefusal } = (await import('./manual.ts')) as any;
+    try { await policyRefusal(stub(row), E, e); } catch (x) { return x; }
+    return 'returned';
+  };
+  it.each(['new row violates row-level security policy for table "journal_entry"', 'anything at all', '', 'permission denied for table journal_line'])(
+    'no visible entity is LedgerRefused whatever the 42501 text says (%j)', async (text) => {
+      expect(await run(null, err('42501', text))).toBeInstanceOf((ledger as any).LedgerRefused);
+      expect(await run({ member: false, manager: false }, err('42501', text))).toBeInstanceOf((ledger as any).LedgerRefused);
+    });
+  it('a member below manager is LedgerForbidden', async () => {
+    expect(await run({ member: true, manager: false }, err('42501'))).toBeInstanceOf((ledger as any).LedgerForbidden);
+  });
+  it('still a manager: the original error is rethrown, the same object (the route answers 500)', async () => {
+    const e = err('42501');
+    expect(await run({ member: true, manager: true }, e)).toBe(e);
+  });
+  it('another SQLSTATE is never remapped, even with the row-policy text and no visible entity', async () => {
+    const e = err('23514', 'new row violates row-level security policy for table "journal_entry"');
+    expect(await run(null, e)).toBe(e);
+  });
+  it('a non-database error is rethrown untouched', async () => {
+    const e = new Error('boom');
+    expect(await run(null, e)).toBe(e);
+  });
+});
