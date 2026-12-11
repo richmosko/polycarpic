@@ -127,5 +127,7 @@
   { "function": "app.audit_provider_category_map()", "owner": "poly_govern", "execute": [] },
   { "function": "app.audit_account_change()", "owner": "poly_govern", "execute": [] },
   { "function": "app.ledger_account_lifecycle()", "owner": "poly_journal", "execute": [] },
-  { "function": "app.remove_ledger_account(p_entity uuid, p_account uuid)", "owner": "poly_journal", "execute": ["poly_app"] }
+  { "function": "app.remove_ledger_account(p_entity uuid, p_account uuid)", "owner": "poly_journal", "execute": ["poly_app"] },
+  { "function": "app.check_manual_line()", "owner": "poly_journal", "execute": [] },
+  { "function": "app.check_manual_entry()", "owner": "poly_journal", "execute": [] }
 ]
